@@ -1,0 +1,10 @@
+name: venire_swimlane
+description: Venire 领域无关多泳道条带核心（纯 Dart 几何、驻留聚焦、边缘唤出区与面板栏布局）
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dev_dependencies:
+  test: ^1.25.0

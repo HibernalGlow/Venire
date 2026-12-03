@@ -1,0 +1,15 @@
+name: venire_workspace_bubbles
+description: Venire 领域无关工作区气泡包（抽自 Ptilo：画师圆泡、阅读方泡、逐级回退栈与保活状态）
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  venire_design_system: any
+
+dev_dependencies:
+  test: ^1.25.0

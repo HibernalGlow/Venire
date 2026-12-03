@@ -1,0 +1,15 @@
+name: venire_bento_detail
+description: Venire 领域无关便当详情页包（1:1 移植 Ptilo 零外滚约束求解器与收藏联体画师胶囊）
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  venire_design_system: any
+
+dev_dependencies:
+  test: ^1.25.0

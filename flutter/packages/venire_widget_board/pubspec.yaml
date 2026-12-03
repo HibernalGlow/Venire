@@ -1,0 +1,10 @@
+name: venire_widget_board
+description: Venire 统一小组件网格体系（Rossi board_layout/grid 引擎底座 + Ptilo sizeClass/supportedSpans/accentRole 契约）
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dev_dependencies:
+  test: ^1.25.0

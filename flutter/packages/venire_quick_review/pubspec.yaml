@@ -1,0 +1,15 @@
+name: venire_quick_review
+description: Venire 领域无关快速回顾引擎（1:1 移植 Ptilo StackReviewEngine 三态空间几何）
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  venire_design_system: any
+
+dev_dependencies:
+  test: ^1.25.0

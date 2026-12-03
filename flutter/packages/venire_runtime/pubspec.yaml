@@ -1,0 +1,13 @@
+name: venire_runtime
+description: Venire 动态主入口调度器、模块懒加载注册表与故障隔离运行时
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  venire_contracts: any
+
+dev_dependencies:
+  test: ^1.25.0

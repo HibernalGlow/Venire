@@ -1,0 +1,11 @@
+name: venire_network_direct
+description: Venire 跨平台免代理直连策略包（ADR-0010：Rust rhttp DoH/ECH/SNI-Bypass 主通道 + 原版 JVM 回退）
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dev_dependencies:
+  test: ^1.25.8

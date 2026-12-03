@@ -1,0 +1,10 @@
+name: venire_contracts
+description: Venire 跨模块纯 Dart 契约层（零 Flutter 依赖，模块隔离边界）
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dev_dependencies:
+  test: ^1.25.0

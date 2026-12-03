@@ -1,0 +1,14 @@
+name: venire_shell_ui
+description: Venire 统一 MD3E 外壳、左侧导航轨、气泡工作区与泳道宿主容器
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  venire_contracts: any
+  venire_design_system: any
+  venire_runtime: any

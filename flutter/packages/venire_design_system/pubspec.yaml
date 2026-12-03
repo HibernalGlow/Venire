@@ -1,0 +1,11 @@
+name: venire_design_system
+description: Venire Material 3 Expressive 主题、色板（含 Ptilo 抚云间）、形状与弹簧动效系统（零 Liquid Glass）
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
