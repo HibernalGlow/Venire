@@ -1,0 +1,74 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:module_ptilo/module_ptilo.dart';
+import 'package:module_rossi/module_rossi.dart';
+import 'package:venire_shell_ui/venire_shell_ui.dart';
+
+void main() {
+  testWidgets(
+    'Venire unified：无外层嵌套侧栏、经子模块设置入口与 macOS 菜单切换 Rossi ↔ Ptilo 并保持跨模块移交',
+    (tester) async {
+      const viewport = Size(1440, 900);
+      tester.view.physicalSize = viewport;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        VenireApp(
+          title: 'Venire',
+          preferredEntryModuleId: 'rossi',
+          modules: [RossiModule(embeddedFullRossi: false), PtiloModule()],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. 无外层嵌套侧栏/底栏，当前模块独占全屏
+      expect(find.byType(NavigationRail), findsNothing);
+      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.text('Rossi 漫画阅读与泳道工作区'), findsOneWidget);
+
+      if (defaultTargetPlatform == TargetPlatform.macOS) {
+        final menuBar = tester.widget<PlatformMenuBar>(
+          find.byType(PlatformMenuBar),
+        );
+        final workspaceMenu = menuBar.menus
+            .whereType<PlatformMenu>()
+            .firstWhere((m) => m.label == '工作区');
+        expect(workspaceMenu.menus, isNotEmpty);
+      }
+
+      // 2. 从 Rossi 设置与工作区入口推入设置页并切换到 Ptilo
+      await tester.tap(find.byKey(const ValueKey('rossi_open_settings')));
+      await tester.pumpAndSettle();
+      expect(find.text('Venire 工作区'), findsOneWidget);
+
+      await tester.tap(find.text('Ptilo'));
+      await tester.pumpAndSettle();
+      expect(find.text('热度标签'), findsOneWidget);
+      expect(find.text('当前最热'), findsOneWidget);
+
+      // 3. 在 Ptilo 中点开作品进入便当详情并点击「移交 Rossi 阅读器全屏无损看图」
+      await tester.tap(find.text('抚云间 · 晨雾中的白面鸮').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('移交 Rossi 阅读器全屏无损看图').first);
+      await tester.pumpAndSettle();
+
+      // 关闭详情页，从 Ptilo 顶栏设置入口进入设置并切回 Rossi
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('ptilo_desktop_settings_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Venire 工作区切换'), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const ValueKey('ptilo_settings_switch_rossi')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('已无损承接'), findsOneWidget);
+      expect(find.text('抚云间 · 晨雾中的白面鸮'), findsOneWidget);
+    },
+  );
+}
