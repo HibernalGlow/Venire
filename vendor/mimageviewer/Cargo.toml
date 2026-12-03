@@ -1,0 +1,27 @@
+# 上游 mimageviewer 的 workspace 根 —— **裁剪版**。
+#
+# 本仓库只 vendor 了 Rossi 真正引用的部分（见 ADR-0003 与根 .gitignore 注释）：
+#   - crates/unrar-patched      local_core 的 path 依赖（RAR 解包后端）
+#   - crates/local-adjust-core  local_core 的 path 依赖（局部调整核心）
+#   - src/filename_sort.rs      local_core 以 #[path] 直接 include
+#   - src/auto_aspect.rs        local_core 以 #[path] 直接 include
+#   - models/*.onnx             两个被 mimage_onnx.rs 引用的超分/去噪权重
+#
+# 上游完整 Cargo.toml（22KB，含 eframe/egui 等全部成员与依赖）不在此处：
+# 它会把整棵上游依赖树拖进构建。这里只保留 local-adjust-core 唯一需要的
+# workspace 继承项 rust-version，其余成员由各自 crate 自带。
+#
+# 同步上游时：若 local-adjust-core 新增了别的 `*.workspace = true` 继承，
+# 必须在此处补上对应键，否则 cargo 会报 "failed to find a workspace root"。
+
+[workspace]
+# 显式空成员表：本目录只作为继承锚点，不主动纳入任何成员。
+members = []
+
+[workspace.package]
+# 与上游 vendor/mimageviewer/Cargo.toml 的 workspace.package 保持一致。
+# 上游注释：egui / eframe 0.37 的 MSRV，开发 toolchain 固定 1.100。
+# 本项目 core/rossi_rust/rust-toolchain.toml 用 1.96.1，满足该下限。
+version = "5.11.0"
+edition = "2024"
+rust-version = "1.95"
