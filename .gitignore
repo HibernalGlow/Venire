@@ -21,3 +21,18 @@ key.properties
 
 # Flutter 工具生成的插件清单，随 pubspec 变化自动重建。
 .flutter-plugins-dependencies
+
+# Python 字节码缓存。
+__pycache__/
+*.py[cod]
+
+# Android 预编译原生库：由 script/android/ 下的脚本从 NDK / 源码重建，
+# 不入库（prepare_android_libcpp_shared.py 与 build_waifu2x_cli_android.py）。
+jniLibs/
+
+# 原生动态库产物（ObjectBox 已迁 SQLite，不再需要 libobjectbox.dylib）。
+*.dylib
+
+# 剪贴板/编辑器残留的临时文件。
+已粘贴 *
+*~
