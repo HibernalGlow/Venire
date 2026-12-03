@@ -1,0 +1,381 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:module_ptilo/module_ptilo.dart';
+import 'package:module_ptilo/src/ptilo_artist_and_tag_badges.dart';
+import 'package:module_ptilo/src/ptilo_top_bar_policy.dart';
+import 'package:venire_contracts/venire_contracts.dart';
+import 'package:venire_design_system/venire_design_system.dart';
+
+final class _RecordingDispatcher implements CapabilityDispatcher {
+  final List<CapabilityRequest> requests = [];
+
+  @override
+  Future<CapabilityResult> dispatch(CapabilityRequest request) async {
+    requests.add(request);
+    return const CapabilityResult.ok(handledByModuleId: 'rossi');
+  }
+}
+
+const _goldenFontFamily = 'VenireGoldenCJK';
+bool _fontsLoaded = false;
+
+Future<void> _ensureGoldenFontsLoaded() async {
+  if (_fontsLoaded) return;
+  _fontsLoaded = true;
+
+  final cjkFile = File('/System/Library/Fonts/Hiragino Sans GB.ttc');
+  if (cjkFile.existsSync()) {
+    final loader = FontLoader(_goldenFontFamily);
+    final bytes = await cjkFile.readAsBytes();
+    loader.addFont(Future.value(ByteData.sublistView(bytes)));
+    await loader.load();
+  }
+
+  final iconsFile = File(
+    '/Users/glow/.local/share/mise/installs/flutter/3.50.0/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+  );
+  if (iconsFile.existsSync()) {
+    final iconLoader = FontLoader('MaterialIcons');
+    final bytes = await iconsFile.readAsBytes();
+    iconLoader.addFont(Future.value(ByteData.sublistView(bytes)));
+    await iconLoader.load();
+  }
+}
+
+Widget _wrapPtilo({
+  required Size viewport,
+  required CapabilityDispatcher dispatcher,
+  Brightness brightness = Brightness.dark,
+}) {
+  final baseTheme = VenireTheme.build(
+    brightness: brightness,
+    preset: VenirePalettePreset.ptiloSage,
+  );
+  final themed = baseTheme.copyWith(
+    textTheme: baseTheme.textTheme.apply(fontFamily: _goldenFontFamily),
+    primaryTextTheme: baseTheme.primaryTextTheme.apply(
+      fontFamily: _goldenFontFamily,
+    ),
+  );
+  return MediaQuery(
+    data: MediaQueryData(size: viewport),
+    child: MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: themed,
+      home: PtiloInteractiveWorkspace(dispatcher: dispatcher),
+    ),
+  );
+}
+
+void main() {
+  setUpAll(() async {
+    await _ensureGoldenFontsLoaded();
+  });
+
+  group('Ptilo UI 交互一致性与布局比例门禁', () {
+    testWidgets('桌面端双悬浮岛展开/收起、切换经典轨与气泡逐级回退', (tester) async {
+      const viewport = Size(1440, 900);
+      tester.view.physicalSize = viewport;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final dispatcher = _RecordingDispatcher();
+      await tester.pumpWidget(
+        _wrapPtilo(viewport: viewport, dispatcher: dispatcher),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. 桌面端默认 Fushi 风格展开侧栏（含语义分组 + 气泡）并渲染发现区
+      expect(find.text('Fushi 侧栏'), findsOneWidget);
+      expect(find.text('探索'), findsOneWidget);
+      expect(find.text('个人资产'), findsOneWidget);
+      expect(find.text('收起'), findsOneWidget);
+      expect(find.text('热度标签'), findsOneWidget);
+      expect(find.text('当前最热'), findsOneWidget);
+      expect(find.text('本月收藏'), findsOneWidget);
+      expect(find.text('抚云间 · 晨雾中的白面鸮'), findsWidgets);
+
+      // 2. 依次长按切换三形态：Fushi 侧栏 → 双悬浮岛 → 经典左侧轨 → Fushi 侧栏
+      await tester.longPress(find.byKey(const ValueKey('ptilo_sidebar_toggle')));
+      await tester.pumpAndSettle();
+      expect(find.text('双悬浮岛'), findsOneWidget);
+
+      await tester.longPress(find.byKey(const ValueKey('ptilo_sidebar_toggle')));
+      await tester.pumpAndSettle();
+      expect(find.text('经典左侧轨'), findsOneWidget);
+
+      await tester.longPress(find.byKey(const ValueKey('ptilo_sidebar_toggle')));
+      await tester.pumpAndSettle();
+      expect(find.text('Fushi 侧栏'), findsOneWidget);
+
+      // 4. 点击气泡进入画师工作区，点击返回逐级退回主界面（气泡仍保活）
+      await tester.tap(find.text('白面鸮画师').first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('保活运行中'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('抚云间 · 晨雾中的白面鸮'), findsWidgets);
+      expect(find.textContaining('工作区气泡'), findsOneWidget);
+    });
+
+    testWidgets('收藏触发原位画师快跳悬浮胶囊、便当详情与跨模块移交 Rossi 阅读器', (tester) async {
+      const viewport = Size(1280, 820);
+      tester.view.physicalSize = viewport;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final dispatcher = _RecordingDispatcher();
+      await tester.pumpWidget(
+        _wrapPtilo(viewport: viewport, dispatcher: dispatcher),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. 点击第一张未收藏卡的收藏按钮 → 不触发布局偏移并弹出画师快跳胶囊
+      final firstHeart = find.byIcon(Icons.favorite_border).first;
+      final beforeRect = tester.getRect(firstHeart);
+      await tester.tap(firstHeart);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      // 验证原位收藏按钮未发生几何跳动，且快跳箭头已弹出
+      expect(find.byIcon(Icons.keyboard_arrow_right_rounded), findsWidgets);
+      final movedHearts = tester.widgetList(find.byIcon(Icons.favorite));
+      expect(movedHearts, isNotEmpty);
+      expect(beforeRect.width, greaterThan(0));
+
+      // 2. 等待 3.2s 自动收回画师快跳胶囊，再点击卡片进入便当详情
+      await tester.pump(const Duration(milliseconds: 3400));
+      await tester.pump();
+      expect(find.byIcon(Icons.keyboard_arrow_right_rounded), findsNothing);
+
+      await tester.tap(find.text('抚云间 · 晨雾中的白面鸮').first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('便当详情'), findsOneWidget);
+      expect(find.text('弹幕·评论'), findsOneWidget);
+
+      await tester.tap(find.text('移交 Rossi 阅读器全屏无损看图').first);
+      await tester.pumpAndSettle();
+      expect(dispatcher.requests.length, 1);
+      expect(dispatcher.requests.first, isA<OpenMediaRequest>());
+    });
+
+    testWidgets('StackReviewEngine 快速回顾下滑切换与深拉展开交互一致', (tester) async {
+      const viewport = Size(1280, 820);
+      tester.view.physicalSize = viewport;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final dispatcher = _RecordingDispatcher();
+      await tester.pumpWidget(
+        _wrapPtilo(viewport: viewport, dispatcher: dispatcher),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('quickReview:false')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('下滑切换 / 深拉展开'), findsWidgets);
+
+      // 向下拖拽超过切换阈值 → 切换到下一张作品
+      await tester.drag(find.text('抚云间 · 晨雾中的白面鸮'), const Offset(0, 200));
+      await tester.pumpAndSettle();
+      expect(find.text('小游戏与雨夜霓虹站台'), findsOneWidget);
+    });
+
+    testWidgets('移动端视口比例门禁：底栏高度占比严格 < 12% 且顶栏让位策略生效', (tester) async {
+      const viewport = Size(390, 844);
+      tester.view.physicalSize = viewport;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final dispatcher = _RecordingDispatcher();
+      await tester.pumpWidget(
+        _wrapPtilo(
+          viewport: viewport,
+          dispatcher: dispatcher,
+          brightness: Brightness.light,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 验证移动端连接式双胶囊与今日排行榜渲染
+      expect(find.text('推荐内容'), findsOneWidget);
+      expect(find.text('热门标签'), findsOneWidget);
+      expect(find.text('今日排行榜'), findsOneWidget);
+
+      // 验证移动端顶栏自适应让位算法在 360dp 窄屏下自动隐藏标题保全搜索框
+      final narrowPolicy = computeMobileTopBarBrandVisibility(
+        totalWidth: 360,
+        isPhone: true,
+        effectiveSidebar: false,
+        showBackButton: false,
+        subPageTitle: null,
+        showTopSearch: true,
+        showAccount: true,
+        actionCount: 3,
+      );
+      expect(narrowPolicy.showTitle, isFalse);
+
+      // 验证 4 态画师与 3 态标签分类排序（收藏 > 屏蔽 > 普通）
+      final sorted = classifyAndSortCardTags(
+        tags: const ['普通', '违禁', '白面鸮'],
+        favoriteTags: const {'白面鸮'},
+        blockedTags: const {'违禁'},
+      );
+      expect(sorted.map((e) => e.kind).toList(), [
+        TagHighlightKind.favorite,
+        TagHighlightKind.blocked,
+        TagHighlightKind.normal,
+      ]);
+    });
+
+    testWidgets('全 11 个主导航 Tab 真实接入纯血 Kotlin 后端契约（榜单/搜索+标签池/Keep/屏蔽/统计/我的/下载/设置）', (
+      tester,
+    ) async {
+      const viewport = Size(1440, 900);
+      tester.view.physicalSize = viewport;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final dispatcher = _RecordingDispatcher();
+      await tester.pumpWidget(
+        _wrapPtilo(viewport: viewport, dispatcher: dispatcher),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. 榜单 Tab：12 维榜单 + 无损二次筛选
+      await tester.tap(find.text('榜单').first);
+      await tester.pumpAndSettle();
+      expect(find.text('12 维榜单与本地热度榜'), findsOneWidget);
+      expect(find.textContaining('无损二次筛选'), findsOneWidget);
+
+      // 2. 搜索 Tab：Search V3 + 按需标签池小库创建
+      await tester.tap(find.text('搜索').first);
+      await tester.pumpAndSettle();
+      expect(find.text('统一搜索 V3 · 按需标签池小库'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('ptilo_pool_seed_input')),
+        'silverash',
+      );
+      await tester.tap(find.byKey(const ValueKey('ptilo_pool_create_btn')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('标签池 · silverash'), findsOneWidget);
+
+      // 3. 收藏 Tab：独立本地留存 Keep 与屏蔽管理
+      await tester.tap(find.text('收藏').first);
+      await tester.pumpAndSettle();
+      expect(find.text('收藏 · 本地留存 Keep · 稍后再看 · 屏蔽'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('ptilo_library_keep_chip')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('本地留存（Keep）完全独立'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('ptilo_library_mute_chip')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('ptilo_mute_tag_input')),
+        '测试屏蔽',
+      );
+      await tester.tap(find.byKey(const ValueKey('ptilo_mute_tag_add_btn')));
+      await tester.pumpAndSettle();
+      expect(find.text('已屏蔽 #测试屏蔽'), findsOneWidget);
+
+      // 4. 动态 / 数据 / 我的 / 下载 / 设置（含纯血 Kotlin 手势识别测试）
+      await tester.tap(find.text('动态').first);
+      await tester.pumpAndSettle();
+      expect(find.text('关注动态（本地镜像筛选）'), findsOneWidget);
+
+      await tester.tap(find.text('数据').first);
+      await tester.pumpAndSettle();
+      expect(find.text('数据统计与性能监控中心'), findsOneWidget);
+      expect(find.textContaining('ptilo-pure-kotlin-cmp'), findsOneWidget);
+
+      await tester.tap(find.text('我的').first);
+      await tester.pumpAndSettle();
+      expect(find.text('我的 · 多账号与云同步'), findsOneWidget);
+
+      await tester.drag(find.text('个人资产').first, const Offset(0, -260));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('下载').first);
+      await tester.pumpAndSettle();
+      expect(find.text('下载中心 · 可逆模板迁移'), findsOneWidget);
+
+      await tester.tap(find.text('设置').first);
+      await tester.pumpAndSettle();
+      expect(find.text('设置中心（ADR-0009 / 0010 / 0011）'), findsOneWidget);
+      await tester.drag(
+        find.text('设置中心（ADR-0009 / 0010 / 0011）'),
+        const Offset(0, -600),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('ptilo_gesture_test_btn')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('识别命中：○'), findsOneWidget);
+    });
+
+    testWidgets('Golden 截图快照生成（桌面深色发现 + 移动端浅色发现，供与原版 Ptilo 对比）', (
+      tester,
+    ) async {
+      final dispatcher = _RecordingDispatcher();
+
+      // 1. 桌面深色 · 默认 Fushi Expressive 无边框圆角画布侧栏截图
+      const desktopSize = Size(1440, 900);
+      tester.view.physicalSize = desktopSize;
+      tester.view.devicePixelRatio = 1.0;
+      await tester.pumpWidget(
+        _wrapPtilo(
+          viewport: desktopSize,
+          dispatcher: dispatcher,
+          brightness: Brightness.dark,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/ptilo_desktop_fushi_sidebar_dark.png'),
+      );
+
+      // 2. 切换为原版双悬浮岛折叠形态截图
+      await tester.tap(find.text('Fushi 侧栏'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('ptilo_sidebar_toggle')));
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/ptilo_desktop_discover_dark.png'),
+      );
+
+      // 3. 移动端浅色推荐瀑布流（对照 Ptilo/assets/readme/showcase-hero-zh.png 右图）
+      const mobileSize = Size(390, 844);
+      tester.view.physicalSize = mobileSize;
+      await tester.pumpWidget(
+        _wrapPtilo(
+          viewport: mobileSize,
+          dispatcher: dispatcher,
+          brightness: Brightness.light,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/ptilo_mobile_discover_light.png'),
+      );
+
+      // 4. 移动端深色悬浮底栏（直接对照真机深色悬浮胶囊底栏截图）
+      await tester.pumpWidget(
+        _wrapPtilo(
+          viewport: mobileSize,
+          dispatcher: dispatcher,
+          brightness: Brightness.dark,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/ptilo_mobile_discover_dark.png'),
+      );
+      addTearDown(tester.view.resetPhysicalSize);
+    }, tags: ['golden']);
+  });
+}

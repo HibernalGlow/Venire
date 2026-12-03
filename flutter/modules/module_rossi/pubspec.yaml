@@ -1,0 +1,15 @@
+name: module_rossi
+description: Rossi 漫画阅读器隔离模块（独立维护 BLoC、泳道工作区与 Rust windcore/FRB 边界）
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  venire_contracts: any
+  venire_design_system: any
+  venire_shell_ui: any
+  zephyr: any
