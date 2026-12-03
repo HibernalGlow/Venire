@@ -1,0 +1,11 @@
+name: ptilo_jvm
+description: Venire ↔ Ptilo 纯血 Kotlin 后端薄桥接层（Desktop 懒启动 NDJSON Daemon + Android JNIgen 统一契约，零 Flutter 依赖）
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dev_dependencies:
+  test: ^1.25.8

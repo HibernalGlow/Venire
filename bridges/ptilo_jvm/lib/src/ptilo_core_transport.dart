@@ -1,0 +1,476 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'ptilo_bridge_models.dart';
+
+/// Ptilo 纯血 Kotlin 核心访问通道抽象（ADR-0002 / ADR-0011）：
+/// - Desktop：按需懒启动 `core_jvm/ptilo_bridge` NDJSON JSON-RPC 守护进程（休眠态 0 内存）；
+/// - Android：通过 Gradle `includeBuild` + Flutter JNIgen 同进程直调同一方法集合；
+/// - Test / Offline：通过协议级回环传输层验证全部调用契约。
+abstract interface class PtiloCoreTransport {
+  String get transportName;
+  bool get isConnected;
+
+  Future<void> connect();
+  Future<void> disconnect();
+
+  Future<PtiloBridgeResponse> invoke(
+    String method, [
+    Map<String, Object?> params = const {},
+  ]);
+}
+
+/// Desktop 按需懒启动纯血 Kotlin NDJSON Daemon 传输实现。
+/// 首次 `invoke` 时才拉起 JVM 子进程，平时零内存驻留；`disconnect` 时关闭 stdin 触发优雅退出。
+final class PtiloNdjsonDaemonTransport implements PtiloCoreTransport {
+  PtiloNdjsonDaemonTransport({
+    required this.executable,
+    required this.arguments,
+    this.workingDirectory,
+    this.environment,
+    this.requestTimeout = const Duration(seconds: 15),
+  });
+
+  final String executable;
+  final List<String> arguments;
+  final String? workingDirectory;
+  final Map<String, String>? environment;
+  final Duration requestTimeout;
+
+  Process? _process;
+  StreamSubscription<String>? _stdoutSub;
+  final Map<String, Completer<PtiloBridgeResponse>> _pending = {};
+  int _seq = 0;
+
+  @override
+  String get transportName => 'desktop-kotlin-ndjson-daemon';
+
+  @override
+  bool get isConnected => _process != null;
+
+  @override
+  Future<void> connect() async {
+    if (_process != null) return;
+    final proc = await Process.start(
+      executable,
+      arguments,
+      workingDirectory: workingDirectory,
+      environment: environment,
+    );
+    _process = proc;
+    _stdoutSub = proc.stdout
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen(
+          _onLine,
+          onDone: _failAllPendingOnClose,
+        );
+  }
+
+  void _onLine(String line) {
+    final trimmed = line.trim();
+    if (trimmed.isEmpty) return;
+    try {
+      final decoded = jsonDecode(trimmed);
+      if (decoded is! Map<String, Object?>) return;
+      final resp = PtiloBridgeResponse.fromJson(decoded);
+      final completer = _pending.remove(resp.id);
+      if (completer != null && !completer.isCompleted) {
+        completer.complete(resp);
+      }
+    } catch (_) {
+      // 忽略非 JSON-RPC 的 JVM 启动日志行
+    }
+  }
+
+  void _failAllPendingOnClose() {
+    for (final entry in _pending.entries) {
+      if (!entry.value.isCompleted) {
+        entry.value.complete(
+          PtiloBridgeResponse(
+            id: entry.key,
+            ok: false,
+            error: const PtiloBridgeError(
+              code: 'DAEMON_CLOSED',
+              message: 'Ptilo Kotlin 守护进程已关闭',
+              retryable: true,
+            ),
+          ),
+        );
+      }
+    }
+    _pending.clear();
+    _process = null;
+  }
+
+  @override
+  Future<PtiloBridgeResponse> invoke(
+    String method, [
+    Map<String, Object?> params = const {},
+  ]) async {
+    if (_process == null) {
+      await connect();
+    }
+    final proc = _process!;
+    final id = 'req_${++_seq}';
+    final completer = Completer<PtiloBridgeResponse>();
+    _pending[id] = completer;
+
+    final payload = jsonEncode({
+      'id': id,
+      'method': method,
+      'params': params,
+    });
+    proc.stdin.writeln(payload);
+    await proc.stdin.flush();
+
+    return completer.future.timeout(
+      requestTimeout,
+      onTimeout: () {
+        _pending.remove(id);
+        return PtiloBridgeResponse(
+          id: id,
+          ok: false,
+          error: PtiloBridgeError(
+            code: 'TIMEOUT',
+            message: '调用 Ptilo Kotlin 后端超时: $method',
+            retryable: true,
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Future<void> disconnect() async {
+    final proc = _process;
+    _process = null;
+    await _stdoutSub?.cancel();
+    _stdoutSub = null;
+    if (proc != null) {
+      await proc.stdin.close();
+      proc.kill(ProcessSignal.sigterm);
+    }
+    _failAllPendingOnClose();
+  }
+}
+
+/// 协议级回环测试/离线预览传输实现（完全遵守 NDJSON JSON-RPC 方法集与返回封包，供 Widget 测试与无 JVM 离线启动使用）。
+final class LoopbackPtiloTransport implements PtiloCoreTransport {
+  LoopbackPtiloTransport();
+
+  bool _connected = false;
+  int _seq = 0;
+
+  final Set<int> _keptIds = {120002};
+  final List<Map<String, Object?>> _watchLater = [
+    {
+      'workId': 120003,
+      'workType': 'illust',
+      'title': '海岸物语 第4话 漫画特辑',
+      'authorName': '墨叶',
+      'coverUrl': '',
+      'addedAt': 1764700000000,
+    },
+  ];
+  final Set<String> _mutedTags = {'R-18G'};
+  final Set<int> _mutedUsers = {};
+  final Set<int> _mutedWorks = {};
+  final List<Map<String, Object?>> _pools = [
+    {
+      'poolId': 'pool_ptilopsis_danbooru',
+      'name': '白面鸮精选标签池',
+      'sourceId': 'danbooru',
+      'seedQuery': 'ptilopsis_(arknights)',
+      'status': 'COMPLETED',
+      'maxPagesPerRun': 20,
+      'maxArtworks': 5000,
+      'artworkCount': 128,
+    },
+  ];
+  final List<Map<String, Object?>> _accounts = [
+    {
+      'userId': 9001001,
+      'userName': '明澈 · Ptilo',
+      'userAccount': 'hibernalglow',
+      'isPremium': false,
+      'isActive': true,
+      'avatarUrl': '',
+      'source': 'pixiv',
+    },
+    {
+      'userId': 9002002,
+      'userName': 'Danbooru Cookie 会话',
+      'userAccount': 'danbooru_cookie',
+      'isPremium': false,
+      'isActive': false,
+      'avatarUrl': '',
+      'source': 'danbooru',
+    },
+  ];
+
+  static const _builtInTemplates = [
+    {
+      'id': 'gesture.circle_cw',
+      'displayName': 'Circle (CW)',
+      'symbol': '○',
+      'isBuiltIn': true,
+    },
+    {
+      'id': 'gesture.chevron_right',
+      'displayName': 'Chevron Right',
+      'symbol': '>',
+      'isBuiltIn': true,
+    },
+    {
+      'id': 'gesture.v_down',
+      'displayName': 'V Shape',
+      'symbol': 'V',
+      'isBuiltIn': true,
+    },
+    {
+      'id': 'gesture.swipe_left',
+      'displayName': 'Swipe Left',
+      'symbol': '←',
+      'isBuiltIn': true,
+    },
+  ];
+
+  @override
+  String get transportName => 'loopback-kotlin-contract';
+
+  @override
+  bool get isConnected => _connected;
+
+  @override
+  Future<void> connect() async {
+    _connected = true;
+  }
+
+  @override
+  Future<void> disconnect() async {
+    _connected = false;
+  }
+
+  @override
+  Future<PtiloBridgeResponse> invoke(
+    String method, [
+    Map<String, Object?> params = const {},
+  ]) async {
+    _connected = true;
+    final id = 'loop_${++_seq}';
+    switch (method) {
+      case 'system.ping':
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {'pong': 'true', 'engine': 'ptilo-pure-kotlin-cmp'},
+        );
+      case 'system.capabilities':
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'protocolVersion': '1.0',
+            'backendEngine': 'ptilo-pure-kotlin-cmp',
+            'supportedMethods': const [
+              'system.ping',
+              'system.capabilities',
+              'auth.status',
+              'auth.list',
+              'auth.switch',
+              'keep.list',
+              'keep.add',
+              'keep.remove',
+              'keep.toggle',
+              'watch_later.list',
+              'watch_later.add',
+              'watch_later.remove',
+              'mute.list',
+              'mute.tag.add',
+              'mute.tag.remove',
+              'pool.list',
+              'pool.create',
+              'pool.delete',
+              'pool.query',
+              'gesture.templates',
+              'gesture.recognize',
+              'mcp.list_tools',
+            ],
+            'mcpToolCount': 31,
+            'gestureTemplateCount': 14,
+          },
+        );
+      case 'auth.list':
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {'ok': true, 'data': _accounts},
+        );
+      case 'auth.switch':
+        final uid = (params['userId'] as num?)?.toInt();
+        for (final acc in _accounts) {
+          acc['isActive'] = acc['userId'] == uid;
+        }
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {'ok': true, 'data': _accounts},
+        );
+      case 'keep.list':
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'ok': true,
+            'data': {
+              'items': [
+                for (final aid in _keptIds)
+                  {'artworkId': aid, 'createdAt': 1764700000000},
+              ],
+            },
+          },
+        );
+      case 'keep.toggle':
+        final aid = (params['artworkId'] as num).toInt();
+        final kept = !_keptIds.contains(aid);
+        if (kept) {
+          _keptIds.add(aid);
+        } else {
+          _keptIds.remove(aid);
+        }
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'ok': true,
+            'data': {'artworkId': aid, 'kept': kept},
+          },
+        );
+      case 'watch_later.list':
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {'ok': true, 'data': _watchLater},
+        );
+      case 'watch_later.add':
+        final workId = (params['workId'] as num).toInt();
+        _watchLater.removeWhere((e) => e['workId'] == workId);
+        _watchLater.insert(0, {
+          'workId': workId,
+          'workType': params['workType'] ?? 'illust',
+          'title': params['title'] ?? '作品 #$workId',
+          'authorName': params['authorName'] ?? '',
+          'coverUrl': '',
+          'addedAt': DateTime.now().millisecondsSinceEpoch,
+        });
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {'ok': true, 'data': {'status': 'added'}},
+        );
+      case 'watch_later.remove':
+        final workId = (params['workId'] as num).toInt();
+        _watchLater.removeWhere((e) => e['workId'] == workId);
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {'ok': true, 'data': {'status': 'removed'}},
+        );
+      case 'mute.list':
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'tags': {
+              'data': [
+                for (final t in _mutedTags) {'tagName': t},
+              ],
+            },
+            'users': {
+              'data': [
+                for (final u in _mutedUsers) {'userId': u},
+              ],
+            },
+            'works': {
+              'data': [
+                for (final w in _mutedWorks) {'workId': w},
+              ],
+            },
+          },
+        );
+      case 'mute.tag.add':
+        final tag = (params['tag'] as String).trim();
+        if (tag.isNotEmpty) _mutedTags.add(tag);
+        return PtiloBridgeResponse(id: id, ok: true, result: {'ok': true});
+      case 'mute.tag.remove':
+        _mutedTags.remove((params['tag'] as String).trim());
+        return PtiloBridgeResponse(id: id, ok: true, result: {'ok': true});
+      case 'pool.list':
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {'ok': true, 'data': _pools},
+        );
+      case 'pool.create':
+        final pool = {
+          'poolId': params['poolId'] ?? 'pool_${_pools.length + 1}',
+          'name': params['name'] ?? params['seedQuery'] ?? '新标签池',
+          'sourceId': params['sourceId'] ?? 'danbooru',
+          'seedQuery': params['seedQuery'] ?? '',
+          'status': 'IDLE',
+          'maxPagesPerRun': params['maxPagesPerRun'] ?? 20,
+          'maxArtworks': params['maxArtworks'] ?? 5000,
+          'artworkCount': 0,
+        };
+        _pools.add(pool);
+        return PtiloBridgeResponse(id: id, ok: true, result: pool);
+      case 'pool.delete':
+        final pid = params['poolId'] as String?;
+        _pools.removeWhere((p) => p['poolId'] == pid);
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {'poolId': pid, 'deleted': 'true'},
+        );
+      case 'gesture.templates':
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: _builtInTemplates,
+        );
+      case 'gesture.recognize':
+        final pts = params['points'] as List<Object?>? ?? const [];
+        if (pts.length < 5) {
+          return PtiloBridgeResponse(
+            id: id,
+            ok: true,
+            result: {'matched': false, 'rejectionReason': 'TooFewPoints'},
+          );
+        }
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'matched': true,
+            'templateId': 'gesture.circle_cw',
+            'displayName': 'Circle (CW)',
+            'symbol': '○',
+            'score': 0.94,
+            'channel': 'Protractor',
+            'directionChain': ['Right', 'Down', 'Left', 'Up'],
+          },
+        );
+      default:
+        return PtiloBridgeResponse(
+          id: id,
+          ok: false,
+          error: PtiloBridgeError(
+            code: 'METHOD_NOT_FOUND',
+            message: '未知方法: $method',
+          ),
+        );
+    }
+  }
+}

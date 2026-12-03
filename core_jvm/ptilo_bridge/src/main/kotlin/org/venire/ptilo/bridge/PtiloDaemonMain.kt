@@ -1,0 +1,97 @@
+package org.venire.ptilo.bridge
+
+import kotlinx.coroutines.runBlocking
+import org.ptilo.core.application.AuthUseCases
+import org.ptilo.core.application.DownloadAndTaskUseCases
+import org.ptilo.core.application.PixivUseCases
+import org.ptilo.core.application.RecommendationHistoryUseCase
+import org.ptilo.core.application.SettingsUseCases
+import org.ptilo.infrastructure.network.OkHttpPixivAuthGateway
+import org.ptilo.infrastructure.network.PixivAppApiClient
+import org.ptilo.infrastructure.network.PixivDiagnosticsClient
+import org.ptilo.infrastructure.network.PixivDownloadClient
+import org.ptilo.infrastructure.storage.JvmPtiloStorageProvider
+import org.ptilo.mcp.PtiloMcpToolRegistry
+import org.ptilo.plugins.host.PtiloPluginHost
+import java.io.BufferedReader
+import java.io.InputStreamReader
+
+/**
+ * Venire Desktop 懒启动纯血 Kotlin NDJSON JSON-RPC 守护进程入口（ADR-0002 / ADR-0011）。
+ * 从 stdin 逐行读取 [BridgeRequest] JSON，分发至 Ptilo 纯 Kotlin Core，向 stdout 写出单行 [BridgeResponse]。
+ */
+fun main() {
+    val storage = JvmPtiloStorageProvider()
+    val accountRepo = storage.accountRepository
+    val settingsRepo = storage.settingsRepository
+    val authGateway = OkHttpPixivAuthGateway()
+    val apiGateway = PixivAppApiClient(accountRepo, authGateway)
+    val downloadGateway = PixivDownloadClient()
+    val diagnosticsGateway = PixivDiagnosticsClient()
+
+    val authUseCases = AuthUseCases(authGateway, accountRepo, settingsRepo)
+    val pixivUseCases = PixivUseCases(
+        pixivGateway = apiGateway,
+        accountRepository = accountRepo,
+        settingsRepository = settingsRepo,
+        historyRepository = storage.historyRepository,
+        muteRepository = storage.muteRepository,
+        watchLaterRepository = storage.watchLaterRepository,
+        keepRepository = storage.keepRepository,
+        downloadGateway = downloadGateway,
+        recommendationHistory = RecommendationHistoryUseCase(
+            storage.recommendationHistoryRepository,
+            accountRepo,
+            settingsRepo,
+        ),
+    )
+    val downloadUseCases = DownloadAndTaskUseCases(
+        apiGateway,
+        downloadGateway,
+        storage.taskRepository,
+        settingsRepo,
+    )
+    val settingsUseCases = SettingsUseCases(settingsRepo, diagnosticsGateway, accountRepo)
+    val pluginHost = PtiloPluginHost(pixivUseCases = pixivUseCases, platformName = "venire-daemon")
+    val mcpRegistry = PtiloMcpToolRegistry(
+        authUseCases = authUseCases,
+        pixivUseCases = pixivUseCases,
+        downloadAndTaskUseCases = downloadUseCases,
+        settingsUseCases = settingsUseCases,
+        pluginHost = pluginHost,
+        localPoolRepository = storage.localCollectionPoolRepository,
+    )
+
+    val dispatcher = PtiloBridgeDispatcher(
+        authUseCases = authUseCases,
+        pixivUseCases = pixivUseCases,
+        downloadUseCases = downloadUseCases,
+        settingsUseCases = settingsUseCases,
+        mcpRegistry = mcpRegistry,
+        localPoolRepository = storage.localCollectionPoolRepository,
+    )
+
+    val json = PtiloBridgeJson.instance
+    val reader = BufferedReader(InputStreamReader(System.`in`, Charsets.UTF_8))
+    try {
+        while (true) {
+            val line = reader.readLine() ?: break
+            val trimmed = line.trim()
+            if (trimmed.isEmpty()) continue
+            val response = try {
+                val req = json.decodeFromString(BridgeRequest.serializer(), trimmed)
+                runBlocking { dispatcher.dispatch(req) }
+            } catch (e: Throwable) {
+                BridgeResponse(
+                    id = "decode-error",
+                    ok = false,
+                    error = BridgeError(code = "BAD_JSON", message = e.message ?: "JSON 解析失败"),
+                )
+            }
+            println(json.encodeToString(BridgeResponse.serializer(), response))
+            System.out.flush()
+        }
+    } finally {
+        storage.close()
+    }
+}
