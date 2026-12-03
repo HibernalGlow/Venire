@@ -1,0 +1,73 @@
+import 'package:flutter/material.dart';
+import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:venire_contracts/venire_contracts.dart';
+import 'package:venire_shell_ui/venire_shell_ui.dart';
+
+import 'src/ptilo_interactive_workspace.dart';
+
+export 'package:ptilo_jvm/ptilo_jvm.dart'
+    show LoopbackPtiloTransport, PtiloCoreClient, PtiloCoreTransport, PtiloNdjsonDaemonTransport;
+export 'src/ptilo_interactive_workspace.dart';
+export 'src/ptilo_navigation_shell.dart';
+export 'src/ptilo_workspace_controller.dart';
+
+/// Ptilo 隔离模块适配入口（ADR-0011）：
+/// - 后端 100% 保持纯血 Kotlin（CMP 兼容），通过 `bridges/ptilo_jvm` 按需懒启动接入；
+/// - 前端 1:1 复刻原版 Ptilo 全 11 个主导航 Tab、三形态侧栏、气泡工作区、便当详情与快速回顾，
+///   并全面复用 Venire 公共组件（`venire_design_system` / `venire_workspace_bubbles` /
+///   `venire_bento_detail` / `venire_quick_review` / `venire_network_direct`）。
+final class PtiloModule implements VenireUiModule {
+  PtiloModule({PtiloCoreTransport? transport})
+    : _client = PtiloCoreClient(transport: transport ?? LoopbackPtiloTransport());
+
+  final PtiloCoreClient _client;
+
+  PtiloCoreClient get client => _client;
+
+  @override
+  ModuleDescriptor get descriptor => const ModuleDescriptor(
+    id: 'ptilo',
+    displayName: 'Ptilo',
+    summary: 'Pixiv / Booru 发现 · 纯血 Kotlin 后端 · 三态侧栏与气泡工作区 · 便当详情 · 快速回顾',
+    capabilities: {
+      ModuleCapability.illustDiscovery,
+      ModuleCapability.novelReader,
+      ModuleCapability.localTagPool,
+    },
+  );
+
+  @override
+  IconData get icon => Icons.auto_awesome_mosaic_rounded;
+
+  @override
+  Future<void> initialize(CapabilityDispatcher dispatcher) async {
+    await _client.connect();
+  }
+
+  @override
+  Future<void> dispose() async {
+    await _client.disconnect();
+  }
+
+  @override
+  Future<CapabilityResult> handleCapability(CapabilityRequest request) async {
+    if (request is SearchQueryRequest) {
+      return CapabilityResult.ok(
+        handledByModuleId: descriptor.id,
+        payload: {
+          'query': request.query,
+          'transport': _client.transport.transportName,
+        },
+      );
+    }
+    return CapabilityResult.unhandled('Ptilo 暂不处理 ${request.runtimeType}');
+  }
+
+  @override
+  Widget buildWorkspace(BuildContext context, CapabilityDispatcher dispatcher) {
+    return PtiloInteractiveWorkspace(
+      dispatcher: dispatcher,
+      client: _client,
+    );
+  }
+}

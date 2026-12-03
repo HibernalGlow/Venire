@@ -1,0 +1,13 @@
+name: module_fushi
+description: Fushi 媒体与学习套件隔离模块（仅消费独立包，隔离其 Riverpod 与 Drift 边界）
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  venire_contracts: any
+  venire_shell_ui: any

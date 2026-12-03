@@ -1,0 +1,24 @@
+name: module_ptilo
+description: Ptilo 插画/小说发现隔离模块（1:1 复刻悬浮岛/经典轨/底栏、气泡工作区、便当详情与快速回顾 UI）
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_svg: ^2.3.0
+  venire_contracts: any
+  venire_design_system: any
+  venire_shell_ui: any
+  venire_workspace_bubbles: any
+  venire_bento_detail: any
+  venire_quick_review: any
+  venire_network_direct: any
+  ptilo_jvm: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
