@@ -1,0 +1,17 @@
+# Venire 架构决策记录（ADR）索引
+
+所有重大架构调整均在此留档，作为后续迁移、上游同步与门禁验收的唯一权威口径。
+
+| 编号 | 标题 | 核心结论 | 状态 |
+| :--- | :--- | :--- | :--- |
+| [ADR-0001](./0001-platform-distribution-license.md) | 平台矩阵、薄壳独立分发与许可证治理 | `unified`/`ptilo` 主打 macOS+Android（预留 iOS 扩展）；`rossi_standalone` 保留全平台；全仓 GPL-3.0，源码复用优先 | 已采纳 |
+| [ADR-0002](./0002-core-flutter-separation-and-rust-first.md) | Core 与 Flutter 物理分离、Rust-First 与缓存/存储策略 | `core/`（纯 Rust）与 `flutter/` 严格分离；Rust-First 迁移；共享 `/Volumes/BOX/rossi-target` 与 APFS `~/.gradle`；引擎分库 + `venire_library` 统一索引 | 已采纳 |
+| [ADR-0003](./0003-per-module-vendor-and-upstream-sync.md) | 主力自维护仓库、Vendor 治理与按模块独立同步上游 | 自有代码直接迁入 Venire；仅外部上游进 `vendor/`；每个独立模块绑定各自上游并支持独立拉取合并 | 已采纳 |
+| [ADR-0004](./0004-source-contracts-prisma-and-engines.md) | 统一图源协议、Prisma/Fushi 接入与权威引擎收敛 | 四路图源统一进 `venire_source_contracts`；图漫归 Rossi、小说/媒体/P2P 归 Fushi、Pawchive/Booru 复用 `RarDog/Prisma` | 已采纳 |
+| [ADR-0005](./0005-shared-ui-packages-and-fushi-md3e.md) | 独立公共 UI 包、复用 Fushi MD3E 主题形状与交互协同 | 复用 Fushi 的 MD3E 主题/颜色/形状系统（剔除 Liquid Glass）；泳道/气泡/便当/回顾/手势全部抽成独立包 | 已采纳 |
+| [ADR-0006](./0006-parity-and-verification-gates.md) | 四道功能对齐与截图/自动化验收门禁 | 拒绝画皮：覆盖 Rossi+Breeze、Prisma、Ptilo P0–P2（含 Golden/实机截图与比例门禁）、Fushi+同步闭环 | 已采纳 |
+| [ADR-0007](./0007-unified-widget-board-and-fushi-scope.md) | 统一小组件体系与 Fushi 复用边界修订 | 以 Rossi `board_layout` 为底座融合 Ptilo `sizeClass`/`supportedSpans`/`accentRole`；Fushi 暂只复用不改动且不设独立 UI/入口 | 已采纳 |
+| [ADR-0008](./0008-pluggable-design-system-themes.md) | 可插拔高级主题体系（`VenireThemePack`） | MD3E 作为默认高级主题包深入接管形状/动效/表面令牌，同时通过 `ThemeExtension` 为未来其他风格主题留出插拔空间 | 已采纳 |
+| [ADR-0009](./0009-three-mode-sidebar-fushi-and-spring-motion.md) | 三形态侧栏（融合 Fushi Expressive 侧栏）与物理弹簧动效引擎 | 侧栏支持 `fushiExpressiveRail`/`floatingIslands`/`classicRail` 三形态热切换；落地 `SpringSimulation` 物理弹簧引擎与 `IndexedStack` 保活 | 已采纳 |
+| [ADR-0010](./0010-cross-platform-direct-network-rhttp-and-fallback.md) | 跨平台免代理直连多通道架构 | 主通道采用 Rust `rhttp`（DoH + ECH + SNI Bypass 兼容模式，借鉴 PixEz-Flutter）；保留原版 Ptilo JVM Conscrypt/Cronet 作为可选回退 | 已采纳 |
+| [ADR-0011](./0011-ptilo-pure-kotlin-cmp-compatibility.md) | Ptilo 后端纯血 Kotlin（CMP 兼容）与前端 1:1 Flutter 复刻边界 | 后端全部保持纯血 Kotlin（KMP/CMP 兼容），经 `core_jvm/ptilo_bridge` + `bridges/ptilo_jvm` 暴露；前端 `module_ptilo` 1:1 复刻 UI 并复用 Venire 公共组件 | 已采纳 |

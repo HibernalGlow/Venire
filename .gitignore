@@ -1,0 +1,23 @@
+.DS_Store
+.dart_tool/
+.packages
+build/
+pubspec.lock
+*.iml
+.idea/
+.gradle/
+local.properties
+target/
+core/target/
+
+# 发布签名材料：绝不入库。
+# app/build.gradle.kts 在 key.properties 缺失时回退 debug 签名，本机验收包照常可装可跑。
+*.keystore
+*.jks
+key.properties
+
+# 本机调试代理配置（含内网地址），按需本地保留。
+.env.proxy
+
+# Flutter 工具生成的插件清单，随 pubspec 变化自动重建。
+.flutter-plugins-dependencies

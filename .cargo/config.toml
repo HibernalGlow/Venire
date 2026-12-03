@@ -1,0 +1,7 @@
+# 与 Rossi 共用 /Volumes/BOX 上的 Rust 编译产物与增量缓存，避免重复编译大型依赖（ort/quickjs/wgpu 等）
+[build]
+target-dir = "/Volumes/BOX/rossi-target"
+
+[net]
+# 避免 libgit2 在拉取 git 依赖时报 SSL unexpected eof
+git-fetch-with-cli = true

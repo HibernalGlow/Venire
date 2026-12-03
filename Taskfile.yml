@@ -1,0 +1,123 @@
+version: '3'
+
+# Venire 统一构建与分发编排（Core 与 Flutter 严格分离；共享 /Volumes/BOX/rossi-target 与 APFS ~/.gradle）
+#   task pub                 全工作区依赖解析
+#   task analyze             全工作区 Flutter/Dart 静态分析
+#   task test                运行 Dart 核心与泳道判据
+#   task test:swimlane       运行 venire_swimlane 全部纯 Dart 几何与驻留判据
+#   task dev                 默认启动全量聚合版 unified（默认 --profile，可用 ENTRY=rossi|ptilo MODE=profile|debug）
+#   task dev:unified         运行全量聚合版（可传 ENTRY=rossi|ptilo 动态指定主入口）
+#   task dev:rossi           运行独立 Rossi 分发版
+#   task dev:ptilo           运行独立 Ptilo 分发版
+
+vars:
+  SDK_EXEC:
+    sh: |
+      pinned=$(sed -n 's/.*"flutter"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' .fvmrc 2>/dev/null | head -1)
+      if [ -n "$pinned" ] && command -v mise >/dev/null 2>&1; then
+        if mise ls --installed flutter 2>/dev/null | awk '{print $2}' | grep -qx "$pinned"; then
+          echo "mise exec flutter@$pinned --"
+        else
+          minor=$(echo "$pinned" | cut -d. -f1-2)
+          fallback=$(mise ls --installed flutter 2>/dev/null | awk '{print $2}' | grep "^${minor}\." | head -1)
+          if [ -n "$fallback" ]; then
+            echo "mise exec flutter@$fallback --"
+          fi
+        fi
+      elif [ -n "$pinned" ] && command -v puro >/dev/null 2>&1; then
+        echo "puro -e $pinned"
+      fi
+  FLUTTER: '{{.SDK_EXEC}} flutter'
+  DART: '{{.SDK_EXEC}} dart'
+  ENTRY: 'rossi'
+  MODE: 'profile'
+  XCODE_DEVELOPER: /Applications/Xcode.app/Contents/Developer
+  JDK21_HOME: /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
+
+env:
+  DEVELOPER_DIR: '{{.XCODE_DEVELOPER}}'
+  # 与 Rossi 共用 /Volumes/BOX 上的 Rust 编译缓存
+  CARGO_TARGET_DIR: /Volumes/BOX/rossi-target
+  # 与 Ptilo 共用 OpenJDK 21 与 APFS ~/.gradle 缓存
+  JAVA_HOME: '{{.JDK21_HOME}}'
+  GRADLE_USER_HOME: '{{.HOME}}/.gradle'
+
+tasks:
+  default:
+    desc: 列出所有可用任务
+    cmds:
+      - task --list
+
+  pub:
+    desc: 解析整个 Pub Workspace 依赖
+    cmds:
+      - '{{.FLUTTER}} pub get'
+
+  analyze:
+    desc: 对全工作区 Flutter/Dart 代码执行静态分析
+    cmds:
+      - '{{.DART}} analyze flutter/packages flutter/modules flutter/apps'
+
+  test:
+    desc: 运行核心契约、运行时、小组件、泳道、气泡、便当与快速回顾全部判据
+    cmds:
+      - '{{.DART}} test flutter/packages/venire_contracts flutter/packages/venire_runtime flutter/packages/venire_widget_board'
+      - '{{.FLUTTER}} test flutter/packages/venire_workspace_bubbles'
+      - '{{.FLUTTER}} test flutter/apps/unified/test/widget_test.dart'
+      - task: test:swimlane
+      - task: test:ptilo-ui
+
+  test:swimlane:
+    desc: 运行 venire_swimlane 全部纯 Dart 几何与驻留判据
+    dir: flutter/packages/venire_swimlane
+    cmds:
+      - '{{.DART}} run test/strip_metrics_check.dart'
+      - '{{.DART}} run test/dwell_check.dart'
+      - '{{.DART}} run test/lane_focus_check.dart'
+      - '{{.DART}} run test/reveal_zones_check.dart'
+
+  test:ptilo-ui:
+    desc: 运行 Ptilo 便当求解器、StackReviewEngine 几何与 Flutter 交互一致性测试
+    cmds:
+      - '{{.FLUTTER}} test flutter/packages/venire_bento_detail/test/bento_solver_check.dart'
+      - '{{.FLUTTER}} test flutter/packages/venire_quick_review/test/stack_geometry_check.dart'
+      - '{{.FLUTTER}} test flutter/modules/module_ptilo/test/ptilo_ui_parity_test.dart --exclude-tags golden'
+
+  test:ptilo-golden:
+    desc: 生成/比对 Ptilo Flutter 双端 Golden 截图（与原版 Ptilo/assets/readme/showcase-hero-zh.png 对照）
+    dir: flutter/modules/module_ptilo
+    cmds:
+      - '{{.FLUTTER}} test --update-goldens --tags golden test/ptilo_ui_parity_test.dart'
+
+  dev:
+    desc: 默认启动全量聚合版 unified（默认 --profile；可用 ENTRY=rossi|ptilo MODE=debug 覆盖）
+    cmds:
+      - task: dev:unified
+
+  dev:unified:
+    desc: 运行聚合版（默认 --profile；入口可通过 ENTRY=rossi|ptilo 动态指定）
+    dir: flutter/apps/unified
+    cmds:
+      - '{{.FLUTTER}} run --{{.MODE}} -d macos --dart-define=VENIRE_ENTRY={{.ENTRY}}'
+
+  rust:rossi:
+    desc: 增量编译 Rossi Rust 核心 windcore（复用 /Volumes/BOX/rossi-target）
+    dir: core/rossi_rust
+    env:
+      CARGO_PROFILE_RELEASE_STRIP: none
+      CARGO_BUILD_JOBS: '1'
+      PKG_CONFIG_PATH: /opt/homebrew/lib/pkgconfig
+    cmds:
+      - cargo build -p windcore --release
+
+  dev:rossi:
+    desc: 运行完整移植的独立 Rossi 分发壳（macOS；默认 --profile；native assets hook 复用 /Volumes/BOX/rossi-target/native-assets-hook）
+    dir: flutter/apps/rossi_standalone
+    cmds:
+      - '{{.FLUTTER}} run --{{.MODE}} -d macos'
+
+  dev:ptilo:
+    desc: 运行独立 Ptilo 分发壳（默认 --profile）
+    dir: flutter/apps/ptilo_standalone
+    cmds:
+      - '{{.FLUTTER}} run --{{.MODE}} -d macos'

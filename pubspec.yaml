@@ -1,0 +1,33 @@
+name: venire_workspace
+description: Venire 主力融合仓库（Core 与 Flutter 严格分离 · Rust-First · 独立分发壳）
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+
+workspace:
+  - flutter/packages/venire_contracts
+  - flutter/packages/venire_runtime
+  - flutter/packages/venire_design_system
+  - flutter/packages/venire_shell_ui
+  - flutter/packages/venire_swimlane
+  - flutter/packages/venire_workspace_bubbles
+  - flutter/packages/venire_bento_detail
+  - flutter/packages/venire_quick_review
+  - flutter/packages/venire_widget_board
+  - flutter/packages/venire_network_direct
+  - bridges/ptilo_jvm
+  - flutter/modules/module_rossi
+  - flutter/modules/module_ptilo
+  - flutter/modules/module_fushi
+  - flutter/apps/unified
+  - flutter/apps/rossi_standalone
+  - flutter/apps/ptilo_standalone
+
+dependency_overrides:
+  meta: ^1.19.0
+  permission_handler_windows:
+    git:
+      url: https://github.com/deretame/flutter-permission-handler.git
+      ref: 11aea60
+      path: permission_handler_windows
