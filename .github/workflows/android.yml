@@ -103,6 +103,26 @@ jobs:
             || { echo "::error::vendor/ptilo 没拉下来，includeBuild 会退化成空 build"; exit 1; }
           echo "✅ vendor/ptilo 就位：$(git -C vendor/ptilo rev-parse --short HEAD)"
 
+          # ptilo 自己还有三个嵌套 upstream 子模块，其中两个的源码被 ptilo 的
+          # 构建脚本直接抽进生成目录（不是可选的）：
+          #   - upstream/pixiv-shaft：storage / core:domain / core:application /
+          #     shared / pixiv-network / reader 共 7 个模块的 build.gradle.kts
+          #     从它抽 SnapshotArchive.kt、SearchFilterV3.kt 等
+          #   - upstream/pipixiv：infrastructure:pipixiv-transport 从它抽传输层源码
+          # 缺了会在各模块的 Sync/Extract 任务里报「找不到声明」，而不是在
+          # clone 阶段 —— 所以这里显式拉并当场判据。
+          # upstream/kototoro 只有 :reader 模块用，unified 的 dependencySubstitution
+          # 不引 :reader，不必拉（省一份浅克隆）。
+          git -C vendor/ptilo submodule init upstream/pixiv-shaft upstream/pipixiv
+          git -C vendor/ptilo submodule update --depth 1 upstream/pixiv-shaft upstream/pipixiv
+
+          # 判据 3：storage 模块抽的两个文件必须真的在。
+          test -f vendor/ptilo/upstream/pixiv-shaft/app/src/main/java/ceui/pixiv/snapshot/SnapshotArchive.kt \
+            || { echo "::error::upstream/pixiv-shaft 没拉下来，storage 模块的 Sync 任务会失败"; exit 1; }
+          test -f vendor/ptilo/upstream/pixiv-shaft/app/src/main/java/ceui/pixiv/snapshot/SnapshotModels.kt \
+            || { echo "::error::upstream/pixiv-shaft 不完整，SnapshotModels.kt 缺失"; exit 1; }
+          echo "✅ upstream/pixiv-shaft + upstream/pipixiv 就位"
+
       - name: 释放磁盘空间
         working-directory: .
         run: |
