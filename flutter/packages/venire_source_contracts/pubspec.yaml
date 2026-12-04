@@ -1,0 +1,10 @@
+name: venire_source_contracts
+description: Venire 统一内容源协议层（ADR-0004：Pixiv / Prisma Booru & 创作者归档 / 漫画轻小说 / 本地库统一契约）
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dev_dependencies:
+  test: ^1.25.0
