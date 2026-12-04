@@ -2,13 +2,17 @@ name: Android 构建（Venire unified）
 
 # 只出 flutter/apps/unified 的 APK，产物名用项目名 Venire。
 #
-# unified 的构建链比 rossi_standalone 干净得多，这份 workflow 因此短很多：
-#   - 没有 rust/ 符号链、没有 hook/build.dart（native assets）
-#   - 没有 third_party/ 下的 ncnn / waifu2x CLI / dav1d 交叉编译
-#   - module_rossi / module_ptilo / module_prisma 都是纯 Dart，没有 android 目录
-#   - unified/android/settings.gradle.kts 只 include(":app")，没有 includeBuild ptilo_bridge
-# 所以不需要拉 vendor/ptilo（私有仓，GITHUB_TOKEN 也拉不到），
-# 也不需要 vendor/rossi 的 rust 树。
+# unified 需要的两条子模块链（缺一条构建就红，别再以为它是纯 Dart 壳）：
+#   1. vendor/rossi —— unified → module_rossi → zephyr → hook/build.dart
+#      → RustBuilder 编 core/rossi_rust 的 windcore。rust/ 与 core/rossi_rust
+#      都是符号链，最终指向这个 submodule。
+#   2. vendor/ptilo —— unified/android/settings.gradle.kts 用 includeBuild
+#      内嵌它的 KMP 核心（ADR-0011），把 org.ptilo:* 全部 substitution 到
+#      它的 :core:* / :infrastructure:* / :mcp 子项目。Ptilo 后端在 Android 上
+#      是进程内 Kotlin（MethodChannel），不走桌面端那种独立 JVM daemon。
+#      vendor/ptilo 现已公开，可匿名拉取。
+# unified 没有 third_party/ 下的 ncnn / waifu2x CLI / dav1d 交叉编译，
+# 也没有 rossi_standalone 那套 script/android 原生依赖脚本。
 #
 # 签名链路与 rossi 同源（docs/android-signing-infisical.md）：
 #   Infisical OIDC → 4 个环境变量 → prepare_signing_from_infisical.py
@@ -62,31 +66,42 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-          # 不能写 submodules: recursive。vendor/ptilo 是**私有仓**，
-          # GITHUB_TOKEN 拉不到，recursive 会让 checkout 直接红在
-          # "repository not found"。下面单独只拉 vendor/rossi。
+          # 不用 submodules: recursive。checkout 的子模块步骤不区分公开/私有，
+          # 一旦有拉不到的就会整个 checkout 红。下面按路径逐个拉，判据各自独立。
           submodules: false
 
-      # unified 的依赖链是 unified → module_rossi → zephyr（就是 rossi_standalone
-      # 那个包）→ hook/build.dart → RustBuilder → core/rossi_rust 的 windcore。
-      # 所以 unified 必须编 Rust，而 rust/ 与 core/rossi_rust 都是符号链，
-      # 最终指向 vendor/rossi 这个 submodule（公开仓，可匿名拉取）。
+      # unified 有两条必须落地的子模块链，缺一条构建就红：
+      #   1. vendor/rossi —— rust/ 与 core/rossi_rust 都是符号链，最终指向它。
+      #      依赖链：unified → module_rossi → zephyr → hook/build.dart → RustBuilder。
+      #   2. vendor/ptilo —— unified/android/settings.gradle.kts 用 includeBuild
+      #      内嵌它的 KMP 核心（ADR-0011），dependencySubstitution 把
+      #      org.ptilo:* 全部映射到它的 :core:* / :infrastructure:* / :mcp 等子项目。
+      #      缺了它 Gradle 会把空目录当成名为 'ptilo' 的 build，报
+      #      "Project with path ':core:contracts' not found in build ':ptilo'"。
       # ⚠️ 本步必须 working-directory: . —— 文件头的 defaults.run.working-directory
       # 是 flutter/apps/unified，在那里跑找不到仓库根的 .gitmodules，
       # 会报 "pathspec 'vendor/rossi' did not match any file(s) known to git"。
-      - name: 拉取 vendor/rossi 子模块（rust 符号链的实体）
+      - name: 拉取 vendor/rossi 与 vendor/ptilo 子模块
         working-directory: .
         run: |
           set -euo pipefail
           # checkout 用了 submodules: false，git 只把 gitlink 放进索引，
           # .git/config 里没有 submodule.<name>.url。直接 update --init 会报
           # pathspec 不认；先 submodule init 注册再 update。
-          git submodule init vendor/rossi
-          git submodule update --depth 1 vendor/rossi
-          # 判据：符号链必须真的能解析到 Cargo.toml。
+          git submodule init vendor/rossi vendor/ptilo
+          git submodule update --depth 1 vendor/rossi vendor/ptilo
+
+          # 判据 1：rust 符号链必须真的能解析到 Cargo.toml。
           test -f flutter/apps/rossi_standalone/rust/Cargo.toml \
             || { echo "::error::rust 符号链未解析到 Cargo.toml，vendor/rossi 没拉下来"; exit 1; }
           echo "✅ vendor/rossi 就位：$(readlink flutter/apps/rossi_standalone/rust)"
+
+          # 判据 2：ptilo 的 settings.gradle.kts 必须在，否则 includeBuild 会
+          # 退化成一个空 build，Gradle 在 configure 阶段才报「项目找不到」，
+          # 那时报错信息离根因很远。
+          test -f vendor/ptilo/settings.gradle.kts \
+            || { echo "::error::vendor/ptilo 没拉下来，includeBuild 会退化成空 build"; exit 1; }
+          echo "✅ vendor/ptilo 就位：$(git -C vendor/ptilo rev-parse --short HEAD)"
 
       - name: 释放磁盘空间
         working-directory: .
