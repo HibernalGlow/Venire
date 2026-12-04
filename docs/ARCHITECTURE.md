@@ -1,22 +1,16 @@
 # Venire 架构总览（Core 与 Flutter 严格分离 · Rust-First · Vendor 治理）
 
-Venire 是后续主力自维护仓库：Rossi 与 Ptilo 的自有业务源码直接迁入本仓演进，仅将真正的**外部第三方上游**放进 `vendor/`（与 Rossi 的 `vendor/mimageviewer` 同款模式）。
+Venire 是统一聚合与多端分发仓库：通过真实 git submodule 在 `vendor/` 下挂载 Rossi 与 Ptilo 子仓库并各自独立工作在 `venire` 分支上（[ADR-0003](adr/0003-per-module-vendor-and-upstream-sync.md)），确保互不撞车且随时可双向合并反补。
 
 ## 1. 顶层目录边界（框架无关核心 vs Flutter 专用层）
 
 ```text
 Venire/
-├── core/                  # 【框架无关 Rust 核心 Workspace】零 Flutter/UI 依赖，可被未来任意端/CLI/MCP 复用
-│   ├── windcore/          # Breeze JS 插件沙箱（rquickjs）、网络、压缩包、同步
-│   ├── local_core/        # 散图 / CBZ / CBR / JXL / AVIF 无损解码
-│   ├── ocr_core/          # 漫画成品页六步 OCR + LaMa 擦字 + 翻译
-│   ├── gpu_present/       # wgpu + Metal 零拷贝呈现引擎
-│   ├── operation_binding_core/ # JSON v2 多设备键位映射
-│   ├── venire_library/    # （新增 Rust）统一 SQLite 索引库（收藏/留存/进度/标签映射/气泡栈）
-│   └── venire_gesture_core/    # （迁移 Rust）$1 Unistroke 单笔手势识别，接入 operation_binding_core
+├── core/                  # 【框架无关 Rust 核心入口】零 Flutter/UI 依赖
+│   └── rossi_rust -> ../vendor/rossi/rust  # 相对软链直通 vendor/rossi 子模块 Rust Workspace（含 windcore/local_core/ocr_core/gpu_present/operation_binding_core）
 │
-├── core_jvm/              # 【纯血 Kotlin/KMP 后端核心】100% 保持 Compose Multiplatform (Ptilo) 兼容，通过 Gradle includeBuild 零拷贝直连 Ptilo 纯 Kotlin 模块与桥接守护进程（ADR-0011）
-│   └── ptilo_bridge/      # 纯 Kotlin NDJSON JSON-RPC 守护桥，暴露 Ptilo 全量用例、按需标签池与手势引擎
+├── core_jvm/              # 【纯血 Kotlin/KMP 桥接层】100% 保持 Compose Multiplatform (Ptilo) 兼容（ADR-0011）
+│   └── ptilo_bridge/      # 通过 includeBuild("../../vendor/ptilo") 直连 vendor/ptilo 子模块，提供 NDJSON JSON-RPC 守护桥
 │
 ├── bridges/               # 【薄桥接层】只做语言胶水，不含业务逻辑
 │   ├── flutter_frb/       # FRB 2.12.0 + hook/build.dart（复用 /Volumes/BOX/rossi-target/native-assets-hook）
@@ -27,7 +21,9 @@ Venire/
 │   ├── modules/           # 隔离业务模块（module_rossi / module_ptilo / module_fushi / module_prisma）
 │   └── apps/              # 薄分发外壳（unified / rossi_standalone / ptilo_standalone）
 │
-└── vendor/                # 【纯外部第三方上游】只放外部仓库（mimageviewer / pixiv-shaft / pipixiv / fushi / prisma）
+└── vendor/                # 【真实 Git Submodule 层】自带独立 .git，各自在 venire 分支工作（ADR-0003）
+    ├── rossi/             # HibernalGlow/rossi.git (branch: venire) + 嵌套 vendor/mimageviewer
+    └── ptilo/             # HibernalGlow/Ptilo.git (branch: venire) + 嵌套 upstream/pipixiv & upstream/pixiv-shaft
 ```
 
 ## 2. Rust-First 迁移原则

@@ -1,13 +1,15 @@
-# ADR-0003：主力自维护仓库、Vendor 治理与按模块独立同步上游
+# ADR-0003：Vendor Git Submodule 治理、独立 `venire` 分支隔离与上游双向反补
 
-- **状态**：已采纳（2026-12-03）
-- **决策背景**：Venire 将成为后续唯一主力开发仓库，不再回到旧的 `rossi` / `Ptilo` 仓库分别维护；但每个独立业务模块仍然依赖各自的外部开源上游，必须支持按模块独立拉取与合并上游更新。
+- **状态**：已采纳（2026-12-03 修订）
+- **决策背景**：Venire 聚合 Rossi 与 Ptilo，而原 `HibernalGlow/rossi` 与 `HibernalGlow/Ptilo` 仓库也在持续演进并合并各自上游。通过真实 git submodule + 独立 `venire` 分支隔离，既能让子仓库与原仓库各自合并上游互不撞车，又能随时将 Venire 期间沉淀的核心优化反补回原仓库。
 
 ## 决策
 
-1. **自有代码一等迁入，外部上游统一进 `vendor/`**：
-   - Rossi 与 Ptilo 的自有业务代码直接迁入 Venire（`core/`、`core_jvm/`、`flutter/`）演进，不再通过软链回指旧仓库。
-   - 所有**外部第三方上游仓库**统一收口到 `Venire/vendor/`（与 Rossi 原 `vendor/mimageviewer` 同款模式），以 git submodule 或独立追踪分支管理。
+1. **核心子仓库以真实 Git Submodule 挂载于 `vendor/`，各自工作在 `venire` 分支**：
+   - `vendor/rossi`（`HibernalGlow/rossi`，嵌套 `vendor/mimageviewer`，附加 `upstream` 指向 `breeze-project-org/Breeze`）：跟踪 `venire` 分支（基于 `main` 切出）；Venire 通过相对软链 `core/rossi_rust -> ../vendor/rossi/rust` 消费 Rust 核心，共享 `/Volumes/BOX/rossi-target` 缓存。
+   - `vendor/ptilo`（`HibernalGlow/Ptilo`，嵌套 `upstream/pipixiv`、`upstream/pixiv-shaft`）：跟踪 `venire` 分支（基于 `feat/tomato-base` 切出）；`core_jvm/ptilo_bridge/settings.gradle.kts` 通过 `includeBuild("../../vendor/ptilo")` 直连纯血 Kotlin/CMP 核心（ADR-0011），Gradle 缓存保留在本机 APFS `~/.gradle/caches`。
+   - **提交顺序铁律（先子后主）**：在子模块内一律停留在 `venire` 分支工作，不直接改原仓库默认分支；核心修改先在子模块 `venire` 分支提交，再回 Venire 主仓更新 gitlink 指针。禁止退化为无 `.git` 拷贝或反向硬编码外部同级路径，禁止将 Venire 壳代码混入子模块。
+   - **双向反补**：拉取更新时在子模块 `venire` 分支合并各自原分支或外部上游；需要反补原仓库时，将 `venire` 分支直接 `merge` 或 `cherry-pick` 回原仓库默认分支（`main` / `feat/tomato-base`）。
 2. **按模块独立上游映射表（独立拉取、独立合并、互不牵连）**：
 
 | 模块 | 对应外部上游（`vendor/` 或 remote） | 独立同步与合并边界 |
