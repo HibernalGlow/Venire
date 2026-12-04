@@ -626,6 +626,24 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
       orElse: () => c.bubbles.workspaces.first,
     );
 
+    final localDetailId = current.activeLocalDetailId;
+    if (localDetailId != null) {
+      final detailArt = c.knownArtworksPool.firstWhere(
+        (a) => a.id == localDetailId,
+        orElse: () => PtiloWorkspaceController.catalog.first,
+      );
+      return PtiloBentoDetailView(
+        artwork: detailArt,
+        controller: c,
+        initialPage: 0,
+        onClose: c.bubbles.popOneLevel,
+        onOpenArtwork: (nextArt, {int page = 0}) =>
+            c.bubbles.openLocalDetail(current.workspaceId, nextArt.id),
+        onOpenTagSearch: (_) => c.bubbles.unfocusToMain(),
+        onHandoffToRossi: (art, {int page = 0}) => widget.onOpenDetail(art),
+      );
+    }
+
     if (current.kind == WorkspaceBubbleKind.novel) {
       return _buildNovelWorkspace(context, c, current);
     }
@@ -786,10 +804,10 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
                                   ),
                                   favoriteTags: c.favoriteTags,
                                   blockedTags: c.mutedTags.toSet(),
-                                  onOpenDetail: () {
-                                    c.bubbles.unfocusToMain();
-                                    widget.onOpenDetail(art);
-                                  },
+                                  onOpenDetail: () => c.bubbles.openLocalDetail(
+                                    current.workspaceId,
+                                    art.id,
+                                  ),
                                   onToggleBookmark: () => c.toggleBookmark(art),
                                   onOpenArtist: () => c.openArtistBubble(
                                     art.artistId,

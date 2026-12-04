@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
 /// 基于真实 `SpringSimulation` 的物理弹簧曲线（用于驱动隐式动画与过渡）。
-/// 与 Compose MD3E `MotionScheme.expressive()` 保持一致：支持轻微过冲与自然阻尼收尾。
+/// 对齐原版 Ptilo CMP `PtiloGlobalMotionTest.kt`：采用临界阻尼（`dampingRatio = 1.0`），
+/// 保证进度严格收敛于 `[0.0, 1.0]`、绝不发生过冲（Overshoot）。
 class VenireSpringCurve extends Curve {
   VenireSpringCurve(
     this.spring, {
@@ -22,31 +23,31 @@ class VenireSpringCurve extends Curve {
   }
 }
 
-/// Material 3 Expressive 弹簧与过渡参数（对应 Compose `MotionScheme.expressive()`）。
-/// 遵循无悬停弹跳、移动设置页轻量化原则。
+/// Material 3 Expressive 弹簧与过渡参数（对齐原版 Ptilo `PtiloExpressiveMotionScheme`）。
+/// 遵循无悬停弹跳、临界阻尼零过冲（`damping = 2 * sqrt(stiffness * mass)`）原则。
 abstract final class VenireMotion {
   static const SpringDescription defaultSpatial = SpringDescription(
     mass: 1.0,
     stiffness: 380.0,
-    damping: 33.14, // dampingRatio = 0.85
+    damping: 39.0, // critically damped: dampingRatio >= 1.0 (2*sqrt(380)=38.987)
   );
 
   static const SpringDescription fastSpatial = SpringDescription(
     mass: 1.0,
     stiffness: 620.0,
-    damping: 40.84, // dampingRatio = 0.82
+    damping: 49.85, // critically damped: dampingRatio >= 1.0 (2*sqrt(620)=49.800)
   );
 
   static const SpringDescription snappyPress = SpringDescription(
     mass: 1.0,
     stiffness: 780.0,
-    damping: 49.15, // dampingRatio = 0.88
+    damping: 55.90, // critically damped: dampingRatio >= 1.0 (2*sqrt(780)=55.857)
   );
 
   static const SpringDescription sheetSettle = SpringDescription(
     mass: 1.0,
     stiffness: 420.0,
-    damping: 35.25, // dampingRatio = 0.86
+    damping: 41.0, // critically damped: dampingRatio >= 1.0 (2*sqrt(420)=40.988)
   );
 
   static final Curve standardSpatialCurve = VenireSpringCurve(defaultSpatial);
