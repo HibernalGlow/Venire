@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:venire_bento_detail/venire_bento_detail.dart';
-import 'package:venire_network_direct/venire_network_direct.dart';
+import 'package:flutter/services.dart';
+import 'package:ptilo_jvm/ptilo_jvm.dart';
 
-import 'ptilo_navigation_shell.dart';
+import 'ptilo_async_image.dart';
 import 'ptilo_workspace_controller.dart';
 
-/// 数据统计与性能监控中心（对齐 Ptilo Stats + 性能监控中心）。
+/// 数据统计与性能监控中心（对齐原版 `StatsScreen` 与 `性能监控中心`）。
 class PtiloStatsView extends StatelessWidget {
   const PtiloStatsView({super.key, required this.controller});
 
@@ -13,43 +13,73 @@ class PtiloStatsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final caps = controller.capabilities;
-    final routePlan = const DirectRouteResolver().resolve(
-      host: 'app-api.pixiv.net',
-      config: controller.directNetworkConfig,
-    );
+    final scheme = Theme.of(context).colorScheme;
+    final cap = controller.capabilities;
+    final isLive = controller.isLiveBackend;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
       children: [
-        Text(
-          '数据统计与性能监控中心',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
+        Row(
+          children: [
+            Icon(Icons.query_stats_rounded, color: scheme.primary),
+            const SizedBox(width: 8),
+            Text(
+              '数据统计与性能监控中心',
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         Wrap(
           spacing: 12,
           runSpacing: 12,
           children: [
-            _MetricCard(label: 'Pixiv 收藏', value: '${controller.bookmarkedIds.length}'),
-            _MetricCard(label: '本地留存 Keep', value: '${controller.keptIds.length}'),
-            _MetricCard(label: '稍后再看', value: '${controller.watchLaterItems.length}'),
-            _MetricCard(label: '按需标签池', value: '${controller.localPools.length}'),
-            _MetricCard(label: 'MCP 原子工具', value: '${caps?.mcpToolCount ?? 31}'),
-            _MetricCard(label: '手势模板数', value: '${caps?.gestureTemplateCount ?? 14}'),
+            _MetricCard(
+              title: '运行内核',
+              value: isLive ? 'Kotlin 守护进程' : '协议回环',
+              subtitle: cap?.backendEngine ?? 'ptilo-pure-kotlin-cmp',
+            ),
+            _MetricCard(
+              title: '已载入作品',
+              value: '${controller.knownArtworksPool.length}',
+              subtitle: '推荐 ${controller.recommendItems.length} · 榜单 ${controller.rankingItems.length}',
+            ),
+            _MetricCard(
+              title: '本地留存 Keep',
+              value: '${controller.keptIds.length}',
+              subtitle: '收藏 ${controller.bookmarkedIds.length} · 稍后再看 ${controller.watchLaterItems.length}',
+            ),
+            _MetricCard(
+              title: '按需标签池',
+              value: '${controller.localPools.length}',
+              subtitle: '纯血 Kotlin 5 表倒排索引',
+            ),
+            _MetricCard(
+              title: 'MCP / 手势模板',
+              value:
+                  '${cap?.mcpToolCount ?? 32} / ${cap?.gestureTemplateCount ?? 16}',
+              subtitle: '支持方法 ${cap?.supportedMethods.length ?? 0} 项',
+            ),
           ],
         ),
         const SizedBox(height: 14),
         Card(
           child: ListTile(
-            leading: const Icon(Icons.memory_rounded),
-            title: const Text('纯血 Kotlin 后端与直连通道状态'),
+            leading: Icon(
+              isLive ? Icons.verified_rounded : Icons.science_outlined,
+              color: isLive ? scheme.primary : scheme.tertiary,
+            ),
+            title: Text(
+              isLive
+                  ? '纯血 Kotlin 后端直连已就绪（ADR-0011）'
+                  : '当前处于协议回环模式（离线测试/无守护进程）',
+            ),
             subtitle: Text(
-              '后端引擎: ${caps?.backendEngine ?? 'ptilo-pure-kotlin-cmp'}\n'
-              '传输通道: ${controller.client.transport.transportName}\n'
-              '直连策略: ${routePlan.effectiveMode.label} (SNI=${routePlan.sendSni}, ECH=${routePlan.useEch})',
+              '传输通道：${controller.client.transport.transportName} · '
+              '已登录账号：${controller.authStatus?.activeUserName ?? '未登录（浏览导览流）'}',
             ),
           ),
         ),
@@ -59,26 +89,45 @@ class PtiloStatsView extends StatelessWidget {
 }
 
 class _MetricCard extends StatelessWidget {
-  const _MetricCard({required this.label, required this.value});
-  final String label;
+  const _MetricCard({
+    required this.title,
+    required this.value,
+    required this.subtitle,
+  });
+
+  final String title;
   final String value;
+  final String subtitle;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return SizedBox(
-      width: 156,
+      width: 210,
       child: Card(
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: Theme.of(context).textTheme.labelMedium),
+              Text(
+                title,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
               const SizedBox(height: 6),
               Text(
                 value,
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -89,60 +138,262 @@ class _MetricCard extends StatelessWidget {
   }
 }
 
-/// 我的：多账号切换（含 Booru Cookie）、阅读进度自动恢复、云同步快照。
-class PtiloMeView extends StatelessWidget {
+/// 我的：真实 Pixiv PKCE / Refresh Token 登录、多账号切换与云同步。
+class PtiloMeView extends StatefulWidget {
   const PtiloMeView({super.key, required this.controller});
 
   final PtiloWorkspaceController controller;
 
   @override
+  State<PtiloMeView> createState() => _PtiloMeViewState();
+}
+
+class _PtiloMeViewState extends State<PtiloMeView> {
+  final TextEditingController _refreshTokenController = TextEditingController();
+  final TextEditingController _pkceCodeController = TextEditingController();
+  PtiloPkceLoginStart? _pkceSession;
+  String? _loginMessage;
+  bool _submitting = false;
+
+  @override
+  void dispose() {
+    _refreshTokenController.dispose();
+    _pkceCodeController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submitRefreshToken() async {
+    final token = _refreshTokenController.text.trim();
+    if (token.isEmpty || _submitting) return;
+    setState(() {
+      _submitting = true;
+      _loginMessage = null;
+    });
+    final err = await widget.controller.loginWithRefreshToken(token);
+    if (!mounted) return;
+    setState(() {
+      _submitting = false;
+      _loginMessage = err == null ? 'Refresh Token 登录成功，已刷新全部实时数据流' : '登录失败：$err';
+    });
+    if (err == null) _refreshTokenController.clear();
+  }
+
+  Future<void> _startPkce() async {
+    final session = await widget.controller.startPkceLogin();
+    if (!mounted) return;
+    setState(() {
+      _pkceSession = session;
+      _loginMessage = session == null ? '无法生成 PKCE 登录链接' : '已生成 Pixiv OAuth 链接，请在浏览器登录并粘贴回调 code';
+    });
+  }
+
+  Future<void> _completePkce() async {
+    final session = _pkceSession;
+    final code = _pkceCodeController.text.trim();
+    if (session == null || code.isEmpty || _submitting) return;
+    setState(() {
+      _submitting = true;
+      _loginMessage = null;
+    });
+    final err = await widget.controller.completePkceLogin(
+      codeOrCallbackUrl: code,
+      codeVerifier: session.codeVerifier,
+    );
+    if (!mounted) return;
+    setState(() {
+      _submitting = false;
+      _loginMessage = err == null ? 'OAuth 登录成功，已激活账号' : '授权码交换失败：$err';
+    });
+    if (err == null) {
+      _pkceCodeController.clear();
+      _pkceSession = null;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final c = widget.controller;
+    final scheme = Theme.of(context).colorScheme;
+    final auth = c.authStatus;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
       children: [
-        Text(
-          '我的 · 多账号与云同步',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
+        Row(
+          children: [
+            Icon(Icons.account_circle_rounded, color: scheme.primary),
+            const SizedBox(width: 8),
+            Text(
+              '我的 · 多账号与云同步',
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
         Card(
-          child: Column(
-            children: [
-              for (final acc in controller.accounts)
-                ListTile(
-                  leading: CircleAvatar(child: Text(acc.source.substring(0, 1).toUpperCase())),
-                  title: Text(acc.userName),
-                  subtitle: Text('${acc.source} · @${acc.userAccount} · UID ${acc.userId}'),
-                  trailing: acc.isActive
-                      ? const Chip(label: Text('当前账号'))
-                      : TextButton(
-                          onPressed: () => controller.switchAccount(acc.userId),
-                          child: const Text('切换'),
-                        ),
-                ),
-            ],
+          child: ListTile(
+            leading: PtiloAvatarImage(
+              url: auth?.activeAvatarUrl ?? '',
+              name: auth?.activeUserName ?? '访客',
+              client: c.client,
+              size: 44,
+            ),
+            title: Text(
+              auth?.authenticated == true
+                  ? '${auth!.activeUserName} (@${auth.activeUserAccount})'
+                  : '未登录 Pixiv 账号（当前浏览公开导览流）',
+            ),
+            subtitle: Text(
+              '本地已存 ${c.accounts.length} 个账号 · 后端：${c.client.transport.transportName}',
+            ),
+            trailing: FilledButton.tonalIcon(
+              onPressed: c.triggerCloudSync,
+              icon: const Icon(Icons.cloud_sync_rounded, size: 16),
+              label: const Text('云同步'),
+            ),
           ),
         ),
-        const SizedBox(height: 10),
-        SwitchListTile(
-          title: const Text('阅读进度静默自动恢复（每次自动恢复）'),
-          subtitle: const Text('进入漫画/小说或气泡工作区时自动恢复上次位置'),
-          value: controller.silentAutoRestoreProgress,
-          onChanged: controller.setSilentAutoRestore,
-        ),
-        const SizedBox(height: 10),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.cloud_sync_rounded),
-            title: const Text('统一压缩云同步快照（WebDAV / S3 / fushi_p2p）'),
-            subtitle: Text(
-              controller.lastSyncStatus ?? '包含收藏、Keep、标签池、手势绑定与 Booru 账号',
+        if (c.lastSyncStatus != null) ...[
+          const SizedBox(height: 8),
+          Card(
+            color: scheme.primaryContainer.withValues(alpha: 0.4),
+            child: ListTile(
+              dense: true,
+              leading: const Icon(Icons.check_circle_outline_rounded),
+              title: Text(c.lastSyncStatus!),
             ),
-            trailing: FilledButton(
-              onPressed: controller.triggerCloudSync,
-              child: const Text('立即同步'),
+          ),
+        ],
+        const SizedBox(height: 12),
+        // 多账号切换列表
+        if (c.accounts.isNotEmpty) ...[
+          Text(
+            '已保存账号（直连 Kotlin AccountRepository）',
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          for (final acc in c.accounts)
+            Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: PtiloAvatarImage(
+                  url: acc.avatarUrl,
+                  name: acc.userName,
+                  client: c.client,
+                  size: 36,
+                ),
+                title: Text(acc.userName),
+                subtitle: Text('@${acc.userAccount} · UID ${acc.userId}'),
+                trailing: acc.isActive
+                    ? Chip(
+                        label: const Text('当前激活'),
+                        backgroundColor: scheme.primaryContainer,
+                      )
+                    : FilledButton.tonal(
+                        onPressed: () => c.switchAccount(acc.userId),
+                        child: const Text('切换'),
+                      ),
+              ),
+            ),
+          const SizedBox(height: 12),
+        ],
+        // 登录卡片（Refresh Token + PKCE OAuth）
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '登录新 Pixiv 账号（纯血 Kotlin AuthUseCases）',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _refreshTokenController,
+                        obscureText: true,
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          hintText: '粘贴 Pixiv Refresh Token 快速登录',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: _submitting ? null : _submitRefreshToken,
+                      child: const Text('Token 登录'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _startPkce,
+                      icon: const Icon(Icons.key_rounded, size: 16),
+                      label: const Text('生成 PKCE OAuth 登录链接'),
+                    ),
+                    if (_pkceSession != null)
+                      OutlinedButton.icon(
+                        onPressed: () => Clipboard.setData(
+                          ClipboardData(text: _pkceSession!.loginUrl),
+                        ),
+                        icon: const Icon(Icons.copy_rounded, size: 16),
+                        label: const Text('复制登录链接'),
+                      ),
+                  ],
+                ),
+                if (_pkceSession != null) ...[
+                  const SizedBox(height: 10),
+                  SelectableText(
+                    _pkceSession!.loginUrl,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: scheme.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _pkceCodeController,
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            hintText: '粘贴浏览器回调 URL 或授权 code',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton.tonal(
+                        onPressed: _submitting ? null : _completePkce,
+                        child: const Text('完成登录'),
+                      ),
+                    ],
+                  ),
+                ],
+                if (_loginMessage != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    _loginMessage!,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: scheme.primary,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ),
@@ -151,7 +402,7 @@ class PtiloMeView extends StatelessWidget {
   }
 }
 
-/// 下载中心（断点续传队列 + `DownloadPathPlanner` 可逆路径迁移）。
+/// 下载中心：真实 Kotlin 下载任务队列 + 可逆路径模板迁移。
 class PtiloDownloadsView extends StatefulWidget {
   const PtiloDownloadsView({super.key, required this.controller});
 
@@ -181,14 +432,22 @@ class _PtiloDownloadsViewState extends State<PtiloDownloadsView> {
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
+    final scheme = Theme.of(context).colorScheme;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
       children: [
-        Text(
-          '下载中心 · 可逆模板迁移',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
+        Row(
+          children: [
+            Icon(Icons.download_for_offline_rounded, color: scheme.primary),
+            const SizedBox(width: 8),
+            Text(
+              '下载中心 · 可逆模板迁移',
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
         Card(
@@ -197,30 +456,41 @@ class _PtiloDownloadsViewState extends State<PtiloDownloadsView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextField(
-                  controller: _templateController,
-                  decoration: const InputDecoration(
-                    labelText: 'DownloadPathPlanner 命名模板',
-                    border: OutlineInputBorder(),
+                Text(
+                  'DownloadPathPlanner 路径模板',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
+                Row(
                   children: [
-                    FilledButton(
-                      onPressed: () =>
-                          c.updateDownloadPathTemplate(_templateController.text),
-                      child: const Text('应用新模板'),
+                    Expanded(
+                      child: TextField(
+                        controller: _templateController,
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
                     ),
-                    if (c.previousPathTemplate != null)
+                    const SizedBox(width: 8),
+                    FilledButton.tonal(
+                      onPressed: () => c.updateDownloadPathTemplate(
+                        _templateController.text,
+                      ),
+                      child: const Text('应用模板'),
+                    ),
+                    if (c.previousPathTemplate != null) ...[
+                      const SizedBox(width: 6),
                       OutlinedButton(
                         onPressed: () {
                           c.rollbackDownloadPathTemplate();
                           _templateController.text = c.downloadPathTemplate;
                         },
-                        child: const Text('回滚历史模板'),
+                        child: const Text('回滚'),
                       ),
+                    ],
                   ],
                 ),
               ],
@@ -228,6 +498,13 @@ class _PtiloDownloadsViewState extends State<PtiloDownloadsView> {
           ),
         ),
         const SizedBox(height: 12),
+        if (c.downloadTasks.isEmpty)
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: Text('暂无下载任务，可在作品卡片或详情页点击下载原图')),
+            ),
+          ),
         for (final task in c.downloadTasks)
           Card(
             margin: const EdgeInsets.only(bottom: 8),
@@ -236,8 +513,10 @@ class _PtiloDownloadsViewState extends State<PtiloDownloadsView> {
               subtitle: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('${task.status} · ${task.outputPath}'),
-                  const SizedBox(height: 4),
+                  Text(
+                    '${task.status} · ${task.outputPath.isEmpty ? 'ID ${task.workId}' : task.outputPath}',
+                  ),
+                  const SizedBox(height: 6),
                   LinearProgressIndicator(value: task.progress),
                 ],
               ),
@@ -260,174 +539,6 @@ class _PtiloDownloadsViewState extends State<PtiloDownloadsView> {
               ),
             ),
           ),
-      ],
-    );
-  }
-}
-
-/// 声明式设置中心：侧栏三形态、直连多通道、端侧翻译风格、弹幕过滤与纯血 Kotlin 手势命令测试区。
-class PtiloSettingsView extends StatelessWidget {
-  const PtiloSettingsView({
-    super.key,
-    required this.controller,
-    required this.sidebarStyle,
-    required this.onChangeSidebarStyle,
-  });
-
-  final PtiloWorkspaceController controller;
-  final PtiloSidebarStyle sidebarStyle;
-  final ValueChanged<PtiloSidebarStyle> onChangeSidebarStyle;
-
-  @override
-  Widget build(BuildContext context) {
-    final rec = controller.lastGestureResult;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
-      children: [
-        Text(
-          '设置中心（ADR-0009 / 0010 / 0011）',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('桌面/平板三形态侧栏', style: TextStyle(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final style in PtiloSidebarStyle.values)
-                      ChoiceChip(
-                        label: Text(style.label),
-                        selected: sidebarStyle == style,
-                        onSelected: (_) => onChangeSidebarStyle(style),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('免代理直连多通道（venire_network_direct）', style: TextStyle(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final mode in DirectTransportMode.values)
-                      ChoiceChip(
-                        label: Text(mode.label),
-                        selected: controller.directNetworkConfig.mode == mode,
-                        onSelected: (_) => controller.setDirectNetworkConfig(
-                          DirectTransportConfig(
-                            mode: mode,
-                            dohPreset: controller.directNetworkConfig.dohPreset,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('端侧轻量翻译（标题/画师名/标签/评论）'),
-                  value: controller.translationEnabled,
-                  onChanged: controller.toggleTranslationEnabled,
-                ),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final style in PtiloTranslationDisplayStyle.values)
-                      ChoiceChip(
-                        label: Text(style.label),
-                        selected: controller.translationStyle == style,
-                        onSelected: (_) => controller.setTranslationStyle(style),
-                      ),
-                  ],
-                ),
-                const Divider(),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('弹幕 Shaft 垃圾评论与非文字评论过滤'),
-                  value: controller.danmakuSpamFilterEnabled,
-                  onChanged: controller.toggleDanmakuSpamFilter,
-                ),
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    for (final src in DanmakuSource.values)
-                      FilterChip(
-                        label: Text(src.label),
-                        selected: controller.danmakuSources.contains(src),
-                        onSelected: (v) => controller.toggleDanmakuSource(src, v),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('单笔手势命令（直连纯血 Kotlin :gesture-engine:core）', style: TextStyle(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final entry in controller.gestureBindings.entries)
-                      Chip(label: Text('${entry.key} → ${entry.value}')),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    FilledButton.tonal(
-                      key: const ValueKey('ptilo_gesture_test_btn'),
-                      onPressed: controller.testSampleCircleGesture,
-                      child: const Text('测试 ○ 手势识别'),
-                    ),
-                    const SizedBox(width: 12),
-                    if (rec != null)
-                      Text(
-                        rec.matched
-                            ? '识别命中：${rec.symbol} (${rec.displayName}) · 置信度 ${(rec.score * 100).toStringAsFixed(0)}%'
-                            : '未命中：${rec.rejectionReason}',
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
       ],
     );
   }

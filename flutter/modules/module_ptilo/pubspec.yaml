@@ -17,6 +17,7 @@ dependencies:
   venire_bento_detail: any
   venire_quick_review: any
   venire_network_direct: any
+  venire_source_contracts: any
   ptilo_jvm: any
 
 dev_dependencies:

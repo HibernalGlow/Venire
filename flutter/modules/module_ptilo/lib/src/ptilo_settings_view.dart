@@ -102,7 +102,11 @@ class PtiloSettingsView extends StatelessWidget {
                     child: _ModuleSwitchTile(
                       module: module,
                       selected: module.descriptor.id == shell.activeModuleId,
+                      canOpenSeparateWindow: false,
+                      canPinShortcut: false,
                       onTap: () => shell.switchToModule(module.descriptor.id),
+                      onOpenWindow: () {},
+                      onPinShortcut: () {},
                     ),
                   ),
               ],
@@ -274,6 +278,38 @@ class PtiloSettingsView extends StatelessWidget {
             ],
           ),
         ),
+        if (controller.inheritedExternalSources.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          _SettingsSectionCard(
+            title:
+                'Prisma 扩展站点适配（已继承 ${controller.inheritedExternalSources.length} 站）',
+            subtitle: '通过 venire_source_contracts 零耦合继承，所有请求统一走免代理直连通道',
+            child: Column(
+              children: [
+                for (final src in controller.inheritedExternalSources)
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    value: controller.sourceRegistry
+                        .credentialsFor(src.descriptor.id)
+                        .enabled,
+                    onChanged: (v) => controller.toggleExternalSiteEnabled(
+                      src.descriptor.id,
+                      v,
+                    ),
+                    title: Text(
+                      '${src.descriptor.displayName}（${src.descriptor.category.label}）',
+                    ),
+                    subtitle: Text(
+                      src.descriptor.description,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -332,12 +368,20 @@ class _ModuleSwitchTile extends StatelessWidget {
   const _ModuleSwitchTile({
     required this.module,
     required this.selected,
+    required this.canOpenSeparateWindow,
+    required this.canPinShortcut,
     required this.onTap,
+    required this.onOpenWindow,
+    required this.onPinShortcut,
   });
 
   final VenireUiModule module;
   final bool selected;
+  final bool canOpenSeparateWindow;
+  final bool canPinShortcut;
   final VoidCallback onTap;
+  final VoidCallback onOpenWindow;
+  final VoidCallback onPinShortcut;
 
   @override
   Widget build(BuildContext context) {
@@ -389,6 +433,22 @@ class _ModuleSwitchTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
+            if (canPinShortcut)
+              IconButton(
+                key: ValueKey('ptilo_pin_shortcut_${module.descriptor.id}'),
+                tooltip: '添加 ${module.descriptor.displayName} 独立桌面快捷方式',
+                onPressed: onPinShortcut,
+                icon: const Icon(Icons.add_to_home_screen_rounded, size: 18),
+              ),
+            if (canOpenSeparateWindow && !selected)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: OutlinedButton(
+                  key: ValueKey('ptilo_open_window_${module.descriptor.id}'),
+                  onPressed: onOpenWindow,
+                  child: const Text('独立窗口'),
+                ),
+              ),
             selected
                 ? Text(
                     '当前',

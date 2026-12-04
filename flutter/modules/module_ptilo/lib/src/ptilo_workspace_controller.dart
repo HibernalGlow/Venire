@@ -2,267 +2,107 @@ import 'package:flutter/material.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_bento_detail/venire_bento_detail.dart';
 import 'package:venire_network_direct/venire_network_direct.dart';
+import 'package:venire_source_contracts/venire_source_contracts.dart';
 import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 
-import 'ptilo_artist_and_tag_badges.dart';
+import 'ptilo_external_sources_mixin.dart';
+import 'ptilo_masonry_grid.dart';
+import 'ptilo_workspace_models.dart';
 
-enum PtiloMediaLens {
-  all('全部'),
-  illust('插画'),
-  manga('漫画'),
-  ugoira('动图'),
-  novel('小说');
+export 'ptilo_workspace_models.dart';
 
-  const PtiloMediaLens(this.label);
-  final String label;
-}
-
-enum PtiloRankingDimension {
-  day('今日综合'),
-  week('本周综合'),
-  month('本月综合'),
-  dayMale('男性向'),
-  dayFemale('女性向'),
-  weekOriginal('本周原创'),
-  weekRookie('新人榜'),
-  dayManga('今日漫画'),
-  weekManga('本周漫画'),
-  monthManga('本月漫画'),
-  dayAi('AI 榜'),
-  dayR18('R-18 榜'),
-  localPopularity('本地热度榜');
-
-  const PtiloRankingDimension(this.label);
-  final String label;
-}
-
-enum PtiloSearchProviderOverride {
-  autoFollowWorkspace('自动跟随工作空间'),
-  forceShow('强制显示'),
-  forceHide('强制隐藏');
-
-  const PtiloSearchProviderOverride(this.label);
-  final String label;
-}
-
-enum PtiloTranslationDisplayStyle {
-  directReplace('直接替换'),
-  sideBySide('双语对照');
-
-  const PtiloTranslationDisplayStyle(this.label);
-  final String label;
-}
-
-final class PtiloArtworkItem {
-  const PtiloArtworkItem({
-    required this.id,
-    required this.title,
-    required this.translatedTitle,
-    required this.artistId,
-    required this.artistName,
-    required this.translatedArtistName,
-    required this.aspectRatio,
-    required this.pageCount,
-    required this.bookmarkCount,
-    required this.tags,
-    required this.topColor,
-    required this.bottomColor,
-    required this.artistStatus,
-    this.mediaType = PtiloMediaLens.illust,
-    this.isAi = false,
-    this.isR18 = false,
-    this.initialBookmarked = false,
-    this.sourceId = 'pixiv',
-  });
-
-  final String id;
-  final String title;
-  final String translatedTitle;
-  final String artistId;
-  final String artistName;
-  final String translatedArtistName;
-  final double aspectRatio;
-  final int pageCount;
-  final int bookmarkCount;
-  final List<String> tags;
-  final Color topColor;
-  final Color bottomColor;
-  final ArtistStatusSnapshot artistStatus;
-  final PtiloMediaLens mediaType;
-  final bool isAi;
-  final bool isR18;
-  final bool initialBookmarked;
-  final String sourceId;
-
-  int get numericId => int.tryParse(id) ?? 0;
-
-  String displayTitle(PtiloTranslationDisplayStyle style, bool enabled) {
-    if (!enabled || translatedTitle == title) return title;
-    return style == PtiloTranslationDisplayStyle.directReplace
-        ? translatedTitle
-        : '$title / $translatedTitle';
-  }
-
-  String displayArtist(PtiloTranslationDisplayStyle style, bool enabled) {
-    if (!enabled || translatedArtistName == artistName) return artistName;
-    return style == PtiloTranslationDisplayStyle.directReplace
-        ? translatedArtistName
-        : '$artistName ($translatedArtistName)';
-  }
-}
-
-final class PtiloWorkspaceController extends ChangeNotifier {
-  PtiloWorkspaceController({PtiloCoreClient? client})
-    : client = client ?? PtiloCoreClient() {
-    bookmarkedIds.addAll([
-      for (final art in catalog)
-        if (art.initialBookmarked) art.id,
-    ]);
-    bubbles.openOrFocus(
-      const WorkspaceBubbleItem(
-        workspaceId: 'artist:ptilopsis',
-        displayTitle: '白面鸮画师',
-        kind: WorkspaceBubbleKind.artist,
-        itemCount: 18,
-      ),
-    );
-    bubbles.openOrFocus(
-      const WorkspaceBubbleItem(
-        workspaceId: 'novel:fuyunjian',
-        displayTitle: '抚云间设定集',
-        kind: WorkspaceBubbleKind.novel,
-        progress: 0.64,
-      ),
-    );
-    bubbles.unfocusToMain();
+final class PtiloWorkspaceController extends ChangeNotifier
+    with PtiloExternalSourcesMixin {
+  PtiloWorkspaceController({
+    PtiloCoreClient? client,
+    ContentSourceRegistry? sourceRegistry,
+  }) : client = client ?? PtiloCoreClient(),
+       sourceRegistry = sourceRegistry ?? ContentSourceRegistry.instance {
+    attachExternalSourceListener();
+    if (!this.client.isLiveKotlinDaemon) {
+      bookmarkedIds.addAll([
+        for (final art in catalog)
+          if (art.initialBookmarked) art.id,
+      ]);
+      bubbles.openOrFocus(
+        const WorkspaceBubbleItem(
+          workspaceId: 'artist:ptilopsis',
+          displayTitle: '白面鸮画师',
+          kind: WorkspaceBubbleKind.artist,
+          itemCount: 18,
+        ),
+      );
+      bubbles.openOrFocus(
+        const WorkspaceBubbleItem(
+          workspaceId: 'novel:fuyunjian',
+          displayTitle: '抚云间设定集',
+          kind: WorkspaceBubbleKind.novel,
+          progress: 0.64,
+        ),
+      );
+      bubbles.unfocusToMain();
+    }
   }
 
   final PtiloCoreClient client;
+  @override
+  final ContentSourceRegistry sourceRegistry;
   final WorkspaceBubbleController bubbles = WorkspaceBubbleController();
   final BookmarkArtistCueStore bookmarkCue = BookmarkArtistCueStore();
 
-  static const List<PtiloArtworkItem> catalog = [
-    PtiloArtworkItem(
-      id: '120001',
-      title: '抚云间 · 晨雾中的白面鸮',
-      translatedTitle: 'Fuyunjian · Ptilopsis in Morning Mist',
-      artistId: 'artist:ptilopsis',
-      artistName: '白面鸮画师',
-      translatedArtistName: 'Ptilopsis Atelier',
-      aspectRatio: 0.72,
-      pageCount: 3,
-      bookmarkCount: 4180,
-      tags: ['白面鸮', '抚云间', '明日方舟', '厚涂'],
-      topColor: Color(0xFF4A6648),
-      bottomColor: Color(0xFF222E21),
-      artistStatus: ArtistStatusSnapshot(
-        state: ArtistRelationshipState.followed,
-        isFollowed: true,
-      ),
-      mediaType: PtiloMediaLens.illust,
-      initialBookmarked: false,
-    ),
-    PtiloArtworkItem(
-      id: '120002',
-      title: '小游戏与雨夜霓虹站台',
-      translatedTitle: 'Mini-Game & Rainy Neon Platform',
-      artistId: 'artist:night_rail',
-      artistName: '夜轨',
-      translatedArtistName: 'Night Rail',
-      aspectRatio: 0.76,
-      pageCount: 4,
-      bookmarkCount: 3300,
-      tags: ['风景', '赛博', '雨夜', '霓虹'],
-      topColor: Color(0xFF4A6B1A),
-      bottomColor: Color(0xFF1E2D0F),
-      artistStatus: ArtistStatusSnapshot(
-        state: ArtistRelationshipState.hasBookmarkedWorks,
-        hasBookmarkedWorks: true,
-      ),
-      mediaType: PtiloMediaLens.ugoira,
-      initialBookmarked: true,
-    ),
-    PtiloArtworkItem(
-      id: '120003',
-      title: '海岸物语 第4话 漫画特辑',
-      translatedTitle: 'Seaside Story Ch.4 Manga Special',
-      artistId: 'artist:ink_leaf',
-      artistName: '墨叶',
-      translatedArtistName: 'Ink Leaf',
-      aspectRatio: 0.78,
-      pageCount: 12,
-      bookmarkCount: 5120,
-      tags: ['漫画', '日常', '海岸'],
-      topColor: Color(0xFF1F6366),
-      bottomColor: Color(0xFF102E31),
-      artistStatus: ArtistStatusSnapshot(
-        state: ArtistRelationshipState.followed,
-        isFollowed: true,
-      ),
-      mediaType: PtiloMediaLens.manga,
-      initialBookmarked: true,
-    ),
-    PtiloArtworkItem(
-      id: '120004',
-      title: '玻璃花房里的微风与白昼',
-      translatedTitle: 'Breeze & Daylight in the Glass Conservatory',
-      artistId: 'artist:sakura',
-      artistName: '汐月',
-      translatedArtistName: 'Shizuki',
-      aspectRatio: 0.82,
-      pageCount: 2,
-      bookmarkCount: 1850,
-      tags: ['原创', '厚涂', '花房'],
-      topColor: Color(0xFF566B36),
-      bottomColor: Color(0xFF232C18),
-      artistStatus: ArtistStatusSnapshot(
-        state: ArtistRelationshipState.neutral,
-      ),
-      mediaType: PtiloMediaLens.illust,
-      initialBookmarked: false,
-    ),
-    PtiloArtworkItem(
-      id: '120005',
-      title: '夏きあちゃん · 海风中的白色草帽',
-      translatedTitle: '夏希亚 · 海风中的白色草帽',
-      artistId: 'artist:maki',
-      artistName: '街子まき',
-      translatedArtistName: '街子真希',
-      aspectRatio: 0.74,
-      pageCount: 3,
-      bookmarkCount: 2400,
-      tags: ['水着', '海边', '青髪'],
-      topColor: Color(0xFF2D6C70),
-      bottomColor: Color(0xFF143235),
-      artistStatus: ArtistStatusSnapshot(
-        state: ArtistRelationshipState.followed,
-        isFollowed: true,
-      ),
-      mediaType: PtiloMediaLens.illust,
-      initialBookmarked: true,
-    ),
-    PtiloArtworkItem(
-      id: '120006',
-      title: 'たまご寿司と朝ごはん',
-      translatedTitle: '玉子寿司与清晨早餐',
-      artistId: 'artist:chai',
-      artistName: 'チャイ',
-      translatedArtistName: 'Chai',
-      aspectRatio: 0.8,
-      pageCount: 1,
-      bookmarkCount: 940,
-      tags: ['オリジナル', '日常'],
-      topColor: Color(0xFF5B634E),
-      bottomColor: Color(0xFF272B21),
-      artistStatus: ArtistStatusSnapshot(
-        state: ArtistRelationshipState.neutral,
-      ),
-      mediaType: PtiloMediaLens.novel,
-      initialBookmarked: false,
-    ),
-  ];
+  /// 仅供无 JVM 离线预览 / Widget 测试回退使用；连接真实 Kotlin 守护进程后主列表 100% 来自后端。
+  static const List<PtiloArtworkItem> catalog = ptiloOfflineFallbackCatalog;
 
+  // ── 实时后端连接与数据状态 ──
+  bool isBootstrapping = false;
+  String? lastBackendError;
   PtiloCapabilities? capabilities;
+  PtiloAuthStatus? authStatus;
+
+  List<PtiloArtworkItem> recommendItems = [];
+  String? recommendNextCursor;
+  bool loadingRecommend = false;
+
+  List<PtiloArtworkItem> discoverHotItems = [];
+  List<PtiloArtworkItem> discoverMonthlyItems = [];
+  List<PtiloArtworkItem> discoverNewItems = [];
+  List<PtiloTrendingTag> trendingTags = [];
+  List<PtiloSpotlightArticle> spotlightArticles = [];
+
+  List<PtiloArtworkItem> rankingItems = [];
+  String? rankingNextCursor;
+  bool loadingRanking = false;
+
+  List<PtiloArtworkItem> followingItems = [];
+  String? followingNextCursor;
+  bool loadingFollowing = false;
+
+  List<PtiloArtworkItem> remoteSearchItems = [];
+  String? searchNextCursor;
+  bool loadingSearch = false;
+  List<String> autocompleteSuggestions = [];
+
+  List<PtiloArtworkItem> remoteBookmarkItems = [];
+  List<PtiloBrowseHistoryItem> browseHistory = [];
+
+  // ── 详情页与气泡工作区实时数据 ──
+  final Map<String, PtiloIllustDetail> detailCache = {};
+  final Map<String, List<PtiloIllustComment>> commentsCache = {};
+  final Map<String, List<PtiloArtworkItem>> relatedCache = {};
+  final Map<String, PtiloUserDetail> artistProfileCache = {};
+  final Map<String, List<PtiloArtworkItem>> artistIllustsCache = {};
+  final Map<String, List<PtiloArtworkItem>> artistMangaCache = {};
+  final Map<String, List<PtiloArtworkItem>> artistBookmarksCache = {};
+  final Map<String, PtiloNovelRead> novelReadCache = {};
+
+  // ── 卡片排版与密度设置（对齐原版 PtiloFeedPresentationSettings）──
+  PtiloFeedLayoutMode layoutMode = PtiloFeedLayoutMode.masonry;
+  PtiloCardAspectMode cardAspectMode = PtiloCardAspectMode.masonry;
+  PtiloCardInfoStyle cardInfoStyle = PtiloCardInfoStyle.overlay;
+  int densityOffset = 0;
+  bool masonryMultiImageCarousel = true;
+
+  // ── 收藏 / Keep / 稍后再看 / 屏蔽 / 本地标签池 / 账号 / 手势 ──
   final Set<String> bookmarkedIds = {};
   final Set<int> keptIds = {120002};
   List<PtiloWatchLaterItem> watchLaterItems = [];
@@ -300,26 +140,7 @@ final class PtiloWorkspaceController extends ChangeNotifier {
 
   String downloadPathTemplate = '{source}/{artist}/{id}_{title}_p{page}.{ext}';
   String? previousPathTemplate;
-  final List<PtiloDownloadTaskSummary> downloadTasks = [
-    const PtiloDownloadTaskSummary(
-      taskId: 'dl_120001',
-      title: '抚云间 · 晨雾中的白面鸮 (3P)',
-      workId: 120001,
-      status: 'completed',
-      outputPath: 'pixiv/白面鸮画师/120001_抚云间_p0.png',
-      progress: 1.0,
-      totalBytes: 4820000,
-    ),
-    const PtiloDownloadTaskSummary(
-      taskId: 'dl_120003',
-      title: '海岸物语 第4话 漫画特辑 (12P)',
-      workId: 120003,
-      status: 'paused',
-      outputPath: 'pixiv/墨叶/120003_海岸物语_p0.png',
-      progress: 0.45,
-      totalBytes: 18400000,
-    ),
-  ];
+  List<PtiloDownloadTaskSummary> downloadTasks = [];
 
   bool translationEnabled = true;
   PtiloTranslationDisplayStyle translationStyle =
@@ -340,56 +161,365 @@ final class PtiloWorkspaceController extends ChangeNotifier {
     '←': '返回上一级',
   };
 
+  bool get isLiveBackend => client.isLiveKotlinDaemon;
+
+  List<PtiloArtworkItem> _mapSummaries(List<PtiloIllustSummary> list) {
+    final muteSet = mutedTags.toSet();
+    final mapped = <PtiloArtworkItem>[];
+    for (final dto in list) {
+      if (dto.isBookmarked) bookmarkedIds.add(dto.id.toString());
+      mapped.add(
+        PtiloArtworkItem.fromSummary(
+          dto,
+          followedArtistIds: followedArtistIds,
+          bookmarkedIds: bookmarkedIds,
+          mutedTags: muteSet,
+        ),
+      );
+    }
+    return mapped;
+  }
+
+  /// 初始化并从纯血 Kotlin 后端拉取真实账号、发现货架、推荐流、本地存储状态。
   Future<void> hydrateFromBackend() async {
+    isBootstrapping = true;
+    lastBackendError = null;
+    notifyListeners();
+
     try {
+      await client.connect();
       capabilities = await client.getCapabilities();
+      authStatus = await _safeCall(() => client.getAuthStatus());
+      accounts = await _safeCall(() => client.listAccounts()) ?? accounts;
       keptIds
         ..clear()
-        ..addAll(await client.listKeptIds());
-      watchLaterItems = await client.listWatchLater();
-      mutedTags = (await client.getMutes()).tags;
-      localPools = await client.listLocalPools();
-      accounts = await client.listAccounts();
-      gestureTemplates = await client.listGestureTemplates();
+        ..addAll(await _safeCall(() => client.listKeptIds()) ?? const {});
+      watchLaterItems =
+          await _safeCall(() => client.listWatchLater()) ?? watchLaterItems;
+      final mutes = await _safeCall(() => client.getMutes());
+      if (mutes != null) mutedTags = mutes.tags;
+      localPools = await _safeCall(() => client.listLocalPools()) ?? localPools;
+      gestureTemplates =
+          await _safeCall(() => client.listGestureTemplates()) ??
+          gestureTemplates;
+      downloadTasks =
+          await _safeCall(() => client.listDownloadTasks()) ?? downloadTasks;
+      browseHistory =
+          await _safeCall(() => client.listBrowseHistory()) ?? browseHistory;
+
+      if (isLiveBackend) {
+        await Future.wait([
+          loadRecommendFeed(refresh: true),
+          _loadDiscoverShelves(),
+          loadRankingFeed(activeRanking, refresh: true),
+        ]);
+      }
+    } catch (e) {
+      lastBackendError = '$e';
+    } finally {
+      isBootstrapping = false;
       notifyListeners();
-    } catch (_) {
-      // 故障隔离降级
     }
   }
 
-  List<PtiloArtworkItem> get visibleFeedArtworks => catalog.where((art) {
-    if (art.tags.any((t) => mutedTags.contains(t))) return false;
-    if (mediaLens != PtiloMediaLens.all && art.mediaType != mediaLens) {
-      return false;
+  Future<T?> _safeCall<T>(Future<T> Function() fn) async {
+    try {
+      return await fn();
+    } catch (_) {
+      return null;
     }
-    return true;
-  }).toList(growable: false);
+  }
 
-  List<PtiloArtworkItem> get filteredRankingArtworks => catalog.where((art) {
-    if (secondaryHideBookmarked && bookmarkedIds.contains(art.id)) return false;
-    if (secondaryHideAi && art.isAi) return false;
-    if (secondaryMediaType != PtiloMediaLens.all &&
-        art.mediaType != secondaryMediaType) {
-      return false;
+  Future<void> _loadDiscoverShelves() async {
+    final results = await Future.wait([
+      _safeCall(() => client.getTrendingTags()),
+      _safeCall(() => client.getRankingFeed(mode: 'day', limit: 24)),
+      _safeCall(() => client.getRankingFeed(mode: 'month', limit: 24)),
+      _safeCall(() => client.getNewIllusts(limit: 20)),
+      _safeCall(() => client.getSpotlightArticles(limit: 10)),
+    ]);
+
+    final tags = results[0] as List<PtiloTrendingTag>?;
+    if (tags != null && tags.isNotEmpty) trendingTags = tags;
+
+    final hot = results[1] as PtiloPagedResult<PtiloIllustSummary>?;
+    if (hot != null && hot.items.isNotEmpty) {
+      discoverHotItems = _mapSummaries(hot.items);
     }
-    if (secondaryMinBookmarks != null &&
-        art.bookmarkCount < secondaryMinBookmarks!) {
-      return false;
+
+    final monthly = results[2] as PtiloPagedResult<PtiloIllustSummary>?;
+    if (monthly != null && monthly.items.isNotEmpty) {
+      discoverMonthlyItems = _mapSummaries(monthly.items);
     }
-    final kw = secondaryKeyword.trim().toLowerCase();
-    if (kw.isNotEmpty) {
-      final match =
-          art.title.toLowerCase().contains(kw) ||
-          art.artistName.toLowerCase().contains(kw) ||
-          art.tags.any((t) => t.toLowerCase().contains(kw));
-      if (!match) return false;
+
+    final newest = results[3] as PtiloPagedResult<PtiloIllustSummary>?;
+    if (newest != null && newest.items.isNotEmpty) {
+      discoverNewItems = _mapSummaries(newest.items);
     }
-    return true;
-  }).toList(growable: false);
+
+    final spots = results[4] as PtiloPagedResult<PtiloSpotlightArticle>?;
+    if (spots != null && spots.items.isNotEmpty) {
+      spotlightArticles = spots.items;
+    }
+    notifyListeners();
+  }
+
+  Future<void> loadRecommendFeed({bool refresh = false}) async {
+    if (loadingRecommend) return;
+    loadingRecommend = true;
+    notifyListeners();
+    try {
+      final page = await client.getHomeFeed(
+        mode: 'recommended',
+        limit: 30,
+        cursor: refresh ? null : recommendNextCursor,
+      );
+      final mapped = _mapSummaries(page.items);
+      if (refresh) {
+        recommendItems = mapped;
+      } else {
+        final existingIds = recommendItems.map((e) => e.id).toSet();
+        recommendItems = [
+          ...recommendItems,
+          ...mapped.where((e) => !existingIds.contains(e.id)),
+        ];
+      }
+      recommendNextCursor = page.nextCursor;
+      lastBackendError = null;
+    } catch (e) {
+      lastBackendError = '$e';
+    } finally {
+      loadingRecommend = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadRankingFeed(
+    PtiloRankingDimension dim, {
+    bool refresh = false,
+  }) async {
+    activeRanking = dim;
+    if (!isLiveBackend) {
+      notifyListeners();
+      return;
+    }
+    if (loadingRanking) return;
+    loadingRanking = true;
+    notifyListeners();
+    try {
+      final page = await client.getRankingFeed(
+        mode: dim.apiMode,
+        limit: 30,
+        cursor: refresh ? null : rankingNextCursor,
+      );
+      final mapped = _mapSummaries(page.items);
+      if (refresh) {
+        rankingItems = mapped;
+      } else {
+        rankingItems = [...rankingItems, ...mapped];
+      }
+      rankingNextCursor = page.nextCursor;
+    } catch (e) {
+      lastBackendError = '$e';
+    } finally {
+      loadingRanking = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadFollowingFeed({bool refresh = false}) async {
+    if (!isLiveBackend || loadingFollowing) return;
+    loadingFollowing = true;
+    notifyListeners();
+    try {
+      final page = await client.getFollowingFeed(
+        limit: 30,
+        cursor: refresh ? null : followingNextCursor,
+      );
+      final mapped = _mapSummaries(page.items);
+      followingItems = refresh ? mapped : [...followingItems, ...mapped];
+      followingNextCursor = page.nextCursor;
+    } catch (e) {
+      lastBackendError = '$e';
+    } finally {
+      loadingFollowing = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> executeRemoteSearch({bool refresh = true}) async {
+    final kw = searchQuery.trim();
+    if (!isLiveBackend || kw.isEmpty || loadingSearch) return;
+    loadingSearch = true;
+    notifyListeners();
+    try {
+      final page = await client.searchIllustrations(
+        query: kw,
+        contentType: searchMediaType.apiValue,
+        sort: searchSort,
+        aiMode: searchHideAi ? 'hide_ai' : 'all',
+        r18Mode: searchHideR18 ? 'safe' : 'all',
+        limit: 30,
+        cursor: refresh ? null : searchNextCursor,
+      );
+      final mapped = _mapSummaries(page.items);
+      remoteSearchItems = refresh ? mapped : [...remoteSearchItems, ...mapped];
+      searchNextCursor = page.nextCursor;
+    } catch (e) {
+      lastBackendError = '$e';
+    } finally {
+      loadingSearch = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> fetchAutocomplete(String word) async {
+    if (!isLiveBackend || word.trim().isEmpty) {
+      autocompleteSuggestions = [];
+      notifyListeners();
+      return;
+    }
+    final list = await _safeCall(() => client.searchAutocomplete(word));
+    autocompleteSuggestions = list ?? [];
+    notifyListeners();
+  }
+
+  Future<void> loadBookmarksAndHistory() async {
+    if (!isLiveBackend) return;
+    final bm = await _safeCall(() => client.listBookmarks(limit: 40));
+    if (bm != null) remoteBookmarkItems = _mapSummaries(bm.items);
+    final hist = await _safeCall(() => client.listBrowseHistory(limit: 60));
+    if (hist != null) browseHistory = hist;
+    notifyListeners();
+  }
+
+  Future<void> loadArtworkDetailExtras(PtiloArtworkItem art) async {
+    if (!isLiveBackend || art.numericId <= 0) return;
+    final id = art.numericId;
+    final results = await Future.wait([
+      _safeCall(() => client.getIllustrationDetail(id)),
+      _safeCall(() => client.getIllustComments(id)),
+      _safeCall(() => client.getRelatedIllustrations(id, limit: 12)),
+    ]);
+    final detail = results[0] as PtiloIllustDetail?;
+    if (detail != null) detailCache[art.id] = detail;
+    final comments = results[1] as List<PtiloIllustComment>?;
+    if (comments != null) commentsCache[art.id] = comments;
+    final related = results[2] as PtiloPagedResult<PtiloIllustSummary>?;
+    if (related != null) relatedCache[art.id] = _mapSummaries(related.items);
+    notifyListeners();
+  }
+
+  Future<void> loadArtistWorkspace(String artistId) async {
+    if (!isLiveBackend) return;
+    final raw = artistId.startsWith('artist:')
+        ? artistId.substring('artist:'.length)
+        : artistId;
+    final uid = int.tryParse(raw);
+    if (uid == null || uid <= 0) return;
+
+    final results = await Future.wait([
+      _safeCall(() => client.getUserProfile(uid)),
+      _safeCall(() => client.getUserIllustrations(uid, limit: 30)),
+      _safeCall(() => client.getUserManga(uid, limit: 20)),
+      _safeCall(() => client.getUserBookmarks(uid, limit: 20)),
+    ]);
+
+    final profile = results[0] as PtiloUserDetail?;
+    if (profile != null) {
+      artistProfileCache[artistId] = profile;
+      if (profile.isFollowed) {
+        followedArtistIds.add(artistId);
+      } else {
+        followedArtistIds.remove(artistId);
+      }
+    }
+    final illusts = results[1] as PtiloPagedResult<PtiloIllustSummary>?;
+    if (illusts != null) {
+      artistIllustsCache[artistId] = _mapSummaries(illusts.items);
+    }
+    final manga = results[2] as PtiloPagedResult<PtiloIllustSummary>?;
+    if (manga != null) {
+      artistMangaCache[artistId] = _mapSummaries(manga.items);
+    }
+    final bookmarks = results[3] as PtiloPagedResult<PtiloIllustSummary>?;
+    if (bookmarks != null) {
+      artistBookmarksCache[artistId] = _mapSummaries(bookmarks.items);
+    }
+    notifyListeners();
+  }
+
+  Future<void> loadNovelContent(String workspaceId) async {
+    final raw = workspaceId.startsWith('novel:')
+        ? workspaceId.substring('novel:'.length)
+        : workspaceId;
+    final nid = int.tryParse(raw);
+    if (nid == null || nid <= 0) return;
+    final read = await _safeCall(() => client.readNovel(nid));
+    if (read != null) {
+      novelReadCache[workspaceId] = read;
+      notifyListeners();
+    }
+  }
+
+  // ── 统一数据源 Getter（真实后端优先，离线回环回退 sample catalog）──
+
+  List<PtiloArtworkItem> get activeRecommendList =>
+      recommendItems.isNotEmpty || isLiveBackend ? recommendItems : catalog;
+
+  List<PtiloArtworkItem> get activeHotShelfList =>
+      discoverHotItems.isNotEmpty || isLiveBackend ? discoverHotItems : catalog;
+
+  List<PtiloArtworkItem> get activeMonthlyShelfList =>
+      discoverMonthlyItems.isNotEmpty || isLiveBackend
+      ? discoverMonthlyItems
+      : catalog.reversed.toList(growable: false);
+
+  List<PtiloArtworkItem> get visibleFeedArtworks =>
+      activeRecommendList.where((art) {
+        if (art.tags.any((t) => mutedTags.contains(t))) return false;
+        if (mediaLens != PtiloMediaLens.all && art.mediaType != mediaLens) {
+          return false;
+        }
+        return true;
+      }).toList(growable: false);
+
+  List<PtiloArtworkItem> get filteredRankingArtworks {
+    final base = rankingItems.isNotEmpty || isLiveBackend
+        ? rankingItems
+        : catalog;
+    return base.where((art) {
+      if (secondaryHideBookmarked && bookmarkedIds.contains(art.id)) {
+        return false;
+      }
+      if (secondaryHideAi && art.isAi) return false;
+      if (secondaryMediaType != PtiloMediaLens.all &&
+          art.mediaType != secondaryMediaType) {
+        return false;
+      }
+      if (secondaryMinBookmarks != null &&
+          art.bookmarkCount < secondaryMinBookmarks!) {
+        return false;
+      }
+      final kw = secondaryKeyword.trim().toLowerCase();
+      if (kw.isNotEmpty) {
+        final match =
+            art.title.toLowerCase().contains(kw) ||
+            art.artistName.toLowerCase().contains(kw) ||
+            art.tags.any((t) => t.toLowerCase().contains(kw));
+        if (!match) return false;
+      }
+      return true;
+    }).toList(growable: false);
+  }
 
   List<PtiloArtworkItem> get searchResultArtworks {
+    if (isLiveBackend && searchQuery.trim().isNotEmpty) {
+      return remoteSearchItems;
+    }
     final kw = searchQuery.trim().toLowerCase();
-    final filtered = catalog.where((art) {
+    final base = recommendItems.isNotEmpty ? recommendItems : catalog;
+    final filtered = base.where((art) {
       if (art.tags.any((t) => mutedTags.contains(t))) return false;
       if (searchHideAi && art.isAi) return false;
       if (searchHideR18 && art.isR18) return false;
@@ -409,13 +539,97 @@ final class PtiloWorkspaceController extends ChangeNotifier {
     return filtered;
   }
 
-  void toggleBookmark(PtiloArtworkItem art) {
-    if (bookmarkedIds.contains(art.id)) {
+  List<PtiloArtworkItem> get activeFollowingList {
+    if (isLiveBackend) return followingItems;
+    return catalog
+        .where((a) => followedArtistIds.contains(a.artistId))
+        .toList(growable: false);
+  }
+
+  List<PtiloArtworkItem> get activeBookmarkList {
+    if (isLiveBackend && remoteBookmarkItems.isNotEmpty) {
+      return remoteBookmarkItems;
+    }
+    final all = <String, PtiloArtworkItem>{
+      for (final a in catalog) a.id: a,
+      for (final a in recommendItems) a.id: a,
+      for (final a in discoverHotItems) a.id: a,
+      for (final a in rankingItems) a.id: a,
+    };
+    return [
+      for (final id in bookmarkedIds)
+        if (all.containsKey(id)) all[id]!,
+    ];
+  }
+
+  List<PtiloArtworkItem> get knownArtworksPool {
+    final map = <String, PtiloArtworkItem>{};
+    for (final list in [
+      recommendItems,
+      discoverHotItems,
+      discoverMonthlyItems,
+      rankingItems,
+      followingItems,
+      remoteSearchItems,
+      remoteBookmarkItems,
+      if (!isLiveBackend) catalog,
+    ]) {
+      for (final item in list) {
+        map.putIfAbsent(item.id, () => item);
+      }
+    }
+    return map.values.toList(growable: false);
+  }
+
+  // ── 排版与密度控制 ──
+
+  void cycleLayoutMode() {
+    layoutMode = layoutMode.next;
+    notifyListeners();
+  }
+
+  void setLayoutMode(PtiloFeedLayoutMode mode) {
+    layoutMode = mode;
+    notifyListeners();
+  }
+
+  void setCardAspectMode(PtiloCardAspectMode mode) {
+    cardAspectMode = mode;
+    notifyListeners();
+  }
+
+  void setCardInfoStyle(PtiloCardInfoStyle style) {
+    cardInfoStyle = style;
+    notifyListeners();
+  }
+
+  void setDensityOffset(int offset) {
+    densityOffset = offset.clamp(-1, 2);
+    notifyListeners();
+  }
+
+  void setMasonryMultiImageCarousel(bool enabled) {
+    masonryMultiImageCarousel = enabled;
+    notifyListeners();
+  }
+
+  // ── 业务操作（直连纯血 Kotlin 后端）──
+
+  Future<void> toggleBookmark(PtiloArtworkItem art) async {
+    final wasBookmarked = bookmarkedIds.contains(art.id);
+    if (wasBookmarked) {
       bookmarkedIds.remove(art.id);
     } else {
       bookmarkedIds.add(art.id);
     }
     notifyListeners();
+    if (art.numericId > 0) {
+      await _safeCall(
+        () => wasBookmarked
+            ? client.removeBookmark(art.numericId)
+            : client.addBookmark(art.numericId),
+      );
+    }
   }
 
   Future<void> toggleKeep(PtiloArtworkItem art) async {
@@ -437,7 +651,8 @@ final class PtiloWorkspaceController extends ChangeNotifier {
         workId: art.numericId,
         title: art.title,
         authorName: art.artistName,
-        workType: art.mediaType.name,
+        workType: art.mediaType.apiValue,
+        coverUrl: art.previewUrl,
       );
     }
     watchLaterItems = await client.listWatchLater();
@@ -481,16 +696,60 @@ final class PtiloWorkspaceController extends ChangeNotifier {
   Future<void> switchAccount(int userId) async {
     await client.switchAccount(userId);
     accounts = await client.listAccounts();
-    notifyListeners();
+    authStatus = await _safeCall(() => client.getAuthStatus());
+    if (isLiveBackend) {
+      await hydrateFromBackend();
+    } else {
+      notifyListeners();
+    }
   }
 
-  void toggleFollowArtist(String artistId) {
-    if (followedArtistIds.contains(artistId)) {
+  Future<String?> loginWithRefreshToken(String refreshToken) async {
+    try {
+      await client.loginWithRefreshToken(refreshToken.trim());
+      await hydrateFromBackend();
+      return null;
+    } catch (e) {
+      return '$e';
+    }
+  }
+
+  Future<PtiloPkceLoginStart?> startPkceLogin() =>
+      _safeCall(() => client.startPkceLogin());
+
+  Future<String?> completePkceLogin({
+    required String codeOrCallbackUrl,
+    required String codeVerifier,
+  }) async {
+    try {
+      await client.completePkceLogin(
+        codeOrCallbackUrl: codeOrCallbackUrl.trim(),
+        codeVerifier: codeVerifier,
+      );
+      await hydrateFromBackend();
+      return null;
+    } catch (e) {
+      return '$e';
+    }
+  }
+
+  Future<void> toggleFollowArtist(String artistId) async {
+    final wasFollowed = followedArtistIds.contains(artistId);
+    if (wasFollowed) {
       followedArtistIds.remove(artistId);
     } else {
       followedArtistIds.add(artistId);
     }
     notifyListeners();
+    final raw = artistId.startsWith('artist:')
+        ? artistId.substring('artist:'.length)
+        : artistId;
+    final uid = int.tryParse(raw);
+    if (uid != null && uid > 0) {
+      await _safeCall(
+        () => wasFollowed ? client.unfollowUser(uid) : client.followUser(uid),
+      );
+    }
   }
 
   void toggleFavoriteTag(String tag) {
@@ -508,8 +767,7 @@ final class PtiloWorkspaceController extends ChangeNotifier {
   }
 
   void setActiveRanking(PtiloRankingDimension dim) {
-    activeRanking = dim;
-    notifyListeners();
+    loadRankingFeed(dim, refresh: true);
   }
 
   void updateSecondaryFilter({
@@ -539,11 +797,28 @@ final class PtiloWorkspaceController extends ChangeNotifier {
       searchHistory.insert(0, trimmed);
     }
     notifyListeners();
+    if (activeSearchSourceId != 'pixiv') {
+      refreshExternalSearch();
+    }
   }
 
   void setSearchMediaType(PtiloMediaLens lens) {
     searchMediaType = lens;
     notifyListeners();
+    if (searchQuery.trim().isNotEmpty) executeRemoteSearch(refresh: true);
+  }
+
+  void setSearchSort(String sort) {
+    searchSort = sort;
+    notifyListeners();
+    if (searchQuery.trim().isNotEmpty) executeRemoteSearch(refresh: true);
+  }
+
+  void setSearchFilters({bool? hideAi, bool? hideR18}) {
+    if (hideAi != null) searchHideAi = hideAi;
+    if (hideR18 != null) searchHideR18 = hideR18;
+    notifyListeners();
+    if (searchQuery.trim().isNotEmpty) executeRemoteSearch(refresh: true);
   }
 
   void setSearchProviderOverrides({
@@ -555,10 +830,16 @@ final class PtiloWorkspaceController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void enqueueDownload(PtiloArtworkItem art) {
+  Future<void> enqueueDownload(PtiloArtworkItem art) async {
+    if (isLiveBackend && art.numericId > 0) {
+      await _safeCall(() => client.downloadIllustration(art.numericId));
+      downloadTasks =
+          await _safeCall(() => client.listDownloadTasks()) ?? downloadTasks;
+      notifyListeners();
+      return;
+    }
     if (downloadTasks.any((t) => t.workId == art.numericId)) return;
-    downloadTasks.insert(
-      0,
+    downloadTasks = [
       PtiloDownloadTaskSummary(
         taskId: 'dl_${art.id}_${downloadTasks.length}',
         title: '${art.title} (${art.pageCount}P)',
@@ -574,7 +855,8 @@ final class PtiloWorkspaceController extends ChangeNotifier {
         progress: 0.25,
         totalBytes: art.pageCount * 1600000,
       ),
-    );
+      ...downloadTasks,
+    ];
     notifyListeners();
   }
 
@@ -582,14 +864,25 @@ final class PtiloWorkspaceController extends ChangeNotifier {
     final idx = downloadTasks.indexWhere((t) => t.taskId == taskId);
     if (idx < 0) return;
     final curr = downloadTasks[idx];
-    downloadTasks[idx] = curr.copyWith(
-      status: curr.status == 'paused' ? 'downloading' : 'paused',
-    );
+    downloadTasks = [
+      for (var i = 0; i < downloadTasks.length; i++)
+        if (i == idx)
+          curr.copyWith(
+            status: curr.status == 'paused' ? 'downloading' : 'paused',
+          )
+        else
+          downloadTasks[i],
+    ];
     notifyListeners();
   }
 
-  void cancelDownload(String taskId) {
-    downloadTasks.removeWhere((t) => t.taskId == taskId);
+  Future<void> cancelDownload(String taskId) async {
+    if (isLiveBackend) {
+      await _safeCall(() => client.cancelDownloadTask(taskId));
+    }
+    downloadTasks = downloadTasks
+        .where((t) => t.taskId != taskId)
+        .toList(growable: false);
     notifyListeners();
   }
 
@@ -636,11 +929,20 @@ final class PtiloWorkspaceController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void addComment(String workId, String text) {
+  Future<void> addComment(String workId, String text) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
-    customCommentsByWorkId.putIfAbsent(workId, () => []).add(trimmed);
+    customCommentsByWorkId.putIfAbsent(workId, () => []).insert(0, trimmed);
     notifyListeners();
+    final iid = int.tryParse(workId);
+    if (isLiveBackend && iid != null && iid > 0) {
+      await _safeCall(() => client.postIllustComment(iid, trimmed));
+      final latest = await _safeCall(() => client.getIllustComments(iid));
+      if (latest != null) {
+        commentsCache[workId] = latest;
+        notifyListeners();
+      }
+    }
   }
 
   void setSilentAutoRestore(bool enabled) {
@@ -671,13 +973,15 @@ final class PtiloWorkspaceController extends ChangeNotifier {
         workspaceId: artistId,
         displayTitle: artistName,
         kind: WorkspaceBubbleKind.artist,
-        itemCount: catalog.where((a) => a.artistId == artistId).length,
+        itemCount: knownArtworksPool.where((a) => a.artistId == artistId).length,
       ),
     );
+    loadArtistWorkspace(artistId);
   }
 
   @override
   void dispose() {
+    detachExternalSourceListener();
     bubbles.dispose();
     bookmarkCue.dispose();
     super.dispose();
