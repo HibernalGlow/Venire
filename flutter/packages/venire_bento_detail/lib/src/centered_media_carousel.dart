@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
-/// 1:1 对齐 Ptilo 多图居中轮播规范：
-/// - 活跃页始终居中（第 1 页同样居中，不左贴边）；
+/// 1:1 对齐 Ptilo 多图居中轮播规范，底层直接采用 Flutter SDK 官方 Material 3 Expressive
+/// `CarouselView.weighted`（Hero / Multi-browse 权重布局 + 原生 M3 `maskClip` 缩放裁切）：
+/// - 活跃页居中展示，多图时左右自然露边；
 /// - 下方显示缩略图条时不再重复绘制左下角冗余圆点；
 /// - 点击任意页或缩略图直达对应页索引。
 class CenteredMediaCarousel extends StatefulWidget {
@@ -27,7 +28,7 @@ class CenteredMediaCarousel extends StatefulWidget {
 }
 
 class _CenteredMediaCarouselState extends State<CenteredMediaCarousel> {
-  late final PageController _pageController;
+  late final CarouselController _carouselController;
   late int _currentIndex;
 
   @override
@@ -37,21 +38,18 @@ class _CenteredMediaCarouselState extends State<CenteredMediaCarousel> {
       0,
       (widget.pageCount - 1).clamp(0, 9999),
     );
-    _pageController = PageController(
-      initialPage: _currentIndex,
-      viewportFraction: widget.pageCount > 1 ? 0.88 : 1.0,
-    );
+    _carouselController = CarouselController(initialItem: _currentIndex);
   }
 
   @override
   void dispose() {
-    _pageController.dispose();
+    _carouselController.dispose();
     super.dispose();
   }
 
   void _jumpTo(int index) {
     setState(() => _currentIndex = index);
-    _pageController.animateToPage(
+    _carouselController.animateToItem(
       index,
       duration: context.venireTokens.effectsDuration,
       curve: Curves.easeOutCubic,
@@ -62,30 +60,27 @@ class _CenteredMediaCarouselState extends State<CenteredMediaCarousel> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final tokens = context.venireTokens;
-    final showStrip = widget.showThumbnailStrip && widget.pageCount > 1;
+    final count = widget.pageCount.clamp(1, 200);
+    final showStrip = widget.showThumbnailStrip && count > 1;
 
     return Column(
       children: [
         Expanded(
-          child: PageView.builder(
-            controller: _pageController,
-            itemCount: widget.pageCount,
-            onPageChanged: (idx) => setState(() => _currentIndex = idx),
-            itemBuilder: (context, index) {
-              final active = index == _currentIndex;
-              return Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: widget.pageCount > 1 ? 6 : 0,
-                ),
-                child: GestureDetector(
-                  onTap: () => widget.onPageTap?.call(index),
-                  child: ClipRRect(
-                    borderRadius: tokens.islandRadius,
-                    child: widget.pageBuilder(context, index, active),
-                  ),
-                ),
-              );
+          child: CarouselView.weighted(
+            controller: _carouselController,
+            flexWeights: count > 1 ? const [1, 8, 1] : const [1],
+            consumeMaxWeight: true,
+            itemSnapping: true,
+            padding: EdgeInsets.symmetric(horizontal: count > 1 ? 4 : 0),
+            shape: RoundedRectangleBorder(borderRadius: tokens.islandRadius),
+            onTap: (index) {
+              setState(() => _currentIndex = index);
+              widget.onPageTap?.call(index);
             },
+            children: [
+              for (var i = 0; i < count; i++)
+                widget.pageBuilder(context, i, i == _currentIndex),
+            ],
           ),
         ),
         if (showStrip) ...[
@@ -95,7 +90,7 @@ class _CenteredMediaCarouselState extends State<CenteredMediaCarousel> {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               shrinkWrap: true,
-              itemCount: widget.pageCount,
+              itemCount: count,
               separatorBuilder: (_, _) => const SizedBox(width: 6),
               itemBuilder: (context, idx) {
                 final selected = idx == _currentIndex;

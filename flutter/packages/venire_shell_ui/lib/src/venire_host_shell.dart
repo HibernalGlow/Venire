@@ -6,6 +6,7 @@ import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_runtime/venire_runtime.dart';
 
 import 'ui_module.dart';
+import 'venire_window_service.dart';
 
 /// Venire 统一宿主控制句柄：供子模块设置页、路由页与 macOS 系统菜单切换工作区与外观。
 class VenireShellController extends ChangeNotifier {
@@ -18,6 +19,7 @@ class VenireShellController extends ChangeNotifier {
     required VenirePalettePreset preset,
     required ValueChanged<ThemeMode> setThemeMode,
     required ValueChanged<VenirePalettePreset> setPreset,
+    VenireWindowService? windowService,
   }) : _modules = modules,
        _activeModuleId = activeModuleId,
        _statusOf = statusOf,
@@ -25,7 +27,8 @@ class VenireShellController extends ChangeNotifier {
        _themeMode = themeMode,
        _preset = preset,
        _setThemeMode = setThemeMode,
-       _setPreset = setPreset;
+       _setPreset = setPreset,
+       _windowService = windowService;
 
   List<VenireUiModule> _modules;
   String _activeModuleId;
@@ -35,12 +38,14 @@ class VenireShellController extends ChangeNotifier {
   VenirePalettePreset _preset;
   ValueChanged<ThemeMode> _setThemeMode;
   ValueChanged<VenirePalettePreset> _setPreset;
+  final VenireWindowService? _windowService;
 
   List<VenireUiModule> get modules => List.unmodifiable(_modules);
   String get activeModuleId => _activeModuleId;
   ThemeMode get themeMode => _themeMode;
   VenirePalettePreset get preset => _preset;
   bool get isDarkMode => _themeMode == ThemeMode.dark;
+  VenireWindowService? get windowService => _windowService;
 
   ModuleStatus statusOf(String moduleId) => _statusOf(moduleId);
 
@@ -66,7 +71,7 @@ class VenireShellController extends ChangeNotifier {
     _setPreset(values[(_preset.index + 1) % values.length]);
   }
 
-  void _sync({
+  void syncState({
     required List<VenireUiModule> modules,
     required String activeModuleId,
     required ModuleStatus Function(String moduleId) statusOf,
@@ -127,6 +132,7 @@ class VenireApp extends StatefulWidget {
     this.initialPreset = VenirePalettePreset.ptiloSage,
     this.initialThemeMode = ThemeMode.dark,
     this.enablePlatformMenuBar = true,
+    this.androidTaskModuleId,
   });
 
   final String title;
@@ -135,6 +141,7 @@ class VenireApp extends StatefulWidget {
   final VenirePalettePreset initialPreset;
   final ThemeMode initialThemeMode;
   final bool enablePlatformMenuBar;
+  final String? androidTaskModuleId;
 
   @override
   State<VenireApp> createState() => _VenireAppState();
@@ -184,6 +191,7 @@ class _VenireAppState extends State<VenireApp> {
         onSetThemeMode: _setThemeMode,
         onSetPreset: _setPreset,
         enablePlatformMenuBar: widget.enablePlatformMenuBar,
+        androidTaskModuleId: widget.androidTaskModuleId,
       ),
     );
   }
@@ -200,6 +208,7 @@ class VenireHostShell extends StatefulWidget {
     this.onSetThemeMode,
     this.onSetPreset,
     this.enablePlatformMenuBar = true,
+    this.androidTaskModuleId,
   });
 
   final String title;
@@ -210,6 +219,7 @@ class VenireHostShell extends StatefulWidget {
   final ValueChanged<ThemeMode>? onSetThemeMode;
   final ValueChanged<VenirePalettePreset>? onSetPreset;
   final bool enablePlatformMenuBar;
+  final String? androidTaskModuleId;
 
   @override
   State<VenireHostShell> createState() => _VenireHostShellState();
@@ -218,6 +228,7 @@ class VenireHostShell extends StatefulWidget {
 class _VenireHostShellState extends State<VenireHostShell> {
   late final VenireModuleRegistry _registry;
   late final VenireShellController _controller;
+  VenireWindowService? _windowService;
   final Set<String> _mountedModuleIds = {};
 
   @override
@@ -227,6 +238,12 @@ class _VenireHostShellState extends State<VenireHostShell> {
       widget.modules,
       preferredEntryModuleId: widget.preferredEntryModuleId,
     );
+    if (widget.androidTaskModuleId != null) {
+      _windowService = VenireWindowService.android(
+        currentModuleId: widget.androidTaskModuleId!,
+        fallbackSwitch: _activateAndMount,
+      );
+    }
     _controller = VenireShellController(
       modules: widget.modules,
       activeModuleId: _registry.activeModuleId,
@@ -236,6 +253,7 @@ class _VenireHostShellState extends State<VenireHostShell> {
       preset: widget.preset,
       setThemeMode: (mode) => widget.onSetThemeMode?.call(mode),
       setPreset: (preset) => widget.onSetPreset?.call(preset),
+      windowService: _windowService,
     );
     _activateAndMount(_registry.activeModuleId);
   }
@@ -252,7 +270,7 @@ class _VenireHostShellState extends State<VenireHostShell> {
   }
 
   void _syncController() {
-    _controller._sync(
+    _controller.syncState(
       modules: widget.modules,
       activeModuleId: _registry.activeModuleId,
       statusOf: _registry.statusOf,
@@ -272,6 +290,7 @@ class _VenireHostShellState extends State<VenireHostShell> {
 
   @override
   void dispose() {
+    _windowService?.dispose();
     _controller.dispose();
     _registry.disposeAll();
     super.dispose();
@@ -489,6 +508,93 @@ class _VenireHostShellState extends State<VenireHostShell> {
     }
     return Builder(
       builder: (slotContext) => module.buildWorkspace(slotContext, _registry),
+    );
+  }
+}
+
+/// 桌面多窗口模式下承载单个独立模块窗口的内容容器。
+class VenireWindowPane extends StatelessWidget {
+  const VenireWindowPane({
+    super.key,
+    required this.title,
+    required this.module,
+    required this.registry,
+    required this.dispatcher,
+    required this.shellController,
+    required this.onRetry,
+    this.enablePlatformMenuBar = false,
+  });
+
+  final String title;
+  final VenireUiModule module;
+  final VenireModuleRegistry registry;
+  final CapabilityDispatcher dispatcher;
+  final VenireShellController shellController;
+  final VoidCallback onRetry;
+  final bool enablePlatformMenuBar;
+
+  @override
+  Widget build(BuildContext context) {
+    final id = module.descriptor.id;
+    final status = registry.statusOf(id);
+    final Widget content;
+    if (status == ModuleStatus.initializing || status == ModuleStatus.dormant) {
+      content = const Center(child: CircularProgressIndicator());
+    } else if (status == ModuleStatus.failed) {
+      content = Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.error_outline, size: 40),
+              const SizedBox(height: 12),
+              Text('${module.descriptor.displayName} 模块初始化失败（已隔离）'),
+              const SizedBox(height: 8),
+              Text('${registry.lastErrorOf(id)}'),
+              const SizedBox(height: 16),
+              FilledButton(onPressed: onRetry, child: const Text('重试加载')),
+            ],
+          ),
+        ),
+      );
+    } else {
+      content = Builder(
+        builder: (slotContext) => module.buildWorkspace(slotContext, dispatcher),
+      );
+    }
+
+    final scoped = VenireShellScope(
+      controller: shellController,
+      child: Scaffold(body: content),
+    );
+    if (!enablePlatformMenuBar) return scoped;
+
+    return PlatformMenuBar(
+      menus: [
+        PlatformMenu(
+          label: title,
+          menus: [
+            if (PlatformProvidedMenuItem.hasMenu(
+              PlatformProvidedMenuItemType.quit,
+            ))
+              const PlatformProvidedMenuItem(
+                type: PlatformProvidedMenuItemType.quit,
+              ),
+          ],
+        ),
+        PlatformMenu(
+          label: '工作区',
+          menus: [
+            for (final m in shellController.modules)
+              PlatformMenuItem(
+                label: m.descriptor.displayName,
+                onSelected: () => shellController.switchToModule(m.descriptor.id),
+              ),
+          ],
+        ),
+      ],
+      child: scoped,
     );
   }
 }
