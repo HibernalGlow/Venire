@@ -62,9 +62,23 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-          # unified 不需要任何 submodule：没有 rust/ 符号链，也没有 includeBuild
-          # ptilo_bridge。写 recursive 反而会红在私有的 vendor/ptilo 上。
+          # 不能写 submodules: recursive。vendor/ptilo 是**私有仓**，
+          # GITHUB_TOKEN 拉不到，recursive 会让 checkout 直接红在
+          # "repository not found"。下面单独只拉 vendor/rossi。
           submodules: false
+
+      # unified 的依赖链是 unified → module_rossi → zephyr（就是 rossi_standalone
+      # 那个包）→ hook/build.dart → RustBuilder → core/rossi_rust 的 windcore。
+      # 所以 unified 必须编 Rust，而 rust/ 与 core/rossi_rust 都是符号链，
+      # 最终指向 vendor/rossi 这个 submodule（公开仓，可匿名拉取）。
+      - name: 拉取 vendor/rossi 子模块（rust 符号链的实体）
+        run: |
+          set -euo pipefail
+          git submodule update --init --depth 1 vendor/rossi
+          # 判据：符号链必须真的能解析到 Cargo.toml。
+          test -f flutter/apps/rossi_standalone/rust/Cargo.toml \
+            || { echo "::error::rust 符号链未解析到 Cargo.toml，vendor/rossi 没拉下来"; exit 1; }
+          echo "✅ vendor/rossi 就位：$(readlink flutter/apps/rossi_standalone/rust)"
 
       - name: 释放磁盘空间
         working-directory: .
@@ -137,9 +151,16 @@ jobs:
 
       - name: 读取 NDK 版本配置
         id: ndk-config
+        working-directory: .
         run: |
-          NDK_VER=$(grep "ndkVersion" android/app/build.gradle.kts | awk -F'"' '{print $2}')
+          set -euo pipefail
+          GRADLE_FILE="$APP_DIR/android/app/build.gradle.kts"
+          NDK_VER=$(grep "ndkVersion" "$GRADLE_FILE" | head -1 | awk -F'"' '{print $2}')
+          # 判据：读不到就当场红。否则会一路走到 sdkmanager 报
+          # "Failed to find package 'ndk;'"，看起来像 SDK 问题，其实是路径问题。
+          [ -n "$NDK_VER" ] || { echo "::error::从 $GRADLE_FILE 读不到 ndkVersion"; exit 1; }
           echo "ndk_version=$NDK_VER" >> "$GITHUB_OUTPUT"
+          echo "[venire-android] NDK = $NDK_VER"
 
       - name: 缓存 Android NDK
         uses: actions/cache@v5
@@ -151,11 +172,42 @@ jobs:
         working-directory: .
         run: yes | sdkmanager "ndk;${{ steps.ndk-config.outputs.ndk_version }}"
 
+      - name: 安装 Android CMake
+        working-directory: .
+        run: yes | sdkmanager "cmake;3.22.1"
+
+      - name: 设置 NDK 环境变量
+        working-directory: .
+        run: |
+          NDK_VER=${{ steps.ndk-config.outputs.ndk_version }}
+          ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          NDK_PATH="$ANDROID_HOME/ndk/$NDK_VER"
+          echo "ANDROID_NDK_HOME=$NDK_PATH" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$NDK_PATH" >> "$GITHUB_ENV"
+          echo "$NDK_PATH/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_PATH"
+
       - name: 设置 Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
+
+      # rust/ 是符号链，rust-toolchain.toml 钉 1.96.1。用 rustup 的 toolchain
+      # 文件解析而不是写死版本，避免两处漂移。
+      - name: 安装 Rust (Android 目标)
+        working-directory: .
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          rustup toolchain install 1.96.1 --profile minimal \
+            --target aarch64-linux-android,x86_64-linux-android
+          rustup default 1.96.1
+
+      # libwindcore.so 依赖 NDK 的 libc++_shared.so，但 native-assets 不会自动打包它。
+      # jniLibs/ 被 .gitignore 忽略，CI checkout 里没有，缺了就会启动闪退。
+      - name: 补齐 libc++_shared.so
+        working-directory: flutter/apps/rossi_standalone
+        run: python3 script/android/prepare_android_libcpp_shared.py
 
       - name: 接受 Android Licenses
         working-directory: .
