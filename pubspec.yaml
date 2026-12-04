@@ -16,16 +16,19 @@ workspace:
   - flutter/packages/venire_quick_review
   - flutter/packages/venire_widget_board
   - flutter/packages/venire_network_direct
+  - flutter/packages/venire_source_contracts
   - bridges/ptilo_jvm
   - flutter/modules/module_rossi
   - flutter/modules/module_ptilo
   - flutter/modules/module_fushi
+  - flutter/modules/module_prisma
   - flutter/apps/unified
   - flutter/apps/rossi_standalone
   - flutter/apps/ptilo_standalone
 
 dependency_overrides:
   meta: ^1.19.0
+  dynamic_color: ^2.1.0
   permission_handler_windows:
     git:
       url: https://github.com/deretame/flutter-permission-handler.git
