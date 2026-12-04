@@ -354,6 +354,25 @@ jobs:
         working-directory: .
         run: flutter pub get
 
+      # zephyr(rossi_standalone) 的 pubspec.yaml 把 .env.proxy 声明为 asset，
+      # 但它是 gitignore 的开发期可选配置 —— 本机有、CI checkout 没有，
+      # Flutter 打包时就会报 "No file or variants found for asset:
+      # packages/zephyr/.env.proxy" → "Failed to bundle asset files"。
+      # 两处读取点（http_proxy_env.dart / main.dart）都有 try/catch，
+      # 空文件等价于「没配代理」，正是 CI 该有的行为。
+      - name: 补一个空的 .env.proxy（CI 不读本机代理配置）
+        working-directory: .
+        run: |
+          set -euo pipefail
+          for app in rossi_standalone unified; do
+            if ! grep -q "\.env\.proxy" "flutter/apps/$app/pubspec.yaml" 2>/dev/null; then
+              continue
+            fi
+            if [ ! -f "flutter/apps/$app/.env.proxy" ]; then
+              printf '# CI: no proxy configured\n' > "flutter/apps/$app/.env.proxy"
+            fi
+          done
+
       # ── 构建 ────────────────────────────────────────────────────────────
       - name: 构建 APK
         run: |
