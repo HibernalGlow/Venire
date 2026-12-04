@@ -1,0 +1,333 @@
+name: Android 构建（Rossi）
+
+# 只做 Android 一条腿。macOS / Windows / Linux 的 workflow 另开，别把四条腿塞进一个文件
+# —— rossi 仓那份 627 行的 push-build.yml 就是反面教材，改一处要读半小时上下文。
+#
+# 签名链路与 rossi 仓完全同源（docs/android-signing-infisical.md）：
+#   Infisical OIDC → 4 个环境变量 → prepare_signing_from_infisical.py
+#   → android/Breeze-key.keystore + android/key.properties
+#   → gradle releaseSigningAvailable = true
+# GitHub 侧不需要任何 secret，只要三个 Variable（已配好）。OIDC 的 Subject 在
+# Infisical 侧按仓库 ID 绑定，Venire 的 immutable subject 是
+#   repo:HibernalGlow@154863885/Venire@1482402849:ref:refs/heads/main
+# 与 rossi 那条（.../rossi@1371436928...）不同，Infisical 白名单必须放行这一条，
+# 否则本 workflow 会在「拉取签名密钥」那步 403。
+
+on:
+  workflow_dispatch:
+    inputs:
+      flavor:
+        description: "release（默认，发布 key 签名）或 debug（debug key，仅排查用）"
+        required: false
+        default: "release"
+        type: choice
+        options:
+          - release
+          - debug
+  push:
+    branches: [main]
+    paths:
+      - "flutter/apps/rossi_standalone/**"
+      - "core/rossi_rust/**"
+      - "flutter/packages/**"
+      - "flutter/modules/**"
+      - ".github/workflows/android.yml"
+
+permissions:
+  contents: read
+  # Infisical 走 GitHub OIDC 换短期 token，必须有这一条。
+  id-token: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # 整个 job 都在 app 目录里跑：这样 script/android/...、android/app/build.gradle.kts、
+  # third_party/... 这些路径与 rossi 仓里的写法一致，脚本不用改。
+  APP_DIR: flutter/apps/rossi_standalone
+
+defaults:
+  run:
+    working-directory: flutter/apps/rossi_standalone
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: 释放磁盘空间
+        working-directory: .
+        run: |
+          sudo rm -rf /opt/hostedtoolcache /usr/local/lib/android /usr/share/dotnet /opt/codeql
+          sudo mkdir -p /usr/local/lib/android/sdk
+          sudo chown -R "$USER":"$USER" /usr/local/lib/android
+          docker system prune -a -f || true
+          sudo apt-get clean
+
+      - name: 安装编译依赖 (LLVM/Clang)
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y llvm-dev libclang-dev clang
+
+      # ── 签名 ────────────────────────────────────────────────────────────
+      # 这一步必须排在构建之前：gradle 在 configure 阶段就要读到 key.properties，
+      # 晚一步写就等于整个包用 debug key 签了。
+      - name: 从 Infisical 拉取签名密钥 (OIDC)
+        if: ${{ github.event.inputs.flavor != 'debug' }}
+        uses: Infisical/secrets-action@v1.0.9
+        with:
+          method: "oidc"
+          # 公开标识符，不是凭据。仓库配了 vars 以 vars 为准。
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID || 'eecb0a28-d6c3-4daf-b135-ec38f6f30bd1' }}
+          project-slug: ${{ vars.INFISICAL_PROJECT_SLUG || 'breeze-android-signing' }}
+          env-slug: ${{ vars.INFISICAL_ENV_SLUG || 'prod' }}
+          domain: "https://app.infisical.com"
+
+      - name: 写入 Android 签名材料
+        if: ${{ github.event.inputs.flavor != 'debug' }}
+        run: |
+          python3 script/android/prepare_signing_from_infisical.py
+          # 判据当场读一遍：别让「其实没取到 secret」变成跑完半小时才从包签名上看出来的秘密。
+          if [ -f android/key.properties ] && grep -q '^keyAlias=' android/key.properties; then
+            echo "[venire-android] key.properties 可读 ⇒ release 用发布 key 签名"
+          else
+            echo "::error::未写出 key.properties，release 会回退 debug 签名"
+            exit 1
+          fi
+
+      # ── 工具链 ──────────────────────────────────────────────────────────
+      - name: 设置 Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: "temurin"
+          java-version: "21"
+          cache: "gradle"
+
+      - name: 设置 Android SDK
+        uses: android-actions/setup-android@v4
+
+      # compileSdk 37（androidx.core 1.19 起的 AAR metadata 要求）
+      - name: 安装 Android SDK Platform 37
+        working-directory: .
+        run: yes | sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
+
+      - name: 读取 NDK 版本配置
+        id: ndk-config
+        run: |
+          NDK_VER=$(grep "ndkVersion" android/app/build.gradle.kts | awk -F'"' '{print $2}')
+          echo "ndk_version=$NDK_VER" >> "$GITHUB_OUTPUT"
+
+      - name: 缓存 Android NDK
+        uses: actions/cache@v5
+        with:
+          path: /usr/local/lib/android/sdk/ndk/${{ steps.ndk-config.outputs.ndk_version }}
+          key: ${{ runner.os }}-android-ndk-${{ steps.ndk-config.outputs.ndk_version }}
+
+      - name: 安装 Android NDK
+        working-directory: .
+        run: yes | sdkmanager "ndk;${{ steps.ndk-config.outputs.ndk_version }}"
+
+      - name: 安装 Android CMake
+        working-directory: .
+        run: yes | sdkmanager "cmake;3.22.1"
+
+      - name: 设置 NDK 环境变量
+        working-directory: .
+        run: |
+          NDK_VER=${{ steps.ndk-config.outputs.ndk_version }}
+          ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          NDK_PATH="$ANDROID_HOME/ndk/$NDK_VER"
+          echo "ANDROID_NDK_HOME=$NDK_PATH" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$NDK_PATH" >> "$GITHUB_ENV"
+          echo "$NDK_PATH/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_PATH"
+
+      - name: 设置 Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # rust/ 是指向 core/rossi_rust 的软链，rust-toolchain.toml 钉 1.96.1。
+      # 用 rustup 的 toolchain 文件解析而不是写死版本，避免两处漂移。
+      - name: 安装 Rust (Android 目标)
+        working-directory: .
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          rustup toolchain install 1.96.1 --profile minimal \
+            --target aarch64-linux-android,x86_64-linux-android
+          rustup default 1.96.1
+
+      # libwindcore.so 依赖 NDK 的 libc++_shared.so，但 native-assets 不会自动打包它。
+      # jniLibs/ 被 .gitignore 忽略，CI checkout 里没有，缺了就会启动闪退。
+      - name: 补齐 libc++_shared.so
+        run: python3 script/android/prepare_android_libcpp_shared.py
+
+      - name: 接受 Android Licenses
+        working-directory: .
+        run: yes | flutter doctor --android-licenses || true
+
+      # pub workspace：必须在仓库根跑，app 目录里跑会解析不到 workspace 成员。
+      - name: 拉取 Flutter 依赖
+        working-directory: .
+        run: flutter pub get
+
+      # ── 原生依赖 ────────────────────────────────────────────────────────
+      - name: 缓存 Android waifu2x CLI 依赖
+        uses: actions/cache@v5
+        with:
+          path: flutter/apps/rossi_standalone/third_party/android_ncnn_deps
+          key: ${{ runner.os }}-android-waifu2x-deps-${{ hashFiles('flutter/apps/rossi_standalone/script/android/prepare_android_waifu2x_deps.py', 'flutter/apps/rossi_standalone/script/android/build_ncnn_static_android.py', 'flutter/apps/rossi_standalone/script/android/build_waifu2x_cli_android.py', 'flutter/apps/rossi_standalone/android/app/src/main/cpp/waifu2x_cli/CMakeLists.txt') }}
+
+      - name: 缓存 ncnn 源码
+        uses: actions/cache@v5
+        with:
+          path: flutter/apps/rossi_standalone/third_party/ncnn-src
+          key: ${{ runner.os }}-android-ncnn-src-${{ hashFiles('flutter/apps/rossi_standalone/script/android/build_ncnn_static_android.py') }}
+
+      - name: 缓存 RealSR-NCNN-Android 源码
+        uses: actions/cache@v5
+        with:
+          path: flutter/apps/rossi_standalone/third_party/RealSR-NCNN-Android
+          key: ${{ runner.os }}-android-realsr-src-${{ hashFiles('flutter/apps/rossi_standalone/script/android/build_waifu2x_cli_android.py') }}
+
+      - name: 准备 Android waifu2x CLI 依赖
+        run: python3 script/android/prepare_android_waifu2x_deps.py
+
+      - name: 编译 Android 静态 ncnn
+        run: python3 script/android/build_ncnn_static_android.py
+
+      - name: 编译 Android waifu2x CLI
+        run: python3 script/android/build_waifu2x_cli_android.py
+
+      # dav1d 交叉静态库。配方来自 rossi 仓的 .github/actions/setup-dav1d-android，
+      # 但那份 action 里的路径是按 rossi 单仓布局写死的（android/app/...、$PWD/third_party/...），
+      # 在 Venire 的 flutter/apps/rossi_standalone 布局下会全部落空，所以内联一份。
+      # 三条要点（踩过坑才写下来的，别简化）：
+      #  1. dav1d-sys 的兜底是「clone + meson setup（不带 cross file）」，会编出宿主架构的 .a，
+      #     staticlib 不解析符号，要到最终链接才炸 ⇒ 必须自己用 NDK clang 的 cross file 编；
+      #  2. 装进 third_party/android_sysroot/<triple>/{lib,include}，hook/build.dart 看到
+      #     lib/pkgconfig 就会自己设 PKG_CONFIG_LIBDIR/PATH/ALLOW_CROSS；
+      #  3. bionic 没有 libpthread.so，ort-sys 却发 -lpthread ⇒ 在自己的 sysroot 里放链接脚本。
+      - name: 准备 Android dav1d 交叉静态库
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq meson ninja-build nasm pkg-config
+          NDK_VER=$(grep "ndkVersion" android/app/build.gradle.kts | awk -F'"' '{print $2}')
+          ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          NDK="$ANDROID_HOME/ndk/$NDK_VER"
+          BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          [ -d "$BIN" ] || { echo "::error::找不到 NDK 工具链目录 $BIN"; exit 1; }
+          SRC="$PWD/third_party/dav1d-src"
+          if [ ! -d "$SRC/.git" ]; then
+            git clone --depth 1 -b 1.5.0 https://code.videolan.org/videolan/dav1d.git "$SRC"
+          fi
+          # 只做 aarch64：ort-sys 的发行表里 aarch64-linux-android 才有包，
+          # 出货侧也只出 arm64（见下面的 --target-platform）。
+          for T in aarch64-linux-android; do
+            case "$T" in
+              aarch64-linux-android) FAM=aarch64; CPU=aarch64 ;;
+            esac
+            PREFIX="$PWD/third_party/android_sysroot/$T"
+            INI="$PWD/third_party/meson-android-$FAM.ini"
+            cat > "$INI" <<EOF
+          [binaries]
+          c = '$BIN/${T}21-clang'
+          cpp = '$BIN/${T}21-clang++'
+          ar = '$BIN/llvm-ar'
+          strip = '$BIN/llvm-strip'
+          ranlib = '$BIN/llvm-ranlib'
+          pkgconfig = 'pkg-config'
+
+          [properties]
+          sys_root = '$BIN/../sysroot'
+          needs_exe_wrapper = true
+
+          [host_machine]
+          system = 'android'
+          cpu_family = '$FAM'
+          cpu = '$CPU'
+          endian = 'little'
+          EOF
+            rm -rf "$SRC/build-cross-$FAM" "$PREFIX"
+            meson setup "$SRC/build-cross-$FAM" "$SRC" \
+              --cross-file "$INI" \
+              --prefix "$PREFIX" \
+              --libdir lib \
+              --default-library=static \
+              -Denable_tests=false -Denable_examples=false -Denable_tools=false \
+              -Dbitdepths="['8', '16']"
+            ninja -C "$SRC/build-cross-$FAM"
+            ninja -C "$SRC/build-cross-$FAM" install
+            printf 'INPUT(-lc)\n' > "$PREFIX/lib/libpthread.so"
+            echo "== $T =="
+            find "$PREFIX" -name '*.pc' -o -name '*.a' | sort
+          done
+
+      # ── 构建 ────────────────────────────────────────────────────────────
+      - name: 构建 APK
+        run: |
+          # 只出 arm64：QNN / waifu2x CLI / ort 的发行表都只覆盖 aarch64。
+          flutter build apk \
+            --release \
+            --target-platform=android-arm64 \
+            --dart-define=sentry_dsn="${SENTRY_DSN:-}" \
+            --split-debug-info=build/symbols/apk-release
+
+      # ── 验收 ────────────────────────────────────────────────────────────
+      # 判据打在产物上，不看日志：包必须是发布 key 签的。
+      # 这把 key 的 SHA-256 是 d0e198f57caa454a7e9424cc7595bfb434513f96c93a035c7b5f6d21e47e6ba1，
+      # 与 rossi 仓、与本机 Breeze-key.keystore 完全一致 —— 三个 buildType 共用一把 key，
+      # 所以 debug/profile/release 的包可以互相覆盖安装，不会因为签名不同而丢数据。
+      - name: 校验签名与产物
+        run: |
+          set -euo pipefail
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          [ -f "$APK" ] || { echo "::error::构建报成功但没有 $APK"; exit 1; }
+
+          # AOT 判据：release 包必须有 libapp.so，且 Rust 库要在 arm64 目录里。
+          # 先把清单读进变量再用 case 匹配：`unzip -l | grep -q` 在 pipefail 下会因为
+          # grep 提前退出让 unzip 吃 SIGPIPE，管道整体报非零 —— 命中了也会被当成缺文件。
+          LISTING=$(unzip -l "$APK")
+          case "$LISTING" in
+            *lib/arm64-v8a/libapp.so*) ;;
+            *) echo "::error::$APK 里没有 libapp.so —— 这不是 AOT 产物"; exit 1 ;;
+          esac
+          case "$LISTING" in
+            *lib/arm64-v8a/libwindcore.so*) ;;
+            *) echo "::error::$APK 里没有 arm64 的 libwindcore.so"; exit 1 ;;
+          esac
+
+          BT=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -maxdepth 1 -mindepth 1 -type d | sort | tail -1)
+          "$BT/apksigner" verify --print-certs "$APK" | tee /tmp/certs.txt
+
+          if [ "${{ github.event.inputs.flavor }}" = "debug" ]; then
+            echo "debug 档：跳过发布 key 校验"
+            exit 0
+          fi
+
+          EXPECTED=d0e198f57caa454a7e9424cc7595bfb434513f96c93a035c7b5f6d21e47e6ba1
+          # apksigner 的原始行形如：
+          #   V3.0 Signer: certificate SHA-256 digest: d0e198f5...
+          # 行内有两个冒号（"V3.0 Signer:" 与 "digest:"），所以必须取**最后一个**
+          # 冒号之后那一段。用 cut -d: -f2- 会把 "certificate SHA-256 digest:" 一起
+          # 切进来，判据就永远不相等 —— 本机拿真 APK 验过，不是推测。
+          ACTUAL=$(grep -i 'SHA-256 digest' /tmp/certs.txt | head -1 | sed 's/.*: *//' | tr -d ' \r' | tr '[:upper:]' '[:lower:]')
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::签名指纹不符：期望 $EXPECTED，实际 '$ACTUAL' —— 这个包不是发布 key 签的"
+            exit 1
+          fi
+          echo "✅ 签名指纹与发布 key 一致：$ACTUAL"
+
+      - name: 上传 APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: rossi-android-${{ github.event.inputs.flavor || 'release' }}
+          path: flutter/apps/rossi_standalone/build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error
