@@ -142,7 +142,9 @@ class PtiloBridgeDispatcher(
         "tasks.status",
         "tasks.cancel",
         "settings.get",
+        "settings.set",
         "settings.export",
+        "settings.import",
         "gesture.templates",
         "gesture.recognize",
         "mcp.list_tools",
@@ -459,7 +461,17 @@ class PtiloBridgeDispatcher(
                 "settings.get" -> encodePtiloResponse(
                     settingsUseCases.get(request.params.requireString("key")),
                 )
+                "settings.set" -> encodePtiloResponse(
+                    settingsUseCases.set(
+                        request.params.requireString("key"),
+                        // value 允许空串：清空 proxyhost / customImageHost 是合法操作
+                        request.params.optString("value") ?: "",
+                    ),
+                )
                 "settings.export" -> encodePtiloResponse(settingsUseCases.exportJson())
+                "settings.import" -> encodePtiloResponse(
+                    settingsUseCases.importJson(request.params.requireString("json")),
+                )
 
                 // ── Gesture Engine (纯血 Kotlin :gesture-engine:core) ──
                 "gesture.templates" -> json.encodeToJsonElement(

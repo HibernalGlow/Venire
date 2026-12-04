@@ -605,6 +605,39 @@ final class PtiloCoreClient {
     return PtiloCachedImage.fromJson(resp.result! as Map<String, Object?>);
   }
 
+  // ── Settings（纯血 Kotlin SettingsUseCases 持久化）──
+
+  /// 读单个配置项。key 取值见后端 SettingsKeyAccess（如 `ui.theme`、`download.concurrent`）。
+  Future<String?> getSetting(String key) async {
+    final resp = await transport.invoke('settings.get', {'key': key});
+    if (!resp.ok) return null;
+    final data = _unwrapDataMap(resp);
+    return data['value'] as String?;
+  }
+
+  /// 写单个配置项。后端返回 NOT_FOUND / INVALID_ARGUMENT 时抛错，由调用方决定是否回滚 UI。
+  Future<void> setSetting(String key, String value) async {
+    final resp = await transport.invoke('settings.set', {
+      'key': key,
+      'value': value,
+    });
+    _ensureOk(resp);
+  }
+
+  /// 导出为 Shaft 兼容 JSON（含桌面段，不含账号凭据）。
+  Future<String> exportSettingsJson() async {
+    final resp = await transport.invoke('settings.export');
+    _ensureOk(resp);
+    return _unwrapDataMap(resp)['json'] as String? ?? '{}';
+  }
+
+  /// 从 Shaft 兼容 JSON 导入。返回后端统计（保留未知字段数 / 剔除敏感键数 / 恢复账号数）。
+  Future<Map<String, Object?>> importSettingsJson(String rawJson) async {
+    final resp = await transport.invoke('settings.import', {'json': rawJson});
+    _ensureOk(resp);
+    return _unwrapDataMap(resp);
+  }
+
   // ── Internal helpers ──
 
   void _ensureOk(PtiloBridgeResponse response) {
