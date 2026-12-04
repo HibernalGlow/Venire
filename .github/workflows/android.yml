@@ -263,6 +263,88 @@ jobs:
         working-directory: flutter/apps/rossi_standalone
         run: python3 script/android/prepare_android_libcpp_shared.py
 
+      # libwindcore.so 链了 dav1d 与 -lpthread，两个都得先备好，否则 cargo 编到
+      # windcore 才在 ld.lld 阶段报 "unable to find library -ldav1d / -lpthread"。
+      #
+      # 配方来自 rossi 仓的 .github/actions/setup-dav1d-android/action.yml，但那份
+      # 是按 rossi 单仓布局写死的（相对路径 android/app/build.gradle.kts、third_party/），
+      # 跨仓库 uses 到 Venire 的 flutter/apps/rossi_standalone 布局下会失效，
+      # 所以在这里内联，并把 working-directory 指向 rossi_standalone。
+      #
+      # 两个坑（都是踩过才写下的，别简化）：
+      #  1. dav1d-sys 的兜底是 clone + meson setup（不带 cross file），会编出宿主
+      #     架构的 .a —— staticlib 不解析符号，要到最终链接才炸。必须用 NDK clang
+      #     的 cross file 自己编，装进 third_party/android_sysroot/<triple>，
+      #     hook/build.dart 看到 lib/pkgconfig 才会设 PKG_CONFIG_LIBDIR。
+      #  2. bionic 没有 libpthread.so，ort-sys 却发 -lpthread ⇒ 在 sysroot 里放
+      #     一个 INPUT(-lc) 的链接脚本。
+      #
+      # 只编 aarch64：本 workflow 用 --target-platform=android-arm64 出货。
+      # armv7/x86_64 在 ORT 的发行表里没有对应库，编不出来（见 rossi docs/android-build.md）。
+      - name: 交叉编 dav1d 静态库（arm64）
+        working-directory: flutter/apps/rossi_standalone
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq meson ninja-build nasm pkg-config
+          NDK_VER=$(grep "ndkVersion" android/app/build.gradle.kts | awk -F'"' '{print $2}')
+          ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BIN="$ANDROID_HOME/ndk/$NDK_VER/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          [ -d "$BIN" ] || { echo "::error::找不到 NDK 工具链目录 $BIN"; exit 1; }
+
+          T=aarch64-linux-android
+          SRC="$PWD/third_party/dav1d-src"
+          if [ ! -d "$SRC/.git" ]; then
+            git clone --depth 1 -b 1.5.0 https://code.videolan.org/videolan/dav1d.git "$SRC"
+          fi
+          PREFIX="$PWD/third_party/android_sysroot/$T"
+          INI="$PWD/third_party/meson-android-aarch64.ini"
+          cat > "$INI" <<EOF
+          [binaries]
+          c = '$BIN/${T}21-clang'
+          cpp = '$BIN/${T}21-clang++'
+          ar = '$BIN/llvm-ar'
+          strip = '$BIN/llvm-strip'
+          ranlib = '$BIN/llvm-ranlib'
+          pkgconfig = 'pkg-config'
+
+          [properties]
+          sys_root = '$BIN/../sysroot'
+          needs_exe_wrapper = true
+
+          [host_machine]
+          system = 'android'
+          cpu_family = 'aarch64'
+          cpu = 'aarch64'
+          endian = 'little'
+          EOF
+          rm -rf "$SRC/build-cross-aarch64" "$PREFIX"
+          meson setup "$SRC/build-cross-aarch64" "$SRC" \
+            --cross-file "$INI" --prefix "$PREFIX" --libdir lib \
+            --default-library=static \
+            -Denable_tests=false -Denable_examples=false -Denable_tools=false \
+            -Dbitdepths="['8', '16']"
+          ninja -C "$SRC/build-cross-aarch64"
+          ninja -C "$SRC/build-cross-aarch64" install
+          printf 'INPUT(-lc)\n' > "$PREFIX/lib/libpthread.so"
+
+          # 判据：必须有 .a 和 .pc，且架构是 AArch64（llvm-readelf 打的是
+          # "AArch64"，先转小写再比，别用 *arch64* 接大小写敏感的 case）。
+          [ -f "$PREFIX/lib/libdav1d.a" ] \
+            || { echo "::error::dav1d 交叉编译没产出 libdav1d.a"; exit 1; }
+          CHK=$(mktemp -d)
+          (cd "$CHK" && "$BIN/llvm-ar" x "$PREFIX/lib/libdav1d.a")
+          FIRST=$(find "$CHK" -name '*.o' | head -1)
+          MACHINE=$("$BIN/llvm-readelf" -h "$FIRST" | awk -F: '/Machine:/{gsub(/^[ \t]+/,"",$2); print $2; exit}')
+          rm -rf "$CHK"
+          MLC=$(printf '%s' "$MACHINE" | tr '[:upper:]' '[:lower:]')
+          case "$MLC" in
+            *aarch64*) ;;
+            *) echo "::error::libdav1d.a 架构是 '$MACHINE'，不是 AArch64"; exit 1 ;;
+          esac
+          PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" pkg-config --modversion --define-prefix dav1d
+          echo "✅ dav1d 交叉静态库就位：$MACHINE"
+
       - name: 接受 Android Licenses
         working-directory: .
         run: yes | flutter doctor --android-licenses || true
