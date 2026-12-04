@@ -8,7 +8,7 @@
 PRODUCT_NAME = venire_unified
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = dev.venire.venireUnified
+PRODUCT_BUNDLE_IDENTIFIER = com.hibernalglow.venire
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 dev.venire. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 com.hibernalglow. All rights reserved.

@@ -12,3 +12,6 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# 本地签名材料备份（换 key 时手动挪进来的），绝不入库
+.signing-backup/
