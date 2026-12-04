@@ -1,0 +1,21 @@
+name: module_prisma
+description: Venire Prisma 多源图站、创作者归档与漫画/轻小说隔离模块（继承 RarDog/Prisma 全站点适配并通过 venire_source_contracts 向 Ptilo/Rossi 开放）
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  venire_contracts: any
+  venire_design_system: any
+  venire_shell_ui: any
+  venire_bento_detail: any
+  venire_network_direct: any
+  venire_source_contracts: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
