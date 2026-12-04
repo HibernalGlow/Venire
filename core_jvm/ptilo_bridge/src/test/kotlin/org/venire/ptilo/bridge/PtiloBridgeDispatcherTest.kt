@@ -152,6 +152,72 @@ class PtiloBridgeDispatcherTest {
     }
 
     @Test
+    fun settingsSetRoundTripsThroughPureKotlinStorage() = runBlocking {
+        val (dispatcher, cleanup) = createIsolatedDispatcher()
+        try {
+            // 1. 写一个真实存在的键，读回来必须是新值
+            val setResp = dispatcher.dispatch(
+                BridgeRequest(
+                    "s1",
+                    "settings.set",
+                    JsonObject(
+                        mapOf(
+                            "key" to JsonPrimitive("download.concurrent"),
+                            "value" to JsonPrimitive("5"),
+                        ),
+                    ),
+                ),
+            )
+            assertTrue("settings.set 应成功: ${setResp.error}", setResp.ok)
+
+            val getResp = dispatcher.dispatch(
+                BridgeRequest("s2", "settings.get", JsonObject(mapOf("key" to JsonPrimitive("download.concurrent")))),
+            )
+            assertTrue(getResp.ok)
+            assertEquals(
+                "5",
+                getResp.result!!.jsonObject["data"]!!.jsonObject["value"]!!.jsonPrimitive.content,
+            )
+
+            // 2. 空串是合法值（清空 proxyhost），不能被 requireString 拒掉
+            val clearProxy = dispatcher.dispatch(
+                BridgeRequest(
+                    "s3",
+                    "settings.set",
+                    JsonObject(
+                        mapOf(
+                            "key" to JsonPrimitive("network.proxyhost"),
+                            "value" to JsonPrimitive(""),
+                        ),
+                    ),
+                ),
+            )
+            assertTrue("空串应被接受: ${clearProxy.error}", clearProxy.ok)
+
+            // 3. 未知键必须失败，不能静默吞掉（业务失败在 result.ok，不是传输层 BridgeResponse.ok）
+            val unknown = dispatcher.dispatch(
+                BridgeRequest(
+                    "s4",
+                    "settings.set",
+                    JsonObject(
+                        mapOf(
+                            "key" to JsonPrimitive("venire.notARealKey"),
+                            "value" to JsonPrimitive("x"),
+                        ),
+                    ),
+                ),
+            )
+            assertTrue("传输层应成功", unknown.ok)
+            assertFalse(
+                "未知键应在业务层失败",
+                unknown.result!!.jsonObject["ok"]!!.jsonPrimitive.boolean,
+            )
+        } finally {
+            cleanup()
+        }
+    }
+
+    @Test
     fun localPoolCreateAndBooleanQueryCompilerWorkThroughPureKotlinBridge() = runBlocking {
         val (dispatcher, cleanup) = createIsolatedDispatcher()
         try {
