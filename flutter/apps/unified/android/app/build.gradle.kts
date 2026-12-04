@@ -53,9 +53,15 @@ val keystore = loadKeystoreProperties()
 
 android {
     namespace = "com.hibernalglow.venire"
-    // androidx.core 1.19.0 起要求依赖方至少用 API 37 编译（AAR metadata 校验），
-    // 与 rossi_standalone 保持一致。
-    compileSdk = 37
+    // 必须带上 minor API level：内嵌的 vendor/ptilo 13 个 KMP 模块全部用
+    // compileSdk { version = release(37) { minorApiLevel = 2 } } 编译，AAR metadata
+    // 会要求依赖方也编译到 37.2。只写 compileSdk = 37 等于 37.0，
+    // :app:checkReleaseAarMetadata 直接红（13 issues were found）。
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
     ndkVersion = "29.0.14206865"
 
     compileOptions {
