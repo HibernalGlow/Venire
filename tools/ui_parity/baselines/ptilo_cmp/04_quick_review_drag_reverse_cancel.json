@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "scenario": "04_quick_review_drag_reverse_cancel",
+  "framework": "cmp",
+  "viewport": { "width": 1280.0, "height": 800.0 },
+  "exploratory": true,
+  "notes": "由 CMP PtiloBehavioralParityExportTest 实测导出：StackReviewEngine 半程拖动反向取消与阈值切卡",
+  "actions": [{"type": "drag_and_reverse", "target": "quick_review_card"}, {"type": "drag", "target": "quick_review_card"}],
+  "checkpoints": [
+    { "time_ms": 0, "state": "card_0_idle", "present_nodes": ["quick_review_card"], "metrics": { "card_index": 0.0 } },
+    { "time_ms": 260, "state": "drag_cancelled_restored", "present_nodes": ["quick_review_card"], "metrics": { "card_index": 0.0 } },
+    { "time_ms": 660, "state": "card_1_settled", "present_nodes": ["quick_review_card"], "metrics": { "card_index": 1.0 } }
+  ]
+}

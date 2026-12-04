@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "scenario": "03_bento_detail_mid_animation_interrupt",
+  "framework": "cmp",
+  "viewport": { "width": 1280, "height": 800 },
+  "exploratory": true,
+  "notes": "对抗探索：点击作品打开便当详情页，动画仅推进至 50% 时立即返回打断，验证状态干净回退且底层瀑布流恢复交互。",
+  "actions": [
+    { "type": "tap", "target": "artwork_card_0" },
+    { "type": "wait", "duration_ms": 150 },
+    { "type": "back", "target": "detail_back_button" }
+  ],
+  "checkpoints": [
+    { "time_ms": 0, "state": "feed_idle", "present_nodes": ["feed_surface"], "absent_nodes": ["bento_detail"] },
+    { "time_ms": 150, "state": "entering_interrupted", "progress": 0.5, "present_nodes": ["bento_detail"] },
+    { "time_ms": 450, "state": "returned_idle", "present_nodes": ["feed_surface"], "absent_nodes": ["bento_detail"] }
+  ]
+}

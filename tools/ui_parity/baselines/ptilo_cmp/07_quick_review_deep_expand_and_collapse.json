@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "scenario": "07_quick_review_deep_expand_and_collapse",
+  "framework": "cmp",
+  "viewport": { "width": 1280.0, "height": 800.0 },
+  "exploratory": false,
+  "notes": "由 CMP PtiloBehavioralParityExportTest 实测导出：StackReviewEngine 深拉展开多卡空间与收起回堆叠",
+  "actions": [{"type": "drag_deep", "target": "stack_review_engine"}, {"type": "tap", "target": "stack_collapse_button"}],
+  "checkpoints": [
+    { "time_ms": 0, "state": "collapsed_idle", "present_nodes": ["stack_review_engine"], "absent_nodes": ["stack_expanded_space", "stack_collapse_button"] },
+    { "time_ms": 800, "state": "expanded_cards_space", "present_nodes": ["stack_expanded_space", "stack_collapse_button"] },
+    { "time_ms": 1300, "state": "collapsed_after_expand", "present_nodes": ["stack_review_engine"], "absent_nodes": ["stack_expanded_space"] }
+  ]
+}

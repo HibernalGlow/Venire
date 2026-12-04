@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "scenario": "08_bubble_nested_detail_and_return",
+  "framework": "cmp",
+  "viewport": { "width": 1280.0, "height": 800.0 },
+  "exploratory": false,
+  "notes": "由 CMP PtiloBehavioralParityExportTest 实测导出：画师气泡内多层作品详情逐级回退且不丢失气泡焦点",
+  "actions": [{"type": "back", "target": "detail_402"}, {"type": "back", "target": "detail_401"}, {"type": "back", "target": "artist_bubble"}],
+  "checkpoints": [
+    { "time_ms": 0, "state": "artist_detail_402", "metrics": { "workspace_focused": 1.0, "local_detail_id": 402.0 } },
+    { "time_ms": 100, "state": "artist_detail_401", "metrics": { "workspace_focused": 1.0, "local_detail_id": 401.0 } },
+    { "time_ms": 200, "state": "artist_bubble_grid", "metrics": { "workspace_focused": 1.0, "local_detail_id": 0.0 } },
+    { "time_ms": 300, "state": "returned_to_feed_bubble_alive", "metrics": { "workspace_focused": 0.0, "bubble_count": 1.0 } }
+  ]
+}

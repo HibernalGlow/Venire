@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "scenario": "01_motion_spring_no_overshoot",
+  "framework": "cmp",
+  "viewport": { "width": 1280.0, "height": 800.0 },
+  "exploratory": false,
+  "notes": "由 CMP PtiloBehavioralParityExportTest 实测导出：PtiloTomatoTheme motionScheme 临界阻尼 dampingRatio=1.0",
+  "actions": [{"type": "sample_spring_curves", "target": "venire_motion_spatial"}],
+  "checkpoints": [
+    { "time_ms": 0, "state": "start", "progress": 0.0 },
+    { "time_ms": 75, "state": "animating", "progress": 0.25 },
+    { "time_ms": 150, "state": "animating", "progress": 0.5 },
+    { "time_ms": 225, "state": "animating", "progress": 0.75 },
+    { "time_ms": 300, "state": "settled", "progress": 1.0 }
+  ]
+}

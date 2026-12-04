@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "scenario": "09_bubble_unpinned_novel_vs_pinned_back",
+  "framework": "cmp",
+  "viewport": { "width": 1280.0, "height": 800.0 },
+  "exploratory": true,
+  "notes": "由 CMP PtiloBehavioralParityExportTest 实测导出：未挂起小说返回销毁 vs 挂起小说返回保留至气泡栏",
+  "actions": [{"type": "back", "target": "unpinned_novel"}, {"type": "back", "target": "pinned_novel"}, {"type": "dismiss", "target": "pinned_novel"}],
+  "checkpoints": [
+    { "time_ms": 0, "state": "unpinned_novel_dismissed", "metrics": { "workspace_focused": 0.0, "bubble_count": 0.0 } },
+    { "time_ms": 150, "state": "pinned_novel_minimized_kept", "metrics": { "workspace_focused": 0.0, "bubble_count": 1.0 } },
+    { "time_ms": 300, "state": "pinned_novel_explicit_dismissed", "metrics": { "bubble_count": 0.0 } }
+  ]
+}

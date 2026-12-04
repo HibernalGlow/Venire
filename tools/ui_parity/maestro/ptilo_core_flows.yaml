@@ -1,0 +1,39 @@
+# Venire Behavioral UI Parity (ADR-0012) — Maestro 跨平台真机/桌面端到端补充流程
+# 用于补充验证虚拟时钟无法覆盖的系统级动画、异步图片加载与真实物理手势。
+appId: com.hibernalglow.venire
+name: Ptilo Core & Exploratory Behavioral Parity Flows
+---
+- launchApp
+- assertVisible: "发现"
+
+# 1. 推荐流切换 + 布局密度 BottomSheet 完整生命周期
+- tapOn: "推荐"
+- assertVisible: "瀑布流"
+- longPressOn: "布局"
+- assertVisible: "瀑布流布局与卡片外观"
+- tapOn: "紧凑"
+- swipe:
+    start: 50%, 55%
+    end: 50%, 95%
+    duration: 280
+- assertNotVisible: "瀑布流布局与卡片外观"
+
+# 2. 便当详情进入与快速返回打断
+- tapOn:
+    index: 0
+    text: ".*"
+- waitForAnimationToEnd:
+    timeout: 500
+- back
+- assertVisible: "推荐"
+
+# 3. 快速回顾：半程拖动反向取消 + 完整下滑切换
+- tapOn: "快速回顾"
+- swipe:
+    start: 50%, 40%
+    end: 50%, 55%
+    duration: 220
+- swipe:
+    start: 50%, 30%
+    end: 50%, 88%
+    duration: 260
