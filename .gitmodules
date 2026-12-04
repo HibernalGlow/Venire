@@ -1,0 +1,8 @@
+[submodule "vendor/rossi"]
+	path = vendor/rossi
+	url = https://github.com/HibernalGlow/rossi.git
+	branch = venire
+[submodule "vendor/ptilo"]
+	path = vendor/ptilo
+	url = https://github.com/HibernalGlow/Ptilo.git
+	branch = venire
