@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:m3e_collection/m3e_collection.dart';
 
 import 'expressive_shapes.dart';
 import 'theme_pack.dart';
@@ -69,8 +70,9 @@ final class ExpressiveThemePack implements VenireThemePack {
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      extensions: const <ThemeExtension<dynamic>>[
+      extensions: <ThemeExtension<dynamic>>[
         VenireDesignTokens.expressive,
+        M3ETheme.defaults(scheme),
       ],
       cardTheme: CardThemeData(
         elevation: 0,

@@ -12,3 +12,7 @@ dependencies:
   venire_contracts: any
   venire_design_system: any
   venire_runtime: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

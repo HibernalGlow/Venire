@@ -1,5 +1,5 @@
 name: venire_design_system
-description: Venire Material 3 Expressive 主题、色板（含 Ptilo 抚云间）、形状与弹簧动效系统（零 Liquid Glass）
+description: Venire Material 3 Expressive 主题、色板（含 Ptilo 抚云间）、形状与弹簧动效系统（混用 Flutter 官方 M3E + m3e_collection + m3_expressive）
 publish_to: none
 resolution: workspace
 
@@ -9,3 +9,5 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  m3e_collection: ^0.3.7
+  m3_expressive: ^1.0.0
