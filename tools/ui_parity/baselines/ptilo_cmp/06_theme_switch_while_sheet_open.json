@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "scenario": "06_theme_switch_while_sheet_open",
+  "framework": "cmp",
+  "viewport": { "width": 1280.0, "height": 800.0 },
+  "exploratory": true,
+  "notes": "由 CMP PtiloBehavioralParityExportTest 实测导出：弹窗保持打开状态切换明暗主题",
+  "actions": [{"type": "tap", "target": "open_density_sheet"}, {"type": "theme_switch", "target": "brightness_light"}],
+  "checkpoints": [
+    { "time_ms": 0, "state": "dark_sheet_open", "present_nodes": ["density_sheet"], "metrics": { "is_dark": 1.0 } },
+    { "time_ms": 250, "state": "light_sheet_kept_open", "present_nodes": ["density_sheet"], "metrics": { "is_dark": 0.0 } }
+  ]
+}

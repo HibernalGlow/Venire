@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "scenario": "10_quick_review_history_undo_and_expand_select",
+  "framework": "cmp",
+  "viewport": { "width": 1280.0, "height": 800.0 },
+  "exploratory": false,
+  "notes": "由 CMP PtiloBehavioralParityExportTest 实测导出：快速回顾撤销历史栈 + 多卡展开点选聚焦",
+  "actions": [{"type": "switch_next"}, {"type": "undo"}, {"type": "expand"}, {"type": "select_card", "target": "103"}],
+  "checkpoints": [
+    { "time_ms": 0, "state": "initial_no_undo", "metrics": { "card_index": 0.0, "can_undo": 0.0 } },
+    { "time_ms": 400, "state": "switched_to_1_can_undo", "metrics": { "card_index": 1.0, "can_undo": 1.0 } },
+    { "time_ms": 800, "state": "undone_to_0_no_undo", "metrics": { "card_index": 0.0, "can_undo": 0.0 } },
+    { "time_ms": 1500, "state": "expanded_selected_card_2", "present_nodes": ["stack_review_engine"], "absent_nodes": ["stack_expanded_space"], "metrics": { "card_index": 2.0 } }
+  ]
+}

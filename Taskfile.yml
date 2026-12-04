@@ -84,6 +84,12 @@ tasks:
       - '{{.FLUTTER}} test flutter/packages/venire_quick_review/test/stack_geometry_check.dart'
       - '{{.FLUTTER}} test flutter/modules/module_ptilo/test/ptilo_ui_parity_test.dart --exclude-tags golden'
 
+  test:parity:
+    desc: 运行框架无关 Behavioral UI Parity（虚拟时钟录制 + 跨框架 CMP vs Flutter 差异门禁）
+    cmds:
+      - '{{.FLUTTER}} test flutter/modules/module_ptilo/test/ptilo_behavioral_parity_test.dart'
+      - '{{.DART}} run flutter/packages/venire_ui_parity/bin/parity_diff.dart tools/ui_parity/baselines/ptilo_cmp build/parity_traces/flutter --report build/parity_report.md'
+
   test:ptilo-golden:
     desc: 生成/比对 Ptilo Flutter 双端 Golden 截图（与原版 Ptilo/assets/readme/showcase-hero-zh.png 对照）
     dir: flutter/modules/module_ptilo

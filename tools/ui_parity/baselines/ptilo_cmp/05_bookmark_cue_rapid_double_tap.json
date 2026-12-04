@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "scenario": "05_bookmark_cue_rapid_double_tap",
+  "framework": "cmp",
+  "viewport": { "width": 1280, "height": 800 },
+  "exploratory": true,
+  "notes": "对抗探索：连续快速双击收藏按钮（收藏触发画师快跳胶囊后立即取消收藏），验证胶囊即时消失无残留态（对齐 PtiloBookmarkArtistCueTest）。",
+  "actions": [
+    { "type": "tap", "target": "bookmark_button" },
+    { "type": "wait", "duration_ms": 50 },
+    { "type": "tap", "target": "bookmark_button" }
+  ],
+  "checkpoints": [
+    { "time_ms": 0, "state": "unbookmarked", "absent_nodes": ["artist_cue_capsule"], "metrics": { "bookmarked": 0.0 } },
+    { "time_ms": 50, "state": "bookmarked_cue_active", "present_nodes": ["artist_cue_capsule"], "metrics": { "bookmarked": 1.0 } },
+    { "time_ms": 350, "state": "unbookmarked_cue_dismissed", "absent_nodes": ["artist_cue_capsule"], "metrics": { "bookmarked": 0.0 } }
+  ]
+}
