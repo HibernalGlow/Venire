@@ -292,12 +292,12 @@ class _FushiExpressiveSidebar extends StatelessWidget {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(0, 18, 0, 10),
+            padding: const EdgeInsets.fromLTRB(0, 14, 0, 6),
             child: _SidebarBrand(expanded: expanded, isTablet: isTablet),
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: 4),
+              padding: const EdgeInsets.symmetric(vertical: 2),
               children: [
                 _FushiSectionHeader(title: '探索', expanded: expanded),
                 for (final tab in browseTabs)
@@ -308,7 +308,7 @@ class _FushiExpressiveSidebar extends StatelessWidget {
                     fushiPillStyle: true,
                     onTap: () => onTabSelect(tab),
                   ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 2),
                 _FushiSectionHeader(title: '个人资产', expanded: expanded),
                 for (final tab in libraryTabs)
                   _SidebarNavItem(
@@ -318,7 +318,7 @@ class _FushiExpressiveSidebar extends StatelessWidget {
                     fushiPillStyle: true,
                     onTap: () => onTabSelect(tab),
                   ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 2),
                 _FushiSectionHeader(title: '工具', expanded: expanded),
                 for (final tab in utilityTabs)
                   _SidebarNavItem(
@@ -708,7 +708,7 @@ class _SidebarNavItem extends StatelessWidget {
         return Padding(
           padding: EdgeInsets.symmetric(
             horizontal: showLabel ? 10 : 0,
-            vertical: 2.5,
+            vertical: fushiPillStyle ? 1.5 : 2.5,
           ),
           child: AnimatedContainer(
             duration: VenireMotion.navMorphTransition,
@@ -726,7 +726,7 @@ class _SidebarNavItem extends StatelessWidget {
                   width: showLabel
                       ? double.infinity
                       : PtiloSidebarMetrics.iconTarget,
-                  height: PtiloSidebarMetrics.iconTarget,
+                  height: fushiPillStyle ? 40 : PtiloSidebarMetrics.iconTarget,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: Row(

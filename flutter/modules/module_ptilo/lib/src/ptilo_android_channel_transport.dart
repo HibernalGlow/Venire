@@ -1,0 +1,137 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:ptilo_jvm/ptilo_jvm.dart';
+
+/// Android 进程内纯血 Kotlin Ptilo 桥接传输层（ADR-0011）：
+/// - 经 Flutter `MethodChannel("org.venire.ptilo/bridge")` 直接调用宿主进程中的
+///   `PtiloAndroidBridgeHost` → `PtiloBridgeDispatcher` → `vendor/ptilo` KMP 核心；
+/// - 与桌面端 `PtiloNdjsonDaemonTransport` 共享 100% 一致的 `BridgeRequest` / `BridgeResponse`
+///   JSON 契约，无需在 Android 上启动外部 JVM 子进程。
+final class PtiloAndroidChannelTransport implements PtiloCoreTransport {
+  PtiloAndroidChannelTransport({
+    MethodChannel? channel,
+    this.requestTimeout = const Duration(seconds: 30),
+  }) : _channel = channel ?? const MethodChannel(channelName);
+
+  static const String channelName = 'org.venire.ptilo/bridge';
+
+  final MethodChannel _channel;
+  final Duration requestTimeout;
+
+  int _seq = 0;
+  bool _connected = false;
+
+  @override
+  String get transportName => 'android-kotlin-method-channel';
+
+  @override
+  bool get isConnected => _connected;
+
+  @override
+  Future<void> connect() async {
+    if (_connected) return;
+    try {
+      final ok = await _channel
+          .invokeMethod<bool>('ping')
+          .timeout(const Duration(seconds: 5));
+      _connected = ok == true;
+    } on MissingPluginException {
+      _connected = false;
+    } catch (_) {
+      _connected = false;
+    }
+  }
+
+  @override
+  Future<void> disconnect() async {
+    _connected = false;
+  }
+
+  @override
+  Future<PtiloBridgeResponse> invoke(
+    String method, [
+    Map<String, Object?> params = const {},
+  ]) async {
+    if (!_connected) {
+      await connect();
+    }
+    final id = 'and-${++_seq}';
+    final requestJson = jsonEncode({
+      'id': id,
+      'method': method,
+      'params': params,
+    });
+    try {
+      final raw = await _channel
+          .invokeMethod<String>('invoke', {'requestJson': requestJson})
+          .timeout(requestTimeout);
+      if (raw == null || raw.trim().isEmpty) {
+        return PtiloBridgeResponse(
+          id: id,
+          ok: false,
+          error: const PtiloBridgeError(
+            code: 'EMPTY_RESPONSE',
+            message: 'Android Kotlin 桥接返回空响应',
+            retryable: true,
+          ),
+        );
+      }
+      final decoded = jsonDecode(raw) as Map<String, Object?>;
+      return PtiloBridgeResponse.fromJson(decoded);
+    } on TimeoutException {
+      return PtiloBridgeResponse(
+        id: id,
+        ok: false,
+        error: PtiloBridgeError(
+          code: 'TIMEOUT',
+          message: 'Android Kotlin 桥接请求超时: $method',
+          retryable: true,
+        ),
+      );
+    } on PlatformException catch (e) {
+      return PtiloBridgeResponse(
+        id: id,
+        ok: false,
+        error: PtiloBridgeError(
+          code: e.code,
+          message: e.message ?? 'Android Kotlin 桥接调用失败',
+          retryable: true,
+        ),
+      );
+    } on MissingPluginException {
+      return PtiloBridgeResponse(
+        id: id,
+        ok: false,
+        error: const PtiloBridgeError(
+          code: 'MISSING_CHANNEL',
+          message: '当前 Android 宿主未注册 org.venire.ptilo/bridge 通道',
+        ),
+      );
+    } catch (e) {
+      return PtiloBridgeResponse(
+        id: id,
+        ok: false,
+        error: PtiloBridgeError(
+          code: 'CHANNEL_ERROR',
+          message: e.toString(),
+          retryable: true,
+        ),
+      );
+    }
+  }
+
+  /// 按当前运行平台自动选择真实纯血 Kotlin 传输层：
+  /// - Android 真机/模拟器（非 `flutter test`）：进程内 `MethodChannel` 直连 KMP 核心；
+  /// - Desktop：自动探测并懒启动 `ptilo-bridge-daemon` NDJSON 守护进程；
+  /// - `flutter test` 或无宿主环境：自动回退至 `LoopbackPtiloTransport`。
+  static PtiloCoreTransport resolvePlatformTransport() {
+    if (!Platform.environment.containsKey('FLUTTER_TEST') &&
+        Platform.isAndroid) {
+      return PtiloAndroidChannelTransport();
+    }
+    return PtiloDaemonLocator.createDefaultTransport();
+  }
+}

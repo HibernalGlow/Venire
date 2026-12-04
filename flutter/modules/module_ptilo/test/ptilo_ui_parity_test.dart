@@ -116,7 +116,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('保活运行中'), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
       await tester.pumpAndSettle();
       expect(find.text('抚云间 · 晨雾中的白面鸮'), findsWidgets);
       expect(find.textContaining('工作区气泡'), findsOneWidget);
@@ -346,7 +346,61 @@ void main() {
         matchesGoldenFile('goldens/ptilo_desktop_discover_dark.png'),
       );
 
-      // 3. 移动端浅色推荐瀑布流（对照 Ptilo/assets/readme/showcase-hero-zh.png 右图）
+      // 3. 切回 Fushi 展开侧栏，截取全部核心子页面供视觉还原度逐项验收
+      await tester.tap(find.byKey(const ValueKey('ptilo_sidebar_toggle')));
+      await tester.pumpAndSettle();
+      await tester.longPress(find.byKey(const ValueKey('ptilo_sidebar_toggle')));
+      await tester.pumpAndSettle();
+      await tester.longPress(find.byKey(const ValueKey('ptilo_sidebar_toggle')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('推荐').first);
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/ptilo_desktop_recommend_dark.png'),
+      );
+
+      await tester.tap(find.text('抚云间 · 晨雾中的白面鸮').first);
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/ptilo_desktop_bento_detail_dark.png'),
+      );
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('榜单').first);
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/ptilo_desktop_ranking_dark.png'),
+      );
+
+      await tester.tap(find.text('搜索').first);
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/ptilo_desktop_search_dark.png'),
+      );
+
+      await tester.tap(find.text('白面鸮画师').first);
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/ptilo_desktop_artist_bubble_dark.png'),
+      );
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('quickReview:false')));
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/ptilo_desktop_quick_review_dark.png'),
+      );
+
+      // 4. 移动端浅色推荐瀑布流（对照 Ptilo/assets/readme/showcase-hero-zh.png 右图）
       const mobileSize = Size(390, 844);
       tester.view.physicalSize = mobileSize;
       await tester.pumpWidget(
@@ -362,7 +416,7 @@ void main() {
         matchesGoldenFile('goldens/ptilo_mobile_discover_light.png'),
       );
 
-      // 4. 移动端深色悬浮底栏（直接对照真机深色悬浮胶囊底栏截图）
+      // 5. 移动端深色悬浮底栏（直接对照真机深色悬浮胶囊底栏截图）
       await tester.pumpWidget(
         _wrapPtilo(
           viewport: mobileSize,

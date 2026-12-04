@@ -3,22 +3,32 @@ import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 
+import 'src/ptilo_android_channel_transport.dart';
 import 'src/ptilo_interactive_workspace.dart';
 
 export 'package:ptilo_jvm/ptilo_jvm.dart'
-    show LoopbackPtiloTransport, PtiloCoreClient, PtiloCoreTransport, PtiloNdjsonDaemonTransport;
+    show
+        LoopbackPtiloTransport,
+        PtiloCoreClient,
+        PtiloCoreTransport,
+        PtiloDaemonLocator,
+        PtiloNdjsonDaemonTransport;
+export 'src/ptilo_android_channel_transport.dart';
 export 'src/ptilo_interactive_workspace.dart';
 export 'src/ptilo_navigation_shell.dart';
 export 'src/ptilo_workspace_controller.dart';
 
 /// Ptilo 隔离模块适配入口（ADR-0011）：
-/// - 后端 100% 保持纯血 Kotlin（CMP 兼容），通过 `bridges/ptilo_jvm` 按需懒启动接入；
-/// - 前端 1:1 复刻原版 Ptilo 全 11 个主导航 Tab、三形态侧栏、气泡工作区、便当详情与快速回顾，
-///   并全面复用 Venire 公共组件（`venire_design_system` / `venire_workspace_bubbles` /
-///   `venire_bento_detail` / `venire_quick_review` / `venire_network_direct`）。
+/// - 后端 100% 保持纯血 Kotlin（CMP 兼容）：Desktop 经 `ptilo-bridge-daemon` NDJSON 守护进程，
+///   Android 经 `MethodChannel("org.venire.ptilo/bridge")` 进程内直连 `vendor/ptilo` KMP 核心；
+/// - 前端 1:1 复刻原版 Ptilo 全 11 个主导航 Tab、三形态侧栏、自适应瀑布流、多图轮播卡片、
+///   气泡工作区、便当详情与快速回顾，并全面复用 Venire 公共组件。
 final class PtiloModule implements VenireUiModule {
   PtiloModule({PtiloCoreTransport? transport})
-    : _client = PtiloCoreClient(transport: transport ?? LoopbackPtiloTransport());
+    : _client = PtiloCoreClient(
+        transport:
+            transport ?? PtiloAndroidChannelTransport.resolvePlatformTransport(),
+      );
 
   final PtiloCoreClient _client;
 

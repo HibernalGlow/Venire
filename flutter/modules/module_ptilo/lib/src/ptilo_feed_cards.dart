@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart';
+import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_bento_detail/venire_bento_detail.dart';
 import 'package:venire_design_system/venire_design_system.dart';
-import 'package:venire_quick_review/venire_quick_review.dart';
 
 import 'ptilo_artist_and_tag_badges.dart';
-import 'ptilo_vector_icons.dart';
+import 'ptilo_async_image.dart';
+import 'ptilo_masonry_grid.dart';
 import 'ptilo_workspace_controller.dart';
 
-/// 1:1 复刻原版 Ptilo 作品蒙层卡片（页数徽章 + 深色渐变蒙层 + 4 态画师 + 原位画师快跳收藏心形）。
-class PtiloOverlayArtworkCard extends StatelessWidget {
+export 'ptilo_action_controls.dart';
+export 'ptilo_quick_review_stage.dart';
+
+/// 1:1 复刻原版 Ptilo `PtiloIllustMasonryCard`：
+/// - 真实图片渲染（纯血 Kotlin ECH 磁盘缓存 + Referer 回退）；
+/// - 多图作品支持卡片内横向滑动轮播（`1/4P` 动态页码徽章，点击任意页直达详情对应页）；
+/// - 完整支持 `overlay` / `below` / `minimal` 三种信息栏样式、Keep 留存徽标、AI/R-18/系列角标、
+///   4 态画师徽章与原位收藏画师快跳联体胶囊。
+class PtiloOverlayArtworkCard extends StatefulWidget {
   const PtiloOverlayArtworkCard({
     super.key,
     required this.artwork,
@@ -21,6 +28,14 @@ class PtiloOverlayArtworkCard extends StatelessWidget {
     required this.onOpenDetail,
     required this.onToggleBookmark,
     required this.onOpenArtist,
+    this.client,
+    this.isKept = false,
+    this.infoStyle = PtiloCardInfoStyle.overlay,
+    this.enableMultiCarousel = false,
+    this.aspectRatio,
+    this.rankBadge,
+    this.onOpenPage,
+    this.onQuickDownload,
   });
 
   final PtiloArtworkItem artwork;
@@ -32,370 +47,468 @@ class PtiloOverlayArtworkCard extends StatelessWidget {
   final VoidCallback onOpenDetail;
   final VoidCallback onToggleBookmark;
   final VoidCallback onOpenArtist;
+  final PtiloCoreClient? client;
+  final bool isKept;
+  final PtiloCardInfoStyle infoStyle;
+  final bool enableMultiCarousel;
+  final double? aspectRatio;
+  final int? rankBadge;
+  final ValueChanged<int>? onOpenPage;
+  final VoidCallback? onQuickDownload;
 
   @override
-  Widget build(BuildContext context) {
-    final tokens = context.venireTokens;
-    final classifiedTags = classifyAndSortCardTags(
-      tags: artwork.tags,
-      favoriteTags: favoriteTags,
-      blockedTags: blockedTags,
-    );
-
-    return VenireExpressiveTap(
-      onTap: onOpenDetail,
-      child: Material(
-        borderRadius: tokens.cardRadius,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onOpenDetail,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [artwork.topColor, artwork.bottomColor],
-                  ),
-                ),
-              ),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: [0.32, 0.7, 1.0],
-                    colors: [
-                      Colors.transparent,
-                      Color(0x990C0F0B),
-                      Color(0xE60A0D09),
-                    ],
-                  ),
-                ),
-              ),
-              if (artwork.pageCount > 1)
-                Positioned(
-                  top: 8,
-                  left: 8,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 2.5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.56),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      '${artwork.pageCount}P',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              Positioned(
-                left: 10,
-                right: 8,
-                bottom: 8,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      artwork.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        height: 1.25,
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Wrap(
-                      spacing: 4,
-                      runSpacing: 3,
-                      children: [
-                        for (final tag in classifiedTags.take(3))
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 5,
-                              vertical: 1.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.45),
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                            child: Text(
-                              '#${tag.name}',
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 9.5,
-                              ),
-                            ),
-                          ),
-                        if (classifiedTags.length > 3)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 5,
-                              vertical: 1.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              '+${classifiedTags.length - 3}',
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 9.5,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Row(
-                            children: [
-                              Flexible(
-                                child: PtiloArtistIdentityRow(
-                                  authorName: artwork.artistName,
-                                  status: artwork.artistStatus,
-                                  avatarSize: 18,
-                                  compact: true,
-                                  onDarkOverlay: true,
-                                  onTap: onOpenArtist,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              const Icon(
-                                Icons.favorite,
-                                size: 10,
-                                color: Color(0xFFFF8A80),
-                              ),
-                              const SizedBox(width: 2),
-                              Text(
-                                '${artwork.bookmarkCount}',
-                                style: const TextStyle(
-                                  color: Color(0xFFFF8A80),
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        BookmarkArtistAnchor(
-                          store: bookmarkCue,
-                          sourceKey: '$sourcePrefix:${artwork.id}',
-                          workId: artwork.id,
-                          artistName: artwork.artistName,
-                          bookmarked: bookmarked,
-                          onToggleBookmark: onToggleBookmark,
-                          onOpenArtist: onOpenArtist,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  State<PtiloOverlayArtworkCard> createState() =>
+      _PtiloOverlayArtworkCardState();
 }
 
-/// 由真实 `SpringSimulation` 物理弹簧承接手势初速度的快速回顾卡堆。
-class PtiloSpringStackReviewStage extends StatefulWidget {
-  const PtiloSpringStackReviewStage({
-    super.key,
-    required this.artworks,
-    required this.currentIndex,
-    required this.onAdvanceIndex,
-  });
-
-  final List<PtiloArtworkItem> artworks;
-  final int currentIndex;
-  final ValueChanged<int> onAdvanceIndex;
-
-  @override
-  State<PtiloSpringStackReviewStage> createState() =>
-      _PtiloSpringStackReviewStageState();
-}
-
-class _PtiloSpringStackReviewStageState
-    extends State<PtiloSpringStackReviewStage>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _dragController;
-  ReviewPhase _phase = ReviewPhase.collapsed;
+class _PtiloOverlayArtworkCardState extends State<PtiloOverlayArtworkCard> {
+  late final CarouselController _carouselController;
+  int _activePage = 0;
 
   @override
   void initState() {
     super.initState();
-    _dragController = AnimationController.unbounded(vsync: this, value: 0.0);
+    _carouselController = CarouselController();
+    _carouselController.addListener(_syncActivePage);
   }
 
   @override
   void dispose() {
-    _dragController.dispose();
+    _carouselController
+      ..removeListener(_syncActivePage)
+      ..dispose();
     super.dispose();
   }
 
-  void _springTo(double target, {double velocity = 0.0}) {
-    final sim = SpringSimulation(
-      VenireMotion.sheetSettle,
-      _dragController.value,
-      target,
-      velocity,
+  void _syncActivePage() {
+    if (!_carouselController.hasClients) return;
+    final pos = _carouselController.position;
+    if (!pos.hasViewportDimension || pos.viewportDimension <= 0) return;
+    final total = widget.artwork.resolvedMediaUrls.length;
+    if (total <= 1) return;
+    final next = (pos.pixels / pos.viewportDimension).round().clamp(
+      0,
+      total - 1,
     );
-    _dragController.animateWith(sim);
+    if (next != _activePage && mounted) {
+      setState(() => _activePage = next);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final metrics = StackGeometry.computeMetrics(
-          viewportHeightPx: constraints.maxHeight,
-          cardHeightPx: (constraints.maxHeight * 0.65).clamp(280.0, 560.0),
-        );
-        final visibleCount = (widget.artworks.length - widget.currentIndex)
-            .clamp(0, 4);
+    final tokens = context.venireTokens;
+    final scheme = Theme.of(context).colorScheme;
+    final art = widget.artwork;
+    final classifiedTags = classifyAndSortCardTags(
+      tags: art.tags,
+      favoriteTags: widget.favoriteTags,
+      blockedTags: widget.blockedTags,
+    );
+    final mediaUrls = art.resolvedMediaUrls;
+    final useCarousel = widget.enableMultiCarousel && mediaUrls.length > 1;
 
-        return GestureDetector(
-          onVerticalDragUpdate: (details) {
-            _dragController.stop();
-            final next = StackGeometry.applyRubberBand(
-              rawDragPx: _dragController.value + details.delta.dy,
-              maxDragPx: metrics.maxDragPx,
-            );
-            _dragController.value = next;
-            if (_phase != ReviewPhase.dragging) {
-              setState(() => _phase = ReviewPhase.dragging);
-            }
-          },
-          onVerticalDragEnd: (details) {
-            final velocity = details.primaryVelocity ?? 0.0;
-            final target = StackGeometry.resolveSettleTarget(
-              distancePx: _dragController.value,
-              velocityY: velocity,
-              metrics: metrics,
-              hasNext: widget.currentIndex < widget.artworks.length - 1,
-            );
-            if (target == SettleTarget.switchNext) {
-              widget.onAdvanceIndex(
-                (widget.currentIndex + 1) % widget.artworks.length,
-              );
-              setState(() => _phase = ReviewPhase.collapsed);
-              _springTo(0.0, velocity: velocity * 0.15);
-            } else if (target == SettleTarget.expandStack) {
-              setState(() => _phase = ReviewPhase.expanded);
-              _springTo(metrics.maxDragPx, velocity: velocity * 0.15);
-            } else {
-              setState(() => _phase = ReviewPhase.collapsed);
-              _springTo(0.0, velocity: velocity * 0.15);
-            }
-          },
-          child: AnimatedBuilder(
-            animation: _dragController,
-            builder: (context, _) {
-              final dragPx = _dragController.value;
-              final progress = StackGeometry.computeDragProgress(
-                dragPx,
-                metrics.maxDragPx,
-              );
-              return Center(
-                child: SizedBox(
-                  width: (constraints.maxWidth * 0.72).clamp(280.0, 460.0),
-                  height: metrics.cardHeightPx + 80,
-                  child: Stack(
-                    alignment: Alignment.topCenter,
-                    children: [
-                      for (var rel = visibleCount - 1; rel >= 0; rel--)
-                        Builder(
-                          builder: (context) {
-                            final art =
-                                widget.artworks[widget.currentIndex + rel];
-                            final geom = StackGeometry.computeCardGeometry(
-                              relativeIndex: rel,
-                              dragDistancePx: dragPx,
-                              progress: progress,
-                              metrics: metrics,
-                              phase: _phase,
-                            );
-                            return Transform.translate(
-                              offset: Offset(0, geom.offsetY),
-                              child: Transform.scale(
-                                scale: geom.scale,
-                                child: Opacity(
-                                  opacity: geom.alpha.clamp(0.0, 1.0),
-                                  child: Container(
-                                    height: metrics.cardHeightPx,
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(
-                                        geom.cornerRadiusDp,
-                                      ),
-                                      gradient: LinearGradient(
-                                        begin: Alignment.topCenter,
-                                        end: Alignment.bottomCenter,
-                                        colors: [art.topColor, art.bottomColor],
-                                      ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black.withValues(
-                                            alpha: 0.28,
-                                          ),
-                                          blurRadius: geom.elevationDp * 2,
-                                          offset: const Offset(0, 6),
-                                        ),
-                                      ],
-                                    ),
-                                    child: Center(
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            art.title,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .titleLarge
-                                                ?.copyWith(color: Colors.white),
-                                          ),
-                                          const SizedBox(height: 8),
-                                          Text(
-                                            '下滑切换 / 深拉展开（${_phase.name}）',
-                                            style: const TextStyle(
-                                              color: Colors.white70,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
+    Widget buildImageArea() {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          if (useCarousel)
+            CarouselView.weighted(
+              controller: _carouselController,
+              flexWeights: const [1],
+              consumeMaxWeight: true,
+              itemSnapping: true,
+              padding: EdgeInsets.zero,
+              shape: const RoundedRectangleBorder(),
+              onTap: (idx) {
+                if (idx != _activePage) {
+                  setState(() => _activePage = idx);
+                }
+                if (widget.onOpenPage != null) {
+                  widget.onOpenPage!(idx);
+                } else {
+                  widget.onOpenDetail();
+                }
+              },
+              children: [
+                for (final url in mediaUrls)
+                  PtiloAsyncImage(
+                    url: url,
+                    client: widget.client,
+                    fit: BoxFit.cover,
+                    fallbackTopColor: art.topColor,
+                    fallbackBottomColor: art.bottomColor,
+                  ),
+              ],
+            )
+          else
+            PtiloAsyncImage(
+              url: mediaUrls.isNotEmpty ? mediaUrls.first : '',
+              client: widget.client,
+              fit: BoxFit.cover,
+              fallbackTopColor: art.topColor,
+              fallbackBottomColor: art.bottomColor,
+            ),
+          if (widget.infoStyle == PtiloCardInfoStyle.overlay)
+            const IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: [0.34, 0.72, 1.0],
+                    colors: [
+                      Colors.transparent,
+                      Color(0x990C0F0B),
+                      Color(0xE80A0D09),
                     ],
                   ),
                 ),
-              );
-            },
+              ),
+            ),
+          // 顶部角标组（排名 / 页数 / 系列 / AI / R-18）
+          Positioned(
+            top: 8,
+            left: 8,
+            child: IgnorePointer(
+              child: Wrap(
+                spacing: 4,
+                children: [
+                  if (widget.rankBadge != null)
+                    _CornerBadge(
+                      label: '#${widget.rankBadge}',
+                      background: scheme.primary,
+                      foreground: scheme.onPrimary,
+                    ),
+                  if (art.pageCount > 1 || mediaUrls.length > 1)
+                    _CornerBadge(
+                      label: useCarousel
+                          ? '${(_activePage + 1).clamp(1, mediaUrls.length)}/${mediaUrls.length}P'
+                          : '${art.pageCount > mediaUrls.length ? art.pageCount : mediaUrls.length}P',
+                      background: Colors.black.withValues(alpha: 0.62),
+                      foreground: Colors.white,
+                    ),
+                  if (art.seriesId != null)
+                    _CornerBadge(
+                      label: '系列',
+                      background: scheme.secondaryContainer,
+                      foreground: scheme.onSecondaryContainer,
+                    ),
+                  if (art.isAi)
+                    _CornerBadge(
+                      label: 'AI',
+                      background: scheme.tertiaryContainer,
+                      foreground: scheme.onTertiaryContainer,
+                    ),
+                  if (art.isR18)
+                    _CornerBadge(
+                      label: 'R-18',
+                      background: scheme.errorContainer,
+                      foreground: scheme.onErrorContainer,
+                    ),
+                ],
+              ),
+            ),
           ),
-        );
-      },
+          // 右上角本地留存 Keep 徽标
+          if (widget.isKept)
+            Positioned(
+              top: 8,
+              right: 8,
+              child: IgnorePointer(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.secondaryContainer.withValues(alpha: 0.92),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(
+                    Icons.inventory_2_rounded,
+                    size: 13,
+                    color: scheme.onSecondaryContainer,
+                  ),
+                ),
+              ),
+            ),
+          // 多图轮播指示点（仅非 OVERLAY 模式显示，避免与底部文字碰撞）
+          if (useCarousel && widget.infoStyle != PtiloCardInfoStyle.overlay)
+            Positioned(
+              bottom: 8,
+              left: 0,
+              right: 0,
+              child: IgnorePointer(
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.48),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < mediaUrls.length.clamp(0, 5); i++)
+                          Container(
+                            margin: const EdgeInsets.symmetric(horizontal: 2),
+                            height: 4,
+                            width: i == _activePage.clamp(0, 4) ? 12 : 4,
+                            decoration: BoxDecoration(
+                              color: i == _activePage.clamp(0, 4)
+                                  ? Colors.white
+                                  : Colors.white54,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          // OVERLAY 模式底部浮层信息
+          if (widget.infoStyle == PtiloCardInfoStyle.overlay)
+            Positioned(
+              left: 10,
+              right: 8,
+              bottom: 8,
+              child: _buildMetaContent(
+                context,
+                classifiedTags,
+                onDarkOverlay: true,
+              ),
+            ),
+          // MINIMAL 模式右下角快捷收藏
+          if (widget.infoStyle == PtiloCardInfoStyle.minimal)
+            Positioned(
+              right: 8,
+              bottom: 8,
+              child: BookmarkArtistAnchor(
+                store: widget.bookmarkCue,
+                sourceKey: '${widget.sourcePrefix}:${art.id}',
+                workId: art.id,
+                artistName: art.artistName,
+                bookmarked: widget.bookmarked,
+                onToggleBookmark: widget.onToggleBookmark,
+                onOpenArtist: widget.onOpenArtist,
+              ),
+            ),
+        ],
+      );
+    }
+
+    final mediaBox = widget.aspectRatio != null
+        ? AspectRatio(aspectRatio: widget.aspectRatio!, child: buildImageArea())
+        : buildImageArea();
+
+    return VenireExpressiveTap(
+      onTap: widget.onOpenDetail,
+      child: Material(
+        color: scheme.surfaceContainerLow,
+        borderRadius: tokens.cardRadius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.onOpenDetail,
+          child: widget.infoStyle == PtiloCardInfoStyle.below
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    mediaBox,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 8, 8, 9),
+                      child: _buildMetaContent(
+                        context,
+                        classifiedTags,
+                        onDarkOverlay: false,
+                      ),
+                    ),
+                  ],
+                )
+              : mediaBox,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMetaContent(
+    BuildContext context,
+    List<ClassifiedCardTag> classifiedTags, {
+    required bool onDarkOverlay,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final art = widget.artwork;
+    final titleColor = onDarkOverlay ? Colors.white : scheme.onSurface;
+    final tagBg = onDarkOverlay
+        ? Colors.black.withValues(alpha: 0.45)
+        : scheme.surfaceContainerHighest;
+    final tagFg = onDarkOverlay ? Colors.white70 : scheme.onSurfaceVariant;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          art.title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: titleColor,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            height: 1.25,
+          ),
+        ),
+        if (classifiedTags.isNotEmpty) ...[
+          const SizedBox(height: 5),
+          Wrap(
+            spacing: 4,
+            runSpacing: 3,
+            children: [
+              for (final tag in classifiedTags.take(3))
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 1.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: tag.kind == TagHighlightKind.favorite
+                        ? scheme.primaryContainer.withValues(alpha: 0.85)
+                        : tag.kind == TagHighlightKind.blocked
+                        ? scheme.errorContainer.withValues(alpha: 0.85)
+                        : tagBg,
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: Text(
+                    '#${tag.name}',
+                    style: TextStyle(
+                      color: tag.kind == TagHighlightKind.favorite
+                          ? scheme.onPrimaryContainer
+                          : tag.kind == TagHighlightKind.blocked
+                          ? scheme.onErrorContainer
+                          : tagFg,
+                      fontSize: 9.5,
+                      fontWeight: tag.kind == TagHighlightKind.normal
+                          ? FontWeight.w500
+                          : FontWeight.w700,
+                    ),
+                  ),
+                ),
+              if (classifiedTags.length > 3)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 1.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: onDarkOverlay
+                        ? Colors.white.withValues(alpha: 0.14)
+                        : scheme.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '+${classifiedTags.length - 3}',
+                    style: TextStyle(color: tagFg, fontSize: 9.5),
+                  ),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  Flexible(
+                    child: PtiloArtistIdentityRow(
+                      authorName: art.artistName,
+                      status: art.artistStatus,
+                      avatarSize: 18,
+                      compact: true,
+                      onDarkOverlay: onDarkOverlay,
+                      onTap: widget.onOpenArtist,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.favorite,
+                    size: 10,
+                    color: Color(0xFFFF8A80),
+                  ),
+                  const SizedBox(width: 2),
+                  Text(
+                    '${art.bookmarkCount}',
+                    style: const TextStyle(
+                      color: Color(0xFFFF8A80),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (widget.onQuickDownload != null)
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 26,
+                  height: 26,
+                ),
+                iconSize: 14,
+                tooltip: '快捷下载',
+                color: onDarkOverlay ? Colors.white70 : scheme.onSurfaceVariant,
+                onPressed: widget.onQuickDownload,
+                icon: const Icon(Icons.download_rounded),
+              ),
+            BookmarkArtistAnchor(
+              store: widget.bookmarkCue,
+              sourceKey: '${widget.sourcePrefix}:${art.id}',
+              workId: art.id,
+              artistName: art.artistName,
+              bookmarked: widget.bookmarked,
+              onToggleBookmark: widget.onToggleBookmark,
+              onOpenArtist: widget.onOpenArtist,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _CornerBadge extends StatelessWidget {
+  const _CornerBadge({
+    required this.label,
+    required this.background,
+    required this.foreground,
+  });
+
+  final String label;
+  final Color background;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: foreground,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 }
@@ -407,12 +520,14 @@ class PtiloDiscoverSectionCard extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.child,
+    this.onActionTap,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
   final Widget child;
+  final VoidCallback? onActionTap;
 
   @override
   Widget build(BuildContext context) {
@@ -426,43 +541,51 @@ class PtiloDiscoverSectionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  color: scheme.secondaryContainer,
-                  borderRadius: BorderRadius.circular(10),
+          InkWell(
+            onTap: onActionTap,
+            borderRadius: BorderRadius.circular(12),
+            child: Row(
+              children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: scheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    icon,
+                    size: 15,
+                    color: scheme.onSecondaryContainer,
+                  ),
                 ),
-                alignment: Alignment.center,
-                child: Icon(icon, size: 15, color: scheme.onSecondaryContainer),
-              ),
-              const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+                const SizedBox(width: 10),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                  Text(
-                    subtitle,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
+                    Text(
+                      subtitle,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const Spacer(),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 18,
-                color: scheme.onSurfaceVariant,
-              ),
-            ],
+                  ],
+                ),
+                const Spacer(),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           child,
@@ -472,17 +595,22 @@ class PtiloDiscoverSectionCard extends StatelessWidget {
   }
 }
 
+/// 1:1 复刻原版 `PrimeTagCard`：主图区支持真实趋势标签封面，缺失时回退色块。
 class PtiloHotTagClusterCard extends StatelessWidget {
   const PtiloHotTagClusterCard({
     super.key,
     required this.zh,
     required this.jp,
     required this.color,
+    this.previewUrl = '',
+    this.client,
   });
 
   final String zh;
   final String jp;
   final Color color;
+  final String previewUrl;
+  final PtiloCoreClient? client;
 
   @override
   Widget build(BuildContext context) {
@@ -497,10 +625,14 @@ class PtiloHotTagClusterCard extends StatelessWidget {
               children: [
                 Expanded(
                   flex: 2,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: color,
-                      borderRadius: BorderRadius.circular(14),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: PtiloAsyncImage(
+                      url: previewUrl,
+                      client: client,
+                      fit: BoxFit.cover,
+                      fallbackTopColor: color,
+                      fallbackBottomColor: color.withValues(alpha: 0.72),
                     ),
                   ),
                 ),
@@ -509,7 +641,7 @@ class PtiloHotTagClusterCard extends StatelessWidget {
                   child: Container(
                     decoration: BoxDecoration(
                       color: scheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     alignment: Alignment.center,
                     child: Icon(
@@ -524,7 +656,7 @@ class PtiloHotTagClusterCard extends StatelessWidget {
                   child: Container(
                     decoration: BoxDecoration(
                       color: scheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     alignment: Alignment.center,
                     child: Icon(
@@ -540,12 +672,16 @@ class PtiloHotTagClusterCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             zh,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: Theme.of(
               context,
             ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           Text(
             jp,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
               color: scheme.onSurfaceVariant,
               fontSize: 10,
@@ -557,234 +693,83 @@ class PtiloHotTagClusterCard extends StatelessWidget {
   }
 }
 
-class PtiloStandaloneActionPill extends StatelessWidget {
-  const PtiloStandaloneActionPill({
+/// 1:1 复刻原版 `PixivisionCard`（16:9 封面 + 分类角标 + 发布日期）。
+class PtiloSpotlightArticleCard extends StatelessWidget {
+  const PtiloSpotlightArticleCard({
     super.key,
-    this.icon,
-    this.vectorIcon,
-    required this.label,
+    required this.article,
+    required this.client,
     required this.onTap,
   });
 
-  final IconData? icon;
-  final PtiloVectorIconData? vectorIcon;
-  final String label;
+  final PtiloSpotlightArticle article;
+  final PtiloCoreClient? client;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(12),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+    final categoryText = article.subcategoryLabel.isNotEmpty
+        ? article.subcategoryLabel
+        : article.category;
+    return SizedBox(
+      width: 248,
+      child: Material(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (vectorIcon != null)
-                PtiloVectorIcon(vectorIcon!, size: 16, color: scheme.onSurface)
-              else if (icon != null)
-                Icon(icon, size: 16, color: scheme.onSurface),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: Theme.of(
-                  context,
-                ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class PtiloStandaloneIconSquare extends StatelessWidget {
-  const PtiloStandaloneIconSquare({
-    super.key,
-    required this.vectorIcon,
-    required this.onTap,
-    this.size = 36,
-  });
-
-  final PtiloVectorIconData vectorIcon;
-  final VoidCallback onTap;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(11),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: Center(
-            child: PtiloVectorIcon(
-              vectorIcon,
-              size: 17,
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class PtiloConnectedSegmentTab extends StatelessWidget {
-  const PtiloConnectedSegmentTab({
-    super.key,
-    required this.label,
-    required this.vectorIcon,
-    required this.selected,
-    required this.isLeft,
-    required this.onTap,
-  });
-
-  final String label;
-  final PtiloVectorIconData vectorIcon;
-  final bool selected;
-  final bool isLeft;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final radius = BorderRadius.horizontal(
-      left: Radius.circular(isLeft ? 20 : 6),
-      right: Radius.circular(isLeft ? 6 : 20),
-    );
-    return Material(
-      color: selected ? scheme.primaryContainer : scheme.surfaceContainerHigh,
-      borderRadius: radius,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              PtiloVectorIcon(
-                vectorIcon,
-                size: 16,
-                color: selected
-                    ? scheme.onPrimaryContainer
-                    : scheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: selected
-                      ? scheme.onPrimaryContainer
-                      : scheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class PtiloMobileRankMiniCard extends StatelessWidget {
-  const PtiloMobileRankMiniCard({
-    super.key,
-    required this.rank,
-    required this.artwork,
-    required this.onTap,
-  });
-
-  final int rank;
-  final PtiloArtworkItem artwork;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      borderRadius: BorderRadius.circular(18),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          width: 118,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      artwork.topColor.withValues(alpha: 0.65),
-                      artwork.bottomColor,
-                    ],
-                  ),
-                ),
-              ),
-              Positioned(
-                top: 8,
-                left: 8,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: scheme.primary,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    '#$rank',
-                    style: TextStyle(
-                      color: scheme.onPrimary,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
+              AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    PtiloAsyncImage(
+                      url: article.thumbnailUrl,
+                      client: client,
+                      fit: BoxFit.cover,
                     ),
-                  ),
+                    if (categoryText.isNotEmpty)
+                      Positioned(
+                        top: 8,
+                        left: 8,
+                        child: _CornerBadge(
+                          label: categoryText,
+                          background: scheme.tertiaryContainer.withValues(
+                            alpha: 0.94,
+                          ),
+                          foreground: scheme.onTertiaryContainer,
+                        ),
+                      ),
+                  ],
                 ),
               ),
-              Positioned(
-                left: 8,
-                right: 8,
-                bottom: 8,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      artwork.title,
-                      maxLines: 1,
+                      article.title,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    Text(
-                      artwork.artistName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 9.5,
+                    if (article.publishDate.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        article.publishDate.split('T').first,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
