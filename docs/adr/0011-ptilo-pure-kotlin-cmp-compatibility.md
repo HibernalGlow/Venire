@@ -16,8 +16,16 @@
    - Ptilo 的全部领域模型、业务用例、Search V3 筛选引擎、12 维榜单、本地热度榜二次筛选、按需标签池 5 表（Room v14）、收藏/留存（Keep）/稍后再看/屏蔽、可逆模板下载调度、动图导出、小说读取导出、`$1/Protractor` 混合手势识别（`:gesture-engine:core`）、统计/回顾引擎、云同步快照、CLI 与 MCP 全部保留在**纯 Kotlin 代码**中。
    - **严禁将 Ptilo 后端业务逻辑用 Dart 重新实现一份平行真源**。新增任何 Ptilo 业务能力必须先在纯 Kotlin 层实现并保持与 Compose Multiplatform（`Ptilo`）兼容，再通过桥接协议暴露给 Flutter。
 2. **薄桥接层：`core_jvm/ptilo_bridge` + `bridges/ptilo_jvm`**
-   - `core_jvm/ptilo_bridge`：纯 Kotlin Gradle 复合构建（`includeBuild` 直连 Ptilo 纯 Kotlin 模块，零源码拷贝），提供基于标准输入输出 NDJSON JSON-RPC 的按需懒启动本地守护桥（Desktop 休眠态 0 内存），并保持与 Android JNIgen 通道一致的契约。
+   - `core_jvm/ptilo_bridge`：纯 Kotlin Gradle 复合构建（`includeBuild` 直连 Ptilo 纯 Kotlin 模块，零源码拷贝），提供基于标准输入输出 NDJSON JSON-RPC 的按需懒启动本地守护桥（Desktop 休眠态 0 内存），并保持与 Android 进程内通道一致的契约。
    - `bridges/ptilo_jvm`：纯 Dart 薄客户端包，只负责进程懒启停、JSON-RPC 编解码、强类型 DTO 映射与故障隔离降级，不含业务规则。
+   - **同一套 `BridgeRequest` / `BridgeResponse` 契约按平台分派到两种传输**（`PtiloAndroidChannelTransport.resolvePlatformTransport()`）：
+     - **Desktop**：`PtiloNdjsonDaemonTransport` 懒启动 `ptilo-bridge-daemon` 子进程。
+     - **Android**：`PtiloAndroidChannelTransport` 走 Flutter `MethodChannel("org.venire.ptilo/bridge")`，直连宿主进程内的 `PtiloAndroidBridgeHost` → `PtiloBridgeDispatcher` → `vendor/ptilo` KMP 核心。Android 上没有独立 JVM 进程可起，`sqlite-jdbc` 也不可用，因此**不走 daemon**，改由 `unified/android` 用 Gradle `includeBuild` 把 ptilo 的 KMP 模块作为 Android 依赖编进 APK，SQLite 走 `androidx.room3` + `sqlite-bundled`。
+     - **无宿主环境**（`flutter test`）：回退 `LoopbackPtiloTransport`。它只用于单测，**不是可交付的运行时路径** —— 任何真机/桌面包都必须落在上面两条真实传输上。
+   - Android 侧接线要点（踩过的坑）：
+     - `unified/android/settings.gradle.kts` 的 `dependencySubstitution` 必须覆盖全部 `org.ptilo:*` 坐标，缺一个就会在 configure 阶段报 `Project with path ':core:xxx' not found in build ':ptilo'`。
+     - `org.venire.ptilo.bridge` 这个包只存在于 `core_jvm/ptilo_bridge/src/shared/kotlin`，`vendor/ptilo` 里没有，所以 `sourceSets` 的相对路径必须从 `android/app` 往上数 **5 层**才到仓库根（4 层只到 `flutter/`）。
+     - `vendor/ptilo` 的 `upstream/pixiv-shaft` 与 `upstream/pipixiv` 是**构建期硬依赖**：7 个模块的 `build.gradle.kts` 直接从它们抽源码进 generated 目录，缺了会在 Sync/Extract 任务里失败。CI 必须显式递归拉这两个（`upstream/kototoro` 只有 `:reader` 用，unified 不引 `:reader`，可不拉）。
 3. **前端 1:1 UI 复刻 + 复用 Venire 公共组件**
    - `flutter/modules/module_ptilo` 1:1 复刻原版 Ptilo 全部 11 个主导航 Tab（推荐、发现、榜单、动态、搜索、收藏、回顾、数据、我的、下载、设置）、画师/小说/搜索气泡工作区与便当详情页。
    - 所有跨模块公共能力与 UI 骨架必须优先复用 Venire 公共包（`venire_design_system`、`venire_workspace_bubbles`、`venire_bento_detail`、`venire_quick_review`、`venire_network_direct`、`venire_contracts`），并遵守模块隔离规则（禁止横向 import 其他 `modules/*`）。
@@ -28,4 +36,6 @@
 ## 验收要求
 - 纯 Kotlin 桥接层 `core_jvm/ptilo_bridge` 必须通过 JUnit4 测试，真调 Ptilo 纯 Kotlin 核心用例与手势引擎；
 - Dart 桥接包 `bridges/ptilo_jvm` 必须通过协议、懒启动与故障降级单测；
-- `flutter/modules/module_ptilo` 必须通过全 11 Tab 交互、契约移交 Rossi、布局比例门禁与 UI 对齐测试。
+- `flutter/modules/module_ptilo` 必须通过全 11 Tab 交互、契约移交 Rossi、布局比例门禁与 UI 对齐测试；
+- **Android 腿必须真实编译进 APK**：`:app:compileReleaseKotlin` 通过，且产物里 `PtiloAndroidBridgeHost` 注册的 `org.venire.ptilo/bridge` 通道可用。判据打在编译与产物上，不看「代码写了」—— 桌面 daemon 能跑不代表 Android 那条腿通了，两者传输方式完全不同。
+- 跨框架行为等价由 [ADR-0012](./0012-behavioral-ui-parity-infrastructure.md) 的 `ParityTrace` 门禁保障（`task test:parity`）。
