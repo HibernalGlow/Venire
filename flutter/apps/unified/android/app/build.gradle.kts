@@ -121,7 +121,7 @@ android {
 
     sourceSets {
         getByName("main") {
-            kotlin.srcDir("../../../../core_jvm/ptilo_bridge/src/shared/kotlin")
+            kotlin.srcDir("../../../../../core_jvm/ptilo_bridge/src/shared/kotlin")
         }
     }
 }
