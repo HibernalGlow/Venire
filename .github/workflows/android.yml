@@ -58,6 +58,12 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+          # rust/ 与 core/rossi_rust 都是符号链，最终指向 vendor/rossi 这个
+          # submodule（.gitmodules 里 url=HibernalGlow/rossi, branch=venire）。
+          # 不拉子模块时 CI 里这两条链都指向空目录，Gradle 会在
+          # build.gradle.kts 的 findRustlsPlatformVerifierProject() 里报
+          # "Working directory .../rust does not exist"。
+          submodules: recursive
 
       - name: 释放磁盘空间
         working-directory: .
