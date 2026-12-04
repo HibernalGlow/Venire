@@ -74,12 +74,15 @@ jobs:
       - name: 拉取 vendor/rossi 子模块（rust 符号链的实体）
         run: |
           set -euo pipefail
-          # checkout 用了 submodules: false，git 没有把 .gitmodules 里的条目注册到
-          # .git/config，直接 `git submodule update --init vendor/rossi` 会报
-          # "pathspec 'vendor/rossi' did not match any file(s) known to git"。
-          # 必须先 sync 把 .gitmodules 读进来。
-          git submodule sync --recursive
-          git submodule update --init --depth 1 vendor/rossi
+          # checkout 用了 submodules: false，git 只把 gitlink 放进索引，没有在
+          # .git/config 里建 submodule.<name>.url。此时：
+          #   - `git submodule sync` 只同步**已存在**的注册项，不会新建，所以没用；
+          #   - `git submodule update --init vendor/rossi` 会报
+          #     "pathspec 'vendor/rossi' did not match any file(s) known to git"。
+          # 必须先 `submodule init <path>` 把 .gitmodules 里的条目注册进 config，
+          # 再 update。（本机用干净 clone 复现过，不是推测。）
+          git submodule init vendor/rossi
+          git submodule update --depth 1 vendor/rossi
           # 判据：符号链必须真的能解析到 Cargo.toml。
           test -f flutter/apps/rossi_standalone/rust/Cargo.toml \
             || { echo "::error::rust 符号链未解析到 Cargo.toml，vendor/rossi 没拉下来"; exit 1; }
