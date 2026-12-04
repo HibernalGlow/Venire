@@ -1,14 +1,20 @@
 import 'ptilo_bridge_models.dart';
+import 'ptilo_content_models.dart';
 import 'ptilo_core_transport.dart';
+import 'ptilo_daemon_locator.dart';
 
 /// Ptilo 纯血 Kotlin 后端强类型薄客户端（ADR-0011）。
-/// 统一封装 Keep、稍后再看、屏蔽、多账号、按需标签池、手势识别与能力探测，
-/// 保持故障隔离：单个通道报错时返回明确错误或降级空集合，绝不拖垮主界面。
+/// 统一封装发现/推荐/榜单/关注/搜索/详情/评论/收藏/画师/小说/Keep/稍后再看/屏蔽/
+/// 多账号/按需标签池/手势识别与图片直连缓存代理。
 final class PtiloCoreClient {
   PtiloCoreClient({PtiloCoreTransport? transport})
-    : transport = transport ?? LoopbackPtiloTransport();
+    : transport = transport ?? PtiloDaemonLocator.createDefaultTransport();
 
   final PtiloCoreTransport transport;
+
+  bool get isLiveKotlinDaemon =>
+      transport.transportName == 'desktop-kotlin-ndjson-daemon' ||
+      transport.transportName == 'android-kotlin-method-channel';
 
   Future<void> connect() => transport.connect();
   Future<void> disconnect() => transport.disconnect();
@@ -19,13 +25,18 @@ final class PtiloCoreClient {
     return PtiloCapabilities.fromJson(resp.result! as Map<String, Object?>);
   }
 
+  // ── Auth ──
+
+  Future<PtiloAuthStatus> getAuthStatus() async {
+    final resp = await transport.invoke('auth.status');
+    _ensureOk(resp);
+    return PtiloAuthStatus.fromJson(_unwrapDataMap(resp));
+  }
+
   Future<List<PtiloAccountSummary>> listAccounts() async {
     final resp = await transport.invoke('auth.list');
     _ensureOk(resp);
-    final envelope = resp.result as Map<String, Object?>?;
-    final list = envelope?['data'] as List<Object?>? ?? const [];
-    return list
-        .whereType<Map<String, Object?>>()
+    return _unwrapDataList(resp)
         .map(PtiloAccountSummary.fromJson)
         .toList(growable: false);
   }
@@ -33,14 +44,417 @@ final class PtiloCoreClient {
   Future<void> switchAccount(int userId) async {
     final resp = await transport.invoke('auth.switch', {'userId': userId});
     _ensureOk(resp);
+    _ensureEnvelopeOk(resp);
   }
+
+  Future<void> removeAccount(int userId) async {
+    final resp = await transport.invoke('auth.remove', {'userId': userId});
+    _ensureOk(resp);
+    _ensureEnvelopeOk(resp);
+  }
+
+  Future<PtiloAccountSummary> loginWithRefreshToken(String refreshToken) async {
+    final resp = await transport.invoke('auth.login_refresh_token', {
+      'refreshToken': refreshToken,
+    });
+    _ensureOk(resp);
+    return PtiloAccountSummary.fromJson(_unwrapDataMap(resp));
+  }
+
+  Future<PtiloPkceLoginStart> startPkceLogin() async {
+    final resp = await transport.invoke('auth.login_start');
+    _ensureOk(resp);
+    return PtiloPkceLoginStart.fromJson(_unwrapDataMap(resp));
+  }
+
+  Future<PtiloAccountSummary> completePkceLogin({
+    required String codeOrCallbackUrl,
+    required String codeVerifier,
+  }) async {
+    final resp = await transport.invoke('auth.login_complete', {
+      'codeOrCallbackUrl': codeOrCallbackUrl,
+      'codeVerifier': codeVerifier,
+    });
+    _ensureOk(resp);
+    return PtiloAccountSummary.fromJson(_unwrapDataMap(resp));
+  }
+
+  // ── Feeds, Ranking & Spotlight ──
+
+  Future<PtiloPagedResult<PtiloIllustSummary>> getHomeFeed({
+    String mode = 'recommended',
+    int limit = 30,
+    String? cursor,
+    String? date,
+  }) async {
+    final resp = await transport.invoke('feed.home', {
+      'mode': mode,
+      'limit': limit,
+      if (cursor != null) 'cursor': cursor,
+      if (date != null) 'date': date,
+      'filterMuted': true,
+    });
+    _ensureOk(resp);
+    return _unwrapPagedIllusts(resp);
+  }
+
+  Future<PtiloPagedResult<PtiloIllustSummary>> getNewIllusts({
+    String contentType = 'illust',
+    int limit = 30,
+    String? cursor,
+  }) async {
+    final resp = await transport.invoke('feed.new_illusts', {
+      'contentType': contentType,
+      'limit': limit,
+      if (cursor != null) 'cursor': cursor,
+    });
+    _ensureOk(resp);
+    return _unwrapPagedIllusts(resp);
+  }
+
+  Future<PtiloPagedResult<PtiloIllustSummary>> getRankingFeed({
+    String mode = 'day',
+    String? date,
+    int limit = 30,
+    int offset = 0,
+    String? cursor,
+  }) async {
+    final resp = await transport.invoke('ranking.feed', {
+      'mode': mode,
+      if (date != null) 'date': date,
+      'limit': limit,
+      'offset': offset,
+      if (cursor != null) 'cursor': cursor,
+      'filterMuted': true,
+    });
+    _ensureOk(resp);
+    return _unwrapPagedIllusts(resp);
+  }
+
+  Future<PtiloPagedResult<PtiloIllustSummary>> getFollowingFeed({
+    String restrict = 'all',
+    int limit = 30,
+    String? cursor,
+  }) async {
+    final resp = await transport.invoke('feed.following', {
+      'restrict': restrict,
+      'limit': limit,
+      if (cursor != null) 'cursor': cursor,
+    });
+    _ensureOk(resp);
+    return _unwrapPagedIllusts(resp);
+  }
+
+  Future<PtiloPagedResult<PtiloSpotlightArticle>> getSpotlightArticles({
+    String category = 'all',
+    int limit = 12,
+    String? cursor,
+  }) async {
+    final resp = await transport.invoke('spotlight.articles', {
+      'category': category,
+      'limit': limit,
+      if (cursor != null) 'cursor': cursor,
+    });
+    _ensureOk(resp);
+    final data = _unwrapDataMap(resp);
+    final raw = data['items'] as List<Object?>? ?? const [];
+    return PtiloPagedResult(
+      items: raw
+          .whereType<Map<String, Object?>>()
+          .map(PtiloSpotlightArticle.fromJson)
+          .toList(growable: false),
+      nextCursor: data['nextCursor'] as String?,
+    );
+  }
+
+  // ── Search V3 & Trending Tags ──
+
+  Future<List<PtiloTrendingTag>> getTrendingTags() async {
+    final resp = await transport.invoke('search.trending_tags');
+    _ensureOk(resp);
+    return _unwrapDataList(resp)
+        .map(PtiloTrendingTag.fromJson)
+        .toList(growable: false);
+  }
+
+  Future<List<String>> searchAutocomplete(String word) async {
+    if (word.trim().isEmpty) return const [];
+    final resp = await transport.invoke('search.autocomplete', {'word': word});
+    _ensureOk(resp);
+    return [
+      for (final item in _unwrapDataList(resp))
+        if (item['name'] is String) item['name']! as String,
+    ];
+  }
+
+  Future<PtiloPagedResult<PtiloIllustSummary>> searchIllustrations({
+    required String query,
+    String contentType = 'all',
+    String searchTarget = 'partial',
+    String sort = 'popular_desc',
+    String aiMode = 'all',
+    String r18Mode = 'all',
+    int? minBookmarks,
+    bool hideBookmarked = false,
+    int limit = 30,
+    int offset = 0,
+    String? cursor,
+  }) async {
+    final resp = await transport.invoke('search.illustrations', {
+      'query': query,
+      'contentType': contentType,
+      'searchTarget': searchTarget,
+      'sort': sort,
+      'aiMode': aiMode,
+      'r18Mode': r18Mode,
+      if (minBookmarks != null) 'minBookmarks': minBookmarks,
+      'hideBookmarked': hideBookmarked,
+      'limit': limit,
+      'offset': offset,
+      if (cursor != null) 'cursor': cursor,
+    });
+    _ensureOk(resp);
+    return _unwrapPagedIllusts(resp);
+  }
+
+  // ── Artwork Detail, Related, Comments, Bookmarks ──
+
+  Future<PtiloIllustDetail> getIllustrationDetail(int illustId) async {
+    final resp = await transport.invoke('illustration.detail', {
+      'illustId': illustId,
+    });
+    _ensureOk(resp);
+    return PtiloIllustDetail.fromJson(_unwrapDataMap(resp));
+  }
+
+  Future<PtiloPagedResult<PtiloIllustSummary>> getRelatedIllustrations(
+    int illustId, {
+    int limit = 18,
+    String? cursor,
+  }) async {
+    final resp = await transport.invoke('illustration.related', {
+      'illustId': illustId,
+      'limit': limit,
+      if (cursor != null) 'cursor': cursor,
+    });
+    _ensureOk(resp);
+    return _unwrapPagedIllusts(resp);
+  }
+
+  Future<List<PtiloIllustComment>> getIllustComments(int illustId) async {
+    final resp = await transport.invoke('illustration.comments', {
+      'illustId': illustId,
+    });
+    _ensureOk(resp);
+    return _unwrapDataList(resp)
+        .map(PtiloIllustComment.fromJson)
+        .toList(growable: false);
+  }
+
+  Future<void> postIllustComment(int illustId, String comment) async {
+    final resp = await transport.invoke('illustration.comment.add', {
+      'illustId': illustId,
+      'comment': comment,
+    });
+    _ensureOk(resp);
+    _ensureEnvelopeOk(resp);
+  }
+
+  Future<PtiloPagedResult<PtiloIllustSummary>> listBookmarks({
+    int limit = 30,
+    int? maxBookmarkId,
+  }) async {
+    final resp = await transport.invoke('bookmark.list', {
+      'limit': limit,
+      if (maxBookmarkId != null) 'maxBookmarkId': maxBookmarkId,
+    });
+    _ensureOk(resp);
+    return _unwrapPagedIllusts(resp);
+  }
+
+  Future<void> addBookmark(int illustId, {String restrict = 'public'}) async {
+    final resp = await transport.invoke('bookmark.add', {
+      'illustId': illustId,
+      'restrict': restrict,
+    });
+    _ensureOk(resp);
+    _ensureEnvelopeOk(resp);
+  }
+
+  Future<void> removeBookmark(int illustId) async {
+    final resp = await transport.invoke('bookmark.remove', {
+      'illustId': illustId,
+    });
+    _ensureOk(resp);
+    _ensureEnvelopeOk(resp);
+  }
+
+  // ── User / Artist ──
+
+  Future<PtiloUserDetail> getUserProfile(int userId) async {
+    final resp = await transport.invoke('user.detail', {'userId': userId});
+    _ensureOk(resp);
+    return PtiloUserDetail.fromJson(_unwrapDataMap(resp));
+  }
+
+  Future<PtiloPagedResult<PtiloIllustSummary>> getUserIllustrations(
+    int userId, {
+    int limit = 30,
+    String? cursor,
+  }) async {
+    final resp = await transport.invoke('user.illustrations', {
+      'userId': userId,
+      'limit': limit,
+      if (cursor != null) 'cursor': cursor,
+    });
+    _ensureOk(resp);
+    return _unwrapPagedIllusts(resp);
+  }
+
+  Future<PtiloPagedResult<PtiloIllustSummary>> getUserManga(
+    int userId, {
+    int limit = 30,
+    String? cursor,
+  }) async {
+    final resp = await transport.invoke('user.manga', {
+      'userId': userId,
+      'limit': limit,
+      if (cursor != null) 'cursor': cursor,
+    });
+    _ensureOk(resp);
+    return _unwrapPagedIllusts(resp);
+  }
+
+  Future<PtiloPagedResult<PtiloNovelSummary>> getUserNovels(
+    int userId, {
+    int limit = 30,
+    String? cursor,
+  }) async {
+    final resp = await transport.invoke('user.novels', {
+      'userId': userId,
+      'limit': limit,
+      if (cursor != null) 'cursor': cursor,
+    });
+    _ensureOk(resp);
+    return _unwrapPagedNovels(resp);
+  }
+
+  Future<PtiloPagedResult<PtiloIllustSummary>> getUserBookmarks(
+    int userId, {
+    int limit = 30,
+    int? maxBookmarkId,
+  }) async {
+    final resp = await transport.invoke('user.bookmarks', {
+      'userId': userId,
+      'limit': limit,
+      if (maxBookmarkId != null) 'maxBookmarkId': maxBookmarkId,
+    });
+    _ensureOk(resp);
+    return _unwrapPagedIllusts(resp);
+  }
+
+  Future<void> followUser(int userId, {String restrict = 'public'}) async {
+    final resp = await transport.invoke('user.follow', {
+      'userId': userId,
+      'restrict': restrict,
+    });
+    _ensureOk(resp);
+    _ensureEnvelopeOk(resp);
+  }
+
+  Future<void> unfollowUser(int userId) async {
+    final resp = await transport.invoke('user.unfollow', {'userId': userId});
+    _ensureOk(resp);
+    _ensureEnvelopeOk(resp);
+  }
+
+  // ── Novels ──
+
+  Future<PtiloPagedResult<PtiloNovelSummary>> getRecommendedNovels({
+    int limit = 30,
+    String? cursor,
+  }) async {
+    final resp = await transport.invoke('novel.recommended', {
+      'limit': limit,
+      if (cursor != null) 'cursor': cursor,
+    });
+    _ensureOk(resp);
+    return _unwrapPagedNovels(resp);
+  }
+
+  Future<PtiloNovelRead> readNovel(int novelId) async {
+    final resp = await transport.invoke('novel.read', {'novelId': novelId});
+    _ensureOk(resp);
+    return PtiloNovelRead.fromJson(_unwrapDataMap(resp));
+  }
+
+  // ── History & Downloads ──
+
+  Future<List<PtiloBrowseHistoryItem>> listBrowseHistory({
+    int limit = 60,
+  }) async {
+    final resp = await transport.invoke('history.list', {'limit': limit});
+    _ensureOk(resp);
+    return _unwrapDataList(resp)
+        .map(PtiloBrowseHistoryItem.fromJson)
+        .toList(growable: false);
+  }
+
+  Future<void> clearBrowseHistory() async {
+    final resp = await transport.invoke('history.clear');
+    _ensureOk(resp);
+  }
+
+  Future<void> downloadIllustration(int illustId, {String? outputDir}) async {
+    final resp = await transport.invoke('download.illust', {
+      'illustId': illustId,
+      if (outputDir != null) 'outputDir': outputDir,
+    });
+    _ensureOk(resp);
+    _ensureEnvelopeOk(resp);
+  }
+
+  Future<List<PtiloDownloadTaskSummary>> listDownloadTasks() async {
+    final resp = await transport.invoke('tasks.list');
+    _ensureOk(resp);
+    final env = resp.result as Map<String, Object?>?;
+    final data = env?['data'];
+    final rawList = switch (data) {
+      List<Object?> list => list,
+      Map<String, Object?> map => map['items'] as List<Object?>? ?? const [],
+      _ => const <Object?>[],
+    };
+    return [
+      for (final m in rawList.whereType<Map<String, Object?>>())
+        PtiloDownloadTaskSummary(
+          taskId: (m['taskId'] as String?) ?? '',
+          title: (m['title'] as String?) ?? '',
+          workId: (m['workId'] as num?)?.toInt() ?? 0,
+          status: ((m['state'] ?? m['status']) as String? ?? 'pending')
+              .toLowerCase(),
+          outputPath: (m['destFilePath'] as String?) ?? '',
+          progress: _calcProgress(
+            (m['downloadedBytes'] as num?)?.toDouble() ?? 0,
+            (m['totalBytes'] as num?)?.toDouble() ?? 0,
+            (m['state'] as String?) ?? '',
+          ),
+          totalBytes: (m['totalBytes'] as num?)?.toInt() ?? 0,
+        ),
+    ];
+  }
+
+  Future<void> cancelDownloadTask(String taskId) async {
+    final resp = await transport.invoke('tasks.cancel', {'taskId': taskId});
+    _ensureOk(resp);
+  }
+
+  // ── Keep, Watch Later, Mute, Local Pools, Gestures ──
 
   Future<Set<int>> listKeptIds() async {
     final resp = await transport.invoke('keep.list');
     _ensureOk(resp);
-    final envelope = resp.result as Map<String, Object?>?;
-    final data = envelope?['data'] as Map<String, Object?>?;
-    final items = data?['items'] as List<Object?>? ?? const [];
+    final data = _unwrapDataMap(resp);
+    final items = data['items'] as List<Object?>? ?? const [];
     return {
       for (final item in items.whereType<Map<String, Object?>>())
         if (item['artworkId'] is num) (item['artworkId']! as num).toInt(),
@@ -52,18 +466,13 @@ final class PtiloCoreClient {
       'artworkId': artworkId,
     });
     _ensureOk(resp);
-    final envelope = resp.result as Map<String, Object?>?;
-    final data = envelope?['data'] as Map<String, Object?>? ?? const {};
-    return PtiloKeepStatus.fromJson(data);
+    return PtiloKeepStatus.fromJson(_unwrapDataMap(resp));
   }
 
   Future<List<PtiloWatchLaterItem>> listWatchLater() async {
     final resp = await transport.invoke('watch_later.list');
     _ensureOk(resp);
-    final envelope = resp.result as Map<String, Object?>?;
-    final list = envelope?['data'] as List<Object?>? ?? const [];
-    return list
-        .whereType<Map<String, Object?>>()
+    return _unwrapDataList(resp)
         .map(PtiloWatchLaterItem.fromJson)
         .toList(growable: false);
   }
@@ -73,12 +482,14 @@ final class PtiloCoreClient {
     required String title,
     required String authorName,
     String workType = 'illust',
+    String coverUrl = '',
   }) async {
     final resp = await transport.invoke('watch_later.add', {
       'workId': workId,
       'workType': workType,
       'title': title,
       'authorName': authorName,
+      'coverUrl': coverUrl,
     });
     _ensureOk(resp);
   }
@@ -135,10 +546,7 @@ final class PtiloCoreClient {
       if (sourceId != null) 'sourceId': sourceId,
     });
     _ensureOk(resp);
-    final envelope = resp.result as Map<String, Object?>?;
-    final list = envelope?['data'] as List<Object?>? ?? const [];
-    return list
-        .whereType<Map<String, Object?>>()
+    return _unwrapDataList(resp)
         .map(PtiloLocalPoolSummary.fromJson)
         .toList(growable: false);
   }
@@ -190,10 +598,83 @@ final class PtiloCoreClient {
     );
   }
 
+  /// 经纯血 Kotlin 图片缓存代理下载并落盘图片（继承 ECH / DirectSocket / Referer）。
+  Future<PtiloCachedImage> fetchImageToCache(String url) async {
+    final resp = await transport.invoke('media.fetch_image', {'url': url});
+    _ensureOk(resp);
+    return PtiloCachedImage.fromJson(resp.result! as Map<String, Object?>);
+  }
+
+  // ── Internal helpers ──
+
   void _ensureOk(PtiloBridgeResponse response) {
     if (!response.ok) {
       throw response.error ??
           const PtiloBridgeError(code: 'BRIDGE_ERROR', message: '桥接调用失败');
     }
+  }
+
+  void _ensureEnvelopeOk(PtiloBridgeResponse response) {
+    final env = response.result;
+    if (env is Map<String, Object?> && env['ok'] == false) {
+      final err = env['error'] as Map<String, Object?>?;
+      throw PtiloBridgeError(
+        code: (err?['code'] as String?) ?? 'PTILO_ERROR',
+        message: (err?['message'] as String?) ?? '操作失败',
+        retryable: (err?['retryable'] as bool?) ?? false,
+      );
+    }
+  }
+
+  Map<String, Object?> _unwrapDataMap(PtiloBridgeResponse response) {
+    _ensureEnvelopeOk(response);
+    final env = response.result as Map<String, Object?>?;
+    final data = env?['data'];
+    if (data is Map<String, Object?>) return data;
+    return const {};
+  }
+
+  List<Map<String, Object?>> _unwrapDataList(PtiloBridgeResponse response) {
+    _ensureEnvelopeOk(response);
+    final env = response.result as Map<String, Object?>?;
+    final data = env?['data'];
+    if (data is List<Object?>) {
+      return data.whereType<Map<String, Object?>>().toList(growable: false);
+    }
+    return const [];
+  }
+
+  PtiloPagedResult<PtiloIllustSummary> _unwrapPagedIllusts(
+    PtiloBridgeResponse response,
+  ) {
+    final data = _unwrapDataMap(response);
+    final raw = data['items'] as List<Object?>? ?? const [];
+    return PtiloPagedResult(
+      items: raw
+          .whereType<Map<String, Object?>>()
+          .map(PtiloIllustSummary.fromJson)
+          .toList(growable: false),
+      nextCursor: data['nextCursor'] as String?,
+    );
+  }
+
+  PtiloPagedResult<PtiloNovelSummary> _unwrapPagedNovels(
+    PtiloBridgeResponse response,
+  ) {
+    final data = _unwrapDataMap(response);
+    final raw = data['items'] as List<Object?>? ?? const [];
+    return PtiloPagedResult(
+      items: raw
+          .whereType<Map<String, Object?>>()
+          .map(PtiloNovelSummary.fromJson)
+          .toList(growable: false),
+      nextCursor: data['nextCursor'] as String?,
+    );
+  }
+
+  static double _calcProgress(double done, double total, String state) {
+    if (state.toLowerCase() == 'completed') return 1.0;
+    if (total <= 0) return 0.0;
+    return (done / total).clamp(0.0, 1.0);
   }
 }
