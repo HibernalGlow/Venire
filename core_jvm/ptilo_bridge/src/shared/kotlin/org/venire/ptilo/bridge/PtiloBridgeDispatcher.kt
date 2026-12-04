@@ -72,6 +72,7 @@ class PtiloBridgeDispatcher(
     private val mcpRegistry: PtiloMcpToolRegistry,
     private val localPoolRepository: LocalCollectionPoolRepository? = null,
     private val gestureRecognizer: HybridGestureRecognizer = HybridGestureRecognizer(),
+    private val imageCache: PtiloBridgeImageCache? = null,
 ) {
     private val json = PtiloBridgeJson.instance
 
@@ -84,8 +85,38 @@ class PtiloBridgeDispatcher(
         "auth.switch",
         "auth.remove",
         "auth.login_refresh_token",
+        "auth.login_start",
+        "auth.login_complete",
+        "feed.home",
+        "feed.new_illusts",
+        "feed.following",
+        "ranking.feed",
+        "spotlight.articles",
         "search.illustrations",
+        "search.novels",
+        "search.users",
         "search.trending_tags",
+        "search.autocomplete",
+        "illustration.detail",
+        "illustration.related",
+        "illustration.comments",
+        "illustration.comment.add",
+        "bookmark.list",
+        "bookmark.add",
+        "bookmark.remove",
+        "user.detail",
+        "user.illustrations",
+        "user.manga",
+        "user.novels",
+        "user.bookmarks",
+        "user.follow",
+        "user.unfollow",
+        "novel.recommended",
+        "novel.read",
+        "history.list",
+        "history.clear",
+        "download.illust",
+        "media.fetch_image",
         "keep.list",
         "keep.add",
         "keep.remove",
@@ -144,10 +175,183 @@ class PtiloBridgeDispatcher(
                 "auth.login_refresh_token" -> encodePtiloResponse(
                     authUseCases.loginWithRefreshToken(request.params.requireString("refreshToken")),
                 )
+                "auth.login_start" -> encodePtiloResponse(authUseCases.startPkceLogin())
+                "auth.login_complete" -> encodePtiloResponse(
+                    authUseCases.completePkceLogin(
+                        codeOrCallbackUrl = request.params.requireString("codeOrCallbackUrl"),
+                        codeVerifier = request.params.requireString("codeVerifier"),
+                    ),
+                )
+
+                // ── Feeds, Ranking & Spotlight ──
+                "feed.home" -> encodePtiloResponse(
+                    pixivUseCases.getHomeFeed(
+                        mode = request.params.optString("mode") ?: "recommended",
+                        limit = request.params.optInt("limit") ?: 30,
+                        cursor = request.params.optString("cursor"),
+                        date = request.params.optString("date"),
+                        filterMuted = request.params.optBool("filterMuted") ?: true,
+                    ),
+                )
+                "feed.new_illusts" -> encodePtiloResponse(
+                    pixivUseCases.getNewIllusts(
+                        contentType = request.params.optString("contentType") ?: "illust",
+                        limit = request.params.optInt("limit") ?: 30,
+                        cursor = request.params.optString("cursor"),
+                    ),
+                )
+                "feed.following" -> encodePtiloResponse(
+                    pixivUseCases.getFollowingFeed(
+                        restrict = request.params.optString("restrict") ?: "all",
+                        limit = request.params.optInt("limit") ?: 30,
+                        cursor = request.params.optString("cursor"),
+                    ),
+                )
+                "ranking.feed" -> encodePtiloResponse(
+                    pixivUseCases.getRankingFeed(
+                        mode = request.params.optString("mode") ?: "day",
+                        date = request.params.optString("date"),
+                        limit = request.params.optInt("limit") ?: 30,
+                        offset = request.params.optInt("offset") ?: 0,
+                        cursor = request.params.optString("cursor"),
+                        filterMuted = request.params.optBool("filterMuted") ?: true,
+                    ),
+                )
+                "spotlight.articles" -> encodePtiloResponse(
+                    pixivUseCases.getSpotlightArticles(
+                        category = request.params.optString("category") ?: "all",
+                        limit = request.params.optInt("limit") ?: 12,
+                        cursor = request.params.optString("cursor"),
+                    ),
+                )
 
                 // ── Search V3 (Pure Kotlin ShaftSearchFilterV3) ──
                 "search.illustrations" -> handleSearchIllustrations(request.params)
+                "search.novels" -> encodePtiloResponse(
+                    pixivUseCases.searchNovels(
+                        query = request.params.requireString("query"),
+                        limit = request.params.optInt("limit") ?: 20,
+                        offset = request.params.optInt("offset") ?: 0,
+                        cursor = request.params.optString("cursor"),
+                    ),
+                )
+                "search.users" -> encodePtiloResponse(
+                    pixivUseCases.searchUsers(
+                        query = request.params.requireString("query"),
+                        limit = request.params.optInt("limit") ?: 20,
+                        offset = request.params.optInt("offset") ?: 0,
+                    ),
+                )
                 "search.trending_tags" -> encodePtiloResponse(pixivUseCases.getTrendingTags())
+                "search.autocomplete" -> encodePtiloResponse(
+                    pixivUseCases.searchAutocomplete(request.params.requireString("word")),
+                )
+
+                // ── Artwork Detail, Related, Comments, Bookmarks ──
+                "illustration.detail" -> encodePtiloResponse(
+                    pixivUseCases.getIllustrationDetail(request.params.requireLong("illustId")),
+                )
+                "illustration.related" -> encodePtiloResponse(
+                    pixivUseCases.getRelatedIllustrations(
+                        illustId = request.params.requireLong("illustId"),
+                        limit = request.params.optInt("limit") ?: 18,
+                        cursor = request.params.optString("cursor"),
+                    ),
+                )
+                "illustration.comments" -> encodePtiloResponse(
+                    pixivUseCases.getIllustComments(request.params.requireLong("illustId")),
+                )
+                "illustration.comment.add" -> encodePtiloResponse(
+                    pixivUseCases.postIllustComment(
+                        illustId = request.params.requireLong("illustId"),
+                        comment = request.params.requireString("comment"),
+                    ),
+                )
+                "bookmark.list" -> encodePtiloResponse(
+                    pixivUseCases.listBookmarks(
+                        limit = request.params.optInt("limit") ?: 30,
+                        maxBookmarkId = request.params.optLong("maxBookmarkId"),
+                    ),
+                )
+                "bookmark.add" -> encodePtiloResponse(
+                    pixivUseCases.addBookmark(
+                        illustId = request.params.requireLong("illustId"),
+                        restrict = request.params.optString("restrict") ?: "public",
+                    ),
+                )
+                "bookmark.remove" -> encodePtiloResponse(
+                    pixivUseCases.removeBookmark(request.params.requireLong("illustId")),
+                )
+
+                // ── User / Artist ──
+                "user.detail" -> encodePtiloResponse(
+                    pixivUseCases.getUserProfile(request.params.requireLong("userId")),
+                )
+                "user.illustrations" -> encodePtiloResponse(
+                    pixivUseCases.getUserIllustrations(
+                        userId = request.params.requireLong("userId"),
+                        limit = request.params.optInt("limit") ?: 30,
+                        cursor = request.params.optString("cursor"),
+                    ),
+                )
+                "user.manga" -> encodePtiloResponse(
+                    pixivUseCases.getUserManga(
+                        userId = request.params.requireLong("userId"),
+                        limit = request.params.optInt("limit") ?: 30,
+                        cursor = request.params.optString("cursor"),
+                    ),
+                )
+                "user.novels" -> encodePtiloResponse(
+                    pixivUseCases.getUserNovels(
+                        userId = request.params.requireLong("userId"),
+                        limit = request.params.optInt("limit") ?: 30,
+                        cursor = request.params.optString("cursor"),
+                    ),
+                )
+                "user.bookmarks" -> encodePtiloResponse(
+                    pixivUseCases.getUserBookmarks(
+                        userId = request.params.requireLong("userId"),
+                        limit = request.params.optInt("limit") ?: 30,
+                        maxBookmarkId = request.params.optLong("maxBookmarkId"),
+                    ),
+                )
+                "user.follow" -> encodePtiloResponse(
+                    pixivUseCases.followUser(
+                        userId = request.params.requireLong("userId"),
+                        restrict = request.params.optString("restrict") ?: "public",
+                    ),
+                )
+                "user.unfollow" -> encodePtiloResponse(
+                    pixivUseCases.unfollowUser(request.params.requireLong("userId")),
+                )
+
+                // ── Novels ──
+                "novel.recommended" -> encodePtiloResponse(
+                    pixivUseCases.getRecommendedNovels(
+                        limit = request.params.optInt("limit") ?: 30,
+                        cursor = request.params.optString("cursor"),
+                    ),
+                )
+                "novel.read" -> encodePtiloResponse(
+                    pixivUseCases.readNovel(request.params.requireLong("novelId")),
+                )
+
+                // ── History, Download & Media Cache ──
+                "history.list" -> encodePtiloResponse(
+                    pixivUseCases.getBrowseHistory(limit = request.params.optInt("limit") ?: 60),
+                )
+                "history.clear" -> encodePtiloResponse(pixivUseCases.clearBrowseHistory())
+                "download.illust" -> encodePtiloResponse(
+                    downloadUseCases.downloadIllustration(
+                        illustId = request.params.requireLong("illustId"),
+                        outputDir = request.params.optString("outputDir"),
+                    ),
+                )
+                "media.fetch_image" -> {
+                    val cache = imageCache
+                        ?: throw IllegalArgumentException("未配置图片直连缓存代理")
+                    json.encodeToJsonElement(cache.fetchToCache(request.params.requireString("url")))
+                }
 
                 // ── Keep (独立本地留存) ──
                 "keep.list" -> encodePtiloResponse(
@@ -518,6 +722,9 @@ class PtiloBridgeDispatcher(
 
     private fun JsonObject.optInt(key: String): Int? =
         this[key]?.jsonPrimitive?.intOrNull
+
+    private fun JsonObject.optLong(key: String): Long? =
+        this[key]?.jsonPrimitive?.longOrNull
 
     private fun JsonObject.optBool(key: String): Boolean? =
         this[key]?.jsonPrimitive?.booleanOrNull

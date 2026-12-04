@@ -1,5 +1,11 @@
 package org.venire.ptilo.bridge
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.ptilo.core.application.AuthUseCases
 import org.ptilo.core.application.DownloadAndTaskUseCases
@@ -15,10 +21,11 @@ import org.ptilo.mcp.PtiloMcpToolRegistry
 import org.ptilo.plugins.host.PtiloPluginHost
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import kotlin.system.exitProcess
 
 /**
  * Venire Desktop 懒启动纯血 Kotlin NDJSON JSON-RPC 守护进程入口（ADR-0002 / ADR-0011）。
- * 从 stdin 逐行读取 [BridgeRequest] JSON，分发至 Ptilo 纯 Kotlin Core，向 stdout 写出单行 [BridgeResponse]。
+ * 从 stdin 逐行读取 [BridgeRequest] JSON，并发分发至 Ptilo 纯 Kotlin Core，向 stdout 线程安全写出单行 [BridgeResponse]。
  */
 fun main() {
     val storage = JvmPtiloStorageProvider()
@@ -61,6 +68,7 @@ fun main() {
         pluginHost = pluginHost,
         localPoolRepository = storage.localCollectionPoolRepository,
     )
+    val imageCache = PtiloBridgeImageCache(settingsRepository = settingsRepo)
 
     val dispatcher = PtiloBridgeDispatcher(
         authUseCases = authUseCases,
@@ -69,29 +77,62 @@ fun main() {
         settingsUseCases = settingsUseCases,
         mcpRegistry = mcpRegistry,
         localPoolRepository = storage.localCollectionPoolRepository,
+        imageCache = imageCache,
     )
 
     val json = PtiloBridgeJson.instance
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val stdoutLock = Any()
     val reader = BufferedReader(InputStreamReader(System.`in`, Charsets.UTF_8))
+
+    fun writeResponse(response: BridgeResponse) {
+        val line = json.encodeToString(BridgeResponse.serializer(), response)
+        synchronized(stdoutLock) {
+            println(line)
+            System.out.flush()
+        }
+    }
+
     try {
         while (true) {
             val line = reader.readLine() ?: break
             val trimmed = line.trim()
             if (trimmed.isEmpty()) continue
-            val response = try {
-                val req = json.decodeFromString(BridgeRequest.serializer(), trimmed)
-                runBlocking { dispatcher.dispatch(req) }
+            val req = try {
+                json.decodeFromString(BridgeRequest.serializer(), trimmed)
             } catch (e: Throwable) {
-                BridgeResponse(
-                    id = "decode-error",
-                    ok = false,
-                    error = BridgeError(code = "BAD_JSON", message = e.message ?: "JSON 解析失败"),
+                writeResponse(
+                    BridgeResponse(
+                        id = "decode-error",
+                        ok = false,
+                        error = BridgeError(code = "BAD_JSON", message = e.message ?: "JSON 解析失败"),
+                    ),
                 )
+                continue
             }
-            println(json.encodeToString(BridgeResponse.serializer(), response))
-            System.out.flush()
+            scope.launch {
+                val response = try {
+                    dispatcher.dispatch(req)
+                } catch (e: Throwable) {
+                    BridgeResponse(
+                        id = req.id,
+                        ok = false,
+                        error = BridgeError(
+                            code = "INTERNAL_ERROR",
+                            message = e.message ?: e::class.simpleName.orEmpty(),
+                            retryable = true,
+                        ),
+                    )
+                }
+                writeResponse(response)
+            }
         }
     } finally {
+        runBlocking {
+            scope.coroutineContext[Job]?.children?.forEach { it.join() }
+        }
+        scope.cancel()
         storage.close()
+        exitProcess(0)
     }
 }

@@ -11,9 +11,27 @@ kotlin {
     jvmToolchain(17)
 }
 
+sourceSets {
+    main {
+        kotlin.srcDir("src/shared/kotlin")
+    }
+}
+
 application {
     mainClass.set("org.venire.ptilo.bridge.PtiloDaemonMainKt")
     applicationName = "ptilo-bridge-daemon"
+}
+
+tasks.withType<Sync>().configureEach {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+tasks.withType<Tar>().configureEach {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+tasks.withType<Zip>().configureEach {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
 dependencies {
@@ -22,7 +40,6 @@ dependencies {
     implementation("org.ptilo:core-application:0.0.0")
     implementation("org.ptilo:infra-config:0.0.0")
     implementation("org.ptilo:infra-storage:0.0.0")
-    implementation("org.ptilo:infra-sync:0.0.0")
     implementation("org.ptilo:infra-pixiv-network:0.0.0")
     implementation("org.ptilo:infra-booru-network:0.0.0")
     implementation("org.ptilo:gesture-engine-core:0.0.0")

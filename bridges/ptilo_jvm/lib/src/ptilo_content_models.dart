@@ -1,0 +1,473 @@
+/// Ptilo 内容领域强类型桥接 DTO（纯 JSON 编解码，与 Kotlin `core:contracts` 1:1 对齐）。
+
+final class PtiloAuthStatus {
+  const PtiloAuthStatus({
+    required this.authenticated,
+    this.activeUserId,
+    this.activeUserName,
+    this.activeUserAccount,
+    this.activeAvatarUrl = '',
+    this.totalAccounts = 0,
+  });
+
+  factory PtiloAuthStatus.fromJson(Map<String, Object?> json) {
+    final active = json['activeAccount'] as Map<String, Object?>?;
+    return PtiloAuthStatus(
+      authenticated: (json['authenticated'] as bool?) ?? false,
+      activeUserId: (active?['userId'] as num?)?.toInt(),
+      activeUserName: active?['userName'] as String?,
+      activeUserAccount: active?['userAccount'] as String?,
+      activeAvatarUrl: (active?['avatarUrl'] as String?) ?? '',
+      totalAccounts: (json['totalAccounts'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  final bool authenticated;
+  final int? activeUserId;
+  final String? activeUserName;
+  final String? activeUserAccount;
+  final String activeAvatarUrl;
+  final int totalAccounts;
+}
+
+final class PtiloPkceLoginStart {
+  const PtiloPkceLoginStart({
+    required this.loginUrl,
+    required this.codeVerifier,
+  });
+
+  factory PtiloPkceLoginStart.fromJson(Map<String, Object?> json) =>
+      PtiloPkceLoginStart(
+        loginUrl: (json['loginUrl'] as String?) ?? '',
+        codeVerifier: (json['codeVerifier'] as String?) ?? '',
+      );
+
+  final String loginUrl;
+  final String codeVerifier;
+}
+
+final class PtiloWorkTag {
+  const PtiloWorkTag({required this.name, this.translatedName});
+
+  factory PtiloWorkTag.fromJson(Map<String, Object?> json) => PtiloWorkTag(
+    name: (json['name'] as String?) ?? '',
+    translatedName: json['translatedName'] as String?,
+  );
+
+  final String name;
+  final String? translatedName;
+
+  String get displayLabel =>
+      (translatedName != null && translatedName!.isNotEmpty)
+      ? translatedName!
+      : name;
+}
+
+final class PtiloIllustSummary {
+  const PtiloIllustSummary({
+    required this.id,
+    required this.title,
+    required this.authorId,
+    required this.authorName,
+    required this.width,
+    required this.height,
+    required this.pageCount,
+    required this.totalBookmarks,
+    this.totalViews = 0,
+    this.isBookmarked = false,
+    this.isAi = false,
+    this.isR18 = false,
+    this.tags = const [],
+    this.tagDetails = const [],
+    this.previewUrl = '',
+    this.pageUrls = const [],
+    this.seriesId,
+    this.seriesTitle,
+    this.type = 'illust',
+    this.authorAvatarUrl = '',
+    this.createDate = '',
+  });
+
+  factory PtiloIllustSummary.fromJson(Map<String, Object?> json) {
+    final rawTags = json['tags'] as List<Object?>? ?? const [];
+    final rawTagDetails = json['tagDetails'] as List<Object?>? ?? const [];
+    final rawPageUrls = json['pageUrls'] as List<Object?>? ?? const [];
+    return PtiloIllustSummary(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      title: (json['title'] as String?) ?? '',
+      authorId: (json['authorId'] as num?)?.toInt() ?? 0,
+      authorName: (json['authorName'] as String?) ?? '',
+      width: (json['width'] as num?)?.toInt() ?? 900,
+      height: (json['height'] as num?)?.toInt() ?? 1200,
+      pageCount: (json['pageCount'] as num?)?.toInt() ?? 1,
+      totalBookmarks: (json['totalBookmarks'] as num?)?.toInt() ?? 0,
+      totalViews: (json['totalViews'] as num?)?.toInt() ?? 0,
+      isBookmarked: (json['isBookmarked'] as bool?) ?? false,
+      isAi: (json['isAi'] as bool?) ?? false,
+      isR18: (json['isR18'] as bool?) ?? false,
+      tags: rawTags.whereType<String>().toList(growable: false),
+      tagDetails: rawTagDetails
+          .whereType<Map<String, Object?>>()
+          .map(PtiloWorkTag.fromJson)
+          .toList(growable: false),
+      previewUrl: (json['previewUrl'] as String?) ?? '',
+      pageUrls: rawPageUrls.whereType<String>().toList(growable: false),
+      seriesId: (json['seriesId'] as num?)?.toInt(),
+      seriesTitle: json['seriesTitle'] as String?,
+      type: (json['type'] as String?) ?? 'illust',
+      authorAvatarUrl: (json['authorAvatarUrl'] as String?) ?? '',
+      createDate: (json['createDate'] as String?) ?? '',
+    );
+  }
+
+  final int id;
+  final String title;
+  final int authorId;
+  final String authorName;
+  final int width;
+  final int height;
+  final int pageCount;
+  final int totalBookmarks;
+  final int totalViews;
+  final bool isBookmarked;
+  final bool isAi;
+  final bool isR18;
+  final List<String> tags;
+  final List<PtiloWorkTag> tagDetails;
+  final String previewUrl;
+  final List<String> pageUrls;
+  final int? seriesId;
+  final String? seriesTitle;
+  final String type;
+  final String authorAvatarUrl;
+  final String createDate;
+
+  bool get isUgoira => type.toLowerCase() == 'ugoira';
+  bool get isManga => type.toLowerCase() == 'manga';
+}
+
+final class PtiloIllustDetail {
+  const PtiloIllustDetail({
+    required this.summary,
+    this.caption = '',
+    this.pageUrls = const [],
+  });
+
+  factory PtiloIllustDetail.fromJson(Map<String, Object?> json) {
+    final summaryMap = json['summary'] as Map<String, Object?>? ?? const {};
+    final rawUrls = json['pageUrls'] as List<Object?>? ?? const [];
+    return PtiloIllustDetail(
+      summary: PtiloIllustSummary.fromJson(summaryMap),
+      caption: (json['caption'] as String?) ?? '',
+      pageUrls: rawUrls.whereType<String>().toList(growable: false),
+    );
+  }
+
+  final PtiloIllustSummary summary;
+  final String caption;
+  final List<String> pageUrls;
+}
+
+final class PtiloPagedResult<T> {
+  const PtiloPagedResult({
+    required this.items,
+    this.nextCursor,
+  });
+
+  final List<T> items;
+  final String? nextCursor;
+}
+
+final class PtiloTrendingTag {
+  const PtiloTrendingTag({
+    required this.tag,
+    this.translatedName,
+    this.previewUrl = '',
+    this.workId,
+    this.workTitle = '',
+  });
+
+  factory PtiloTrendingTag.fromJson(Map<String, Object?> json) =>
+      PtiloTrendingTag(
+        tag: (json['tag'] as String?) ?? '',
+        translatedName: json['translatedName'] as String?,
+        previewUrl: (json['previewUrl'] as String?) ?? '',
+        workId: (json['workId'] as num?)?.toInt(),
+        workTitle: (json['workTitle'] as String?) ?? '',
+      );
+
+  final String tag;
+  final String? translatedName;
+  final String previewUrl;
+  final int? workId;
+  final String workTitle;
+
+  String get displayName =>
+      (translatedName != null && translatedName!.isNotEmpty)
+      ? translatedName!
+      : tag;
+}
+
+final class PtiloIllustComment {
+  const PtiloIllustComment({
+    required this.id,
+    required this.comment,
+    required this.date,
+    required this.userId,
+    required this.userName,
+    this.userAvatarUrl = '',
+    this.stampUrl,
+  });
+
+  factory PtiloIllustComment.fromJson(Map<String, Object?> json) =>
+      PtiloIllustComment(
+        id: (json['id'] as num?)?.toInt() ?? 0,
+        comment: (json['comment'] as String?) ?? '',
+        date: (json['date'] as String?) ?? '',
+        userId: (json['userId'] as num?)?.toInt() ?? 0,
+        userName: (json['userName'] as String?) ?? '',
+        userAvatarUrl: (json['userAvatarUrl'] as String?) ?? '',
+        stampUrl: json['stampUrl'] as String?,
+      );
+
+  final int id;
+  final String comment;
+  final String date;
+  final int userId;
+  final String userName;
+  final String userAvatarUrl;
+  final String? stampUrl;
+}
+
+final class PtiloUserDetail {
+  const PtiloUserDetail({
+    required this.id,
+    required this.name,
+    this.account = '',
+    this.avatarUrl = '',
+    this.comment = '',
+    this.isFollowed = false,
+    this.totalIllusts = 0,
+    this.totalManga = 0,
+    this.totalNovels = 0,
+    this.totalFollowUsers = 0,
+    this.totalIllustBookmarksPublic = 0,
+    this.backgroundImageUrl = '',
+    this.region = '',
+    this.webpage = '',
+    this.twitterAccount = '',
+    this.isPremium = false,
+  });
+
+  factory PtiloUserDetail.fromJson(Map<String, Object?> json) =>
+      PtiloUserDetail(
+        id: (json['id'] as num?)?.toInt() ?? 0,
+        name: (json['name'] as String?) ?? '',
+        account: (json['account'] as String?) ?? '',
+        avatarUrl: (json['avatarUrl'] as String?) ?? '',
+        comment: (json['comment'] as String?) ?? '',
+        isFollowed: (json['isFollowed'] as bool?) ?? false,
+        totalIllusts: (json['totalIllusts'] as num?)?.toInt() ?? 0,
+        totalManga: (json['totalManga'] as num?)?.toInt() ?? 0,
+        totalNovels: (json['totalNovels'] as num?)?.toInt() ?? 0,
+        totalFollowUsers: (json['totalFollowUsers'] as num?)?.toInt() ?? 0,
+        totalIllustBookmarksPublic:
+            (json['totalIllustBookmarksPublic'] as num?)?.toInt() ?? 0,
+        backgroundImageUrl: (json['backgroundImageUrl'] as String?) ?? '',
+        region: (json['region'] as String?) ?? '',
+        webpage: (json['webpage'] as String?) ?? '',
+        twitterAccount: (json['twitterAccount'] as String?) ?? '',
+        isPremium: (json['isPremium'] as bool?) ?? false,
+      );
+
+  final int id;
+  final String name;
+  final String account;
+  final String avatarUrl;
+  final String comment;
+  final bool isFollowed;
+  final int totalIllusts;
+  final int totalManga;
+  final int totalNovels;
+  final int totalFollowUsers;
+  final int totalIllustBookmarksPublic;
+  final String backgroundImageUrl;
+  final String region;
+  final String webpage;
+  final String twitterAccount;
+  final bool isPremium;
+}
+
+final class PtiloNovelSummary {
+  const PtiloNovelSummary({
+    required this.id,
+    required this.title,
+    required this.authorId,
+    required this.authorName,
+    this.textLength = 0,
+    this.totalBookmarks = 0,
+    this.isBookmarked = false,
+    this.seriesId,
+    this.seriesTitle,
+    this.tags = const [],
+    this.coverUrl = '',
+    this.caption = '',
+    this.authorAvatarUrl = '',
+  });
+
+  factory PtiloNovelSummary.fromJson(Map<String, Object?> json) =>
+      PtiloNovelSummary(
+        id: (json['id'] as num?)?.toInt() ?? 0,
+        title: (json['title'] as String?) ?? '',
+        authorId: (json['authorId'] as num?)?.toInt() ?? 0,
+        authorName: (json['authorName'] as String?) ?? '',
+        textLength: (json['textLength'] as num?)?.toInt() ?? 0,
+        totalBookmarks: (json['totalBookmarks'] as num?)?.toInt() ?? 0,
+        isBookmarked: (json['isBookmarked'] as bool?) ?? false,
+        seriesId: (json['seriesId'] as num?)?.toInt(),
+        seriesTitle: json['seriesTitle'] as String?,
+        tags: (json['tags'] as List<Object?>? ?? const [])
+            .whereType<String>()
+            .toList(growable: false),
+        coverUrl: (json['coverUrl'] as String?) ?? '',
+        caption: (json['caption'] as String?) ?? '',
+        authorAvatarUrl: (json['authorAvatarUrl'] as String?) ?? '',
+      );
+
+  final int id;
+  final String title;
+  final int authorId;
+  final String authorName;
+  final int textLength;
+  final int totalBookmarks;
+  final bool isBookmarked;
+  final int? seriesId;
+  final String? seriesTitle;
+  final List<String> tags;
+  final String coverUrl;
+  final String caption;
+  final String authorAvatarUrl;
+}
+
+final class PtiloNovelRead {
+  const PtiloNovelRead({
+    required this.id,
+    required this.title,
+    required this.authorName,
+    required this.text,
+    this.prevNovelId,
+    this.nextNovelId,
+    this.isBookmarked = false,
+    this.seriesId,
+    this.seriesTitle,
+  });
+
+  factory PtiloNovelRead.fromJson(Map<String, Object?> json) => PtiloNovelRead(
+    id: (json['id'] as num?)?.toInt() ?? 0,
+    title: (json['title'] as String?) ?? '',
+    authorName: (json['authorName'] as String?) ?? '',
+    text: (json['text'] as String?) ?? '',
+    prevNovelId: (json['prevNovelId'] as num?)?.toInt(),
+    nextNovelId: (json['nextNovelId'] as num?)?.toInt(),
+    isBookmarked: (json['isBookmarked'] as bool?) ?? false,
+    seriesId: (json['seriesId'] as num?)?.toInt(),
+    seriesTitle: json['seriesTitle'] as String?,
+  );
+
+  final int id;
+  final String title;
+  final String authorName;
+  final String text;
+  final int? prevNovelId;
+  final int? nextNovelId;
+  final bool isBookmarked;
+  final int? seriesId;
+  final String? seriesTitle;
+}
+
+final class PtiloBrowseHistoryItem {
+  const PtiloBrowseHistoryItem({
+    required this.workId,
+    required this.title,
+    required this.authorId,
+    required this.authorName,
+    this.coverUrl = '',
+    this.workType = 'illust',
+    this.visitedAt = 0,
+    this.pageCount = 1,
+  });
+
+  factory PtiloBrowseHistoryItem.fromJson(Map<String, Object?> json) =>
+      PtiloBrowseHistoryItem(
+        workId: (json['workId'] as num?)?.toInt() ?? 0,
+        title: (json['title'] as String?) ?? '',
+        authorId: (json['authorId'] as num?)?.toInt() ?? 0,
+        authorName: (json['authorName'] as String?) ?? '',
+        coverUrl: (json['coverUrl'] as String?) ?? '',
+        workType: (json['workType'] as String?) ?? 'illust',
+        visitedAt: (json['visitedAt'] as num?)?.toInt() ?? 0,
+        pageCount: (json['pageCount'] as num?)?.toInt() ?? 1,
+      );
+
+  final int workId;
+  final String title;
+  final int authorId;
+  final String authorName;
+  final String coverUrl;
+  final String workType;
+  final int visitedAt;
+  final int pageCount;
+}
+
+final class PtiloSpotlightArticle {
+  const PtiloSpotlightArticle({
+    required this.id,
+    required this.title,
+    this.category = '',
+    this.subcategoryLabel = '',
+    this.publishDate = '',
+    this.thumbnailUrl = '',
+    this.articleUrl = '',
+  });
+
+  factory PtiloSpotlightArticle.fromJson(Map<String, Object?> json) =>
+      PtiloSpotlightArticle(
+        id: (json['id'] as num?)?.toInt() ?? 0,
+        title: (json['title'] as String?) ?? '',
+        category: (json['category'] as String?) ?? '',
+        subcategoryLabel: (json['subcategoryLabel'] as String?) ?? '',
+        publishDate: (json['publishDate'] as String?) ?? '',
+        thumbnailUrl: (json['thumbnailUrl'] as String?) ?? '',
+        articleUrl: (json['articleUrl'] as String?) ?? '',
+      );
+
+  final int id;
+  final String title;
+  final String category;
+  final String subcategoryLabel;
+  final String publishDate;
+  final String thumbnailUrl;
+  final String articleUrl;
+}
+
+final class PtiloCachedImage {
+  const PtiloCachedImage({
+    required this.url,
+    required this.path,
+    this.sizeBytes = 0,
+    this.cached = false,
+  });
+
+  factory PtiloCachedImage.fromJson(Map<String, Object?> json) =>
+      PtiloCachedImage(
+        url: (json['url'] as String?) ?? '',
+        path: (json['path'] as String?) ?? '',
+        sizeBytes: (json['sizeBytes'] as num?)?.toInt() ?? 0,
+        cached: (json['cached'] as bool?) ?? false,
+      );
+
+  final String url;
+  final String path;
+  final int sizeBytes;
+  final bool cached;
+}

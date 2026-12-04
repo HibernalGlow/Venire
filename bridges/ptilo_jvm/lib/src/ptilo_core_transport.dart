@@ -462,6 +462,122 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
             'directionChain': ['Right', 'Down', 'Left', 'Up'],
           },
         );
+      case 'auth.status':
+        final active = _accounts.firstWhere(
+          (a) => a['isActive'] == true,
+          orElse: () => _accounts.first,
+        );
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'ok': true,
+            'data': {
+              'authenticated': true,
+              'activeAccount': active,
+              'totalAccounts': _accounts.length,
+            },
+          },
+        );
+      case 'auth.login_start':
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'ok': true,
+            'data': {
+              'loginUrl': 'https://app-api.pixiv.net/web/v1/login',
+              'codeVerifier': 'loopback_verifier',
+            },
+          },
+        );
+      case 'feed.home':
+      case 'feed.new_illusts':
+      case 'ranking.feed':
+      case 'feed.following':
+      case 'bookmark.list':
+      case 'search.illustrations':
+      case 'illustration.related':
+      case 'user.illustrations':
+      case 'user.manga':
+      case 'user.bookmarks':
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'ok': true,
+            'data': {'items': const <Object?>[], 'nextCursor': null},
+          },
+        );
+      case 'search.trending_tags':
+      case 'search.autocomplete':
+      case 'illustration.comments':
+      case 'history.list':
+      case 'tasks.list':
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {'ok': true, 'data': const <Object?>[]},
+        );
+      case 'bookmark.add':
+      case 'bookmark.remove':
+      case 'user.follow':
+      case 'user.unfollow':
+      case 'illustration.comment.add':
+      case 'history.clear':
+      case 'download.illust':
+      case 'tasks.cancel':
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {'ok': true, 'data': {'status': 'ok'}},
+        );
+      case 'illustration.detail':
+        final iid = (params['illustId'] as num?)?.toInt() ?? 0;
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'ok': true,
+            'data': {
+              'summary': {'id': iid, 'title': '作品 #$iid', 'authorId': 1, 'authorName': '画师'},
+              'caption': '',
+              'pageUrls': const <String>[],
+            },
+          },
+        );
+      case 'user.detail':
+        final uid = (params['userId'] as num?)?.toInt() ?? 0;
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'ok': true,
+            'data': {
+              'id': uid,
+              'name': '画师 #$uid',
+              'account': 'artist_$uid',
+              'avatarUrl': '',
+              'comment': '',
+              'isFollowed': false,
+            },
+          },
+        );
+      case 'novel.read':
+        final nid = (params['novelId'] as num?)?.toInt() ?? 0;
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'ok': true,
+            'data': {
+              'id': nid,
+              'title': '小说 #$nid',
+              'authorName': '作者',
+              'text': '连接真实 Kotlin 守护进程后将展示完整小说正文。',
+            },
+          },
+        );
       default:
         return PtiloBridgeResponse(
           id: id,
