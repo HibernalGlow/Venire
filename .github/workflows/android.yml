@@ -96,6 +96,17 @@ jobs:
             || { echo "::error::rust 符号链未解析到 Cargo.toml，vendor/rossi 没拉下来"; exit 1; }
           echo "✅ vendor/rossi 就位：$(readlink flutter/apps/rossi_standalone/rust)"
 
+          # rossi 自己还有嵌套子模块 vendor/mimageviewer，它是**构建期硬依赖**：
+          # rust/local_core/build.rs:47 直接从 ../../vendor/mimageviewer 抽源码生成
+          # 到 OUT_DIR（upstream_sources.json 逐条声明要抽哪些 item）。缺了会在
+          # cargo 阶段报 "failed to load manifest for workspace member ... local_core"，
+          # 报错位置离根因很远。本机这些生成物已存在，所以本地编不出来这个问题。
+          git -C vendor/rossi submodule init vendor/mimageviewer
+          git -C vendor/rossi submodule update --depth 1 vendor/mimageviewer
+          test -d vendor/rossi/vendor/mimageviewer/src \
+            || { echo "::error::vendor/mimageviewer 没拉下来，local_core 的 build.rs 会 panic"; exit 1; }
+          echo "✅ vendor/mimageviewer 就位"
+
           # 判据 2：ptilo 的 settings.gradle.kts 必须在，否则 includeBuild 会
           # 退化成一个空 build，Gradle 在 configure 阶段才报「项目找不到」，
           # 那时报错信息离根因很远。
