@@ -63,6 +63,7 @@ tasks:
     cmds:
       - '{{.DART}} test flutter/packages/venire_contracts flutter/packages/venire_runtime flutter/packages/venire_widget_board'
       - '{{.FLUTTER}} test flutter/packages/venire_workspace_bubbles'
+      - '{{.FLUTTER}} test flutter/packages/venire_shell_ui'
       - '{{.FLUTTER}} test flutter/apps/unified/test/widget_test.dart'
       - task: test:swimlane
       - task: test:ptilo-ui
@@ -99,6 +100,19 @@ tasks:
     dir: flutter/apps/unified
     cmds:
       - '{{.FLUTTER}} run --{{.MODE}} -d macos --dart-define=VENIRE_ENTRY={{.ENTRY}}'
+
+  dev:unified:dual:
+    desc: 运行桌面双窗口聚合版（启动时同时打开 Rossi 与 Ptilo 各自独立原生窗口，需已开启 --enable-windowing）
+    dir: flutter/apps/unified
+    cmds:
+      - '{{.FLUTTER}} run --{{.MODE}} -d macos --dart-define=VENIRE_ENTRY={{.ENTRY}} --dart-define=VENIRE_OPEN_ALL_WINDOWS=true'
+
+  flutter:enable-windowing:
+    desc: 切换本机 Flutter 至 main 频道并启用官方桌面多窗口实验开关
+    cmds:
+      - '{{.FLUTTER}} channel main'
+      - '{{.FLUTTER}} upgrade'
+      - '{{.FLUTTER}} config --enable-windowing'
 
   rust:rossi:
     desc: 增量编译 Rossi Rust 核心 windcore（复用 /Volumes/BOX/rossi-target）
