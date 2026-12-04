@@ -88,7 +88,7 @@ class AppDelegate: FlutterAppDelegate {
 
   override func applicationDidFinishLaunching(_ notification: Notification) {
     if launchLockFD == -1 {
-      let identity = Bundle.main.bundleIdentifier ?? "dev.venire.venireUnified"
+      let identity = Bundle.main.bundleIdentifier ?? "com.hibernalglow.venire"
       let lockPath = (NSHomeDirectory() as NSString)
         .appendingPathComponent("Library/Application Support/\(identity)/.launch.lock")
       let fileManager = FileManager.default

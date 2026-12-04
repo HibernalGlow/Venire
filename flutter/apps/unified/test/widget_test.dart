@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:module_ptilo/module_ptilo.dart';
 import 'package:module_rossi/module_rossi.dart';
@@ -71,4 +72,37 @@ void main() {
       expect(find.text('抚云间 · 晨雾中的白面鸮'), findsOneWidget);
     },
   );
+
+  testWidgets('VenireWindowService.android：通过原生通道拉起独立模块窗口并固定桌面快捷方式', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel(VenireWindowService.androidChannelName),
+          (call) async {
+            calls.add('${call.method}:${call.arguments}');
+            return true;
+          },
+        );
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel(VenireWindowService.androidChannelName),
+            null,
+          );
+    });
+
+    final service = VenireWindowService.android(currentModuleId: 'rossi');
+    expect(service.supportsIndependentWindows, isTrue);
+    expect(service.supportsPinnedShortcuts, isTrue);
+
+    await service.openModuleWindow('ptilo');
+    final pinned = await service.pinModuleShortcut('ptilo');
+
+    expect(pinned, isTrue);
+    expect(calls, contains('openModuleTask:{moduleId: ptilo}'));
+    expect(calls, contains('requestPinShortcut:{moduleId: ptilo}'));
+    service.dispose();
+  });
 }

@@ -1,17 +1,44 @@
-# venire_unified
+# venire_unified（Venire 聚合壳）
 
-A new Flutter project.
+Venire 的全量聚合分发外壳。按 ADR-0001 与 ADR-0007，本目录只做入口装配与平台工程，
+不含业务逻辑，业务全部在 `flutter/modules/` 下。
 
-## Getting Started
+## 应用标识
 
-This project is a starting point for a Flutter application.
+| 平台 | 标识 |
+| --- | --- |
+| Android `applicationId` / `namespace` | `com.hibernalglow.venire` |
+| macOS `PRODUCT_BUNDLE_IDENTIFIER` | `com.hibernalglow.venire` |
 
-A few resources to get you started if this is your first Flutter project:
+与 `rossi_standalone`（`com.hibernalglow.rossi`）共用 `com.hibernalglow` 前缀。
+包名一旦上架即永久不可改，新增平台时沿用同一串，不要再用 `flutter create` 的默认
+`org` 生成新值 —— 那会得到 `dev.venire.*` 这类并未持有的域名。
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+### 三个 buildType 共用包名与签名
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+`debug` / `profile` / `release` 的 `applicationId` 完全相同，签名也统一指向同一把
+key。文件末尾的 `afterEvaluate` 门禁会拦住任何 `applicationIdSuffix`：包名相同而
+签名不同会让 debug 包装不到已安装的 release 包上，唯一出路是卸载重装，而卸载会连
+`/data/user/0/com.hibernalglow.venire` 整个删掉。
+
+## 数据目录
+
+数据根跟随 `applicationId` 走，因此与 `rossi_standalone` **互不相交**：
+
+- Android：`/data/user/0/com.hibernalglow.venire/app_flutter/`
+- macOS：`~/Library/Application Support/com.hibernalglow.venire/`
+
+`prepareAppIdentity()` 在移动端传入空的迁移候选列表，桌面端 `legacyDesktopData()`
+只认 `com.zephyr.breeze` / `breeze` / `zephyr` 等老 Breeze 目录，**不包含**
+`com.hibernalglow.rossi`。也就是说本壳不会自动接手 Rossi 的书库；需要接管时，得在
+迁移候选里显式补一条指向 Rossi 数据根的来源。
+
+## 主入口
+
+通过 `--dart-define=VENIRE_ENTRY=rossi|ptilo|prisma` 指定默认主入口，默认 `rossi`。
+Fushi 仅作底层能力与 MD3E 主题复用，不设独立顶级 UI 入口（ADR-0007）。
+
+## 当前平台
+
+已有 `android/` 与 `macos/`。ADR-0001 中列为二等平台的 Windows / Linux，以及预留的
+iOS，平台工程尚未落地。
