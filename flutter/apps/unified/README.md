@@ -21,6 +21,27 @@ key。文件末尾的 `afterEvaluate` 门禁会拦住任何 `applicationIdSuffix
 签名不同会让 debug 包装不到已安装的 release 包上，唯一出路是卸载重装，而卸载会连
 `/data/user/0/com.hibernalglow.venire` 整个删掉。
 
+## 应用图标
+
+决策与验收判据见 [ADR-0013](../../../docs/adr/0013-unified-app-icon-and-brand-assets.md)。
+
+- **唯一来源**：`branding/venire_icon.svg`（拱门 + 三个由远及近的形体，取自庄方宜色板；
+  SVG 必须用 `tools/branding/gen_venire_icon_svg.py` 生成，不要手改）。
+- **重新生成**（需 `rsvg-convert` 与 `magick`）：
+
+  ```bash
+  python3 tools/branding/gen_venire_icon_svg.py flutter/apps/unified/branding/venire_icon.svg
+  python3 tools/branding/export_venire_icon.py
+  ```
+
+- **导出产物**：macOS 7 个尺寸写入 `macos/Runner/Assets.xcassets/AppIcon.appiconset/`；
+  Android 旧式 `ic_launcher.png` 5 档与自适应前景/背景层写入 `android/app/src/main/res/`。
+- **禁止写入 `asset/`**：`asset` 是指向 `rossi_standalone/asset` 的符号链接，导出脚本
+  写进去会覆盖 Rossi 的图标。
+- **运行时**：Flutter 侧没有任何界面读取图标位图；`pubspec.yaml` 里的
+  `asset/image/app-icon.png` 仍解析到 Rossi 的猫头，新增应用内品牌位图时须另建独立
+  资源目录。
+
 ## 数据目录
 
 数据根跟随 `applicationId` 走，因此与 `rossi_standalone` **互不相交**：

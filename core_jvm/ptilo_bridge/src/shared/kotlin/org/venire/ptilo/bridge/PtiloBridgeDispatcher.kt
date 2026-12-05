@@ -56,12 +56,14 @@ import org.ptilo.core.domain.source.LocalCollectionPool
 import org.ptilo.core.domain.source.LocalCollectionPoolRepository
 import org.ptilo.core.domain.source.LocalPoolQueryCompiler
 import org.ptilo.core.domain.source.LocalPoolSort
+import org.ptilo.core.domain.SettingsRepository
+import org.ptilo.infrastructure.sync.PtiloSyncCoordinator
 import org.ptilo.mcp.McpToolSpec
 import org.ptilo.mcp.PtiloMcpToolRegistry
 
 /**
  * 纯血 Kotlin Ptilo 业务分发器（ADR-0011）：
- * 100% 直连 Ptilo `:core:domain` / `:core:application` / `:gesture-engine:core` / `:mcp`，
+ * 100% 直连 Ptilo `:core:domain` / `:core:application` / `:gesture-engine:core` / `:infrastructure:sync` / `:mcp`，
  * 为 Flutter 前端与 Desktop 懒启动 Daemon 提供完整能力对齐，绝不在 Dart 侧重写业务规则。
  */
 class PtiloBridgeDispatcher(
@@ -73,8 +75,15 @@ class PtiloBridgeDispatcher(
     private val localPoolRepository: LocalCollectionPoolRepository? = null,
     private val gestureRecognizer: HybridGestureRecognizer = HybridGestureRecognizer(),
     private val imageCache: PtiloBridgeImageCache? = null,
+    private val settingsRepository: SettingsRepository? = null,
+    private val syncCoordinator: PtiloSyncCoordinator? = null,
 ) {
     private val json = PtiloBridgeJson.instance
+    private val syncHandlers: PtiloBridgeSyncHandlers? = if (settingsRepository != null && syncCoordinator != null) {
+        PtiloBridgeSyncHandlers(settingsRepository, syncCoordinator)
+    } else {
+        null
+    }
 
     val supportedMethods: List<String> = listOf(
         "system.ping",
@@ -145,6 +154,15 @@ class PtiloBridgeDispatcher(
         "settings.set",
         "settings.export",
         "settings.import",
+        "sync.status",
+        "sync.config.save",
+        "sync.test",
+        "sync.now",
+        "sync.github.create_repo",
+        "sync.export_zip",
+        "sync.import_zip",
+        "sync.widget_boards.export",
+        "sync.widget_boards.import",
         "gesture.templates",
         "gesture.recognize",
         "mcp.list_tools",
@@ -473,6 +491,17 @@ class PtiloBridgeDispatcher(
                     settingsUseCases.importJson(request.params.requireString("json")),
                 )
 
+                // ── Cloud Sync & ZIP Backup (WebDAV / GitHub / ZIP / WidgetBoards) ──
+                "sync.status" -> requireSyncHandlers().handleStatus()
+                "sync.config.save" -> requireSyncHandlers().handleSaveConfig(request.params)
+                "sync.test" -> requireSyncHandlers().handleTestConnection()
+                "sync.now" -> requireSyncHandlers().handleSyncNow(request.params)
+                "sync.github.create_repo" -> requireSyncHandlers().handleCreateGithubRepo(request.params)
+                "sync.export_zip" -> requireSyncHandlers().handleExportZip(request.params)
+                "sync.import_zip" -> requireSyncHandlers().handleImportZip(request.params)
+                "sync.widget_boards.export" -> requireSyncHandlers().handleExportWidgetBoards(request.params)
+                "sync.widget_boards.import" -> requireSyncHandlers().handleImportWidgetBoards(request.params)
+
                 // ── Gesture Engine (纯血 Kotlin :gesture-engine:core) ──
                 "gesture.templates" -> json.encodeToJsonElement(
                     gestureRecognizer.templates().map { tpl ->
@@ -717,6 +746,9 @@ class PtiloBridgeDispatcher(
         }
         return json.encodeToJsonElement(dto)
     }
+
+    private fun requireSyncHandlers(): PtiloBridgeSyncHandlers =
+        syncHandlers ?: throw IllegalArgumentException("当前运行环境未装配 PtiloSyncCoordinator 云同步协调器")
 
     private inline fun <reified T> encodePtiloResponse(response: PtiloResponse<T>): JsonElement =
         json.encodeToJsonElement(response)

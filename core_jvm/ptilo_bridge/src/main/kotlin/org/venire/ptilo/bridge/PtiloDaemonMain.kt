@@ -17,6 +17,7 @@ import org.ptilo.infrastructure.network.PixivAppApiClient
 import org.ptilo.infrastructure.network.PixivDiagnosticsClient
 import org.ptilo.infrastructure.network.PixivDownloadClient
 import org.ptilo.infrastructure.storage.JvmPtiloStorageProvider
+import org.ptilo.infrastructure.sync.PtiloSyncCoordinator
 import org.ptilo.mcp.PtiloMcpToolRegistry
 import org.ptilo.plugins.host.PtiloPluginHost
 import java.io.BufferedReader
@@ -69,6 +70,13 @@ fun main() {
         localPoolRepository = storage.localCollectionPoolRepository,
     )
     val imageCache = PtiloBridgeImageCache(settingsRepository = settingsRepo)
+    val syncCoordinator = PtiloSyncCoordinator(
+        settingsRepository = settingsRepo,
+        historyRepository = storage.historyRepository,
+        watchLaterRepository = storage.watchLaterRepository,
+        muteRepository = storage.muteRepository,
+        accountRepository = accountRepo,
+    )
 
     val dispatcher = PtiloBridgeDispatcher(
         authUseCases = authUseCases,
@@ -78,6 +86,8 @@ fun main() {
         mcpRegistry = mcpRegistry,
         localPoolRepository = storage.localCollectionPoolRepository,
         imageCache = imageCache,
+        settingsRepository = settingsRepo,
+        syncCoordinator = syncCoordinator,
     )
 
     val json = PtiloBridgeJson.instance

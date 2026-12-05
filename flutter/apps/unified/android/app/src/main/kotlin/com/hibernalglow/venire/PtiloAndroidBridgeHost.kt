@@ -22,6 +22,7 @@ import org.ptilo.infrastructure.network.OkHttpPixivAuthGateway
 import org.ptilo.infrastructure.network.PixivAppApiClient
 import org.ptilo.infrastructure.network.PixivDiagnosticsClient
 import org.ptilo.infrastructure.network.PixivDownloadClient
+import org.ptilo.infrastructure.sync.PtiloSyncCoordinator
 import org.ptilo.mcp.PtiloMcpToolRegistry
 import org.ptilo.plugins.host.PtiloPluginHost
 import org.venire.ptilo.bridge.BridgeError
@@ -98,6 +99,13 @@ class PtiloAndroidBridgeHost(private val appContext: Context) {
             settingsRepository = settingsRepo,
             cacheDir = File(appContext.cacheDir, "ptilo-venire-images"),
         )
+        val syncCoordinator = PtiloSyncCoordinator(
+            settingsRepository = settingsRepo,
+            historyRepository = storage.historyRepository,
+            watchLaterRepository = storage.watchLaterRepository,
+            muteRepository = storage.muteRepository,
+            accountRepository = accountRepo,
+        )
 
         PtiloBridgeDispatcher(
             authUseCases = authUseCases,
@@ -107,6 +115,8 @@ class PtiloAndroidBridgeHost(private val appContext: Context) {
             mcpRegistry = mcpRegistry,
             localPoolRepository = storage.localCollectionPoolRepository,
             imageCache = imageCache,
+            settingsRepository = settingsRepo,
+            syncCoordinator = syncCoordinator,
         )
     }
 

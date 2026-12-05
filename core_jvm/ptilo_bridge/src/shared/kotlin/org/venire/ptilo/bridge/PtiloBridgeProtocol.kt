@@ -4,10 +4,12 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
  * Venire ↔ Ptilo 纯血 Kotlin NDJSON JSON-RPC 协议定义（ADR-0011）。
- * Desktop 端通过 stdio NDJSON 懒启动通信，Android 端通过 JNIgen 复用同一契约。
+ * Desktop 端通过 stdio NDJSON 懒启动通信，Android 端通过 MethodChannel/EventChannel 复用同一契约。
  */
 object PtiloBridgeJson {
     val instance: Json = Json {
@@ -38,11 +40,21 @@ data class BridgeResponse(
     val result: JsonElement? = null,
     val error: BridgeError? = null,
     val backend: String = "kotlin-cmp-core",
+    val type: String = "response",
+)
+
+@Serializable
+data class BridgeEvent(
+    val seq: Long,
+    val timestampMs: Long,
+    val topic: String,
+    val payload: JsonObject,
+    val type: String = "event",
 )
 
 @Serializable
 data class BridgeCapabilitiesDto(
-    val protocolVersion: String = "1.0",
+    val protocolVersion: String = "1.1",
     val backendEngine: String = "ptilo-pure-kotlin-cmp",
     val supportedMethods: List<String>,
     val mcpToolCount: Int,
