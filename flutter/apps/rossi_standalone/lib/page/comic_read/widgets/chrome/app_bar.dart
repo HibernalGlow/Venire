@@ -16,6 +16,7 @@ import 'package:zephyr/page/comic_read/widgets/chrome/reader_chrome_transition.d
 import 'package:zephyr/page/comic_read/widgets/chrome/reader_hover_reveal_layer.dart';
 import 'package:zephyr/page/comic_read/widgets/chrome/top/reader_download_button.dart';
 import 'package:zephyr/page/comic_read/widgets/chrome/top/reader_download_sheet.dart';
+import 'package:zephyr/page/comic_read/widgets/chrome/top/reader_external_source_actions.dart';
 import 'package:zephyr/page/comic_read/widgets/chrome/top/reader_layout_panel.dart';
 import 'package:zephyr/page/comic_read/widgets/chrome/top/reader_magnifier_panel.dart';
 import 'package:zephyr/page/comic_read/widgets/chrome/top/reader_online_translated_page_chip.dart';
@@ -29,6 +30,7 @@ import 'package:zephyr/page/comic_read/widgets/chrome/top/reader_zoom_panel.dart
 import 'package:zephyr/page/comic_read/widgets/chrome/top/reading_mode_capsule.dart';
 import 'package:zephyr/page/comic_read/widgets/layout/read_layout.dart';
 import 'package:zephyr/page/comic_read/widgets/settings/reader_settings_sheet.dart';
+import 'package:zephyr/service/reader/external_reader_media.dart';
 import 'package:zephyr/service/reader/reader_session_coordinator.dart';
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/util/reader/reader_top_bar_style.dart';
@@ -201,7 +203,8 @@ class _ComicReadAppBarState extends State<ComicReadAppBar> {
         widget.type != ComicEntryType.download &&
         widget.type != ComicEntryType.historyAndDownload &&
         widget.from.isNotEmpty &&
-        !isLocalComicSource(widget.from, widget.comicId);
+        !isLocalComicSource(widget.from, widget.comicId) &&
+        !ExternalReaderMediaRegistry.instance.isExternalSource(widget.from);
 
     Widget surface(Widget child) {
       final content = ActionBubbleRegion(child: child);

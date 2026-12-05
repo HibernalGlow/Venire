@@ -87,18 +87,21 @@ Future<void> showReaderSettingsSheet(
           !setting.readSetting.noAnimation &&
           !setting.eInkSetting.enabled &&
           !MediaQuery.disableAnimationsOf(context),
-      builder: (context) => _ReaderSettingsSheetEscScope(
-        child: _PerComicScope(
-          perComic: false,
-          child: _ReaderSettingsSheet(
-            changePageIndex: changePageIndex ?? (_) {},
-            onLandscapeChanged: onLandscapeChanged,
-            onDoublePageModeChanged: onDoublePageModeChanged,
-            source: source,
-            comicId: comicId,
+      builder: (context) {
+        final sheet = _ReaderSettingsSheetEscScope(
+          child: _PerComicScope(
+            perComic: false,
+            child: _ReaderSettingsSheet(
+              changePageIndex: changePageIndex ?? (_) {},
+              onLandscapeChanged: onLandscapeChanged,
+              onDoublePageModeChanged: onDoublePageModeChanged,
+              source: source,
+              comicId: comicId,
+            ),
           ),
-        ),
-      ),
+        );
+        return buildEmbeddedRossiReaderWidget(sheet) ?? sheet;
+      },
     ),
   );
 }

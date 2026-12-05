@@ -1,26 +1,43 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
+import 'package:zephyr/config/router/router.gr.dart';
+import 'package:zephyr/icons/icons.dart';
 import 'package:zephyr/main.dart' as full_rossi;
+import 'package:zephyr/page/comic_read/view/comic_read.dart';
+import 'package:zephyr/page/setting/embedded_reader_settings_panel.dart';
 import 'package:zephyr/service/open_intent/open_intents.dart';
+import 'package:zephyr/service/reader/external_reader_media.dart';
 import 'package:zephyr/service/venire_workspace_scope.dart';
+import 'package:zephyr/workspace/workspace.dart';
 
 /// Rossi 隔离模块适配入口：
 /// - 真实运行时（`embeddedFullRossi: true`）直接惰性拉起完整 Rossi（Rust `windcore`/FRB 2.12.0 +
 ///   SQLite + BLoC + 书架 + 泳道工作区 + Breeze JS 插件 + 阅读器），0 阉割嵌入 Venire；
 /// - 缓存复用：Rust 编译目标自动走 `zephyr/hook/build.dart` → `/Volumes/BOX/rossi-target/native-assets-hook`；
-/// - 跨模块能力：向外提供 `mangaReader` 与 `ocrTranslate`，实时承接 Ptilo 移交的无损看图任务。
-final class RossiModule implements VenireUiModule {
-  RossiModule({this.embeddedFullRossi = true});
+/// - 原地组件复用：实现 `VenireEmbeddedImageReaderProvider`，直接向 Ptilo 等模块提供可内嵌的 `ComicReadPage` 组件。
+final class RossiModule
+    implements
+        VenireUiModule,
+        VenireEmbeddedImageReaderProvider,
+        VenireWebDavAccountProvider {
+  RossiModule({this.embeddedFullRossi = true, this.testWebDavCredentials});
 
   /// 为 true 时挂载完整 Rossi 真身；单元测试无原生动态库环境可传 false 使用轻量测试桩。
   final bool embeddedFullRossi;
+
+  /// 仅用于测试桩模式注入模拟的 Rossi WebDAV 账户。
+  final VenireSharedWebDavCredentials? testWebDavCredentials;
 
   final ValueNotifier<List<OpenMediaRequest>> _handoffQueue = ValueNotifier(
     const [],
   );
   Widget? _embeddedRossiApp;
+  WorkspaceReaderTarget? _pendingReaderTarget;
+  bool _ptiloPanelRegistered = false;
 
   @override
   ModuleDescriptor get descriptor => const ModuleDescriptor(
@@ -44,15 +61,120 @@ final class RossiModule implements VenireUiModule {
 
   @override
   Future<void> dispose() async {
+    _pendingReaderTarget = null;
+    if (_ptiloPanelRegistered) {
+      WorkspacePanelRegistry.I.unregisterExternalPanel(WorkspacePanelId.ptilo);
+      _ptiloPanelRegistered = false;
+    }
     _handoffQueue.dispose();
+  }
+
+  ExternalReaderMediaEntry _toExternalEntry(OpenMediaRequest request) {
+    final delegate = request.sessionDelegate;
+    return ExternalReaderMediaEntry(
+      sourceId: request.sourceId,
+      comicId: _extractExternalComicId(request),
+      title: (request.title?.trim().isNotEmpty ?? false)
+          ? request.title!.trim()
+          : request.uri,
+      pageUrls: request.pageUrls,
+      headers: request.headers,
+      imageFileResolver: request.imageFileResolver,
+      artistName: request.artistName,
+      coverUrl: request.coverUrl,
+      tags: request.tags,
+      initialPage: request.initialPage,
+      persistInHostHistory: delegate?.persistInHostHistory ?? false,
+      initialBookmarked: delegate?.initialBookmarked ?? false,
+      initialKept: delegate?.initialKept ?? false,
+      onProgressChanged: delegate?.onProgressChanged,
+      onToggleBookmark: delegate?.onToggleBookmark,
+      onToggleKeep: delegate?.onToggleKeep,
+      onOpenAuthor: delegate?.onOpenAuthor,
+    );
+  }
+
+  @override
+  Widget? buildImageReader(BuildContext context, OpenMediaRequest request) {
+    if (!embeddedFullRossi) return null;
+    final target = ExternalReaderMediaRegistry.instance.buildReaderTarget(
+      _toExternalEntry(request),
+    );
+    return full_rossi.buildEmbeddedRossiReaderWidget(
+      ComicReadPage(
+        comicId: target.comicId,
+        order: target.order,
+        epsNumber: target.epsNumber,
+        chapterId: target.chapterId,
+        requestId: target.requestId,
+        storageChapterId: target.storageChapterId,
+        logicalKey: target.logicalKey,
+        chapterExtern: target.chapterExtern,
+        from: target.from,
+        type: target.type,
+        comicInfo: target.comicInfo,
+        stringSelectCubit: target.stringSelectCubit,
+      ),
+    );
+  }
+
+  @override
+  Widget? buildImageReaderSettings(BuildContext context) {
+    if (!embeddedFullRossi) {
+      return const Card(
+        margin: EdgeInsets.zero,
+        child: ListTile(
+          leading: Icon(Icons.menu_book_rounded),
+          title: Text('Rossi 图片与漫画阅读器设置（测试桩）'),
+          subtitle: Text('直接复用 Rossi GlobalSettingCubit 与 operation_binding_core'),
+        ),
+      );
+    }
+    return full_rossi.buildEmbeddedRossiReaderWidget(
+      const EmbeddedReaderSettingsPanel(),
+    );
+  }
+
+  @override
+  VenireSharedWebDavCredentials? readSharedWebDavAccount() {
+    if (!embeddedFullRossi) {
+      final stub = testWebDavCredentials;
+      return (stub != null && stub.isConfigured) ? stub : null;
+    }
+    try {
+      // 直接读取 Rossi 全局设置中的 WebDAV 账户，仅在已配置服务器地址时对外暴露。
+      // 若 Rossi 尚未初始化（冷启动懒加载阶段），捕获未初始化异常并静默返回 null。
+      final webdav = full_rossi.globalSetting.syncSetting.webdavSetting;
+      final host = webdav.host.trim();
+      if (host.isEmpty) return null;
+      return VenireSharedWebDavCredentials(
+        sourceModuleId: descriptor.id,
+        sourceDisplayName: descriptor.displayName,
+        host: host,
+        username: webdav.username.trim(),
+        password: webdav.password,
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
   Future<CapabilityResult> handleCapability(CapabilityRequest request) async {
     if (request is OpenMediaRequest) {
-      _handoffQueue.value = [request, ..._handoffQueue.value];
       if (embeddedFullRossi) {
-        OpenIntents.instance.offer(request.uri);
+        if (_isStructuredExternalMedia(request)) {
+          final target = ExternalReaderMediaRegistry.instance.buildReaderTarget(
+            _toExternalEntry(request),
+          );
+          _handoffQueue.value = const [];
+          _openExternalMediaTarget(target);
+        } else {
+          _handoffQueue.value = [request, ..._handoffQueue.value];
+          OpenIntents.instance.offer(request.uri);
+        }
+      } else {
+        _handoffQueue.value = [request, ..._handoffQueue.value];
       }
       return CapabilityResult.ok(
         handledByModuleId: descriptor.id,
@@ -62,9 +184,91 @@ final class RossiModule implements VenireUiModule {
     return CapabilityResult.unhandled('Rossi 暂不处理 ${request.runtimeType}');
   }
 
+  bool _isStructuredExternalMedia(OpenMediaRequest request) {
+    return request.sourceId == WorkspacePanelId.ptilo ||
+        request.pageUrls.isNotEmpty ||
+        request.imageFileResolver != null ||
+        request.headers.isNotEmpty;
+  }
+
+  String _extractExternalComicId(OpenMediaRequest request) {
+    final parsed = Uri.tryParse(request.uri);
+    if (parsed != null && parsed.scheme == WorkspacePanelId.ptilo) {
+      final segments = parsed.pathSegments.where((s) => s.isNotEmpty).toList();
+      if (segments.isNotEmpty) {
+        return segments.last;
+      }
+      if (parsed.path.isNotEmpty) {
+        return parsed.path.replaceAll('/', '');
+      }
+    }
+    return request.uri.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+  }
+
+  void _openExternalMediaTarget(WorkspaceReaderTarget target) {
+    if (WorkspaceNavigationBridge.instance.openReaderInLane(target)) {
+      _pendingReaderTarget = null;
+      return;
+    }
+    if (full_rossi.appRouter.navigatorKey.currentContext != null) {
+      _pendingReaderTarget = null;
+      unawaited(
+        full_rossi.appRouter.push(
+          ComicReadRoute(
+            comicId: target.comicId,
+            order: target.order,
+            epsNumber: target.epsNumber,
+            chapterId: target.chapterId,
+            requestId: target.requestId,
+            storageChapterId: target.storageChapterId,
+            logicalKey: target.logicalKey,
+            chapterExtern: target.chapterExtern,
+            from: target.from,
+            type: target.type,
+            comicInfo: target.comicInfo,
+            stringSelectCubit: target.stringSelectCubit,
+          ),
+        ),
+      );
+      return;
+    }
+    _pendingReaderTarget = target;
+  }
+
+  void _syncExternalPanels(VenireShellController? shell) {
+    if (shell == null) return;
+    final hasEmbeddedPtilo = shell.modules.any(
+      (module) =>
+          module is VenireEmbeddedPanelModule &&
+          module.descriptor.id == WorkspacePanelId.ptilo,
+    );
+    if (hasEmbeddedPtilo && !_ptiloPanelRegistered) {
+      WorkspacePanelRegistry.I.registerExternalPanel(
+        WorkspacePanelDefinition(
+          id: WorkspacePanelId.ptilo,
+          title: 'Ptilo',
+          icon: AppGlyphs.palette,
+          side: WorkspacePanelSide.right,
+          defaultOrder: 2,
+          exclusive: true,
+          canMove: true,
+          canHide: true,
+          acceptsCards: false,
+          page: (_) =>
+              const EmbeddedExternalPanel(panelId: WorkspacePanelId.ptilo),
+        ),
+      );
+      _ptiloPanelRegistered = true;
+    } else if (!hasEmbeddedPtilo && _ptiloPanelRegistered) {
+      WorkspacePanelRegistry.I.unregisterExternalPanel(WorkspacePanelId.ptilo);
+      _ptiloPanelRegistered = false;
+    }
+  }
+
   VenireHostBridge? _buildBridge(BuildContext context) {
     final shell = VenireShellScope.maybeOf(context);
     if (shell == null) return null;
+    _syncExternalPanels(shell);
     return VenireHostBridge(
       targets: [
         for (final module in shell.modules)
@@ -94,6 +298,14 @@ final class RossiModule implements VenireUiModule {
         );
         shell.setPreset(match);
       },
+      resolveExternalPanel: (panelContext, panelId) {
+        if (panelId == WorkspacePanelId.ptilo) {
+          return const VenireEmbeddedModuleHost(
+            moduleId: WorkspacePanelId.ptilo,
+          );
+        }
+        return null;
+      },
     );
   }
 
@@ -102,6 +314,13 @@ final class RossiModule implements VenireUiModule {
     final bridge = _buildBridge(context);
     final fullApp = _embeddedRossiApp;
     if (embeddedFullRossi && fullApp != null) {
+      if (_pendingReaderTarget != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final pending = _pendingReaderTarget;
+          if (pending == null) return;
+          _openExternalMediaTarget(pending);
+        });
+      }
       final wrapped = Stack(
         children: [
           Positioned.fill(child: fullApp),

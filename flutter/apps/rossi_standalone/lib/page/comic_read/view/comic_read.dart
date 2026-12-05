@@ -39,6 +39,7 @@ import 'package:zephyr/workspace/widgets/reader/workspace_reader_fullscreen_scop
 import 'package:zephyr/icons/icons.dart';
 import 'package:zephyr/util/input/reader_input_bridge.dart';
 import 'package:zephyr/service/reader/reader_session_coordinator.dart';
+import 'package:zephyr/service/reader/external_reader_media.dart';
 import 'package:zephyr/service/reader/local_book_navigation_controller.dart';
 import 'package:zephyr/service/reader/shelf_book_navigation.dart';
 import 'package:zephyr/util/comic/comic_quick_read.dart';

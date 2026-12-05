@@ -39,6 +39,7 @@ final class VenireHostBridge {
     required this.onToggleThemeMode,
     required this.presets,
     required this.onSelectPreset,
+    this.resolveExternalPanel,
   });
 
   final List<VenireHostTarget> targets;
@@ -48,6 +49,8 @@ final class VenireHostBridge {
   final VoidCallback onToggleThemeMode;
   final List<VenireHostPreset> presets;
   final ValueChanged<String> onSelectPreset;
+  final Widget? Function(BuildContext context, String panelId)?
+  resolveExternalPanel;
 
   VenireHostTarget? get nextOtherTarget {
     for (final target in targets) {
