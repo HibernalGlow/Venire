@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_design_system/venire_design_system.dart';
+import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 
 import 'ptilo_detail_and_workspace_views.dart';
+import 'ptilo_async_image.dart';
 import 'ptilo_feed_cards.dart';
 import 'ptilo_layout_density_sheet.dart';
 import 'ptilo_library_and_following_views.dart';
 import 'ptilo_masonry_grid.dart';
 import 'ptilo_navigation_shell.dart';
+import 'ptilo_quick_review_page.dart';
 import 'ptilo_ranking_and_search_views.dart';
 import 'ptilo_settings_view.dart';
 import 'ptilo_utility_views.dart'
@@ -33,10 +36,14 @@ class PtiloInteractiveWorkspace extends StatefulWidget {
     super.key,
     required this.dispatcher,
     this.client,
+    this.embedded = false,
   });
 
   final CapabilityDispatcher dispatcher;
   final PtiloCoreClient? client;
+
+  /// 作为宿主泳道嵌入式面板运行（紧凑顶部标签条，无侧栏）。
+  final bool embedded;
 
   @override
   State<PtiloInteractiveWorkspace> createState() =>
@@ -70,13 +77,45 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
   Future<void> _handoffToRossiReader(
     PtiloArtworkItem art, {
     int page = 0,
-  }) async {
+  }) =>
+      handoffForTest(art, page: page);
+
+  /// 测试入口：直接驱动跨模块移交，避开离线目录缺原图 URL 的限制。
+  @visibleForTesting
+  Future<void> handoffForTest(PtiloArtworkItem art, {int page = 0}) async {
+    final client = widget.client;
+    final detail = _controller.detailCache[art.id];
+    final pageUrls = (detail != null && detail.pageUrls.isNotEmpty)
+        ? detail.pageUrls
+        : art.resolvedMediaUrls;
+    // 没有可读页 URL 时不要移交：Rossi 只能拿到一个占位壳，
+    // 与其开一个空白阅读器，不如当场告诉用户这张卡还没取到原图。
+    if (pageUrls.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('该作品尚未取到原图地址，暂时无法移交阅读器')),
+      );
+      return;
+    }
     final res = await widget.dispatcher.dispatch(
       OpenMediaRequest(
-        sourceId: 'ptilo',
+        sourceId: art.sourceId,
         uri: 'ptilo://illust/${art.id}',
         title: art.title,
         initialPage: page,
+        pageUrls: pageUrls,
+        headers: const {'Referer': 'https://app-api.pixiv.net/'},
+        // 复用纯血 Kotlin 图片缓存代理（ECH / DirectSocket / Referer / 磁盘缓存），
+        // 让 Rossi 阅读器直接读本地文件，避免在 Dart 侧重写一套 Pixiv 网络栈。
+        imageFileResolver: client == null
+            ? null
+            : (url) => PtiloImageCacheCoordinator.instance.resolveToLocalPath(
+                client,
+                url,
+              ),
+        artistName: art.artistName,
+        coverUrl: art.previewUrl,
+        tags: art.tags,
       ),
     );
     if (!mounted) return;
@@ -140,6 +179,7 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
       activeTab: _activeTab,
       sidebarStyle: _sidebarStyle,
       sidebarExpanded: _sidebarExpanded,
+      embedded: widget.embedded,
       bubbleController: _controller.bubbles,
       onTabSelect: _onSelectTab,
       onToggleSidebarExpand: () =>
@@ -192,17 +232,23 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                 onOpenDetail: _openDetail,
                 onOpenArtist: _controller.openArtistBubble,
               ),
-              PtiloSpringStackReviewStage(
+              PtiloQuickReviewPage(
                 artworks: reviewPool,
+                controller: _controller.quickReview,
                 currentIndex: _reviewIndex,
                 client: _controller.client,
                 bookmarkedIds: _controller.bookmarkedIds,
                 keptIds: _controller.keptIds,
+                hasAccount: _controller.authStatus?.authenticated ?? true,
                 onAdvanceIndex: (next) => setState(() => _reviewIndex = next),
                 onOpenDetail: _openDetail,
                 onToggleBookmark: _controller.toggleBookmark,
                 onToggleKeep: _controller.toggleKeep,
                 onOpenArtist: _controller.openArtistBubble,
+                onTogglePresentation: () => _controller.bubbles.openSpecialPanel(
+                  SpecialPanelKind.quickReview,
+                  initialWindowMode: WorkspaceWindowMode.floating,
+                ),
               ),
               PtiloStatsView(controller: _controller),
               PtiloMeView(controller: _controller),
@@ -222,9 +268,13 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
           final Widget activeView;
           final String viewKey;
           if (_controller.bubbles.isWorkspaceFocused) {
-            activeView = PtiloBubbleWorkspaceHost(
-              controller: _controller,
-              onOpenDetail: _openDetail,
+            activeView = WorkspaceFloatingStage(
+              controller: _controller.bubbles,
+              isPhone: isPhone,
+              child: PtiloBubbleWorkspaceHost(
+                controller: _controller,
+                onOpenDetail: _openDetail,
+              ),
             );
             viewKey = 'bubble:${_controller.bubbles.selectedWorkspaceId}';
           } else if (_selectedDetail != null) {
@@ -243,11 +293,33 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
             viewKey = 'main';
           }
 
-          return AnimatedSwitcher(
-            duration: VenireMotion.defaultEffects,
-            switchInCurve: VenireMotion.standardSpatialCurve,
-            switchOutCurve: Curves.easeOut,
-            child: KeyedSubtree(key: ValueKey(viewKey), child: activeView),
+          return Stack(
+            children: [
+              AnimatedSwitcher(
+                duration: VenireMotion.defaultEffects,
+                switchInCurve: VenireMotion.standardSpatialCurve,
+                switchOutCurve: Curves.easeOut,
+                child: KeyedSubtree(key: ValueKey(viewKey), child: activeView),
+              ),
+              if (!widget.embedded &&
+                  _controller.bubbles.windowMode !=
+                      WorkspaceWindowMode.floating)
+                WorkspaceBubbleBarOverlay(
+                  controller: _controller.bubbles,
+                  isPhone: isPhone,
+                  hasSideRail: !isPhone,
+                  onSelectWorkspace: (id) {
+                    _controller.bubbles.selectWorkspace(id, collapseBar: true);
+                    if (id.startsWith('artist:')) {
+                      _controller.loadArtistWorkspace(id);
+                    } else if (id.startsWith('novel:')) {
+                      _controller.loadNovelContent(id);
+                    }
+                  },
+                  onDismissWorkspace: _controller.bubbles.dismissWorkspace,
+                  onOpenDiscoverFeed: () => _onSelectTab(PtiloTab.discover),
+                ),
+            ],
           );
         },
       ),

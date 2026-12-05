@@ -55,4 +55,68 @@ void main() {
     expect(controller.selectedWorkspaceId, 'artist:1');
     expect(controller.workspaces.length, 1);
   });
+
+  test('三态窗口模式、气泡栏三态、溢出与内存水位休眠回收对齐 CMP WorkspaceManager', () {
+    final controller = WorkspaceBubbleController();
+    addTearDown(controller.dispose);
+
+    for (var i = 1; i <= 7; i++) {
+      controller.openArtist(artistId: '$i', artistName: '画师$i');
+    }
+
+    expect(controller.visibleCollapsedBubbles().length, 2);
+    expect(controller.visibleExpandedBubbles().length, 5);
+    expect(controller.overflowWorkspaces().length, 2);
+    expect(
+      controller.liveWorkspaceCount(),
+      lessThanOrEqualTo(WorkspaceBubbleController.lruActiveLimit),
+    );
+
+    // 窗口三态切换：FULLSCREEN <-> FLOATING <-> COLLAPSED
+    expect(controller.windowMode, WorkspaceWindowMode.fullscreen);
+    controller.toggleFloatingMode();
+    expect(controller.windowMode, WorkspaceWindowMode.floating);
+    controller.collapseToFeed();
+    expect(controller.windowMode, WorkspaceWindowMode.collapsed);
+    expect(controller.isWorkspaceFocused, isFalse);
+
+    // 气泡栏三态与溢出开关
+    controller.setBarState(BubbleBarVisualState.expanded);
+    expect(controller.barState, BubbleBarVisualState.expanded);
+    controller.toggleOverflow();
+    expect(controller.overflowOpen, isTrue);
+    controller.setBarState(BubbleBarVisualState.stashed);
+    expect(controller.overflowOpen, isFalse);
+
+    // 高内存水位触发后台休眠回收
+    final recycled = controller.trimUnderMemoryPressure(
+      const WorkspaceMemorySnapshot(
+        usedBytes: 950,
+        maxBytes: 1000,
+      ),
+    );
+    expect(recycled, greaterThanOrEqualTo(0));
+    expect(
+      controller.liveWorkspaceCount(),
+      lessThanOrEqualTo(defaultCriticalMemoryLiveCount),
+    );
+
+    // 估算缓存占用纯函数验证
+    expect(
+      estimateArtistWorkspaceBytes(
+        worksCount: 20,
+        bookmarksCount: 8,
+        artworkTabsCount: 2,
+      ),
+      greaterThan(defaultWorkspaceBaseBytes),
+    );
+    expect(
+      estimateNovelWorkspaceBytes(textChars: 5000, imageCount: 2),
+      greaterThan(defaultWorkspaceBaseBytes),
+    );
+    expect(
+      estimateSpecialPanelBytes(itemCount: 30, hasDetailOpen: false),
+      greaterThan(defaultWorkspaceBaseBytes),
+    );
+  });
 }
