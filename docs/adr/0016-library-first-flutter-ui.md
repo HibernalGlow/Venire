@@ -1,0 +1,36 @@
+# ADR-0016：Flutter UI 库优先，禁止手搓标准控件
+
+- 状态：已采纳
+- 日期：2026-12-05
+- 相关：[ADR-0005](./0005-shared-ui-packages-and-fushi-md3e.md)、[ADR-0006](./0006-parity-and-verification-gates.md)、[ADR-0008](./0008-pluggable-design-system-themes.md)、[ADR-0011](./0011-ptilo-pure-kotlin-cmp-compatibility.md)
+
+## 决策
+
+覆盖所有自有 Flutter 应用壳、业务模块及公共包。按钮、图标按钮、分段选择、列表组、卡片、开关、菜单、滑块、导航等标准控件，有现成且符合要求的实现就必须复用。旧实现按功能区域替换，不因正在工作的迁移而重写无关布局或业务状态。
+
+1. 优先复用 Venire 已有公共组件。Expressive 组件先查仓库已依赖的 `material_3_expressive` 和 `m3e_collection`，新的共享接入由 `venire_design_system` 对外提供；已在使用的组件不因名称重叠而被批量换库。若不需要 Expressive 专有行为，Flutter SDK 已满足要求时直接用 SDK。
+2. 用库的主题、尺寸、内容槽和状态参数适配。严禁用 `Material + InkWell`、`GestureDetector + Container`、固定圆角或自建动画重写同等的标准控件。业务代码保留文案、内容、布局及动作绑定，不复制组件实现。
+3. 禁止因单一控件叠装一套组件库。只有现有方案存在可复现缺口，且核对新依赖源码、许可、平台、维护和交互语义后，才可在公共包引入。备选包有组件同名、主题体系冲突，或仅展示静态效果，不构成引入理由。
+4. 只在确实没有等价能力时允许定制，例如媒体阅读画布手势、工作区拖拽驻留与产品特有布局。评审须记录候选组件、不能覆盖的行为、为什么不能只组合已有组件，并为必要实现提供测试；通用缺口在公共包做最小适配，不允许各模块复制。
+
+## 验收
+
+- 核对使用的版本和实际 API。组件包装层不得接管库已有的按压、焦点、悬停、选中、形状或弹簧。
+- 检查操作语义：原点击、长按、取消、选中、禁用、键盘/焦点和无障碍行为均不得回退；有后端接线的场景保留原真实读写回调。核对桌面和紧凑尺寸，不靠扩行高或缩掉内容掩盖问题。
+- 设置列表核对整组首尾轮廓、行间接缝、按下/释放及持久选中。选中行变形与相邻行联动是两个不同的验收项。`MEListGroup`（`expressive_ui_kit` 0.3.2）只分配静态列表位置，不协调相邻行按压形状；公共包 `VenireSettingsToggleList` 基于已存在的 `M3EList.borderRadiusBuilder` 与原生 `M3ECardRadiusMotion` 协调按压行与上下相邻行对向圆角（并在 `VenireExpressiveThemeBridge` 将 `listTheme.cardList.radiusSpring` 对齐为临界阻尼 `M3EMotion.aospSpatial`），已在 `expressive_settings_list_test.dart` 验证按下联动、松开复位与禁用行隔离。
+- 按 ADR-0006 验证；Ptilo 迁移以 `task verify:migration` 和对应行为/视觉证据为准，不能因改用了现成库就升级账本状态。
+
+## 已验证的选型边界
+
+- 侧栏切换器长按会立即替换当前侧栏，`material_3_expressive` 1.2.3 的 `M3EButton` 在旧按钮卸载后仍可能收到同一次手势的 pointer-up，访问已释放的 notifier。此入口使用 Flutter `FilledButton.tonal` 承担点击和长按，右键仅由薄适配接线；不移植上游的指针或动画实现。
+- Flutter 各包的组件测试从各自的包目录运行，保证第三方组件所需的 shader 等资源进入测试包。不要为了从工作区根目录跑测试而关闭组件的交互反馈。
+- 阅读画布、工作区气泡/泳道、卡片栈回顾优先复用各自已有公共宿主或引擎。不能因为发现 `GestureDetector` 就认定需要换成按钮；拖拽、缩放、二次点击和页面导航必须分开审查。
+- Flutter `ThemeData` 和上游 `material_ui` 的主题类型不同。Ptilo 通过 `VenireExpressiveThemeBridge` 一处适配宿主色板与字型，并将 `listTheme.cardList.radiusSpring` 对齐为临界阻尼 `M3EMotion.aospSpatial`，禁止逐页另建默认色板；深浅色、用户色板、AMOLED 颜色沿用宿主。
+- 几何形状容器优先使用 `material_3_expressive` 导出的 `M3EShapeContainer`（如 `M3EShapeContainer.cookie7Sided`），避免因 `m3e_collection`（`material_new_shapes`）与 `m3_expressive` 两套独立 `RoundedPolygon` 类型混用而在工程内拷贝 `MaterialShapeBorder` 源码。
+
+### 手机悬浮底栏
+
+- Compose 真源 `PtiloNavigationDock.kt` 的 `HorizontalFloatingToolbar` 外壳内，选中项由 `AnimatedVisibility` 水平展开或收拢，使用 `defaultSpatialSpec`；不是固定宽度的目的地，也不是整条工具栏展开。
+- 检查 `material_3_expressive` 1.2.3 与 `ref/morph_expressive` 的宽版导航：允许选中才显示标签，仍为各目的地预留同宽槽位。`expressive_ui_kit` 0.3.2 的 `MENavigationBar` 同样不是选中项让位伸缩；其悬浮工具栏不是这类导航。`google_nav_bar` 5.0.7 有展开，却在切换动画期间显式锁定点击，不能用于快速反向切换。
+- `venire_design_system` 采用 MIT 授权的 `salomon_bottom_bar` 3.3.2。它以外部索引驱动同一行中各项的宽度和标签透明度，不锁点击，不接管路由。公共包装只提供悬浮表面、安全区、主题角色、无障碍标签和窄屏适配；动画由库执行。标签槽在超大文字下无法容纳内容时回退到 SDK `NavigationBar`，非底栏路由用无选中态的 SDK 图标按钮。
+- 验收覆盖 360/390 dp 下展开与收拢的中间帧、相邻项位置、动画中反向点击、非底栏路由、键盘与读屏语义、减少动效及放大文字。该版本用缓动和 tonal 选中背景，不是 Compose 的弹簧与按压变形；发布较久且标签槽高度固定，因此锁定版本，不在业务模块复制其实现。实机动效与原版视觉对账尚未完成。
