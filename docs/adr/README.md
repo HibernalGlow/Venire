@@ -17,3 +17,6 @@
 | [ADR-0011](./0011-ptilo-pure-kotlin-cmp-compatibility.md) | Ptilo 后端纯血 Kotlin（CMP 兼容）与前端 1:1 Flutter 复刻边界 | 后端全部保持纯血 Kotlin（KMP/CMP 兼容），经 `core_jvm/ptilo_bridge` + `bridges/ptilo_jvm` 暴露；前端 `module_ptilo` 1:1 复刻 UI 并复用 Venire 公共组件 | 已采纳 |
 | [ADR-0012](./0012-behavioral-ui-parity-infrastructure.md) | Behavioral UI Parity 动态验证基础设施与 Prisma 入口收口 | 以 `ParityTrace` 四层轨迹 + 虚拟时钟采样验证交互行为等价；Prisma 不设独立入口，13 个站点适配器直接融入 Ptilo 工作区 | 已采纳 |
 | [ADR-0013](./0013-unified-app-icon-and-brand-assets.md) | 统一应用图标单一来源与 MD3 Expressive 品牌资产导出 | 拱门 + 三个迎面形体，取自庄方宜色板；SVG 为唯一来源，导出脚本只写平台工程与 `branding/`，严禁写入共享的 `asset/` 链接 | 已采纳 |
+| [ADR-0014](./0014-ptilo-bridge-event-stream-and-single-channel.md) | Ptilo 桥接协议 `event` 推流帧与 Android 单入口 `MethodChannel` 收口 | NDJSON 协议升至 v1.1 新增 `event` 推流帧（下载进度/收藏/留存变更主动推送，省掉前端轮询）；Android 正式以单入口 `MethodChannel` + `EventChannel` 复用 `PtiloBridgeDispatcher` 取代 JNIgen | 已采纳 |
+| [ADR-0015](./0015-reader-component-reuse-session-delegate-and-swimlane-responsive.md) | 阅读器组件原地复用、`ReaderSessionDelegate` 历史/收藏隔离与泳道容器宽度响应式 | 确立「阅读设置/操作绑定归 Rossi/Fushi、收藏/Keep/历史按源分账」边界；通过 `ReaderSessionDelegate` 隔离外部历史写入，支持泳道协同与容器宽度三端响应式 | 已采纳 |
+| [ADR-0016](./0016-library-first-flutter-ui.md) | Flutter UI 库优先，禁止手搓标准控件 | 公共组件 → 已采用的 UI 库 → Flutter SDK；标准控件、形变和状态动画优先复用，缺口须记录并验证 | 已采纳 |

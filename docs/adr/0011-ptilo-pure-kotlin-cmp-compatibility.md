@@ -2,7 +2,7 @@
 
 - **状态**：已采纳
 - **日期**：2026-12-03
-- **关联决策**：[ADR-0002](./0002-core-flutter-separation-and-rust-first.md)、[ADR-0004](./0004-source-contracts-prisma-and-engines.md)、[ADR-0006](./0006-parity-and-verification-gates.md)、[ADR-0010](./0010-cross-platform-direct-network-rhttp-and-fallback.md)
+- **关联决策**：[ADR-0002](./0002-core-flutter-separation-and-rust-first.md)、[ADR-0004](./0004-source-contracts-prisma-and-engines.md)、[ADR-0006](./0006-parity-and-verification-gates.md)、[ADR-0010](./0010-cross-platform-direct-network-rhttp-and-fallback.md)、[ADR-0014](./0014-ptilo-bridge-event-stream-and-single-channel.md)
 
 ## 背景与动机
 1. 原版 Ptilo（`/Users/glow/Base/Code/Freya/Ptilo`）已经沉淀了完整且经过充分单测验证的纯 Kotlin Multiplatform（`commonMain`）核心体系：`:core:contracts`、`:core:domain`、`:core:application`、`:infrastructure:*`、`:gesture-engine:core`、`:cli` 与 `:mcp`，并直连 `upstream/pixiv-shaft` 与 `upstream/pipixiv`。
@@ -18,9 +18,9 @@
 2. **薄桥接层：`core_jvm/ptilo_bridge` + `bridges/ptilo_jvm`**
    - `core_jvm/ptilo_bridge`：纯 Kotlin Gradle 复合构建（`includeBuild` 直连 Ptilo 纯 Kotlin 模块，零源码拷贝），提供基于标准输入输出 NDJSON JSON-RPC 的按需懒启动本地守护桥（Desktop 休眠态 0 内存），并保持与 Android 进程内通道一致的契约。
    - `bridges/ptilo_jvm`：纯 Dart 薄客户端包，只负责进程懒启停、JSON-RPC 编解码、强类型 DTO 映射与故障隔离降级，不含业务规则。
-   - **同一套 `BridgeRequest` / `BridgeResponse` 契约按平台分派到两种传输**（`PtiloAndroidChannelTransport.resolvePlatformTransport()`）：
-     - **Desktop**：`PtiloNdjsonDaemonTransport` 懒启动 `ptilo-bridge-daemon` 子进程。
-     - **Android**：`PtiloAndroidChannelTransport` 走 Flutter `MethodChannel("org.venire.ptilo/bridge")`，直连宿主进程内的 `PtiloAndroidBridgeHost` → `PtiloBridgeDispatcher` → `vendor/ptilo` KMP 核心。Android 上没有独立 JVM 进程可起，`sqlite-jdbc` 也不可用，因此**不走 daemon**，改由 `unified/android` 用 Gradle `includeBuild` 把 ptilo 的 KMP 模块作为 Android 依赖编进 APK，SQLite 走 `androidx.room3` + `sqlite-bundled`。
+   - **同一套 `BridgeRequest` / `BridgeResponse` / `BridgeEvent`（v1.1，详见 [ADR-0014](./0014-ptilo-bridge-event-stream-and-single-channel.md)）契约按平台分派到两种传输**（`PtiloAndroidChannelTransport.resolvePlatformTransport()`）：
+     - **Desktop**：`PtiloNdjsonDaemonTransport` 懒启动 `ptilo-bridge-daemon` 子进程，通过 `stdout` 同时承载响应帧与主动推送的 `event` 推流帧（下载进度、收藏、留存变更）。
+     - **Android**：`PtiloAndroidChannelTransport` 走单入口 Flutter `MethodChannel("org.venire.ptilo/bridge")` + `EventChannel("org.venire.ptilo/bridge_events")`（**不使用 JNIgen**），直连宿主进程内的 `PtiloAndroidBridgeHost` → `PtiloBridgeDispatcher` → `vendor/ptilo` KMP 核心，与桌面端共享同一套 JSON 协议与 Dart `PtiloCoreClient`。Android 上没有独立 JVM 进程可起，`sqlite-jdbc` 也不可用，因此**不走 daemon**，改由 `unified/android` 用 Gradle `includeBuild` 把 ptilo 的 KMP 模块作为 Android 依赖编进 APK，SQLite 走 `androidx.room3` + `sqlite-bundled`。
      - **无宿主环境**（`flutter test`）：回退 `LoopbackPtiloTransport`。它只用于单测，**不是可交付的运行时路径** —— 任何真机/桌面包都必须落在上面两条真实传输上。
    - Android 侧接线要点（踩过的坑）：
      - `unified/android/settings.gradle.kts` 的 `dependencySubstitution` 必须覆盖全部 `org.ptilo:*` 坐标，缺一个就会在 configure 阶段报 `Project with path ':core:xxx' not found in build ':ptilo'`。

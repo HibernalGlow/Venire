@@ -9,12 +9,12 @@ Venire/
 ├── core/                  # 【框架无关 Rust 核心入口】零 Flutter/UI 依赖
 │   └── rossi_rust -> ../vendor/rossi/rust  # 相对软链直通 vendor/rossi 子模块 Rust Workspace（含 windcore/local_core/ocr_core/gpu_present/operation_binding_core）
 │
-├── core_jvm/              # 【纯血 Kotlin/KMP 桥接层】100% 保持 Compose Multiplatform (Ptilo) 兼容（ADR-0011）
-│   └── ptilo_bridge/      # 通过 includeBuild("../../vendor/ptilo") 直连 vendor/ptilo 子模块，提供 NDJSON JSON-RPC 守护桥
+├── core_jvm/              # 【纯血 Kotlin/KMP 桥接层】100% 保持 Compose Multiplatform (Ptilo) 兼容（ADR-0011 / ADR-0014）
+│   └── ptilo_bridge/      # 通过 includeBuild("../../vendor/ptilo") 直连 vendor/ptilo 子模块，提供 NDJSON JSON-RPC + event 推流守护桥
 │
 ├── bridges/               # 【薄桥接层】只做语言胶水，不含业务逻辑
 │   ├── flutter_frb/       # FRB 2.12.0 + hook/build.dart（复用 /Volumes/BOX/rossi-target/native-assets-hook）
-│   └── ptilo_jvm/         # 纯 Dart 薄桥接客户端（Desktop 懒启动本地 Kotlin Daemon + Android JNIgen 契约）
+│   └── ptilo_jvm/         # 纯 Dart 薄桥接客户端（Desktop NDJSON Daemon + Android 单入口 MethodChannel/EventChannel 同构协议，零 JNIgen，ADR-0014）
 │
 ├── flutter/               # 【Flutter 专用层】全部与框架绑定的 UI、状态壳与分发入口
 │   ├── packages/          # 领域无关公共包（venire_contracts / runtime / shell_ui / swimlane / bubbles / bento / quick_review）

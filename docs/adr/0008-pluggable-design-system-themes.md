@@ -10,10 +10,17 @@
      - **形状系统**：`islandRadius`、`cardRadius`、`stackCardRadius`、`segmentedListItemShape`、`connectedTabShape`；
      - **动效系统**：`defaultSpatial`、`fastSpatial`、`effectsDuration`、`sidebarDuration`、`enableHoverBounce`（默认 `false`）；
      - **表面与层级**：悬浮岛透明度、卡片底色策略、阴影与描边权重；
-     - **色板预设**：支持按主题包声明可选色板（默认首档为 Ptilo 白面鸮「抚云间」）。
+     - **色板预设**：支持按主题包声明可选色板（统一宿主默认跟随系统配色）。
 2. **默认内置 `ExpressiveThemePack`**：
    - 完整承载 Material 3 Expressive 形状、分段圆角、连接胶囊与弹簧物理动效；
    - 严禁在组件代码里写死 `Liquid Glass` 或 `Cupertino` 样式。
 3. **扩展机制**：
    - 所有公共 UI 包（`venire_workspace_bubbles`、`venire_bento_detail`、`venire_quick_review`、`venire_widget_board`、`venire_swimlane`）均通过 `context.venireTokens` 读取当前主题包令牌；
    - 后续新增任意风格主题（如极简高密度、墨水屏高对比或自定义皮肤），只需实现一个新的 `VenireThemePack` 并注册到 `VenireThemeRegistry`，业务页面零改动即可切换。
+
+## 系统动态色（2026-12-05）
+
+- 统一分发、Ptilo 独立分发和单引擎桌面多窗口通过 `VenireSystemColorsBuilder` 使用 `dynamic_color` 读取平台配色。桌面各窗口共享同一对明暗色板，不逐窗口或逐页面查询。
+- 解析优先级：宿主显式自定义种子 → 手动选定的预设；选择「跟随系统配色」时使用平台明暗色板，不从 `primary` 重新生成。平台没有返回色板时回退「苔青绿」。AMOLED 在解析完成后才覆盖深色底层表面，非深色及其他色阶不受影响。
+- Flutter 组件读取 `Theme.of(context)`。上游 Expressive 组件和 Rossi 的 `material_ui` 采用角色映射，不读取新的平台颜色。Rossi 嵌入模式继承宿主已解析色板与明暗选择；独立运行沿用自己的持久化动态色开关、自定义种子和样式设置，平台取色入口共用同一个组件。
+- 当前系统取色在应用根初始化时读取。统一壳的预设切换沿用宿主运行时设置，不新增跨分发持久化、运行中系统取色刷新或以 Ptilo 的 Kotlin 预设字段冒充全局色源。

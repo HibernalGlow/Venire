@@ -16,9 +16,9 @@
 - [ ] `vendor/prisma` 作为独立上游挂载至 `flutter/modules/module_prisma`，接入 `venire_source_contracts`（Pawchive、Danbooru、Gelbooru、e621、Rule34、Realbooru、Kemono/Coomer）。
 - [ ] Prisma 作品经 `venire_bento_detail` 展示，并可一键/上滑移交 Rossi 阅读器全屏无损浏览与超分/OCR。
 
-### Gate 3：Ptilo 全功能与 UI 细节 1:1 对齐（分批验收）
-- [ ] **P0 核心闭环**：Android JNIgen + Desktop 懒启动 JVM Daemon 跑通 Pixiv 登录/Cookie 复用、发现流、搜索（12 维榜单 + 本地镜像）、收藏/本地留存（Keep）分离、断点续传下载队列。
-- [ ] **P1 UI 与交互对齐（截图 + 比例门禁）**：发现瀑布流（4 种画师状态、多图指定页直达）、`venire_workspace_bubbles`（逐级回退、切换保活）、`venire_bento_detail`（自适应多列 Bento、零外层滚动、居中轮播、无悬停弹跳、评论弹幕）、`venire_quick_review`（`StackReviewEngine` 三态）；通过双端视口 Golden/实机截图对比与布局比例门禁脚本（移动端顶部搜索区 `< 50%`、状态栏保护）。
+### Gate 3：Ptilo 全功能与 UI 细节 1:1 对齐（分批验收 + 强制截图并排对比）
+- [ ] **P0 核心闭环**：Android 单入口通道（ADR-0014 `MethodChannel` + `EventChannel`）+ Desktop 懒启动 JVM Daemon 跑通 Pixiv 登录/Cookie 复用、发现流、搜索（12 维榜单 + 本地镜像）、收藏/本地留存（Keep）分离、断点续传下载队列、WebDAV/GitHub/ZIP 同步备份。
+- [ ] **P1 UI 与交互对齐（强制截图对比 + 比例门禁）**：发现瀑布流（4 种画师状态、多图指定页直达）、设置中心（Bento 视觉首页 + 17 分区详情页）、我的页面（9 枚 Bento 小组件）、`venire_workspace_bubbles`、`venire_bento_detail`、`venire_quick_review`（`StackReviewEngine` 三态）；**所有 UI 项升为 `VERIFIED` 前必须按 [VISUAL_SCREENSHOT_PARITY_GUIDE.md](../VISUAL_SCREENSHOT_PARITY_GUIDE.md) 产出原版 Ptilo CMP 与 Venire Flutter 并排截图（`screenshot_evidence.baseline` + `screenshot_evidence.venire`）及 6 维视觉对账单（`parity_evidence`）**，并由 `task verify:migration` 机械门禁强制检查。
 - [ ] **P2 进阶能力**：按需标签池 5 表查询与 CLI/MCP 互通、端侧常驻翻译（直接替换/对照切换）、`venire_gesture_engine` 录制与同步。
 
 ### Gate 4：Fushi 模块、MD3E 主题复用与统一同步闭环

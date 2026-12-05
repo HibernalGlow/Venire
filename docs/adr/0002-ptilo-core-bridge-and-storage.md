@@ -3,10 +3,10 @@
 > 所属合集：[Venire 架构决策记录（ADR）索引](README.md) · v1.0 定稿  
 > 适用仓库：`/Users/glow/Base/Code/Freya/Venire`
 
-- **状态**：已采纳（Q3-A、Q4-A）
+- **状态**：已采纳（Q3-A、Q4-A；Android 端传输方式已由 [ADR-0014](./0014-ptilo-bridge-event-stream-and-single-channel.md) 修订）
 - **决策**：
   1. **Ptilo Kotlin Core 零重写双通道桥接**：
-     - **Android 端**：通过 `gradle/shared-cache.gradle.kts` 使用 Gradle `includeBuild` 直接挂载 `upstreams/ptilo` 的纯核心模块（`:core:domain`、`:core:application`、`:infrastructure:pixiv-network`、`:infrastructure:booru-network`、`:infrastructure:storage`），经由 [Flutter JNIgen](https://docs.flutter.dev/interop/jnigen) 同进程直调。
+     - **Android 端**：通过 `gradle/shared-cache.gradle.kts` 使用 Gradle `includeBuild` 直接挂载 `vendor/ptilo` 的纯核心模块（`:core:domain`、`:core:application`、`:infrastructure:pixiv-network`、`:infrastructure:booru-network`、`:infrastructure:storage`）。~~早期设想经由 Flutter JNIgen 同进程直调~~，**已由 [ADR-0014](./0014-ptilo-bridge-event-stream-and-single-channel.md) 正式修订为单入口 `MethodChannel("org.venire.ptilo/bridge")` + `EventChannel("org.venire.ptilo/bridge_events")` 直接复用 `PtiloBridgeDispatcher`**，免去逐方法维护 JNIgen 绑定，与桌面端共享同一套 JSON 协议与 Dart `PtiloCoreClient`。
      - **Desktop 端（macOS / Windows / Linux）**：复用 Ptilo 现有 `:cli` / `:core:application` 边界，封装为**按需懒启动本地 Daemon**（Unix Domain Socket / localhost JSON-RPC）。开发期复用本机 OpenJDK 21，正式分发版打包 `jlink` 精简运行时；未激活 Ptilo 模块时进程不启动（0 内存）。
   2. **共享构建缓存**：
      - Rust（Cargo）：`.cargo/config.toml` 与 `Taskfile.yml` 统一指向 `/Volumes/BOX/rossi-target`，与 Rossi 共用增量编译缓存。
