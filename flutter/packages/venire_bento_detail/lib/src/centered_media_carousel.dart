@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
-/// 1:1 对齐 Ptilo 多图居中轮播规范，底层直接采用 Flutter SDK 官方 Material 3 Expressive
-/// `CarouselView.weighted`（Hero / Multi-browse 权重布局 + 原生 M3 `maskClip` 缩放裁切）：
-/// - 活跃页居中展示，多图时左右自然露边；
-/// - 下方显示缩略图条时不再重复绘制左下角冗余圆点；
-/// - 点击任意页或缩略图直达对应页索引。
+/// 1:1 对齐 Ptilo 多图居中轮播规范（`PagedImageStrip.kt` / `d74a40710`），底层固定采用
+/// Flutter SDK 官方 Material 3 Expressive `CarouselView.weighted`：
+/// - 详情页内嵌多图始终固定分页轮播，不跟随全屏阅读器的竖向滚动设置，避免阅读器模式污染预览交互；
+/// - 活跃页居中展示，多图时左右自然露边；下方显示缩略图条时不再重复绘制左下角冗余圆点；
+/// - 外层通过不参与手势竞技场的 `Listener` 观察 22dp 轻拨助推：原生 Carousel 翻页阈值偏高，
+///   轻划容易回弹回原页，因此松手时若水平位移 >= 22dp 且横向主导（`abs(dx) > abs(dy) * 1.1`）
+///   而底层页码尚未变化，则自动平滑助推到上一/下一张。
 class CenteredMediaCarousel extends StatefulWidget {
   const CenteredMediaCarousel({
     super.key,
@@ -14,6 +16,7 @@ class CenteredMediaCarousel extends StatefulWidget {
     this.initialPage = 0,
     this.showThumbnailStrip = true,
     this.onPageTap,
+    this.onPageChanged,
   });
 
   final int pageCount;
@@ -22,14 +25,21 @@ class CenteredMediaCarousel extends StatefulWidget {
   final int initialPage;
   final bool showThumbnailStrip;
   final ValueChanged<int>? onPageTap;
+  final ValueChanged<int>? onPageChanged;
 
   @override
   State<CenteredMediaCarousel> createState() => _CenteredMediaCarouselState();
 }
 
 class _CenteredMediaCarouselState extends State<CenteredMediaCarousel> {
+  static const double _kLightSwipeNudgeThreshold = 22.0;
+  static const double _kHorizontalDominanceRatio = 1.1;
+
   late final CarouselController _carouselController;
   late int _currentIndex;
+  int? _activePointer;
+  Offset? _pointerDownPosition;
+  int _pointerDownPage = 0;
 
   @override
   void initState() {
@@ -39,21 +49,82 @@ class _CenteredMediaCarouselState extends State<CenteredMediaCarousel> {
       (widget.pageCount - 1).clamp(0, 9999),
     );
     _carouselController = CarouselController(initialItem: _currentIndex);
+    _carouselController.addListener(_syncCurrentIndexFromScroll);
   }
 
   @override
   void dispose() {
-    _carouselController.dispose();
+    _carouselController
+      ..removeListener(_syncCurrentIndexFromScroll)
+      ..dispose();
     super.dispose();
   }
 
+  void _syncCurrentIndexFromScroll() {
+    if (!_carouselController.hasClients) return;
+    final pos = _carouselController.position;
+    if (!pos.hasViewportDimension || pos.viewportDimension <= 0) return;
+    final count = widget.pageCount.clamp(1, 200);
+    if (count <= 1) return;
+    // CarouselView.weighted 权重为 [1, 8, 1]，单页主视口跨度约为 viewportDimension * 0.8。
+    final pageExtent = pos.viewportDimension * 0.8;
+    if (pageExtent <= 0) return;
+    final next = (pos.pixels / pageExtent).round().clamp(0, count - 1);
+    if (next != _currentIndex && mounted) {
+      setState(() => _currentIndex = next);
+      widget.onPageChanged?.call(next);
+    }
+  }
+
   void _jumpTo(int index) {
-    setState(() => _currentIndex = index);
+    final count = widget.pageCount.clamp(1, 200);
+    final clamped = index.clamp(0, count - 1);
+    if (clamped != _currentIndex) {
+      setState(() => _currentIndex = clamped);
+      widget.onPageChanged?.call(clamped);
+    }
     _carouselController.animateToItem(
-      index,
+      clamped,
       duration: context.venireTokens.effectsDuration,
       curve: Curves.easeOutCubic,
     );
+  }
+
+  void _handlePointerDown(PointerDownEvent event) {
+    if (_activePointer != null || widget.pageCount <= 1) return;
+    _activePointer = event.pointer;
+    _pointerDownPosition = event.position;
+    _pointerDownPage = _currentIndex;
+  }
+
+  void _handlePointerUp(PointerUpEvent event) {
+    if (event.pointer != _activePointer) return;
+    final startPos = _pointerDownPosition;
+    final startPage = _pointerDownPage;
+    _activePointer = null;
+    _pointerDownPosition = null;
+    if (startPos == null || widget.pageCount <= 1) return;
+    final delta = event.position - startPos;
+    final absDx = delta.dx.abs();
+    final absDy = delta.dy.abs();
+    // 仅观察不拦截底层 Carousel：若松手时原生轮播仍停留在起手页且满足 22dp 轻拨，则补一次平滑切页。
+    if (absDx >= _kLightSwipeNudgeThreshold &&
+        absDx > absDy * _kHorizontalDominanceRatio &&
+        _currentIndex == startPage) {
+      final count = widget.pageCount.clamp(1, 200);
+      final target = delta.dx < 0
+          ? (startPage + 1).clamp(0, count - 1)
+          : (startPage - 1).clamp(0, count - 1);
+      if (target != startPage) {
+        _jumpTo(target);
+      }
+    }
+  }
+
+  void _handlePointerCancel(PointerCancelEvent event) {
+    if (event.pointer != _activePointer) return;
+    _activePointer = null;
+    _pointerDownPosition = null;
   }
 
   @override
@@ -66,21 +137,30 @@ class _CenteredMediaCarouselState extends State<CenteredMediaCarousel> {
     return Column(
       children: [
         Expanded(
-          child: CarouselView.weighted(
-            controller: _carouselController,
-            flexWeights: count > 1 ? const [1, 8, 1] : const [1],
-            consumeMaxWeight: true,
-            itemSnapping: true,
-            padding: EdgeInsets.symmetric(horizontal: count > 1 ? 4 : 0),
-            shape: RoundedRectangleBorder(borderRadius: tokens.islandRadius),
-            onTap: (index) {
-              setState(() => _currentIndex = index);
-              widget.onPageTap?.call(index);
-            },
-            children: [
-              for (var i = 0; i < count; i++)
-                widget.pageBuilder(context, i, i == _currentIndex),
-            ],
+          child: Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: _handlePointerDown,
+            onPointerUp: _handlePointerUp,
+            onPointerCancel: _handlePointerCancel,
+            child: CarouselView.weighted(
+              controller: _carouselController,
+              flexWeights: count > 1 ? const [1, 8, 1] : const [1],
+              consumeMaxWeight: true,
+              itemSnapping: true,
+              padding: EdgeInsets.symmetric(horizontal: count > 1 ? 4 : 0),
+              shape: RoundedRectangleBorder(borderRadius: tokens.islandRadius),
+              onTap: (index) {
+                if (index != _currentIndex) {
+                  setState(() => _currentIndex = index);
+                  widget.onPageChanged?.call(index);
+                }
+                widget.onPageTap?.call(index);
+              },
+              children: [
+                for (var i = 0; i < count; i++)
+                  widget.pageBuilder(context, i, i == _currentIndex),
+              ],
+            ),
           ),
         ),
         if (showStrip) ...[

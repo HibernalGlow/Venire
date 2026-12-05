@@ -377,3 +377,19 @@ SidebarSolverResult solveZeroScrollSidebarLayout({
 
   return candidates.reduce((a, b) => a.score >= b.score ? a : b);
 }
+
+/// 相关作品聚焦时的弹性借宽滞回判定（1:1 移植自 Ptilo `SpatialAdaptiveEngine.resolveScrollBorrowTarget` / `364b74f8c`）：
+/// 借宽后右侧信息栏变宽、文本与卡片换行减少，会反过来缩短列表总高度并改变当前滚动偏移；
+/// 若仅使用单一阈值，临界点会形成“借宽 -> 列表变短 -> 退出借宽 -> 列表变长”的高频闪烁循环，
+/// 因此必须用独立的进入阈值 [enterThresholdPx] 与退出阈值 [exitThresholdPx] 形成滞回区间锁定状态。
+bool resolveScrollBorrowTarget({
+  required double scrollPx,
+  required bool currentlyBoosted,
+  required double enterThresholdPx,
+  required double exitThresholdPx,
+}) {
+  if (!currentlyBoosted && scrollPx >= enterThresholdPx) return true;
+  if (currentlyBoosted && scrollPx <= exitThresholdPx) return false;
+  return currentlyBoosted;
+}
+

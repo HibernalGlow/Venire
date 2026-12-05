@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +8,7 @@ import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_runtime/venire_runtime.dart';
 
 import 'ui_module.dart';
+import 'venire_host_themes.dart';
 import 'venire_window_service.dart';
 
 /// Venire 统一宿主控制句柄：供子模块设置页、路由页与 macOS 系统菜单切换工作区与外观。
@@ -20,6 +23,8 @@ class VenireShellController extends ChangeNotifier {
     required ValueChanged<ThemeMode> setThemeMode,
     required ValueChanged<VenirePalettePreset> setPreset,
     VenireWindowService? windowService,
+    Future<void> Function(String moduleId)? ensureModuleInitialized,
+    CapabilityDispatcher? dispatcher,
   }) : _modules = modules,
        _activeModuleId = activeModuleId,
        _statusOf = statusOf,
@@ -28,7 +33,9 @@ class VenireShellController extends ChangeNotifier {
        _preset = preset,
        _setThemeMode = setThemeMode,
        _setPreset = setPreset,
-       _windowService = windowService;
+       _windowService = windowService,
+       _ensureModuleInitialized = ensureModuleInitialized,
+       _dispatcher = dispatcher;
 
   List<VenireUiModule> _modules;
   String _activeModuleId;
@@ -39,6 +46,8 @@ class VenireShellController extends ChangeNotifier {
   ValueChanged<ThemeMode> _setThemeMode;
   ValueChanged<VenirePalettePreset> _setPreset;
   final VenireWindowService? _windowService;
+  Future<void> Function(String moduleId)? _ensureModuleInitialized;
+  CapabilityDispatcher? _dispatcher;
 
   List<VenireUiModule> get modules => List.unmodifiable(_modules);
   String get activeModuleId => _activeModuleId;
@@ -46,10 +55,15 @@ class VenireShellController extends ChangeNotifier {
   VenirePalettePreset get preset => _preset;
   bool get isDarkMode => _themeMode == ThemeMode.dark;
   VenireWindowService? get windowService => _windowService;
+  CapabilityDispatcher? get dispatcher => _dispatcher;
 
   ModuleStatus statusOf(String moduleId) => _statusOf(moduleId);
 
   Future<void> switchToModule(String moduleId) => _switchToModule(moduleId);
+
+  /// 确保指定模块已完成初始化（不切换顶级主模块，供泳道嵌入宿主按需唤醒）。
+  Future<void> ensureModuleInitialized(String moduleId) =>
+      _ensureModuleInitialized?.call(moduleId) ?? _switchToModule(moduleId);
 
   Future<void> switchToNextModule() async {
     if (_modules.length <= 1) return;
@@ -80,8 +94,12 @@ class VenireShellController extends ChangeNotifier {
     required VenirePalettePreset preset,
     required ValueChanged<ThemeMode> setThemeMode,
     required ValueChanged<VenirePalettePreset> setPreset,
+    Future<void> Function(String moduleId)? ensureModuleInitialized,
+    CapabilityDispatcher? dispatcher,
+    bool forceNotify = false,
   }) {
     final changed =
+        forceNotify ||
         _activeModuleId != activeModuleId ||
         _themeMode != themeMode ||
         _preset != preset ||
@@ -94,6 +112,12 @@ class VenireShellController extends ChangeNotifier {
     _preset = preset;
     _setThemeMode = setThemeMode;
     _setPreset = setPreset;
+    if (ensureModuleInitialized != null) {
+      _ensureModuleInitialized = ensureModuleInitialized;
+    }
+    if (dispatcher != null) {
+      _dispatcher = dispatcher;
+    }
     if (changed) {
       notifyListeners();
     }
@@ -119,7 +143,7 @@ class VenireShellScope extends InheritedNotifier<VenireShellController> {
 }
 
 /// Venire 统一应用外壳：
-/// - 接入可插拔 `VenireThemePack`（默认 MD3E + Ptilo 苔青绿，支持明暗模式与 6 套色板）；
+/// - 接入可插拔 `VenireThemePack`（默认 MD3E + 系统配色，无法取色时回退苔青绿）；
 /// - 不再渲染外层嵌套侧栏/底栏，由当前激活子模块独享完整视口，模块切换收口至子模块设置入口与 macOS 顶部菜单栏；
 /// - 使用 `IndexedStack` 保活已加载的模块页面，切换入口不重载、不丢滚动位置；
 /// - 未激活的模块保持 `dormant`（零 RAM），首次点击或被跨模块能力路由时按需唤醒。
@@ -129,7 +153,9 @@ class VenireApp extends StatefulWidget {
     required this.title,
     required this.modules,
     this.preferredEntryModuleId,
-    this.initialPreset = VenirePalettePreset.ptiloSage,
+    this.initialPreset = VenirePalettePreset.system,
+    this.customSeedColor,
+    this.amoledBlack = false,
     this.initialThemeMode = ThemeMode.dark,
     this.enablePlatformMenuBar = true,
     this.androidTaskModuleId,
@@ -139,6 +165,8 @@ class VenireApp extends StatefulWidget {
   final List<VenireUiModule> modules;
   final String? preferredEntryModuleId;
   final VenirePalettePreset initialPreset;
+  final Color? customSeedColor;
+  final bool amoledBlack;
   final ThemeMode initialThemeMode;
   final bool enablePlatformMenuBar;
   final String? androidTaskModuleId;
@@ -150,49 +178,149 @@ class VenireApp extends StatefulWidget {
 class _VenireAppState extends State<VenireApp> {
   late VenirePalettePreset _preset;
   late ThemeMode _themeMode;
+  late final VenireModuleRegistry _registry;
+  late final VenireShellController _controller;
+  VenireWindowService? _windowService;
+  final Set<String> _mountedModuleIds = {};
 
   @override
   void initState() {
     super.initState();
     _preset = widget.initialPreset;
     _themeMode = widget.initialThemeMode;
+    _registry = VenireModuleRegistry(
+      widget.modules,
+      preferredEntryModuleId: widget.preferredEntryModuleId,
+    );
+    if (widget.androidTaskModuleId != null) {
+      _windowService = VenireWindowService.android(
+        currentModuleId: widget.androidTaskModuleId!,
+        fallbackSwitch: _activateAndMount,
+      );
+    }
+    _controller = VenireShellController(
+      modules: widget.modules,
+      activeModuleId: _registry.activeModuleId,
+      statusOf: _registry.statusOf,
+      switchToModule: _activateAndMount,
+      themeMode: _themeMode,
+      preset: _preset,
+      setThemeMode: _setThemeMode,
+      setPreset: _setPreset,
+      windowService: _windowService,
+      ensureModuleInitialized: _ensureModuleInitialized,
+      dispatcher: _registry,
+    );
+    unawaited(_activateAndMount(_registry.activeModuleId));
+  }
+
+  Future<void> _activateAndMount(String moduleId) async {
+    setState(() {
+      _mountedModuleIds.add(moduleId);
+    });
+    await _registry.activate(moduleId);
+    if (mounted) {
+      _syncController(forceNotify: true);
+      setState(() {});
+    }
+  }
+
+  Future<void> _ensureModuleInitialized(String moduleId) async {
+    await _registry.ensureInitialized(moduleId);
+    if (mounted) {
+      _syncController(forceNotify: true);
+      setState(() {});
+    }
+  }
+
+  void _syncController({bool forceNotify = false}) {
+    _controller.syncState(
+      modules: widget.modules,
+      activeModuleId: _registry.activeModuleId,
+      statusOf: _registry.statusOf,
+      switchToModule: _activateAndMount,
+      themeMode: _themeMode,
+      preset: _preset,
+      setThemeMode: _setThemeMode,
+      setPreset: _setPreset,
+      ensureModuleInitialized: _ensureModuleInitialized,
+      dispatcher: _registry,
+      forceNotify: forceNotify,
+    );
   }
 
   void _setPreset(VenirePalettePreset preset) {
     if (_preset == preset) return;
-    setState(() => _preset = preset);
+    setState(() {
+      _preset = preset;
+      _syncController();
+    });
   }
 
   void _setThemeMode(ThemeMode mode) {
     if (_themeMode == mode) return;
-    setState(() => _themeMode = mode);
+    setState(() {
+      _themeMode = mode;
+      _syncController();
+    });
+  }
+
+  @override
+  void didUpdateWidget(VenireApp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncController();
+  }
+
+  @override
+  void dispose() {
+    _windowService?.dispose();
+    _controller.dispose();
+    unawaited(_registry.disposeAll());
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: widget.title,
-      debugShowCheckedModeBanner: false,
-      themeMode: _themeMode,
-      theme: VenireTheme.build(
-        brightness: Brightness.light,
-        preset: _preset,
-      ),
-      darkTheme: VenireTheme.build(
-        brightness: Brightness.dark,
-        preset: _preset,
-      ),
-      home: VenireHostShell(
-        title: widget.title,
-        modules: widget.modules,
-        preferredEntryModuleId: widget.preferredEntryModuleId,
-        themeMode: _themeMode,
-        preset: _preset,
-        onSetThemeMode: _setThemeMode,
-        onSetPreset: _setPreset,
-        enablePlatformMenuBar: widget.enablePlatformMenuBar,
-        androidTaskModuleId: widget.androidTaskModuleId,
-      ),
+    // VenireShellScope 置于 MaterialApp 之上，确保根 Navigator 推入的任何全屏路由
+    // （如 Ptilo → VenireImageReaderHost）、弹窗与底部抽屉都能读取到同一个宿主控制器。
+    return VenireSystemColorsBuilder(
+      builder: (systemColors) {
+        final themes = VenireHostThemes.resolve(
+          preset: _preset,
+          systemColors: systemColors,
+          customSeedColor: widget.customSeedColor,
+          amoledBlack: widget.amoledBlack,
+        );
+        return VenireColorScope(
+          colors: themes.colors,
+          themeMode: _themeMode,
+          child: VenireShellScope(
+            controller: _controller,
+            child: MaterialApp(
+              title: widget.title,
+              debugShowCheckedModeBanner: false,
+              themeMode: _themeMode,
+              theme: themes.light,
+              darkTheme: themes.dark,
+              home: VenireHostShell(
+                title: widget.title,
+                modules: widget.modules,
+                preferredEntryModuleId: widget.preferredEntryModuleId,
+                themeMode: _themeMode,
+                preset: _preset,
+                onSetThemeMode: _setThemeMode,
+                onSetPreset: _setPreset,
+                enablePlatformMenuBar: widget.enablePlatformMenuBar,
+                androidTaskModuleId: widget.androidTaskModuleId,
+                registry: _registry,
+                shellController: _controller,
+                mountedModuleIds: _mountedModuleIds,
+                onActivateModule: _activateAndMount,
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -209,6 +337,10 @@ class VenireHostShell extends StatefulWidget {
     this.onSetPreset,
     this.enablePlatformMenuBar = true,
     this.androidTaskModuleId,
+    this.registry,
+    this.shellController,
+    this.mountedModuleIds,
+    this.onActivateModule,
   });
 
   final String title;
@@ -220,56 +352,89 @@ class VenireHostShell extends StatefulWidget {
   final ValueChanged<VenirePalettePreset>? onSetPreset;
   final bool enablePlatformMenuBar;
   final String? androidTaskModuleId;
+  final VenireModuleRegistry? registry;
+  final VenireShellController? shellController;
+  final Set<String>? mountedModuleIds;
+  final Future<void> Function(String moduleId)? onActivateModule;
 
   @override
   State<VenireHostShell> createState() => _VenireHostShellState();
 }
 
 class _VenireHostShellState extends State<VenireHostShell> {
+  late final bool _ownsController;
   late final VenireModuleRegistry _registry;
   late final VenireShellController _controller;
   VenireWindowService? _windowService;
-  final Set<String> _mountedModuleIds = {};
+  late final Set<String> _mountedModuleIds;
 
   @override
   void initState() {
     super.initState();
-    _registry = VenireModuleRegistry(
-      widget.modules,
-      preferredEntryModuleId: widget.preferredEntryModuleId,
-    );
-    if (widget.androidTaskModuleId != null) {
-      _windowService = VenireWindowService.android(
-        currentModuleId: widget.androidTaskModuleId!,
-        fallbackSwitch: _activateAndMount,
+    _ownsController = widget.registry == null || widget.shellController == null;
+    if (_ownsController) {
+      _mountedModuleIds = {};
+      _registry = VenireModuleRegistry(
+        widget.modules,
+        preferredEntryModuleId: widget.preferredEntryModuleId,
       );
+      if (widget.androidTaskModuleId != null) {
+        _windowService = VenireWindowService.android(
+          currentModuleId: widget.androidTaskModuleId!,
+          fallbackSwitch: _activateAndMount,
+        );
+      }
+      _controller = VenireShellController(
+        modules: widget.modules,
+        activeModuleId: _registry.activeModuleId,
+        statusOf: _registry.statusOf,
+        switchToModule: _activateAndMount,
+        themeMode: widget.themeMode,
+        preset: widget.preset,
+        setThemeMode: (mode) => widget.onSetThemeMode?.call(mode),
+        setPreset: (preset) => widget.onSetPreset?.call(preset),
+        windowService: _windowService,
+        ensureModuleInitialized: _ensureModuleInitialized,
+        dispatcher: _registry,
+      );
+      unawaited(_activateAndMount(_registry.activeModuleId));
+    } else {
+      _registry = widget.registry!;
+      _controller = widget.shellController!;
+      _mountedModuleIds = widget.mountedModuleIds ?? {};
     }
-    _controller = VenireShellController(
-      modules: widget.modules,
-      activeModuleId: _registry.activeModuleId,
-      statusOf: _registry.statusOf,
-      switchToModule: _activateAndMount,
-      themeMode: widget.themeMode,
-      preset: widget.preset,
-      setThemeMode: (mode) => widget.onSetThemeMode?.call(mode),
-      setPreset: (preset) => widget.onSetPreset?.call(preset),
-      windowService: _windowService,
-    );
-    _activateAndMount(_registry.activeModuleId);
   }
 
   Future<void> _activateAndMount(String moduleId) async {
+    if (!_ownsController) {
+      final activate = widget.onActivateModule;
+      if (activate != null) {
+        await activate(moduleId);
+      } else {
+        await _controller.switchToModule(moduleId);
+      }
+      return;
+    }
     setState(() {
       _mountedModuleIds.add(moduleId);
     });
     await _registry.activate(moduleId);
     if (mounted) {
-      _syncController();
+      _syncController(forceNotify: true);
       setState(() {});
     }
   }
 
-  void _syncController() {
+  Future<void> _ensureModuleInitialized(String moduleId) async {
+    await _registry.ensureInitialized(moduleId);
+    if (mounted) {
+      _syncController(forceNotify: true);
+      setState(() {});
+    }
+  }
+
+  void _syncController({bool forceNotify = false}) {
+    if (!_ownsController) return;
     _controller.syncState(
       modules: widget.modules,
       activeModuleId: _registry.activeModuleId,
@@ -279,6 +444,9 @@ class _VenireHostShellState extends State<VenireHostShell> {
       preset: widget.preset,
       setThemeMode: (mode) => widget.onSetThemeMode?.call(mode),
       setPreset: (preset) => widget.onSetPreset?.call(preset),
+      ensureModuleInitialized: _ensureModuleInitialized,
+      dispatcher: _registry,
+      forceNotify: forceNotify,
     );
   }
 
@@ -290,9 +458,11 @@ class _VenireHostShellState extends State<VenireHostShell> {
 
   @override
   void dispose() {
-    _windowService?.dispose();
-    _controller.dispose();
-    _registry.disposeAll();
+    if (_ownsController) {
+      _windowService?.dispose();
+      _controller.dispose();
+      unawaited(_registry.disposeAll());
+    }
     super.dispose();
   }
 
@@ -317,7 +487,9 @@ class _VenireHostShellState extends State<VenireHostShell> {
       PlatformMenu(
         label: widget.title,
         menus: [
-          if (PlatformProvidedMenuItem.hasMenu(PlatformProvidedMenuItemType.about))
+          if (PlatformProvidedMenuItem.hasMenu(
+            PlatformProvidedMenuItemType.about,
+          ))
             const PlatformProvidedMenuItem(
               type: PlatformProvidedMenuItemType.about,
             ),
@@ -349,7 +521,9 @@ class _VenireHostShellState extends State<VenireHostShell> {
                 ),
             ],
           ),
-          if (PlatformProvidedMenuItem.hasMenu(PlatformProvidedMenuItemType.quit))
+          if (PlatformProvidedMenuItem.hasMenu(
+            PlatformProvidedMenuItemType.quit,
+          ))
             const PlatformProvidedMenuItem(
               type: PlatformProvidedMenuItemType.quit,
             ),
@@ -455,10 +629,9 @@ class _VenireHostShellState extends State<VenireHostShell> {
       ),
     );
 
-    final scoped = VenireShellScope(
-      controller: _controller,
-      child: body,
-    );
+    final Widget scoped = _ownsController
+        ? VenireShellScope(controller: _controller, child: body)
+        : body;
 
     final useMacMenu =
         !kIsWeb &&
@@ -468,10 +641,7 @@ class _VenireHostShellState extends State<VenireHostShell> {
       return scoped;
     }
 
-    return PlatformMenuBar(
-      menus: _buildMacMenus(),
-      child: scoped,
-    );
+    return PlatformMenuBar(menus: _buildMacMenus(), child: scoped);
   }
 
   Widget _buildModuleSlot(VenireUiModule module) {
@@ -560,14 +730,15 @@ class VenireWindowPane extends StatelessWidget {
       );
     } else {
       content = Builder(
-        builder: (slotContext) => module.buildWorkspace(slotContext, dispatcher),
+        builder: (slotContext) =>
+            module.buildWorkspace(slotContext, dispatcher),
       );
     }
 
-    final scoped = VenireShellScope(
-      controller: shellController,
-      child: Scaffold(body: content),
-    );
+    final body = Scaffold(body: content);
+    final Widget scoped = VenireShellScope.maybeOf(context) == shellController
+        ? body
+        : VenireShellScope(controller: shellController, child: body);
     if (!enablePlatformMenuBar) return scoped;
 
     return PlatformMenuBar(
@@ -589,12 +760,126 @@ class VenireWindowPane extends StatelessWidget {
             for (final m in shellController.modules)
               PlatformMenuItem(
                 label: m.descriptor.displayName,
-                onSelected: () => shellController.switchToModule(m.descriptor.id),
+                onSelected: () =>
+                    shellController.switchToModule(m.descriptor.id),
               ),
           ],
         ),
       ],
       child: scoped,
     );
+  }
+}
+
+/// 在宿主工作区面板（例如 Rossi 泳道）中按需初始化并挂载目标模块。
+class VenireEmbeddedModuleHost extends StatefulWidget {
+  const VenireEmbeddedModuleHost({super.key, required this.moduleId});
+
+  final String moduleId;
+
+  @override
+  State<VenireEmbeddedModuleHost> createState() =>
+      _VenireEmbeddedModuleHostState();
+}
+
+class _VenireEmbeddedModuleHostState extends State<VenireEmbeddedModuleHost> {
+  Future<void>? _initFuture;
+  Object? _lastInitError;
+
+  VenireUiModule? _resolveModule(VenireShellController shell) {
+    for (final module in shell.modules) {
+      if (module.descriptor.id == widget.moduleId) {
+        return module;
+      }
+    }
+    return null;
+  }
+
+  void _ensureInitScheduled(VenireShellController shell) {
+    final status = shell.statusOf(widget.moduleId);
+    if (status != ModuleStatus.dormant || _initFuture != null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _runInit(shell);
+    });
+  }
+
+  void _runInit(VenireShellController shell) {
+    if (_initFuture != null) return;
+    _lastInitError = null;
+    final future = shell
+        .ensureModuleInitialized(widget.moduleId)
+        .catchError((Object err) {
+          _lastInitError = err;
+        })
+        .whenComplete(() {
+          _initFuture = null;
+          if (mounted) {
+            setState(() {});
+          }
+        });
+    setState(() {
+      _initFuture = future;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shell = VenireShellScope.maybeOf(context);
+    if (shell == null) {
+      return const Center(child: Text('未找到 VenireShellScope'));
+    }
+    final module = _resolveModule(shell);
+    if (module == null) {
+      return Center(child: Text('未注册模块：${widget.moduleId}'));
+    }
+
+    final status = shell.statusOf(widget.moduleId);
+    if (status == ModuleStatus.dormant) {
+      _ensureInitScheduled(shell);
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (status == ModuleStatus.initializing || _initFuture != null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (status == ModuleStatus.failed) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.error_outline, size: 36),
+              const SizedBox(height: 12),
+              Text('${module.descriptor.displayName} 模块初始化失败'),
+              if (_lastInitError != null) ...[
+                const SizedBox(height: 8),
+                Text('$_lastInitError'),
+              ],
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => _runInit(shell),
+                child: const Text('重试加载'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final dispatcher = shell.dispatcher ?? const _NoopCapabilityDispatcher();
+    if (module is VenireEmbeddedPanelModule) {
+      return module.buildEmbeddedPanel(context, dispatcher);
+    }
+    return module.buildWorkspace(context, dispatcher);
+  }
+}
+
+class _NoopCapabilityDispatcher implements CapabilityDispatcher {
+  const _NoopCapabilityDispatcher();
+
+  @override
+  Future<CapabilityResult> dispatch(CapabilityRequest request) async {
+    return const CapabilityResult.unhandled('嵌入式面板尚未连接能力路由器');
   }
 }

@@ -10,3 +10,60 @@ abstract interface class VenireUiModule implements VenireModule {
   /// 构建该模块的主工作区子树（由外壳 IndexedStack 保活，切走不重载）。
   Widget buildWorkspace(BuildContext context, CapabilityDispatcher dispatcher);
 }
+
+/// 可选契约：声明模块可作为宿主模块内的嵌入式面板运行（例如在 Rossi 泳道中挂载 Ptilo）。
+abstract interface class VenireEmbeddedPanelModule implements VenireUiModule {
+  /// 构建作为嵌入式面板运行时的工作区子树。
+  Widget buildEmbeddedPanel(
+    BuildContext context,
+    CapabilityDispatcher dispatcher,
+  );
+}
+
+/// 可选契约：向其他模块直接提供可原地内嵌的图片/漫画阅读器组件及设置面板（由 Rossi 实现）。
+/// 调用方（如 Ptilo）直接渲染返回的 Widget，无需跨模块跳转或 import `module_rossi`。
+abstract interface class VenireEmbeddedImageReaderProvider
+    implements VenireUiModule {
+  Widget? buildImageReader(BuildContext context, OpenMediaRequest request);
+
+  /// 提供原地内嵌的图片/漫画阅读器设置与操作绑定面板（直接读写 Rossi 配置源）。
+  Widget? buildImageReaderSettings(BuildContext context);
+}
+
+/// 可选契约：向其他模块直接提供可原地内嵌的小说阅读器组件及排版设置面板（由 Fushi 实现）。
+/// 调用方（如 Ptilo）直接渲染返回的 Widget，无需跨模块跳转或 import `module_fushi`。
+abstract interface class VenireEmbeddedNovelReaderProvider
+    implements VenireUiModule {
+  Widget? buildNovelReader(BuildContext context, OpenNovelRequest request);
+
+  /// 提供原地内嵌的小说阅读器排版与阅读偏好设置面板（直接读写 Fushi 配置源）。
+  Widget? buildNovelReaderSettings(BuildContext context);
+}
+
+/// 跨模块共享的 WebDAV 账户凭据快照（经由外壳安全复用账户，绝不直接跨 import 模块源码）。
+/// 调用方（如 Ptilo）复用该账户时必须保留自身独立的远端同步路径（如 `/Ptilo/ptilo-sync.json`），
+/// 避免覆盖提供方（如 Rossi）自身的远端同步目录。
+final class VenireSharedWebDavCredentials {
+  const VenireSharedWebDavCredentials({
+    required this.sourceModuleId,
+    required this.sourceDisplayName,
+    required this.host,
+    required this.username,
+    required this.password,
+  });
+
+  final String sourceModuleId;
+  final String sourceDisplayName;
+  final String host;
+  final String username;
+  final String password;
+
+  bool get isConfigured => host.trim().isNotEmpty;
+}
+
+/// 可选契约：向其他模块暴露已配置的 WebDAV 同步账户（由 Rossi 实现）。
+/// 允许 Ptilo 在「同步配置」中一键复用 Rossi 的 WebDAV 服务器与凭据，同时保持各自远端路径隔离。
+abstract interface class VenireWebDavAccountProvider implements VenireUiModule {
+  VenireSharedWebDavCredentials? readSharedWebDavAccount();
+}
+
