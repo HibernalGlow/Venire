@@ -24,7 +24,9 @@ class VenireSpringCurve extends Curve {
 }
 
 /// Material 3 Expressive 弹簧与过渡参数（对齐原版 Ptilo `PtiloExpressiveMotionScheme`）。
-/// 遵循无悬停弹跳、临界阻尼零过冲（`damping = 2 * sqrt(stiffness * mass)`）原则。
+/// 遵循无悬停弹跳、临界阻尼零过冲（`damping = 2 * sqrt(stiffness * mass)`）原则：
+/// - 刻意禁用原生 M3E 弹簧过冲（Overshoot），因为悬浮边栏与浮动工具栏在执行圆角形变动画时，
+///   过冲会把插值圆角短暂推成负数，直接触发渲染管线负圆角异常（见 Ptilo `cf172e66f`）。
 abstract final class VenireMotion {
   static const SpringDescription defaultSpatial = SpringDescription(
     mass: 1.0,
@@ -58,72 +60,4 @@ abstract final class VenireMotion {
   static const Duration defaultEffects = Duration(milliseconds: 240);
   static const Duration sidebarTransition = Duration(milliseconds: 300);
   static const Duration navMorphTransition = Duration(milliseconds: 260);
-}
-
-/// MD3E 表达力按压微缩反馈容器：
-/// - 仅在真实按下时以物理弹簧微缩（默认 `0.975`），松手立即弹性回位；
-/// - 严格遵守「无悬停弹跳」原则，鼠标悬停不缩放。
-class VenireExpressiveTap extends StatefulWidget {
-  const VenireExpressiveTap({
-    super.key,
-    required this.child,
-    this.onTap,
-    this.pressedScale = 0.975,
-    this.borderRadius,
-  });
-
-  final Widget child;
-  final VoidCallback? onTap;
-  final double pressedScale;
-  final BorderRadius? borderRadius;
-
-  @override
-  State<VenireExpressiveTap> createState() => _VenireExpressiveTapState();
-}
-
-class _VenireExpressiveTapState extends State<VenireExpressiveTap>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController.unbounded(vsync: this, value: 1.0);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _animateTo(double target) {
-    final sim = SpringSimulation(
-      VenireMotion.snappyPress,
-      _controller.value,
-      target,
-      0.0,
-    );
-    _controller.animateWith(sim);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onTapDown: widget.onTap == null
-          ? null
-          : (_) => _animateTo(widget.pressedScale),
-      onTapUp: widget.onTap == null ? null : (_) => _animateTo(1.0),
-      onTapCancel: widget.onTap == null ? null : () => _animateTo(1.0),
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, child) => Transform.scale(
-          scale: _controller.value.clamp(0.92, 1.04),
-          child: child,
-        ),
-        child: widget.child,
-      ),
-    );
-  }
 }

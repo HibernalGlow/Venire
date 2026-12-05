@@ -68,10 +68,28 @@ void main() {
         find.byKey(const ValueKey('ptilo_desktop_settings_button')),
       );
       await tester.pumpAndSettle();
+      final bento = find.byKey(const ValueKey('ptilo_settings_bento_home'));
+      final about = find.byKey(const ValueKey('bento_tile_about'));
+      await tester.scrollUntilVisible(
+        about,
+        300,
+        scrollable: find.descendant(
+          of: bento,
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.tap(about);
+      await tester.pumpAndSettle();
       expect(find.text('Venire 工作区切换'), findsOneWidget);
 
+      final rossiTile = find.byKey(
+        const ValueKey('ptilo_settings_switch_rossi'),
+      );
       await tester.tap(
-        find.byKey(const ValueKey('ptilo_settings_switch_rossi')),
+        find.descendant(
+          of: rossiTile,
+          matching: find.widgetWithText(FilledButton, '切换'),
+        ),
       );
       await tester.pumpAndSettle();
       expect(find.text('Rossi 测试桩就绪'), findsOneWidget);

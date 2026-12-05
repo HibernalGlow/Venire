@@ -7,6 +7,45 @@ sealed class CapabilityRequest {
   ModuleCapability get requiredCapability;
 }
 
+/// 解析外部媒体图片 URL 为本地缓存文件路径的异步回调。
+typedef ExternalImageFileResolver = Future<String?> Function(String url);
+
+/// 由内容源（如 Ptilo）注入给阅读器组件（Rossi / Fushi）的会话委托（ADR-0015）。
+///
+/// 明确职责边界：
+/// - 阅读设置与操作绑定由阅读器引擎自身负责；
+/// - 浏览历史默认不污染宿主阅读器的本地漫画/书架历史库（[persistInHostHistory] = false），
+///   而是经 [onProgressChanged] 回传给内容源写入自身历史库与断点；
+/// - 收藏 / Keep / 打开画师等源专属动作经回调直接驱动内容源后端。
+final class ReaderSessionDelegate {
+  const ReaderSessionDelegate({
+    this.persistInHostHistory = false,
+    this.initialBookmarked = false,
+    this.initialKept = false,
+    this.onProgressChanged,
+    this.onToggleBookmark,
+    this.onToggleKeep,
+    this.onOpenAuthor,
+  });
+
+  /// 是否允许宿主阅读器将本次阅读写入自身本地历史表（外部来源默认 false，防止跨库污染）。
+  final bool persistInHostHistory;
+  final bool initialBookmarked;
+  final bool initialKept;
+
+  /// 页码变化或退出阅读器时回调内容源（0-based [pageIndex] 与总页数 [totalPages]）。
+  final void Function(int pageIndex, int totalPages)? onProgressChanged;
+
+  /// 切换源侧收藏状态，返回切换后的最新收藏态。
+  final Future<bool> Function()? onToggleBookmark;
+
+  /// 切换源侧独立留存（Keep）状态，返回切换后的最新 Keep 态。
+  final Future<bool> Function()? onToggleKeep;
+
+  /// 打开源侧创作者/画师主页或气泡。
+  final void Function()? onOpenAuthor;
+}
+
 /// 请求具备阅读能力的模块打开本地压缩包、图片列表或漫画章节。
 final class OpenMediaRequest extends CapabilityRequest {
   const OpenMediaRequest({
@@ -14,15 +53,63 @@ final class OpenMediaRequest extends CapabilityRequest {
     required this.uri,
     this.title,
     this.initialPage = 0,
+    this.pageUrls = const [],
+    this.headers = const {},
+    this.imageFileResolver,
+    this.artistName,
+    this.coverUrl,
+    this.tags = const [],
+    this.sessionDelegate,
   });
 
   final String sourceId;
   final String uri;
   final String? title;
   final int initialPage;
+  final List<String> pageUrls;
+  final Map<String, String> headers;
+  final ExternalImageFileResolver? imageFileResolver;
+  final String? artistName;
+  final String? coverUrl;
+  final List<String> tags;
+  final ReaderSessionDelegate? sessionDelegate;
 
   @override
   ModuleCapability get requiredCapability => ModuleCapability.mangaReader;
+}
+
+/// 请求具备小说阅读能力的模块（Fushi）打开单篇小说或系列章节。
+final class OpenNovelRequest extends CapabilityRequest {
+  const OpenNovelRequest({
+    required this.sourceId,
+    required this.uri,
+    required this.title,
+    required this.contentText,
+    this.authorName,
+    this.coverUrl,
+    this.seriesId,
+    this.seriesTitle,
+    this.initialPage = 0,
+    this.tags = const [],
+    this.embeddedImageUrls = const {},
+    this.sessionDelegate,
+  });
+
+  final String sourceId;
+  final String uri;
+  final String title;
+  final String contentText;
+  final String? authorName;
+  final String? coverUrl;
+  final String? seriesId;
+  final String? seriesTitle;
+  final int initialPage;
+  final List<String> tags;
+  final Map<String, String> embeddedImageUrls;
+  final ReaderSessionDelegate? sessionDelegate;
+
+  @override
+  ModuleCapability get requiredCapability => ModuleCapability.novelReader;
 }
 
 /// 请求具备搜索能力的模块执行聚合搜索。

@@ -1,0 +1,413 @@
+import 'package:flutter/material.dart';
+import 'package:venire_contracts/venire_contracts.dart';
+
+import 'ui_module.dart';
+import 'venire_host_shell.dart';
+
+Widget _wrapStandaloneReaderSurface(
+  BuildContext context,
+  Widget child, {
+  String? title,
+}) {
+  if (Scaffold.maybeOf(context) != null) {
+    return child;
+  }
+  return Scaffold(
+    appBar: AppBar(title: title == null ? null : Text(title)),
+    body: child,
+  );
+}
+
+/// 直接在当前页面/气泡内原地渲染 Rossi 图片/漫画阅读器组件（非跨模块跳转移交）。
+/// 保持 4 层隔离：调用方（如 `module_ptilo`）只依赖 `venire_shell_ui` + `venire_contracts`，
+/// 不直接 import `module_rossi` 或 `zephyr`。
+class VenireImageReaderHost extends StatefulWidget {
+  const VenireImageReaderHost({
+    super.key,
+    required this.request,
+    this.fallback,
+  });
+
+  final OpenMediaRequest request;
+  final WidgetBuilder? fallback;
+
+  @override
+  State<VenireImageReaderHost> createState() => _VenireImageReaderHostState();
+}
+
+class _VenireImageReaderHostState extends State<VenireImageReaderHost> {
+  Future<void>? _initFuture;
+  Widget? _cachedReader;
+  OpenMediaRequest? _cachedRequest;
+  VenireEmbeddedImageReaderProvider? _cachedProvider;
+
+  VenireEmbeddedImageReaderProvider? _resolveProvider(
+    VenireShellController shell,
+  ) {
+    for (final module in shell.modules) {
+      if (module is VenireEmbeddedImageReaderProvider) {
+        return module;
+      }
+    }
+    return null;
+  }
+
+  void _startInit(VenireShellController shell, String moduleId) {
+    if (_initFuture != null) return;
+    final fut = shell.ensureModuleInitialized(moduleId).whenComplete(() {
+      _initFuture = null;
+      if (mounted) setState(() {});
+    });
+    setState(() {
+      _initFuture = fut;
+    });
+  }
+
+  void _scheduleInit(VenireShellController shell, String moduleId) {
+    if (_initFuture != null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _initFuture != null) return;
+      _startInit(shell, moduleId);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shell = VenireShellScope.maybeOf(context);
+    final provider = shell == null ? null : _resolveProvider(shell);
+    if (shell == null || provider == null) {
+      return widget.fallback?.call(context) ??
+          _wrapStandaloneReaderSurface(
+            context,
+            const Center(child: Text('当前分发壳未装配图片阅读器组件（Rossi）')),
+            title: widget.request.title,
+          );
+    }
+
+    final id = provider.descriptor.id;
+    final status = shell.statusOf(id);
+    if (status == ModuleStatus.dormant) {
+      _scheduleInit(shell, id);
+      return _wrapStandaloneReaderSurface(
+        context,
+        const Center(child: CircularProgressIndicator()),
+        title: widget.request.title,
+      );
+    }
+    if (status == ModuleStatus.initializing || _initFuture != null) {
+      return _wrapStandaloneReaderSurface(
+        context,
+        const Center(child: CircularProgressIndicator()),
+        title: widget.request.title,
+      );
+    }
+    if (status == ModuleStatus.failed) {
+      return widget.fallback?.call(context) ??
+          _wrapStandaloneReaderSurface(
+            context,
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('${provider.descriptor.displayName} 阅读器组件初始化失败'),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: () => _startInit(shell, id),
+                      child: const Text('重试加载'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            title: widget.request.title,
+          );
+    }
+
+    if (_cachedReader == null ||
+        !identical(_cachedRequest, widget.request) ||
+        !identical(_cachedProvider, provider)) {
+      _cachedReader = provider.buildImageReader(context, widget.request);
+      _cachedRequest = widget.request;
+      _cachedProvider = provider;
+    }
+
+    return _cachedReader ??
+        widget.fallback?.call(context) ??
+        _wrapStandaloneReaderSurface(
+          context,
+          const Center(child: Text('无法构建图片阅读器组件')),
+          title: widget.request.title,
+        );
+  }
+}
+
+/// 直接在当前页面/气泡内原地渲染 Fushi 小说阅读器组件（非跨模块跳转移交）。
+class VenireNovelReaderHost extends StatefulWidget {
+  const VenireNovelReaderHost({
+    super.key,
+    required this.request,
+    this.fallback,
+  });
+
+  final OpenNovelRequest request;
+  final WidgetBuilder? fallback;
+
+  @override
+  State<VenireNovelReaderHost> createState() => _VenireNovelReaderHostState();
+}
+
+class _VenireNovelReaderHostState extends State<VenireNovelReaderHost> {
+  Future<void>? _initFuture;
+  Widget? _cachedReader;
+  OpenNovelRequest? _cachedRequest;
+  VenireEmbeddedNovelReaderProvider? _cachedProvider;
+
+  VenireEmbeddedNovelReaderProvider? _resolveProvider(
+    VenireShellController shell,
+  ) {
+    for (final module in shell.modules) {
+      if (module is VenireEmbeddedNovelReaderProvider) {
+        return module;
+      }
+    }
+    return null;
+  }
+
+  void _startInit(VenireShellController shell, String moduleId) {
+    if (_initFuture != null) return;
+    final fut = shell.ensureModuleInitialized(moduleId).whenComplete(() {
+      _initFuture = null;
+      if (mounted) setState(() {});
+    });
+    setState(() {
+      _initFuture = fut;
+    });
+  }
+
+  void _scheduleInit(VenireShellController shell, String moduleId) {
+    if (_initFuture != null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _initFuture != null) return;
+      _startInit(shell, moduleId);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shell = VenireShellScope.maybeOf(context);
+    final provider = shell == null ? null : _resolveProvider(shell);
+    if (shell == null || provider == null) {
+      return widget.fallback?.call(context) ??
+          _wrapStandaloneReaderSurface(
+            context,
+            const Center(child: Text('当前分发壳未装配小说阅读器组件（Fushi）')),
+            title: widget.request.title,
+          );
+    }
+
+    final id = provider.descriptor.id;
+    final status = shell.statusOf(id);
+    if (status == ModuleStatus.dormant) {
+      _scheduleInit(shell, id);
+      return _wrapStandaloneReaderSurface(
+        context,
+        const Center(child: CircularProgressIndicator()),
+        title: widget.request.title,
+      );
+    }
+    if (status == ModuleStatus.initializing || _initFuture != null) {
+      return _wrapStandaloneReaderSurface(
+        context,
+        const Center(child: CircularProgressIndicator()),
+        title: widget.request.title,
+      );
+    }
+    if (status == ModuleStatus.failed) {
+      return widget.fallback?.call(context) ??
+          _wrapStandaloneReaderSurface(
+            context,
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('${provider.descriptor.displayName} 小说阅读器组件初始化失败'),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: () => _startInit(shell, id),
+                      child: const Text('重试加载'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            title: widget.request.title,
+          );
+    }
+
+    if (_cachedReader == null ||
+        !identical(_cachedRequest, widget.request) ||
+        !identical(_cachedProvider, provider)) {
+      _cachedReader = provider.buildNovelReader(context, widget.request);
+      _cachedRequest = widget.request;
+      _cachedProvider = provider;
+    }
+
+    return _cachedReader ??
+        widget.fallback?.call(context) ??
+        _wrapStandaloneReaderSurface(
+          context,
+          const Center(child: Text('无法构建小说阅读器组件')),
+          title: widget.request.title,
+        );
+  }
+}
+
+/// 直接在 Ptilo 等模块的设置页中原地渲染 Rossi 图片/漫画阅读器设置与操作绑定面板（ADR-0015 阶段 4）。
+class VenireImageReaderSettingsHost extends StatefulWidget {
+  const VenireImageReaderSettingsHost({super.key, this.fallback});
+
+  final WidgetBuilder? fallback;
+
+  @override
+  State<VenireImageReaderSettingsHost> createState() =>
+      _VenireImageReaderSettingsHostState();
+}
+
+class _VenireImageReaderSettingsHostState
+    extends State<VenireImageReaderSettingsHost> {
+  Future<void>? _initFuture;
+
+  VenireEmbeddedImageReaderProvider? _resolveProvider(
+    VenireShellController shell,
+  ) {
+    for (final module in shell.modules) {
+      if (module is VenireEmbeddedImageReaderProvider) {
+        return module;
+      }
+    }
+    return null;
+  }
+
+  void _scheduleInit(VenireShellController shell, String moduleId) {
+    if (_initFuture != null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _initFuture != null) return;
+      final fut = shell.ensureModuleInitialized(moduleId).whenComplete(() {
+        _initFuture = null;
+        if (mounted) setState(() {});
+      });
+      setState(() {
+      _initFuture = fut;
+    });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shell = VenireShellScope.maybeOf(context);
+    final provider = shell == null ? null : _resolveProvider(shell);
+    if (shell == null || provider == null) {
+      return widget.fallback?.call(context) ?? const SizedBox.shrink();
+    }
+
+    final id = provider.descriptor.id;
+    final status = shell.statusOf(id);
+    if (status == ModuleStatus.dormant) {
+      _scheduleInit(shell, id);
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 16),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (status == ModuleStatus.initializing || _initFuture != null) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 16),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (status == ModuleStatus.failed) {
+      return widget.fallback?.call(context) ?? const SizedBox.shrink();
+    }
+
+    return provider.buildImageReaderSettings(context) ??
+        widget.fallback?.call(context) ??
+        const SizedBox.shrink();
+  }
+}
+
+/// 直接在 Ptilo 等模块的设置页中原地渲染 Fushi 小说阅读器排版与阅读偏好设置面板（ADR-0015 阶段 4）。
+class VenireNovelReaderSettingsHost extends StatefulWidget {
+  const VenireNovelReaderSettingsHost({super.key, this.fallback});
+
+  final WidgetBuilder? fallback;
+
+  @override
+  State<VenireNovelReaderSettingsHost> createState() =>
+      _VenireNovelReaderSettingsHostState();
+}
+
+class _VenireNovelReaderSettingsHostState
+    extends State<VenireNovelReaderSettingsHost> {
+  Future<void>? _initFuture;
+
+  VenireEmbeddedNovelReaderProvider? _resolveProvider(
+    VenireShellController shell,
+  ) {
+    for (final module in shell.modules) {
+      if (module is VenireEmbeddedNovelReaderProvider) {
+        return module;
+      }
+    }
+    return null;
+  }
+
+  void _scheduleInit(VenireShellController shell, String moduleId) {
+    if (_initFuture != null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _initFuture != null) return;
+      final fut = shell.ensureModuleInitialized(moduleId).whenComplete(() {
+        _initFuture = null;
+        if (mounted) setState(() {});
+      });
+      setState(() {
+      _initFuture = fut;
+    });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shell = VenireShellScope.maybeOf(context);
+    final provider = shell == null ? null : _resolveProvider(shell);
+    if (shell == null || provider == null) {
+      return widget.fallback?.call(context) ?? const SizedBox.shrink();
+    }
+
+    final id = provider.descriptor.id;
+    final status = shell.statusOf(id);
+    if (status == ModuleStatus.dormant) {
+      _scheduleInit(shell, id);
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 16),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (status == ModuleStatus.initializing || _initFuture != null) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 16),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (status == ModuleStatus.failed) {
+      return widget.fallback?.call(context) ?? const SizedBox.shrink();
+    }
+
+    return provider.buildNovelReaderSettings(context) ??
+        widget.fallback?.call(context) ??
+        const SizedBox.shrink();
+  }
+}

@@ -9,5 +9,16 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  dynamic_color: ^2.1.0
+  salomon_bottom_bar: 3.3.2
+  material_3_expressive: ^1.2.3
+  material_ui: ^1.11.1
   m3e_collection: ^0.3.7
   m3_expressive: ^1.0.0
+  meta: any
+  vector_math: any
+  material_new_shapes: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

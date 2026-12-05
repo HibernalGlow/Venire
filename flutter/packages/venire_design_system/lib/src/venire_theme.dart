@@ -4,7 +4,7 @@ import 'package:m3e_collection/m3e_collection.dart';
 import 'expressive_shapes.dart';
 import 'theme_pack.dart';
 
-/// 可选主题色板预设（首档为 Ptilo 白面鸮「抚云间」配色，兼容 Rossi 面具红与翠雾等色板）。
+/// 可选的系统动态色和手动色板预设。
 enum VenirePalettePreset {
   /// Ptilo 实机默认苔青绿（对齐 showcase-hero-zh.png）
   ptiloSage('苔青绿', Color(0xFF5D7A44)),
@@ -22,7 +22,10 @@ enum VenirePalettePreset {
   sakuraClay('绯樱', Color(0xFF9C4146)),
 
   /// 深空靛蓝
-  indigoNight('星靛', Color(0xFF3E5BA9));
+  indigoNight('星靛', Color(0xFF3E5BA9)),
+
+  /// 系统色不可用时使用苔青绿。
+  system('跟随系统配色', Color(0xFF5D7A44));
 
   const VenirePalettePreset(this.label, this.seedColor);
 
@@ -51,13 +54,19 @@ final class ExpressiveThemePack implements VenireThemePack {
     VenirePalettePreset preset = VenirePalettePreset.fuyunjian,
     Color? customSeedColor,
     bool amoledBlack = false,
+    ColorScheme? systemScheme,
   }) {
     final seed = customSeedColor ?? preset.seedColor;
-    var scheme = ColorScheme.fromSeed(
-      seedColor: seed,
-      brightness: brightness,
-      dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
-    );
+    var scheme =
+        preset == VenirePalettePreset.system &&
+            customSeedColor == null &&
+            systemScheme?.brightness == brightness
+        ? systemScheme!
+        : ColorScheme.fromSeed(
+            seedColor: seed,
+            brightness: brightness,
+            dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
+          );
 
     if (amoledBlack && brightness == Brightness.dark) {
       scheme = scheme.copyWith(
@@ -107,6 +116,7 @@ abstract final class VenireTheme {
     VenirePalettePreset preset = VenirePalettePreset.fuyunjian,
     Color? customSeedColor,
     bool amoledBlack = false,
+    ColorScheme? systemScheme,
   }) {
     final pack = VenireThemeRegistry.I.resolve(themePackId);
     return pack.buildTheme(
@@ -114,6 +124,7 @@ abstract final class VenireTheme {
       preset: preset,
       customSeedColor: customSeedColor,
       amoledBlack: amoledBlack,
+      systemScheme: systemScheme,
     );
   }
 }

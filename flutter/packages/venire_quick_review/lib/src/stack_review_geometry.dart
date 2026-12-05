@@ -20,14 +20,17 @@ enum SettleTarget {
 
 final class StackReviewConfig {
   const StackReviewConfig({
-    this.switchThresholdFraction = 0.28,
-    this.expandThresholdFraction = 0.62,
-    this.switchVelocityPxPerSec = 950.0,
-    this.peekDistanceDp = 18.0,
-    this.peekDecayRatio = 0.72,
-    this.expandedCardHeightFraction = 0.62,
-    this.expandedCardSpacingDp = 14.0,
-    this.expandSmoothstepStart = 0.34,
+    this.switchThresholdFraction = 0.18,
+    this.expandThresholdFraction = 0.68,
+    this.switchVelocityPxPerSec = 1300.0,
+    this.peekDistanceDp = 12.0,
+    this.peekDecayRatio = 0.48,
+    this.visibleBackgroundCards = 3,
+    this.expandedCardHeightFraction = 0.44,
+    this.expandedCardSpacingDp = 12.0,
+    this.expandSmoothstepStart = 0.30,
+    this.springDampingRatio = 0.88,
+    this.springStiffness = 380.0,
     this.enableRotation = true,
     this.enableRubberBand = true,
   });
@@ -37,9 +40,12 @@ final class StackReviewConfig {
   final double switchVelocityPxPerSec;
   final double peekDistanceDp;
   final double peekDecayRatio;
+  final int visibleBackgroundCards;
   final double expandedCardHeightFraction;
   final double expandedCardSpacingDp;
   final double expandSmoothstepStart;
+  final double springDampingRatio;
+  final double springStiffness;
   final bool enableRotation;
   final bool enableRubberBand;
 }

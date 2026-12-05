@@ -15,6 +15,7 @@ import 'package:venire_runtime/venire_runtime.dart';
 
 import 'ui_module.dart';
 import 'venire_host_shell.dart';
+import 'venire_host_themes.dart';
 import 'venire_window_service.dart';
 
 /// 是否具备启用 Flutter 官方桌面多窗口（`flutter channel main` + `--enable-windowing`）的条件。
@@ -36,7 +37,9 @@ void runVenireApp({
   required String title,
   required List<VenireUiModule> modules,
   String? preferredEntryModuleId,
-  VenirePalettePreset initialPreset = VenirePalettePreset.ptiloSage,
+  VenirePalettePreset initialPreset = VenirePalettePreset.system,
+  Color? customSeedColor,
+  bool amoledBlack = false,
   ThemeMode initialThemeMode = ThemeMode.dark,
   bool openAllDesktopWindowsOnStart = false,
 }) {
@@ -56,6 +59,8 @@ void runVenireApp({
         modules: modules,
         preferredEntryModuleId: effectiveEntry,
         initialPreset: initialPreset,
+        customSeedColor: customSeedColor,
+        amoledBlack: amoledBlack,
         initialThemeMode: initialThemeMode,
         openAllModulesOnStart: openAllDesktopWindowsOnStart,
       ),
@@ -69,6 +74,8 @@ void runVenireApp({
       modules: modules,
       preferredEntryModuleId: effectiveEntry,
       initialPreset: initialPreset,
+      customSeedColor: customSeedColor,
+      amoledBlack: amoledBlack,
       initialThemeMode: initialThemeMode,
       androidTaskModuleId: routeEntry,
     ),
@@ -145,7 +152,9 @@ class VenireDesktopMultiWindowApp extends StatefulWidget {
     required this.title,
     required this.modules,
     this.preferredEntryModuleId,
-    this.initialPreset = VenirePalettePreset.ptiloSage,
+    this.initialPreset = VenirePalettePreset.system,
+    this.customSeedColor,
+    this.amoledBlack = false,
     this.initialThemeMode = ThemeMode.dark,
     this.openAllModulesOnStart = false,
   });
@@ -154,6 +163,8 @@ class VenireDesktopMultiWindowApp extends StatefulWidget {
   final List<VenireUiModule> modules;
   final String? preferredEntryModuleId;
   final VenirePalettePreset initialPreset;
+  final Color? customSeedColor;
+  final bool amoledBlack;
   final ThemeMode initialThemeMode;
   final bool openAllModulesOnStart;
 
@@ -254,7 +265,16 @@ class _VenireDesktopMultiWindowAppState
       setThemeMode: _setThemeMode,
       setPreset: _setPreset,
       windowService: _windowService,
+      ensureModuleInitialized: _ensureModuleInitialized,
+      dispatcher: _registry,
     );
+  }
+
+  Future<void> _ensureModuleInitialized(String moduleId) async {
+    await _registry.ensureInitialized(moduleId);
+    if (!mounted) return;
+    _syncAllShellControllers(forceNotify: true);
+    setState(() {});
   }
 
   Future<void> _activateModule(String moduleId) async {
@@ -327,7 +347,7 @@ class _VenireDesktopMultiWindowAppState
     });
   }
 
-  void _syncAllShellControllers() {
+  void _syncAllShellControllers({bool forceNotify = false}) {
     for (final entry in _shellControllers.entries) {
       entry.value.syncState(
         modules: widget.modules,
@@ -338,6 +358,9 @@ class _VenireDesktopMultiWindowAppState
         preset: _preset,
         setThemeMode: _setThemeMode,
         setPreset: _setPreset,
+        ensureModuleInitialized: _ensureModuleInitialized,
+        dispatcher: _registry,
+        forceNotify: forceNotify,
       );
     }
   }
@@ -359,19 +382,36 @@ class _VenireDesktopMultiWindowAppState
 
   @override
   Widget build(BuildContext context) {
-    final views = <Widget>[
-      for (final entry in _windowControllers.entries)
-        _buildModuleWindow(
-          moduleId: entry.key,
-          controller: entry.value,
-        ),
-    ];
-    return ViewCollection(views: views);
+    return VenireSystemColorsBuilder(
+      builder: (systemColors) {
+        final themes = VenireHostThemes.resolve(
+          preset: _preset,
+          systemColors: systemColors,
+          customSeedColor: widget.customSeedColor,
+          amoledBlack: widget.amoledBlack,
+        );
+        return VenireColorScope(
+          colors: themes.colors,
+          themeMode: _themeMode,
+          child: ViewCollection(
+            views: [
+              for (final entry in _windowControllers.entries)
+                _buildModuleWindow(
+                  moduleId: entry.key,
+                  controller: entry.value,
+                  themes: themes,
+                ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Widget _buildModuleWindow({
     required String moduleId,
     required WindowController controller,
+    required VenireHostThemes themes,
   }) {
     final module = _findModule(moduleId)!;
     final shellController = _shellControllers[moduleId]!;
@@ -379,29 +419,26 @@ class _VenireDesktopMultiWindowAppState
     return Window(
       key: ValueKey('venire_desktop_window_$moduleId'),
       controller: controller,
-      child: MaterialApp(
-        title: '${module.descriptor.displayName} · ${widget.title}',
-        debugShowCheckedModeBanner: false,
-        themeMode: _themeMode,
-        theme: VenireTheme.build(
-          brightness: Brightness.light,
-          preset: _preset,
-        ),
-        darkTheme: VenireTheme.build(
-          brightness: Brightness.dark,
-          preset: _preset,
-        ),
-        home: VenireWindowPane(
-          title: widget.title,
-          module: module,
-          registry: _registry,
-          dispatcher: _dispatcher,
-          shellController: shellController,
-          onRetry: () => _activateModule(moduleId),
-          enablePlatformMenuBar:
-              !kIsWeb &&
-              defaultTargetPlatform == TargetPlatform.macOS &&
-              moduleId == _focusedModuleId,
+      child: VenireShellScope(
+        controller: shellController,
+        child: MaterialApp(
+          title: '${module.descriptor.displayName} · ${widget.title}',
+          debugShowCheckedModeBanner: false,
+          themeMode: _themeMode,
+          theme: themes.light,
+          darkTheme: themes.dark,
+          home: VenireWindowPane(
+            title: widget.title,
+            module: module,
+            registry: _registry,
+            dispatcher: _dispatcher,
+            shellController: shellController,
+            onRetry: () => _activateModule(moduleId),
+            enablePlatformMenuBar:
+                !kIsWeb &&
+                defaultTargetPlatform == TargetPlatform.macOS &&
+                moduleId == _focusedModuleId,
+          ),
         ),
       ),
     );
