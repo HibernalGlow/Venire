@@ -33,6 +33,9 @@ jniLibs/
 # 原生动态库产物（ObjectBox 已迁 SQLite，不再需要 libobjectbox.dylib）。
 *.dylib
 
+# 本地第三方参考仓库副本，仅留在工作区，不入库。
+ref/
+
 # 剪贴板/编辑器残留的临时文件。
 已粘贴 *
 *~
