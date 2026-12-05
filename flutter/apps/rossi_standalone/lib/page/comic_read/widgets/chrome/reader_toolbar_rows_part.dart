@@ -56,6 +56,10 @@ extension _ReaderToolbarRows on _ComicReadAppBarState {
                 ],
                 const SizedBox(width: 8),
                 Expanded(child: _buildTitle(context, bookTitle: bookTitle)),
+                ReaderExternalSourceActions(
+                  source: widget.from,
+                  comicId: widget.comicId,
+                ),
                 ReaderToolbarIconButton(
                   icon: AppGlyphs.sliders,
                   expressiveShape: ExpressiveButtonShape.cookie4Sided,
@@ -217,6 +221,13 @@ extension _ReaderToolbarRows on _ComicReadAppBarState {
             // 它左边那颗的间距就永远比它的邻居宽。增强入口始终可见；自动滚屏沿用原菜单入口。
             ReaderToolbarGroup(
               children: [
+                ReaderToolbarOptionalSlot(
+                  gap: ReaderToolbarMetrics.gapWithinGroup,
+                  child: ReaderExternalSourceActions(
+                    source: widget.from,
+                    comicId: widget.comicId,
+                  ),
+                ),
                 if (showDownloadEntry && inlineView)
                   ReaderDownloadButton(onDownload: _downloadComic),
                 // 这三颗自己决定画不画（画不画取决于当前图源/呈现器，父层判不了），
