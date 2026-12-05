@@ -1,0 +1,487 @@
+import 'package:flutter/material.dart' hide WidgetSpan;
+import 'package:venire_shell_ui/venire_shell_ui.dart';
+import 'package:venire_widget_board/venire_widget_board.dart';
+
+import 'ptilo_async_image.dart';
+import 'ptilo_me_dialogs.dart';
+import 'ptilo_me_widgets.dart';
+import 'ptilo_navigation_shell.dart';
+import 'ptilo_settings_store.dart';
+import 'ptilo_workspace_controller.dart';
+
+/// 1:1 复刻原版 `PtiloMePage.kt`（Material 3 Expressive「我的」小组件控制台）：
+/// - 顶部精简 Expressive 账号条（头像、登录态胶囊、主页/切换账号弹窗入口）；
+/// - 主体基于 `venire_widget_board` 的 `packWidgetSlots` 驱动 9 枚响应式小组件（桌面 4 列 / 手机 2 列，0 空隙拼合）；
+/// - 支持编辑布局模式（切换 1×1 / 2×1 / 2×2 / 4×2 跨度、调整顺序、一键恢复默认），并持久化至 Kotlin 后端。
+class PtiloMePage extends StatefulWidget {
+  const PtiloMePage({
+    super.key,
+    required this.controller,
+    required this.settingsStore,
+    required this.sidebarStyle,
+    required this.sidebarExpanded,
+    required this.onSelectSidebarStyle,
+    required this.onToggleSidebarExpanded,
+    required this.onNavigateTab,
+    required this.onOpenDetail,
+  });
+
+  final PtiloWorkspaceController controller;
+  final PtiloSettingsStore settingsStore;
+  final PtiloSidebarStyle sidebarStyle;
+  final bool sidebarExpanded;
+  final ValueChanged<PtiloSidebarStyle> onSelectSidebarStyle;
+  final VoidCallback onToggleSidebarExpanded;
+  final ValueChanged<PtiloTab> onNavigateTab;
+  final ValueChanged<PtiloArtworkItem> onOpenDetail;
+
+  @override
+  State<PtiloMePage> createState() => _PtiloMePageState();
+}
+
+class _PtiloMePageState extends State<PtiloMePage> {
+  bool _isEditing = false;
+
+  static const _cycleSpans = [
+    WidgetSpan.compact1x1,
+    WidgetSpan.wide2x1,
+    WidgetSpan.medium2x2,
+    WidgetSpan.expanded4x2,
+  ];
+
+  void _cycleWidgetSpan(String id) {
+    final current = widget.settingsStore.mePlacements;
+    final next = current.map((p) {
+      if (p.id != id) return p;
+      final idx = _cycleSpans.indexOf(p.span);
+      final nextSpan = _cycleSpans[(idx + 1) % _cycleSpans.length];
+      return p.copyWith(span: nextSpan);
+    }).toList(growable: false);
+    widget.settingsStore.updateMePlacements(next);
+  }
+
+  void _moveWidget(String id, int delta) {
+    final list = List<PtiloMeWidgetPlacement>.of(
+      widget.settingsStore.mePlacements,
+    );
+    final idx = list.indexWhere((e) => e.id == id);
+    if (idx == -1) return;
+    final target = (idx + delta).clamp(0, list.length - 1);
+    if (target == idx) return;
+    final item = list.removeAt(idx);
+    list.insert(target, item);
+    widget.settingsStore.updateMePlacements(list);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([widget.controller, widget.settingsStore]),
+      builder: (context, _) {
+        final width = VenireViewportScope.widthOf(context);
+        final isPhone = width < 600;
+        final columns = isPhone ? 2 : 4;
+        final cellHeight = isPhone ? 132.0 : 144.0;
+        final spacing = isPhone ? 10.0 : 12.0;
+        final horizontalPad = isPhone ? 14.0 : 24.0;
+
+        final placements = widget.settingsStore.mePlacements
+            .where((p) => p.visible)
+            .toList(growable: false);
+        final packed = packWidgetSlots(
+          items: [
+            for (final p in placements) (id: p.id, span: p.span),
+          ],
+          columns: columns,
+        );
+
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1080),
+            child: ListView(
+              key: const ValueKey('ptilo_me_page'),
+              padding: EdgeInsets.fromLTRB(
+                horizontalPad,
+                16,
+                horizontalPad,
+                isPhone ? 110 : 40,
+              ),
+              children: [
+                _MeCompactAccountHeader(
+                  controller: widget.controller,
+                  isPhone: isPhone,
+                  isEditing: _isEditing,
+                  onToggleEditing: () => setState(() => _isEditing = !_isEditing),
+                  onResetBoard: widget.settingsStore.resetMePlacements,
+                  onOpenAuth: () =>
+                      showPtiloAuthManageDialog(context, widget.controller),
+                  onOpenProfile: () => showPtiloPersonalProfileDialog(
+                    context,
+                    widget.controller,
+                    onOpenLibrary: () => widget.onNavigateTab(PtiloTab.library),
+                    onOpenFollowing: () =>
+                        widget.onNavigateTab(PtiloTab.following),
+                  ),
+                ),
+                SizedBox(height: isPhone ? 14 : 18),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final totalW = constraints.maxWidth;
+                    final cellW =
+                        (totalW - spacing * (columns - 1)) / columns;
+                    final totalH = packed.totalRows == 0
+                        ? 0.0
+                        : packed.totalRows * cellHeight +
+                            (packed.totalRows - 1) * spacing;
+
+                    return SizedBox(
+                      width: totalW,
+                      height: totalH,
+                      child: Stack(
+                        children: [
+                          for (final rect in packed.rects)
+                            Positioned(
+                              left: rect.col * (cellW + spacing),
+                              top: rect.row * (cellHeight + spacing),
+                              width:
+                                  rect.colSpan * cellW +
+                                  (rect.colSpan - 1) * spacing,
+                              height:
+                                  rect.rowSpan * cellHeight +
+                                  (rect.rowSpan - 1) * spacing,
+                              child: _buildWidgetForSlot(
+                                context,
+                                rect: rect,
+                                widthDp:
+                                    rect.colSpan * cellW +
+                                    (rect.colSpan - 1) * spacing,
+                                heightDp:
+                                    rect.rowSpan * cellHeight +
+                                    (rect.rowSpan - 1) * spacing,
+                              ),
+                            ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildWidgetForSlot(
+    BuildContext context, {
+    required WidgetSlotRect rect,
+    required double widthDp,
+    required double heightDp,
+  }) {
+    final effectiveSpan = WidgetSpan(cols: rect.colSpan, rows: rect.rowSpan);
+    final scope = VenireWidgetScope(
+      id: rect.id,
+      effectiveSpan: effectiveSpan,
+      declaredSpan: effectiveSpan,
+      widthDp: widthDp,
+      heightDp: heightDp,
+      isEditing: _isEditing,
+    );
+
+    final editControls = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 24, height: 24),
+          tooltip: '前移',
+          onPressed: () => _moveWidget(rect.id, -1),
+          icon: const Icon(Icons.arrow_upward_rounded, size: 14),
+        ),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 24, height: 24),
+          tooltip: '后移',
+          onPressed: () => _moveWidget(rect.id, 1),
+          icon: const Icon(Icons.arrow_downward_rounded, size: 14),
+        ),
+        ActionChip(
+          visualDensity: VisualDensity.compact,
+          padding: EdgeInsets.zero,
+          label: Text(
+            '${rect.colSpan}×${rect.rowSpan}',
+            style: const TextStyle(fontSize: 10),
+          ),
+          onPressed: () => _cycleWidgetSpan(rect.id),
+        ),
+      ],
+    );
+
+    return switch (rect.id) {
+      PtiloMeWidgetIds.library => MeLibraryWidget(
+        scope: scope,
+        controller: widget.controller,
+        onOpenLibrary: () => widget.onNavigateTab(PtiloTab.library),
+        onOpenDetail: widget.onOpenDetail,
+        editControls: editControls,
+      ),
+      PtiloMeWidgetIds.downloads => MeDownloadsWidget(
+        scope: scope,
+        controller: widget.controller,
+        onOpenDownloads: () => widget.onNavigateTab(PtiloTab.downloads),
+        editControls: editControls,
+      ),
+      PtiloMeWidgetIds.cardStyle => MeCardStyleWidget(
+        scope: scope,
+        controller: widget.controller,
+        settingsStore: widget.settingsStore,
+        onOpenCardSettings: () => widget.onNavigateTab(PtiloTab.settings),
+        editControls: editControls,
+      ),
+      PtiloMeWidgetIds.appearance => MeAppearanceWidget(
+        scope: scope,
+        settingsStore: widget.settingsStore,
+        onOpenThemeSettings: () => widget.onNavigateTab(PtiloTab.settings),
+        editControls: editControls,
+      ),
+      PtiloMeWidgetIds.dockNav => MeDockNavWidget(
+        scope: scope,
+        sidebarStyle: widget.sidebarStyle,
+        sidebarExpanded: widget.sidebarExpanded,
+        onSelectSidebarStyle: widget.onSelectSidebarStyle,
+        onToggleSidebarExpanded: widget.onToggleSidebarExpanded,
+        settingsStore: widget.settingsStore,
+        onOpenNavSettings: () => widget.onNavigateTab(PtiloTab.settings),
+        editControls: editControls,
+      ),
+      PtiloMeWidgetIds.systemQuick => MeSystemQuickWidget(
+        scope: scope,
+        controller: widget.controller,
+        settingsStore: widget.settingsStore,
+        onOpenNetworkSettings: () => widget.onNavigateTab(PtiloTab.settings),
+        editControls: editControls,
+      ),
+      PtiloMeWidgetIds.quickReview => MeQuickReviewWidget(
+        scope: scope,
+        settingsStore: widget.settingsStore,
+        onOpenQuickReview: () => widget.onNavigateTab(PtiloTab.quickReview),
+        editControls: editControls,
+      ),
+      PtiloMeWidgetIds.statistics => MeStatisticsWidget(
+        scope: scope,
+        controller: widget.controller,
+        onOpenStats: () => widget.onNavigateTab(PtiloTab.stats),
+        editControls: editControls,
+      ),
+      PtiloMeWidgetIds.followingArtists => MeFollowingArtistsWidget(
+        scope: scope,
+        controller: widget.controller,
+        onOpenFollowingUsers: () =>
+            showPtiloFollowingUsersDialog(context, widget.controller),
+        editControls: editControls,
+      ),
+      _ => const SizedBox.shrink(),
+    };
+  }
+}
+
+class _MeCompactAccountHeader extends StatelessWidget {
+  const _MeCompactAccountHeader({
+    required this.controller,
+    required this.isPhone,
+    required this.isEditing,
+    required this.onToggleEditing,
+    required this.onResetBoard,
+    required this.onOpenAuth,
+    required this.onOpenProfile,
+  });
+
+  final PtiloWorkspaceController controller;
+  final bool isPhone;
+  final bool isEditing;
+  final VoidCallback onToggleEditing;
+  final VoidCallback onResetBoard;
+  final VoidCallback onOpenAuth;
+  final VoidCallback onOpenProfile;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final auth = controller.authStatus;
+    final isAuthenticated = auth?.authenticated == true;
+
+    return Material(
+      key: const ValueKey('me_compact_account_header'),
+      color: scheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(28),
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.28)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          Positioned(
+            right: -28,
+            top: -32,
+            child: Container(
+              width: isPhone ? 104 : 136,
+              height: isPhone ? 104 : 136,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer.withValues(alpha: 0.22),
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: isPhone ? 14 : 20,
+              vertical: isPhone ? 12 : 16,
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    GestureDetector(
+                      onTap: isAuthenticated ? onOpenProfile : onOpenAuth,
+                      child: PtiloAvatarImage(
+                        url: auth?.activeAvatarUrl ?? '',
+                        name: auth?.activeUserName ?? '访客',
+                        client: controller.client,
+                        size: isPhone ? 50 : 58,
+                      ),
+                    ),
+                    SizedBox(width: isPhone ? 12 : 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  isAuthenticated
+                                      ? (auth!.activeUserName ?? 'Pixiv 用户')
+                                      : '未登录 Pixiv 账号',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style:
+                                      (isPhone
+                                              ? Theme.of(
+                                                  context,
+                                                ).textTheme.titleMedium
+                                              : Theme.of(
+                                                  context,
+                                                ).textTheme.titleLarge)
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isAuthenticated
+                                      ? scheme.primaryContainer
+                                      : scheme.surfaceContainerHighest,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  isAuthenticated ? '已登录' : '未登录',
+                                  style: Theme.of(context).textTheme.labelSmall
+                                      ?.copyWith(
+                                        color: isAuthenticated
+                                            ? scheme.onPrimaryContainer
+                                            : scheme.onSurfaceVariant,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            isAuthenticated
+                                ? '@${auth!.activeUserAccount} · UID ${auth.activeUserId}'
+                                : '与桌面端 / CLI 共用多账号登录态（${controller.client.transport.transportName}）',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: scheme.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (!isPhone) ...[
+                      const SizedBox(width: 8),
+                      if (isEditing)
+                        OutlinedButton(
+                          onPressed: onResetBoard,
+                          child: const Text('恢复默认'),
+                        ),
+                      const SizedBox(width: 6),
+                      OutlinedButton.icon(
+                        key: const ValueKey('me_board_edit_toggle'),
+                        onPressed: onToggleEditing,
+                        icon: Icon(
+                          isEditing
+                              ? Icons.check_rounded
+                              : Icons.dashboard_customize_rounded,
+                          size: 16,
+                        ),
+                        label: Text(isEditing ? '完成布局' : '编辑小组件'),
+                      ),
+                      const SizedBox(width: 8),
+                      if (isAuthenticated) ...[
+                        FilledButton.tonalIcon(
+                          onPressed: onOpenProfile,
+                          icon: const Icon(Icons.person_rounded, size: 16),
+                          label: const Text('主页'),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      FilledButton(
+                        key: const ValueKey('me_header_auth_button'),
+                        onPressed: onOpenAuth,
+                        child: Text(isAuthenticated ? '切换账号' : '立即登录'),
+                      ),
+                    ],
+                  ],
+                ),
+                if (isPhone) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          key: const ValueKey('me_board_edit_toggle'),
+                          onPressed: onToggleEditing,
+                          child: Text(isEditing ? '完成布局' : '编辑小组件'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton(
+                          key: const ValueKey('me_header_auth_button'),
+                          onPressed: onOpenAuth,
+                          child: Text(isAuthenticated ? '切换账号' : '立即登录'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

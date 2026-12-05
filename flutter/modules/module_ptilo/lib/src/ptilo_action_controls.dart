@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:venire_design_system/venire_design_system.dart';
 
 import 'ptilo_async_image.dart';
 import 'ptilo_vector_icons.dart';
@@ -22,37 +23,15 @@ class PtiloStandaloneActionPill extends StatelessWidget {
   final VoidCallback? onLongPress;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(12),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        onLongPress: onLongPress,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (vectorIcon != null)
-                PtiloVectorIcon(vectorIcon!, size: 16, color: scheme.onSurface)
-              else if (icon != null)
-                Icon(icon, size: 16, color: scheme.onSurface),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: Theme.of(
-                  context,
-                ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => M3EButton.tonal(
+    size: M3EButtonSize.xs,
+    onPressed: onTap,
+    onLongPress: onLongPress,
+    icon: vectorIcon != null
+        ? PtiloVectorIcon(vectorIcon!, size: 16)
+        : (icon == null ? null : Icon(icon, size: 16)),
+    label: Text(label),
+  );
 }
 
 class PtiloStandaloneIconSquare extends StatelessWidget {
@@ -71,87 +50,78 @@ class PtiloStandaloneIconSquare extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(11),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
+    final icon = PtiloVectorIcon(vectorIcon, size: 17);
+    final label = switch (vectorIcon) {
+      PtiloVectorIconData.search => '搜索',
+      PtiloVectorIconData.settings => '设置',
+      PtiloVectorIconData.refresh => '刷新',
+      PtiloVectorIconData.listView => '信息流',
+      PtiloVectorIconData.gridView => '网格',
+      PtiloVectorIconData.label => '标签',
+      PtiloVectorIconData.leaderboard || PtiloVectorIconData.r18Badge => '排行榜',
+      PtiloVectorIconData.play => '快速回顾',
+      PtiloVectorIconData.backup => '云同步',
+      _ => vectorIcon.name,
+    };
+    if (onLongPress != null) {
+      // The upstream icon button does not expose a long-press action.
+      return M3EButton.tonal(
+        size: M3EButtonSize.xs.copyWith(height: size, width: size, hPadding: 0),
+        shape: M3EButtonShape.square,
+        onPressed: onTap,
         onLongPress: onLongPress,
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: Center(
-            child: PtiloVectorIcon(
-              vectorIcon,
-              size: 17,
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-      ),
+        semanticLabel: label,
+        child: icon,
+      );
+    }
+    return M3EIconButton(
+      icon: icon,
+      onPressed: onTap,
+      semanticLabel: label,
+      variant: M3EIconButtonVariant.tonal,
+      shape: M3EIconButtonShapeVariant.square,
+      size: M3EIconButtonSize.xs,
+      visualSize: Size.square(size),
+      // Keep the compact visual size without shrinking touch targets.
+      inflateHitTarget: switch (Theme.of(context).platform) {
+        TargetPlatform.android || TargetPlatform.iOS => true,
+        _ => false,
+      },
     );
   }
 }
 
-class PtiloConnectedSegmentTab extends StatelessWidget {
-  const PtiloConnectedSegmentTab({
+class PtiloDiscoverSegments extends StatelessWidget {
+  const PtiloDiscoverSegments({
     super.key,
-    required this.label,
-    required this.vectorIcon,
-    required this.selected,
-    required this.isLeft,
-    required this.onTap,
+    required this.selectedIndex,
+    required this.onChanged,
   });
 
-  final String label;
-  final PtiloVectorIconData vectorIcon;
-  final bool selected;
-  final bool isLeft;
-  final VoidCallback onTap;
+  final int selectedIndex;
+  final ValueChanged<int> onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final radius = BorderRadius.horizontal(
-      left: Radius.circular(isLeft ? 20 : 6),
-      right: Radius.circular(isLeft ? 6 : 20),
-    );
-    return Material(
-      color: selected ? scheme.primaryContainer : scheme.surfaceContainerHigh,
-      borderRadius: radius,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              PtiloVectorIcon(
-                vectorIcon,
-                size: 16,
-                color: selected
-                    ? scheme.onPrimaryContainer
-                    : scheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: selected
-                      ? scheme.onPrimaryContainer
-                      : scheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
+  Widget build(BuildContext context) => M3EButtonGroup(
+    type: M3EButtonGroupType.connected,
+    size: M3EButtonSize.xs,
+    style: M3EButtonStyle.tonal,
+    selectedIndex: selectedIndex,
+    selectionRequired: true,
+    onSelectedIndexChanged: (value) {
+      if (value != null) onChanged(value);
+    },
+    actions: const [
+      M3EButtonGroupAction(
+        icon: PtiloVectorIcon(PtiloVectorIconData.recommend, size: 16),
+        label: Text('推荐内容'),
       ),
-    );
-  }
+      M3EButtonGroupAction(
+        icon: PtiloVectorIcon(PtiloVectorIconData.label, size: 16),
+        label: Text('热门标签'),
+      ),
+    ],
+  );
 }
 
 class PtiloMobileRankMiniCard extends StatelessWidget {
@@ -171,87 +141,80 @@ class PtiloMobileRankMiniCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Material(
+    return M3ECard(
+      variant: M3ECardVariant.filled,
       borderRadius: BorderRadius.circular(18),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          width: 118,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              PtiloAsyncImage(
-                url: artwork.previewUrl,
-                client: client,
-                fit: BoxFit.cover,
-                fallbackTopColor: artwork.topColor.withValues(alpha: 0.65),
-                fallbackBottomColor: artwork.bottomColor,
-              ),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: [0.45, 1.0],
-                    colors: [Colors.transparent, Color(0xCC0A0D09)],
-                  ),
-                ),
-              ),
-              Positioned(
-                top: 8,
-                left: 8,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 2.5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: scheme.primary,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    '#$rank',
-                    style: TextStyle(
-                      color: scheme.onPrimary,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                left: 8,
-                right: 8,
-                bottom: 8,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      artwork.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      artwork.artistName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 9.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+      padding: EdgeInsets.zero,
+      elevation: 0,
+      width: 118,
+      onPressed: onTap,
+      semanticLabel: artwork.title,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          PtiloAsyncImage(
+            url: artwork.previewUrl,
+            client: client,
+            fit: BoxFit.cover,
+            fallbackTopColor: artwork.topColor.withValues(alpha: 0.65),
+            fallbackBottomColor: artwork.bottomColor,
           ),
-        ),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: [0.45, 1.0],
+                colors: [Colors.transparent, Color(0xCC0A0D09)],
+              ),
+            ),
+          ),
+          Positioned(
+            top: 8,
+            left: 8,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+              decoration: BoxDecoration(
+                color: scheme.primary,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                '#$rank',
+                style: TextStyle(
+                  color: scheme.onPrimary,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 8,
+            right: 8,
+            bottom: 8,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  artwork.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  artwork.artistName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white70, fontSize: 9.5),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_bento_detail/venire_bento_detail.dart';
@@ -6,15 +8,20 @@ import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 
 import 'ptilo_artist_and_tag_badges.dart';
 import 'ptilo_async_image.dart';
+import 'ptilo_detail_comments_pane.dart';
 import 'ptilo_feed_cards.dart';
 import 'ptilo_masonry_grid.dart';
+import 'ptilo_novel_workspace_view.dart';
+import 'ptilo_quick_review_page.dart';
 import 'ptilo_workspace_controller.dart';
+
+export 'ptilo_novel_workspace_view.dart' show PtiloNovelHandoffCallback;
 
 /// 1:1 复刻原版 Ptilo `PtiloIllustInspectorPane`（便当详情页）：
 /// - 真实多图居中轮播 + `InteractiveViewer` 无极缩放 + 多图底部缩略图条 + Rossi 阅读器无损移交；
 /// - 实时加载 `illustration.detail`（简介/原图列表）、`illustration.comments`（评论+弹幕+发评）、
 ///   `illustration.related`（相关作品横向书架）；
-/// - 零外滚自适应 Bento 翼板信息卡。
+/// - 零外滚自适应 Bento 翼板信息卡、滞回弹性借宽与底栏返回评论子视图。
 class PtiloBentoDetailView extends StatefulWidget {
   const PtiloBentoDetailView({
     super.key,
@@ -40,14 +47,21 @@ class PtiloBentoDetailView extends StatefulWidget {
 }
 
 class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
+  static const double _kBorrowEnterScrollPx = 180.0;
+  static const double _kBorrowExitScrollPx = 72.0;
+
   final TextEditingController _commentController = TextEditingController();
+  final ScrollController _sideScrollController = ScrollController();
   late int _currentPage;
   bool _showDanmaku = true;
+  bool _showFullComments = false;
+  bool _relatedFocusBoosted = false;
 
   @override
   void initState() {
     super.initState();
     _currentPage = widget.initialPage;
+    _sideScrollController.addListener(_onSideScroll);
     widget.controller.loadArtworkDetailExtras(widget.artwork);
   }
 
@@ -56,12 +70,31 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.artwork.id != widget.artwork.id) {
       _currentPage = widget.initialPage;
+      _showFullComments = false;
+      _relatedFocusBoosted = false;
       widget.controller.loadArtworkDetailExtras(widget.artwork);
+    }
+  }
+
+  void _onSideScroll() {
+    if (!_sideScrollController.hasClients) return;
+    // 滞回判定弹性借宽：借宽后右侧列表换行减少会缩短总高度，必须用独立进出阈值避免临界抖动。
+    final next = resolveScrollBorrowTarget(
+      scrollPx: _sideScrollController.offset,
+      currentlyBoosted: _relatedFocusBoosted,
+      enterThresholdPx: _kBorrowEnterScrollPx,
+      exitThresholdPx: _kBorrowExitScrollPx,
+    );
+    if (next != _relatedFocusBoosted && mounted) {
+      setState(() => _relatedFocusBoosted = next);
     }
   }
 
   @override
   void dispose() {
+    _sideScrollController
+      ..removeListener(_onSideScroll)
+      ..dispose();
     _commentController.dispose();
     super.dispose();
   }
@@ -126,6 +159,12 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                   children: [
                     CenteredMediaCarousel(
                       pageCount: totalPages.clamp(1, 200),
+                      initialPage: _currentPage,
+                      onPageChanged: (idx) {
+                        if (idx != _currentPage && mounted) {
+                          setState(() => _currentPage = idx);
+                        }
+                      },
                       onPageTap: (idx) =>
                           widget.onHandoffToRossi(art, page: idx),
                       pageBuilder: (context, index, active) {
@@ -419,18 +458,29 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
               ),
             ),
             const SizedBox(height: 8),
-            // 6. 评论区（实时读取 + 发表评论）
+            // 6. 评论区（实时读取 + 发表评论 + 展开全部评论子视图）
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '评论（${comments.length + localComments.length}）',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '评论（${comments.length + localComments.length}）',
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        TextButton(
+                          key: const ValueKey('ptilo_open_full_comments'),
+                          onPressed: () =>
+                              setState(() => _showFullComments = true),
+                          child: const Text('全部评论'),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 8),
                     Row(
@@ -535,6 +585,30 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
           ],
         );
 
+        final fullCommentsPane = PtiloDetailFullCommentsPane(
+          comments: comments,
+          localComments: localComments,
+          commentController: _commentController,
+          client: c.client,
+          onBack: () => setState(() => _showFullComments = false),
+          onSendComment: () {
+            final text = _commentController.text.trim();
+            if (text.isEmpty) return;
+            c.addComment(art.id, text);
+            _commentController.clear();
+          },
+        );
+
+        // 宽屏滚动聚焦相关作品时触发滞回弹性借宽（对齐 Ptilo `364b74f8c`），
+        // 上限约束在 min(540, maxWidth * 0.48) 以保护左侧画布最小可视面积。
+        final boostedSideW = math.min(
+          plan.sideMetaWidthDp * 1.24,
+          math.min(540.0, constraints.maxWidth * 0.48),
+        );
+        final effectiveSideW = _relatedFocusBoosted
+            ? math.max(plan.sideMetaWidthDp, boostedSideW)
+            : plan.sideMetaWidthDp;
+
         return Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -542,7 +616,9 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
               Row(
                 children: [
                   IconButton.filledTonal(
-                    onPressed: widget.onClose,
+                    onPressed: _showFullComments
+                        ? () => setState(() => _showFullComments = false)
+                        : widget.onClose,
                     icon: const Icon(Icons.arrow_back_rounded),
                   ),
                   const SizedBox(width: 12),
@@ -572,12 +648,21 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                         children: [
                           Expanded(child: mediaStage),
                           const SizedBox(width: 14),
-                          SizedBox(
-                            width: plan.sideMetaWidthDp,
-                            child: SingleChildScrollView(child: bentoInfo),
+                          AnimatedContainer(
+                            duration: VenireMotion.sidebarTransition,
+                            curve: VenireMotion.standardSpatialCurve,
+                            width: effectiveSideW,
+                            child: _showFullComments
+                                ? fullCommentsPane
+                                : SingleChildScrollView(
+                                    controller: _sideScrollController,
+                                    child: bentoInfo,
+                                  ),
                           ),
                         ],
                       )
+                    : _showFullComments
+                    ? fullCommentsPane
                     : SingleChildScrollView(
                         child: Column(
                           children: [
@@ -602,10 +687,12 @@ class PtiloBubbleWorkspaceHost extends StatefulWidget {
     super.key,
     required this.controller,
     required this.onOpenDetail,
+    this.onHandoffNovelToFushi,
   });
 
   final PtiloWorkspaceController controller;
   final ValueChanged<PtiloArtworkItem> onOpenDetail;
+  final PtiloNovelHandoffCallback? onHandoffNovelToFushi;
 
   @override
   State<PtiloBubbleWorkspaceHost> createState() =>
@@ -614,7 +701,6 @@ class PtiloBubbleWorkspaceHost extends StatefulWidget {
 
 class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
   int _artistTab = 0; // 0: 插画, 1: 漫画, 2: 收藏
-  double _novelFontSize = 16.0;
 
   @override
   Widget build(BuildContext context) {
@@ -645,7 +731,36 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
     }
 
     if (current.kind == WorkspaceBubbleKind.novel) {
-      return _buildNovelWorkspace(context, c, current);
+      return PtiloNovelWorkspaceView(
+        controller: c,
+        workspace: current,
+        onHandoffNovelToFushi: widget.onHandoffNovelToFushi,
+      );
+    }
+    if (current.kind == WorkspaceBubbleKind.specialPanel &&
+        current.specialPanelKind == SpecialPanelKind.quickReview) {
+      final reviewPool = c.knownArtworksPool.isNotEmpty
+          ? c.knownArtworksPool
+          : PtiloWorkspaceController.catalog;
+      return PtiloQuickReviewPage(
+        artworks: reviewPool,
+        controller: c.quickReview,
+        currentIndex: 0,
+        onAdvanceIndex: (_) {},
+        client: c.client,
+        bookmarkedIds: c.bookmarkedIds,
+        keptIds: c.keptIds,
+        hasAccount: c.authStatus?.authenticated ?? true,
+        isBubble: true,
+        onOpenDetail: (art) =>
+            c.bubbles.openLocalDetail(current.workspaceId, art.id),
+        onToggleBookmark: c.toggleBookmark,
+        onToggleKeep: c.toggleKeep,
+        onOpenArtist: c.openArtistBubble,
+        onMinimize: c.bubbles.collapseToFeed,
+        onClose: () => c.bubbles.dismissWorkspace(current.workspaceId),
+        onTogglePresentation: c.bubbles.toggleFloatingMode,
+      );
     }
 
     final profile = c.artistProfileCache[current.workspaceId];
@@ -867,63 +982,4 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
     );
   }
 
-  Widget _buildNovelWorkspace(
-    BuildContext context,
-    PtiloWorkspaceController c,
-    WorkspaceBubbleItem current,
-  ) {
-    final novel = c.novelReadCache[current.workspaceId];
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              IconButton.filledTonal(
-                onPressed: c.bubbles.popOneLevel,
-                icon: const Icon(Icons.arrow_back_rounded),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  novel?.title ?? current.displayTitle,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-                ),
-              ),
-              IconButton(
-                tooltip: '缩小字号',
-                onPressed: () => setState(
-                  () => _novelFontSize = (_novelFontSize - 1.5).clamp(12, 26),
-                ),
-                icon: const Icon(Icons.text_decrease_rounded),
-              ),
-              IconButton(
-                tooltip: '放大字号',
-                onPressed: () => setState(
-                  () => _novelFontSize = (_novelFontSize + 1.5).clamp(12, 26),
-                ),
-                icon: const Icon(Icons.text_increase_rounded),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Expanded(
-            child: Card(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: SelectableText(
-                  novel?.text ??
-                      '气泡工作区「${current.displayTitle}」保活运行中 · 点击小说条目后将自动经纯血 Kotlin 后端拉取完整正文。',
-                  style: TextStyle(fontSize: _novelFontSize, height: 1.8),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

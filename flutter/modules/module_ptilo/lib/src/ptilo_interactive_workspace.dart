@@ -2,22 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_design_system/venire_design_system.dart';
+import 'package:venire_shell_ui/venire_shell_ui.dart';
 import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 
 import 'ptilo_detail_and_workspace_views.dart';
-import 'ptilo_async_image.dart';
 import 'ptilo_feed_cards.dart';
 import 'ptilo_layout_density_sheet.dart';
 import 'ptilo_library_and_following_views.dart';
 import 'ptilo_masonry_grid.dart';
 import 'ptilo_navigation_shell.dart';
 import 'ptilo_quick_review_page.dart';
+import 'ptilo_reader_handoff.dart';
+import 'ptilo_me_page.dart';
 import 'ptilo_ranking_and_search_views.dart';
+import 'ptilo_settings_store.dart';
 import 'ptilo_settings_view.dart';
-import 'ptilo_utility_views.dart'
-    show PtiloDownloadsView, PtiloMeView, PtiloStatsView;
+import 'ptilo_structural_back_policy.dart';
+import 'ptilo_utility_views.dart' show PtiloDownloadsView, PtiloStatsView;
 import 'ptilo_vector_icons.dart';
 import 'ptilo_workspace_controller.dart';
+
+part 'ptilo_mobile_recommend_feed.dart';
 
 const _fallbackHotTags = [
   ('原创', '#オリジナル', Color(0xFF47573D)),
@@ -52,6 +57,7 @@ class PtiloInteractiveWorkspace extends StatefulWidget {
 
 class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
   late final PtiloWorkspaceController _controller;
+  late final PtiloSettingsStore _settingsStore;
 
   PtiloTab _activeTab = PtiloTab.discover;
   PtiloSidebarStyle _sidebarStyle = PtiloSidebarStyle.fushiExpressiveRail;
@@ -65,70 +71,54 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
   void initState() {
     super.initState();
     _controller = PtiloWorkspaceController(client: widget.client);
+    _settingsStore = PtiloSettingsStore(client: _controller.client);
     _controller.hydrateFromBackend();
+    _settingsStore.hydrate();
   }
 
   @override
   void dispose() {
+    _settingsStore.dispose();
     _controller.dispose();
     super.dispose();
   }
 
-  Future<void> _handoffToRossiReader(
-    PtiloArtworkItem art, {
-    int page = 0,
-  }) =>
+  Future<void> _handoffToRossiReader(PtiloArtworkItem art, {int page = 0}) =>
       handoffForTest(art, page: page);
 
-  /// 测试入口：直接驱动跨模块移交，避开离线目录缺原图 URL 的限制。
+  /// 测试入口：直接驱动图片/漫画打开 Rossi 阅读器组件（带会话委托与历史隔离）。
   @visibleForTesting
-  Future<void> handoffForTest(PtiloArtworkItem art, {int page = 0}) async {
-    final client = widget.client;
-    final detail = _controller.detailCache[art.id];
-    final pageUrls = (detail != null && detail.pageUrls.isNotEmpty)
-        ? detail.pageUrls
-        : art.resolvedMediaUrls;
-    // 没有可读页 URL 时不要移交：Rossi 只能拿到一个占位壳，
-    // 与其开一个空白阅读器，不如当场告诉用户这张卡还没取到原图。
-    if (pageUrls.isEmpty) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('该作品尚未取到原图地址，暂时无法移交阅读器')),
+  Future<void> handoffForTest(PtiloArtworkItem art, {int page = 0}) =>
+      handoffIllustToRossi(
+        context: context,
+        dispatcher: widget.dispatcher,
+        art: art,
+        detail: _controller.detailCache[art.id],
+        client: widget.client,
+        page: page,
+        sessionDelegate: buildPtiloReaderSessionDelegate(_controller, art),
       );
-      return;
-    }
-    final res = await widget.dispatcher.dispatch(
-      OpenMediaRequest(
-        sourceId: art.sourceId,
-        uri: 'ptilo://illust/${art.id}',
-        title: art.title,
-        initialPage: page,
-        pageUrls: pageUrls,
-        headers: const {'Referer': 'https://app-api.pixiv.net/'},
-        // 复用纯血 Kotlin 图片缓存代理（ECH / DirectSocket / Referer / 磁盘缓存），
-        // 让 Rossi 阅读器直接读本地文件，避免在 Dart 侧重写一套 Pixiv 网络栈。
-        imageFileResolver: client == null
-            ? null
-            : (url) => PtiloImageCacheCoordinator.instance.resolveToLocalPath(
-                client,
-                url,
-              ),
-        artistName: art.artistName,
-        coverUrl: art.previewUrl,
-        tags: art.tags,
-      ),
-    );
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          res.success
-              ? '已通过跨模块契约移交 ${res.handledByModuleId} 阅读器无损打开「${art.title}」第 ${page + 1} 页'
-              : '未装配阅读器模块：${res.errorMessage}',
-        ),
-      ),
-    );
-  }
+
+  /// 测试入口：直接驱动小说打开 Fushi 小说阅读器组件。
+  @visibleForTesting
+  Future<void> handoffNovelForTest({
+    required String novelId,
+    required String title,
+    required String contentText,
+    String? authorName,
+    String? seriesId,
+    String? seriesTitle,
+  }) =>
+      handoffNovelToFushi(
+        context: context,
+        dispatcher: widget.dispatcher,
+        novelId: novelId,
+        title: title,
+        contentText: contentText,
+        authorName: authorName,
+        seriesId: seriesId,
+        seriesTitle: seriesTitle,
+      );
 
   void _openDetail(PtiloArtworkItem art, {int page = 0}) {
     setState(() {
@@ -173,32 +163,67 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
     showPtiloLayoutDensitySheet(context, _controller);
   }
 
+  PtiloStructuralBackAction? _currentBackAction() =>
+      resolvePtiloStructuralBackAction(
+        bubbleBarState: _controller.bubbles.barState,
+        isWorkspaceFocused: _controller.bubbles.isWorkspaceFocused,
+        hasModalDetail: _selectedDetail != null,
+        activeTab: _activeTab,
+      );
+
+  void _handleStructuredBack(PtiloStructuralBackAction action) {
+    switch (action) {
+      case PtiloStructuralBackAction.collapseBubbleBar:
+        _controller.bubbles.setBarState(BubbleBarVisualState.collapsed);
+      case PtiloStructuralBackAction.navigateBackInWorkspace:
+        _controller.bubbles.navigateBackInWorkspace();
+      case PtiloStructuralBackAction.closeModalDetail:
+        setState(() => _selectedDetail = null);
+      case PtiloStructuralBackAction.popQuickTopBarTab:
+        setState(() => _activeTab = PtiloTab.discover);
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
-    return PtiloNavigationShell(
-      activeTab: _activeTab,
-      sidebarStyle: _sidebarStyle,
-      sidebarExpanded: _sidebarExpanded,
-      embedded: widget.embedded,
-      bubbleController: _controller.bubbles,
-      onTabSelect: _onSelectTab,
-      onToggleSidebarExpand: () =>
-          setState(() => _sidebarExpanded = !_sidebarExpanded),
-      onToggleSidebarStyle: () =>
-          setState(() => _sidebarStyle = _sidebarStyle.next),
-      onSelectBubble: (id) {
-        _controller.bubbles.selectWorkspace(id);
-        if (id.startsWith('artist:')) {
-          _controller.loadArtistWorkspace(id);
-        } else if (id.startsWith('novel:')) {
-          _controller.loadNovelContent(id);
-        }
-      },
-      onDismissBubble: (id) => _controller.bubbles.dismissWorkspace(id),
-      body: ListenableBuilder(
-        listenable: Listenable.merge([_controller, _controller.bubbles]),
-        builder: (context, _) {
-          final isPhone = MediaQuery.sizeOf(context).width < 640;
+  Widget build(BuildContext context) =>
+      VenireExpressiveThemeBridge(child: _buildWorkspace());
+
+  Widget _buildWorkspace() {
+    return ListenableBuilder(
+      listenable: Listenable.merge([_controller, _controller.bubbles, _settingsStore]),
+      builder: (context, _) {
+        final backAction = _currentBackAction();
+        return PopScope(
+          canPop: backAction == null,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && backAction != null) {
+              _handleStructuredBack(backAction);
+            }
+          },
+          child: VenireResponsiveContainer(
+      inSwimlane: widget.embedded,
+      child: PtiloNavigationShell(
+        activeTab: _activeTab,
+        reduceDockMotion: _settingsStore.boolValue('appearance.reducedMotion', false),
+        sidebarStyle: _sidebarStyle,
+        sidebarExpanded: _sidebarExpanded,
+        embedded: widget.embedded,
+        bubbleController: _controller.bubbles,
+        onTabSelect: _onSelectTab,
+        onToggleSidebarExpand: () =>
+            setState(() => _sidebarExpanded = !_sidebarExpanded),
+        onToggleSidebarStyle: () =>
+            setState(() => _sidebarStyle = _sidebarStyle.next),
+        onSelectBubble: (id) {
+          _controller.bubbles.selectWorkspace(id);
+          if (id.startsWith('artist:')) _controller.loadArtistWorkspace(id);
+          if (id.startsWith('novel:')) _controller.loadNovelContent(id);
+        },
+        onDismissBubble: (id) => _controller.bubbles.dismissWorkspace(id),
+        body: ListenableBuilder(
+          listenable: Listenable.merge([_controller, _controller.bubbles]),
+          builder: (context, _) {
+            final isPhone = VenireViewportScope.widthOf(context) < 600;
           final reviewPool = _controller.knownArtworksPool.isNotEmpty
               ? _controller.knownArtworksPool
               : PtiloWorkspaceController.catalog;
@@ -251,10 +276,22 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                 ),
               ),
               PtiloStatsView(controller: _controller),
-              PtiloMeView(controller: _controller),
+              PtiloMePage(
+                controller: _controller,
+                settingsStore: _settingsStore,
+                sidebarStyle: _sidebarStyle,
+                sidebarExpanded: _sidebarExpanded,
+                onSelectSidebarStyle: (style) =>
+                    setState(() => _sidebarStyle = style),
+                onToggleSidebarExpanded: () =>
+                    setState(() => _sidebarExpanded = !_sidebarExpanded),
+                onNavigateTab: _onSelectTab,
+                onOpenDetail: _openDetail,
+              ),
               PtiloDownloadsView(controller: _controller),
               PtiloSettingsView(
                 controller: _controller,
+                settingsStore: _settingsStore,
                 sidebarStyle: _sidebarStyle,
                 sidebarExpanded: _sidebarExpanded,
                 onSelectSidebarStyle: (style) =>
@@ -274,6 +311,7 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
               child: PtiloBubbleWorkspaceHost(
                 controller: _controller,
                 onOpenDetail: _openDetail,
+                onHandoffNovelToFushi: handoffNovelForTest,
               ),
             );
             viewKey = 'bubble:${_controller.bubbles.selectedWorkspaceId}';
@@ -321,8 +359,12 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                 ),
             ],
           );
-        },
+          },
+        ),
       ),
+    ),
+        );
+      },
     );
   }
 
@@ -790,210 +832,9 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
     );
   }
 
-  Widget _buildMobileRecommendFeed() {
-    final scheme = Theme.of(context).colorScheme;
-    final works = _controller.visibleFeedArtworks;
-    return M3RefreshIndicator(
-      onRefresh: _controller.hydrateFromBackend,
-      child: CustomScrollView(
-        slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
-          sliver: SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: scheme.primaryContainer,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      alignment: Alignment.center,
-                      child: PtiloVectorIcon(
-                        PtiloVectorIconData.icLauncherMonochrome,
-                        size: 20,
-                        color: scheme.onPrimaryContainer,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Ptilo',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const Spacer(),
-                    PtiloStandaloneIconSquare(
-                      vectorIcon: PtiloVectorIconData.backup,
-                      size: 34,
-                      onTap: _controller.triggerCloudSync,
-                    ),
-                    const SizedBox(width: 6),
-                    PtiloStandaloneIconSquare(
-                      vectorIcon: PtiloVectorIconData.settings,
-                      size: 34,
-                      onTap: () => _onSelectTab(PtiloTab.settings),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: PtiloConnectedSegmentTab(
-                        label: '推荐内容',
-                        vectorIcon: PtiloVectorIconData.recommend,
-                        selected: _mobileSegmentIndex == 0,
-                        isLeft: true,
-                        onTap: () => setState(() => _mobileSegmentIndex = 0),
-                      ),
-                    ),
-                    const SizedBox(width: 3),
-                    Expanded(
-                      child: PtiloConnectedSegmentTab(
-                        label: '热门标签',
-                        vectorIcon: PtiloVectorIconData.label,
-                        selected: _mobileSegmentIndex == 1,
-                        isLeft: false,
-                        onTap: () => setState(() => _mobileSegmentIndex = 1),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    PtiloStandaloneIconSquare(
-                      vectorIcon: PtiloVectorIconData.listView,
-                      size: 34,
-                      onTap: _controller.cycleLayoutMode,
-                      onLongPress: _showLayoutDensityPopover,
-                    ),
-                    const SizedBox(width: 6),
-                    PtiloStandaloneIconSquare(
-                      vectorIcon: PtiloVectorIconData.gridView,
-                      size: 34,
-                      onTap: _showLayoutDensityPopover,
-                    ),
-                    const SizedBox(width: 6),
-                    PtiloStandaloneIconSquare(
-                      vectorIcon: PtiloVectorIconData.play,
-                      size: 34,
-                      onTap: () => _onSelectTab(PtiloTab.quickReview),
-                    ),
-                    const SizedBox(width: 6),
-                    PtiloStandaloneIconSquare(
-                      vectorIcon: PtiloVectorIconData.r18Badge,
-                      size: 34,
-                      onTap: () => _onSelectTab(PtiloTab.ranking),
-                    ),
-                    const SizedBox(width: 6),
-                    PtiloStandaloneIconSquare(
-                      vectorIcon: PtiloVectorIconData.refresh,
-                      size: 34,
-                      onTap: _controller.hydrateFromBackend,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: scheme.primary,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '今日排行榜',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const Spacer(),
-                    GestureDetector(
-                      onTap: () => _onSelectTab(PtiloTab.ranking),
-                      child: Text(
-                        '查看更多 >',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: scheme.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 146,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: works.length.clamp(0, 6),
-                    separatorBuilder: (_, _) => const SizedBox(width: 10),
-                    itemBuilder: (context, index) {
-                      final art = works[index];
-                      return PtiloMobileRankMiniCard(
-                        rank: index + 1,
-                        artwork: art,
-                        client: _controller.client,
-                        onTap: () => _openDetail(art),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(14, 6, 14, 88),
-          sliver: SliverToBoxAdapter(
-            child: PtiloMasonryGrid<PtiloArtworkItem>(
-              items: works,
-              columnCount: _controller.layoutMode == PtiloFeedLayoutMode.stream
-                  ? 1
-                  : 2,
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              aspectRatioOf: (art) => computePtiloAspectRatio(
-                width: art.width,
-                height: art.height,
-                mode: _controller.cardAspectMode,
-              ),
-              itemBuilder: (context, art, _) => PtiloOverlayArtworkCard(
-                artwork: art,
-                client: _controller.client,
-                sourcePrefix: 'mobile',
-                bookmarkCue: _controller.bookmarkCue,
-                bookmarked: _controller.bookmarkedIds.contains(art.id),
-                isKept: _controller.keptIds.contains(art.numericId),
-                infoStyle: _controller.cardInfoStyle,
-                enableMultiCarousel: _controller.masonryMultiImageCarousel,
-                aspectRatio: computePtiloAspectRatio(
-                  width: art.width,
-                  height: art.height,
-                  mode: _controller.cardAspectMode,
-                ),
-                favoriteTags: _controller.favoriteTags,
-                blockedTags: _controller.mutedTags.toSet(),
-                onOpenDetail: () => _openDetail(art),
-                onOpenPage: (idx) => _openDetail(art, page: idx),
-                onToggleBookmark: () => _controller.toggleBookmark(art),
-                onOpenArtist: () =>
-                    _controller.openArtistBubble(art.artistId, art.artistName),
-              ),
-            ),
-          ),
-        ),
-        ],
-      ),
-    );
+  void _selectMobileSegment(int index) {
+    if (index != _mobileSegmentIndex) {
+      setState(() => _mobileSegmentIndex = index);
+    }
   }
 }

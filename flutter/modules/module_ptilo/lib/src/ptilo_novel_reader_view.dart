@@ -1,0 +1,368 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'ptilo_settings_store.dart';
+
+/// 小说合并工作室候选章节条目（支持跨系列合并与自定义/智能排序）。
+class PtiloNovelMergeItem {
+  const PtiloNovelMergeItem({
+    required this.id,
+    required this.title,
+    required this.authorName,
+    required this.content,
+    this.seriesTitle,
+  });
+
+  final String id;
+  final String title;
+  final String authorName;
+  final String content;
+  final String? seriesTitle;
+}
+
+/// 1:1 复刻原版 `NovelReaderV3`：
+/// - 详情头部将「标签与评论」置于简介/正文上方；
+/// - 内置字号/行距调节与静默自动恢复进度开关（真实写入 `PtiloSettingsStore`）；
+/// - 集成一键打开 `showPtiloNovelMergeStudioSheet` 批量合并多篇小说。
+class PtiloNovelReaderView extends StatefulWidget {
+  const PtiloNovelReaderView({
+    super.key,
+    required this.title,
+    required this.authorName,
+    required this.contentText,
+    required this.settingsStore,
+    this.tags = const [],
+    this.description = '',
+    this.comments = const [],
+    this.onClose,
+    this.onOpenMergeStudio,
+  });
+
+  final String title;
+  final String authorName;
+  final String contentText;
+  final PtiloSettingsStore settingsStore;
+  final List<String> tags;
+  final String description;
+  final List<String> comments;
+  final VoidCallback? onClose;
+  final VoidCallback? onOpenMergeStudio;
+
+  @override
+  State<PtiloNovelReaderView> createState() => _PtiloNovelReaderViewState();
+}
+
+class _PtiloNovelReaderViewState extends State<PtiloNovelReaderView> {
+  final ScrollController _scrollController = ScrollController();
+  double _progress = 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final max = _scrollController.position.maxScrollExtent;
+    final next = max <= 0 ? 0.0 : (_scrollController.offset / max).clamp(0.0, 1.0);
+    if ((next - _progress).abs() >= 0.02) {
+      setState(() => _progress = next);
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final fontSize = widget.settingsStore
+        .intValue('novelReader.fontSizeSp', 17)
+        .toDouble()
+        .clamp(13.0, 28.0);
+    final lineHeight = widget.settingsStore
+        .doubleValue('novelReader.lineHeightMultiplier', 1.75)
+        .clamp(1.2, 2.4);
+    final autoRestore = widget.settingsStore.boolValue(
+      'novelReader.autoRestoreProgress',
+      true,
+    );
+
+    return Scaffold(
+      key: const ValueKey('ptilo_novel_reader_view'),
+      appBar: AppBar(
+        leading: widget.onClose == null
+            ? null
+            : IconButton(
+                onPressed: widget.onClose,
+                icon: const Icon(Icons.arrow_back_rounded),
+              ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(
+              '${widget.authorName} · 进度 ${(_progress * 100).round()}%',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          if (widget.onOpenMergeStudio != null)
+            IconButton(
+              key: const ValueKey('novel_reader_merge_btn'),
+              tooltip: '批量小说合并工作室',
+              onPressed: widget.onOpenMergeStudio,
+              icon: const Icon(Icons.merge_type_rounded),
+            ),
+          IconButton(
+            tooltip: '减小字号',
+            onPressed: () => widget.settingsStore.setValue(
+              'novelReader.fontSizeSp',
+              (fontSize - 1).round().clamp(13, 28),
+            ),
+            icon: const Icon(Icons.text_decrease_rounded),
+          ),
+          IconButton(
+            tooltip: '增大字号',
+            onPressed: () => widget.settingsStore.setValue(
+              'novelReader.fontSizeSp',
+              (fontSize + 1).round().clamp(13, 28),
+            ),
+            icon: const Icon(Icons.text_increase_rounded),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          LinearProgressIndicator(value: _progress, minHeight: 3),
+          Expanded(
+            child: ListView(
+              controller: _scrollController,
+              padding: const EdgeInsets.fromLTRB(22, 16, 22, 96),
+              children: [
+                if (widget.tags.isNotEmpty) ...[
+                  Wrap(
+                    key: const ValueKey('novel_reader_tags_above_intro'),
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final t in widget.tags)
+                        Chip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text('#$t'),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                if (widget.comments.isNotEmpty) ...[
+                  Card(
+                    key: const ValueKey('novel_reader_comments_above_intro'),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '精选评论（${widget.comments.length}）',
+                            style: Theme.of(context).textTheme.labelLarge
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 6),
+                          for (final c in widget.comments.take(3))
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: Text(
+                                c,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                if (widget.description.isNotEmpty) ...[
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(
+                      widget.description,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                SelectableText(
+                  widget.contentText,
+                  style: TextStyle(fontSize: fontSize, height: lineHeight),
+                ),
+                const SizedBox(height: 24),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('每次静默自动恢复上次阅读进度'),
+                  value: autoRestore,
+                  onChanged: (v) => widget.settingsStore.setValue(
+                    'novelReader.autoRestoreProgress',
+                    v,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 1:1 复刻原版 `PtiloNovelMergeStudioSheet.kt`：跨系列批量合并多篇小说、智能排序与一键导出文本。
+Future<String?> showPtiloNovelMergeStudioSheet(
+  BuildContext context, {
+  required List<PtiloNovelMergeItem> items,
+}) {
+  return showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    builder: (_) => _PtiloNovelMergeStudioSheet(initialItems: items),
+  );
+}
+
+class _PtiloNovelMergeStudioSheet extends StatefulWidget {
+  const _PtiloNovelMergeStudioSheet({required this.initialItems});
+
+  final List<PtiloNovelMergeItem> initialItems;
+
+  @override
+  State<_PtiloNovelMergeStudioSheet> createState() =>
+      _PtiloNovelMergeStudioSheetState();
+}
+
+class _PtiloNovelMergeStudioSheetState
+    extends State<_PtiloNovelMergeStudioSheet> {
+  late List<PtiloNovelMergeItem> _ordered;
+
+  @override
+  void initState() {
+    super.initState();
+    _ordered = List.of(widget.initialItems);
+  }
+
+  String _buildMergedText() {
+    final buf = StringBuffer();
+    for (var i = 0; i < _ordered.length; i++) {
+      final item = _ordered[i];
+      buf.writeln('=== 第 ${i + 1} 章：${item.title}（${item.authorName}）===');
+      if (item.seriesTitle != null && item.seriesTitle!.isNotEmpty) {
+        buf.writeln('系列：${item.seriesTitle}');
+      }
+      buf.writeln();
+      buf.writeln(item.content);
+      buf.writeln('\n');
+    }
+    return buf.toString().trim();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        key: const ValueKey('ptilo_novel_merge_studio_sheet'),
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.merge_type_rounded),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '批量小说合并工作室（${_ordered.length} 篇）',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                OutlinedButton(
+                  onPressed: () {
+                    setState(() {
+                      _ordered.sort((a, b) => a.title.compareTo(b.title));
+                    });
+                  },
+                  child: const Text('智能排序'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 220,
+              child: ReorderableListView.builder(
+                itemCount: _ordered.length,
+                onReorder: (oldIdx, newIdx) {
+                  setState(() {
+                    if (newIdx > oldIdx) newIdx -= 1;
+                    final moved = _ordered.removeAt(oldIdx);
+                    _ordered.insert(newIdx, moved);
+                  });
+                },
+                itemBuilder: (context, idx) {
+                  final item = _ordered[idx];
+                  return ListTile(
+                    key: ValueKey('merge_novel_${item.id}'),
+                    dense: true,
+                    leading: CircleAvatar(
+                      radius: 13,
+                      child: Text('${idx + 1}'),
+                    ),
+                    title: Text(item.title),
+                    subtitle: Text(
+                      '${item.authorName}${item.seriesTitle != null ? ' · ${item.seriesTitle}' : ''}',
+                    ),
+                    trailing: const Icon(Icons.drag_handle_rounded),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('取消'),
+                ),
+                const SizedBox(width: 8),
+                FilledButton.icon(
+                  key: const ValueKey('novel_merge_confirm_btn'),
+                  onPressed: () {
+                    final merged = _buildMergedText();
+                    Clipboard.setData(ClipboardData(text: merged));
+                    Navigator.of(context).pop(merged);
+                  },
+                  icon: const Icon(Icons.done_all_rounded, size: 16),
+                  label: const Text('合并并复制'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

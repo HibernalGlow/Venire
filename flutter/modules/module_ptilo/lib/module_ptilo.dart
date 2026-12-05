@@ -23,7 +23,7 @@ export 'src/ptilo_workspace_controller.dart';
 ///   Android 经 `MethodChannel("org.venire.ptilo/bridge")` 进程内直连 `vendor/ptilo` KMP 核心；
 /// - 前端 1:1 复刻原版 Ptilo 全 11 个主导航 Tab、三形态侧栏、自适应瀑布流、多图轮播卡片、
 ///   气泡工作区、便当详情与快速回顾，并全面复用 Venire 公共组件。
-final class PtiloModule implements VenireUiModule {
+final class PtiloModule implements VenireUiModule, VenireEmbeddedPanelModule {
   PtiloModule({PtiloCoreTransport? transport})
     : _client = PtiloCoreClient(
         transport:
@@ -78,6 +78,20 @@ final class PtiloModule implements VenireUiModule {
     return PtiloInteractiveWorkspace(
       dispatcher: dispatcher,
       client: _client,
+    );
+  }
+
+  /// 作为 Rossi 右泳道嵌入式面板运行（ADR-0011 / ADR-0003）：
+  /// 与顶级工作区同一套 Ptilo 子树，仅由宿主泳道接管外部留白与头部。
+  @override
+  Widget buildEmbeddedPanel(
+    BuildContext context,
+    CapabilityDispatcher dispatcher,
+  ) {
+    return PtiloInteractiveWorkspace(
+      dispatcher: dispatcher,
+      client: _client,
+      embedded: true,
     );
   }
 }

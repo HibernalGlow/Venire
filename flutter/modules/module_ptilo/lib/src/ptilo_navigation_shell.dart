@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:venire_design_system/venire_design_system.dart';
+import 'package:venire_shell_ui/venire_shell_ui.dart';
 import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 
 import 'ptilo_vector_icons.dart';
@@ -16,8 +17,8 @@ abstract final class PtiloSidebarMetrics {
 
   static double width({required bool expanded, required bool isTablet}) =>
       expanded
-          ? (isTablet ? expandedTabletWidth : expandedDesktopWidth)
-          : collapsedWidth;
+      ? (isTablet ? expandedTabletWidth : expandedDesktopWidth)
+      : collapsedWidth;
 
   static double contentInset({
     required bool expanded,
@@ -102,7 +103,7 @@ enum PtiloTab {
   bool get isUtilityGroup => this == downloads || this == settings;
 }
 
-/// 融合 Ptilo 双悬浮岛 / 经典左侧轨 与 Fushi MD3E 分组侧栏 + 弹簧悬浮药丸底栏。
+/// 融合 Ptilo 双悬浮岛 / 经典左侧轨 与 Fushi MD3E 分组侧栏 + 悬浮药丸底栏。
 class PtiloNavigationShell extends StatelessWidget {
   const PtiloNavigationShell({
     super.key,
@@ -116,6 +117,8 @@ class PtiloNavigationShell extends StatelessWidget {
     required this.onSelectBubble,
     required this.onDismissBubble,
     required this.body,
+    this.embedded = false,
+    this.reduceDockMotion = false,
   });
 
   final PtiloTab activeTab;
@@ -129,11 +132,17 @@ class PtiloNavigationShell extends StatelessWidget {
   final ValueChanged<String> onDismissBubble;
   final Widget body;
 
+  /// 作为宿主泳道内的嵌入式面板运行：不画侧栏，改用顶部紧凑标签条。
+  final bool embedded;
+  final bool reduceDockMotion;
+
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final isPhone = width < 640;
-    final isTablet = width >= 640 && width < 1080;
+    // ADR-0015：按容器实际宽度（VenireViewportScope）在手机/平板/桌面三套 UI 间切换。
+    final width = VenireViewportScope.widthOf(context);
+    final isPhone = width < 600;
+    final isTablet = width >= 600 && width < 1024;
+    final effectiveExpanded = (embedded && isTablet) ? false : sidebarExpanded;
 
     if (isPhone) {
       return Scaffold(
@@ -146,6 +155,7 @@ class PtiloNavigationShell extends StatelessWidget {
               bottom: 0,
               child: _PtiloFloatingBottomDock(
                 activeTab: activeTab,
+                reduceMotion: reduceDockMotion,
                 onTabSelect: onTabSelect,
               ),
             ),
@@ -162,7 +172,7 @@ class PtiloNavigationShell extends StatelessWidget {
           children: [
             _FushiExpressiveSidebar(
               activeTab: activeTab,
-              expanded: sidebarExpanded,
+              expanded: effectiveExpanded,
               isTablet: isTablet,
               bubbleController: bubbleController,
               onTabSelect: onTabSelect,
@@ -194,7 +204,7 @@ class PtiloNavigationShell extends StatelessWidget {
           children: [
             _PtiloClassicRail(
               activeTab: activeTab,
-              expanded: sidebarExpanded,
+              expanded: effectiveExpanded,
               isTablet: isTablet,
               bubbleController: bubbleController,
               onTabSelect: onTabSelect,
@@ -210,7 +220,7 @@ class PtiloNavigationShell extends StatelessWidget {
     }
 
     final inset = PtiloSidebarMetrics.contentInset(
-      expanded: sidebarExpanded,
+      expanded: effectiveExpanded,
       isTablet: isTablet,
     );
 
@@ -229,7 +239,7 @@ class PtiloNavigationShell extends StatelessWidget {
             bottom: PtiloSidebarMetrics.edge,
             child: _PtiloFloatingIslands(
               activeTab: activeTab,
-              expanded: sidebarExpanded,
+              expanded: effectiveExpanded,
               isTablet: isTablet,
               bubbleController: bubbleController,
               onTabSelect: onTabSelect,
@@ -352,10 +362,7 @@ class _FushiExpressiveSidebar extends StatelessWidget {
 }
 
 class _FushiSectionHeader extends StatelessWidget {
-  const _FushiSectionHeader({
-    required this.title,
-    required this.expanded,
-  });
+  const _FushiSectionHeader({required this.title, required this.expanded});
 
   final String title;
   final bool expanded;
@@ -689,19 +696,13 @@ class _SidebarNavItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final bg = selected
-        ? (fushiPillStyle
-              ? scheme.primaryContainer
-              : scheme.secondaryContainer)
+        ? (fushiPillStyle ? scheme.primaryContainer : scheme.secondaryContainer)
         : Colors.transparent;
     final fg = selected
         ? (fushiPillStyle
               ? scheme.onPrimaryContainer
               : scheme.onSecondaryContainer)
         : scheme.onSurfaceVariant;
-    final targetRadius = selected
-        ? BorderRadius.circular(fushiPillStyle ? VenireShapes.full : VenireShapes.large)
-        : BorderRadius.circular(VenireShapes.medium);
-
     final item = LayoutBuilder(
       builder: (context, constraints) {
         final showLabel = expanded && constraints.maxWidth >= 110;
@@ -710,61 +711,30 @@ class _SidebarNavItem extends StatelessWidget {
             horizontal: showLabel ? 10 : 0,
             vertical: fushiPillStyle ? 1.5 : 2.5,
           ),
-          child: AnimatedContainer(
-            duration: VenireMotion.navMorphTransition,
-            curve: VenireMotion.fastSpatialCurve,
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: targetRadius,
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: onTap,
-                child: SizedBox(
-                  width: showLabel
-                      ? double.infinity
-                      : PtiloSidebarMetrics.iconTarget,
-                  height: fushiPillStyle ? 40 : PtiloSidebarMetrics.iconTarget,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Row(
-                      mainAxisAlignment: showLabel
-                          ? MainAxisAlignment.start
-                          : MainAxisAlignment.center,
-                      children: [
-                        AnimatedSwitcher(
-                          duration: VenireMotion.fastEffects,
-                          child: PtiloVectorIcon(
-                            selected ? tab.selectedIcon : tab.icon,
-                            key: ValueKey('${tab.name}:$selected'),
-                            color: fg,
-                            size: 21,
-                          ),
-                        ),
-                        if (showLabel) ...[
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              tab.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.fade,
-                              softWrap: false,
-                              style: Theme.of(context).textTheme.labelLarge
-                                  ?.copyWith(
-                                    color: fg,
-                                    fontWeight: selected
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                  ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
+          child: SizedBox(
+            width: showLabel ? double.infinity : PtiloSidebarMetrics.iconTarget,
+            child: M3EButton(
+              style: M3EButtonStyle.text,
+              shape: M3EButtonShape.square,
+              isSelected: selected,
+              semanticLabel: tab.label,
+              onPressed: onTap,
+              size: fushiPillStyle ? M3EButtonSize.sm : _sidebarButtonSize,
+              decoration: M3EButtonDecoration(
+                backgroundColor: WidgetStatePropertyAll(bg),
+                foregroundColor: WidgetStatePropertyAll(fg),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                tapTargetSize: venireCompactM3ETapTarget,
+                unselectedRadius: VenireShapes.medium,
+                selectedRadius: fushiPillStyle
+                    ? VenireShapes.full
+                    : VenireShapes.large,
+              ),
+              child: _SidebarButtonContent(
+                icon: selected ? tab.selectedIcon : tab.icon,
+                iconKey: ValueKey('${tab.name}:$selected'),
+                label: showLabel ? tab.label : null,
+                selected: selected,
               ),
             ),
           ),
@@ -773,7 +743,10 @@ class _SidebarNavItem extends StatelessWidget {
     );
 
     if (expanded) return item;
-    return Tooltip(message: tab.label, child: Center(child: item));
+    return Tooltip(
+      message: tab.label,
+      child: Center(child: item),
+    );
   }
 }
 
@@ -791,61 +764,86 @@ class _SidebarToggleButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Tooltip(
-      message: expanded ? '收起侧栏（长按/右键切换三形态）' : '展开侧栏（长按/右键切换三形态）',
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: expanded ? 10 : 0),
-        child: Material(
-          color: scheme.surfaceContainerHighest.withValues(alpha: 0.65),
-          borderRadius: BorderRadius.circular(VenireShapes.medium),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            key: const ValueKey('ptilo_sidebar_toggle'),
-            onTap: onToggleExpand,
-            onLongPress: onLongPressCustomize,
-            onSecondaryTap: onLongPressCustomize,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final showLabel = expanded && constraints.maxWidth >= 110;
-                return SizedBox(
-                  width: expanded
-                      ? double.infinity
-                      : PtiloSidebarMetrics.iconTarget,
-                  height: PtiloSidebarMetrics.iconTarget,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Row(
-                      mainAxisAlignment: showLabel
-                          ? MainAxisAlignment.start
-                          : MainAxisAlignment.center,
-                      children: [
-                        PtiloVectorIcon(
-                          PtiloVectorIconData.menu,
-                          size: 21,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                        if (showLabel) ...[
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              '收起',
-                              maxLines: 1,
-                              overflow: TextOverflow.fade,
-                              softWrap: false,
-                              style: Theme.of(context).textTheme.labelLarge
-                                  ?.copyWith(color: scheme.onSurfaceVariant),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: expanded ? 10 : 0),
+      child: Tooltip(
+        message: expanded ? '收起侧栏（长按/右键切换三形态）' : '展开侧栏（长按/右键切换三形态）',
+        child: LayoutBuilder(
+          builder: (context, constraints) => SizedBox(
+            width: expanded ? double.infinity : PtiloSidebarMetrics.iconTarget,
+            // The button owns tap/long press; only desktop context click needs an adapter.
+            child: GestureDetector(
+              onSecondaryTap: onLongPressCustomize,
+              // M3EButton 1.2.3 keeps a pointer listener after this long press
+              // replaces the sidebar. Use the SDK button for this action so the
+              // following pointer-up cannot reach a disposed upstream notifier.
+              child: FilledButton.tonal(
+                key: const ValueKey('ptilo_sidebar_toggle'),
+                onPressed: onToggleExpand,
+                onLongPress: onLongPressCustomize,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.square(
+                    PtiloSidebarMetrics.iconTarget,
                   ),
-                );
-              },
+                  backgroundColor: scheme.surfaceContainerHighest.withValues(
+                    alpha: 0.65,
+                  ),
+                  foregroundColor: scheme.onSurfaceVariant,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(VenireShapes.medium),
+                  ),
+                ),
+                child: _SidebarButtonContent(
+                  icon: PtiloVectorIconData.menu,
+                  label: expanded && constraints.maxWidth >= 110 ? '收起' : null,
+                ),
+              ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+final _sidebarButtonSize = M3EButtonSize.sm.copyWith(
+  height: PtiloSidebarMetrics.iconTarget,
+);
+
+class _SidebarButtonContent extends StatelessWidget {
+  const _SidebarButtonContent({
+    required this.icon,
+    required this.label,
+    this.iconKey,
+    this.selected = false,
+  });
+
+  final PtiloVectorIconData icon;
+  final Key? iconKey;
+  final String? label;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final glyph = PtiloVectorIcon(icon, key: iconKey, size: 21);
+    if (label == null) return glyph;
+    return Row(
+      children: [
+        glyph,
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            label!,
+            maxLines: 1,
+            overflow: TextOverflow.fade,
+            softWrap: false,
+            style: TextStyle(
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -857,10 +855,12 @@ class _SidebarToggleButton extends StatelessWidget {
 class _PtiloFloatingBottomDock extends StatelessWidget {
   const _PtiloFloatingBottomDock({
     required this.activeTab,
+    required this.reduceMotion,
     required this.onTabSelect,
   });
 
   final PtiloTab activeTab;
+  final bool reduceMotion;
   final ValueChanged<PtiloTab> onTabSelect;
 
   static const _mobileTabs = [
@@ -872,117 +872,19 @@ class _PtiloFloatingBottomDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-        child: Center(
-          heightFactor: 1,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: scheme.primaryContainer,
-              borderRadius: BorderRadius.circular(VenireShapes.full),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.24),
-                  blurRadius: 22,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final tab in _mobileTabs)
-                    _MobileDockPillItem(
-                      tab: tab,
-                      selected: tab == activeTab,
-                      onTap: () => onTabSelect(tab),
-                    ),
-                ],
-              ),
-            ),
+    final selected = _mobileTabs.indexOf(activeTab);
+    return VenireFloatingNavigation(
+      reduceMotion: reduceMotion,
+      selectedIndex: selected < 0 ? null : selected,
+      onDestinationSelected: (index) => onTabSelect(_mobileTabs[index]),
+      destinations: [
+        for (final tab in _mobileTabs)
+          VenireFloatingDestination(
+            label: tab.label,
+            icon: PtiloVectorIcon(tab.icon, size: 24),
+            selectedIcon: PtiloVectorIcon(tab.selectedIcon, size: 24),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MobileDockPillItem extends StatelessWidget {
-  const _MobileDockPillItem({
-    required this.tab,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final PtiloTab tab;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 3),
-      child: AnimatedContainer(
-        duration: VenireMotion.navMorphTransition,
-        curve: VenireMotion.fastSpatialCurve,
-        height: 48,
-        decoration: BoxDecoration(
-          color: selected ? scheme.primary : Colors.transparent,
-          borderRadius: BorderRadius.circular(
-            selected ? VenireShapes.full : VenireShapes.medium,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: selected ? 18 : 13),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AnimatedSwitcher(
-                    duration: VenireMotion.fastEffects,
-                    child: PtiloVectorIcon(
-                      selected ? tab.selectedIcon : tab.icon,
-                      key: ValueKey('mobile:${tab.name}:$selected'),
-                      size: 23,
-                      color: selected
-                          ? scheme.onPrimary
-                          : scheme.onPrimaryContainer,
-                    ),
-                  ),
-                  AnimatedSize(
-                    duration: VenireMotion.navMorphTransition,
-                    curve: VenireMotion.fastSpatialCurve,
-                    child: selected
-                        ? Padding(
-                            padding: const EdgeInsets.only(left: 8),
-                            child: Text(
-                              tab.label,
-                              style: Theme.of(context).textTheme.labelLarge
-                                  ?.copyWith(
-                                    fontSize: 13.5,
-                                    color: scheme.onPrimary,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                            ),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+      ],
     );
   }
 }
