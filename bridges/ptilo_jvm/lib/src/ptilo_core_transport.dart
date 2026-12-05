@@ -189,6 +189,26 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
       'artworkCount': 128,
     },
   ];
+  final Map<String, Object?> _syncConfig = {
+    'provider': 'NONE',
+    'webDavUrl': '',
+    'webDavRemotePath': '/Ptilo/ptilo-sync.json',
+    'webDavUsername': '',
+    'hasWebDavPassword': false,
+    'githubRepo': '',
+    'githubBranch': 'main',
+    'githubFilePath': 'ptilo-sync.json',
+    'hasGithubToken': false,
+    'conflictPolicy': 'MERGE_THREE_WAY',
+    'autoEnabled': false,
+    'intervalMinutes': 60,
+    'includeDownloadsInZip': false,
+    'includeAccount': false,
+    'includeWidgetLayouts': true,
+    'lastTimestamp': 0,
+    'lastSummary': '',
+    'widgetBoardCount': 1,
+  };
   final List<Map<String, Object?>> _accounts = [
     {
       'userId': 9001001,
@@ -576,6 +596,143 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
               'authorName': '作者',
               'text': '连接真实 Kotlin 守护进程后将展示完整小说正文。',
             },
+          },
+        );
+      case 'sync.status':
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {'ok': true, 'data': Map<String, Object?>.from(_syncConfig)},
+        );
+      case 'sync.config.save':
+        for (final key in const [
+          'provider',
+          'webDavUrl',
+          'webDavRemotePath',
+          'webDavUsername',
+          'githubRepo',
+          'githubBranch',
+          'githubFilePath',
+          'conflictPolicy',
+          'autoEnabled',
+          'intervalMinutes',
+          'includeDownloadsInZip',
+          'includeAccount',
+          'includeWidgetLayouts',
+        ]) {
+          if (params.containsKey(key)) {
+            _syncConfig[key] = params[key];
+          }
+        }
+        if ((params['webDavPassword'] as String?)?.isNotEmpty == true) {
+          _syncConfig['hasWebDavPassword'] = true;
+        }
+        if ((params['githubToken'] as String?)?.isNotEmpty == true) {
+          _syncConfig['hasGithubToken'] = true;
+        }
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {'ok': true, 'data': Map<String, Object?>.from(_syncConfig)},
+        );
+      case 'sync.test':
+        final provider = _syncConfig['provider'] as String? ?? 'NONE';
+        final url = _syncConfig['webDavUrl'] as String? ?? '';
+        final ok = provider == 'WEBDAV' ? url.isNotEmpty : provider == 'GITHUB';
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'ok': ok,
+            'data': {
+              'ok': ok,
+              'message': ok
+                  ? '连接测试通过（$provider）'
+                  : '请先配置有效的 WebDAV 服务器地址或 GitHub 仓库',
+            },
+          },
+        );
+      case 'sync.now':
+        final now = DateTime.now().millisecondsSinceEpoch;
+        final provider = _syncConfig['provider'] as String? ?? 'NONE';
+        final ok = provider != 'NONE';
+        final summary = ok ? '三路合并成功（$provider）' : '尚未启用云同步服务';
+        if (ok) {
+          _syncConfig['lastTimestamp'] = now;
+          _syncConfig['lastSummary'] = summary;
+        }
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'ok': ok,
+            'data': {
+              'ok': ok,
+              'direction': ok ? 'MERGE' : 'NO_OP',
+              'message': summary,
+              'timestamp': now,
+              'lastTimestamp': _syncConfig['lastTimestamp'],
+              'lastSummary': _syncConfig['lastSummary'],
+            },
+          },
+        );
+      case 'sync.github.create_repo':
+        final repo = (params['repoName'] as String?)?.trim();
+        final fullName = (repo == null || repo.isEmpty)
+            ? 'user/ptilo-sync-backup'
+            : (repo.contains('/') ? repo : 'user/$repo');
+        _syncConfig['githubRepo'] = fullName;
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'ok': true,
+            'data': {'fullName': fullName, 'message': '已创建私有仓库：$fullName'},
+          },
+        );
+      case 'sync.export_zip':
+        final dest = (params['destPath'] as String?) ??
+            '/tmp/ptilo-backup-loopback.zip';
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'ok': true,
+            'data': {'path': dest, 'sizeBytes': 4096, 'widgetBoardCount': 1},
+          },
+        );
+      case 'sync.import_zip':
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'ok': true,
+            'data': {
+              'message': '已成功从 ZIP 恢复设置与元数据',
+              'widgetBoardCount': 1,
+            },
+          },
+        );
+      case 'sync.widget_boards.export':
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'ok': true,
+            'data': {
+              'json': '{"widgetBoards":{}}',
+              'path': (params['destPath'] as String?) ?? '',
+              'widgetBoardCount': 1,
+            },
+          },
+        );
+      case 'sync.widget_boards.import':
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'ok': true,
+            'data': {'widgetBoardCount': 1, 'message': '已恢复 1 个小组件面板布局'},
           },
         );
       default:
