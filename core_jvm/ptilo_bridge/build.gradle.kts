@@ -42,6 +42,7 @@ dependencies {
     implementation("org.ptilo:infra-storage:0.0.0")
     implementation("org.ptilo:infra-pixiv-network:0.0.0")
     implementation("org.ptilo:infra-booru-network:0.0.0")
+    implementation("org.ptilo:infra-sync:0.0.0")
     implementation("org.ptilo:gesture-engine-core:0.0.0")
     implementation("org.ptilo:plugins-ptilo-host:0.0.0")
     implementation("org.ptilo:mcp:0.0.0")

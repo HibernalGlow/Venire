@@ -392,13 +392,21 @@ jobs:
           APK=build/app/outputs/flutter-apk/app-release.apk
           [ -f "$APK" ] || { echo "::error::构建报成功但没有 $APK"; exit 1; }
 
-          # AOT 判据：release 包必须有 libapp.so。
+          # AOT 与原生依赖判据：release 包必须同时包含 libapp.so、libwindcore.so 与 libc++_shared.so。
           # 先把清单读进变量再用 case 匹配：`unzip -l | grep -q` 在 pipefail 下会因为
           # grep 提前退出让 unzip 吃 SIGPIPE，管道整体报非零 —— 命中了也会被当成缺文件。
           LISTING=$(unzip -l "$APK")
           case "$LISTING" in
             *lib/arm64-v8a/libapp.so*) ;;
             *) echo "::error::$APK 里没有 libapp.so —— 这不是 AOT 产物"; exit 1 ;;
+          esac
+          case "$LISTING" in
+            *lib/arm64-v8a/libwindcore.so*) ;;
+            *) echo "::error::$APK 里没有 libwindcore.so —— Rossi Rust 核心未打包"; exit 1 ;;
+          esac
+          case "$LISTING" in
+            *lib/arm64-v8a/libc++_shared.so*) ;;
+            *) echo "::error::$APK 里没有 libc++_shared.so —— 启动加载 libwindcore.so 必报 dlopen failed"; exit 1 ;;
           esac
 
           BT=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -maxdepth 1 -mindepth 1 -type d | sort | tail -1)

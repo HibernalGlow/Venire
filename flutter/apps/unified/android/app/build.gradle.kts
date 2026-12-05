@@ -125,9 +125,18 @@ android {
         }
     }
 
+    val libcppJniLibsDir = layout.buildDirectory.dir("generated/libcppJniLibs")
+
     sourceSets {
         getByName("main") {
             kotlin.srcDir("../../../../../core_jvm/ptilo_bridge/src/shared/kotlin")
+            jniLibs.srcDir(libcppJniLibsDir)
+        }
+    }
+
+    packaging {
+        jniLibs {
+            pickFirsts += "**/libc++_shared.so"
         }
     }
 }
@@ -149,6 +158,7 @@ dependencies {
     implementation("org.ptilo:infra-storage:0.0.0")
     implementation("org.ptilo:infra-pixiv-network:0.0.0")
     implementation("org.ptilo:infra-booru-network:0.0.0")
+    implementation("org.ptilo:infra-sync:0.0.0")
     implementation("org.ptilo:gesture-engine-core:0.0.0")
     implementation("org.ptilo:plugins-ptilo-host:0.0.0")
     implementation("org.ptilo:mcp:0.0.0")
@@ -164,6 +174,55 @@ dependencies {
 flutter {
     source = "../.."
 }
+
+// libwindcore.so 动态依赖 NDK 的 libc++_shared.so，但 Flutter native-assets 不会自动打包它。
+// 直接从当前 Gradle 绑定的 NDK 复制到构建期 jniLibs，确保本地与 CI 产出的 unified APK 都自带
+// libc++_shared.so（覆盖 arm64-v8a / x86_64 / armeabi-v7a），杜绝 dlopen 找不到 libc++_shared.so。
+val prepareLibcppShared = tasks.register("prepareLibcppShared") {
+    val outDir = layout.buildDirectory.dir("generated/libcppJniLibs")
+    val appExt = project.extensions.getByType(com.android.build.api.dsl.ApplicationExtension::class.java)
+    val configuredNdkVersion = appExt.ndkVersion
+    val configuredNdkDir = runCatching { appExt.ndkDirectory }.getOrNull()
+    outputs.dir(outDir)
+    doLast {
+        val ndkDir = sequenceOf(
+            configuredNdkDir,
+            System.getenv("ANDROID_NDK_HOME")?.let(::File),
+            System.getenv("ANDROID_NDK_ROOT")?.let(::File),
+            System.getenv("ANDROID_HOME")?.let { File(it, "ndk/$configuredNdkVersion") },
+            System.getenv("ANDROID_SDK_ROOT")?.let { File(it, "ndk/$configuredNdkVersion") },
+        ).firstOrNull { it != null && it.isDirectory }
+            ?: error("找不到 Android NDK ($configuredNdkVersion)，无法为 libwindcore.so 打包 libc++_shared.so")
+
+        val prebuiltDir = File(ndkDir, "toolchains/llvm/prebuilt")
+            .listFiles()
+            ?.firstOrNull { it.isDirectory }
+            ?: error("NDK 目录下找不到 toolchains/llvm/prebuilt/*：$ndkDir")
+
+        val abiToTriple = mapOf(
+            "arm64-v8a" to "aarch64-linux-android",
+            "x86_64" to "x86_64-linux-android",
+            "armeabi-v7a" to "arm-linux-androideabi",
+        )
+        var copied = 0
+        for ((abi, triple) in abiToTriple) {
+            val src = File(prebuiltDir, "sysroot/usr/lib/$triple/libc++_shared.so")
+            if (!src.isFile) continue
+            val dst = File(outDir.get().asFile, "$abi/libc++_shared.so")
+            dst.parentFile.mkdirs()
+            src.copyTo(dst, overwrite = true)
+            copied++
+        }
+        check(copied > 0) {
+            "在 $prebuiltDir/sysroot/usr/lib 下未找到任何 libc++_shared.so"
+        }
+    }
+}
+
+tasks.matching { it.name == "preBuild" || (it.name.startsWith("merge") && it.name.endsWith("JniLibFolders")) }
+    .configureEach {
+        dependsOn(prepareLibcppShared)
+    }
 
 // 门禁：debug / profile / release 必须共用同一个 applicationId。
 //
