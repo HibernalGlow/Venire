@@ -1,6 +1,7 @@
 version: '3'
 
 # Venire 统一构建与分发编排（Core 与 Flutter 严格分离；共享 /Volumes/BOX/rossi-target 与 APFS ~/.gradle）
+#   task                 默认启动 Ptilo（= task dev，聚合壳 ENTRY=ptilo，--profile）
 #   task pub                 全工作区依赖解析
 #   task analyze             全工作区 Flutter/Dart 静态分析
 #   task test                运行 Dart 核心与泳道判据
@@ -9,6 +10,7 @@ version: '3'
 #   task dev:unified         运行全量聚合版（可传 ENTRY=rossi|ptilo 动态指定主入口）
 #   task dev:rossi           运行独立 Rossi 分发版
 #   task dev:ptilo           运行独立 Ptilo 分发版
+#   task hmr                 以 debug + --hot 启动 Ptilo 聚合壳，支持热重载
 
 vars:
   SDK_EXEC:
@@ -29,7 +31,7 @@ vars:
       fi
   FLUTTER: '{{.SDK_EXEC}} flutter'
   DART: '{{.SDK_EXEC}} dart'
-  ENTRY: 'rossi'
+  ENTRY: 'ptilo'
   MODE: 'profile'
   XCODE_DEVELOPER: /Applications/Xcode.app/Contents/Developer
   JDK21_HOME: /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
@@ -44,9 +46,9 @@ env:
 
 tasks:
   default:
-    desc: 列出所有可用任务
+    desc: 默认启动 Ptilo（等价于 task dev，聚合壳 ENTRY=ptilo，--profile）
     cmds:
-      - task --list
+      - task: dev
 
   pub:
     desc: 解析整个 Pub Workspace 依赖
@@ -82,13 +84,45 @@ tasks:
     cmds:
       - '{{.FLUTTER}} test flutter/packages/venire_bento_detail/test/bento_solver_check.dart'
       - '{{.FLUTTER}} test flutter/packages/venire_quick_review/test/stack_geometry_check.dart'
-      - '{{.FLUTTER}} test flutter/modules/module_ptilo/test/ptilo_ui_parity_test.dart --exclude-tags golden'
+      - task: test:expressive-settings
+      - task: test:ptilo-visual-parity
+
+  test:expressive-settings:
+    dir: flutter/packages/venire_design_system
+    cmds:
+      - '{{.FLUTTER}} test test/expressive_settings_list_test.dart test/expressive_theme_bridge_test.dart test/venire_system_colors_test.dart'
+
+  test:ptilo-visual-parity:
+    dir: flutter/modules/module_ptilo
+    cmds:
+      - '{{.FLUTTER}} test test/ptilo_ui_parity_test.dart test/ptilo_library_controls_test.dart test/ptilo_floating_navigation_test.dart --exclude-tags golden'
+
+  verify:migration:
+    desc: 运行 Ptilo 迁移账本反虚报自动门禁（源码映射 + 真后端接线 + 行为/视觉对账三道硬校验）
+    cmds:
+      - '{{.DART}} run tools/verify_migration_ledger.dart --strict'
+
+  sync:migration-ledger:
+    desc: 从 vendor/ptilo 实时源码机器派生并补全 docs/PTILO_MIGRATION_LEDGER.json（保留已有状态）
+    cmds:
+      - '{{.DART}} run tools/verify_migration_ledger.dart --sync'
+
+  test:ast-parity:
+    desc: 运行 Ptilo CMP ↔ Flutter 纯代码 AST 契约严苛门禁（枚举/常量/状态机/testTag 1:1 校验）
+    cmds:
+      - 'python3 tools/ui_parity/ast_parity/ptilo_ast_parity.py --strict'
 
   test:parity:
-    desc: 运行框架无关 Behavioral UI Parity（虚拟时钟录制 + 跨框架 CMP vs Flutter 差异门禁）
+    desc: 运行框架无关 Behavioral UI Parity + 纯代码 AST 严苛门禁
     cmds:
-      - '{{.FLUTTER}} test flutter/modules/module_ptilo/test/ptilo_behavioral_parity_test.dart'
+      - task: test:ast-parity
+      - task: test:ptilo-behavioral-traces
       - '{{.DART}} run flutter/packages/venire_ui_parity/bin/parity_diff.dart tools/ui_parity/baselines/ptilo_cmp build/parity_traces/flutter --report build/parity_report.md'
+
+  test:ptilo-behavioral-traces:
+    dir: flutter/modules/module_ptilo
+    cmds:
+      - '{{.FLUTTER}} test --dart-define="VENIRE_PARITY_TRACE_DIR={{.ROOT_DIR}}/build/parity_traces/flutter" test/ptilo_behavioral_parity_test.dart'
 
   test:ptilo-golden:
     desc: 生成/比对 Ptilo Flutter 双端 Golden 截图（与原版 Ptilo/assets/readme/showcase-hero-zh.png 对照）
@@ -100,6 +134,12 @@ tasks:
     desc: 默认启动全量聚合版 unified（默认 --profile；可用 ENTRY=rossi|ptilo MODE=debug 覆盖）
     cmds:
       - task: dev:unified
+
+  hmr:
+    desc: 以 debug + --hot 启动 Ptilo 聚合壳，支持热重载（终端按 r 热重载 / R 热重启）
+    dir: flutter/apps/unified
+    cmds:
+      - '{{.FLUTTER}} run --debug --hot -d macos --dart-define=VENIRE_ENTRY={{.ENTRY}}'
 
   dev:unified:
     desc: 运行聚合版（默认 --profile；入口可通过 ENTRY=rossi|ptilo 动态指定）

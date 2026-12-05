@@ -36,6 +36,7 @@ includeBuild("../../../../vendor/ptilo") {
         substitute(module("org.ptilo:infra-storage")).using(project(":infrastructure:storage"))
         substitute(module("org.ptilo:infra-pixiv-network")).using(project(":infrastructure:pixiv-network"))
         substitute(module("org.ptilo:infra-booru-network")).using(project(":infrastructure:booru-network"))
+        substitute(module("org.ptilo:infra-sync")).using(project(":infrastructure:sync"))
         substitute(module("org.ptilo:gesture-engine-core")).using(project(":gesture-engine:core"))
         substitute(module("org.ptilo:plugins-ptilo-host")).using(project(":plugins:ptilo-host"))
         substitute(module("org.ptilo:mcp")).using(project(":mcp"))

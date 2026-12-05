@@ -1,7 +1,23 @@
 # 与 Rossi 共用 /Volumes/BOX 上的 Rust 编译产物与增量缓存，避免重复编译大型依赖（ort/quickjs/wgpu 等）
 [build]
 target-dir = "/Volumes/BOX/rossi-target"
+# 关掉 sccache 的 rustc-wrapper。~/.cargo/config.toml 全局接了
+# `rustc-wrapper = "/opt/homebrew/bin/sccache"`，而那个 sccache 是 Homebrew rust
+# 1.100.1 的：它转发 rustc 时用 brew 自己的 sysroot（/opt/homebrew/Cellar/rust），
+# 绕过 rustup 的 rust-toolchain.toml（1.96.1）—— brew rust 没装
+# aarch64-linux-android target，交叉编译直接 E0463 can't find crate for `core`。
+# 实测 2026-12-05：`RUSTC=<rustup 1.96.1 rustc> cargo build --target
+# aarch64-linux-android` 一次通过，wrapper 是唯一致因项。
+rustc-wrapper = ""
+
+# 同样的坑，更底层：cargo 给 rustc 子进程的 PATH 被 [build] target-dir 的
+# deps 目录 + rustup lib 目录覆盖，不含任何 rustup 的 bin shim —— 于是裸 `rustc`
+# 落回 /opt/homebrew/bin/rustc（brew rust 1.100.1），又回到同一个 E0463。
+# 把 1.96.1 工具链的 bin 前置进 PATH，让 rustc 解析到 rustup 那条。
+# 实测 2026-12-05：前置后 `cargo build --target aarch64-linux-android` 直接 Finished。
+PATH = "/Users/glow/.rustup/toolchains/1.96.1-aarch64-apple-darwin/bin:/Volumes/BOX/rossi-target/debug/deps"
 
 [net]
 # 避免 libgit2 在拉取 git 依赖时报 SSL unexpected eof
 git-fetch-with-cli = true
+
