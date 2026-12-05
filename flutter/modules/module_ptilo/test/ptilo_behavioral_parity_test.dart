@@ -8,7 +8,10 @@ import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_ui_parity/venire_ui_parity.dart';
 import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 
-const String _traceOutDir = 'build/parity_traces/flutter';
+const _traceOutDir = String.fromEnvironment(
+  'VENIRE_PARITY_TRACE_DIR',
+  defaultValue: 'build/parity_traces/flutter',
+);
 
 final class _NoopDispatcher implements CapabilityDispatcher {
   @override

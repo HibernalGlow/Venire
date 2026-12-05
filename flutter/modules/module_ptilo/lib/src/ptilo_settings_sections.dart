@@ -1,0 +1,566 @@
+import 'package:flutter/material.dart';
+import 'package:venire_design_system/venire_design_system.dart';
+
+/// 1:1 对齐原版 `PtiloSettingsScreen.kt` 的全部 17 个设置一级分区。
+enum PtiloSettingSection {
+  network('网络与直连', '免代理直连、ECH/QUIC、DoH、图床镜像与网络诊断', Icons.public_rounded),
+  booruSources(
+    '多图源与 Booru',
+    'Danbooru / Gelbooru / Moebooru / e621 / Prisma 站点适配与黑名单',
+    Icons.hub_rounded,
+  ),
+  theme('主题与配色', '实时主题预览、6 套色板预设、AMOLED 纯黑与对比度', Icons.palette_rounded),
+  appearance('外观与详情', '界面语言、作品详情展开方式、多图缩略图底栏与弹幕样式', Icons.view_day_rounded),
+  navigation('导航与气泡', '三形态侧栏、Dock 布局、顶栏策略、第三种气泡与返回手势', Icons.menu_rounded),
+  pulseHub(
+    '通知与脉搏中枢',
+    '桌面侧栏中部通知、移动端顶栏微胶囊、轮播间隔与启用组件',
+    Icons.notifications_active_rounded,
+  ),
+  cards('画框与卡片', '画框比例、信息叠层、密度、多图轮播与推荐画师配置', Icons.grid_view_rounded),
+  reader('阅读器与操作', '多图查看引擎、阅读方向、操作绑定与小说阅读器排版', Icons.bolt_rounded),
+  browse('浏览与过滤', '足迹历史、私密收藏、已收藏过滤、瀑布流断点记忆与小说评论过滤', Icons.bookmark_rounded),
+  quickReview('快速回顾', '浏览布局、作品来源、未读过滤、批次数量与已读记录重置', Icons.refresh_rounded),
+  stackReview('卡片栈回顾', '卡片栈空间回顾开关、双阈值展开与弹簧物理阻尼参数', Icons.layers_rounded),
+  gestureCommands(
+    '手势命令',
+    '纯血 Kotlin 单笔轨迹手势、右键无冲突触发、实时测试与绑定',
+    Icons.gesture_rounded,
+  ),
+  aiTranslate(
+    '翻译与 AI',
+    '端侧/云端翻译引擎、直接替换/对照风格与 AI 标签识别规则',
+    Icons.translate_rounded,
+  ),
+  mute('收藏与屏蔽', '收藏标签、关注画师、屏蔽标签/画师/作品规则管理', Icons.gavel_rounded),
+  backup('同步与备份', 'WebDAV / GitHub 仓库云同步、JSON 导出与导入恢复', Icons.backup_rounded),
+  download('下载配置', '下载目录、命名模板可逆迁移、并发线程、动图格式与分类分流', Icons.folder_rounded),
+  about('关于 Ptilo', '版本号、Venire 工作区切换、致谢与 GPL-3.0 开源协议', Icons.info_rounded);
+
+  const PtiloSettingSection(this.title, this.subtitle, this.icon);
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+}
+
+/// 1:1 对齐原版 `SettingSearchEntry` 的全局设置搜索条目。
+class PtiloSettingSearchEntry {
+  const PtiloSettingSearchEntry({
+    required this.title,
+    required this.description,
+    required this.keywords,
+    required this.section,
+  });
+
+  final String title;
+  final String description;
+  final String keywords;
+  final PtiloSettingSection section;
+
+  bool matches(String query) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return false;
+    return title.toLowerCase().contains(q) ||
+        description.toLowerCase().contains(q) ||
+        keywords.toLowerCase().contains(q) ||
+        section.title.toLowerCase().contains(q);
+  }
+}
+
+const List<PtiloSettingSearchEntry> kPtiloSettingSearchIndex = [
+  PtiloSettingSearchEntry(
+    title: '实时主题预览与色板预设',
+    description: '切换白面鸮/薰衣草/樱花/抹茶等色板预设与明暗模式',
+    keywords: 'theme preview preset 主题 预览 预设 色板 深色 浅色',
+    section: PtiloSettingSection.theme,
+  ),
+  PtiloSettingSearchEntry(
+    title: 'AMOLED 纯黑与自定义种子色',
+    description: 'OLED 纯黑背景、Material 对比度与动态取色',
+    keywords: 'amoled oled black hex seed contrast 纯黑 种子色 对比度',
+    section: PtiloSettingSection.theme,
+  ),
+  PtiloSettingSearchEntry(
+    title: '画框比例与插画卡片叠层',
+    description: '瀑布流/网格比例、信息叠层、多图轮播与密度偏移',
+    keywords: 'frame card tag overlay 画框 卡片 瀑布流 比例 叠层 密度 轮播',
+    section: PtiloSettingSection.cards,
+  ),
+  PtiloSettingSearchEntry(
+    title: '三形态侧栏与 Dock 布局',
+    description: 'Fushi 侧栏、双悬浮岛、经典左侧轨与展开标签',
+    keywords: 'dock sidebar rail topbar 导航 侧栏 悬浮岛 顶栏',
+    section: PtiloSettingSection.navigation,
+  ),
+  PtiloSettingSearchEntry(
+    title: '第三种气泡（特殊界面）',
+    description: '推荐画师、快速回顾、搜索与设置以悬浮气泡打开',
+    keywords: 'bubble special panel 气泡 第三种气泡 特殊界面 悬浮',
+    section: PtiloSettingSection.navigation,
+  ),
+  PtiloSettingSearchEntry(
+    title: '通知与脉搏中枢（Pulse Hub）',
+    description: '侧栏通知、轮播间隔时间与启用组件开关',
+    keywords: 'pulse hub carousel interval widget 通知 轮播 间隔 脉搏',
+    section: PtiloSettingSection.pulseHub,
+  ),
+  PtiloSettingSearchEntry(
+    title: '界面语言与作品详情展开方式',
+    description: '简体中文/English/日本語、详情停靠与悬浮居中、多图缩略图底栏',
+    keywords: 'language detail inspector thumbnail 语言 详情 悬浮 缩略图',
+    section: PtiloSettingSection.appearance,
+  ),
+  PtiloSettingSearchEntry(
+    title: '作品弹幕数据源与垃圾过滤',
+    description: '评论/标签/作者图/推荐图弹幕源开关与 Shaft 垃圾过滤',
+    keywords: 'danmaku spam comment 弹幕 评论 垃圾过滤',
+    section: PtiloSettingSection.appearance,
+  ),
+  PtiloSettingSearchEntry(
+    title: '网络直连、DoH 与图床镜像',
+    description: 'Rust rhttp 直连、Kotlin JVM 回退、安全 DNS 与系统诊断',
+    keywords: 'network doh ech quic proxy image host 直连 代理 图床 诊断',
+    section: PtiloSettingSection.network,
+  ),
+  PtiloSettingSearchEntry(
+    title: '多图源与 Booru / Prisma 站点管理',
+    description: '管理 Danbooru / Gelbooru / Moebooru / e621 与 Prisma 继承站点',
+    keywords: 'booru prisma danbooru gelbooru moebooru e621 多图源 图源',
+    section: PtiloSettingSection.booruSources,
+  ),
+  PtiloSettingSearchEntry(
+    title: '多图阅读器与小说阅读器排版',
+    description: '分页/自适应阅读引擎、左开右开方向、小说的字号行距与导出',
+    keywords: 'reader manga novel font spacing epub 阅读器 漫画 小说 字号 行距',
+    section: PtiloSettingSection.reader,
+  ),
+  PtiloSettingSearchEntry(
+    title: '浏览历史、私密收藏与已收藏过滤',
+    description: '足迹开关、默认私密收藏、榜单/推荐过滤已收藏与瀑布流断点记忆',
+    keywords: 'history bookmark private filter checkpoint 足迹 历史 私密 过滤 断点',
+    section: PtiloSettingSection.browse,
+  ),
+  PtiloSettingSearchEntry(
+    title: '快速回顾与批次数量',
+    description: '回顾来源、已读过滤、自动下一批与重置已读记录',
+    keywords: 'quick review batch unread 快速回顾 批次 未读 重置',
+    section: PtiloSettingSection.quickReview,
+  ),
+  PtiloSettingSearchEntry(
+    title: '卡片栈回顾物理参数',
+    description: '卡片栈空间模式开关、切换/展开双阈值与临界阻尼弹簧参数',
+    keywords: 'stack review spring damping threshold 卡片栈 物理 阻尼 阈值',
+    section: PtiloSettingSection.stackReview,
+  ),
+  PtiloSettingSearchEntry(
+    title: '单笔手势命令与识别测试',
+    description: '○ 收藏、> 回顶、V 稍后再看、← 返回，纯血 Kotlin 引擎实时测试',
+    keywords: 'gesture command protractor 手势 命令 轨迹 画圈 测试 录制',
+    section: PtiloSettingSection.gestureCommands,
+  ),
+  PtiloSettingSearchEntry(
+    title: '端侧翻译与 AI 标签过滤',
+    description: '直接替换/双语对照样式、标题与标签翻译、AI 作品过滤规则',
+    keywords: 'translate ai tag model 翻译 对照 替换 端侧 模型',
+    section: PtiloSettingSection.aiTranslate,
+  ),
+  PtiloSettingSearchEntry(
+    title: '收藏标签与屏蔽规则管理',
+    description: '同步至 Kotlin 后端的标签屏蔽列表与收藏管理',
+    keywords: 'mute block blacklist tag 屏蔽 黑名单 标签',
+    section: PtiloSettingSection.mute,
+  ),
+  PtiloSettingSearchEntry(
+    title: 'WebDAV / GitHub 云同步与 JSON 导入导出',
+    description: '云同步目标配置、完整 PtiloSettings JSON 导出与恢复',
+    keywords: 'webdav github sync export import backup 云同步 备份 导出 导入',
+    section: PtiloSettingSection.backup,
+  ),
+  PtiloSettingSearchEntry(
+    title: '下载目录、命名模板可逆迁移与并发线程',
+    description: 'DownloadPathPlanner 模板应用与回滚、并发数、动图格式与 R18/AI 分流',
+    keywords: 'download path template rollback ugoira 下载 目录 模板 回滚 并发 动图',
+    section: PtiloSettingSection.download,
+  ),
+  PtiloSettingSearchEntry(
+    title: '关于 Ptilo 与 Venire 工作区切换',
+    description: '在 Venire 聚合壳中切换 Rossi / Ptilo、版本信息与 GPL-3.0 致谢',
+    keywords: 'about version license gpl venire rossi 关于 协议 工作区 切换',
+    section: PtiloSettingSection.about,
+  ),
+];
+
+/// 设置详情页内快速跳转分区锚点（1:1 对齐原版 `SettingJumpSection`）。
+class PtiloSettingJumpSection {
+  const PtiloSettingJumpSection({
+    required this.title,
+    required this.icon,
+    required this.key,
+  });
+
+  final String title;
+  final IconData icon;
+  final GlobalKey key;
+}
+
+/// 1:1 复刻原版 `SettingSectionJumpPill`：
+/// 折叠态：`1/4` primaryContainer 计数胶囊 + 图标 + `· 导出` + 下拉箭头；
+/// 展开态：22dp 圆角浮层菜单，带编号圆标与选中圆点指示。
+class PtiloSettingSectionJumpPill extends StatelessWidget {
+  const PtiloSettingSectionJumpPill({
+    super.key,
+    required this.sections,
+    required this.activeIndex,
+    required this.onSelect,
+  });
+
+  final List<PtiloSettingJumpSection> sections;
+  final int activeIndex;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    if (sections.isEmpty) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    final idx = activeIndex.clamp(0, sections.length - 1);
+    final current = sections[idx];
+
+    return PopupMenuButton<int>(
+      key: const ValueKey('ptilo_settings_jump_pill'),
+      onSelected: onSelect,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      color: scheme.surfaceContainerHigh,
+      itemBuilder: (context) => [
+        for (var i = 0; i < sections.length; i++)
+          PopupMenuItem<int>(
+            value: i,
+            child: Row(
+              children: [
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: i == idx
+                        ? scheme.primaryContainer
+                        : scheme.surfaceContainerHighest,
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    '${i + 1}',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: i == idx
+                          ? scheme.onPrimaryContainer
+                          : scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Icon(
+                  sections[i].icon,
+                  size: 16,
+                  color: i == idx ? scheme.primary : scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    sections[i].title,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: i == idx ? scheme.primary : scheme.onSurface,
+                      fontWeight: i == idx ? FontWeight.w700 : null,
+                    ),
+                  ),
+                ),
+                if (i == idx)
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: scheme.primary,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: scheme.outlineVariant.withValues(alpha: 0.65),
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                '${idx + 1}/${sections.length}',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: scheme.onPrimaryContainer,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(current.icon, size: 16, color: scheme.onSurfaceVariant),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                '· ${current.title}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 18,
+              color: scheme.onSurfaceVariant,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 1:1 复刻原版 Tomato/Ptilo `SegmentedListItem`（无边框 `surfaceContainerHigh`，首尾 24dp / 中间 6dp 圆角，2dp 间距）。
+class PtiloSegmentedTile extends StatelessWidget {
+  const PtiloSegmentedTile({
+    super.key,
+    required this.index,
+    required this.count,
+    required this.child,
+    this.onTap,
+    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+  });
+
+  final int index;
+  final int count;
+  final Widget child;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry padding;
+
+  BorderRadius _radius() {
+    if (count <= 1) return BorderRadius.circular(24);
+    if (index == 0) {
+      return const BorderRadius.vertical(
+        top: Radius.circular(24),
+        bottom: Radius.circular(6),
+      );
+    }
+    if (index == count - 1) {
+      return const BorderRadius.vertical(
+        top: Radius.circular(6),
+        bottom: Radius.circular(24),
+      );
+    }
+    return BorderRadius.circular(6);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final radius = _radius();
+    return Padding(
+      padding: EdgeInsets.only(bottom: index < count - 1 ? 2 : 0),
+      child: Material(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Padding(padding: padding, child: child),
+        ),
+      ),
+    );
+  }
+}
+
+/// 统一设置分区详情页头部（支持窄屏返回按钮，对齐原版 `LargeFlexibleTopAppBar` 视觉层次）。
+class PtiloSettingsPaneHeader extends StatelessWidget {
+  const PtiloSettingsPaneHeader({
+    super.key,
+    required this.section,
+    this.onBack,
+    this.trailing,
+  });
+
+  final PtiloSettingSection section;
+  final VoidCallback? onBack;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Row(
+        children: [
+          if (onBack != null) ...[
+            IconButton.filledTonal(
+              key: const ValueKey('ptilo_settings_detail_back'),
+              onPressed: onBack,
+              icon: const Icon(Icons.arrow_back_rounded, size: 18),
+              tooltip: '返回分类',
+            ),
+            const SizedBox(width: 10),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  section.title,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  section.subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+        ],
+      ),
+    );
+  }
+}
+
+/// 统一设置卡片容器（1:1 对齐原版 MD3E 无边框 24dp `surfaceContainerHigh` 纯色调容器）。
+class PtiloSettingsGroupCard extends StatelessWidget {
+  const PtiloSettingsGroupCard({
+    super.key,
+    required this.title,
+    this.subtitle,
+    required this.child,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: scheme.primary,
+              ),
+            ),
+            if (subtitle != null && subtitle!.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(
+                subtitle!,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            child,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 1:1 复刻原版 `PtiloSettingsBentoHome.kt` 中的 `BentoTileSurface`：
+/// - 无边框纯色调层级（默认 `surfaceContainerHigh`），仅选中态显示 `2.5dp primary` 描边 + `primaryContainer`；
+/// - 按压态平滑形变圆角（如 `28dp -> 16dp`）+ `0.965` 弹簧缩放。
+class PtiloBentoTileSurface extends StatefulWidget {
+  const PtiloBentoTileSurface({
+    super.key,
+    required this.selected,
+    required this.onTap,
+    required this.child,
+    this.cornerRadius = 28,
+    this.pressedCornerRadius = 16,
+    this.containerColor,
+  });
+
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget child;
+  final double cornerRadius;
+  final double pressedCornerRadius;
+  final Color? containerColor;
+
+  @override
+  State<PtiloBentoTileSurface> createState() => _PtiloBentoTileSurfaceState();
+}
+
+class _PtiloBentoTileSurfaceState extends State<PtiloBentoTileSurface> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final radius = _pressed ? widget.pressedCornerRadius : widget.cornerRadius;
+    final bg = widget.selected
+        ? scheme.primaryContainer
+        : (widget.containerColor ?? scheme.surfaceContainerHigh);
+
+    return AnimatedScale(
+      scale: _pressed ? 0.965 : 1.0,
+      duration: VenireMotion.fastEffects,
+      curve: Curves.easeOutCubic,
+      child: AnimatedContainer(
+        duration: VenireMotion.fastEffects,
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(radius),
+          border: widget.selected
+              ? Border.all(color: scheme.primary, width: 2.5)
+              : null,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: widget.onTap,
+            onHighlightChanged: (v) {
+              if (_pressed != v) setState(() => _pressed = v);
+            },
+            borderRadius: BorderRadius.circular(radius),
+            child: widget.child,
+          ),
+        ),
+      ),
+    );
+  }
+}

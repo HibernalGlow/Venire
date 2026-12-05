@@ -158,8 +158,93 @@ void main() {
 
       await tester.tap(find.text('移交 Rossi 阅读器全屏无损看图').first);
       await tester.pumpAndSettle();
+      // 离线目录里的卡没有原图 URL，移交必须被拦下，不能开一个空白阅读器。
+      expect(dispatcher.requests, isEmpty);
+      expect(find.textContaining('尚未取到原图地址'), findsOneWidget);
+    });
+
+    testWidgets('有原图 URL 时移交带全媒体载荷', (tester) async {
+      const viewport = Size(1280, 820);
+      tester.view.physicalSize = viewport;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final dispatcher = _RecordingDispatcher();
+      await tester.pumpWidget(
+        _wrapPtilo(viewport: viewport, dispatcher: dispatcher),
+      );
+      await tester.pumpAndSettle();
+
+      // 直接驱动移交入口，避开离线目录缺 URL 的限制。
+      final state = tester.state(find.byType(PtiloInteractiveWorkspace));
+      final art = PtiloArtworkItem(
+        id: '9001',
+        title: '测试作品',
+        translatedTitle: 'Test Work',
+        artistId: 'artist:test',
+        artistName: '测试画师',
+        translatedArtistName: 'Test Artist',
+        width: 800,
+        height: 1200,
+        pageCount: 2,
+        bookmarkCount: 0,
+        tags: const ['测试'],
+        topColor: const Color(0xFF333333),
+        bottomColor: const Color(0xFF111111),
+        artistStatus: const ArtistStatusSnapshot(
+          state: ArtistRelationshipState.neutral,
+        ),
+        previewUrl: 'https://i.pximg.net/c/540x540_70/9001_p0_master1200.jpg',
+        pageUrls: const [
+          'https://i.pximg.net/img-original/9001_p0.jpg',
+          'https://i.pximg.net/img-original/9001_p1.jpg',
+        ],
+      );
+      // ignore: invalid_use_of_protected_member
+      await (state as dynamic).handoffForTest(art, page: 1);
+      await tester.pumpAndSettle();
+
       expect(dispatcher.requests.length, 1);
-      expect(dispatcher.requests.first, isA<OpenMediaRequest>());
+      final media = dispatcher.requests.first as OpenMediaRequest;
+      expect(media.sourceId, 'pixiv');
+      expect(media.pageUrls.length, 2);
+      expect(media.initialPage, 1);
+      expect(media.title, '测试作品');
+      expect(media.artistName, '测试画师');
+      expect(media.coverUrl, isNotNull);
+      expect(media.tags, contains('测试'));
+    });
+
+    testWidgets('小说工作区经 OpenNovelRequest 移交 Fushi 小说阅读器', (tester) async {
+      const viewport = Size(1280, 820);
+      tester.view.physicalSize = viewport;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final dispatcher = _RecordingDispatcher();
+      await tester.pumpWidget(
+        _wrapPtilo(viewport: viewport, dispatcher: dispatcher),
+      );
+      await tester.pumpAndSettle();
+
+      final state = tester.state(find.byType(PtiloInteractiveWorkspace));
+      // ignore: invalid_use_of_protected_member
+      await (state as dynamic).handoffNovelForTest(
+        novelId: '778899',
+        title: '抚云间设定集',
+        contentText: '第一章 晨雾中的白面鸮。',
+        authorName: '明澈',
+      );
+      await tester.pumpAndSettle();
+
+      expect(dispatcher.requests.length, 1);
+      final req = dispatcher.requests.first as OpenNovelRequest;
+      expect(req.requiredCapability, ModuleCapability.novelReader);
+      expect(req.uri, 'ptilo://novel/778899');
+      expect(req.title, '抚云间设定集');
+      expect(req.contentText, contains('白面鸮'));
+      expect(req.authorName, '明澈');
+      expect(find.textContaining('小说阅读器打开'), findsOneWidget);
     });
 
     testWidgets('StackReviewEngine 快速回顾下滑切换与深拉展开交互一致', (tester) async {
@@ -201,8 +286,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // 验证移动端连接式双胶囊与今日排行榜渲染
-      expect(find.text('推荐内容'), findsOneWidget);
-      expect(find.text('热门标签'), findsOneWidget);
+      expect(find.text('推荐内容').hitTestable(), findsOneWidget);
+      expect(find.text('热门标签').hitTestable(), findsOneWidget);
       expect(find.text('今日排行榜'), findsOneWidget);
 
       // 验证移动端顶栏自适应让位算法在 360dp 窄屏下自动隐藏标题保全搜索框
@@ -284,7 +369,8 @@ void main() {
       // 4. 动态 / 数据 / 我的 / 下载 / 设置（含纯血 Kotlin 手势识别测试）
       await tester.tap(find.text('动态').first);
       await tester.pumpAndSettle();
-      expect(find.text('关注动态（本地镜像筛选）'), findsOneWidget);
+      expect(find.byKey(const ValueKey('ptilo_following_page')), findsOneWidget);
+      expect(find.text('关注动态'), findsOneWidget);
 
       await tester.tap(find.text('数据').first);
       await tester.pumpAndSettle();
@@ -293,7 +379,10 @@ void main() {
 
       await tester.tap(find.text('我的').first);
       await tester.pumpAndSettle();
-      expect(find.text('我的 · 多账号与云同步'), findsOneWidget);
+      expect(find.byKey(const ValueKey('ptilo_me_page')), findsOneWidget);
+      expect(find.byKey(const ValueKey('me_compact_account_header')), findsOneWidget);
+      expect(find.text('收藏与足迹'), findsOneWidget);
+      expect(find.text('外观与主题'), findsOneWidget);
 
       await tester.drag(find.text('个人资产').first, const Offset(0, -260));
       await tester.pumpAndSettle();
@@ -303,11 +392,12 @@ void main() {
 
       await tester.tap(find.text('设置').first);
       await tester.pumpAndSettle();
-      expect(find.text('设置中心（ADR-0009 / 0010 / 0011）'), findsOneWidget);
-      await tester.drag(
-        find.text('设置中心（ADR-0009 / 0010 / 0011）'),
-        const Offset(0, -600),
+      expect(find.byKey(const ValueKey('ptilo_settings_screen')), findsOneWidget);
+      expect(find.byKey(const ValueKey('ptilo_settings_bento_home')), findsOneWidget);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('bento_tile_gesture_commands')),
       );
+      await tester.tap(find.byKey(const ValueKey('bento_tile_gesture_commands')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('ptilo_gesture_test_btn')));
       await tester.pumpAndSettle();

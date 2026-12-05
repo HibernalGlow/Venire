@@ -18,6 +18,7 @@ dependencies:
   venire_quick_review: any
   venire_network_direct: any
   venire_source_contracts: any
+  venire_widget_board: any
   ptilo_jvm: any
 
 dev_dependencies:

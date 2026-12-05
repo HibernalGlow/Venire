@@ -3,6 +3,7 @@ import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_bento_detail/venire_bento_detail.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_quick_review/venire_quick_review.dart';
+import 'package:venire_shell_ui/venire_shell_ui.dart';
 
 import 'ptilo_feed_cards.dart';
 import 'ptilo_masonry_grid.dart';
@@ -138,7 +139,7 @@ class _PtiloQuickReviewPageState extends State<PtiloQuickReviewPage> {
       builder: (context, _) {
         final ctrl = widget.controller;
         final scheme = Theme.of(context).colorScheme;
-        final width = MediaQuery.sizeOf(context).width;
+        final width = VenireViewportScope.widthOf(context);
         final isPhone = width < 600;
         final horizontalPad = isPhone ? 12.0 : (width < 1024 ? 18.0 : 24.0);
         final batch = ctrl.currentBatch;
@@ -227,6 +228,13 @@ class _PtiloQuickReviewPageState extends State<PtiloQuickReviewPage> {
                                   } else if (delta < -6 && !_headerVisible) {
                                     setState(() => _headerVisible = true);
                                   }
+                                  // 滚动时无锁保存当前批次视口偏移，旁路 busy 与撤销栈且按 batchId 防串台。
+                                  ctrl.saveViewportForBatch(
+                                    targetBatchId: activeBatch.id,
+                                    scrollIndex: 0,
+                                    scrollOffset: notification.metrics.pixels
+                                        .round(),
+                                  );
                                   return false;
                                 },
                                 child: SingleChildScrollView(
@@ -352,7 +360,15 @@ class _PtiloQuickReviewPageState extends State<PtiloQuickReviewPage> {
                       onEndBatch: _confirmEndBatch,
                       onMinimize: widget.onMinimize,
                       onClose: widget.onClose,
-                      trailingBubbleSlot: widget.bottomBarTrailingSlot,
+                      // 手机端气泡入口已放在顶栏时，底栏抑制重复气泡，避免同屏上下出现两颗相同芯片。
+                      trailingBubbleSlot: shouldShowQuickReviewBottomBarBubble(
+                            hasWorkspaces: widget.bottomBarTrailingSlot != null,
+                            isPhone: isPhone,
+                            mobileBubbleInTopBar:
+                                widget.topBarTrailingSlot != null,
+                          )
+                          ? widget.bottomBarTrailingSlot
+                          : null,
                     ),
                   ),
                 ),

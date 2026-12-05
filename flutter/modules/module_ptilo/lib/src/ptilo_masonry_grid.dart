@@ -38,7 +38,10 @@ const double _kMasonryMinAspectRatio = 0.60;
 const double _kMasonryMaxAspectRatio = 1.25;
 const double _kMasonryLandscapeDamping = 0.32;
 
-/// 计算作品卡片图片宽高比（与原版 Kotlin `ptiloIllustAspectRatio` 数学完全一致）。
+/// 计算作品卡片图片宽高比（1:1 对齐原版 Ptilo `ptiloIllustAspectRatio` / `fd5db35b5`）：
+/// - `masonry` 模式下对横图（`raw > 1.0`）不直接按原比例渲染，而是施加 0.32 阻尼并封顶 `1.25`；
+/// - 原因：16:9 等横图若按原始比例 `1.75` 排入多列瀑布流会被压得极矮，导致底部文字/操作遮罩
+///   与顶部 `2P`/系列角标在画面正中碰头，彻底遮挡作品主体。
 double computePtiloAspectRatio({
   required int width,
   required int height,

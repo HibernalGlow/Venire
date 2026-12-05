@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_bento_detail/venire_bento_detail.dart';
 import 'package:venire_network_direct/venire_network_direct.dart';
+import 'package:venire_quick_review/venire_quick_review.dart';
 import 'package:venire_source_contracts/venire_source_contracts.dart';
 import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 
@@ -48,6 +49,9 @@ final class PtiloWorkspaceController extends ChangeNotifier
   @override
   final ContentSourceRegistry sourceRegistry;
   final WorkspaceBubbleController bubbles = WorkspaceBubbleController();
+  final QuickReviewController quickReview = QuickReviewController(
+    useStackMode: true,
+  );
   final BookmarkArtistCueStore bookmarkCue = BookmarkArtistCueStore();
 
   /// 仅供无 JVM 离线预览 / Widget 测试回退使用；连接真实 Kotlin 守护进程后主列表 100% 来自后端。
@@ -950,9 +954,29 @@ final class PtiloWorkspaceController extends ChangeNotifier
     notifyListeners();
   }
 
-  void triggerCloudSync() {
-    lastSyncStatus = '已同步统一压缩快照（含收藏/Keep/标签池/手势/Booru账号）';
+  bool _cloudSyncing = false;
+
+  /// 触发真实云端同步（直连纯血 Kotlin `sync.now` / `PtiloSyncCoordinator`），
+  /// 同步完成后自动刷新后端状态与账号/收藏/历史数据。
+  Future<void> triggerCloudSync() async {
+    if (_cloudSyncing) return;
+    _cloudSyncing = true;
+    lastSyncStatus = '正在执行云端双向同步…';
     notifyListeners();
+    try {
+      final res = await client.runCloudSyncNow();
+      lastSyncStatus = res.lastSummary.isNotEmpty
+          ? res.lastSummary
+          : res.message;
+      if (res.ok) {
+        await hydrateFromBackend();
+      }
+    } catch (e) {
+      lastSyncStatus = '云同步失败：$e';
+    } finally {
+      _cloudSyncing = false;
+      notifyListeners();
+    }
   }
 
   Future<void> testSampleCircleGesture() async {
@@ -983,6 +1007,7 @@ final class PtiloWorkspaceController extends ChangeNotifier
   void dispose() {
     detachExternalSourceListener();
     bubbles.dispose();
+    quickReview.dispose();
     bookmarkCue.dispose();
     super.dispose();
   }
