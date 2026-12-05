@@ -15,4 +15,5 @@
 | [ADR-0009](./0009-three-mode-sidebar-fushi-and-spring-motion.md) | 三形态侧栏（融合 Fushi Expressive 侧栏）与物理弹簧动效引擎 | 侧栏支持 `fushiExpressiveRail`/`floatingIslands`/`classicRail` 三形态热切换；落地 `SpringSimulation` 物理弹簧引擎与 `IndexedStack` 保活 | 已采纳 |
 | [ADR-0010](./0010-cross-platform-direct-network-rhttp-and-fallback.md) | 跨平台免代理直连多通道架构 | 主通道采用 Rust `rhttp`（DoH + ECH + SNI Bypass 兼容模式，借鉴 PixEz-Flutter）；保留原版 Ptilo JVM Conscrypt/Cronet 作为可选回退 | 已采纳 |
 | [ADR-0011](./0011-ptilo-pure-kotlin-cmp-compatibility.md) | Ptilo 后端纯血 Kotlin（CMP 兼容）与前端 1:1 Flutter 复刻边界 | 后端全部保持纯血 Kotlin（KMP/CMP 兼容），经 `core_jvm/ptilo_bridge` + `bridges/ptilo_jvm` 暴露；前端 `module_ptilo` 1:1 复刻 UI 并复用 Venire 公共组件 | 已采纳 |
+| [ADR-0012](./0012-behavioral-ui-parity-infrastructure.md) | Behavioral UI Parity 动态验证基础设施与 Prisma 入口收口 | 以 `ParityTrace` 四层轨迹 + 虚拟时钟采样验证交互行为等价；Prisma 不设独立入口，13 个站点适配器直接融入 Ptilo 工作区 | 已采纳 |
 | [ADR-0013](./0013-unified-app-icon-and-brand-assets.md) | 统一应用图标单一来源与 MD3 Expressive 品牌资产导出 | 拱门 + 三个迎面形体，取自庄方宜色板；SVG 为唯一来源，导出脚本只写平台工程与 `branding/`，严禁写入共享的 `asset/` 链接 | 已采纳 |
