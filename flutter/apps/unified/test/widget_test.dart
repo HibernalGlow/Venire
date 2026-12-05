@@ -49,11 +49,17 @@ void main() {
       expect(find.text('热度标签'), findsOneWidget);
       expect(find.text('当前最热'), findsOneWidget);
 
-      // 3. 在 Ptilo 中点开作品进入便当详情并点击「移交 Rossi 阅读器全屏无损看图」
+      // 3. 在 Ptilo 中点开作品进入便当详情；离线桩目录无原图 URL，
+      // 移交被当场拦下（不开空白阅读器），切回 Rossi 后首页仍为测试桩就绪态。
       await tester.tap(find.text('抚云间 · 晨雾中的白面鸮').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('移交 Rossi 阅读器全屏无损看图').first);
       await tester.pumpAndSettle();
+      expect(
+        find.textContaining('尚未取到原图地址'),
+        findsOneWidget,
+        reason: '离线目录无原图 URL 时移交必须被拦下',
+      );
 
       // 关闭详情页，从 Ptilo 顶栏设置入口进入设置并切回 Rossi
       await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
@@ -68,8 +74,8 @@ void main() {
         find.byKey(const ValueKey('ptilo_settings_switch_rossi')),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('已无损承接'), findsOneWidget);
-      expect(find.text('抚云间 · 晨雾中的白面鸮'), findsOneWidget);
+      expect(find.text('Rossi 测试桩就绪'), findsOneWidget);
+      expect(find.text('设置与工作区'), findsOneWidget);
     },
   );
 
