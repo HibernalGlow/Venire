@@ -9,6 +9,9 @@
   - 修改核心代码时遵循「先子后主」：先确认子模块处于 `venire` 分支，在子模块内完成提交（不污染原仓库默认分支），再回 Venire 主仓更新 gitlink 指针；合并上游在 `venire` 分支执行，后期可按需 `merge` / `cherry-pick` 反补原仓库。
 - **Ptilo 后端 Rust 单一真源 + 双绑定（[ADR-0018](docs/adr/0018-ptilo-rustification-and-dual-bindings.md)，修订 [ADR-0011](docs/adr/0011-ptilo-pure-kotlin-cmp-compatibility.md)）**：
   - 新增 Ptilo 后端能力（领域模型、Search V3、12 维榜单、标签池、Keep/收藏/稍后再看/屏蔽、下载调度、手势识别、统计与同步、CLI/MCP）一律落在 `vendor/ptilo/rust/`（Venire 侧软链 `core/ptilo_rust`）的框架无关 Rust crate；Flutter 经 `PtiloBackendRouter` 的 FRB 2.12.0 通道、CMP 经 Gobley/UniFFI 双绑定消费。
+  - **Flutter → Rust 优先走 FRB 生成绑定**：Ptilo 经 `PtiloBackendRouter` 接 FRB，业务与 UI 不直接调用 `dart:ffi`、手写 C ABI 或动态库符号。网络、文件、数据库及耗时计算走异步绑定，不得在 UI isolate 阻塞；`async` / `Future` 包装同步原生调用不算异步边界。
+  - **Kotlin/CMP → Rust 优先走 Gobley + UniFFI 生成绑定**：Android 与 Desktop 共用 UniFFI 契约，不新增手写 JNI/JNA 业务绑定；底层由生成器管理的 FFI 不在限制范围内。耗时调用不得阻塞主线程。
+  - 现有手写原生桥只作为过渡兼容，不作为新能力接入模板。确有生成绑定无法覆盖的平台或 ABI 缺口，须在评审记录理由、隔离层、线程验证及退役条件；切流须证明实际命中生成绑定，不能以回退通过替代。
   - Kotlin 后端与 `core_jvm/ptilo_bridge` / `bridges/ptilo_jvm` 在 M0–M4 过渡期保留为兼容回退路径，不再承载新增业务逻辑；严禁在 Dart 或 Kotlin 适配层再写一份平行真源。Room 数据原地接管、单写入权与四象限验证按 ADR-0018 执行。
 - **Ptilo 前端 1:1 UI 复刻 + 公共组件复用**：
   - `flutter/modules/module_ptilo` 1:1 复刻原版 Ptilo 的 UI 交互与信息密度，但必须复用 Venire 公共组件（`venire_design_system`、`venire_shell_ui`、`venire_workspace_bubbles`、`venire_bento_detail`、`venire_quick_review`、`venire_network_direct`、`venire_contracts`、`venire_widget_board`），不得重复造轮子。

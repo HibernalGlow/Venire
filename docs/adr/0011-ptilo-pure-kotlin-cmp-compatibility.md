@@ -31,6 +31,7 @@
      - `vendor/ptilo` 的 `upstream/pixiv-shaft` 与 `upstream/pipixiv` 是**构建期硬依赖**：7 个模块的 `build.gradle.kts` 直接从它们抽源码进 generated 目录，缺了会在 Sync/Extract 任务里失败。CI 必须显式递归拉这两个（`upstream/kototoro` 只有 `:reader` 用，unified 不引 `:reader`，可不拉）。
 3. **前端 1:1 UI 复刻 + 复用 Venire 公共组件**
    - `flutter/modules/module_ptilo` 1:1 复刻原版 Ptilo 全部 11 个主导航 Tab（推荐、发现、榜单、动态、搜索、收藏、回顾、数据、我的、下载、设置）、画师/小说/搜索气泡工作区与便当详情页。
+   - **阅读器本体不在复刻范围内**：图片/漫画归 Rossi，小说归 Fushi；Ptilo 只对账详情与回顾入口、宿主接入和来源数据回传，见 [ADR-0015](./0015-reader-component-reuse-session-delegate-and-swimlane-responsive.md)。
    - 所有跨模块公共能力与 UI 骨架必须优先复用 Venire 公共包（`venire_design_system`、`venire_workspace_bubbles`、`venire_bento_detail`、`venire_quick_review`、`venire_network_direct`、`venire_contracts`），并遵守模块隔离规则（禁止横向 import 其他 `modules/*`）。
    - 免代理直连网络策略由 `venire_network_direct` 统一调度（ADR-0010），支持 Rust `rhttp`（DoH/ECH/SNI-Bypass）与原版 Ptilo JVM 通道切换。
 4. **单文件行数上限（继承 Ptilo 规范）**

@@ -1,5 +1,7 @@
 # Ptilo 单 Rust 统一引擎收口与 Kotlin 退役方案
 
+> 历史交接记录。Flutter 已改用 `PtiloRustFrbTransport`，不再沿用本文的手写 Dart FFI 路径；现行运行时规则见 [ADR-0018](../adr/0018-ptilo-rustification-and-dual-bindings.md)。
+
 ## 1. 真正统一的单 Rust 架构（Venire Flutter 与 Ptilo CMP 共用唯一动态库）
 
 - **唯一 Rust 工作区**：`vendor/ptilo/rust/`（Venire 通过 `core/ptilo_rust -> ../vendor/ptilo/rust` 对称软链挂载，符合 ADR-0003 独立反补）

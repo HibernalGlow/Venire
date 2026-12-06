@@ -1,7 +1,7 @@
 # `flutter/modules/module_ptilo/` Agent 规则（前端 1:1 UI 复刻）
 
-- **前后端职责边界（[ADR-0011](../../../docs/adr/0011-ptilo-pure-kotlin-cmp-compatibility.md)）**：
-  1. **后端纯血 Kotlin**：一切数据获取、筛选、收藏/Keep/稍后再看/屏蔽、按需标签池、下载调度、手势识别与统计均通过 `bridges/ptilo_jvm` 调用纯 Kotlin 后端，严禁在 UI 层塞入静态假数据充当完成态。
+- **前后端职责边界（以 [ADR-0018](../../../docs/adr/0018-ptilo-rustification-and-dual-bindings.md) 为准，[ADR-0011](../../../docs/adr/0011-ptilo-pure-kotlin-cmp-compatibility.md) 保留过渡回退）**：
+  1. **Rust 真源与生成绑定**：数据获取、筛选、收藏/Keep/稍后再看/屏蔽、标签池、下载、手势和统计均经 `PtiloCoreClient`；Flutter → Rust 优先使用路由后的 FRB 异步生成绑定，UI 不直接碰 `dart:ffi` 或阻塞式原生调用。Kotlin/CMP → Rust 使用 Gobley + UniFFI，现有纯 Kotlin 实现仅作回退。不得在 UI 塞静态假数据充当完成态，也不得在适配层另写业务实现。
   2. **前端 1:1 复刻**：严格对齐原版 Ptilo 的 11 个主导航 Tab、桌面三形态侧栏（Fushi Expressive / 双悬浮岛 / 经典轨）、移动端悬浮胶囊底栏、4 态画师/3 态标签、原位收藏画师联体快跳胶囊、零外滚便当详情、评论弹幕与 `StackReviewEngine` 快速回顾。
   3. **优先复用 Venire 公共组件**：必须复用 `venire_design_system`、`venire_shell_ui`、`venire_workspace_bubbles`、`venire_bento_detail`、`venire_quick_review`、`venire_network_direct` 与 `venire_contracts`，禁止横向 import `module_rossi` / `module_fushi` / `module_prisma`。
   4. **跨模块移交**：点击看图/全屏阅读通过 `CapabilityDispatcher.dispatch(OpenMediaRequest(...))` 移交 Rossi 阅读器。
