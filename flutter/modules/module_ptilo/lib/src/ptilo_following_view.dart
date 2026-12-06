@@ -47,7 +47,7 @@ class _PtiloFollowingViewState extends State<PtiloFollowingView> {
   void _selectRestrict(String next) {
     if (_restrict == next) return;
     setState(() => _restrict = next);
-    widget.controller.loadFollowingFeed(refresh: true);
+    widget.controller.loadFollowingFeed(refresh: true, restrict: next);
   }
 
   @override

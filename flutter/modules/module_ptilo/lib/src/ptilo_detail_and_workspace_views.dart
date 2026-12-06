@@ -8,8 +8,10 @@ import 'package:venire_bento_detail/venire_bento_detail.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 
+import 'ptilo_ai_compare_viewer.dart';
 import 'ptilo_artist_and_tag_badges.dart';
 import 'ptilo_async_image.dart';
+import 'ptilo_context_menu_and_ugoira.dart';
 import 'ptilo_detail_comments_pane.dart';
 import 'ptilo_extra_dialogs.dart';
 import 'ptilo_feature_dialogs.dart';
@@ -259,6 +261,20 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                         child: DanmakuOverlay(
                           enabledSources: c.danmakuSources,
                           entries: danmakuEntries,
+                        ),
+                      ),
+                    if (art.mediaType == PtiloMediaLens.ugoira)
+                      Positioned(
+                        left: 12,
+                        right: 12,
+                        bottom: 12,
+                        child: Center(
+                          child: PtiloUgoiraControlsOverlay(
+                            frameCount: totalPages.clamp(2, 120),
+                            onFrameChanged: (idx) => setState(
+                              () => _currentPage = idx.clamp(0, totalPages - 1),
+                            ),
+                          ),
                         ),
                       ),
                   ],
@@ -536,50 +552,80 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                 ),
               ),
             ),
-            // 7. 相关作品横向书架
+            // 7. 相关作品微型瀑布流 + 分页加载（对齐原版 `aec0be7bc`）
             if (related.isNotEmpty) ...[
               const SizedBox(height: 8),
               Card(
+                key: const ValueKey('ptilo_detail_related_micro_masonry'),
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        t.ptilo.related_related_length(ph1: related.length),
-                        style: Theme.of(context).textTheme.titleSmall
-                            ?.copyWith(fontWeight: FontWeight.w700),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              t.ptilo.related_related_length(
+                                ph1: related.length,
+                              ),
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          if (c.loadingMoreRelated)
+                            const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                        ],
                       ),
                       const SizedBox(height: 8),
-                      SizedBox(
-                        height: 150,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: related.length,
-                          separatorBuilder: (_, _) => const SizedBox(width: 8),
-                          itemBuilder: (context, idx) {
-                            final item = related[idx];
-                            return SizedBox(
-                              width: 112,
-                              child: PtiloOverlayArtworkCard(
-                                artwork: item,
-                                client: c.client,
-                                sourcePrefix: 'related',
-                                bookmarkCue: c.bookmarkCue,
-                                bookmarked: c.bookmarkedIds.contains(item.id),
-                                favoriteTags: c.favoriteTags,
-                                blockedTags: c.mutedTags.toSet(),
-                                onOpenDetail: () => widget.onOpenArtwork(item),
-                                onToggleBookmark: () => c.toggleBookmark(item),
-                                onOpenArtist: () => c.openArtistBubble(
-                                  item.artistId,
-                                  item.artistName,
-                                ),
+                      PtiloMasonryGrid<PtiloArtworkItem>(
+                        items: related,
+                        columnCount: 2,
+                        mainAxisSpacing: 8,
+                        crossAxisSpacing: 8,
+                        itemBuilder: (context, item, _) =>
+                            PtiloOverlayArtworkCard(
+                              artwork: item,
+                              client: c.client,
+                              sourcePrefix: 'related',
+                              bookmarkCue: c.bookmarkCue,
+                              bookmarked: c.bookmarkedIds.contains(item.id),
+                              isKept: c.keptIds.contains(item.numericId),
+                              infoStyle: PtiloCardInfoStyle.minimal,
+                              aspectRatio: computePtiloAspectRatio(
+                                width: item.width,
+                                height: item.height,
+                                mode: PtiloCardAspectMode.masonry,
                               ),
-                            );
-                          },
-                        ),
+                              favoriteTags: c.favoriteTags,
+                              blockedTags: c.mutedTags.toSet(),
+                              onOpenDetail: () => widget.onOpenArtwork(item),
+                              onToggleBookmark: () => c.toggleBookmark(item),
+                              onOpenArtist: () => c.openArtistBubble(
+                                item.artistId,
+                                item.artistName,
+                              ),
+                            ),
                       ),
+                      if ((c.relatedNextCursorCache[art.id] ?? '')
+                          .isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Center(
+                          child: FilledButton.tonal(
+                            key: const ValueKey(
+                              'ptilo_detail_related_load_more',
+                            ),
+                            onPressed: c.loadingMoreRelated
+                                ? null
+                                : () => c.loadMoreRelatedArtworks(art),
+                            child: const Text('加载更多相关作品'),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -618,13 +664,21 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
             children: [
               Row(
                 children: [
-                  IconButton.filledTonal(
-                    onPressed: _showFullComments
-                        ? () => setState(() => _showFullComments = false)
-                        : widget.onClose,
-                    icon: const Icon(Icons.arrow_back_rounded),
-                  ),
-                  const SizedBox(width: 12),
+                  if (_showFullComments ||
+                      !(widget.settingsStore?.boolValue(
+                            'appearance.detailHideTopCloseButton',
+                            false,
+                          ) ??
+                          false)) ...[
+                    IconButton.filledTonal(
+                      key: const ValueKey('ptilo_detail_top_close_btn'),
+                      onPressed: _showFullComments
+                          ? () => setState(() => _showFullComments = false)
+                          : widget.onClose,
+                      icon: const Icon(Icons.arrow_back_rounded),
+                    ),
+                    const SizedBox(width: 12),
+                  ],
                   Expanded(
                     child: Text(
                       t
@@ -665,12 +719,30 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                             widget.settingsStore ??
                             PtiloSettingsStore(client: c.client);
                         showPtiloThumbnailBarCustomizeDialog(context, store);
+                      } else if (value == 'ai_compare') {
+                        final currentUrl = _currentPage < pageUrls.length
+                            ? pageUrls[_currentPage]
+                            : art.previewUrl;
+                        showPtiloAiCompareDialog(
+                          context,
+                          title: art.displayTitle(
+                            c.translationStyle,
+                            c.translationEnabled,
+                          ),
+                          originalUrl: currentUrl,
+                          enhancedUrl: currentUrl,
+                          client: c.client,
+                          fallbackTopColor: art.topColor,
+                          fallbackBottomColor: art.bottomColor,
+                        );
                       } else if (value == 'reverse_search') {
                         showPtiloReverseSearchDialog(
                           context,
                           artworkTitle: art.title,
                           imageUrl: art.previewUrl,
                         );
+                      } else if (value == 'close_detail') {
+                        widget.onClose();
                       }
                     },
                     itemBuilder: (context) => [
@@ -715,12 +787,31 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                         ),
                       ),
                       const PopupMenuItem<String>(
+                        value: 'ai_compare',
+                        child: ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.compare_rounded, size: 18),
+                          title: Text('AI 增强分屏对比'),
+                        ),
+                      ),
+                      const PopupMenuItem<String>(
                         value: 'reverse_search',
                         child: ListTile(
                           dense: true,
                           contentPadding: EdgeInsets.zero,
                           leading: Icon(Icons.image_search_rounded, size: 18),
                           title: Text('以图搜图 (SauceNAO / IQDB)'),
+                        ),
+                      ),
+                      const PopupMenuDivider(),
+                      const PopupMenuItem<String>(
+                        value: 'close_detail',
+                        child: ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.close_rounded, size: 18),
+                          title: Text('关闭作品详情'),
                         ),
                       ),
                     ],

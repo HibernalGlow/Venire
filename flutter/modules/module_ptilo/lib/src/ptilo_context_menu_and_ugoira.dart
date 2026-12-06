@@ -121,6 +121,7 @@ class _PtiloSceneContextMenuRegionState
           key: ValueKey('ptilo_context_menu_${widget.title.hashCode}'),
           behavior: HitTestBehavior.opaque,
           onSecondaryTapDown: (d) => _showMenu(context, d.globalPosition),
+          onLongPressStart: (d) => _showMenu(context, d.globalPosition),
           child: widget.child,
         ),
       ),

@@ -8,6 +8,7 @@ import 'package:ptilo_jvm/ptilo_jvm.dart';
 
 import 'ptilo_async_image.dart';
 import 'ptilo_extra_pages_and_panes.dart';
+import 'ptilo_novel_reader_view.dart';
 import 'ptilo_workspace_controller.dart';
 
 /// 数据统计与性能监控中心（对齐原版 `StatsScreen` 与 `性能监控中心`）。
@@ -448,6 +449,7 @@ class PtiloDownloadsView extends StatefulWidget {
 
 class _PtiloDownloadsViewState extends State<PtiloDownloadsView> {
   late final TextEditingController _templateController;
+  final Set<String> _selectedTaskIds = <String>{};
 
   @override
   void initState() {
@@ -475,10 +477,55 @@ class _PtiloDownloadsViewState extends State<PtiloDownloadsView> {
           children: [
             Icon(Icons.download_for_offline_rounded, color: scheme.primary),
             const SizedBox(width: 8),
-            Text(
-              t.ptilo.download_center_reversible_template_migration,
-              style: Theme.of(context).textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.w700),
+            Expanded(
+              child: Text(
+                t.ptilo.download_center_reversible_template_migration,
+                style: Theme.of(context).textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+            FilledButton.tonalIcon(
+              key: const ValueKey('downloads_batch_novel_merge_btn'),
+              onPressed: () {
+                final selectedTasks = _selectedTaskIds.isEmpty
+                    ? c.downloadTasks
+                    : c.downloadTasks
+                          .where((t) => _selectedTaskIds.contains(t.taskId))
+                          .toList(growable: false);
+                final items = selectedTasks.isNotEmpty
+                    ? [
+                        for (final task in selectedTasks)
+                          PtiloNovelMergeItem(
+                            id: '${task.workId}',
+                            title: task.title,
+                            authorName: t.ptilo.unknown_author,
+                            content: task.outputPath,
+                          ),
+                      ]
+                    : [
+                        for (final n
+                            in c.knownArtworksPool.where(
+                              (a) => a.mediaType == PtiloMediaLens.novel,
+                            ))
+                          PtiloNovelMergeItem(
+                            id: n.id,
+                            title: n.title,
+                            authorName: n.artistName,
+                            content: n.caption,
+                          ),
+                      ];
+                showPtiloNovelMergeStudioSheet(
+                  context,
+                  items: items,
+                  client: c.client,
+                );
+              },
+              icon: const Icon(Icons.merge_type_rounded, size: 16),
+              label: Text(
+                _selectedTaskIds.isEmpty
+                    ? '小说合并工作台'
+                    : '合并已选 (${_selectedTaskIds.length})',
+              ),
             ),
           ],
         ),
@@ -547,6 +594,16 @@ class _PtiloDownloadsViewState extends State<PtiloDownloadsView> {
           Card(
             margin: const EdgeInsets.only(bottom: 8),
             child: ListTile(
+              leading: Checkbox(
+                value: _selectedTaskIds.contains(task.taskId),
+                onChanged: (checked) => setState(() {
+                  if (checked == true) {
+                    _selectedTaskIds.add(task.taskId);
+                  } else {
+                    _selectedTaskIds.remove(task.taskId);
+                  }
+                }),
+              ),
               title: Text(task.title),
               subtitle: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
