@@ -19,7 +19,7 @@ class PtiloBubbleWorkspaceHost extends StatefulWidget {
 }
 
 class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
-  int _artistTab = 0; // 0: 插画, 1: 漫画, 2: 收藏
+  int _artistTab = 0; // 0: 全部/插画, 1: 漫画, 2: 收藏
 
   @override
   Widget build(BuildContext context) {
@@ -30,24 +30,6 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
       (w) => w.workspaceId == activeId,
       orElse: () => c.bubbles.workspaces.first,
     );
-
-    final localDetailId = current.activeLocalDetailId;
-    if (localDetailId != null) {
-      final detailArt = c.knownArtworksPool.firstWhere(
-        (a) => a.id == localDetailId,
-        orElse: () => PtiloWorkspaceController.catalog.first,
-      );
-      return PtiloBentoDetailView(
-        artwork: detailArt,
-        controller: c,
-        initialPage: 0,
-        onClose: c.bubbles.popOneLevel,
-        onOpenArtwork: (nextArt, {int page = 0}) =>
-            c.bubbles.openLocalDetail(current.workspaceId, nextArt.id),
-        onOpenTagSearch: (_) => c.bubbles.unfocusToMain(),
-        onHandoffToRossi: (art, {int page = 0}) => widget.onOpenDetail(art),
-      );
-    }
 
     if (current.kind == WorkspaceBubbleKind.novel) {
       return PtiloNovelWorkspaceView(
@@ -84,27 +66,48 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
 
     final profile = c.artistProfileCache[current.workspaceId];
     final isFollowed = c.followedArtistIds.contains(current.workspaceId);
-    final List<PtiloArtworkItem> works = switch (_artistTab) {
-      0 =>
+    final allArtistWorks =
         c.artistIllustsCache[current.workspaceId] ??
-            c.knownArtworksPool
-                .where((a) => a.artistId == current.workspaceId)
-                .toList(growable: false),
-      1 => c.artistMangaCache[current.workspaceId] ?? const [],
-      _ => c.artistBookmarksCache[current.workspaceId] ?? const [],
+        c.knownArtworksPool
+            .where((a) => a.artistId == current.workspaceId)
+            .toList(growable: false);
+    final mangaWorks = c.artistMangaCache[current.workspaceId] ?? const [];
+    final bookmarkWorks =
+        c.artistBookmarksCache[current.workspaceId] ?? const [];
+    final List<PtiloArtworkItem> works = switch (_artistTab) {
+      0 => allArtistWorks,
+      1 => mangaWorks,
+      _ => bookmarkWorks,
     };
 
-    return Stack(
+    final isBooruArtist =
+        current.workspaceId.startsWith('booru:') ||
+        allArtistWorks.any((w) => w.sourceId != 'pixiv');
+    final sourceBadge = isBooruArtist
+        ? (allArtistWorks
+                  .where((w) => w.sourceId != 'pixiv')
+                  .map((w) => w.sourceId)
+                  .firstOrNull ??
+              'booru')
+        : null;
+
+    final artistFeedBody = Stack(
       children: [
         CustomScrollView(
           slivers: [
-            // 画师顶栏（仅头像、昵称、简介/统计与关注按钮，操作下沉至底部悬浮胶囊）
+            // 画师顶栏（1:1 对齐 CMP 49_workspace_artist / 75_booru_artist_workspace 无边框胶囊栏）
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
               sliver: SliverToBoxAdapter(
-                child: Card(
+                child: Material(
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(22),
+                  clipBehavior: Clip.antiAlias,
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -114,19 +117,55 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
                               url: profile?.avatarUrl ?? '',
                               name: profile?.name ?? current.displayTitle,
                               client: c.client,
-                              size: 46,
+                              size: 36,
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: 10),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    profile?.name ?? current.displayTitle,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleLarge
-                                        ?.copyWith(fontWeight: FontWeight.w800),
+                                  Row(
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          profile?.name ?? current.displayTitle,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleMedium
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                        ),
+                                      ),
+                                      if (sourceBadge != null) ...[
+                                        const SizedBox(width: 6),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: scheme.tertiaryContainer,
+                                            borderRadius: BorderRadius.circular(
+                                              999,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            sourceBadge.toUpperCase(),
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .labelSmall
+                                                ?.copyWith(
+                                                  color: scheme
+                                                      .onTertiaryContainer,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                   Text(
                                     profile != null
@@ -137,12 +176,9 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
                                                 ph3: profile.totalNovels,
                                                 ph4: profile.totalFollowUsers,
                                               )
-                                        : t.ptilo
-                                              .bubble_workspace_current_displaytitle_keep_alive_running_back_stack_depth_c_bubbles_focusstack_length(
-                                                ph1: current.displayTitle,
-                                                ph2:
-                                                    c.bubbles.focusStack.length,
-                                              ),
+                                        : '${t.ptilo.illustrations} ${allArtistWorks.length} · ${t.ptilo.manga} ${mangaWorks.length}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: Theme.of(context)
                                         .textTheme
                                         .labelSmall
@@ -153,7 +189,12 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
                                 ],
                               ),
                             ),
+                            const SizedBox(width: 8),
                             FilledButton.tonal(
+                              style: FilledButton.styleFrom(
+                                shape: const StadiumBorder(),
+                                visualDensity: VisualDensity.compact,
+                              ),
                               onPressed: () =>
                                   c.toggleFollowArtist(current.workspaceId),
                               child: Text(
@@ -166,34 +207,71 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
                         ),
                         if (profile != null &&
                             profile.comment.trim().isNotEmpty) ...[
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 8),
                           Text(
                             profile.comment.trim(),
-                            maxLines: 3,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          children: [
-                            ChoiceChip(
-                              label: Text(t.ptilo.illustrations),
-                              selected: _artistTab == 0,
-                              onSelected: (_) => setState(() => _artistTab = 0),
-                            ),
-                            ChoiceChip(
-                              label: Text(t.ptilo.manga),
-                              selected: _artistTab == 1,
-                              onSelected: (_) => setState(() => _artistTab = 1),
-                            ),
-                            ChoiceChip(
-                              label: Text(t.ptilo.public_bookmark),
-                              selected: _artistTab == 2,
-                              onSelected: (_) => setState(() => _artistTab = 2),
-                            ),
-                          ],
+                        const SizedBox(height: 10),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              for (final tab in [
+                                (
+                                  idx: 0,
+                                  label:
+                                      '${t.ptilo.illustrations} ${profile?.totalIllusts ?? allArtistWorks.length}',
+                                ),
+                                (
+                                  idx: 1,
+                                  label:
+                                      '${t.ptilo.manga} ${profile?.totalManga ?? mangaWorks.length}',
+                                ),
+                                (
+                                  idx: 2,
+                                  label:
+                                      '${t.ptilo.public_bookmark} ${bookmarkWorks.length}',
+                                ),
+                              ]) ...[
+                                if (tab.idx > 0) const SizedBox(width: 6),
+                                Material(
+                                  color: _artistTab == tab.idx
+                                      ? scheme.primaryContainer
+                                      : scheme.surfaceContainerHigh,
+                                  shape: const StadiumBorder(),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: InkWell(
+                                    onTap: () =>
+                                        setState(() => _artistTab = tab.idx),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 6,
+                                      ),
+                                      child: Text(
+                                        tab.label,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelMedium
+                                            ?.copyWith(
+                                              color: _artistTab == tab.idx
+                                                  ? scheme.onPrimaryContainer
+                                                  : scheme.onSurfaceVariant,
+                                              fontWeight: _artistTab == tab.idx
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w500,
+                                            ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -202,7 +280,7 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
               ),
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 96),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
               sliver: works.isEmpty
                   ? SliverToBoxAdapter(
                       child: Center(
@@ -306,5 +384,110 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
         ),
       ],
     );
+
+    final localDetailId = current.activeLocalDetailId;
+    if (localDetailId != null) {
+      final worksById = {
+        for (final art in allArtistWorks) art.id: art,
+        for (final art in c.knownArtworksPool) art.id: art,
+      };
+      final detailArt =
+          worksById[localDetailId] ?? PtiloWorkspaceController.catalog.first;
+      final isPhone = VenireViewportScope.widthOf(context) < 600;
+      final detail = PtiloLiveDetailHost(
+        artwork: detailArt,
+        controller: c,
+        isPhone: isPhone,
+        initialPage: 0,
+        background: artistFeedBody,
+        onClose: c.bubbles.popOneLevel,
+        onOpenArtwork: (nextArt, {int page = 0}) =>
+            c.bubbles.openLocalDetail(current.workspaceId, nextArt.id),
+        onOpenTagSearch: (_) => c.bubbles.unfocusToMain(),
+        onHandoffToRossi: (art, {int page = 0}) => widget.onOpenDetail(art),
+        onHandoffNovel:
+            ({
+              required String novelId,
+              required String title,
+              required String contentText,
+              String? authorName,
+              String? seriesId,
+              String? seriesTitle,
+            }) async {
+              if (widget.onHandoffNovelToFushi != null) {
+                await widget.onHandoffNovelToFushi!(
+                  novelId: novelId,
+                  title: title,
+                  contentText: contentText,
+                  authorName: authorName,
+                  seriesId: seriesId,
+                  seriesTitle: seriesTitle,
+                );
+              }
+            },
+      );
+      if (!isPhone) return detail;
+
+      // On phones the detail covers the feed, so keep the workspace's local
+      // work selection and back action visible above the inspector.
+      final localWorks = [
+        for (final id in current.localDetailStack)
+          if (worksById[id] case final art?) art,
+      ];
+      return Column(
+        children: [
+          Material(
+            key: const ValueKey('ptilo_artist_workspace_local_details'),
+            color: scheme.surfaceContainerLow,
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: t.ptilo.back_one_level,
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  onPressed: c.bubbles.popOneLevel,
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsetsDirectional.only(end: 12),
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        for (final art in localWorks)
+                          ChoiceChip(
+                            key: ValueKey(
+                              'ptilo_artist_workspace_work_${art.id}',
+                            ),
+                            label: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 220),
+                              child: Text(
+                                art.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            selected: art.id == localDetailId,
+                            onSelected: (selected) {
+                              if (selected && art.id != localDetailId) {
+                                c.bubbles.openLocalDetail(
+                                  current.workspaceId,
+                                  art.id,
+                                );
+                              }
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(child: detail),
+        ],
+      );
+    }
+
+    return artistFeedBody;
   }
 }

@@ -7,6 +7,7 @@ import 'package:venire_design_system/venire_design_system.dart';
 
 import 'ptilo_direct_test_pane.dart';
 import 'ptilo_network_mode_settings.dart';
+import 'ptilo_settings_l10n.dart';
 import 'ptilo_settings_sections.dart';
 import 'ptilo_settings_store.dart';
 import 'ptilo_workspace_controller.dart';
@@ -179,10 +180,13 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
       ),
     ];
 
-    return ListView(
-      key: const ValueKey('settings_pane_network'),
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 110),
-      children: [
+    return VenireExpressiveThemeBridge(
+      child: Material(
+        color: ptiloSettingsPaneBackground(scheme),
+        child: ListView(
+          key: const ValueKey('settings_pane_network'),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 110),
+          children: [
         if (widget.onBack != null) ...[
           Align(
             alignment: Alignment.centerLeft,
@@ -816,7 +820,9 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
             ),
           ),
         ],
-      ],
+        ],
+        ),
+      ),
     );
   }
 }

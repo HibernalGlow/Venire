@@ -77,6 +77,7 @@ class PtiloSearchBar extends StatelessWidget {
                 shape: const StadiumBorder(),
                 clipBehavior: Clip.antiAlias,
                 child: SizedBox(
+                  key: const ValueKey('ptilo_search_bar_face'),
                   height: isCompact ? 46 : 48,
                   child: Padding(
                     padding: const EdgeInsets.only(left: 8, right: 6),
@@ -120,38 +121,38 @@ class PtiloSearchBar extends StatelessWidget {
                         if (hasText)
                           IconButton(
                             key: const ValueKey('ptilo_search_clear_btn'),
-                            tooltip: '清空',
-                            visualDensity: VisualDensity.compact,
-                            constraints: const BoxConstraints.tightFor(
-                              width: 28,
-                              height: 28,
+                            tooltip: t.ptilo.clear_search_text,
+                            style: IconButton.styleFrom(
+                              fixedSize: const Size.square(28),
+                              minimumSize: Size.zero,
+                              padding: EdgeInsets.zero,
+                              visualDensity: VisualDensity.standard,
+                              tapTargetSize: MaterialTapTargetSize.padded,
                             ),
-                            padding: EdgeInsets.zero,
                             icon: const Icon(Icons.close_rounded, size: 15),
                             onPressed: onClear,
                           ),
                         const SizedBox(width: 4),
-                        SizedBox(
-                          height: 34,
-                          child: FilledButton(
-                            key: const ValueKey('ptilo_search_submit_btn'),
-                            onPressed: isLoading ? null : onSubmit,
-                            style: FilledButton.styleFrom(
-                              shape: const StadiumBorder(),
-                              padding: EdgeInsets.symmetric(
-                                horizontal: isCompact ? 14 : 16,
-                              ),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        FilledButton(
+                          key: const ValueKey('ptilo_search_submit_btn'),
+                          onPressed: isLoading ? null : onSubmit,
+                          style: FilledButton.styleFrom(
+                            shape: const StadiumBorder(),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: isCompact ? 14 : 16,
                             ),
-                            child: Text(
-                              searchType == PtiloSearchType.urlJump
-                                  ? '前往'
-                                  : t.ptilo.search,
-                              style: textTheme.labelLarge?.copyWith(
-                                color: scheme.onPrimary,
-                              ),
+                            minimumSize: Size.zero,
+                            fixedSize: const Size.fromHeight(34),
+                            visualDensity: VisualDensity.standard,
+                            tapTargetSize: MaterialTapTargetSize.padded,
+                            textStyle: textTheme.labelLarge?.copyWith(
+                              fontWeight: FontWeight.w600,
                             ),
+                          ),
+                          child: Text(
+                            searchType == PtiloSearchType.urlJump
+                                ? t.ptilo.search_go_to
+                                : t.ptilo.search,
                           ),
                         ),
                       ],
@@ -492,17 +493,21 @@ class PtiloSearchSourceScopeStrip extends StatelessWidget {
   const PtiloSearchSourceScopeStrip({
     super.key,
     required this.controller,
-    required this.onOpenLocalPools,
-    required this.onOpenVisibilitySettings,
+    this.onOpenLocalPools,
+    this.onOpenVisibilitySettings,
     required this.onOpenTagWorkspace,
     required this.onOpenSubscriptions,
+    this.showExternalOverview = true,
+    this.showMediaFilter = true,
   });
 
   final PtiloWorkspaceController controller;
-  final VoidCallback onOpenLocalPools;
-  final VoidCallback onOpenVisibilitySettings;
+  final VoidCallback? onOpenLocalPools;
+  final VoidCallback? onOpenVisibilitySettings;
   final VoidCallback onOpenTagWorkspace;
   final VoidCallback onOpenSubscriptions;
+  final bool showExternalOverview;
+  final bool showMediaFilter;
 
   String _activeSourceLabel() {
     if (controller.activeSearchSourceId == 'pixiv') return 'Pixiv';
@@ -607,20 +612,24 @@ class PtiloSearchSourceScopeStrip extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              ActionChip(
-                key: const ValueKey('ptilo_search_pools_sheet_btn'),
-                label: const Text('本地采集池'),
-                shape: const StadiumBorder(),
-                onPressed: onOpenLocalPools,
-              ),
-              const SizedBox(width: 8),
-              ActionChip(
-                key: const ValueKey('ptilo_search_provider_visibility_btn'),
-                label: const Text('图源显隐'),
-                shape: const StadiumBorder(),
-                onPressed: onOpenVisibilitySettings,
-              ),
+              if (onOpenLocalPools != null) ...[
+                const SizedBox(width: 8),
+                ActionChip(
+                  key: const ValueKey('ptilo_search_pools_sheet_btn'),
+                  label: const Text('本地采集池'),
+                  shape: const StadiumBorder(),
+                  onPressed: onOpenLocalPools,
+                ),
+              ],
+              if (onOpenVisibilitySettings != null) ...[
+                const SizedBox(width: 8),
+                ActionChip(
+                  key: const ValueKey('ptilo_search_provider_visibility_btn'),
+                  label: const Text('图源显隐'),
+                  shape: const StadiumBorder(),
+                  onPressed: onOpenVisibilitySettings,
+                ),
+              ],
               const SizedBox(width: 8),
               ActionChip(
                 key: const ValueKey('ptilo_search_tag_workspace_btn'),
@@ -638,16 +647,13 @@ class PtiloSearchSourceScopeStrip extends StatelessWidget {
             ],
           ),
         ),
-        if (hasExternal) ...[
+        if (hasExternal && showExternalOverview) ...[
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
               color: scheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: scheme.outlineVariant.withValues(alpha: 0.28),
-              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -717,26 +723,90 @@ class PtiloSearchSourceScopeStrip extends StatelessWidget {
             ),
           ),
         ],
-        const SizedBox(height: 6),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final lens in PtiloMediaLens.values) ...[
-                FilterChip(
-                  label: Text(lens.label, style: textTheme.labelMedium),
-                  selected: controller.searchMediaType == lens,
-                  shape: const StadiumBorder(),
-                  visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  onSelected: (_) => controller.setSearchMediaType(lens),
-                ),
-                const SizedBox(width: 6),
+        if (showMediaFilter) ...[
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final lens in PtiloMediaLens.values) ...[
+                  FilterChip(
+                    key: ValueKey('ptilo_search_media_${lens.apiValue}'),
+                    label: Text(
+                      switch (lens) {
+                        PtiloMediaLens.all => t.ptilo.all,
+                        PtiloMediaLens.illust => t.ptilo.search_media_illust,
+                        PtiloMediaLens.manga => t.ptilo.manga,
+                        PtiloMediaLens.ugoira => t.ptilo.search_media_ugoira,
+                        PtiloMediaLens.novel => t.ptilo.novel,
+                      },
+                      maxLines: 1,
+                    ),
+                    labelStyle: textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                    selected: controller.searchMediaType == lens,
+                    showCheckmark: false,
+                    shape: const StadiumBorder(),
+                    // Ink would otherwise add the inside stroke as padding.
+                    side: controller.searchMediaType == lens
+                        ? BorderSide.none
+                        : BorderSide(
+                            color: scheme.outlineVariant,
+                            strokeAlign: BorderSide.strokeAlignOutside,
+                          ),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    // Keep the CMP's 32 dp face and a separate tap target.
+                    visualDensity: VisualDensity.standard,
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
+                    onSelected: (_) => controller.setSearchMediaType(lens),
+                  ),
+                  const SizedBox(width: 6),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
+        ],
       ],
+    );
+  }
+}
+
+/// 1:1 复刻原版 `SharedSearchWarningsBanner`：跨源/Booru 能力限制与降级提示条。
+class PtiloSearchWarningsBanner extends StatelessWidget {
+  const PtiloSearchWarningsBanner({super.key, required this.warnings});
+
+  final List<String> warnings;
+
+  @override
+  Widget build(BuildContext context) {
+    if (warnings.isEmpty) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return Material(
+      key: const ValueKey('ptilo_search_warnings_banner'),
+      color: scheme.secondaryContainer.withValues(alpha: 0.72),
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < warnings.take(3).length; i++) ...[
+              if (i > 0) const SizedBox(height: 2),
+              Text(
+                warnings[i],
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onSecondaryContainer,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

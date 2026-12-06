@@ -1,12 +1,13 @@
 # 动态（Following）全深度横竖屏组合截图对账单
 
 - **对账范围**：从「动态 (Following)」出发的完整垂直链路（Depth 0 动态首页 → Depth 1 回顾与气泡层 → Depth 2 画师页与作品详情层）
-- **视口组合**：横屏 Desktop `1280×800` + 竖屏 Mobile `390×844`
+- **视口组合**：横屏 Desktop `1280×840` + 竖屏 Mobile `400×890`（逻辑像素；CMP 移动 PNG 为 3×）
 - **基线来源**：原版 Ptilo CMP 实测截图已归档至 `docs/parity/screenshots/following_slice/baseline_*.png`（共 20 张：横屏 10 张 + 竖屏 10 张）
 - **Venire 截图生成命令**（宿主机执行）：
   ```bash
+  cd flutter/modules/module_ptilo
   mise exec flutter@3.50.0 -- flutter test \
-    flutter/modules/module_ptilo/test/ptilo_following_depth_matrix_golden_test.dart \
+    test/ptilo_following_depth_matrix_golden_test.dart \
     --update-goldens
   ```
 
@@ -14,12 +15,12 @@
 
 | 深度 | 场景与可切换组件状态 | 原版 Ptilo 基线截图（横 / 竖） | Venire 组合矩阵截图（横 / 竖） | 当前状态 |
 | :--- | :--- | :--- | :--- | :--- |
-| **Depth 0** | 动态首页 · 瀑布流 · 全部关注 | `baseline_landscape_07_following.png` / `baseline_portrait_07_following.png` | `venire_landscape_07_following_masonry.png` / `venire_portrait_07_following_masonry.png` | 代码已按基线 1:1 重构，待宿主机落盘 PNG |
-| **Depth 0** | 动态首页 · 社交信息流 · 公开关注 | `baseline_landscape_07_following.png` / `baseline_portrait_07_following.png` | `venire_landscape_07_following_social.png` / `venire_portrait_07_following_social.png` | 代码已支持，待宿主机落盘 PNG |
-| **Depth 1** | 快速回顾（从动态 `▶` 直达：网格 / 卡片栈） | `baseline_landscape_20_quick_review_grid.png` / `baseline_portrait_20_quick_review_grid.png` / `baseline_*_21_quick_review_stack_lab.png` | `venire_landscape_20_quick_review.png` / `venire_portrait_20_quick_review.png` | 待落盘对比并按需精修 |
-| **Depth 1** | 工作区气泡与快捷中枢 | `baseline_landscape_02_workspace_bubbles_and_hub.png` / `baseline_portrait_02_workspace_bubbles_and_hub.png` | `venire_landscape_49_workspace_artist_bubble.png` / `venire_portrait_49_workspace_artist_bubble.png` | 待落盘对比并按需精修 |
-| **Depth 2** | 推荐画师 & 画师主页工作区 | `baseline_*_68_dialog_recommended_artists.png` / `baseline_*_49_workspace_artist.png` | `venire_landscape_49_workspace_artist_bubble.png` / `venire_portrait_49_workspace_artist_bubble.png` | 待落盘对比并按需精修 |
-| **Depth 2** | 作品详情（横屏侧栏停靠 / 竖屏悬浮居中） | `baseline_landscape_46_inspector_illust_side.png` / `baseline_portrait_47_inspector_illust_floating.png` | `venire_landscape_46_detail_inspector.png` / `venire_portrait_46_detail_inspector.png` | 待落盘对比并按需精修 |
+| **Depth 0** | 动态首页 · 瀑布流 · 全部关注 | `baseline_landscape_07_following.png` / `baseline_portrait_07_following.png` | `venire_landscape_07_following_masonry.png` / `venire_portrait_07_following_masonry.png` | 已落盘；离线样本，待完整视觉验收 |
+| **Depth 0** | 动态首页 · 社交信息流 · 公开关注 | `baseline_landscape_07_following.png` / `baseline_portrait_07_following.png` | `venire_landscape_07_following_social.png` / `venire_portrait_07_following_social.png` | 已落盘；基线未区分公开信息流 |
+| **Depth 1** | 快速回顾（从动态 `▶` 直达：网格 / 卡片栈深拉） | `baseline_landscape_20_quick_review_grid.png` / `baseline_portrait_20_quick_review_grid.png` / `baseline_*_21_quick_review_stack_lab.png` | `venire_*_20_quick_review.png` / `venire_*_21_quick_review_expanded.png` | 已落盘；CMP `21` 是实验室，仅作参考 |
+| **Depth 1** | 工作区气泡与快捷中枢 | `baseline_landscape_02_workspace_bubbles_and_hub.png` / `baseline_portrait_02_workspace_bubbles_and_hub.png` | 无独立 `02` 捕获 | 未验收 |
+| **Depth 2** | 从动态打开画师工作区 | `baseline_*_49_workspace_artist.png`（CMP 另含已打开的作品详情） | `venire_landscape_49_workspace_artist_bubble.png` / `venire_portrait_49_workspace_artist_bubble.png` | 见第 6 节 |
+| **Depth 2** | 作品详情（横屏侧栏停靠 / 竖屏悬浮居中） | `baseline_landscape_46_inspector_illust_side.png` / `baseline_portrait_47_inspector_illust_floating.png` | `venire_landscape_46_detail_inspector.png` / `venire_portrait_46_detail_inspector.png` | 见第 6 节 |
 
 ## 2. Depth 0（动态首页）首轮视觉对比与已落地整改
 
@@ -62,3 +63,10 @@
 - **新捕获并已修复的 2 项真实 UI 缺陷（待重跑 `following` 截图矩阵复验）**：
   1. **快速回顾三层底栏叠压与竖屏右下角溢出（`venire_*_20_quick_review.png` / `venire_portrait_21_quick_review_expanded.png`）**：`PtiloQuickReviewPage` 的 `QuickReviewBottomBar` 原先直接通过 `Stack` 叠在 `PtiloSpringStackReviewStage` 底部操作胶囊正上方（横屏互遮，竖屏再与 `_PtiloFloatingBottomDock` 三层叠压且产生黄黑溢出条纹）。已在 `ptilo_quick_review_page.dart` 改为分栏排布并加入 `84dp` 手机底栏安全避让，并在 `ptilo_quick_review_stage.dart` 收紧操作胶囊按钮尺寸（36×36dp）。
   2. **卡堆卡片底部残留 `(collapsed)` 调试英文**：已在 `ptilo_quick_review_stage.dart` 移除 `_phase.name`，仅保留 `'${art.artistName} · 下滑切换 / 深拉展开'`。
+
+
+## 6. Track 4 复拍与保留项（2026-12-06）
+
+- 从「动态」点 `▶` 进入实际回顾页，断言网格可见后采集 `20`；对同一批次切卡堆、模拟深拉并断言「展开空间」后采集 `21`。CMP 的 `21` 是独立实验室，不是实际回顾展开态，不能证明视觉等价。
+- 从回顾回到「动态」再打开画师，断言真正进入 `PtiloBubbleWorkspaceHost`；退出气泡后从「动态」的作品卡打开详情，断言选中作品的 `PtiloLiveDetailHost` 已挂载再采集。原先的条件跳过已移除，场景打不开会直接报错。`49` 当前是画师主页，CMP `49` 已深入局部详情；后者见[详情切片](./detail_readers_slice_visual_parity.md)，不混作同态比较。
+- 已刷新 12 张横竖屏 Venire PNG，PIL 并排图和 OCR 辅助记录位于 `build/parity/track4/side_by_side/`。截图仅为浅色离线样本，工具辅助检查不代替逐张人工验收。`ui.screen.ptilo_following_page`、快速回顾与画师条目本轮不升 `VERIFIED`。

@@ -8,7 +8,10 @@ import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 
+import 'ptilo_async_image.dart';
 import 'ptilo_detail_and_workspace_views.dart';
+import 'ptilo_detail_live_host.dart';
+import 'ptilo_discover_view.dart';
 import 'ptilo_extra_dialogs.dart';
 import 'ptilo_feed_cards.dart';
 import 'ptilo_layout_density_sheet.dart';
@@ -19,6 +22,7 @@ import 'ptilo_quick_review_page.dart';
 import 'ptilo_reader_handoff.dart';
 import 'ptilo_me_page.dart';
 import 'ptilo_ranking_and_search_views.dart';
+import 'ptilo_recommend_view.dart';
 import 'ptilo_settings_store.dart';
 import 'ptilo_settings_view.dart';
 import 'ptilo_structural_back_policy.dart';
@@ -27,13 +31,6 @@ import 'ptilo_vector_icons.dart';
 import 'ptilo_workspace_controller.dart';
 
 part 'ptilo_mobile_recommend_feed.dart';
-
-final _fallbackHotTags = [
-  (t.ptilo.original, '#オリジナル', Color(0xFF47573D)),
-  (t.ptilo.landscape_2, t.ptilo.landscape, Color(0xFF1E5E63)),
-  (t.ptilo.girls_2, t.ptilo.girls, Color(0xFF3E631D)),
-  (t.ptilo.arknights, '#アークナイツ', Color(0xFF4F5D75)),
-];
 
 /// Ptilo 高保真 1:1 交互工作台（ADR-0011）：
 /// - 后端 100% 接入 `PtiloCoreClient`（纯血 Kotlin / CMP 兼容核心）；
@@ -71,6 +68,21 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
   int _selectedDetailPage = 0;
   int _reviewIndex = 0;
   bool _dismissedTopNotice = false;
+  bool _quickHubOpen = false;
+  int _quickHubLayout = 0; // 0: 双列, 1: 扇形, 2: 分层
+
+  @visibleForTesting
+  void setQuickHubOpenForTest(bool open) {
+    if (_quickHubOpen != open) {
+      setState(() => _quickHubOpen = open);
+    }
+  }
+
+  @visibleForTesting
+  void selectTabForTest(PtiloTab tab) => _onSelectTab(tab);
+
+  @visibleForTesting
+  PtiloWorkspaceController get controllerForTest => _controller;
 
   @override
   void initState() {
@@ -104,6 +116,8 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
         context: context,
         dispatcher: widget.dispatcher,
         art: art,
+        // State.context 在工作台创建的 VenireViewportScope 之上。
+        inSwimlane: widget.embedded,
         detail: _controller.detailCache[art.id],
         client: widget.client,
         page: page,
@@ -260,10 +274,36 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                     children: [
                       isPhone
                           ? _buildMobileRecommendFeed()
-                          : _buildDesktopRecommendWaterfall(),
-                      isPhone
-                          ? _buildMobileRecommendFeed()
-                          : _buildDesktopDiscoverFeed(),
+                          : PtiloRecommendView(
+                              controller: _controller,
+                              onOpenDetail: _openDetail,
+                              onOpenArtist: _controller.openArtistBubble,
+                              onOpenTagSearch: _openTagSearch,
+                              onOpenRanking: () =>
+                                  _onSelectTab(PtiloTab.ranking),
+                              onOpenQuickReview: () =>
+                                  _onSelectTab(PtiloTab.quickReview),
+                              onOpenSearch: () => _onSelectTab(PtiloTab.search),
+                              onOpenSettings: () =>
+                                  _onSelectTab(PtiloTab.settings),
+                              onOpenLayoutPopover: _showLayoutDensityPopover,
+                              desktopMoreMenu: _buildDesktopMoreMenu(),
+                            ),
+                      PtiloDiscoverView(
+                        controller: _controller,
+                        onOpenDetail: _openDetail,
+                        onOpenArtist: _controller.openArtistBubble,
+                        onOpenTagSearch: _openTagSearch,
+                        onOpenRecommend: () => _onSelectTab(PtiloTab.recommend),
+                        onOpenRanking: () => _onSelectTab(PtiloTab.ranking),
+                        onOpenSearch: () => _onSelectTab(PtiloTab.search),
+                        onOpenQuickReview: () =>
+                            _onSelectTab(PtiloTab.quickReview),
+                        onOpenSettings: () => _onSelectTab(PtiloTab.settings),
+                        onOpenLayoutPopover: _showLayoutDensityPopover,
+                        onSync: _controller.triggerCloudSync,
+                        desktopMoreMenu: isPhone ? null : _buildDesktopMoreMenu(),
+                      ),
                       PtiloRankingView(
                         controller: _controller,
                         onOpenDetail: _openDetail,
@@ -362,15 +402,18 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                     viewKey =
                         'bubble:${_controller.bubbles.selectedWorkspaceId}';
                   } else if (_selectedDetail != null) {
-                    activeView = PtiloBentoDetailView(
+                    activeView = PtiloLiveDetailHost(
                       artwork: _selectedDetail!,
                       controller: _controller,
                       settingsStore: _settingsStore,
+                      isPhone: isPhone,
                       initialPage: _selectedDetailPage,
+                      background: baseContent,
                       onClose: () => setState(() => _selectedDetail = null),
                       onOpenArtwork: _openDetail,
                       onOpenTagSearch: _openTagSearch,
                       onHandoffToRossi: _handoffToRossiReader,
+                      onHandoffNovel: handoffNovelForTest,
                     );
                     viewKey = 'detail:${_selectedDetail!.id}';
                   } else {
@@ -392,11 +435,45 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                       if (!widget.embedded &&
                           _controller.bubbles.windowMode !=
                               WorkspaceWindowMode.floating)
-                        WorkspaceBubbleBarOverlay(
-                          controller: _controller.bubbles,
+                        Padding(
+                          padding: EdgeInsets.only(
+                            bottom: (isPhone &&
+                                    _controller.bubbles.barState ==
+                                        BubbleBarVisualState.expanded)
+                                ? 74.0
+                                : 0.0,
+                          ),
+                          child: WorkspaceBubbleBarOverlay(
+                            controller: _controller.bubbles,
+                            isPhone: isPhone,
+                            hasSideRail: !isPhone,
+                            sideRailInset: _sidebarExpanded ? 244.0 : 96.0,
+                            onSelectWorkspace: (id) {
+                              _controller.bubbles.selectWorkspace(
+                                id,
+                                collapseBar: true,
+                              );
+                              if (id.startsWith('artist:')) {
+                                _controller.loadArtistWorkspace(id);
+                              } else if (id.startsWith('novel:')) {
+                                _controller.loadNovelContent(id);
+                              }
+                            },
+                            onDismissWorkspace:
+                                _controller.bubbles.dismissWorkspace,
+                            onOpenDiscoverFeed: () =>
+                                _onSelectTab(PtiloTab.discover),
+                          ),
+                        ),
+                      if (_quickHubOpen)
+                        _PtiloQuickHubOverlay(
+                          controller: _controller,
                           isPhone: isPhone,
-                          hasSideRail: !isPhone,
+                          activeLayout: _quickHubLayout,
+                          onChangeLayout: (layout) =>
+                              setState(() => _quickHubLayout = layout),
                           onSelectWorkspace: (id) {
+                            setState(() => _quickHubOpen = false);
                             _controller.bubbles.selectWorkspace(
                               id,
                               collapseBar: true,
@@ -409,8 +486,11 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                           },
                           onDismissWorkspace:
                               _controller.bubbles.dismissWorkspace,
-                          onOpenDiscoverFeed: () =>
-                              _onSelectTab(PtiloTab.discover),
+                          onOpenDiscoverFeed: () {
+                            setState(() => _quickHubOpen = false);
+                            _onSelectTab(PtiloTab.discover);
+                          },
+                          onDismiss: () => setState(() => _quickHubOpen = false),
                         ),
                       if (_settingsStore.boolValue(
                             'navigation.pulseHubEnabled',
@@ -459,455 +539,6 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
     );
   }
 
-  /// 桌面端「推荐」主工作区：自适应真瀑布流 + 媒体透镜 + 长按密度与卡片外观面板 + 翻页。
-  Widget _buildDesktopRecommendWaterfall() {
-    final scheme = Theme.of(context).colorScheme;
-    final works = _controller.visibleFeedArtworks;
-
-    return M3RefreshIndicator(
-      onRefresh: () => _controller.loadRecommendFeed(refresh: true),
-      child: CustomScrollView(
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-            sliver: SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.auto_awesome_rounded,
-                        size: 18,
-                        color: scheme.primary,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        t.ptilo.recommended_2,
-                        style: Theme.of(context).textTheme.headlineSmall
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      const Spacer(),
-                      PtiloStandaloneActionPill(
-                        vectorIcon: PtiloVectorIconData.listView,
-                        label: _controller.layoutMode.label,
-                        onTap: _controller.cycleLayoutMode,
-                        onLongPress: _showLayoutDensityPopover,
-                      ),
-                      const SizedBox(width: 8),
-                      PtiloStandaloneIconSquare(
-                        vectorIcon: PtiloVectorIconData.search,
-                        onTap: () => _onSelectTab(PtiloTab.search),
-                      ),
-                      const SizedBox(width: 8),
-                      PtiloStandaloneIconSquare(
-                        vectorIcon: PtiloVectorIconData.refresh,
-                        onTap: () =>
-                            _controller.loadRecommendFeed(refresh: true),
-                      ),
-                      const SizedBox(width: 8),
-                      PtiloStandaloneIconSquare(
-                        vectorIcon: PtiloVectorIconData.settings,
-                        onTap: () => _onSelectTab(PtiloTab.settings),
-                      ),
-                      const SizedBox(width: 8),
-                      _buildDesktopMoreMenu(),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final lens in PtiloMediaLens.values)
-                        ChoiceChip(
-                          label: Text(lens.label),
-                          selected: _controller.mediaLens == lens,
-                          onSelected: (_) => _controller.setMediaLens(lens),
-                        ),
-                      ActionChip(
-                        avatar: const Icon(Icons.tune_rounded, size: 15),
-                        label: Text(
-                          '${_controller.cardInfoStyle.label} · ${_controller.cardAspectMode.label}',
-                        ),
-                        onPressed: _showLayoutDensityPopover,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (_controller.loadingRecommend && works.isEmpty)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Center(child: M3LoadingIndicator(size: 40)),
-            )
-          else ...[
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                4,
-                20,
-                _controller.recommendNextCursor != null ? 0 : 24,
-              ),
-              sliver: SliverLayoutBuilder(
-                builder: (context, constraints) {
-                  final cols = computeAdaptiveColumnCount(
-                    viewportWidth: constraints.crossAxisExtent,
-                    layoutMode: _controller.layoutMode,
-                    densityOffset: _controller.densityOffset,
-                  );
-                  return PtiloSliverMasonryGrid<PtiloArtworkItem>(
-                    items: works,
-                    columnCount: cols,
-                    itemBuilder: (context, art, _) => PtiloOverlayArtworkCard(
-                      artwork: art,
-                      client: _controller.client,
-                      sourcePrefix: 'recommend',
-                      bookmarkCue: _controller.bookmarkCue,
-                      bookmarked: _controller.bookmarkedIds.contains(art.id),
-                      isKept: _controller.keptIds.contains(art.numericId),
-                      infoStyle: _controller.cardInfoStyle,
-                      enableMultiCarousel:
-                          _controller.masonryMultiImageCarousel,
-                      aspectRatio: computePtiloAspectRatio(
-                        width: art.width,
-                        height: art.height,
-                        mode: _controller.layoutMode == PtiloFeedLayoutMode.grid
-                            ? PtiloCardAspectMode.portrait
-                            : _controller.cardAspectMode,
-                      ),
-                      favoriteTags: _controller.favoriteTags,
-                      blockedTags: _controller.mutedTags.toSet(),
-                      onOpenDetail: () => _openDetail(art),
-                      onOpenPage: (idx) => _openDetail(art, page: idx),
-                      onToggleBookmark: () => _controller.toggleBookmark(art),
-                      onOpenArtist: () => _controller.openArtistBubble(
-                        art.artistId,
-                        art.artistName,
-                      ),
-                      onQuickDownload: () => _controller.enqueueDownload(art),
-                    ),
-                  );
-                },
-              ),
-            ),
-            if (_controller.recommendNextCursor != null)
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-                sliver: SliverToBoxAdapter(
-                  child: Center(
-                    child: FilledButton.tonal(
-                      onPressed: _controller.loadingRecommend
-                          ? null
-                          : () => _controller.loadRecommendFeed(),
-                      child: Text(
-                        _controller.loadingRecommend
-                            ? t.ptilo.loading_more
-                            : t.ptilo.load_more_recommended_artworks,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  /// 桌面端「发现」书架工作区（1:1 对齐原版 `PtiloDiscoverShelfCards`）：
-  /// 热度标签（真实趋势封面）+ 当前最热 + 本月收藏 + 最新作品 + 特辑 Pixivision。
-  Widget _buildDesktopDiscoverFeed() {
-    final scheme = Theme.of(context).colorScheme;
-    final hotWorks = _controller.activeHotShelfList;
-    final monthlyWorks = _controller.activeMonthlyShelfList;
-    final newWorks = _controller.discoverNewItems;
-    final liveTags = _controller.trendingTags;
-
-    return M3RefreshIndicator(
-      onRefresh: _controller.hydrateFromBackend,
-      child: CustomScrollView(
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
-            sliver: SliverToBoxAdapter(
-              child: Row(
-                children: [
-                  Icon(Icons.spa_rounded, size: 18, color: scheme.primary),
-                  const SizedBox(width: 8),
-                  Text(
-                    _activeTab.label,
-                    style: Theme.of(context).textTheme.headlineSmall
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  const Spacer(),
-                  PtiloStandaloneActionPill(
-                    vectorIcon: PtiloVectorIconData.listView,
-                    label: t.ptilo.feed,
-                    onTap: () => _onSelectTab(PtiloTab.recommend),
-                    onLongPress: _showLayoutDensityPopover,
-                  ),
-                  const SizedBox(width: 8),
-                  PtiloStandaloneIconSquare(
-                    vectorIcon: PtiloVectorIconData.search,
-                    onTap: () => _onSelectTab(PtiloTab.search),
-                  ),
-                  const SizedBox(width: 8),
-                  PtiloStandaloneIconSquare(
-                    vectorIcon: PtiloVectorIconData.refresh,
-                    onTap: _controller.hydrateFromBackend,
-                  ),
-                  const SizedBox(width: 8),
-                  PtiloStandaloneIconSquare(
-                    key: const ValueKey('ptilo_desktop_settings_button'),
-                    vectorIcon: PtiloVectorIconData.settings,
-                    onTap: () => _onSelectTab(PtiloTab.settings),
-                  ),
-                  const SizedBox(width: 8),
-                  _buildDesktopMoreMenu(),
-                ],
-              ),
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            sliver: SliverToBoxAdapter(
-              child: PtiloDiscoverSectionCard(
-                icon: Icons.local_offer_rounded,
-                title: t.ptilo.trending_tags,
-                subtitle: t.ptilo
-                    .livetags_isnotempty_livetags_length_fallbackhottags_length_featured_hot_tags(
-                      ph1: liveTags.isNotEmpty
-                          ? liveTags.length
-                          : _fallbackHotTags.length,
-                    ),
-                onActionTap: () => _onSelectTab(PtiloTab.search),
-                child: SizedBox(
-                  height: 118,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: liveTags.isNotEmpty
-                        ? liveTags.length
-                        : _fallbackHotTags.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 14),
-                    itemBuilder: (context, index) {
-                      if (liveTags.isNotEmpty) {
-                        final t = liveTags[index];
-                        return GestureDetector(
-                          onTap: () => _openTagSearch(t.tag),
-                          child: PtiloHotTagClusterCard(
-                            zh: t.displayName,
-                            jp: '#${t.tag}',
-                            color: _fallbackHotTags[index % 4].$3,
-                            previewUrl: t.previewUrl,
-                            client: _controller.client,
-                          ),
-                        );
-                      }
-                      final (zh, jp, color) = _fallbackHotTags[index];
-                      return GestureDetector(
-                        onTap: () => _openTagSearch(zh),
-                        child: PtiloHotTagClusterCard(
-                          zh: zh,
-                          jp: jp,
-                          color: color,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 14)),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            sliver: SliverToBoxAdapter(
-              child: PtiloDiscoverSectionCard(
-                icon: Icons.favorite_rounded,
-                title: t.ptilo.hottest_now,
-                subtitle: t.ptilo
-                    .trending_artworks_bookmarked_in_real_time_hotworks_length(
-                      ph1: hotWorks.length,
-                    ),
-                onActionTap: () => _onSelectTab(PtiloTab.ranking),
-                child: SizedBox(
-                  height: 230,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: hotWorks.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 12),
-                    itemBuilder: (context, index) {
-                      final art = hotWorks[index];
-                      return SizedBox(
-                        width: 178,
-                        child: PtiloOverlayArtworkCard(
-                          artwork: art,
-                          client: _controller.client,
-                          sourcePrefix: 'hot',
-                          bookmarkCue: _controller.bookmarkCue,
-                          bookmarked: _controller.bookmarkedIds.contains(
-                            art.id,
-                          ),
-                          isKept: _controller.keptIds.contains(art.numericId),
-                          favoriteTags: _controller.favoriteTags,
-                          blockedTags: _controller.mutedTags.toSet(),
-                          onOpenDetail: () => _openDetail(art),
-                          onToggleBookmark: () =>
-                              _controller.toggleBookmark(art),
-                          onOpenArtist: () => _controller.openArtistBubble(
-                            art.artistId,
-                            art.artistName,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 14)),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            sliver: SliverToBoxAdapter(
-              child: PtiloDiscoverSectionCard(
-                icon: Icons.auto_awesome_rounded,
-                title: t.ptilo.most_bookmarked_this_month,
-                subtitle: t.ptilo
-                    .curator_picks_monthly_high_quality_selection_monthlyworks_length(
-                      ph1: monthlyWorks.length,
-                    ),
-                onActionTap: () {
-                  _controller.setActiveRanking(PtiloRankingDimension.month);
-                  _onSelectTab(PtiloTab.ranking);
-                },
-                child: SizedBox(
-                  height: 230,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: monthlyWorks.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 12),
-                    itemBuilder: (context, index) {
-                      final art = monthlyWorks[index];
-                      return SizedBox(
-                        width: 178,
-                        child: PtiloOverlayArtworkCard(
-                          artwork: art,
-                          client: _controller.client,
-                          sourcePrefix: 'monthly',
-                          bookmarkCue: _controller.bookmarkCue,
-                          bookmarked: _controller.bookmarkedIds.contains(
-                            art.id,
-                          ),
-                          isKept: _controller.keptIds.contains(art.numericId),
-                          favoriteTags: _controller.favoriteTags,
-                          blockedTags: _controller.mutedTags.toSet(),
-                          onOpenDetail: () => _openDetail(art),
-                          onToggleBookmark: () =>
-                              _controller.toggleBookmark(art),
-                          onOpenArtist: () => _controller.openArtistBubble(
-                            art.artistId,
-                            art.artistName,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ),
-          ),
-          if (newWorks.isNotEmpty) ...[
-            const SliverToBoxAdapter(child: SizedBox(height: 14)),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              sliver: SliverToBoxAdapter(
-                child: PtiloDiscoverSectionCard(
-                  icon: Icons.bolt_rounded,
-                  title: t.ptilo.latest_artworks,
-                  subtitle: t.ptilo
-                      .site_wide_realtime_submission_feed_newworks_length(
-                        ph1: newWorks.length,
-                      ),
-                  onActionTap: () => _onSelectTab(PtiloTab.recommend),
-                  child: SizedBox(
-                    height: 230,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: newWorks.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 12),
-                      itemBuilder: (context, index) {
-                        final art = newWorks[index];
-                        return SizedBox(
-                          width: 178,
-                          child: PtiloOverlayArtworkCard(
-                            artwork: art,
-                            client: _controller.client,
-                            sourcePrefix: 'newest',
-                            bookmarkCue: _controller.bookmarkCue,
-                            bookmarked: _controller.bookmarkedIds.contains(
-                              art.id,
-                            ),
-                            isKept: _controller.keptIds.contains(art.numericId),
-                            favoriteTags: _controller.favoriteTags,
-                            blockedTags: _controller.mutedTags.toSet(),
-                            onOpenDetail: () => _openDetail(art),
-                            onToggleBookmark: () =>
-                                _controller.toggleBookmark(art),
-                            onOpenArtist: () => _controller.openArtistBubble(
-                              art.artistId,
-                              art.artistName,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-          if (_controller.spotlightArticles.isNotEmpty) ...[
-            const SliverToBoxAdapter(child: SizedBox(height: 14)),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-              sliver: SliverToBoxAdapter(
-                child: PtiloDiscoverSectionCard(
-                  icon: Icons.article_rounded,
-                  title: t.ptilo.special_pixivision,
-                  subtitle: t.ptilo
-                      .controller_spotlightarticles_length_featured_illustration_specials(
-                        ph1: _controller.spotlightArticles.length,
-                      ),
-                  child: SizedBox(
-                    height: 206,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _controller.spotlightArticles.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 12),
-                      itemBuilder: (context, index) {
-                        final article = _controller.spotlightArticles[index];
-                        return PtiloSpotlightArticleCard(
-                          article: article,
-                          client: _controller.client,
-                          onTap: () => _openTagSearch(article.title),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ] else
-            const SliverToBoxAdapter(child: SizedBox(height: 24)),
-        ],
-      ),
-    );
-  }
-
   Widget _buildDesktopMoreMenu() {
     final scheme = Theme.of(context).colorScheme;
     return PopupMenuButton<String>(
@@ -916,6 +547,8 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
       onSelected: (value) {
         if (value == 'cycle_sidebar') {
           setState(() => _sidebarStyle = _sidebarStyle.next);
+        } else if (value == 'toggle_quick_hub') {
+          setState(() => _quickHubOpen = !_quickHubOpen);
         }
       },
       itemBuilder: (context) => [
@@ -940,6 +573,16 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
             ),
           ),
         ),
+        const PopupMenuItem<String>(
+          key: ValueKey('ptilo_more_menu_quick_hub'),
+          value: 'toggle_quick_hub',
+          child: ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.hub_outlined, size: 18),
+            title: Text('快捷中枢'),
+          ),
+        ),
       ],
       child: Material(
         color: scheme.surfaceContainerHigh,
@@ -962,5 +605,300 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
     if (index != _mobileSegmentIndex) {
       setState(() => _mobileSegmentIndex = index);
     }
+  }
+}
+
+/// 1:1 复刻原版 `PtiloGlobalHubOverlay.kt` 的 `DualColumnHubSheet`（「快捷中枢」：双列 / 扇形 / 分层 + 上下文菜单 + 工作区气泡）。
+class _PtiloQuickHubOverlay extends StatelessWidget {
+  const _PtiloQuickHubOverlay({
+    required this.controller,
+    required this.isPhone,
+    required this.activeLayout,
+    required this.onChangeLayout,
+    required this.onSelectWorkspace,
+    required this.onDismissWorkspace,
+    required this.onOpenDiscoverFeed,
+    required this.onDismiss,
+  });
+
+  final PtiloWorkspaceController controller;
+  final bool isPhone;
+  final int activeLayout;
+  final ValueChanged<int> onChangeLayout;
+  final ValueChanged<String> onSelectWorkspace;
+  final ValueChanged<String> onDismissWorkspace;
+  final VoidCallback onOpenDiscoverFeed;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final workspaces = controller.bubbles.workspaces;
+    final layoutLabels = const ['双列', '扇形', '分层'];
+
+    return Positioned.fill(
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: onDismiss,
+              child: const SizedBox.expand(),
+            ),
+          ),
+          Align(
+            alignment: isPhone ? Alignment.bottomCenter : Alignment.bottomCenter,
+            child: SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  isPhone ? 12 : 96,
+                  16,
+                  16,
+                  isPhone
+                      ? (controller.bubbles.barState ==
+                                BubbleBarVisualState.expanded
+                            ? 156
+                            : 84)
+                      : 88,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: 310,
+                    maxWidth: 440,
+                  ),
+                  child: Material(
+                    key: const ValueKey('ptilo_quick_hub_sheet'),
+                    color: scheme.surfaceContainerLow,
+                    elevation: 8,
+                    shadowColor: Colors.black.withValues(alpha: 0.22),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(28),
+                      side: BorderSide(
+                        color: scheme.outlineVariant.withValues(alpha: 0.6),
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                '快捷中枢',
+                                style: textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: scheme.onSurface,
+                                ),
+                              ),
+                              const Spacer(),
+                              Container(
+                                padding: const EdgeInsets.all(3),
+                                decoration: BoxDecoration(
+                                  color: scheme.surfaceContainerHigh,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    for (var i = 0;
+                                        i < layoutLabels.length;
+                                        i++)
+                                      GestureDetector(
+                                        onTap: () => onChangeLayout(i),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: activeLayout == i
+                                                ? scheme.primaryContainer
+                                                : Colors.transparent,
+                                            borderRadius:
+                                                BorderRadius.circular(999),
+                                          ),
+                                          child: Text(
+                                            layoutLabels[i],
+                                            style: textTheme.labelSmall
+                                                ?.copyWith(
+                                                  fontWeight: activeLayout == i
+                                                      ? FontWeight.w700
+                                                      : FontWeight.w500,
+                                                  color: activeLayout == i
+                                                      ? scheme
+                                                          .onPrimaryContainer
+                                                      : scheme
+                                                          .onSurfaceVariant,
+                                                ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Material(
+                                color: scheme.surfaceContainerHigh,
+                                shape: const CircleBorder(),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  onTap: onDismiss,
+                                  child: const SizedBox(
+                                    width: 28,
+                                    height: 28,
+                                    child: Icon(Icons.close_rounded, size: 14),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '上下文菜单',
+                                      style: textTheme.labelSmall?.copyWith(
+                                        color: scheme.primary,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      '当前页面暂无额外操作',
+                                      style: textTheme.bodySmall?.copyWith(
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Text(
+                                          '工作区气泡 (${workspaces.length})',
+                                          style: textTheme.labelSmall?.copyWith(
+                                            color: scheme.tertiary,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const Spacer(),
+                                        Material(
+                                          color: scheme.surfaceContainerHigh,
+                                          shape: const CircleBorder(),
+                                          clipBehavior: Clip.antiAlias,
+                                          child: InkWell(
+                                            onTap: onOpenDiscoverFeed,
+                                            child: const Padding(
+                                              padding: EdgeInsets.all(4),
+                                              child: Icon(
+                                                Icons.add_rounded,
+                                                size: 14,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    for (final ws in workspaces) ...[
+                                      Padding(
+                                        padding:
+                                            const EdgeInsets.only(bottom: 6),
+                                        child: Material(
+                                          color: controller
+                                                      .bubbles
+                                                      .isWorkspaceFocused &&
+                                                  ws.workspaceId ==
+                                                      controller
+                                                          .bubbles
+                                                          .selectedWorkspaceId
+                                              ? scheme.primaryContainer
+                                              : scheme.surfaceContainerHigh,
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          clipBehavior: Clip.antiAlias,
+                                          child: InkWell(
+                                            onTap: () => onSelectWorkspace(
+                                              ws.workspaceId,
+                                            ),
+                                            child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 8,
+                                                vertical: 7,
+                                              ),
+                                              child: Row(
+                                                children: [
+                                                  WorkspaceBubbleAvatar(
+                                                    workspace: ws,
+                                                    selected: controller
+                                                            .bubbles
+                                                            .isWorkspaceFocused &&
+                                                        ws.workspaceId ==
+                                                            controller
+                                                                .bubbles
+                                                                .selectedWorkspaceId,
+                                                    size: 26,
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                  Expanded(
+                                                    child: Text(
+                                                      ws.displayTitle,
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style:
+                                                          textTheme.labelMedium,
+                                                    ),
+                                                  ),
+                                                  GestureDetector(
+                                                    onTap: () =>
+                                                        onDismissWorkspace(
+                                                      ws.workspaceId,
+                                                    ),
+                                                    child: Icon(
+                                                      Icons.close_rounded,
+                                                      size: 16,
+                                                      color: scheme
+                                                          .onSurfaceVariant,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:venire_design_system/venire_design_system.dart';
 import 'package:module_ptilo/i18n/strings.g.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:venire_contracts/venire_contracts.dart';
+import 'package:venire_design_system/venire_design_system.dart';
+import 'package:venire_shell_ui/venire_shell_ui.dart';
 
 import 'ptilo_async_image.dart';
 import 'ptilo_settings_store.dart';
@@ -81,6 +83,31 @@ class _PtiloMangaReaderViewState extends State<PtiloMangaReaderView> {
 
   @override
   Widget build(BuildContext context) {
+    final shell = VenireShellScope.maybeOf(context);
+    final hasEmbeddedRossi =
+        shell != null &&
+        shell.modules.any((m) => m is VenireEmbeddedImageReaderProvider) &&
+        widget.pageUrls.isNotEmpty;
+    if (hasEmbeddedRossi) {
+      return VenireImageReaderHost(
+        request: OpenMediaRequest(
+          sourceId: 'pixiv',
+          uri: 'ptilo://manga/${widget.title.hashCode}',
+          title: widget.title,
+          initialPage: _currentPage,
+          pageUrls: widget.pageUrls,
+          headers: widget.headers ?? const {},
+          sessionDelegate: const ReaderSessionDelegate(
+            persistInHostHistory: false,
+          ),
+        ),
+        fallback: _buildFallbackReader,
+      );
+    }
+    return _buildFallbackReader(context);
+  }
+
+  Widget _buildFallbackReader(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final total = widget.pageUrls.length;
 
@@ -113,7 +140,7 @@ class _PtiloMangaReaderViewState extends State<PtiloMangaReaderView> {
                           url: widget.pageUrls[idx],
                           client: widget.client,
                           fit: BoxFit.contain,
-                          headers: widget.headers,
+                          headers: widget.headers ?? const {},
                         ),
                       ),
                     ),
@@ -125,7 +152,7 @@ class _PtiloMangaReaderViewState extends State<PtiloMangaReaderView> {
                       url: widget.pageUrls[idx],
                       client: widget.client,
                       fit: BoxFit.fitWidth,
-                      headers: widget.headers,
+                      headers: widget.headers ?? const {},
                     ),
                   ),
           ),

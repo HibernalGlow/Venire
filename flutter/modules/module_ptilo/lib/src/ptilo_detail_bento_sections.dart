@@ -1,0 +1,764 @@
+import 'package:flutter/material.dart';
+import 'package:ptilo_jvm/ptilo_jvm.dart';
+
+import 'ptilo_async_image.dart';
+import 'ptilo_detail_bento_cards.dart';
+import 'ptilo_workspace_controller.dart';
+
+/// CMP 基线「作品标签」Bento 卡。
+class PtiloDetailTagsBentoCard extends StatelessWidget {
+  const PtiloDetailTagsBentoCard({
+    super.key,
+    required this.tags,
+    required this.onTapTag,
+    this.title = '作品标签',
+  });
+
+  final List<String> tags;
+  final ValueChanged<String> onTapTag;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return PtiloDetailBentoSurface(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          PtiloDetailBentoSectionHeader(
+            title: title,
+            countText: '${tags.length}',
+            trailing: const [
+              PtiloDetailMiniPill(label: '多选'),
+              PtiloDetailMiniPill(
+                label: '收起',
+                trailingIcon: Icons.keyboard_arrow_up_rounded,
+                highlighted: true,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final tag in tags)
+                Material(
+                  color: scheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(10),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => onTapTag(tag),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 5,
+                      ),
+                      child: Text(
+                        tag.startsWith('#') ? tag : '# $tag',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// CMP 基线「统计数据 + 简介」Bento 卡。
+class PtiloDetailStatsCaptionCard extends StatelessWidget {
+  const PtiloDetailStatsCaptionCard({
+    super.key,
+    required this.artwork,
+    required this.totalPages,
+    required this.caption,
+  });
+
+  final PtiloArtworkItem artwork;
+  final int totalPages;
+  final String caption;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return PtiloDetailBentoSurface(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              PtiloDetailMiniPill(
+                label: '收藏 ${artwork.bookmarkCount}',
+                highlighted: true,
+              ),
+              if (artwork.totalViews > 0)
+                PtiloDetailMiniPill(label: '浏览 ${artwork.totalViews}'),
+              PtiloDetailMiniPill(label: '${totalPages}P', highlighted: true),
+              PtiloDetailMiniPill(label: '${artwork.width}×${artwork.height}'),
+              PtiloDetailMiniPill(label: '#${artwork.id}'),
+            ],
+          ),
+          if (caption.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              caption.trim(),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: scheme.onSurface),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// CMP 基线「作品评论」Bento 卡（支持完整卡片 & 单行预告条两种密度）。
+class PtiloDetailCommentsBentoCard extends StatelessWidget {
+  const PtiloDetailCommentsBentoCard({
+    super.key,
+    required this.comments,
+    required this.onOpenAll,
+    this.compactTeaser = false,
+  });
+
+  final List<PtiloIllustComment> comments;
+  final VoidCallback onOpenAll;
+  final bool compactTeaser;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    if (compactTeaser) {
+      final first = comments.firstOrNull;
+      return PtiloDetailBentoSurface(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: InkWell(
+          onTap: onOpenAll,
+          child: Row(
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  first != null && first.userName.isNotEmpty
+                      ? first.userName.characters.first
+                      : '评',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: scheme.onPrimaryContainer,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  first?.comment ?? '暂无评论 · 点击发表第一条评论',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 16,
+                color: scheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return PtiloDetailBentoSurface(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          PtiloDetailBentoSectionHeader(
+            title: '作品评论',
+            countText: '${comments.length}',
+            trailing: [
+              InkWell(
+                key: const ValueKey('ptilo_open_full_comments'),
+                onTap: onOpenAll,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '全部',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 14,
+                      color: scheme.primary,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (comments.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                '暂无评论 · 点击发表第一条评论',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            )
+          else
+            for (final cm in comments.take(2)) ...[
+              Container(
+                margin: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHigh.withValues(alpha: 0.72),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 24,
+                      height: 24,
+                      decoration: BoxDecoration(
+                        color: scheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        cm.userName.isNotEmpty
+                            ? cm.userName.characters.first
+                            : '评',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: scheme.onPrimaryContainer,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  cm.userName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.labelSmall
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              Text(
+                                cm.date,
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                      fontSize: 10,
+                                    ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            cm.comment,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+        ],
+      ),
+    );
+  }
+}
+
+/// CMP 基线「画师更多作品 / 相关作品推荐」微型预览网格卡。
+class PtiloDetailPreviewWorksCard extends StatelessWidget {
+  const PtiloDetailPreviewWorksCard({
+    super.key,
+    required this.title,
+    required this.items,
+    required this.client,
+    required this.onSelectArtwork,
+    this.trailingAction = '主页',
+    this.showExpandControls = false,
+    this.horizontalStrip = false,
+  });
+
+  final String title;
+  final List<PtiloArtworkItem> items;
+  final PtiloCoreClient client;
+  final ValueChanged<PtiloArtworkItem> onSelectArtwork;
+  final String trailingAction;
+  final bool showExpandControls;
+  final bool horizontalStrip;
+
+  static const _tileTints = [
+    Color(0xFFCDE9A3),
+    Color(0xFFDDE5D2),
+    Color(0xFFBFE9EE),
+    Color(0xFFD8E6C5),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return PtiloDetailBentoSurface(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          PtiloDetailBentoSectionHeader(
+            title: title,
+            countText: '${items.length}',
+            trailing: showExpandControls
+                ? const [
+                    PtiloDetailMiniPill(label: '放大', highlighted: true),
+                    PtiloDetailMiniPill(label: '自动'),
+                    PtiloDetailMiniPill(
+                      label: '收起',
+                      trailingIcon: Icons.keyboard_arrow_up_rounded,
+                      highlighted: true,
+                    ),
+                  ]
+                : [
+                    const PtiloDetailMiniPill(label: '自动'),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          trailingAction,
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: scheme.primary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 14,
+                          color: scheme.primary,
+                        ),
+                      ],
+                    ),
+                  ],
+          ),
+          const SizedBox(height: 10),
+          if (horizontalStrip)
+            SizedBox(
+              height: 76,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: items.length.clamp(0, 6),
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, idx) => SizedBox(
+                  width: 68,
+                  child: _MiniWorkTile(
+                    item: items[idx],
+                    tint: _tileTints[idx % _tileTints.length],
+                    client: client,
+                    onTap: () => onSelectArtwork(items[idx]),
+                  ),
+                ),
+              ),
+            )
+          else
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: 0.92,
+              ),
+              itemCount: items.length.clamp(0, 4),
+              itemBuilder: (context, idx) => _MiniWorkTile(
+                item: items[idx],
+                tint: _tileTints[idx % _tileTints.length],
+                client: client,
+                onTap: () => onSelectArtwork(items[idx]),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MiniWorkTile extends StatelessWidget {
+  const _MiniWorkTile({
+    required this.item,
+    required this.tint,
+    required this.client,
+    required this.onTap,
+  });
+
+  final PtiloArtworkItem item;
+  final Color tint;
+  final PtiloCoreClient client;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: tint,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (item.previewUrl.isNotEmpty)
+              PtiloAsyncImage(
+                url: item.previewUrl,
+                client: client,
+                fit: BoxFit.cover,
+                fallbackTopColor: tint,
+                fallbackBottomColor: tint,
+              ),
+            if (item.pageCount > 1)
+              Positioned(
+                top: 6,
+                right: 6,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.56),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '${item.pageCount}P',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Booru / 多源作品扩展元数据（1:1 对齐 CMP `DetailExtensionSlots.kt`）。
+class PtiloBooruPool {
+  const PtiloBooruPool({
+    required this.id,
+    required this.name,
+    this.postCount = 0,
+  });
+
+  final String id;
+  final String name;
+  final int postCount;
+}
+
+class PtiloBooruNote {
+  const PtiloBooruNote({
+    required this.id,
+    required this.body,
+    this.x = 0,
+    this.y = 0,
+    this.width = 0,
+    this.height = 0,
+  });
+
+  final String id;
+  final String body;
+  final int x;
+  final int y;
+  final int width;
+  final int height;
+}
+
+class PtiloBooruExtensionMeta {
+  const PtiloBooruExtensionMeta({
+    required this.sourceDisplayName,
+    required this.nativeId,
+    this.ratingLabel = '全年龄',
+    this.score = 0,
+    this.sourceUrl,
+    this.parentId,
+    this.hasChildren = false,
+    this.pools = const [],
+    this.notes = const [],
+    this.pixivOriginIllustId,
+  });
+
+  final String sourceDisplayName;
+  final String nativeId;
+  final String ratingLabel;
+  final int score;
+  final String? sourceUrl;
+  final String? parentId;
+  final bool hasChildren;
+  final List<PtiloBooruPool> pools;
+  final List<PtiloBooruNote> notes;
+  final int? pixivOriginIllustId;
+
+  int? get resolvedPixivOriginId {
+    if (pixivOriginIllustId != null) return pixivOriginIllustId;
+    final src = sourceUrl ?? '';
+    final m = RegExp(r'pixiv\.net/(?:artworks/|.*?illust_id=)(\d+)').firstMatch(src);
+    if (m != null) return int.tryParse(m.group(1)!);
+    return null;
+  }
+}
+
+/// 1:1 复刻 CMP `DetailExtensionSlotsSection`（71_detail_extension_slots & 74_booru_detail_inspector）：
+/// 展示多源元数据胶囊、父子差分关系、关联图集 Pool、翻译便签 Notes 与 Pixiv 原作反链直达。
+class PtiloDetailExtensionSlotsCard extends StatelessWidget {
+  const PtiloDetailExtensionSlotsCard({
+    super.key,
+    required this.artwork,
+    this.booruMeta,
+    this.onOpenPixivOrigin,
+    this.onOpenSourceUrl,
+    this.onSearchPoolTag,
+  });
+
+  final PtiloArtworkItem artwork;
+  final PtiloBooruExtensionMeta? booruMeta;
+  final ValueChanged<int>? onOpenPixivOrigin;
+  final ValueChanged<String>? onOpenSourceUrl;
+  final ValueChanged<String>? onSearchPoolTag;
+
+  static String _sourceDisplayFor(String sourceId) => switch (sourceId.toLowerCase()) {
+    'danbooru' => 'Danbooru',
+    'gelbooru' => 'Gelbooru',
+    'moebooru' || 'yandere' => 'Moebooru',
+    'e621' => 'e621',
+    'pawchive' => 'Pawchive',
+    _ => sourceId.isEmpty
+        ? 'External'
+        : '${sourceId[0].toUpperCase()}${sourceId.substring(1)}',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final meta =
+        booruMeta ??
+        (artwork.sourceId == 'pixiv'
+            ? null
+            : PtiloBooruExtensionMeta(
+                sourceDisplayName: _sourceDisplayFor(artwork.sourceId),
+                nativeId: artwork.id,
+                ratingLabel: artwork.isR18 ? 'R-18' : '全年龄',
+                score: artwork.bookmarkCount,
+              ));
+    if (meta == null) return const SizedBox.shrink();
+
+    final originId = meta.resolvedPixivOriginId;
+    final nonPixivSource =
+        (meta.sourceUrl != null &&
+            meta.sourceUrl!.trim().isNotEmpty &&
+            !meta.sourceUrl!.toLowerCase().contains('pixiv.net'))
+        ? meta.sourceUrl!.trim()
+        : null;
+
+    return Material(
+      key: const ValueKey('ptilo_detail_extension_slots_card'),
+      color: scheme.surfaceContainerHigh.withValues(alpha: 0.78),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                _ExtensionInfoPill(
+                  text: '${meta.sourceDisplayName} #${meta.nativeId}',
+                ),
+                _ExtensionInfoPill(text: '分级 ${meta.ratingLabel}'),
+                if (artwork.width > 0 && artwork.height > 0)
+                  _ExtensionInfoPill(text: '${artwork.width}×${artwork.height}'),
+                if (meta.score != 0)
+                  _ExtensionInfoPill(text: '评分 ${meta.score}'),
+              ],
+            ),
+            if (nonPixivSource != null) ...[
+              const SizedBox(height: 8),
+              ActionChip(
+                shape: const StadiumBorder(),
+                onPressed: () => onOpenSourceUrl?.call(nonPixivSource),
+                label: Text(
+                  '原始出处：$nonPixivSource',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+            if ((meta.parentId != null && meta.parentId!.isNotEmpty) ||
+                meta.hasChildren) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  if (meta.parentId != null && meta.parentId!.isNotEmpty)
+                    _ExtensionInfoPill(text: '父作品 #${meta.parentId}'),
+                  if (meta.hasChildren) const _ExtensionInfoPill(text: '含差分/子作品'),
+                ],
+              ),
+            ],
+            if (meta.pools.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                '关联图集 Pool（${meta.pools.length}）',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final pool in meta.pools.take(6))
+                    ActionChip(
+                      shape: const StadiumBorder(),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => onSearchPoolTag?.call('pool:${pool.id}'),
+                      label: Text(
+                        pool.name.trim().isNotEmpty
+                            ? pool.name.trim()
+                            : 'Pool #${pool.id}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+            if (meta.notes.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                '翻译便签 Notes（${meta.notes.length}）',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 4),
+              for (var i = 0; i < meta.notes.take(8).length; i++)
+                if (meta.notes[i].body.trim().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: Text(
+                      '${i + 1}. ${meta.notes[i].body.trim()}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+            ],
+            if (originId != null) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Pixiv 原作 #$originId',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    height: 34,
+                    child: FilledButton.tonal(
+                      style: FilledButton.styleFrom(
+                        shape: const StadiumBorder(),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                      ),
+                      onPressed: () => onOpenPixivOrigin?.call(originId),
+                      child: const Text('在 Ptilo 打开原作'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ExtensionInfoPill extends StatelessWidget {
+  const _ExtensionInfoPill({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: scheme.secondaryContainer.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: scheme.onSecondaryContainer,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}

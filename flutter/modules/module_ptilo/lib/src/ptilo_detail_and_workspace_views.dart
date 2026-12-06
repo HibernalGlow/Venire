@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_bento_detail/venire_bento_detail.dart';
 import 'package:venire_design_system/venire_design_system.dart';
+import 'package:venire_shell_ui/venire_shell_ui.dart';
 import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 
 import 'ptilo_ai_compare_viewer.dart';
@@ -13,6 +14,7 @@ import 'ptilo_artist_and_tag_badges.dart';
 import 'ptilo_async_image.dart';
 import 'ptilo_context_menu_and_ugoira.dart';
 import 'ptilo_detail_comments_pane.dart';
+import 'ptilo_detail_live_host.dart';
 import 'ptilo_extra_dialogs.dart';
 import 'ptilo_feature_dialogs.dart';
 import 'ptilo_feed_cards.dart';
@@ -681,9 +683,10 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                   ],
                   Expanded(
                     child: Text(
-                      t
-                          .ptilo
-                          .bento_detail_center_carousel_danmaku_zero_outer_scroll_solving,
+                      art.displayTitle(
+                        c.translationStyle,
+                        c.translationEnabled,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleMedium

@@ -3,6 +3,9 @@ import 'package:module_ptilo/i18n/strings.g.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
 /// 1:1 对齐原版 `PtiloSettingsScreen.kt` 的全部 17 个设置一级分区。
+// Compose TomatoShapeDefaults.PANE_MAX_WIDTH; categories retain their own width.
+const ptiloSettingsPaneMaxWidth = 600.0;
+
 enum PtiloSettingSection {
   network('网络与直连', '免代理直连、ECH/QUIC、DoH、图床镜像与网络诊断', Icons.public_rounded),
   booruSources(
@@ -67,23 +70,70 @@ enum PtiloSettingSection {
 
   /// 本地化副标题（运行时解析）。
   String get subtitleT => switch (this) {
-    PtiloSettingSection.network => t.ptilo.proxy_free_direct_ech_quic_doh_image_host_mirrors_and_network_diagnostics,
-    PtiloSettingSection.booruSources => t.ptilo.danbooru_gelbooru_moebooru_e621_prisma_site_adapters_and_blacklists,
-    PtiloSettingSection.theme => t.ptilo.real_time_theme_preview_6_palette_presets_amoled_pure_black_and_contrast,
-    PtiloSettingSection.appearance => t.ptilo.interface_language_artwork_detail_expansion_multi_image_thumbnail_bar_and_danmaku_style,
-    PtiloSettingSection.navigation => t.ptilo.three_form_sidebar_dock_layout_top_bar_policy_third_bubble_and_back_gesture,
-    PtiloSettingSection.pulseHub => t.ptilo.desktop_sidebar_middle_notifications_mobile_top_bar_micro_capsules_carousel_interval_and_enabled_components,
-    PtiloSettingSection.cards => t.ptilo.frame_ratio_info_overlay_density_multi_image_carousel_and_recommended_artist_config,
-    PtiloSettingSection.reader => t.ptilo.multi_image_viewer_engine_reading_direction_action_bindings_and_novel_reader_typography,
-    PtiloSettingSection.browse => t.ptilo.footprint_history_private_bookmarks_bookmarked_filter_waterfall_checkpoint_memory_and_novel_comment_filter,
-    PtiloSettingSection.quickReview => t.ptilo.browse_layout_artwork_source_unread_filter_batch_size_and_read_record_reset,
-    PtiloSettingSection.stackReview => t.ptilo.card_stack_spatial_review_switch_dual_threshold_expand_and_spring_damping_parameters,
-    PtiloSettingSection.gestureCommands => t.ptilo.pure_kotlin_single_stroke_trajectory_gestures_conflict_free_right_click_trigger_real_time_test_and_binding,
-    PtiloSettingSection.aiTranslate => t.ptilo.on_device_cloud_translation_engine_replace_compare_style_and_ai_tag_recognition_rules,
-    PtiloSettingSection.mute => t.ptilo.favorite_tags_followed_artists_muted_tag_artist_artwork_rule_management,
-    PtiloSettingSection.backup => t.ptilo.webdav_github_repo_cloud_sync_json_export_and_import_restore,
-    PtiloSettingSection.download => t.ptilo.download_directory_naming_template_reversible_migration_concurrent_threads_animated_format_and_category_routing,
-    PtiloSettingSection.about => t.ptilo.version_venire_workspace_switch_credits_and_gpl_3_0_license,
+    PtiloSettingSection.network =>
+      t
+          .ptilo
+          .proxy_free_direct_ech_quic_doh_image_host_mirrors_and_network_diagnostics,
+    PtiloSettingSection.booruSources =>
+      t
+          .ptilo
+          .danbooru_gelbooru_moebooru_e621_prisma_site_adapters_and_blacklists,
+    PtiloSettingSection.theme =>
+      t
+          .ptilo
+          .real_time_theme_preview_6_palette_presets_amoled_pure_black_and_contrast,
+    PtiloSettingSection.appearance =>
+      t
+          .ptilo
+          .interface_language_artwork_detail_expansion_multi_image_thumbnail_bar_and_danmaku_style,
+    PtiloSettingSection.navigation =>
+      t
+          .ptilo
+          .three_form_sidebar_dock_layout_top_bar_policy_third_bubble_and_back_gesture,
+    PtiloSettingSection.pulseHub =>
+      t
+          .ptilo
+          .desktop_sidebar_middle_notifications_mobile_top_bar_micro_capsules_carousel_interval_and_enabled_components,
+    PtiloSettingSection.cards =>
+      t
+          .ptilo
+          .frame_ratio_info_overlay_density_multi_image_carousel_and_recommended_artist_config,
+    PtiloSettingSection.reader =>
+      t
+          .ptilo
+          .multi_image_viewer_engine_reading_direction_action_bindings_and_novel_reader_typography,
+    PtiloSettingSection.browse =>
+      t
+          .ptilo
+          .footprint_history_private_bookmarks_bookmarked_filter_waterfall_checkpoint_memory_and_novel_comment_filter,
+    PtiloSettingSection.quickReview =>
+      t
+          .ptilo
+          .browse_layout_artwork_source_unread_filter_batch_size_and_read_record_reset,
+    PtiloSettingSection.stackReview =>
+      t
+          .ptilo
+          .card_stack_spatial_review_switch_dual_threshold_expand_and_spring_damping_parameters,
+    PtiloSettingSection.gestureCommands =>
+      t
+          .ptilo
+          .pure_kotlin_single_stroke_trajectory_gestures_conflict_free_right_click_trigger_real_time_test_and_binding,
+    PtiloSettingSection.aiTranslate =>
+      t
+          .ptilo
+          .on_device_cloud_translation_engine_replace_compare_style_and_ai_tag_recognition_rules,
+    PtiloSettingSection.mute =>
+      t
+          .ptilo
+          .favorite_tags_followed_artists_muted_tag_artist_artwork_rule_management,
+    PtiloSettingSection.backup =>
+      t.ptilo.webdav_github_repo_cloud_sync_json_export_and_import_restore,
+    PtiloSettingSection.download =>
+      t
+          .ptilo
+          .download_directory_naming_template_reversible_migration_concurrent_threads_animated_format_and_category_routing,
+    PtiloSettingSection.about =>
+      t.ptilo.version_venire_workspace_switch_credits_and_gpl_3_0_license,
   };
 }
 
@@ -362,9 +412,8 @@ class PtiloSettingSectionJumpPill extends StatelessWidget {
                 '· ${current.title}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+                style: Theme.of(context).textTheme.labelLarge
+                    ?.copyWith(fontWeight: FontWeight.w700),
               ),
             ),
             Icon(
@@ -458,7 +507,8 @@ class PtiloSettingsPaneHeader extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (onBack != null) ...[
             IconButton.filledTonal(
@@ -467,31 +517,34 @@ class PtiloSettingsPaneHeader extends StatelessWidget {
               icon: const Icon(Icons.arrow_back_rounded, size: 18),
               tooltip: '返回分类',
             ),
-            const SizedBox(width: 10),
+            const SizedBox(height: 10),
           ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  section.titleT,
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      section.titleT,
+                      style: Theme.of(context).textTheme.headlineMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      section.subtitleT,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  section.subtitleT,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
+              ),
+              if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+            ],
           ),
-          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
         ],
       ),
     );
@@ -538,9 +591,8 @@ class PtiloSettingsGroupCard extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 subtitle!,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ],
             const SizedBox(height: 12),
@@ -628,10 +680,7 @@ class _PtiloBentoTileSurfaceState extends State<PtiloBentoTileSurface> {
               setState(() => _pressed = nextPressed);
             }
           },
-          child: Semantics(
-            selected: widget.selected,
-            child: widget.child,
-          ),
+          child: Semantics(selected: widget.selected, child: widget.child),
         ),
       ),
     );
@@ -677,9 +726,8 @@ class PtiloSettingsSectionHeading extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               subtitle!,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ],
         ],
@@ -831,17 +879,15 @@ class PtiloSegmentedSwitchTile extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 if (subtitle != null && subtitle!.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(
                     subtitle!,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                 ],
               ],

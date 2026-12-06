@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart' hide WidgetSpan;
+import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_widget_board/venire_widget_board.dart';
 
 import 'package:module_ptilo/i18n/strings.g.dart';
@@ -198,15 +200,22 @@ class PtiloSearchLocalTabContent extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final presets = controller.searchPresets;
 
+    final heroPreset = presets.isEmpty
+        ? null
+        : presets.firstWhere(
+            (p) => p.id == controller.activeSearchPresetId,
+            orElse: () => presets.first,
+          );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PtiloSearchWidgetCardShell(
           widgetId: 'local_ranking_strip',
           icon: Icons.leaderboard_rounded,
-          title: '本地热度榜预设',
-          subtitle: '基于已保存搜索预设的离线采集热度排行',
-          badgeText: presets.isNotEmpty ? '${presets.length} 个预设' : null,
+          title: '选择本地热度预设',
+          subtitle: '先选定预设再加载榜单与恢复阅读进度',
+          badgeText: presets.isNotEmpty ? '${presets.length} 个' : null,
           accentRole: WidgetAccentRole.secondary,
           child: presets.isEmpty
               ? Row(
@@ -225,20 +234,267 @@ class PtiloSearchLocalTabContent extends StatelessWidget {
                     ),
                   ],
                 )
-              : Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final preset in presets)
-                      ChoiceChip(
-                        label: Text(
-                          preset.collectedCount != null
-                              ? '${preset.name} (${preset.collectedCount}篇)'
-                              : preset.name,
+                    if (heroPreset != null)
+                      Material(
+                        color: scheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(18),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => onApplyPreset(heroPreset),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: scheme.primary.withValues(
+                                      alpha: 0.16,
+                                    ),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Icon(
+                                    Icons.auto_awesome_rounded,
+                                    size: 18,
+                                    color: scheme.onPrimaryContainer,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Text(
+                                            '上次浏览',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .labelSmall
+                                                ?.copyWith(
+                                                  color:
+                                                      scheme.onPrimaryContainer,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                          ),
+                                          if (heroPreset.unreadNewCount > 0) ...[
+                                            const SizedBox(width: 6),
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 6,
+                                                    vertical: 1,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: scheme.primary,
+                                                borderRadius:
+                                                    BorderRadius.circular(999),
+                                              ),
+                                              child: Text(
+                                                '+${heroPreset.unreadNewCount}',
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .labelSmall
+                                                    ?.copyWith(
+                                                      color: scheme.onPrimary,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        heroPreset.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleSmall
+                                            ?.copyWith(
+                                              color: scheme.onPrimaryContainer,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                      ),
+                                      Text(
+                                        '上次 ${heroPreset.collectedCount ?? 0} 项 · ${heroPreset.autoCheckEnabled ? '自动监测' : '已暂停'}',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelSmall
+                                            ?.copyWith(
+                                              color: scheme.onPrimaryContainer
+                                                  .withValues(alpha: 0.78),
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                FilledButton(
+                                  onPressed: () => onApplyPreset(heroPreset),
+                                  style: FilledButton.styleFrom(
+                                    shape: const StadiumBorder(),
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                  child: const Text('继续'),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                        selected: controller.activeSearchPresetId == preset.id,
-                        shape: const StadiumBorder(),
-                        onSelected: (_) => onApplyPreset(preset),
+                      ),
+                    const SizedBox(height: 12),
+                    Text(
+                      '全部预设',
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    for (final preset in presets)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Material(
+                          color: controller.activeSearchPresetId == preset.id
+                              ? scheme.secondaryContainer.withValues(
+                                  alpha: 0.55,
+                                )
+                              : scheme.surfaceContainerHigh.withValues(
+                                  alpha: 0.6,
+                                ),
+                          borderRadius: BorderRadius.circular(14),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () => onApplyPreset(preset),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.bookmark_rounded,
+                                    size: 16,
+                                    color: scheme.primary,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Flexible(
+                                              child: Text(
+                                                preset.name,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .labelLarge
+                                                    ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
+                                              ),
+                                            ),
+                                            if (preset.id ==
+                                                heroPreset?.id) ...[
+                                              const SizedBox(width: 6),
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 1,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  color:
+                                                      scheme.secondaryContainer,
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        999,
+                                                      ),
+                                                ),
+                                                child: Text(
+                                                  '上次',
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .labelSmall
+                                                      ?.copyWith(
+                                                        color: scheme
+                                                            .onSecondaryContainer,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                      ),
+                                                ),
+                                              ),
+                                            ],
+                                            if (preset.unreadNewCount > 0) ...[
+                                              const SizedBox(width: 5),
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 1,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  color: scheme.primary,
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        999,
+                                                      ),
+                                                ),
+                                                child: Text(
+                                                  '+${preset.unreadNewCount}',
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .labelSmall
+                                                      ?.copyWith(
+                                                        color: scheme.onPrimary,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                      ),
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                        Text(
+                                          '上次 ${preset.collectedCount ?? 0} 项 · ${preset.autoCheckEnabled ? '自动监测' : '已暂停'}',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .labelSmall
+                                              ?.copyWith(
+                                                color: scheme.onSurfaceVariant,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.drag_handle_rounded,
+                                    size: 16,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                   ],
                 ),
@@ -316,6 +572,340 @@ class PtiloSearchLocalTabContent extends StatelessWidget {
                 ),
             ],
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 1:1 对齐 `08_search_results.png` 底部匹配画师横向胶囊条（`<- ->` 箭头 + 画师头像胶囊）。
+class PtiloSearchMatchedArtistsStrip extends StatefulWidget {
+  const PtiloSearchMatchedArtistsStrip({
+    super.key,
+    required this.artworks,
+    required this.onOpenArtist,
+  });
+
+  final List<PtiloArtworkItem> artworks;
+  final void Function(String artistId, String artistName) onOpenArtist;
+
+  @override
+  State<PtiloSearchMatchedArtistsStrip> createState() =>
+      _PtiloSearchMatchedArtistsStripState();
+}
+
+class _PtiloSearchMatchedArtistsStripState
+    extends State<PtiloSearchMatchedArtistsStrip> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _stepScroll(double delta) {
+    if (!_scrollController.hasClients) return;
+    final next = (_scrollController.offset + delta).clamp(
+      0.0,
+      _scrollController.position.maxScrollExtent,
+    );
+    _scrollController.animateTo(
+      next,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final seen = <String>{};
+    final artists = <(String, String)>[];
+    for (final art in widget.artworks) {
+      if (seen.add(art.artistId)) {
+        artists.add((art.artistId, art.artistName));
+      }
+    }
+    if (artists.isEmpty) return const SizedBox.shrink();
+
+    return Row(
+      children: [
+        Expanded(
+          child: SizedBox(
+            height: 54,
+            child: ListView.separated(
+              controller: _scrollController,
+              scrollDirection: Axis.horizontal,
+              itemCount: artists.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (context, idx) {
+                final (artistId, artistName) = artists[idx];
+                final initial = artistName.trim().isEmpty
+                    ? '?'
+                    : artistName.trim().substring(0, 1);
+                return Material(
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(18),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => widget.onOpenArtist(artistId, artistName),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          M3EShapeContainer(
+                            kind: M3EShapeKind.cookie7Sided,
+                            width: 30,
+                            height: 30,
+                            color: scheme.primaryContainer,
+                            child: Center(
+                              child: Text(
+                                initial,
+                                style: Theme.of(context).textTheme.labelMedium
+                                    ?.copyWith(
+                                      color: scheme.onPrimaryContainer,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                artistName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.labelMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              Text(
+                                '画师主页 · 作品集',
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                      fontSize: 10.5,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        IconButton.filledTonal(
+          visualDensity: VisualDensity.compact,
+          onPressed: () => _stepScroll(-220),
+          icon: const Icon(Icons.arrow_back_rounded, size: 16),
+        ),
+        const SizedBox(width: 4),
+        IconButton.filledTonal(
+          visualDensity: VisualDensity.compact,
+          onPressed: () => _stepScroll(220),
+          icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+        ),
+      ],
+    );
+  }
+}
+
+/// 搜索「画师」模式卡片网格（从匹配作品按画师聚合）。
+class PtiloSearchArtistResultsSliver extends StatelessWidget {
+  const PtiloSearchArtistResultsSliver({
+    super.key,
+    required this.artworks,
+    required this.client,
+    required this.onOpenArtist,
+  });
+
+  final List<PtiloArtworkItem> artworks;
+  final PtiloCoreClient client;
+  final void Function(String artistId, String artistName) onOpenArtist;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final grouped = <String, List<PtiloArtworkItem>>{};
+    for (final art in artworks) {
+      grouped.putIfAbsent(art.artistId, () => []).add(art);
+    }
+    final entries = grouped.entries.toList(growable: false);
+    if (entries.isEmpty) {
+      return const SliverToBoxAdapter(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(child: Text('暂无匹配的画师结果')),
+        ),
+      );
+    }
+
+    return SliverGrid(
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 340,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        mainAxisExtent: 148,
+      ),
+      delegate: SliverChildBuilderDelegate((context, idx) {
+        final items = entries[idx].value;
+        final lead = items.first;
+        final initial = lead.artistName.trim().isEmpty
+            ? '?'
+            : lead.artistName.trim().substring(0, 1);
+        return M3ECard(
+          variant: M3ECardVariant.filled,
+          borderRadius: BorderRadius.circular(20),
+          elevation: 0,
+          color: scheme.surfaceContainerLow,
+          onPressed: () => onOpenArtist(lead.artistId, lead.artistName),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    M3EShapeContainer(
+                      kind: M3EShapeKind.flower,
+                      width: 34,
+                      height: 34,
+                      color: scheme.primaryContainer,
+                      child: Center(
+                        child: Text(
+                          initial,
+                          style: TextStyle(
+                            color: scheme.onPrimaryContainer,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            lead.artistName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          Text(
+                            '${items.length} 份相关作品',
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(color: scheme.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right_rounded, size: 18),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Expanded(
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < 3; i++) ...[
+                        if (i > 0) const SizedBox(width: 6),
+                        Expanded(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: i < items.length
+                                ? PtiloAsyncImage(
+                                    url: items[i].cardThumbnailUrl,
+                                    client: client,
+                                    fit: BoxFit.cover,
+                                    fallbackTopColor: items[i].topColor,
+                                    fallbackBottomColor: items[i].bottomColor,
+                                  )
+                                : Container(
+                                    color: scheme.surfaceContainerHigh,
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }, childCount: entries.length),
+    );
+  }
+}
+
+/// 1:1 对齐 `73_booru_discover.png`：Booru 图源顶部分类胶囊条（最新 / 今日热门 / 本周热门 / 本月热门 + 布局/刷新）。
+class PtiloBooruFeedModeStrip extends StatelessWidget {
+  const PtiloBooruFeedModeStrip({
+    super.key,
+    required this.selectedMode,
+    required this.onSelectMode,
+    required this.onCycleLayout,
+    required this.onRefresh,
+  });
+
+  final int selectedMode; // 0: 最新, 1: 今日热门, 2: 本周热门, 3: 本月热门
+  final ValueChanged<int> onSelectMode;
+  final VoidCallback onCycleLayout;
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    const labels = ['最新', '今日热门', '本周热门', '本月热门'];
+    return Row(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: M3EButtonGroup(
+              key: const ValueKey('ptilo_booru_feed_modes'),
+              type: M3EButtonGroupType.connected,
+              size: M3EButtonSize.xs,
+              style: M3EButtonStyle.tonal,
+              selectedIndex: selectedMode,
+              selectionRequired: true,
+              onSelectedIndexChanged: (idx) {
+                if (idx != null) onSelectMode(idx);
+              },
+              actions: [
+                for (final label in labels)
+                  M3EButtonGroupAction(label: Text(label)),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        IconButton.filledTonal(
+          visualDensity: VisualDensity.compact,
+          onPressed: onCycleLayout,
+          icon: const Icon(Icons.view_stream_rounded, size: 18),
+        ),
+        const SizedBox(width: 4),
+        FilledButton.tonal(
+          onPressed: onRefresh,
+          style: FilledButton.styleFrom(
+            backgroundColor: scheme.surfaceContainerHigh,
+            visualDensity: VisualDensity.compact,
+          ),
+          child: const Text('刷新'),
         ),
       ],
     );

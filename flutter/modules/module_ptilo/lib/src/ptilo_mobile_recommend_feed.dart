@@ -90,94 +90,209 @@ extension _PtiloMobileRecommendFeed on _PtiloInteractiveWorkspaceState {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: scheme.primary,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        t.ptilo.today_s_ranking,
-                        style: Theme.of(context).textTheme.titleSmall
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      const Spacer(),
-                      GestureDetector(
-                        onTap: () => _onSelectTab(PtiloTab.ranking),
-                        child: Text(
-                          t.ptilo.view_more,
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: scheme.primary,
-                                fontWeight: FontWeight.w600,
+                  if (_mobileSegmentIndex == 0) ...[
+                    const SizedBox(height: 12),
+                    Material(
+                      color: scheme.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(24),
+                      clipBehavior: Clip.antiAlias,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                M3EShapeContainer(
+                                  kind: M3EShapeKind.clover4Leaf,
+                                  width: 10,
+                                  height: 10,
+                                  color: scheme.primary,
+                                  child: const SizedBox.shrink(),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  t.ptilo.today_s_ranking,
+                                  style: Theme.of(context).textTheme.titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                                const Spacer(),
+                                GestureDetector(
+                                  onTap: () => _onSelectTab(PtiloTab.ranking),
+                                  child: Text(
+                                    t.ptilo.view_more,
+                                    style: Theme.of(context).textTheme.labelSmall
+                                        ?.copyWith(
+                                          color: scheme.primary,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              height: 146,
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                itemCount: works.length.clamp(0, 6),
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(width: 10),
+                                itemBuilder: (context, index) {
+                                  final art = works[index];
+                                  return PtiloMobileRankMiniCard(
+                                    rank: index + 1,
+                                    artwork: art,
+                                    client: _controller.client,
+                                    onTap: () => _openDetail(art),
+                                  );
+                                },
                               ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 146,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: works.length.clamp(0, 6),
-                      separatorBuilder: (_, _) => const SizedBox(width: 10),
-                      itemBuilder: (context, index) {
-                        final art = works[index];
-                        return PtiloMobileRankMiniCard(
-                          rank: index + 1,
-                          artwork: art,
-                          client: _controller.client,
-                          onTap: () => _openDetail(art),
-                        );
-                      },
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
           ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(14, 6, 14, 88),
-            sliver: PtiloSliverMasonryGrid<PtiloArtworkItem>(
-              items: works,
-              columnCount: _controller.layoutMode == PtiloFeedLayoutMode.stream
-                  ? 1
-                  : 2,
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              itemBuilder: (context, art, _) => PtiloOverlayArtworkCard(
-                artwork: art,
-                client: _controller.client,
-                sourcePrefix: 'mobile',
-                bookmarkCue: _controller.bookmarkCue,
-                bookmarked: _controller.bookmarkedIds.contains(art.id),
-                isKept: _controller.keptIds.contains(art.numericId),
-                infoStyle: _controller.cardInfoStyle,
-                enableMultiCarousel: _controller.masonryMultiImageCarousel,
-                aspectRatio: computePtiloAspectRatio(
-                  width: art.width,
-                  height: art.height,
-                  mode: _controller.cardAspectMode,
+          if (_mobileSegmentIndex == 1)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(14, 6, 14, 88),
+              sliver: SliverGrid(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 1.1,
                 ),
-                favoriteTags: _controller.favoriteTags,
-                blockedTags: _controller.mutedTags.toSet(),
-                onOpenDetail: () => _openDetail(art),
-                onOpenPage: (idx) => _openDetail(art, page: idx),
-                onToggleBookmark: () => _controller.toggleBookmark(art),
-                onOpenArtist: () => _controller.openArtistBubble(
-                  art.artistId,
-                  art.artistName,
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    const fallback = [
+                      ('原创', '#オリジナル', Color(0xFF47573D)),
+                      ('风景', '#風景', Color(0xFF1E5E63)),
+                      ('女孩子', '#女の子', Color(0xFF3E631D)),
+                      ('明日方舟', '#アークナイツ', Color(0xFF4F5D75)),
+                    ];
+                    final tags = _controller.trendingTags;
+                    final tag = tags.isNotEmpty
+                        ? tags[index].tag
+                        : fallback[index].$2.replaceFirst('#', '');
+                    final sub = tags.isNotEmpty
+                        ? (tags[index].translatedName ?? '')
+                        : fallback[index].$1;
+                    final url =
+                        tags.isNotEmpty ? tags[index].previewUrl : '';
+                    final color = fallback[index % fallback.length].$3;
+                    return Material(
+                      color: scheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(18),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => _openTagSearch(tag),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            PtiloAsyncImage(
+                              url: url,
+                              client: _controller.client,
+                              fit: BoxFit.cover,
+                              fallbackTopColor: color,
+                              fallbackBottomColor: color.withValues(alpha: 0.72),
+                            ),
+                            const DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Colors.transparent,
+                                    Color(0xB8000000),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              left: 10,
+                              right: 10,
+                              bottom: 10,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    '#$tag',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                  if (sub.isNotEmpty)
+                                    Text(
+                                      sub,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.85,
+                                        ),
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                  childCount: _controller.trendingTags.isNotEmpty
+                      ? _controller.trendingTags.length
+                      : 4,
+                ),
+              ),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(14, 6, 14, 88),
+              sliver: PtiloSliverMasonryGrid<PtiloArtworkItem>(
+                items: works,
+                columnCount:
+                    _controller.layoutMode == PtiloFeedLayoutMode.stream ? 1 : 2,
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                itemBuilder: (context, art, _) => PtiloOverlayArtworkCard(
+                  artwork: art,
+                  client: _controller.client,
+                  sourcePrefix: 'mobile',
+                  bookmarkCue: _controller.bookmarkCue,
+                  bookmarked: _controller.bookmarkedIds.contains(art.id),
+                  isKept: _controller.keptIds.contains(art.numericId),
+                  infoStyle: _controller.cardInfoStyle,
+                  enableMultiCarousel: _controller.masonryMultiImageCarousel,
+                  aspectRatio: computePtiloAspectRatio(
+                    width: art.width,
+                    height: art.height,
+                    mode: _controller.cardAspectMode,
+                  ),
+                  favoriteTags: _controller.favoriteTags,
+                  blockedTags: _controller.mutedTags.toSet(),
+                  onOpenDetail: () => _openDetail(art),
+                  onOpenPage: (idx) => _openDetail(art, page: idx),
+                  onToggleBookmark: () => _controller.toggleBookmark(art),
+                  onOpenArtist: () => _controller.openArtistBubble(
+                    art.artistId,
+                    art.artistName,
+                  ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );

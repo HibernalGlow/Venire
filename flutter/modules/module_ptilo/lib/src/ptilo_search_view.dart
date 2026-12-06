@@ -6,11 +6,14 @@ import 'package:module_ptilo/i18n/strings.g.dart';
 import 'ptilo_artist_and_tag_badges.dart';
 import 'ptilo_booru_and_filter_dialogs.dart';
 import 'ptilo_extra_dialogs.dart';
+import 'ptilo_extra_pages_and_panes.dart';
 import 'ptilo_feature_dialogs.dart';
 import 'ptilo_feed_cards.dart';
 import 'ptilo_masonry_grid.dart';
 import 'ptilo_search_bar_and_controls.dart';
 import 'ptilo_search_board_widgets.dart';
+import 'ptilo_search_external_slivers.dart';
+import 'ptilo_search_local_and_trending_widgets.dart';
 import 'ptilo_search_smart_router.dart';
 import 'ptilo_settings_store.dart';
 import 'ptilo_workspace_controller.dart';
@@ -43,6 +46,7 @@ class _PtiloSearchViewState extends State<PtiloSearchView> {
   bool _showSearchResults = false;
   bool _isEditingBoard = false;
   int _searchMode = 0; // 0: 插画, 1: 画师, 2: 小说
+  int _booruFeedMode = 0; // 0: 最新, 1: 今日热门, 2: 本周热门, 3: 本月热门
   PtiloSearchType _searchType = PtiloSearchType.smart;
 
   @override
@@ -298,32 +302,39 @@ class _PtiloSearchViewState extends State<PtiloSearchView> {
               children: [
                 Row(
                   children: [
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 320),
-                      child: M3EButtonGroup(
-                        key: const ValueKey('ptilo_search_top_tabs'),
-                        type: M3EButtonGroupType.connected,
-                        size: M3EButtonSize.xs,
-                        style: M3EButtonStyle.tonal,
-                        selectedIndex: _isLocalTab ? 1 : 0,
-                        selectionRequired: true,
-                        onSelectedIndexChanged: (idx) {
-                          if (idx == null) return;
-                          setState(() {
-                            _isLocalTab = idx == 1;
-                            _isEditingBoard = false;
-                          });
-                        },
-                        actions: const [
-                          M3EButtonGroupAction(
-                            icon: Icon(Icons.search_rounded, size: 16),
-                            label: Text('搜索'),
-                          ),
-                          M3EButtonGroupAction(
-                            icon: Icon(Icons.view_day_rounded, size: 16),
-                            label: Text('本地'),
-                          ),
-                        ],
+                    Flexible(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth:
+                              isCompact && showResultsMode && !isExternalSource
+                              ? 226
+                              : 320,
+                        ),
+                        child: M3EButtonGroup(
+                          key: const ValueKey('ptilo_search_top_tabs'),
+                          type: M3EButtonGroupType.connected,
+                          size: M3EButtonSize.xs,
+                          style: M3EButtonStyle.tonal,
+                          selectedIndex: _isLocalTab ? 1 : 0,
+                          selectionRequired: true,
+                          onSelectedIndexChanged: (idx) {
+                            if (idx == null) return;
+                            setState(() {
+                              _isLocalTab = idx == 1;
+                              _isEditingBoard = false;
+                            });
+                          },
+                          actions: const [
+                            M3EButtonGroupAction(
+                              icon: Icon(Icons.search_rounded, size: 16),
+                              label: Text('搜索'),
+                            ),
+                            M3EButtonGroupAction(
+                              icon: Icon(Icons.view_day_rounded, size: 16),
+                              label: Text('本地'),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const Spacer(),
@@ -344,6 +355,9 @@ class _PtiloSearchViewState extends State<PtiloSearchView> {
                           size: 15,
                         ),
                         label: const Text('小组件看板'),
+                        visualDensity: isCompact
+                            ? VisualDensity.compact
+                            : VisualDensity.standard,
                         shape: const StadiumBorder(),
                         onPressed: () =>
                             setState(() => _showSearchResults = false),
@@ -481,23 +495,33 @@ class _PtiloSearchViewState extends State<PtiloSearchView> {
                 children: [
                   Row(
                     children: [
+                      Container(
+                        width: 4,
+                        height: 16,
+                        decoration: BoxDecoration(
+                          color: scheme.primary,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
                       Text(
                         '搜索小组件看板',
                         style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
+                            ?.copyWith(fontWeight: FontWeight.w800),
                       ),
                       const Spacer(),
-                      TextButton.icon(
+                      M3EButton.tonal(
                         key: const ValueKey('ptilo_search_board_edit_btn'),
+                        size: M3EButtonSize.xs,
                         onPressed: () =>
                             setState(() => _isEditingBoard = !_isEditingBoard),
                         icon: Icon(
                           _isEditingBoard
                               ? Icons.check_rounded
                               : Icons.dashboard_customize_outlined,
-                          size: 16,
+                          size: 15,
                         ),
-                        label: Text(_isEditingBoard ? '完成编辑' : '自定义看板'),
+                        label: Text(_isEditingBoard ? '完成编辑' : '定制布局'),
                       ),
                     ],
                   ),
@@ -657,229 +681,126 @@ class _PtiloSearchViewState extends State<PtiloSearchView> {
               ),
             ),
           ),
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              horizontalPad,
-              0,
-              horizontalPad,
-              c.searchNextCursor != null ? 0 : 96,
-            ),
-            sliver: SliverLayoutBuilder(
-              builder: (context, constraints) {
-                final cols = computeAdaptiveColumnCount(
-                  viewportWidth: constraints.crossAxisExtent,
-                  layoutMode: c.layoutMode,
-                  densityOffset: c.densityOffset,
-                );
-                return PtiloSliverMasonryGrid<PtiloArtworkItem>(
-                  items: results,
-                  columnCount: cols,
-                  itemBuilder: (context, art, _) => PtiloOverlayArtworkCard(
-                    artwork: art,
-                    client: c.client,
-                    sourcePrefix: 'search',
-                    bookmarkCue: c.bookmarkCue,
-                    bookmarked: c.bookmarkedIds.contains(art.id),
-                    isKept: c.keptIds.contains(art.numericId),
-                    infoStyle: c.cardInfoStyle,
-                    enableMultiCarousel: c.masonryMultiImageCarousel,
-                    aspectRatio: computePtiloAspectRatio(
-                      width: art.width,
-                      height: art.height,
-                      mode: c.cardAspectMode,
-                    ),
-                    favoriteTags: c.favoriteTags,
-                    blockedTags: c.mutedTags.toSet(),
-                    onOpenDetail: () => widget.onOpenDetail(art),
-                    onToggleBookmark: () => c.toggleBookmark(art),
-                    onOpenArtist: () {
-                      if (widget.onOpenArtist != null) {
-                        widget.onOpenArtist!(art.artistId, art.artistName);
-                      } else {
-                        c.openArtistBubble(art.artistId, art.artistName);
-                      }
-                    },
-                    onQuickDownload: () => c.enqueueDownload(art),
-                  ),
-                );
-              },
-            ),
-          ),
-        ] else ...[
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(horizontalPad, 0, horizontalPad, 10),
-            sliver: SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (c.activeSearchSourceId != 'all_prisma')
-                    Builder(
-                      builder: (context) {
-                        final activeSrc = c.sourceRegistry.byId(
-                          c.activeSearchSourceId,
-                        );
-                        final services =
-                            activeSrc?.descriptor.supportedServices ?? const [];
-                        if (services.isEmpty) return const SizedBox.shrink();
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              for (final svc in services)
-                                FilterChip(
-                                  label: Text(svc.label),
-                                  selected: c.activeCreatorService == svc,
-                                  shape: const StadiumBorder(),
-                                  onSelected: (_) =>
-                                      c.selectCreatorService(svc),
-                                ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                  if (c.activeTranslatedQuery != null) ...[
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            t.ptilo
-                                .dialect_translation_c_activetranslatedquery_requestpreview(
-                                  ph1: c.activeTranslatedQuery!.requestPreview,
-                                ),
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  fontFamily: 'monospace',
-                                  color: scheme.primary,
-                                ),
-                          ),
-                          for (final note in c.activeTranslatedQuery!.notes)
-                            Text(
-                              '• $note',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: scheme.onSurfaceVariant),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: FilledButton.tonalIcon(
-                        key: const ValueKey('ptilo_prisma_to_pool_btn'),
-                        onPressed: c.createLocalPoolFromActiveSource,
-                        icon: const Icon(Icons.storage_rounded, size: 16),
-                        label: Text(
-                          t.ptilo.one_click_save_as_a_pure_kotlin_local_tag_pool,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  if (c.activeExternalError != null) ...[
-                    Card(
-                      color: scheme.errorContainer,
-                      child: ListTile(
-                        leading: Icon(
-                          Icons.error_outline_rounded,
-                          color: scheme.error,
-                        ),
-                        title: Text(c.activeExternalError!),
-                        trailing: FilledButton.tonal(
-                          key: const ValueKey('ptilo_external_retry_btn'),
-                          onPressed: c.loadingSearch
-                              ? null
-                              : () => c.executeRemoteSearch(refresh: true),
-                          child: Text(t.ptilo.retry),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  Text(
-                    t.ptilo
-                        .prisma_inherited_site_results_c_activeexternalworks_length(
-                          ph1: c.activeExternalWorks.length,
-                        ),
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              horizontalPad,
-              0,
-              horizontalPad,
-              (c.activeExternalHasNextPage || c.searchNextCursor != null)
-                  ? 0
-                  : 96,
-            ),
-            sliver: SliverList.builder(
-              itemCount: c.activeExternalWorks.length,
-              itemBuilder: (context, index) {
-                final work = c.activeExternalWorks[index];
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: Color(work.accentTopHex),
-                      child: Text(
-                        work.sourceDisplayName.substring(0, 1),
-                        style: const TextStyle(color: Colors.white),
-                      ),
-                    ),
-                    title: Text(
-                      c.translationEnabled && work.translatedTitle != null
-                          ? work.translatedTitle!
-                          : work.title,
-                    ),
-                    subtitle: Text(
-                      '${work.sourceDisplayName} · ${work.artistName} · ${work.kind.label}'
-                      '${work.attachments.isNotEmpty ? ' · ${work.attachments.length} 附件' : ''}'
-                      '${work.chapters.isNotEmpty ? t.ptilo.work_chapters_length_chapters(ph1: work.chapters.length) : ''}',
-                    ),
-                    trailing: Text('${work.score} ★'),
-                    onTap: () =>
-                        widget.onOpenDetail(c.externalWorkToArtworkItem(work)),
-                  ),
-                );
-              },
-            ),
-          ),
-          if (c.activeExternalHasNextPage)
+          if (_searchMode == 1)
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
                 horizontalPad,
-                12,
+                0,
                 horizontalPad,
-                c.searchNextCursor != null ? 0 : 96,
+                96,
+              ),
+              sliver: PtiloSearchArtistResultsSliver(
+                artworks: results,
+                client: c.client,
+                onOpenArtist: (id, name) {
+                  if (widget.onOpenArtist != null) {
+                    widget.onOpenArtist!(id, name);
+                  } else {
+                    c.openArtistBubble(id, name);
+                  }
+                },
+              ),
+            )
+          else if (_searchMode == 2)
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                horizontalPad,
+                0,
+                horizontalPad,
+                96,
               ),
               sliver: SliverToBoxAdapter(
-                child: Center(
-                  child: FilledButton.tonal(
-                    key: const ValueKey('ptilo_external_load_more_btn'),
-                    onPressed: c.loadingSearch
-                        ? null
-                        : () => c.executeRemoteSearch(refresh: false),
-                    child: Text(t.ptilo.load_more_illustrations),
+                child: PtiloNovelRecommendationCardStream(
+                  controller: c,
+                  onOpenDetail: widget.onOpenDetail,
+                  onOpenTagSearch: _searchWithTerm,
+                ),
+              ),
+            )
+          else ...[
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                horizontalPad,
+                0,
+                horizontalPad,
+                results.isEmpty && c.searchNextCursor == null ? 96 : 12,
+              ),
+              sliver: SliverLayoutBuilder(
+                builder: (context, constraints) {
+                  final cols = computeAdaptiveColumnCount(
+                    viewportWidth: constraints.crossAxisExtent,
+                    layoutMode: c.layoutMode,
+                    densityOffset: c.densityOffset,
+                  );
+                  return PtiloSliverMasonryGrid<PtiloArtworkItem>(
+                    items: results,
+                    columnCount: cols,
+                    itemBuilder: (context, art, _) => PtiloOverlayArtworkCard(
+                      artwork: art,
+                      client: c.client,
+                      sourcePrefix: 'search',
+                      bookmarkCue: c.bookmarkCue,
+                      bookmarked: c.bookmarkedIds.contains(art.id),
+                      isKept: c.keptIds.contains(art.numericId),
+                      infoStyle: c.cardInfoStyle,
+                      enableMultiCarousel: c.masonryMultiImageCarousel,
+                      aspectRatio: computePtiloAspectRatio(
+                        width: art.width,
+                        height: art.height,
+                        mode: c.cardAspectMode,
+                      ),
+                      favoriteTags: c.favoriteTags,
+                      blockedTags: c.mutedTags.toSet(),
+                      onOpenDetail: () => widget.onOpenDetail(art),
+                      onToggleBookmark: () => c.toggleBookmark(art),
+                      onOpenArtist: () {
+                        if (widget.onOpenArtist != null) {
+                          widget.onOpenArtist!(art.artistId, art.artistName);
+                        } else {
+                          c.openArtistBubble(art.artistId, art.artistName);
+                        }
+                      },
+                      onQuickDownload: () => c.enqueueDownload(art),
+                    ),
+                  );
+                },
+              ),
+            ),
+            if (results.isNotEmpty)
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  horizontalPad,
+                  4,
+                  horizontalPad,
+                  c.searchNextCursor != null ? 10 : 96,
+                ),
+                sliver: SliverToBoxAdapter(
+                  child: PtiloSearchMatchedArtistsStrip(
+                    artworks: results,
+                    onOpenArtist: (id, name) {
+                      if (widget.onOpenArtist != null) {
+                        widget.onOpenArtist!(id, name);
+                      } else {
+                        c.openArtistBubble(id, name);
+                      }
+                    },
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ] else
+          ...buildPtiloSearchExternalSlivers(
+            context: context,
+            controller: c,
+            horizontalPad: horizontalPad,
+            booruFeedMode: _booruFeedMode,
+            onSelectBooruFeedMode: (m) {
+              setState(() => _booruFeedMode = m);
+              c.executeRemoteSearch(refresh: true);
+            },
+            onOpenDetail: widget.onOpenDetail,
+            onOpenArtist: widget.onOpenArtist,
+          ),
         if (showResultsMode && !isExternalSource && c.searchNextCursor != null)
           SliverPadding(
             padding: EdgeInsets.fromLTRB(horizontalPad, 16, horizontalPad, 96),

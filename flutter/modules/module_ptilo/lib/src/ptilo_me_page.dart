@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide WidgetSpan;
 
 import 'package:module_ptilo/i18n/strings.g.dart';
+import 'package:ptilo_jvm/ptilo_jvm.dart';
 
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
@@ -45,6 +46,8 @@ class PtiloMePage extends StatefulWidget {
 
 class _PtiloMePageState extends State<PtiloMePage> {
   bool _isEditing = false;
+  WidgetPackResult? _rustPacked;
+  int _lastPackKey = -1;
 
   static const _cycleSpans = [
     WidgetSpan.compact1x1,
@@ -52,6 +55,50 @@ class _PtiloMePageState extends State<PtiloMePage> {
     WidgetSpan.medium2x2,
     WidgetSpan.expanded4x2,
   ];
+
+  Future<void> _syncPackFromRust(
+    List<PtiloMeWidgetPlacement> placements,
+    int columns,
+  ) async {
+    final key = Object.hash(
+      columns,
+      Object.hashAll([
+        for (final p in placements)
+          Object.hash(p.id, p.span.cols, p.span.rows, p.visible),
+      ]),
+    );
+    if (key == _lastPackKey) return;
+    _lastPackKey = key;
+    try {
+      final res = await widget.controller.client.packWidgetSlotsRust(
+        items: [for (final p in placements) p.toJson()],
+        columns: columns,
+      );
+      final rawRects = res['rects'] as List<Object?>? ?? const [];
+      final rects = <WidgetSlotRect>[
+        for (final item in rawRects.whereType<Map<String, Object?>>())
+          WidgetSlotRect(
+            id: (item['id'] as String?) ?? '',
+            index: (item['index'] as num?)?.toInt() ?? 0,
+            col: (item['col'] as num?)?.toInt() ?? 0,
+            row: (item['row'] as num?)?.toInt() ?? 0,
+            colSpan: (item['colSpan'] as num?)?.toInt() ?? 1,
+            rowSpan: (item['rowSpan'] as num?)?.toInt() ?? 1,
+          ),
+      ];
+      final totalRows = (res['totalRows'] as num?)?.toInt() ?? 0;
+      if (!mounted || rects.isEmpty) return;
+      setState(() {
+        _rustPacked = WidgetPackResult(
+          rects: rects,
+          totalRows: totalRows,
+          columns: (res['columns'] as num?)?.toInt() ?? columns,
+        );
+      });
+    } catch (_) {
+      // Compatible fallback via synchronous packWidgetSlots() in build().
+    }
+  }
 
   void _cycleWidgetSpan(String id) {
     final current = widget.settingsStore.mePlacements;
@@ -94,10 +141,15 @@ class _PtiloMePageState extends State<PtiloMePage> {
         final placements = widget.settingsStore.mePlacements
             .where((p) => p.visible)
             .toList(growable: false);
-        final packed = packWidgetSlots(
-          items: [for (final p in placements) (id: p.id, span: p.span)],
-          columns: columns,
-        );
+        _syncPackFromRust(placements, columns);
+        final packed = (_rustPacked != null &&
+                _rustPacked!.columns == columns &&
+                _rustPacked!.rects.length == placements.length)
+            ? _rustPacked!
+            : packWidgetSlots(
+                items: [for (final p in placements) (id: p.id, span: p.span)],
+                columns: columns,
+              );
 
         return Align(
           alignment: Alignment.topCenter,

@@ -3,3 +3,5 @@ export 'src/bookmark_artist_cue_widget.dart';
 export 'src/centered_media_carousel.dart';
 export 'src/danmaku_overlay.dart';
 export 'src/detail_responsive_layout.dart';
+export 'src/spatial_adaptive_engine.dart';
+export 'src/spherical_cap_engine.dart';

@@ -1,14 +1,18 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
-
-import 'package:module_ptilo/i18n/strings.g.dart';
-
 import 'package:flutter/services.dart';
+import 'package:module_ptilo/i18n/strings.g.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:venire_design_system/venire_design_system.dart';
+import 'package:venire_shell_ui/venire_shell_ui.dart';
 
 import 'ptilo_async_image.dart';
 import 'ptilo_workspace_controller.dart';
 
-/// 1:1 对齐原版 `PtiloAuthManageDialog.kt`：多账号切换、Refresh Token 登录、PKCE OAuth 登录与云同步。
+export 'ptilo_me_profile_dialogs.dart' show showPtiloPersonalProfileDialog;
+
+/// 1:1 对齐原版 `AuthManageDialog`（`56_dialog_auth_manage.png`）。
 Future<void> showPtiloAuthManageDialog(
   BuildContext context,
   PtiloWorkspaceController controller,
@@ -19,24 +23,7 @@ Future<void> showPtiloAuthManageDialog(
   );
 }
 
-/// 1:1 对齐原版 `PtiloPersonalProfileDialog.kt`：个人资料卡、资产概览与快捷跳转。
-Future<void> showPtiloPersonalProfileDialog(
-  BuildContext context,
-  PtiloWorkspaceController controller, {
-  required VoidCallback onOpenLibrary,
-  required VoidCallback onOpenFollowing,
-}) {
-  return showDialog<void>(
-    context: context,
-    builder: (_) => _PtiloPersonalProfileDialog(
-      controller: controller,
-      onOpenLibrary: onOpenLibrary,
-      onOpenFollowing: onOpenFollowing,
-    ),
-  );
-}
-
-/// 1:1 对齐原版 `PtiloFollowingUsersDialog.kt`：公开/私密关注画师管理与一键打开画师工作区气泡。
+/// 1:1 对齐原版 `PtiloFollowingUsersDialog`（`58_dialog_following_users.png`）。
 Future<void> showPtiloFollowingUsersDialog(
   BuildContext context,
   PtiloWorkspaceController controller,
@@ -59,6 +46,7 @@ class _PtiloAuthManageDialog extends StatefulWidget {
 class _PtiloAuthManageDialogState extends State<_PtiloAuthManageDialog> {
   final TextEditingController _refreshTokenController = TextEditingController();
   final TextEditingController _pkceCodeController = TextEditingController();
+  int _loginTab = 0;
   PtiloPkceLoginStart? _pkceSession;
   String? _statusMessage;
   bool _submitting = false;
@@ -131,145 +119,283 @@ class _PtiloAuthManageDialogState extends State<_PtiloAuthManageDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final c = widget.controller;
     return ListenableBuilder(
       listenable: c,
       builder: (context, _) {
-        return AlertDialog(
+        return Dialog(
           key: const ValueKey('ptilo_auth_manage_dialog'),
-          title: Row(
-            children: [
-              Icon(Icons.manage_accounts_rounded, color: scheme.primary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(t.ptilo.pixiv_multi_account_sign_in_management),
-              ),
-              IconButton(
-                tooltip: t.ptilo.cloud_sync,
-                onPressed: c.triggerCloudSync,
-                icon: const Icon(Icons.cloud_sync_rounded),
-              ),
-            ],
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
           ),
-          content: SizedBox(
-            width: 520,
+          backgroundColor: scheme.surfaceContainerHigh,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
             child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(22, 22, 22, 16),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (c.accounts.isNotEmpty) ...[
-                    Text(
-                      t.ptilo.account_saved_direct_kotlin_accountrepository,
-                      style: Theme.of(context).textTheme.labelLarge
-                          ?.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 8),
-                    for (final acc in c.accounts)
-                      Card(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        child: ListTile(
-                          dense: true,
-                          leading: PtiloAvatarImage(
-                            url: acc.avatarUrl,
-                            name: acc.userName,
-                            client: c.client,
-                            size: 36,
-                          ),
-                          title: Text(acc.userName),
-                          subtitle: Text(
-                            '@${acc.userAccount} · UID ${acc.userId}',
-                          ),
-                          trailing: acc.isActive
-                              ? Chip(
-                                  label: Text(t.ptilo.currently_active),
-                                  backgroundColor: scheme.primaryContainer,
-                                )
-                              : FilledButton.tonal(
-                                  onPressed: () => c.switchAccount(acc.userId),
-                                  child: Text(t.ptilo.s_switch),
-                                ),
-                        ),
-                      ),
-                    const Divider(height: 20),
-                  ],
-                  Text(
-                    t.ptilo.add_new_account_refresh_token_pkce_oauth,
-                    style: Theme.of(context).textTheme.labelLarge
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 10),
                   Row(
                     children: [
                       Expanded(
-                        child: TextField(
-                          key: const ValueKey('ptilo_auth_refresh_token_input'),
-                          controller: _refreshTokenController,
-                          obscureText: true,
-                          decoration: InputDecoration(
-                            isDense: true,
-                            hintText: t
-                                .ptilo
-                                .paste_a_pixiv_refresh_token_for_quick_sign_in,
-                            border: OutlineInputBorder(),
+                        child: Text(
+                          t.ptilo.pixiv_multi_account_sign_in_management,
+                          style: textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      FilledButton(
-                        onPressed: _submitting ? null : _submitRefreshToken,
-                        child: Text(t.ptilo.token_sign_in),
+                      IconButton(
+                        tooltip: t.ptilo.cloud_sync,
+                        onPressed: c.triggerCloudSync,
+                        icon: const Icon(Icons.cloud_sync_rounded, size: 20),
                       ),
                     ],
                   ),
                   const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: _startPkce,
-                        icon: const Icon(Icons.key_rounded, size: 16),
-                        label: Text(
-                          t.ptilo.generate_pkce_oauth_sign_in_link,
-                        ),
+                  if (c.accounts.isNotEmpty) ...[
+                    Text(
+                      t.ptilo.account_saved_direct_kotlin_accountrepository,
+                      style: textTheme.labelLarge?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w700,
                       ),
-                      if (_pkceSession != null)
-                        OutlinedButton.icon(
-                          onPressed: () => Clipboard.setData(
-                            ClipboardData(text: _pkceSession!.loginUrl),
-                          ),
-                          icon: const Icon(Icons.copy_rounded, size: 16),
-                          label: Text(t.ptilo.copy_sign_in_link),
-                        ),
-                    ],
-                  ),
-                  if (_pkceSession != null) ...[
-                    const SizedBox(height: 8),
-                    SelectableText(
-                      _pkceSession!.loginUrl,
-                      style: Theme.of(context).textTheme.labelSmall
-                          ?.copyWith(color: scheme.primary),
                     ),
                     const SizedBox(height: 8),
+                    for (final acc in c.accounts) ...[
+                      Material(
+                        color: acc.isActive
+                            ? scheme.primaryContainer.withValues(alpha: 0.72)
+                            : scheme.surfaceContainerLowest,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
+                          side: BorderSide(
+                            color: acc.isActive
+                                ? scheme.primary.withValues(alpha: 0.25)
+                                : scheme.outlineVariant.withValues(alpha: 0.2),
+                          ),
+                        ),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(18),
+                          onTap: acc.isActive
+                              ? null
+                              : () => c.switchAccount(acc.userId),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      Icons.sync_alt_rounded,
+                                      size: 16,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            acc.userName,
+                                            style: textTheme.titleSmall
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                          ),
+                                          Text(
+                                            '@${acc.userAccount} · UID ${acc.userId}',
+                                            style: textTheme.bodySmall
+                                                ?.copyWith(
+                                                  color:
+                                                      scheme.onSurfaceVariant,
+                                                ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (acc.isActive)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: scheme.primary,
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          t.ptilo.currently_active,
+                                          style: textTheme.labelSmall?.copyWith(
+                                            color: scheme.onPrimary,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      )
+                                    else
+                                      FilledButton.tonal(
+                                        onPressed: () =>
+                                            c.switchAccount(acc.userId),
+                                        style: FilledButton.styleFrom(
+                                          visualDensity: VisualDensity.compact,
+                                          shape: const StadiumBorder(),
+                                        ),
+                                        child: Text(t.ptilo.s_switch),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    const SizedBox(width: 26),
+                                    FilledButton.tonal(
+                                      onPressed: () {
+                                        Clipboard.setData(
+                                          ClipboardData(
+                                            text: 'rt_${acc.userId}',
+                                          ),
+                                        );
+                                        setState(
+                                          () => _statusMessage =
+                                              t.ptilo.config_json_copied_to_clipboard,
+                                        );
+                                      },
+                                      style: FilledButton.styleFrom(
+                                        visualDensity: VisualDensity.compact,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 4,
+                                        ),
+                                        minimumSize: const Size(0, 28),
+                                        shape: const StadiumBorder(),
+                                      ),
+                                      child: Text(t.ptilo.copy),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    TextButton(
+                                      onPressed: () => c.client
+                                          .removeAccount(acc.userId)
+                                          .then((_) => c.hydrateFromBackend()),
+                                      style: TextButton.styleFrom(
+                                        visualDensity: VisualDensity.compact,
+                                        minimumSize: const Size(0, 28),
+                                      ),
+                                      child: Text(t.ptilo.cancel),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                  ],
+                  const Divider(height: 20),
+                  M3EButtonGroup(
+                    type: M3EButtonGroupType.connected,
+                    size: M3EButtonSize.xs,
+                    style: M3EButtonStyle.tonal,
+                    selectedIndex: _loginTab,
+                    selectionRequired: true,
+                    onSelectedIndexChanged: (idx) {
+                      if (idx != null) setState(() => _loginTab = idx);
+                    },
+                    actions: [
+                      M3EButtonGroupAction(
+                        label: Text(t.ptilo.generate_pkce_oauth_sign_in_link),
+                      ),
+                      M3EButtonGroupAction(label: Text(t.ptilo.token_sign_in)),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (_loginTab == 0) ...[
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        FilledButton.tonal(
+                          onPressed: _startPkce,
+                          style: FilledButton.styleFrom(
+                            shape: const StadiumBorder(),
+                          ),
+                          child: Text(t.ptilo.generate_pkce_oauth_sign_in_link),
+                        ),
+                        if (_pkceSession != null)
+                          OutlinedButton.icon(
+                            onPressed: () => Clipboard.setData(
+                              ClipboardData(text: _pkceSession!.loginUrl),
+                            ),
+                            icon: const Icon(Icons.copy_rounded, size: 15),
+                            label: Text(t.ptilo.copy_sign_in_link),
+                          ),
+                      ],
+                    ),
+                    if (_pkceSession != null) ...[
+                      const SizedBox(height: 8),
+                      SelectableText(
+                        _pkceSession!.loginUrl,
+                        style: textTheme.labelSmall?.copyWith(
+                          color: scheme.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _pkceCodeController,
+                              decoration: InputDecoration(
+                                isDense: true,
+                                hintText: t
+                                    .ptilo
+                                    .paste_the_browser_callback_url_or_authorization_code,
+                                border: const OutlineInputBorder(),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          FilledButton.tonal(
+                            onPressed: _submitting ? null : _completePkce,
+                            child: Text(t.ptilo.finish_sign_in),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ] else ...[
                     Row(
                       children: [
                         Expanded(
                           child: TextField(
-                            controller: _pkceCodeController,
+                            key: const ValueKey(
+                              'ptilo_auth_refresh_token_input',
+                            ),
+                            controller: _refreshTokenController,
+                            obscureText: true,
                             decoration: InputDecoration(
                               isDense: true,
                               hintText: t
                                   .ptilo
-                                  .paste_the_browser_callback_url_or_authorization_code,
-                              border: OutlineInputBorder(),
+                                  .paste_a_pixiv_refresh_token_for_quick_sign_in,
+                              border: const OutlineInputBorder(),
                             ),
                           ),
                         ),
                         const SizedBox(width: 8),
-                        FilledButton.tonal(
-                          onPressed: _submitting ? null : _completePkce,
-                          child: Text(t.ptilo.finish_sign_in),
+                        FilledButton(
+                          onPressed: _submitting ? null : _submitRefreshToken,
+                          child: Text(t.ptilo.token_sign_in),
                         ),
                       ],
                     ),
@@ -278,177 +404,34 @@ class _PtiloAuthManageDialogState extends State<_PtiloAuthManageDialog> {
                     const SizedBox(height: 10),
                     Text(
                       _statusMessage!,
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: scheme.primary),
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.primary,
+                      ),
                     ),
                   ],
+                  const Divider(height: 22),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'OAuth · ${c.client.transport.transportName}',
+                          style: textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: Text(t.ptilo.done),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(t.ptilo.close),
-            ),
-          ],
         );
       },
-    );
-  }
-}
-
-class _PtiloPersonalProfileDialog extends StatelessWidget {
-  const _PtiloPersonalProfileDialog({
-    required this.controller,
-    required this.onOpenLibrary,
-    required this.onOpenFollowing,
-  });
-
-  final PtiloWorkspaceController controller;
-  final VoidCallback onOpenLibrary;
-  final VoidCallback onOpenFollowing;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final auth = controller.authStatus;
-    return AlertDialog(
-      key: const ValueKey('ptilo_personal_profile_dialog'),
-      title: Row(
-        children: [
-          PtiloAvatarImage(
-            url: auth?.activeAvatarUrl ?? '',
-            name: auth?.activeUserName ?? t.ptilo.guest,
-            client: controller.client,
-            size: 40,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(auth?.activeUserName ?? t.ptilo.not_signed_in_guest),
-                Text(
-                  auth?.authenticated == true
-                      ? '@${auth!.activeUserAccount} · UID ${auth.activeUserId}'
-                      : t.ptilo.browsing_the_public_tour_feed,
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: scheme.onSurfaceVariant),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-      content: SizedBox(
-        width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: _ProfileStatTile(
-                    label: t.ptilo.cloud_bookmark,
-                    value: '${controller.activeBookmarkList.length}',
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _ProfileStatTile(
-                    label: t.ptilo.local_keep,
-                    value: '${controller.keptIds.length}',
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _ProfileStatTile(
-                    label: t.ptilo.watch_later,
-                    value: '${controller.watchLaterItems.length}',
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _ProfileStatTile(
-                    label: t.ptilo.browse_history,
-                    value: '${controller.browseHistory.length}',
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.tonalIcon(
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                      onOpenLibrary();
-                    },
-                    icon: const Icon(
-                      Icons.collections_bookmark_rounded,
-                      size: 16,
-                    ),
-                    label: Text(t.ptilo.bookmarks_footprints),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: FilledButton.tonalIcon(
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                      onOpenFollowing();
-                    },
-                    icon: const Icon(Icons.people_alt_rounded, size: 16),
-                    label: Text(t.ptilo.following_feed),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(t.ptilo.close),
-        ),
-      ],
-    );
-  }
-}
-
-class _ProfileStatTile extends StatelessWidget {
-  const _ProfileStatTile({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w800, color: scheme.primary),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(color: scheme.onSurfaceVariant),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -466,112 +449,302 @@ class _PtiloFollowingUsersDialog extends StatefulWidget {
 class _PtiloFollowingUsersDialogState
     extends State<_PtiloFollowingUsersDialog> {
   String _query = '';
+  int _restrictIdx = 0;
+  List<({String id, String name, int worksCount, String cover})>? _rustArtists;
+  int _lastQuerySig = -1;
+
+  Future<void> _syncArtistsFromRust(List<PtiloArtworkItem> pool) async {
+    final sig = Object.hash(_query, _restrictIdx, pool.length);
+    if (sig == _lastQuerySig) return;
+    _lastQuerySig = sig;
+    try {
+      final res = await widget.controller.client.filterLibraryItemsRust(
+        section: 'following',
+        query: _query,
+        items: [
+          for (final a in pool)
+            {
+              'id': a.id,
+              'numericId': a.numericId,
+              'title': a.title,
+              'authorId': a.artistId,
+              'authorName': a.artistName,
+              'workType': a.mediaType.apiValue,
+              'tags': a.tags,
+              'bookmarks': a.bookmarkCount,
+            },
+        ],
+      );
+      final rawArtists = res['artists'] as List<Object?>? ?? const [];
+      if (!mounted) return;
+      setState(() {
+        _rustArtists = [
+          for (final entry in rawArtists.whereType<Map<String, Object?>>())
+            (
+              id: (entry['artistId'] as String?) ?? '',
+              name: (entry['artistName'] as String?) ?? '',
+              worksCount: (entry['worksCount'] as num?)?.toInt() ?? 1,
+              cover: '',
+            ),
+        ];
+      });
+    } catch (_) {
+      // Loopback fallback handled synchronously in build().
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final c = widget.controller;
-    final artists = <String, (String name, int worksCount, String cover)>{};
-    for (final art in [...c.activeFollowingList, ...c.knownArtworksPool]) {
-      final prev = artists[art.artistId];
+    final width = VenireViewportScope.widthOf(context);
+    final isPhone = width < 600;
+    final dlgWidth = isPhone ? width * 0.96 : math.min(width * 0.84, 880.0);
+    final dlgHeight =
+        MediaQuery.sizeOf(context).height * (isPhone ? 0.88 : 0.82);
+
+    final followedSet = c.followedArtistIds;
+    final pool = [
+      ...c.activeFollowingList,
+      for (final a in c.knownArtworksPool)
+        if (followedSet.contains(a.artistId)) a,
+    ];
+    _syncArtistsFromRust(pool);
+
+    final fallbackMap = <String, (String name, int worksCount, String cover)>{};
+    for (final art in pool) {
+      final prev = fallbackMap[art.artistId];
       if (prev == null) {
-        artists[art.artistId] = (art.artistName, 1, art.previewUrl);
+        fallbackMap[art.artistId] = (art.artistName, 1, art.previewUrl);
       } else {
-        artists[art.artistId] = (prev.$1, prev.$2 + 1, prev.$3);
+        fallbackMap[art.artistId] = (prev.$1, prev.$2 + 1, prev.$3);
       }
     }
-    final filtered = artists.entries
-        .where((e) {
-          if (_query.trim().isEmpty) return true;
-          return e.value.$1.toLowerCase().contains(
-                _query.trim().toLowerCase(),
-              ) ||
-              e.key.contains(_query.trim());
-        })
-        .toList(growable: false);
+    final filtered =
+        _rustArtists ??
+        fallbackMap.entries
+            .where((e) {
+              if (_query.trim().isEmpty) return true;
+              final q = _query.trim().toLowerCase();
+              return e.value.$1.toLowerCase().contains(q) ||
+                  e.key.toLowerCase().contains(q);
+            })
+            .map(
+              (e) => (
+                id: e.key,
+                name: e.value.$1,
+                worksCount: e.value.$2,
+                cover: e.value.$3,
+              ),
+            )
+            .toList(growable: false);
 
-    return AlertDialog(
+    return Dialog(
       key: const ValueKey('ptilo_following_users_dialog'),
-      title: Row(
-        children: [
-          Icon(Icons.people_alt_rounded, color: scheme.secondary),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              t.ptilo.followed_artist_management_filtered_length(
-                ph1: filtered.length,
-              ),
-            ),
-          ),
-        ],
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: isPhone ? 8 : 24,
+        vertical: isPhone ? 16 : 24,
       ),
-      content: SizedBox(
-        width: 460,
-        height: 360,
-        child: Column(
-          children: [
-            TextField(
-              onChanged: (v) => setState(() => _query = v),
-              decoration: InputDecoration(
-                isDense: true,
-                prefixIcon: Icon(Icons.search_rounded, size: 18),
-                hintText: t.ptilo.search_artist_name_or_uid,
-                border: OutlineInputBorder(),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      backgroundColor: scheme.surface,
+      child: SizedBox(
+        width: dlgWidth,
+        height: dlgHeight,
+        child: Padding(
+          padding: EdgeInsets.all(isPhone ? 14 : 22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t.ptilo.followed_artist_management_filtered_length(
+                            ph1: filtered.length,
+                          ),
+                          style: textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          t.ptilo.public_private_followed_artist_management,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton.filledTonal(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    tooltip: t.ptilo.close,
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: 10),
-            Expanded(
-              child: filtered.isEmpty
-                  ? Center(
-                      child: Text(
-                        t.ptilo.no_followed_artists_yet,
-                        style: TextStyle(color: scheme.onSurfaceVariant),
-                      ),
-                    )
-                  : ListView.separated(
-                      itemCount: filtered.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 6),
-                      itemBuilder: (context, idx) {
-                        final entry = filtered[idx];
-                        return ListTile(
-                          dense: true,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
+              const SizedBox(height: 12),
+              Material(
+                color: scheme.surfaceContainerLow,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          M3EButtonGroup(
+                            type: M3EButtonGroupType.connected,
+                            size: M3EButtonSize.xs,
+                            style: M3EButtonStyle.tonal,
+                            selectedIndex: _restrictIdx,
+                            selectionRequired: true,
+                            onSelectedIndexChanged: (idx) {
+                              if (idx != null) {
+                                setState(() => _restrictIdx = idx);
+                              }
+                            },
+                            actions: [
+                              M3EButtonGroupAction(
+                                label: Text(t.ptilo.public_follow),
+                              ),
+                              M3EButtonGroupAction(
+                                label: Text(t.ptilo.private_follow),
+                              ),
+                            ],
                           ),
-                          tileColor: scheme.surfaceContainerLow,
-                          leading: PtiloAvatarImage(
-                            url: entry.value.$3,
-                            name: entry.value.$1,
-                            client: c.client,
-                            size: 36,
-                          ),
-                          title: Text(entry.value.$1),
-                          subtitle: Text(
-                            t.ptilo.uid_entry_key_loaded_entry_value_2_artworks(
-                              ph1: entry.key,
-                              ph2: entry.value.$2,
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              t.ptilo.following_feed_loaded_controller_activefollowinglist_length(
+                                ph1: filtered.length,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.labelMedium?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
                             ),
                           ),
-                          trailing: FilledButton.tonal(
-                            onPressed: () {
-                              Navigator.of(context).pop();
-                              c.openArtistBubble(entry.key, entry.value.$1);
-                            },
-                            child: Text(t.ptilo.open_homepage),
+                          IconButton.filledTonal(
+                            onPressed: () => c.loadFollowingFeed(refresh: true),
+                            icon: const Icon(Icons.refresh_rounded, size: 16),
+                            constraints: const BoxConstraints.tightFor(
+                              width: 30,
+                              height: 30,
+                            ),
+                            padding: EdgeInsets.zero,
                           ),
-                        );
-                      },
-                    ),
-            ),
-          ],
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        onChanged: (v) => setState(() => _query = v),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          filled: true,
+                          fillColor: scheme.surfaceContainerHigh,
+                          prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                          hintText: t.ptilo.search_artist_name_or_uid,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(999),
+                            borderSide: BorderSide.none,
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: filtered.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            M3EShapeContainer(
+                              kind: M3EShapeKind.clover4Leaf,
+                              width: 48,
+                              height: 48,
+                              color: scheme.secondaryContainer,
+                              child: Icon(
+                                Icons.refresh_rounded,
+                                color: scheme.onSecondaryContainer,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              t.ptilo.no_followed_artists_yet,
+                              style: textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            FilledButton(
+                              onPressed: () =>
+                                  c.loadFollowingFeed(refresh: true),
+                              child: Text(t.ptilo.sync_now),
+                            ),
+                          ],
+                        ),
+                      )
+                    : ListView.separated(
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        itemBuilder: (context, idx) {
+                          final entry = filtered[idx];
+                          return ListTile(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            tileColor: scheme.surfaceContainerLow,
+                            leading: PtiloAvatarImage(
+                              url: entry.cover,
+                              name: entry.name,
+                              client: c.client,
+                              size: 40,
+                            ),
+                            title: Text(
+                              entry.name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            subtitle: Text(
+                              t.ptilo.uid_entry_key_loaded_entry_value_2_artworks(
+                                ph1: entry.id,
+                                ph2: entry.worksCount,
+                              ),
+                            ),
+                            trailing: FilledButton.tonal(
+                              onPressed: () {
+                                Navigator.of(context).pop();
+                                c.openArtistBubble(entry.id, entry.name);
+                              },
+                              style: FilledButton.styleFrom(
+                                shape: const StadiumBorder(),
+                              ),
+                              child: Text(t.ptilo.open_homepage),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(t.ptilo.close),
-        ),
-      ],
     );
   }
 }

@@ -10,17 +10,24 @@ import 'ptilo_extra_dialogs.dart';
 import 'ptilo_extra_pages_and_panes.dart';
 import 'ptilo_masonry_grid.dart';
 import 'ptilo_navigation_shell.dart';
+import 'ptilo_settings_browse_stage.dart';
+import 'ptilo_settings_l10n.dart';
+import 'ptilo_settings_pulse_qr_stage.dart';
+import 'ptilo_settings_reader_stage.dart';
 import 'ptilo_settings_schema_catalog.dart';
 import 'ptilo_settings_schema_model.dart';
 import 'ptilo_settings_sections.dart';
 import 'ptilo_settings_store.dart';
+import 'ptilo_settings_topic_dialogs.dart';
 import 'ptilo_workspace_controller.dart';
 
 part 'ptilo_settings_panes_visual_reading.dart';
+part 'ptilo_settings_panes_visual_nav.dart';
+part 'ptilo_settings_panes_visual_theme.dart';
 
-/// 视觉、交互与阅读类 9 个设置详情面板（全部真实持久化至 `PtiloSettingsStore` → Kotlin 后端）：
+/// 视觉、交互与阅读类 9 个设置详情面板（1:1 复刻原版 CMP 基线 + 全部写入 `PtiloSettingsStore` → 后端）：
 /// `cards` / `theme` / `appearance` / `navigation` / `pulseHub` / `reader` / `browse` / `quickReview` / `stackReview`。
-class PtiloVisualSettingsDetailPane extends StatelessWidget {
+class PtiloVisualSettingsDetailPane extends StatefulWidget {
   const PtiloVisualSettingsDetailPane({
     super.key,
     required this.section,
@@ -43,12 +50,203 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
   final VoidCallback? onBack;
 
   @override
+  State<PtiloVisualSettingsDetailPane> createState() =>
+      _PtiloVisualSettingsDetailPaneState();
+}
+
+class _PtiloVisualSettingsDetailPaneState
+    extends State<PtiloVisualSettingsDetailPane> {
+  int _activeJumpIdx = 0;
+  int _navTabIndex = 0;
+  String _navTargetPlatform = 'desktop';
+  bool _cardsSocialTab = false;
+  final List<GlobalKey> _jumpKeys = List.generate(5, (_) => GlobalKey());
+
+  PtiloWorkspaceController get controller => widget.controller;
+  PtiloSettingsStore get settingsStore => widget.settingsStore;
+  PtiloSidebarStyle get sidebarStyle => widget.sidebarStyle;
+  bool get sidebarExpanded => widget.sidebarExpanded;
+  ValueChanged<PtiloSidebarStyle> get onSelectSidebarStyle =>
+      widget.onSelectSidebarStyle;
+  VoidCallback get onToggleSidebarExpanded => widget.onToggleSidebarExpanded;
+
+  @override
+  void didUpdateWidget(covariant PtiloVisualSettingsDetailPane oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.section != widget.section) {
+      _activeJumpIdx = 0;
+    }
+  }
+
+  void _jumpTo(int idx, List<PtiloSettingJumpSection> sections) {
+    setState(() => _activeJumpIdx = idx);
+    final ctx = sections[idx].key.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        duration: VenireMotion.defaultEffects,
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  List<PtiloSettingJumpSection> _jumpSectionsFor(BuildContext context) {
+    return switch (widget.section) {
+      PtiloSettingSection.cards => [
+        PtiloSettingJumpSection(
+          title: ptiloL10n(context, '裁剪比例与密度', 'Aspect & Density'),
+          icon: Icons.grid_view_rounded,
+          key: _jumpKeys[0],
+        ),
+        PtiloSettingJumpSection(
+          title: ptiloL10n(context, '信息叠层与轮播', 'Overlay & Carousel'),
+          icon: Icons.layers_rounded,
+          key: _jumpKeys[1],
+        ),
+        PtiloSettingJumpSection(
+          title: ptiloL10n(context, '推荐画师展示', 'Recommended Artists'),
+          icon: Icons.people_rounded,
+          key: _jumpKeys[2],
+        ),
+      ],
+      PtiloSettingSection.theme => [
+        PtiloSettingJumpSection(
+          title: ptiloL10n(context, '实时主题预览', 'Live Theme Preview'),
+          icon: Icons.palette_rounded,
+          key: _jumpKeys[0],
+        ),
+        PtiloSettingJumpSection(
+          title: ptiloL10n(context, '主题预设管理', 'Theme Presets'),
+          icon: Icons.auto_awesome_rounded,
+          key: _jumpKeys[1],
+        ),
+        PtiloSettingJumpSection(
+          title: ptiloL10n(context, '明暗与基础色彩', 'Light/Dark & Contrast'),
+          icon: Icons.contrast_rounded,
+          key: _jumpKeys[2],
+        ),
+        PtiloSettingJumpSection(
+          title: ptiloL10n(context, '动态配色引擎', 'Palette Engine'),
+          icon: Icons.tune_rounded,
+          key: _jumpKeys[3],
+        ),
+      ],
+      PtiloSettingSection.appearance => [
+        PtiloSettingJumpSection(
+          title: ptiloL10n(context, '界面语言', 'Language'),
+          icon: Icons.language_rounded,
+          key: _jumpKeys[0],
+        ),
+        PtiloSettingJumpSection(
+          title: ptiloL10n(context, '作品详情展开方式', 'Detail Presentation'),
+          icon: Icons.view_sidebar_rounded,
+          key: _jumpKeys[1],
+        ),
+        PtiloSettingJumpSection(
+          title: ptiloL10n(context, '缩略图底栏外观', 'Thumbnail Bar'),
+          icon: Icons.view_carousel_rounded,
+          key: _jumpKeys[2],
+        ),
+        PtiloSettingJumpSection(
+          title: ptiloL10n(context, '弹幕数据源', 'Danmaku Sources'),
+          icon: Icons.subtitles_rounded,
+          key: _jumpKeys[3],
+        ),
+        PtiloSettingJumpSection(
+          title: ptiloL10n(context, 'Expressive 形状', 'Expressive Shapes'),
+          icon: Icons.interests_rounded,
+          key: _jumpKeys[4],
+        ),
+      ],
+      PtiloSettingSection.pulseHub => [
+        PtiloSettingJumpSection(
+          title: ptiloL10n(context, '应用内通知', 'In-App Notifications'),
+          icon: Icons.bolt_rounded,
+          key: _jumpKeys[0],
+        ),
+        PtiloSettingJumpSection(
+          title: ptiloL10n(context, '脉搏信息中枢', 'Pulse Hub'),
+          icon: Icons.monitor_heart_rounded,
+          key: _jumpKeys[1],
+        ),
+      ],
+      PtiloSettingSection.reader => [
+        PtiloSettingJumpSection(
+          title: ptiloL10n(context, '多图阅读与翻页', 'Image & Comic Reader'),
+          icon: Icons.menu_book_rounded,
+          key: _jumpKeys[0],
+        ),
+        PtiloSettingJumpSection(
+          title: ptiloL10n(context, '小说阅读器', 'Novel Reader'),
+          icon: Icons.article_rounded,
+          key: _jumpKeys[1],
+        ),
+      ],
+      PtiloSettingSection.browse => [
+        PtiloSettingJumpSection(
+          title: ptiloL10n(context, '足迹、收藏与关注', 'History & Bookmarks'),
+          icon: Icons.favorite_rounded,
+          key: _jumpKeys[0],
+        ),
+        PtiloSettingJumpSection(
+          title: ptiloL10n(context, '已收藏作品过滤', 'Bookmarked Filter'),
+          icon: Icons.filter_alt_rounded,
+          key: _jumpKeys[1],
+        ),
+        PtiloSettingJumpSection(
+          title: ptiloL10n(context, '瀑布流断点记忆', 'Feed Checkpoint'),
+          icon: Icons.bookmark_added_rounded,
+          key: _jumpKeys[2],
+        ),
+        PtiloSettingJumpSection(
+          title: ptiloL10n(context, '小说与评论过滤', 'Novel & Comments'),
+          icon: Icons.forum_rounded,
+          key: _jumpKeys[3],
+        ),
+      ],
+      PtiloSettingSection.quickReview => [
+        PtiloSettingJumpSection(
+          title: ptiloL10n(context, '浏览与交互', 'Layout & Interaction'),
+          icon: Icons.grid_view_rounded,
+          key: _jumpKeys[0],
+        ),
+        PtiloSettingJumpSection(
+          title: ptiloL10n(context, '作品来源与已读过滤', 'Source & Read Filter'),
+          icon: Icons.bolt_rounded,
+          key: _jumpKeys[1],
+        ),
+        PtiloSettingJumpSection(
+          title: ptiloL10n(context, '批次数量', 'Batch Size'),
+          icon: Icons.refresh_rounded,
+          key: _jumpKeys[2],
+        ),
+        PtiloSettingJumpSection(
+          title: ptiloL10n(context, '修复已读记录', 'Reset Read Records'),
+          icon: Icons.restore_rounded,
+          key: _jumpKeys[3],
+        ),
+      ],
+      _ => const <PtiloSettingJumpSection>[],
+    };
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final children = switch (section) {
+    final scheme = Theme.of(context).colorScheme;
+    final jumpSections = _jumpSectionsFor(context);
+
+    final children = switch (widget.section) {
       PtiloSettingSection.cards => _buildCardsPane(context),
       PtiloSettingSection.theme => _buildThemePane(context),
       PtiloSettingSection.appearance => _buildAppearancePane(context),
-      PtiloSettingSection.navigation => _buildNavigationPane(context),
+      PtiloSettingSection.navigation => _buildNavigationPane(
+        context,
+        navTabIndex: _navTabIndex,
+        onNavTabChanged: (v) => setState(() => _navTabIndex = v),
+        targetPlatform: _navTargetPlatform,
+        onTargetPlatformChanged: (v) =>
+            setState(() => _navTargetPlatform = v),
+      ),
       PtiloSettingSection.pulseHub => _buildPulseHubPane(context),
       PtiloSettingSection.reader => _buildReaderPane(context),
       PtiloSettingSection.browse => _buildBrowsePane(context),
@@ -57,631 +255,302 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
       _ => const <Widget>[],
     };
 
-    return ListView(
-      key: ValueKey('settings_pane_${section.name}'),
-      padding: const EdgeInsets.fromLTRB(22, 20, 22, 110),
-      children: [
-        PtiloSettingsPaneHeader(section: section, onBack: onBack),
-        for (final w in children) ...[w, const SizedBox(height: 14)],
-        PtiloSchemaSettingsSection(
-          title: t.ptilo.section_title_full_advanced_fields(ph1: section.title),
-          fields: ptiloSettingFieldsForSection(section.name),
-          settingsStore: settingsStore,
+    return VenireExpressiveThemeBridge(
+      child: Material(
+        color: ptiloSettingsPaneBackground(scheme),
+        child: ListView(
+          key: ValueKey('settings_pane_${widget.section.name}'),
+          padding: const EdgeInsets.fromLTRB(22, 20, 22, 110),
+          children: [
+            PtiloSettingsPaneHeader(
+              section: widget.section,
+              onBack: widget.onBack,
+            ),
+            if (jumpSections.isNotEmpty) ...[
+              PtiloSettingSectionJumpPill(
+                sections: jumpSections,
+                activeIndex: _activeJumpIdx.clamp(0, jumpSections.length - 1),
+                onSelect: (idx) => _jumpTo(idx, jumpSections),
+              ),
+              const SizedBox(height: 14),
+            ],
+            for (final w in children) ...[w, const SizedBox(height: 14)],
+            PtiloSchemaSettingsSection(
+              title: t.ptilo.section_title_full_advanced_fields(
+                ph1: widget.section.titleT,
+              ),
+              fields: ptiloSettingFieldsForSection(widget.section.name),
+              settingsStore: settingsStore,
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
   List<Widget> _buildCardsPane(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
     final showTitle = settingsStore.boolValue('cards.cardShowTitle', true);
     final showAuthor = settingsStore.boolValue('cards.cardShowAuthor', true);
+    final showTags = settingsStore.boolValue('cards.cardShowTags', false);
     final showQuickDl = settingsStore.boolValue(
       'cards.cardShowQuickDownload',
       true,
     );
+    final minWidthDp = settingsStore.intValue('cards.cardMinWidthDp', 210);
+    final cornerRadiusDp = settingsStore.intValue(
+      'cards.cardCornerRadiusDp',
+      18,
+    );
+    final overlayOpacity = settingsStore.doubleValue(
+      'cards.cardOverlayOpacity',
+      0.62,
+    );
+    final titleMaxLines = settingsStore.intValue('cards.cardTitleMaxLines', 1);
+    final artistPreviewCount = settingsStore.intValue(
+      'cards.recommendedArtistPreviewCount',
+      6,
+    );
+
     return [
-      Align(
-        alignment: Alignment.centerRight,
-        child: FilledButton.tonalIcon(
-          key: const ValueKey('settings_open_card_customize_dialog'),
-          onPressed: () => showPtiloCardCustomizeDialog(
+      KeyedSubtree(
+        key: _jumpKeys[0],
+        child: PtiloSettingsSectionHeading(
+          title: ptiloL10n(
             context,
-            controller,
-            settingsStore,
+            '插画卡片显示自定义',
+            'Illustration Card Display',
           ),
-          icon: const Icon(Icons.tune_rounded, size: 16),
-          label: const Text('打开卡片预览弹窗'),
+          trailing: TextButton(
+            key: const ValueKey('settings_open_card_customize_dialog'),
+            onPressed: () => showPtiloCardCustomizeDialog(
+              context,
+              controller,
+              settingsStore,
+            ),
+            child: Text(
+              ptiloL10n(context, '打开卡片预览弹窗', 'Open Card Preview Dialog'),
+            ),
+          ),
         ),
       ),
-      PtiloSettingsGroupCard(
-        title: t.ptilo.flow_layout_card_ratio,
-        subtitle: t
-            .ptilo
-            .takes_effect_immediately_and_persists_to_kotlin_ptilosettings_in_sync,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final mode in PtiloFeedLayoutMode.values)
-                  ChoiceChip(
-                    label: Text(mode.label),
-                    selected: controller.layoutMode == mode,
-                    onSelected: (_) {
-                      controller.setLayoutMode(mode);
-                      settingsStore.setValue('cards.feedLayoutMode', mode.name);
-                    },
+      M3ECard(
+        variant: M3ECardVariant.filled,
+        color: ptiloSettingsCardBackground(scheme),
+        borderRadius: BorderRadius.circular(24),
+        elevation: 0,
+        padding: const EdgeInsets.all(16),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.grid_view_rounded, size: 16, color: scheme.primary),
+                  const SizedBox(width: 6),
+                  Text(
+                    ptiloL10n(context, '图片裁剪比例', 'Image Aspect Ratio'),
+                    style: tt.labelLarge?.copyWith(fontWeight: FontWeight.w800),
                   ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final aspect in PtiloCardAspectMode.values)
-                  ChoiceChip(
-                    label: Text(aspect.label),
-                    selected: controller.cardAspectMode == aspect,
-                    onSelected: (_) {
-                      controller.setCardAspectMode(aspect);
-                      settingsStore.setValue(
-                        'cards.cardAspectMode',
-                        aspect.name,
-                      );
-                    },
-                  ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Text(t.ptilo.waterfall_column_density_offset),
-                Expanded(
-                  child: M3ESlider(
-                    value: controller.densityOffset.toDouble(),
-                    min: -1,
-                    max: 2,
-                    divisions: 3,
-                    onChanged: (v) {
-                      final off = v.round();
-                      controller.setDensityOffset(off);
-                      settingsStore.setValue('cards.densityOffset', off);
-                    },
-                  ),
-                ),
-                Text('${controller.densityOffset}'),
-              ],
-            ),
-          ],
-        ),
-      ),
-      PtiloSettingsGroupCard(
-        title: t.ptilo.card_info_overlay_multi_image_carousel,
-        subtitle: t
-            .ptilo
-            .aligned_with_original_ptilocardssettingspane_overlay_bottom_bar_pure_image,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final style in PtiloCardInfoStyle.values)
-                  ChoiceChip(
-                    label: Text(style.label),
-                    selected: controller.cardInfoStyle == style,
-                    onSelected: (_) {
-                      controller.setCardInfoStyle(style);
-                      settingsStore.setValue('cards.cardInfoStyle', style.name);
-                    },
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            VenireSettingsToggleList(
-              toggles: [
-                VenireSettingToggle(
-                  title:
-                      t.ptilo.waterfall_multi_image_carousel_espresso_carousel,
-                  value: controller.masonryMultiImageCarousel,
-                  onChanged: (v) {
-                    controller.setMasonryMultiImageCarousel(v);
-                    settingsStore.setValue('cards.multiImageCarousel', v);
-                  },
-                ),
-                VenireSettingToggle(
-                  title: t.ptilo.show_artwork_title,
-                  value: showTitle,
-                  onChanged: (v) =>
-                      settingsStore.setValue('cards.cardShowTitle', v),
-                ),
-                VenireSettingToggle(
-                  title: t.ptilo.show_artist_name,
-                  value: showAuthor,
-                  onChanged: (v) =>
-                      settingsStore.setValue('cards.cardShowAuthor', v),
-                ),
-                VenireSettingToggle(
-                  title: t.ptilo.quick_download_button_at_the_card_s_top_right,
-                  value: showQuickDl,
-                  onChanged: (v) =>
-                      settingsStore.setValue('cards.cardShowQuickDownload', v),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    ];
-  }
-
-  List<Widget> _buildThemePane(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final shell = VenireShellScope.maybeOf(context);
-    final isDark =
-        shell?.isDarkMode ?? (Theme.of(context).brightness == Brightness.dark);
-    final amoled = settingsStore.boolValue('appearance.blackTheme', false);
-    final contrast = settingsStore.stringValue(
-      'appearance.themeContrastLevel',
-      'standard',
-    );
-
-    return [
-      PtiloSettingsGroupCard(
-        title: t.ptilo.real_time_theme_scale_preview,
-        subtitle:
-            t.ptilo.primary_secondary_tertiary_semantic_swatches_update_live,
-        child: Row(
-          children: [
-            Expanded(
-              child: _ThemeSwatchBox(
-                'Primary',
-                scheme.primaryContainer,
-                scheme.onPrimaryContainer,
+                ],
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _ThemeSwatchBox(
-                'Secondary',
-                scheme.secondaryContainer,
-                scheme.onSecondaryContainer,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _ThemeSwatchBox(
-                'Tertiary',
-                scheme.tertiaryContainer,
-                scheme.onTertiaryContainer,
-              ),
-            ),
-          ],
-        ),
-      ),
-      PtiloSettingsGroupCard(
-        title: t.ptilo.light_dark_mode_theme_palette_presets,
-        subtitle: t
-            .ptilo
-            .system_colors_apply_across_venire_moss_green_is_used_when_color_extraction_is_unsupported,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            VenireSettingsToggleList(
-              toggles: [
-                VenireSettingToggle(
-                  key: const ValueKey('ptilo_settings_dark_mode'),
-                  title: t.ptilo.dark_mode,
-                  description: isDark
-                      ? t.ptilo.current_dark
-                      : t.ptilo.current_light,
-                  value: isDark,
-                  onChanged: (v) {
-                    if (shell != null && shell.isDarkMode != v) {
-                      shell.toggleThemeMode();
-                    }
-                    settingsStore.setValue('ui.theme', v ? 'dark' : 'light');
-                  },
-                ),
-                VenireSettingToggle(
-                  title: t.ptilo.amoled_pure_black_background,
-                  description:
-                      t.ptilo.enable_pure_black_base_surfaces_in_dark_mode,
-                  value: amoled,
-                  onChanged: (v) =>
-                      settingsStore.setValue('appearance.blackTheme', v),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final preset in VenirePalettePreset.values)
-                  ChoiceChip(
-                    key: ValueKey('ptilo_settings_preset_${preset.name}'),
-                    label: Text(preset.label),
-                    selected:
-                        (shell?.preset ?? VenirePalettePreset.values.first) ==
-                        preset,
-                    onSelected: (_) {
-                      shell?.setPreset(preset);
-                      if (preset != VenirePalettePreset.system) {
-                        settingsStore.setValue(
-                          'appearance.activeThemePresetId',
-                          preset.name,
-                        );
-                      }
-                    },
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final lvl in [
-                  ('standard', t.ptilo.standard_contrast),
-                  ('medium', t.ptilo.medium_contrast),
-                  ('high', t.ptilo.high_contrast),
-                ])
-                  ChoiceChip(
-                    label: Text(lvl.$2),
-                    selected: contrast == lvl.$1,
-                    onSelected: (_) => settingsStore.setValue(
-                      'appearance.themeContrastLevel',
-                      lvl.$1,
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    ];
-  }
-
-  List<Widget> _buildAppearancePane(BuildContext context) {
-    final lang = settingsStore.stringValue('ui.language', 'zh');
-    final detailMode = settingsStore.stringValue(
-      'appearance.detailPresentation',
-      'floating_center',
-    );
-    final shapeMorph = settingsStore.boolValue(
-      'appearance.shapeMorphEnabled',
-      true,
-    );
-    final reducedMotion = settingsStore.boolValue(
-      'appearance.reducedMotion',
-      false,
-    );
-    final hideDetailTopClose = settingsStore.boolValue(
-      'appearance.detailHideTopCloseButton',
-      false,
-    );
-
-    return [
-      PtiloSettingsGroupCard(
-        title: t.ptilo.interface_language_language,
-        subtitle: t.ptilo.writes_to_kotlin_ui_language_in_sync,
-        child: Wrap(
-          spacing: 8,
-          children: [
-            for (final item in [
-              ('zh', t.ptilo.simplified_chinese),
-              ('en', 'English'),
-              ('ja', t.ptilo.japanese),
-            ])
-              ChoiceChip(
-                label: Text(item.$2),
-                selected: lang == item.$1,
-                onSelected: (_) =>
-                    settingsStore.setValue('ui.language', item.$1),
-              ),
-          ],
-        ),
-      ),
-      PtiloSettingsGroupCard(
-        title: t.ptilo.artwork_detail_expansion_expressive_motion,
-        subtitle: t
-            .ptilo
-            .floating_center_by_default_on_mobile_desktop_supports_docked_sidebar_and_bento_wingspan,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final item in [
-                  ('floating_center', t.ptilo.floating_center),
-                  ('docked_right', t.ptilo.dock_right),
-                  ('docked_left', t.ptilo.dock_left),
-                  ('dome_expand', t.ptilo.dome_expand),
-                ])
-                  ChoiceChip(
-                    label: Text(item.$2),
-                    selected: detailMode == item.$1,
-                    onSelected: (_) => settingsStore.setValue(
-                      'appearance.detailPresentation',
-                      item.$1,
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            VenireSettingsToggleList(
-              toggles: [
-                VenireSettingToggle(
-                  title: t.ptilo.md3e_shape_morphing_motion,
-                  value: shapeMorph,
-                  onChanged: (v) =>
-                      settingsStore.setValue('appearance.shapeMorphEnabled', v),
-                ),
-                VenireSettingToggle(
-                  title: t.ptilo.reduce_motion_reduced_motion,
-                  value: reducedMotion,
-                  onChanged: (v) =>
-                      settingsStore.setValue('appearance.reducedMotion', v),
-                ),
-                VenireSettingToggle(
-                  key: const ValueKey('settings_detail_hide_top_close_btn'),
-                  title: '隐藏详情页顶部关闭按钮',
-                  description: '隐藏后可通过系统返回或详情右上角「更多 → 关闭作品详情」退出',
-                  value: hideDetailTopClose,
-                  onChanged: (v) => settingsStore.setValue(
-                    'appearance.detailHideTopCloseButton',
-                    v,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.tonalIcon(
-                  key: const ValueKey('settings_open_thumbnail_customize'),
-                  onPressed: () => showPtiloThumbnailBarCustomizeDialog(
-                    context,
-                    settingsStore,
-                  ),
-                  icon: const Icon(Icons.view_carousel_rounded, size: 16),
-                  label: const Text('缩略图底栏定制'),
-                ),
-                FilledButton.tonalIcon(
-                  key: const ValueKey('settings_open_danmaku_sheet'),
-                  onPressed: () =>
-                      showPtiloDanmakuControlSheet(context, controller),
-                  icon: const Icon(Icons.subtitles_rounded, size: 16),
-                  label: const Text('弹幕控制抽屉'),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-      PtiloSettingsGroupCard(
-        title: t.ptilo.artwork_comment_danmaku_sources_spam_filter,
-        subtitle: t
-            .ptilo
-            .control_detail_page_scrolling_danmaku_sources_and_shaft_spam_interception,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            VenireSwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                t.ptilo.enable_shaft_spam_non_text_comment_filter,
-              ),
-              value: controller.danmakuSpamFilterEnabled,
-              onChanged: (v) {
-                controller.toggleDanmakuSpamFilter(v);
-                settingsStore.setValue('danmaku.spamFilterEnabled', v);
-              },
-            ),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final src in DanmakuSource.values)
-                  FilterChip(
-                    label: Text(src.label),
-                    selected: controller.danmakuSources.contains(src),
-                    onSelected: (v) {
-                      controller.toggleDanmakuSource(src, v);
-                      settingsStore.setValue('danmaku.source.${src.name}', v);
-                    },
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    ];
-  }
-
-  List<Widget> _buildNavigationPane(BuildContext context) {
-    final searchInBubble = settingsStore.boolValue(
-      'navigation.searchInBubble',
-      false,
-    );
-    final quickReviewInBubble = settingsStore.boolValue(
-      'navigation.quickReviewInBubble',
-      true,
-    );
-    final predictiveBack = settingsStore.boolValue(
-      'navigation.predictiveBackEnabled',
-      true,
-    );
-    final floatingStageStyle = settingsStore.stringValue(
-      'navigation.floatingStageStyle',
-      'floating',
-    );
-    return [
-      PtiloSettingsGroupCard(
-        title: t.ptilo.desktop_tablet_three_form_sidebar_adr_0009,
-        subtitle: t
-            .ptilo
-            .fushi_grouped_sidebar_dual_floating_islands_classic_left_rail_switchable_live,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final style in PtiloSidebarStyle.values)
-                  ChoiceChip(
-                    label: Text(style.label),
-                    selected: style == sidebarStyle,
-                    onSelected: (_) {
-                      onSelectSidebarStyle(style);
-                      settingsStore.setValue(
-                        'navigation.dockStyle',
-                        style.name,
-                      );
-                    },
-                  ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            VenireSwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: sidebarExpanded,
-              onChanged: (_) {
-                onToggleSidebarExpanded();
-                settingsStore.setValue(
-                  'navigation.sidebarExpanded',
-                  !sidebarExpanded,
-                );
-              },
-              title: Text(t.ptilo.expand_desktop_sidebar_text_labels),
-              subtitle: Text(
-                sidebarExpanded
-                    ? t.ptilo.show_group_labels_and_text_titles
-                    : t.ptilo.compact_icon_mode,
-              ),
-            ),
-            const SizedBox(height: 8),
-            FilledButton.tonalIcon(
-              key: const ValueKey('settings_open_dock_customize'),
-              onPressed: () => showPtiloDockCustomizeDialog(
-                context,
-                currentStyle: sidebarStyle,
-                expanded: sidebarExpanded,
-                onSelectStyle: (style) {
-                  onSelectSidebarStyle(style);
-                  settingsStore.setValue('navigation.dockStyle', style.name);
+              const SizedBox(height: 8),
+              PtiloConnectedPillGroup<PtiloCardAspectMode>(
+                keyPrefix: 'cards_aspect',
+                selectedValue: controller.cardAspectMode,
+                onSelected: (aspect) {
+                  controller.setCardAspectMode(aspect);
+                  settingsStore.setValue('cards.cardAspectMode', aspect.name);
                 },
-                onToggleExpanded: () {
-                  onToggleSidebarExpanded();
-                  settingsStore.setValue(
-                    'navigation.sidebarExpanded',
-                    !sidebarExpanded,
-                  );
+                options: [
+                  for (final aspect in PtiloCardAspectMode.values)
+                    (value: aspect, label: aspect.label, icon: null),
+                ],
+              ),
+              const SizedBox(height: 14),
+              PtiloLabeledSliderRow(
+                label: ptiloL10n(
+                  context,
+                  '卡片最小列宽（密度）',
+                  'Min Column Width (Density)',
+                ),
+                valueText: '$minWidthDp dp',
+                value: minWidthDp.toDouble(),
+                min: 140,
+                max: 320,
+                divisions: 18,
+                trailingIcon: Icons.grid_view_rounded,
+                onChanged: (v) {
+                  final next = v.round();
+                  settingsStore.setValue('cards.cardMinWidthDp', next);
+                  final offset = next <= 170
+                      ? 2
+                      : (next <= 200 ? 1 : (next <= 240 ? 0 : -1));
+                  controller.setDensityOffset(offset);
+                  settingsStore.setValue('cards.densityOffset', offset);
                 },
               ),
-              icon: const Icon(Icons.dock_rounded, size: 16),
-              label: const Text('打开 Dock 定制弹窗'),
-            ),
-          ],
+              const SizedBox(height: 12),
+              Text(
+                ptiloL10n(context, '卡片信息样式', 'Card Information Style'),
+                style: tt.labelLarge?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                ptiloL10n(
+                  context,
+                  '两种布局使用同一样式，分别保存设置。',
+                  'Both layouts support the same styles, saved independently.',
+                ),
+                style: tt.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 8),
+              PtiloConnectedPillGroup<bool>(
+                keyPrefix: 'cards_layout_kind',
+                selectedValue: _cardsSocialTab,
+                onSelected: (v) {
+                  setState(() => _cardsSocialTab = v);
+                  final mode = v
+                      ? PtiloFeedLayoutMode.stream
+                      : PtiloFeedLayoutMode.masonry;
+                  controller.setLayoutMode(mode);
+                  settingsStore.setValue('cards.feedLayoutMode', mode.name);
+                },
+                options: [
+                  (value: false, label: t.ptilo.waterfall, icon: null),
+                  (
+                    value: true,
+                    label: ptiloL10n(context, '社交信息流', 'Social Feed'),
+                    icon: null,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              PtiloConnectedPillGroup<PtiloCardInfoStyle>(
+                keyPrefix: 'cards_info_style',
+                selectedValue: controller.cardInfoStyle,
+                onSelected: (style) {
+                  controller.setCardInfoStyle(style);
+                  settingsStore.setValue('cards.cardInfoStyle', style.name);
+                },
+                options: [
+                  for (final style in PtiloCardInfoStyle.values)
+                    (value: style, label: style.label, icon: null),
+                ],
+              ),
+              const SizedBox(height: 14),
+              PtiloLiveArtworkPreviewCard(
+                infoStyle: controller.cardInfoStyle,
+                aspectMode: controller.cardAspectMode,
+                cornerRadius: cornerRadiusDp.toDouble(),
+                overlayOpacity: overlayOpacity,
+                showTitle: showTitle,
+                titleMaxLines: titleMaxLines,
+                showTags: showTags,
+                showAuthor: showAuthor,
+                showBadges: true,
+                showBookmarks: true,
+                height: 162,
+              ),
+            ],
+          ),
         ),
       ),
-      PtiloSettingsGroupCard(
-        title: t.ptilo.third_bubble_special_surface_back_gesture,
-        subtitle: t
-            .ptilo
-            .control_search_quick_review_and_other_special_panels_opening_as_single_instance_floating_bubbles,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final item in const [
-                  ('floating', '悬浮卡片舞台 (Floating)'),
-                  ('fused', '无缝融合舞台 (Fused)'),
-                ])
-                  ChoiceChip(
-                    key: ValueKey('settings_floating_stage_${item.$1}'),
-                    label: Text(item.$2),
-                    selected: floatingStageStyle == item.$1,
-                    onSelected: (_) => settingsStore.setValue(
-                      'navigation.floatingStageStyle',
-                      item.$1,
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            VenireSettingsToggleList(
-              toggles: [
-                VenireSettingToggle(
-                  title:
-                      t.ptilo.quick_review_opens_in_a_floating_bubble_by_default,
-                  value: quickReviewInBubble,
-                  onChanged: (v) => settingsStore.setValue(
-                    'navigation.quickReviewInBubble',
-                    v,
-                  ),
+      KeyedSubtree(
+        key: _jumpKeys[1],
+        child: PtiloSettingsSectionHeading(
+          title: t.ptilo.card_info_overlay_multi_image_carousel,
+          subtitle: t
+              .ptilo
+              .aligned_with_original_ptilocardssettingspane_overlay_bottom_bar_pure_image,
+        ),
+      ),
+      Column(
+        children: [
+          PtiloSegmentedSwitchTile(
+            index: 0,
+            count: 4,
+            icon: Icons.view_carousel_rounded,
+            title: t.ptilo.waterfall_multi_image_carousel_espresso_carousel,
+            value: controller.masonryMultiImageCarousel,
+            onChanged: (v) {
+              controller.setMasonryMultiImageCarousel(v);
+              settingsStore.setValue('cards.multiImageCarousel', v);
+            },
+          ),
+          PtiloSegmentedSwitchTile(
+            index: 1,
+            count: 4,
+            icon: Icons.title_rounded,
+            title: t.ptilo.show_artwork_title,
+            value: showTitle,
+            onChanged: (v) => settingsStore.setValue('cards.cardShowTitle', v),
+          ),
+          PtiloSegmentedSwitchTile(
+            index: 2,
+            count: 4,
+            icon: Icons.person_outline_rounded,
+            title: t.ptilo.show_artist_name,
+            value: showAuthor,
+            onChanged: (v) => settingsStore.setValue('cards.cardShowAuthor', v),
+          ),
+          PtiloSegmentedSwitchTile(
+            index: 3,
+            count: 4,
+            icon: Icons.download_rounded,
+            title: t.ptilo.quick_download_button_at_the_card_s_top_right,
+            value: showQuickDl,
+            onChanged: (v) =>
+                settingsStore.setValue('cards.cardShowQuickDownload', v),
+          ),
+        ],
+      ),
+      KeyedSubtree(
+        key: _jumpKeys[2],
+        child: PtiloSettingsGroupCard(
+          title: ptiloL10n(
+            context,
+            '推荐画师预览数量与画框圆角',
+            'Recommended Artists & Corner Radius',
+          ),
+          child: Column(
+            children: [
+              PtiloLabeledSliderRow(
+                label: ptiloL10n(
+                  context,
+                  '每位推荐画师展示作品数',
+                  'Preview Artworks per Artist',
                 ),
-                VenireSettingToggle(
-                  title: t
-                      .ptilo
-                      .allow_the_search_panel_to_open_as_a_bubble_workspace,
-                  value: searchInBubble,
-                  onChanged: (v) =>
-                      settingsStore.setValue('navigation.searchInBubble', v),
+                valueText: '$artistPreviewCount',
+                value: artistPreviewCount.toDouble(),
+                min: 1,
+                max: 12,
+                divisions: 11,
+                onChanged: (v) => settingsStore.setValue(
+                  'cards.recommendedArtistPreviewCount',
+                  v.round(),
                 ),
-                VenireSettingToggle(
-                  title:
-                      t.ptilo.enable_predictive_back_gesture_predictive_back,
-                  value: predictiveBack,
-                  onChanged: (v) => settingsStore.setValue(
-                    'navigation.predictiveBackEnabled',
-                    v,
-                  ),
+              ),
+              const SizedBox(height: 8),
+              PtiloLabeledSliderRow(
+                label: ptiloL10n(context, '画框圆角半径', 'Card Corner Radius'),
+                valueText: '$cornerRadiusDp dp',
+                value: cornerRadiusDp.toDouble(),
+                min: 4,
+                max: 32,
+                divisions: 14,
+                onChanged: (v) => settingsStore.setValue(
+                  'cards.cardCornerRadiusDp',
+                  v.round(),
                 ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     ];
   }
 
-
-}
-
-class _ThemeSwatchBox extends StatelessWidget {
-  const _ThemeSwatchBox(this.label, this.bg, this.fg);
-
-  final String label;
-  final Color bg;
-  final Color fg;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 54,
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelMedium
-            ?.copyWith(color: fg, fontWeight: FontWeight.w700),
-      ),
-    );
-  }
 }

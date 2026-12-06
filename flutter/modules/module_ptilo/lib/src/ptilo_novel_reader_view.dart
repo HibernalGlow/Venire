@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:venire_design_system/venire_design_system.dart';
-
-import 'package:module_ptilo/i18n/strings.g.dart';
-
 import 'package:flutter/services.dart';
+import 'package:module_ptilo/i18n/strings.g.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:venire_contracts/venire_contracts.dart';
+import 'package:venire_design_system/venire_design_system.dart';
+import 'package:venire_shell_ui/venire_shell_ui.dart';
 
 import 'ptilo_settings_store.dart';
 
@@ -87,6 +87,30 @@ class _PtiloNovelReaderViewState extends State<PtiloNovelReaderView> {
 
   @override
   Widget build(BuildContext context) {
+    final shell = VenireShellScope.maybeOf(context);
+    final hasEmbeddedFushi =
+        shell != null &&
+        shell.modules.any((m) => m is VenireEmbeddedNovelReaderProvider) &&
+        widget.contentText.trim().isNotEmpty;
+    if (hasEmbeddedFushi) {
+      return VenireNovelReaderHost(
+        request: OpenNovelRequest(
+          sourceId: 'pixiv',
+          uri: 'ptilo://novel/${widget.title.hashCode}',
+          title: widget.title,
+          contentText: widget.contentText,
+          authorName: widget.authorName,
+          sessionDelegate: const ReaderSessionDelegate(
+            persistInHostHistory: false,
+          ),
+        ),
+        fallback: _buildFallbackReader,
+      );
+    }
+    return _buildFallbackReader(context);
+  }
+
+  Widget _buildFallbackReader(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final fontSize = widget.settingsStore
         .intValue('novelReader.fontSizeSp', 17)
