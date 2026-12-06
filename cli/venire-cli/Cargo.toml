@@ -1,0 +1,16 @@
+[package]
+name = "venire-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "venire"
+path = "src/main.rs"
+
+[dependencies]
+tokio.workspace = true
+venire-cli-core.workspace = true
+venire-cli-cross.workspace = true
+venire-cli-ptilo.workspace = true
+venire-cli-rossi.workspace = true

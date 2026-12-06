@@ -1,0 +1,17 @@
+[package]
+name = "rossi-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "rossi"
+path = "src/main.rs"
+
+[dependencies]
+tokio.workspace = true
+venire-cli-core.workspace = true
+venire-cli-rossi.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
