@@ -1,0 +1,31 @@
+{
+  "@@locale": "zh_CN",
+  "prisma": {
+    "moduleSummary": "多源 Booru、Pawchive/Kemono/Coomer 创作者归档与 MangaDex/RanobeLib",
+    "capabilityUnhandled": "Prisma 暂不处理该能力请求",
+    "workspaceTitle": "Prisma 多源图站与创作者归档（${count} 站已继承给 Ptilo）",
+    "workspaceSubtitle": "Pawchive · Kemono · Coomer · 7 大 Booru · MangaDex/MangaLib/RanobeLib",
+    "searchHint": "输入标签/关键词/排除项（如 ptilopsis -monochrome）",
+    "searchButton": "搜索",
+    "dialectPreview": "方言转译预览：${preview}",
+    "attachmentsCountSuffix": " · ${count} 个附件",
+    "chaptersCountSuffix": " · ${count} 话",
+    "detailButton": "详情",
+    "detailTitle": "${sourceName} · 便当详情",
+    "authorAndScore": "作者：${artist} · 评分：${score}",
+    "attachmentsHeading": "创作者附件（${count}）",
+    "attachmentSizeMb": "${mb} MB · ${kind}",
+    "chaptersHeading": "章节目录（${count}）",
+    "commentsHeading": "评论（${count}）",
+    "commentsEmpty": "暂无评论",
+    "loading": "正在加载...",
+    "requestFailed": "请求失败：${error}",
+    "retryButton": "重试",
+    "emptyResults": "当前条件下没有结果",
+    "prevPage": "上一页",
+    "nextPage": "下一页",
+    "pageIndicator": "第 ${page} 页",
+    "handoffRossiButton": "移交 Rossi 阅读器全屏无损看图",
+    "sourceLinkLabel": "原帖地址：${url}"
+  }
+}
