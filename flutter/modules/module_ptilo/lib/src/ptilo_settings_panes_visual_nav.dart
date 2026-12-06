@@ -18,6 +18,18 @@ extension _PtiloVisualSettingsNavPane on _PtiloVisualSettingsDetailPaneState {
       'navigation.quickReviewInBubble',
       true,
     );
+    final recommendedArtistsInBubble = settingsStore.boolValue(
+      'navigation.recommendedArtistsInBubble',
+      false,
+    );
+    final settingsInBubble = settingsStore.boolValue(
+      'navigation.settingsInBubble',
+      false,
+    );
+    final tagSearchInBubble = settingsStore.boolValue(
+      'navigation.tagSearchInBubble',
+      true,
+    );
     final predictiveBack = settingsStore.boolValue(
       'navigation.predictiveBackEnabled',
       true,
@@ -485,7 +497,7 @@ extension _PtiloVisualSettingsNavPane on _PtiloVisualSettingsDetailPaneState {
               const SizedBox(height: 10),
               PtiloSegmentedSwitchTile(
                 index: 0,
-                count: 2,
+                count: 5,
                 title:
                     t.ptilo.quick_review_opens_in_a_floating_bubble_by_default,
                 value: quickReviewInBubble,
@@ -494,12 +506,50 @@ extension _PtiloVisualSettingsNavPane on _PtiloVisualSettingsDetailPaneState {
               ),
               PtiloSegmentedSwitchTile(
                 index: 1,
-                count: 2,
+                count: 5,
                 title:
                     t.ptilo.allow_the_search_panel_to_open_as_a_bubble_workspace,
                 value: searchInBubble,
                 onChanged: (v) =>
                     settingsStore.setValue('navigation.searchInBubble', v),
+              ),
+              PtiloSegmentedSwitchTile(
+                index: 2,
+                count: 5,
+                title: ptiloL10n(
+                  context,
+                  '推荐画师面板以气泡打开',
+                  'Open recommended artists in bubble',
+                ),
+                value: recommendedArtistsInBubble,
+                onChanged: (v) => settingsStore.setValue(
+                  'navigation.recommendedArtistsInBubble',
+                  v,
+                ),
+              ),
+              PtiloSegmentedSwitchTile(
+                index: 3,
+                count: 5,
+                title: ptiloL10n(
+                  context,
+                  '设置中心以气泡打开',
+                  'Open settings in bubble',
+                ),
+                value: settingsInBubble,
+                onChanged: (v) =>
+                    settingsStore.setValue('navigation.settingsInBubble', v),
+              ),
+              PtiloSegmentedSwitchTile(
+                index: 4,
+                count: 5,
+                title: ptiloL10n(
+                  context,
+                  '标签菜单搜索以浮动气泡打开',
+                  'Open tag menu search in floating bubble',
+                ),
+                value: tagSearchInBubble,
+                onChanged: (v) =>
+                    settingsStore.setValue('navigation.tagSearchInBubble', v),
               ),
             ],
           ),

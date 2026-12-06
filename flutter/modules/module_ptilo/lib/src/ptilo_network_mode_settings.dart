@@ -119,18 +119,23 @@ class PtiloNetworkModeSection extends StatelessWidget {
   final bool directConnect;
 
   PtiloNetworkMode _modeForTarget(PtiloNetworkTarget target) {
-    final perTarget = settingsStore.stringValue(
+    // 1:1 对齐原版 `PixivNetworkSettingsCompat.kt` 键形状 `network.{target}Mode`（GAP-NET-002）。
+    final canonical = settingsStore.stringValue(
+      'network.${target.policyKey}Mode',
+      '',
+    );
+    if (canonical.isNotEmpty) {
+      return PtiloNetworkMode.fromCode(canonical);
+    }
+    // 一次性只读迁移旧键，互不串扰。
+    final legacyPerTarget = settingsStore.stringValue(
       'network.pixivNetworkPolicy.${target.policyKey}',
       '',
     );
-    if (perTarget.isNotEmpty) {
-      return PtiloNetworkMode.fromCode(perTarget);
+    if (legacyPerTarget.isNotEmpty) {
+      return PtiloNetworkMode.fromCode(legacyPerTarget);
     }
-    final legacy = settingsStore.stringValue(
-      'network.pixivNetworkPolicy',
-      'AUTO',
-    );
-    return PtiloNetworkMode.fromCode(legacy);
+    return PtiloNetworkMode.auto;
   }
 
   Future<void> _selectTargetMode(
@@ -138,11 +143,10 @@ class PtiloNetworkModeSection extends StatelessWidget {
     PtiloNetworkMode mode,
   ) async {
     await settingsStore.setValue(
-      'network.pixivNetworkPolicy.${target.policyKey}',
+      'network.${target.policyKey}Mode',
       mode.code,
     );
     if (target == PtiloNetworkTarget.appApi) {
-      await settingsStore.setValue('network.pixivNetworkPolicy', mode.code);
       final directMode = switch (mode) {
         PtiloNetworkMode.enhanced => DirectTransportMode.rhttpEch,
         PtiloNetworkMode.compatible => DirectTransportMode.rhttpSniBypass,
@@ -167,109 +171,91 @@ class PtiloNetworkModeSection extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
-    await showModalBottomSheet<void>(
+    await VenireAdaptiveSheet.show<void>(
       context: context,
-      isScrollControlled: true,
-      constraints: const BoxConstraints(maxWidth: 560),
-      backgroundColor: scheme.surfaceContainerLow,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      title: t.ptilo.target_displayname_connection_method(
+        ph1: target.displayName,
       ),
-      builder: (sheetCtx) {
-        return SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        t.ptilo.target_displayname_connection_method(
-                          ph1: target.displayName,
-                        ),
-                        style: textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        target.purpose,
-                        style: textTheme.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+      detents: const [0.62, 0.9],
+      builder: (sheetCtx, scrollController) {
+        return SingleChildScrollView(
+          controller: scrollController,
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  target.purpose,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 14),
-                for (var i = 0; i < PtiloNetworkMode.values.length; i++)
-                  Builder(
-                    builder: (_) {
-                      final mode = PtiloNetworkMode.values[i];
-                      final unavailable = mode.unavailableReason(target);
-                      final enabled = unavailable == null;
-                      final summaryText = [
-                        mode.summary(directConnect),
-                        ?unavailable,
-                      ].join('\n');
-                      return PtiloSegmentedTile(
-                        key: ValueKey('net_mode_${target.code}_${mode.code}'),
-                        index: i,
-                        count: PtiloNetworkMode.values.length,
-                        onTap: enabled
-                            ? () {
-                                Navigator.of(sheetCtx).pop();
-                                _selectTargetMode(target, mode);
-                              }
-                            : null,
-                        child: Opacity(
-                          opacity: enabled ? 1.0 : 0.5,
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      mode.displayName,
-                                      style: textTheme.bodyLarge,
+              ),
+              const SizedBox(height: 14),
+              for (var i = 0; i < PtiloNetworkMode.values.length; i++)
+                Builder(
+                  builder: (_) {
+                    final mode = PtiloNetworkMode.values[i];
+                    final unavailable = mode.unavailableReason(target);
+                    final enabled = unavailable == null;
+                    final summaryText = [
+                      mode.summary(directConnect),
+                      ?unavailable,
+                    ].join('\n');
+                    return PtiloSegmentedTile(
+                      key: ValueKey('net_mode_${target.code}_${mode.code}'),
+                      index: i,
+                      count: PtiloNetworkMode.values.length,
+                      onTap: enabled
+                          ? () {
+                              Navigator.of(sheetCtx).pop();
+                              _selectTargetMode(target, mode);
+                            }
+                          : null,
+                      child: Opacity(
+                        opacity: enabled ? 1.0 : 0.5,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    mode.displayName,
+                                    style: textTheme.bodyLarge,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    summaryText,
+                                    style: textTheme.bodySmall?.copyWith(
+                                      color: enabled
+                                          ? scheme.onSurfaceVariant
+                                          : scheme.onSurface,
                                     ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      summaryText,
-                                      style: textTheme.bodySmall?.copyWith(
-                                        color: enabled
-                                            ? scheme.onSurfaceVariant
-                                            : scheme.onSurface,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
-                              M3ERadio<PtiloNetworkMode>(
-                                value: mode,
-                                groupValue: selected,
-                                onChanged: enabled
-                                    ? (_) {
-                                        Navigator.of(sheetCtx).pop();
-                                        _selectTargetMode(target, mode);
-                                      }
-                                    : null,
-                              ),
-                            ],
-                          ),
+                            ),
+                            M3ERadio<PtiloNetworkMode>(
+                              value: mode,
+                              groupValue: selected,
+                              onChanged: enabled
+                                  ? (_) {
+                                      Navigator.of(sheetCtx).pop();
+                                      _selectTargetMode(target, mode);
+                                    }
+                                  : null,
+                            ),
+                          ],
                         ),
-                      );
-                    },
-                  ),
-              ],
-            ),
+                      ),
+                    );
+                  },
+                ),
+            ],
           ),
         );
       },

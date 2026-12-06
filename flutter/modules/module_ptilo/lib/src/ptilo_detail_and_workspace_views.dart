@@ -21,6 +21,7 @@ import 'ptilo_feed_cards.dart';
 import 'ptilo_masonry_grid.dart';
 import 'ptilo_novel_workspace_view.dart';
 import 'ptilo_quick_review_page.dart';
+import 'ptilo_ranking_and_search_views.dart';
 import 'ptilo_settings_store.dart';
 import 'ptilo_workspace_controller.dart';
 
@@ -140,21 +141,28 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
 
     final danmakuEntries = <DanmakuEntry>[
       for (final text in localComments)
-        DanmakuEntry(text: text, source: DanmakuSource.comments),
+        if (text.trim().isNotEmpty)
+          DanmakuEntry(
+            text: text,
+            source: DanmakuSource.comments,
+            isSpam: isDanmakuSpamText(text),
+          ),
       for (final cm in comments.take(6))
         if (cm.comment.trim().isNotEmpty)
-          DanmakuEntry(text: cm.comment, source: DanmakuSource.comments),
-      if (comments.isEmpty && localComments.isEmpty)
-        DanmakuEntry(
-          text: t.ptilo.the_lighting_is_stunning,
-          source: DanmakuSource.comments,
-        ),
+          DanmakuEntry(
+            text: cm.comment,
+            source: DanmakuSource.comments,
+            isSpam: isDanmakuSpamText(cm.comment),
+          ),
       for (final tag in art.tags.take(3))
-        DanmakuEntry(text: '#$tag', source: DanmakuSource.tags),
-      DanmakuEntry(
-        text: t.ptilo.art_artistname_artworks(ph1: art.artistName),
-        source: DanmakuSource.artistWorks,
-      ),
+        if (tag.trim().isNotEmpty)
+          DanmakuEntry(text: '#$tag', source: DanmakuSource.tags),
+      if (art.artistName.trim().isNotEmpty &&
+          (comments.isNotEmpty || localComments.isNotEmpty || art.tags.isNotEmpty))
+        DanmakuEntry(
+          text: t.ptilo.art_artistname_artworks(ph1: art.artistName),
+          source: DanmakuSource.artistWorks,
+        ),
     ];
 
     return LayoutBuilder(
@@ -263,6 +271,7 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                         child: DanmakuOverlay(
                           enabledSources: c.danmakuSources,
                           entries: danmakuEntries,
+                          filterSpam: c.danmakuSpamFilterEnabled,
                         ),
                       ),
                     if (art.mediaType == PtiloMediaLens.ugoira)
@@ -668,8 +677,12 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                 children: [
                   if (_showFullComments ||
                       !(widget.settingsStore?.boolValue(
-                            'appearance.detailHideTopCloseButton',
-                            false,
+                            'cards.detailHideTopCloseButton',
+                            widget.settingsStore?.boolValue(
+                                  'appearance.detailHideTopCloseButton',
+                                  false,
+                                ) ??
+                                false,
                           ) ??
                           false)) ...[
                     IconButton.filledTonal(
@@ -706,116 +719,77 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  PopupMenuButton<String>(
+                  VenireMoreMenuButton(
                     key: const ValueKey('ptilo_detail_more_menu'),
                     tooltip: '更多',
-                    icon: const Icon(Icons.more_vert_rounded),
-                    onSelected: (value) {
-                      if (value == 'handoff_rossi') {
-                        widget.onHandoffToRossi(art, page: _currentPage);
-                      } else if (value == 'danmaku_control') {
-                        showPtiloDanmakuControlSheet(context, c);
-                      } else if (value == 'toggle_danmaku') {
-                        setState(() => _showDanmaku = !_showDanmaku);
-                      } else if (value == 'thumbnail_bar_customize') {
-                        final store =
-                            widget.settingsStore ??
-                            PtiloSettingsStore(client: c.client);
-                        showPtiloThumbnailBarCustomizeDialog(context, store);
-                      } else if (value == 'ai_compare') {
-                        final currentUrl = _currentPage < pageUrls.length
-                            ? pageUrls[_currentPage]
-                            : art.previewUrl;
-                        showPtiloAiCompareDialog(
-                          context,
-                          title: art.displayTitle(
-                            c.translationStyle,
-                            c.translationEnabled,
-                          ),
-                          originalUrl: currentUrl,
-                          enhancedUrl: currentUrl,
-                          client: c.client,
-                          fallbackTopColor: art.topColor,
-                          fallbackBottomColor: art.bottomColor,
-                        );
-                      } else if (value == 'reverse_search') {
-                        showPtiloReverseSearchDialog(
+                    icon: Icons.more_vert_rounded,
+                    itemsBuilder: (context) => [
+                      VenireMoreMenuItem(
+                        icon: Icons.menu_book_rounded,
+                        label: t
+                            .ptilo
+                            .hand_off_to_the_rossi_reader_for_lossless_full_screen_viewing,
+                        onPressed: () =>
+                            widget.onHandoffToRossi(art, page: _currentPage),
+                      ),
+                      VenireMoreMenuItem(
+                        icon: Icons.visibility_rounded,
+                        label: '显示 / 隐藏画布弹幕',
+                        checked: _showDanmaku,
+                        onPressed: () =>
+                            setState(() => _showDanmaku = !_showDanmaku),
+                      ),
+                      VenireMoreMenuItem(
+                        icon: Icons.subtitles_rounded,
+                        label: '弹幕数据源与过滤抽屉',
+                        onPressed: () =>
+                            showPtiloDanmakuControlSheet(context, c),
+                      ),
+                      VenireMoreMenuItem(
+                        icon: Icons.view_carousel_rounded,
+                        label: '定制多图缩略图底栏',
+                        onPressed: () {
+                          final store =
+                              widget.settingsStore ??
+                              PtiloSettingsStore(client: c.client);
+                          showPtiloThumbnailBarCustomizeDialog(context, store);
+                        },
+                      ),
+                      VenireMoreMenuItem(
+                        icon: Icons.compare_rounded,
+                        label: 'AI 增强分屏对比',
+                        onPressed: () {
+                          final currentUrl = _currentPage < pageUrls.length
+                              ? pageUrls[_currentPage]
+                              : art.previewUrl;
+                          showPtiloAiCompareDialog(
+                            context,
+                            title: art.displayTitle(
+                              c.translationStyle,
+                              c.translationEnabled,
+                            ),
+                            originalUrl: currentUrl,
+                            enhancedUrl: currentUrl,
+                            client: c.client,
+                            fallbackTopColor: art.topColor,
+                            fallbackBottomColor: art.bottomColor,
+                          );
+                        },
+                      ),
+                      VenireMoreMenuItem(
+                        icon: Icons.image_search_rounded,
+                        label: '以图搜图 (SauceNAO / IQDB)',
+                        onPressed: () => showPtiloReverseSearchDialog(
                           context,
                           artworkTitle: art.title,
                           imageUrl: art.previewUrl,
-                        );
-                      } else if (value == 'close_detail') {
-                        widget.onClose();
-                      }
-                    },
-                    itemBuilder: (context) => [
-                      PopupMenuItem<String>(
-                        value: 'handoff_rossi',
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.menu_book_rounded, size: 18),
-                          title: Text(
-                            t
-                                .ptilo
-                                .hand_off_to_the_rossi_reader_for_lossless_full_screen_viewing,
-                          ),
                         ),
                       ),
-                      const PopupMenuItem<String>(
-                        value: 'toggle_danmaku',
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(Icons.visibility_rounded, size: 18),
-                          title: Text('显示 / 隐藏画布弹幕'),
-                        ),
-                      ),
-                      const PopupMenuItem<String>(
-                        value: 'danmaku_control',
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(Icons.subtitles_rounded, size: 18),
-                          title: Text('弹幕数据源与过滤抽屉'),
-                        ),
-                      ),
-                      const PopupMenuItem<String>(
-                        value: 'thumbnail_bar_customize',
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(Icons.view_carousel_rounded, size: 18),
-                          title: Text('定制多图缩略图底栏'),
-                        ),
-                      ),
-                      const PopupMenuItem<String>(
-                        value: 'ai_compare',
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(Icons.compare_rounded, size: 18),
-                          title: Text('AI 增强分屏对比'),
-                        ),
-                      ),
-                      const PopupMenuItem<String>(
-                        value: 'reverse_search',
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(Icons.image_search_rounded, size: 18),
-                          title: Text('以图搜图 (SauceNAO / IQDB)'),
-                        ),
-                      ),
-                      const PopupMenuDivider(),
-                      const PopupMenuItem<String>(
-                        value: 'close_detail',
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(Icons.close_rounded, size: 18),
-                          title: Text('关闭作品详情'),
-                        ),
+                      VenireMoreMenuItem(
+                        dividerBefore: true,
+                        icon: Icons.close_rounded,
+                        label: '关闭作品详情',
+                        onPressed: widget.onClose,
                       ),
                     ],
                   ),

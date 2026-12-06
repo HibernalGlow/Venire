@@ -1,0 +1,531 @@
+# 从历史回查产品行为
+
+按 Git 原始提交顺序列出，便于找回今天页面上不明显的入口或已经修正过的回归。提交说明只证明曾有相应变更，不能替代当前调用链；含非功能性提交。
+
+- CMP `78432c6088` 2026-12-06 · feat(rust): 补齐发现/标签/订阅/Booru 下载与 MCP 能力
+- CMP `ff0c1d8d9d` 2026-12-06 · feat(rust): 单一 Rust 引擎与 Uniffi 绑定收敛
+- CMP `95b0588c9c` 2026-12-06 · feat(rust): Ptilo Rust workspace 与跨语言迁移契约
+- CMP `7dc6acd29d` 2026-12-05 · test(ui): 新增 CMP 行为轨迹导出测试
+- CMP `3cae92c584` 2026-12-03 · chore: 忽略 Python 字节码缓存目录
+- CMP `8620d17a57` 2026-12-03 · test(ui): 新增内容区安全门脚本与手机尺寸布局测试
+- CMP `23412a3f5e` 2026-12-03 · fix(workspace): 特殊面板详情返回只关闭详情并保留保活状态
+- CMP `84fb00b59c` 2026-12-03 · feat(search): 手机端搜索结果收拢为单行紧凑头部与来源条
+- CMP `3e97ed4b70` 2026-12-03 · feat(ui): 作品卡片与阅读器图片支持长按上下文菜单
+- CMP `aec0be7bc7` 2026-12-03 · feat(detail): 相关推荐分页加载并改为微型瀑布流缩略图布局
+- CMP `364b74f8c7` 2026-12-03 · feat(spatial): 详情手势坞与相关作品聚焦的弹性借宽布局
+- CMP `84484c0d91` 2026-12-03 · feat(gesture): 引入通用轨迹手势引擎并接入设置与同步
+- CMP `c9a57783c2` 2026-12-03 · feat(novel): 新增小说合并工作台并接入下载页批量操作
+- CMP `7ff4aa32ff` 2026-12-03 · feat(novel): 支持跨系列小说智能排序与合集多格式导出
+- CMP `30b94513a9` 2026-12-03 · feat(migration): 接入旧版 Tomato 数据迁移与跨包名 ContentProvider
+- CMP `90fbe37d72` 2026-12-03 · build(android): 切换独立包名 com.hibernalglow.ptilo 并强化 release 混淆规则
+- CMP `bbb6a14603` 2026-12-03 · chore(android): 接入 Infisical 发布签名并仅打包 arm64-v8a
+- CMP `b51644ee45` 2026-12-01 · fix(task): GUI 未常驻时跳过副本同步
+- CMP `929a006a5e` 2026-12-01 · chore(domain): 设置模型字段补充
+- CMP `c6ae934165` 2026-12-01 · feat(ui): 详情面板保活与阅读器 AI dock 相关改动
+- CMP `7be025efdf` 2026-12-01 · feat(ai): 翻译引擎与媒体 AI 相关改动
+- CMP `f6a0a80819` 2026-12-01 · chore(task): dev 同步前保留上一版 .app 备份
+- CMP `892c998000` 2026-12-01 · chore(build): 新增 task dev 打包后运行并同步 .app 到 /Applications
+- CMP `149c13b5d7` 2026-12-01 · feat(detail): 详情页右上角关闭按钮支持开关隐藏
+- CMP `4501f35f8d` 2026-12-01 · feat: 悬浮工作台支持融合式气泡条形态
+- CMP `d8bc2dcf5a` 2026-12-01 · feat: 按图源隔离搜索历史与来源可见性
+- CMP `4d3f3d1fa2` 2026-12-01 · feat: 跨图源媒体类型过滤与 Booru 查询能力修正
+- CMP `d2910f7817` 2026-12-01 · feat: 本地采集池与跨图源站点收藏
+- CMP `b7479fe7f4` 2026-11-30 · refactor(ui): 接入图源媒体请求头并微调阅读器与顶栏交互
+- CMP `825b4ec08c` 2026-11-30 · feat(workspace): 支持外部图源画师工作区与详情返回导航
+- CMP `adf8f3fc64` 2026-11-30 · feat(detail): 统一详情选择状态并支持预览尺寸自定义
+- CMP `8b0f020131` 2026-11-30 · refactor(booru): 拆分多图源 UI 为共享组件并接入发现/动态/搜索
+- CMP `6605ab5cbe` 2026-11-30 · feat(booru): 对齐 BooruFlow 8 大图源并按运行时能力规划查询
+- CMP `1bdf2c3512` 2026-11-28 · refactor(ui): 调整标签浏览器、Feed 布局与快捷回顾交互
+- CMP `a953f5e695` 2026-11-28 · refactor(ui): 自适应标签、滚动隐藏头部与拖拽排序改为 reorderable
+- CMP `34e12cc2eb` 2026-11-28 · feat(contextmenu): 完善场景化菜单动效与右键触发策略
+- CMP `946e76d3bd` 2026-11-28 · refactor(settings): 重组设置详情页并抽出可预览视觉组件
+- CMP `5104007a93` 2026-11-28 · feat(workspace): 数据驱动 Workspace/Provider 与画师范围搜索
+- CMP `6d4f67d093` 2026-11-28 · feat(booru): 落地多图源统一搜索、标签工作台、订阅与本地发现
+- CMP `51d5aa4a17` 2026-11-28 · feat(booru): 接入 mediamp 跨端视频播放、网页过盾与下载断点续传
+- CMP `acbf143721` 2026-11-28 · refactor(ui): 顶栏无可见内容时折叠并改用底部 Snackbar 宿主
+- CMP `5e9cd0086f` 2026-11-28 · refactor(quickreview): 移除完成批次后的提示
+- CMP `21e90d82b5` 2026-11-28 · refactor(ui): 紧凑化官方收藏筛选栏
+- CMP `b26d00d9d5` 2026-11-28 · feat(contextmenu): 新增场景化长按上下文菜单与持久化
+- CMP `2d9f2a3b60` 2026-11-28 · feat(mediaai): 新增漫画翻译中心与关注列表导出
+- CMP `4bc8da324f` 2026-11-28 · feat(comic): 漫画阅读器滚轮翻页节流
+- CMP `b31ad7b1c0` 2026-11-28 · feat(android): 新增 TTS 播放与下载前台服务
+- CMP `e662efc155` 2026-11-28 · feat(workspace): 完善工作区返回导航与空间检查器
+- CMP `d5a080bdbc` 2026-11-28 · refactor(settings): 重组设置搜索索引与 Dock 导航排序
+- CMP `f66a9fb696` 2026-11-28 · feat(tag): 增强标签浏览器与代表图管理
+- CMP `3580f1310d` 2026-11-28 · feat(search): 智能搜索路由、Shaft 链接解析与 Booru 图源检索界面
+- CMP `1bd0da31e0` 2026-11-28 · feat(feed): 瀑布流与社交 Feed 支持滑动步进翻页
+- CMP `248b3d30af` 2026-11-28 · feat(booru): 新增跨图源作品架构与 Booru 多站点引擎
+- CMP `d1aa749e92` 2026-11-27 · feat(mediaai): AI 工坊改用高清原图并接入统一全屏查看器分屏对比
+- CMP `f804ca7336` 2026-11-27 · docs(readme): 重排首页结构并加入跨端实机展示截图
+- CMP `842721bb22` 2026-11-27 · feat(ai): 新增 AI 增强原图/结果分屏对比查看器
+- CMP `fa5096a28b` 2026-11-27 · feat(mute): 按浏览上下文分别配置屏蔽过滤
+- CMP `52ef0a0d21` 2026-11-27 · feat(quickreview): 卡片栈布局与 Feed 布局切换接入
+- CMP `ec4cf0bde9` 2026-11-27 · feat(extended): 移植 Shaft 扩展/社区/Fanbox 能力与 P1 存储引擎
+- CMP `37edc18a29` 2026-11-27 · feat(search): 补齐 V3 搜索与预设榜单的客户端二次筛选
+- CMP `0ccee552f7` 2026-11-27 · test(ui): 使用 CLI 云端同步的最新设备配置运行视觉与布局审计
+- CMP `b92290f5b9` 2026-11-27 · feat(library): 紧凑化收藏与历史顶部及镜像控件并支持滚走
+- CMP `c0b2a78ae9` 2026-11-27 · fix(fault): 跨重启恢复隔离故障时保留原始异常类名与堆栈
+- CMP `c0799a0ec2` 2026-11-27 · fix(ui): 修复窄卡片多图轮播与空间引擎的 coerceIn 空区间崩溃
+- CMP `449b8e08f1` 2026-11-27 · feat(discover): 完善发现页 Bento 网格与 Widget 布局
+- CMP `ea76256f86` 2026-11-27 · feat(workspace): 新增小说系列工作区并拆分空间检查器章节
+- CMP `49d894c1d3` 2026-11-27 · feat(fault): 新增跨平台崩溃防护与故障注册表
+- CMP `f71d2665e4` 2026-11-27 · test(ui): 新增桌面端、移动端与 360dp 全界面 M3E 视觉审查截图套件并同步布局断言
+- CMP `cce25c43a3` 2026-11-27 · fix(ui): 修复移动端与 360dp 窄屏弹窗、阅读器、详情工作区与业务页响应式排版
+- CMP `2a8c943456` 2026-11-27 · feat(settings): 将设置面板分段控件全面迁移至 M3E 样式并统一大标题脚手架
+- CMP `b6f1674be6` 2026-11-27 · refactor(ui): 统一 M3E 连接式胶囊选项卡、导航与搜索图标语义及工具栏形变节制
+- CMP `cf172e66fe` 2026-11-27 · fix(theme): 启用 Ptilo 无过冲 M3E 动效方案避免悬浮边栏形变负圆角崩溃
+- CMP `b99c439c42` 2026-11-27 · fix(search): 进入本地热度榜先选择预设并记住上次选择，避免默认加载首个预设触发进度恢复
+- CMP `d4279a4eb2` 2026-11-26 · fix(mediaai): 修复全量模型可下载判断、接入 ncnn-android-shaft 原生库与离线 ONNX 漫画汉化管线
+- CMP `2e39a27de5` 2026-11-26 · feat(mirror): 新增本地书签镜像书架与多维筛选
+- CMP `6cf648dc50` 2026-11-26 · fix(download): Android 10+ 公共目录下载改用应用私有暂存 + MediaStore 发布
+- CMP `82fba7330c` 2026-11-26 · feat(domain): add Wave 0 feature state, routing, gateways, engines, and settings
+- CMP `e0bb22aa82` 2026-11-26 · build(domain): sync Shaft ClipRanges and SynonymMatcher into commonMain
+- CMP `8eb4383873` 2026-11-26 · feat(contracts): add Wave 0 serializable DTO contracts and comment reply/stamp fields
+- CMP `43f246ab6f` 2026-11-26 · feat(discover): expand Shaft ranking modes, shelf filters, and ranking date travel
+- CMP `75f5d50e86` 2026-11-26 · feat(artist): expand artist tabs with manga, series, novel bookmarks and spatial novel inspector
+- CMP `e2a68074ec` 2026-11-26 · feat(quick-review): add StackReviewSettings persistence and stack review options
+- CMP `85152da8c2` 2026-11-26 · fix(mediaai): 删掉本地假兜底，全量模型自动提示下载并修复移动端底栏挤压
+- CMP `cdbaedc5e5` 2026-11-26 · fix(reader): 阅读器缩放与动图播放稳定性修复
+- CMP `6386ac9f89` 2026-11-26 · feat(review): 新增卡片栈回顾交互原型测试区
+- CMP `8f7f33cf87` 2026-11-26 · fix(feed): 安全瀑布流状态与外层多列阈值可调
+- CMP `940dd47dfb` 2026-11-25 · feat(mediaai): 完善桌面与移动端缺失模型自动提示、镜像加速与一键下载
+- CMP `3b6c2d2ea0` 2026-11-25 · fix(spatial): 底部左滑进入阅读器改为横竖图通用
+- CMP `cb9003273d` 2026-11-25 · fix(ugoira): 内联动图播控至 Classic/V3 阅读器并补齐跨平台导入
+- CMP `ae91780b0d` 2026-11-25 · fix(workspace): 标题栏气泡模式下隐藏回顾底栏的重复气泡
+- CMP `87b263f5d2` 2026-11-25 · feat(spatial): 横屏图右滑进入阅读器并拆出检查器弹层
+- CMP `9eeadb18ad` 2026-11-25 · fix(nav): 修正返回优先级与工作区逐层返回
+- CMP `3373f606e5` 2026-11-25 · feat(feed): 进度自动恢复、前台门控与双击状态栏回顶
+- CMP `48adacb86b` 2026-11-25 · feat(feed): 瀑布流多图 Expressive 轮播与画幅样式设置
+- CMP `393fbf9de3` 2026-11-25 · chore: 忽略 ref 下本地参考检出（Rhythm/NeriPlayer）
+- CMP `c18173c609` 2026-11-25 · fix(workspace): 全屏工作区气泡展开回退与续读测试修正
+- CMP `62d77bbff0` 2026-11-25 · fix(ui): 手机窄屏全页面顶栏与操作区自适应布局
+- CMP `3132cf830a` 2026-11-25 · fix(ui): 卡片标签动态两行换行并补充首页布局审计
+- CMP `47de50e6f0` 2026-11-25 · feat(notification): 抽出独立应用内通知中心并与脉搏中枢解耦
+- CMP `11c19bc99a` 2026-11-25 · 评论页顶栏移除「返回详情」按钮，仅保留标题
+- CMP `ea5070243e` 2026-11-25 · feat(ui): 调整检查器、分页图条与 Pulse Hub 布局
+- CMP `08e46a100c` 2026-11-25 · refactor(ugoira): 抽出跨视图共享 UgoiraEngine 并重做播放器加载链路
+- CMP `173dfa54c8` 2026-11-25 · feat(cli): 新增 ugoira verify 端到端动图链路验证子命令
+- CMP `7d51427bbf` 2026-11-25 · refactor(search): 将打开为气泡入口从底栏统一移至顶部栏
+- CMP `0f0087f6de` 2026-11-25 · fix(inspector): 紧凑检查器预览补齐注释条回调参数
+- CMP `66c9f1cf30` 2026-11-25 · feat(nav): 接入全局上下文中枢与 Rhythm 融合气泡播放条
+- CMP `5b516e7f1e` 2026-11-25 · feat(detail): 宽屏便当布局均衡并分列画师作品与相关推荐
+- CMP `0ed300832b` 2026-11-25 · test(danmaku): 修正翻译弹幕渲染断言的推进帧数
+- CMP `0e1d099b1f` 2026-11-24 · test(ugoira): 对齐 PlatformFileSystem 新接口修复测试桩编译
+- CMP `47b31eb4cf` 2026-11-24 · fix(ui): 修正网格弹性高度判断与收藏标签弹窗展开高度
+- CMP `b5d62453b4` 2026-11-24 · refactor(workspace): 快速回顾底栏复用统一气泡操作栏并修正按压手势事件
+- CMP `a18ed9393a` 2026-11-24 · refactor(comic): 统一漫画阅读器底部面板为 Expressive Sheet 内容组件
+- CMP `ad71a17b33` 2026-11-24 · feat(detail): 详情侧栏切换为自适应 Bento 布局并精简多图缩略条逻辑
+- CMP `bbf1225c8d` 2026-11-24 · feat(discover): 接入 Shaft 榜单/系列/年月份标签筛选与搜索历史紧凑化
+- CMP `bf3862023a` 2026-11-24 · feat(pulse): 新增通知与脉搏中枢设置页及桌面侧栏/移动端顶栏轮播卡片
+- CMP `a9b1b989c0` 2026-11-24 · feat(danmaku): 支持多块自定义显示区域绘制与评论自动翻译过滤
+- CMP `cb335822dd` 2026-11-24 · feat(ugoira): 接入Shaft子仓库RIFE原生补帧与多倍率自适应播放
+- CMP `96164e0267` 2026-11-24 · feat(settings): 新增详情页多图缩略图底栏外观自定义与详情页快速调出入口
+- CMP `c33a72085a` 2026-11-24 · feat(mediaai): implement cross-platform Android AI enhance studio and remove desktop-only limitation
+- CMP `fd5db35b5b` 2026-11-24 · feat(ui): 优化瀑布流横图宽高比阻尼与卡片内部最小安全距离
+- CMP `960db226e3` 2026-11-24 · fix(comments): 修复评论区返回退出插画详情页并新增底部返回按钮
+- CMP `43647629d5` 2026-11-24 · feat(ui): add Material 3 Expressive theme highlight ring for recently viewed artwork cards in feeds and masonry
+- CMP `370738c328` 2026-11-24 · feat(recall): 在本地热度榜顶部预设条集成快速回顾入口与防遮挡自适应
+- CMP `41dc0cf737` 2026-11-24 · fix(ugoira): 修复动图元数据HTTP 400错误并对齐PiPixiv双通道加载与移动端播控
+- CMP `75d8e3fea7` 2026-11-24 · feat(navigation): support configurable tag bubble behavior and floating mode for more menu
+- CMP `61a8f63cf5` 2026-11-24 · ci: 验证仓库级停用 GitHub Actions
+- CMP `d542bcd87a` 2026-11-24 · ci: 停用推送触发并移除冗余UI测试工作流，构建CI仅限Tag与手动触发
+- CMP `e2a9c9b33b` 2026-11-24 · fix(workspace): reliably wake collapsed workspace on bubble click and unify gesture detection
+- CMP `b0175c9bb4` 2026-11-24 · fix(workspace): preserve bubble window mode across collapse and switching
+- CMP `54f6d6dc91` 2026-11-24 · feat(danmaku): 扩展弹幕设置领域模型并默认关闭循环播放
+- CMP `8050ba8126` 2026-11-24 · fix(ui): 自适应视口净空间居中加载指示器与空状态卡片
+- CMP `39441e8983` 2026-11-24 · feat(reader): 移植 Shaft 漫画阅读器 V3 与工作区悬浮台三态
+- CMP `e25e0bd9b1` 2026-11-24 · feat(mediaai): 接入真实权重模型下载与实跑自检，修正MangaOCR尺寸契约并补全ONNX实测
+- CMP `500ce2acbe` 2026-11-24 · fix(download): optimize mobile and desktop download saving and media library scanning
+- CMP `4b58c2e820` 2026-11-24 · feat(settings): 外观页新增作品弹幕数据源开关与实时滚动预览设置区
+- CMP `bb98111314` 2026-11-24 · fix(reader): 修复小说阅读器 Android 端 TTS 语音朗读无法调用的问题
+- CMP `7c275f9725` 2026-11-24 · feat(cli): 增加MediaAI命令行测试与工具集(ptilo ai test/upscale/matting)并补全CLI运行时单测
+- CMP `1666f4e1a3` 2026-11-24 · refactor(input-bindings): 注释停用操作绑定系统与轮盘菜单设置
+- CMP `31ac0ec4b7` 2026-11-24 · refactor(reader): 注释停用 Kototoro 阅读器与排版引擎代码，保留默认看图体验
+- CMP `435b20c22b` 2026-11-24 · refactor(inspector): 优化详情页与工作区气泡交互并解耦元数据区域组件
+- CMP `3d43430c9d` 2026-11-24 · feat(danmaku): 增加作品详情与大图预览弹幕系统支持
+- CMP `a1c1835641` 2026-11-24 · feat(mediaai): 完善MediaAI模块架构与文档，接入漫画阅读器翻译与画质增强真实处理器
+- CMP `75b3fa2443` 2026-11-24 · fix(inspector): 修复详情页收藏与稍后再看无响应的问题，实现乐观即时反馈与状态中心同步
+- CMP `cbc98aa8c3` 2026-11-24 · fix(feed): 避免显式提供参数时误调 Koin 并在单测中覆盖混排与社交流
+- CMP `94412d06b5` 2026-11-24 · feat(spatial): 统一单底浮动收起胶囊并优化残余区域手势穿透与动画
+- CMP `d74a407106` 2026-11-24 · feat(reader): 详情页多图使用原生 M3E HorizontalMultiBrowseCarousel 降低切页门槛
+- CMP `5a27c60fe4` 2026-11-24 · fix(feed): 修复包含头部时的阅读进度偏移计算与重组时滚动绑定覆盖
+- CMP `5f7a7f374b` 2026-11-24 · feat(ui): 优化收藏库Tab快速切换与推荐批次详情头部随滑动隐藏
+- CMP `2f2b52903c` 2026-11-24 · fix(tags): open tag menus on primary click
+- CMP `13f3e2ed3f` 2026-11-24 · feat(recommend): 支持在推荐首页直接进入作品快速回顾
+- CMP `7a42b60d90` 2026-11-24 · feat(cli): sync favorite tags to pixiv bookmarks
+- CMP `085ed730a8` 2026-11-24 · feat(recall): 支持本地热度榜直接进入快速回顾
+- CMP `d41ada1205` 2026-11-24 · fix(ui): 统一 Tab 紧凑自适应逻辑，空间不足时默认退化为纯图标
+- CMP `407634426b` 2026-11-24 · fix(ui): 顶栏气泡支持拖拽到删除区关闭并受展开开关控制
+- CMP `cb2b2f094f` 2026-11-24 · feat(reader): 优化空间检视器手势分区与翻页手感并修复作用域冲突
+- CMP `9b2122202a` 2026-11-24 · fix(ui): 修正顶栏与底栏工作区气泡重复展开并改为拖拽删除
+- CMP `b9457d95ea` 2026-11-24 · feat(reader): 新增空间自适应检视器引擎与配套 Composable
+- CMP `5fd6b2e250` 2026-11-24 · Fix favorite and muted tag cloud synchronization
+- CMP `e9ef59be17` 2026-11-24 · fix(desktop): 修复 macOS 打包因版权文案裸 & 跳过 DMG
+- CMP `3f86695f3b` 2026-11-24 · fix(android): 修复回顾路由在 dex 阶段的非法非局部返回
+- CMP `c20a31eabf` 2026-11-24 · Revert "Refactor Spherical Cap Shapes and Engine for Enhanced Fluid Dynamics and UI Elements"
+- CMP `d7d5e79729` 2026-11-24 · Refactor Spherical Cap Shapes and Engine for Enhanced Fluid Dynamics and UI Elements
+- CMP `5d807e2230` 2026-11-24 · feat: Enhance SphericalCap layout with carousel and corner actions
+- CMP `c0a5184e2f` 2026-11-24 · feat: 添加欠阻尼果冻流体弹簧步进函数以优化鼠标交互体验
+- CMP `d673155c28` 2026-11-24 · fix(inspector): qualify spherical layout constraints
+- CMP `e4dd03b8d3` 2026-11-24 · fix(inspector): adapt spherical nodes and resolve constraint scopes
+- CMP `756ae64b9a` 2026-11-24 · feat: 使桌面模式下的页头随内容滚动，优化用户体验
+- CMP `a0cce59338` 2026-11-24 · fix(inspector): complete spherical layout and resolve Compose constraints
+- CMP `7c609ab40b` 2026-11-24 · feat(recall): attribute committed reading decisions to their session
+- CMP `777a1488f2` 2026-11-24 · test(recall): isolate recommendation batches by account and type
+- CMP `d93b564c4c` 2026-11-24 · feat(recall): review local keeps and individual recommendation batches
+- CMP `be63d61aa0` 2026-11-24 · feat: Add Spherical Cap Shapes and Engine for Enhanced UI Components
+- CMP `02daa98162` 2026-11-24 · feat(recall): resume contextual batches and source cursor after restart
+- CMP `ed1fe0bd16` 2026-11-24 · feat(recall): review library markers and watch later in context
+- CMP `9c57fbe3f9` 2026-11-24 · fix(recall): save the live scroll position before moving hosts
+- CMP `d8adfc0b2b` 2026-11-24 · fix(search): show Pixiv bookmark categories in saved tags widget
+- CMP `5aa9333b52` 2026-11-24 · test(discover): include the layout switch in the narrow header preview
+- CMP `57b640a54c` 2026-11-24 · feat(recall): open the current discovery shelf in quick review
+- CMP `23e67ef85d` 2026-11-24 · fix(recall): transfer only the selected review session between hosts
+- CMP `af2679f91c` 2026-11-24 · test(recall): exercise artist ranking and recommendations offline
+- CMP `cd38a799b6` 2026-11-24 · test(search): measure detail and results bounds in dp
+- CMP `f5e2b52adc` 2026-11-24 · feat(recall): open browser sources in transferable review sessions
+- CMP `54746ff515` 2026-11-24 · feat(recall): persist scoped activity in the existing review snapshot
+- CMP `c0ec5f3d2f` 2026-11-24 · feat(navigation): show quick review in the top bar by default
+- CMP `d4ed694e78` 2026-11-24 · fix(workspace): hide feed details while a bubble has focus
+- CMP `095fbdb82b` 2026-11-24 · feat(recall): add typed source contracts and session paging
+- CMP `6103cf5649` 2026-11-24 · feat(recall): persist source attribution and typed browse history
+- CMP `1710de825d` 2026-11-24 · fix(workspace): keep review isolation independent of recall changes
+- CMP `1dabbb53ae` 2026-11-24 · fix(workspace): isolate quick review sessions and viewports
+- CMP `3754e065cc` 2026-11-24 · fix(workspace): keep background panels from taking input
+- CMP `07f4f62040` 2026-11-24 · fix(workspace): keep detail layouts and artist novel feeds local
+- CMP `48d0e639ce` 2026-11-24 · ux(tags): show favorites before other tags
+- CMP `83779f4079` 2026-11-24 · fix(workspace): isolate recommended artist panels
+- CMP `66af67fac8` 2026-11-24 · test(tags): cover compact explorer selection semantics
+- CMP `644ba227fe` 2026-11-24 · fix(search): isolate search sessions by workspace
+- CMP `3b56653777` 2026-11-23 · ux(tags): distinguish saved, muted and ordinary tags
+- CMP `63a052d74d` 2026-11-23 · test(widgets): cover interrupted drags, mouse input and corner resize
+- CMP `e5e914b88f` 2026-11-23 · feat(widgets): reorder board cards by dragging their title bars
+- CMP `8aa8b6a0c3` 2026-11-23 · ux(tags): surface saved originals above Pixiv classifications
+- CMP `3fdf611017` 2026-11-23 · feat(tags): link feed and trending works in the explorer
+- CMP `1a4b97b7d1` 2026-11-23 · feat(tags): add cloud and editorial index explorer
+- CMP `67e3a3f4c1` 2026-11-23 · feat(tags): persist the work associated with a favorite tag
+- CMP `fc0bdf0268` 2026-11-23 · feat(collections): edit Pixiv bookmark tags from favorites
+- CMP `ae932092b2` 2026-11-23 · feat(collections): manage official Pixiv favorites beside mute rules
+- CMP `d9430fde1a` 2026-11-23 · fix(tags): keep multi-select controls visible beside scrolling tags
+- CMP `f62a4ff28a` 2026-11-23 · Simplify artist workspace download controls
+- CMP `3c75ae62d7` 2026-11-23 · fix(detail): fit spotlight hover media without cropping
+- CMP `a68172a9be` 2026-11-23 · feat(tags): add shared multi-select actions and favorite tags widget
+- CMP `69ec880f6c` 2026-11-23 · fix(ci): register the pinned reader submodule for UI regression runs
+- CMP `777653873b` 2026-11-23 · fix(search): keep bubble artwork details in the selected sidebar
+- CMP `e09cba204e` 2026-11-23 · fix(following): keep header accessible without feed items
+- CMP `e5dfc57019` 2026-11-23 · fix(following): restore scroll-away header across layouts
+- CMP `278b394e0d` 2026-11-23 · fix(tags): use desktop right-click for tag menus
+- CMP `1152cb5dbb` 2026-11-23 · fix(motion): 以零过冲 spatial 规格修复形状形变负圆角崩溃
+- CMP `299947a287` 2026-11-23 · fix(library): resolve tab squeeze by using icon actions and adaptive tabs
+- CMP `a8b707bfda` 2026-11-23 · refactor(quickreview): 按职责拆分 QuickReviewStore
+- CMP `c8fd01f1c4` 2026-11-23 · fix(search): 恢复搜索/本地大 Tab 并修复搜索小组件被压扁
+- CMP `6973f87011` 2026-11-23 · refactor(recall): 复用共享 RecallRuntime 并让作用域状态跨实例存活
+- CMP `87fce846db` 2026-11-23 · test(recall): 修正来源测试夹具与布局断言并补全迁移链
+- CMP `fc7af7be64` 2026-11-23 · test(ui): 修正结构导航测试夹具并补全动图预览导入
+- CMP `ccad985e6d` 2026-11-23 · feat(motion): 核心列表增删与补位动效
+- CMP `d9d81fbaa2` 2026-11-23 · feat(motion): 高频弹窗统一 Expressive 入场壳
+- CMP `212fca45c9` 2026-11-23 · feat(motion): 全局共享元素宿主与作品跨容器连续转场
+- CMP `b29131e287` 2026-11-23 · fix(ui): 修复 shared 模块搜索与结构导航的编译断点
+- CMP `9b9c352c06` 2026-11-23 · fix(viewer): 统一详情页与查看器图片序列传递、原图自动升级与优先级预加载机制
+- CMP `3dc2b5b2de` 2026-11-23 · feat(ugoira): 实现跨平台有界预解码动图播放器与Expressive播控系统
+- CMP `e75d0fd4e5` 2026-11-23 · fix(ugoira): fix lambda shadowing in UgoiraFrame mapping and verify ugoira export tests
+- CMP `e5c21222e9` 2026-11-23 · feat(search): 接入统一小组件系统，实现搜索与热度榜组件目录及排布
+- CMP `4144181f8d` 2026-11-23 · feat(mediaai): 引入漫画翻译与媒体处理流水线模块及翻译引擎
+- CMP `8d02703e36` 2026-11-23 · feat(media): 增加动图动效帧调度器与下载命名模板模型
+- CMP `23baa20a8a` 2026-11-23 · feat(navigation): structure back hierarchy and align top bar back action with declarative navigation
+- CMP `d44398572a` 2026-11-23 · feat(search): 搜索栏支持自适应卡片圆角并移植 Shaft 6种搜索模式与智能建议胶囊
+- CMP `2e2aa5d87e` 2026-11-23 · fix(workspace): move drag-to-close zone outside bubble bar and fix hit detection
+- CMP `80fc1511f6` 2026-11-23 · feat(search): 移植 Shaft 搜索联想下拉候选框并落地 M3 Expressive 规范
+- CMP `ba63b4c64a` 2026-11-23 · test(workspace): add unit test for top bar workspace bubble
+- CMP `fb6b5d7809` 2026-11-23 · test(workspace): add previews for top bar workspace bubble
+- CMP `b25fd003d9` 2026-11-23 · feat(workspace): polish top bar workspace bubble and placement
+- CMP `3a1afb64ef` 2026-11-23 · feat(workspace): refine bubble bar layer and context menu components
+- CMP `dffd2e1d38` 2026-11-23 · feat(viewer): support horizontal swipe gesture to change pages in full-screen preview
+- CMP `60c81ee1a4` 2026-11-23 · test(preview): add previews for floating center illust inspector adaptive title and author layout
+- CMP `bd93ab330f` 2026-11-23 · refactor(ui): update inspector layout and add context menu models
+- CMP `08404f6cba` 2026-11-23 · feat(ui): implement universal expressive popup menu and tag long-press actions
+- CMP `8b4310fb48` 2026-11-23 · refactor(inspector): refine floating inspector layout and overlays
+- CMP `999dae9a14` 2026-11-23 · feat(settings): refine expressive bento tiles with dynamic shapes and motion
+- CMP `ce47c21e5f` 2026-11-23 · feat(widgets): enhance following artists widget work loading and slot previews
+- CMP `63e0022239` 2026-11-23 · fix(widgets): optimize flexible height distribution and avoid excessive padding
+- CMP `62f0ca8873` 2026-11-23 · fix(discover): enforce min card width and responsive heights for bento grid
+- CMP `4ea5f26af1` 2026-11-23 · fix(ui): disambiguate maxWidth DSL scope in PtiloIllustMasonryCard
+- CMP `303a4cb11d` 2026-11-23 · feat(settings): introduce expressive bento home and visual preview tiles
+- CMP `43c30d310a` 2026-11-23 · fix(reader): preserve system status bar and restrict immersive mode to navigation bar
+- CMP `1655fd0b14` 2026-11-23 · feat(ui): integrate feed progress controller into search, discover, following, and r18 feeds
+- CMP `e527c3c44f` 2026-11-23 · feat(workspace): finalize special panel bubble actions, dual-tab keepalive and workspace tests
+- CMP `c491bc73c0` 2026-11-23 · feat(ui): integrate feed progress controller into preset rank, keep, watch later, and library feeds
+- CMP `e7ca1ab93f` 2026-11-23 · feat(detail): add multi-select tag combined search in illust and novel inspectors
+- CMP `1a214fd008` 2026-11-23 · feat(ui): add feed progress controller, MD3E resume capsule banner and feed layout integration
+- CMP `2203143548` 2026-11-23 · feat(ui): connect special panel bubble slots and resolve search delegates
+- CMP `9265a52f2c` 2026-11-23 · feat(sync): add feed progress cloud sync, settings integration and UI controls
+- CMP `323571666b` 2026-11-23 · feat(ui): upgrade to M3E HorizontalCenteredHeroCarousel and resolve gesture conflicts
+- CMP `6c82c2b169` 2026-11-23 · feat(storage): add feed progress domain models, Room repository and migration
+- CMP `b3da591ce8` 2026-11-23 · feat(ui): support special panel bubble actions and persistent tabs in search and settings
+- CMP `a7612ef6e4` 2026-11-23 · feat(ui): 移动端顶栏应用名称与Logo在空间不足时自适应让位
+- CMP `96aba5823b` 2026-11-23 · feat(workspace): add SEARCH and SETTINGS to SpecialPanelKind and navigation settings
+- CMP `0bf4d75d3d` 2026-11-23 · feat(ui): update expressive navigation, feed controls, novel reader and media spotlight
+- CMP `7ac9e3b6db` 2026-11-23 · refactor(config): update presentation settings, config codecs and dependencies
+- CMP `3e80aa2d9f` 2026-11-23 · feat(ui): add expressive date time picker, feed density popover and viewport capture
+- CMP `6c98bba25a` 2026-11-23 · feat(quickreview): refine quick review layout, cloud state and reset flow
+- CMP `eb81165ca9` 2026-11-23 · feat(workspace): enhance workspace bubble bar, retention policy and memory monitor
+- CMP `fa7f8464ff` 2026-11-23 · feat(sync): refine reading cloud sync, tombstone handling and sync coordinator
+- CMP `bb79a0f098` 2026-11-23 · fix(workspace): 气泡内打开作品后返回先回到气泡页
+- CMP `5170e6420a` 2026-11-23 · feat(search): refactor search page with expressive toolbar, preset picker and tag input
+- CMP `a163d6fb82` 2026-11-23 · feat(preset): implement preset collection sync archive, scheduler and CLI integration
+- CMP `7eb17d6de5` 2026-11-23 · feat(statistics): implement statistics sync archive and sync signal
+- CMP `d8c24573bc` 2026-11-23 · feat(keep): introduce keep repository, use cases, storage entities and UI
+- CMP `628127f600` 2026-11-23 · feat(download): add download path planner, template migration and settings card
+- CMP `6f215c5c17` 2026-11-23 · test(ui): lock widget header actions for all four board entry points
+- CMP `bceec3e3b4` 2026-11-23 · docs(agents): record 1200x2670 phone layout baseline for UI checks
+- CMP `10ad2f66c0` 2026-11-23 · fix(ui): keep widget editing header actions on narrow phone screens
+- CMP `7a9d3b2d71` 2026-11-23 · fix(shared): repair inspector compile errors after API refactor
+- CMP `5ad65cbac0` 2026-11-23 · chore(scripts): add on-demand device deploy over adb
+- CMP `b26da2f87e` 2026-11-23 · build: drop Compose HotSwan wiring
+- CMP `7de07a9bc1` 2026-11-23 · build: wire Compose HotSwan 2.2.0 compiler plugin into androidApp
+- CMP `f4c6c46482` 2026-11-23 · feat(settings): 设置面板、诊断日志与搜索结果适配文字选择
+- CMP `aee36146ad` 2026-11-23 · feat(detail): 插画检查器全量适配文字选择与手势隔离保护
+- CMP `f35c7131f2` 2026-11-23 · feat(ui): 全局文字选择设计规范原语与主题适配 (Text Selection)
+- CMP `3b6ffc63f3` 2026-11-23 · feat(detail): 作品详情页标签支持悬停复制与长按复制
+- CMP `61049ef524` 2026-11-23 · docs(settings): 落定 label 回落/排除名单/schema 版本三项决策
+- CMP `01b8360a5c` 2026-11-22 · feat(artist): 画师作品页与画师工作区详情自动屏蔽画师头像以节省空间
+- CMP `e3be8d0bcc` 2026-11-22 · test(sync): 覆盖重置墓碑与小说阅读器跨设备合并
+- CMP `c385efac32` 2026-11-22 · feat(sync): 完善阅读云同步与会话记录
+- CMP `c9e89d3694` 2026-11-22 · feat(detail): 完善插画检查器与聚光灯工具栏布局
+- CMP `14e6b3137a` 2026-11-22 · feat(settings): 细化浏览与详情设置面板
+- CMP `f15e7bed31` 2026-11-22 · fix(widgets): 完善发现小组件装箱与书架排序适配
+- CMP `0f6e002355` 2026-11-22 · feat(quickreview): 优化快速审阅设置面板与云端状态
+- CMP `5efb559f39` 2026-11-22 · feat(reader): 增加阅读记录与同歩归档支持
+- CMP `aaab0ce22f` 2026-11-22 · docs(settings): 补声明式设置引擎实施计划与实测事实基础
+- CMP `cb1bf1be8e` 2026-11-22 · fix(widgets): 普通小组件不再被 flexible 行的自适应高度拉伸
+- CMP `85cbbb41ce` 2026-11-22 · fix(widgets): 切断可自适应高度小组件的测量正反馈，修复标签卡片无限拉长
+- CMP `d1d841b8f1` 2026-11-22 · fix(settings): 补 DetailSpotlightToolbarDock 导入以修复编译
+- CMP `f21c011ea3` 2026-11-22 · feat(detail): 快捷工具栏支持上方/左侧/右侧停靠并联动悬停热区
+- CMP `adea9dd295` 2026-11-22 · merge: 合入加密阅读状态与推荐历史同步
+- CMP `32a474cadd` 2026-11-22 · feat(settings): 媒体聚焦工具栏停靠与悬停热区加入外观设置面板
+- CMP `22c80029fa` 2026-11-22 · fix(detail): 将悬停恢复区比例传入紧凑插画检查器
+- CMP `6ab185d8f9` 2026-11-22 · merge: 合入 quick-review 批量限制与工作区返回原点修复
+- CMP `f43ef76b20` 2026-11-22 · feat(detail): 媒体聚焦工具栏停靠位置与悬停恢复区可配置
+- CMP `94a71d4cea` 2026-11-22 · fix(discover): 发现页作品不再全被误标为 AI
+- CMP `51f8b2f776` 2026-11-22 · fix(shared): 修复 compileKotlinJvm 编译错误
+- CMP `240b552fb3` 2026-11-22 · feat(ui): extend quick review page
+- CMP `8289c13c3c` 2026-11-22 · chore(build): update version catalog and ignore temp artifacts
+- CMP `532fac66ec` 2026-11-22 · chore(upstream): vendor Kototoro reader-core sources
+- CMP `15fce35219` 2026-11-22 · feat(ui): update Compose UI, feeds and reader integration
+- CMP `50576bf4fa` 2026-11-22 · feat(reader): add reusable reader module and input bindings
+- CMP `e4ac1cc454` 2026-11-22 · feat(infra): update network, storage and config layers
+- CMP `78d2013dd3` 2026-11-22 · feat(core): update domain models, contracts and use cases
+- CMP `e81b2c5bf1` 2026-11-22 · feat(ui): 新增统一小组件面板(我的页)与详情大图 spotlight
+- CMP `3923cf8010` 2026-11-22 · feat(ui): 收藏标签管理界面接入 Material 3 Expressive
+- CMP `da283750a6` 2026-11-22 · feat(cli): 补齐收藏标签读取与提交能力并修正 --yes 确认
+- CMP `8219dd5577` 2026-11-22 · feat(bookmarks): 覆盖式迁移实现收藏标签重命名与删除
+- CMP `e65055ddee` 2026-11-22 · feat(discover): 发现页插画 shelf 改用自适应 bento 排布
+- CMP `c05b395923` 2026-11-22 · docs(ui): clarify container demo motion spec wording
+- CMP `f51083063f` 2026-11-22 · docs(agents): simplify commit rule to classify directly without test gate
+- CMP `f34dbd9fb6` 2026-11-22 · docs: update docs and README
+- CMP `f245aea748` 2026-11-22 · assets: add screenshots
+- CMP `42743ea106` 2026-11-22 · chore(platform): update Android config, Gradle and CI
+- CMP `9c12a759b8` 2026-11-22 · feat(apps): update CLI, desktop app and hot-run script
+- CMP `6c0802e008` 2026-11-22 · feat(ui): update Compose UI, reader, feeds and showcase
+- CMP `c67213eac8` 2026-11-22 · feat(infra): update network, storage, config and sync
+- CMP `713c6a18a6` 2026-11-22 · feat(core): update domain, contracts and use cases
+- CMP `929c4a75ef` 2026-11-22 · fix(quick-review): avoid non-local return that breaks Android dexing
+- CMP `7cbc8653fe` 2026-11-22 · fix(navigation): return closed workspaces to their actual opener
+- CMP `e5627a648b` 2026-11-22 · fix(search): detect preset updates by work ID
+- CMP `55f7cdcf8e` 2026-11-22 · fix(quick-review): apply batch limits and reset stale reading state
+- CMP `8e1ef5154f` 2026-11-22 · fix(storage): import legacy behavior_events file_bytes and duration_ms
+- CMP `a4ed974501` 2026-11-22 · feat(sync): sync encrypted reading state and recommendation history
+- CMP `f477f532ae` 2026-11-22 · docs(agents): add reduce-friction design rule and ignore JVM crash logs
+- CMP `eb8c97fb6a` 2026-11-21 · feat(review): track illustration and novel reading state
+- CMP `04ecad86b6` 2026-11-21 · refactor(settings): group Ptilo preferences by feature
+- CMP `4a5601637a` 2026-11-21 · fix(ui): keep artwork previews visible and comments easy to close
+- CMP `32d716360a` 2026-11-21 · feat(ui): separate mobile and desktop Dock profiles
+- CMP `9189b9e766` 2026-11-21 · feat(ui): compact artist and artwork workspace headers
+- CMP `b5d23aff14` 2026-11-21 · feat(ui): remember feed media filters across launches
+- CMP `e8790299b6` 2026-11-21 · fix(ui): retain Discover state across tab switches
+- CMP `be5547f7b7` 2026-11-21 · feat(ui): adapt media filters to available width
+- CMP `0add526df4` 2026-11-21 · feat(review): add gallery, image paging and batch preferences
+- CMP `1357d97a1d` 2026-11-21 · feat(ui): refine social feed cards and show paired artist bios
+- CMP `4981ff7dea` 2026-11-21 · docs: add zero-scroll/modular-solver demos and split their assets
+- CMP `cde06d34ac` 2026-11-21 · feat(ui): add quick review, detail layout solver and inspector preview
+- CMP `b813836580` 2026-11-21 · feat(infra): update settings codec, Pixiv client, storage and cache
+- CMP `c56d9ca262` 2026-11-21 · feat(core): update settings, contracts and use cases for feed presentation
+- CMP `a1703585f7` 2026-11-21 · feat(feed): persist layouts and adaptively group single-image posts
+- CMP `f12e1af593` 2026-11-21 · fix(ui): recover Quick Review from runtime version mismatches
+- CMP `55c1fa2af4` 2026-11-21 · feat(ui): add Quick Review to the Me page
+- CMP `838c4e56f8` 2026-11-21 · chore: ignore local Flare reference checkout
+- CMP `ddd01e3fae` 2026-11-21 · chore(upstream): advance pixiv-shaft submodule to 6bab167f
+- CMP `c0ccdc0592` 2026-11-21 · docs: add source-ownership audits and split bubble prototype assets
+- CMP `09f65e73df` 2026-11-21 · feat(ui): add workspace bubbles and expand reader/feed UI
+- CMP `ff2fd4a18c` 2026-11-21 · feat(infra): update Pixiv client, discover and web-novel parsing
+- CMP `187922bf51` 2026-11-21 · feat(core): update auth, download and social/novel use cases
+- CMP `5494bf9f4c` 2026-11-21 · fix(network): use PiPixiv transport sources and separate Shaft adapters
+- CMP `3c7df40863` 2026-11-21 · docs: add Compose visual acceptance rule, docs and build config
+- CMP `6a40de8bb8` 2026-11-21 · chore(platform): update Android config and add network screenshots
+- CMP `80686fbc7f` 2026-11-21 · feat(plugins): update plugin contracts and host
+- CMP `a250a3f836` 2026-11-21 · feat(agents): update CLI direct-test commands and MCP tool registry
+- CMP `4579eecdbf` 2026-11-21 · feat(ui): expand reader, feeds and expressive Compose UI
+- CMP `654928d430` 2026-11-21 · refactor(infra): migrate direct-test/network into shaft package and update clients
+- CMP `5f1f89963b` 2026-11-21 · feat(core): expand domain, contracts and application for Shaft parity
+- CMP `3b71650987` 2026-11-21 · fix(network): use PiPixiv Conscrypt ECH for direct Pixiv traffic
+- CMP `e9d813e8cd` 2026-11-21 · feat(network): add strict Rustls ECH transport and safe QUIC fallback
+- CMP `5d1b8741a0` 2026-11-21 · feat(network): route Pixiv targets through independent verified policies
+- CMP `35c8e0ab7a` 2026-11-21 · fix(network): bypass fake-ip system proxy in direct mode
+- CMP `4ddfc31949` 2026-11-21 · fix(desktop): launch Compose hot reload reliably on macOS
+- CMP `c16dc798f3` 2026-11-21 · feat(download): reuse Shaft staging and image integrity checks
+- CMP `a56d6c9a12` 2026-11-21 · feat(auth): reuse Shaft OAuth exchange and refresh
+- CMP `2540712005` 2026-11-21 · feat(network): reuse Shaft direct transports and diagnostic flow
+- CMP `bcd5fcaf90` 2026-11-21 · feat(download): reuse Shaft caption text export on Android and desktop
+- CMP `07da638a44` 2026-11-21 · feat(novel): preserve first-page recommendation rankings
+- CMP `6c913dde34` 2026-11-21 · feat(download): use Shaft illustration destination planning
+- CMP `7ff20281b5` 2026-11-21 · feat(download): embed Pixiv tags in JPEG keywords
+- CMP `194a9a7917` 2026-11-21 · feat(download): reuse Shaft naming engine across Android and desktop
+- CMP `20a70a988c` 2026-11-21 · feat(novel): add source-anchored reader models and search
+- CMP `1d031d457c` 2026-11-21 · ci: name macOS DMG asset ptilo-<tag>-<arch> for Homebrew cask
+- CMP `e4d3cfe3a7` 2026-11-21 · docs(homebrew): add Ptilo cask, updater script and tap docs
+- CMP `cd32e60f1e` 2026-11-20 · chore: ignore .unlazy agent workspace directory
+- CMP `c8b3ac2bd5` 2026-11-20 · feat(ui): expose real Shaft download, browse and filter settings and extract detail panes
+- CMP `aeea665379` 2026-11-20 · docs: update recommendation history docs, audit and gates
+- CMP `682a6470c4` 2026-11-20 · feat(ui): add discover shelf models, prime index and string updates
+- CMP `8a5af46142` 2026-11-20 · feat(infra): add Shaft discover client and cache adapter updates
+- CMP `8ead558978` 2026-11-20 · feat(core): add PrimeTags contract and recommendation model updates
+- CMP `5d39889cce` 2026-11-20 · docs(agents): require timely commits after features pass tests
+- CMP `bde33c4d82` 2026-11-20 · docs: add reality audit, gates and update migration progress
+- CMP `c2db878352` 2026-11-20 · feat(cli): update feed and novel commands
+- CMP `195700586b` 2026-11-20 · feat(ui): add recommendation history UI and shared/desktop updates
+- CMP `c6c974e293` 2026-11-20 · feat(infra): add storage/sync engines and expand network layer
+- CMP `7d727973f3` 2026-11-20 · feat(core): add recommendation history, AI tag rules and download templates
+- CMP `57e3fc11bf` 2026-11-20 · docs: add upstream reference index
+- CMP `958e4d14f4` 2026-11-20 · chore(branding): update app logos, launcher icons and app name
+- CMP `66a6962f13` 2026-11-20 · refactor(ui): enhance shared Compose UI and platform bridges
+- CMP `6ba1e21951` 2026-11-20 · feat(plugins): add capability spec and plugin settings pane
+- CMP `810ced4c56` 2026-11-20 · feat(settings): add theme presets, sync and UI customization settings
+- CMP `1e1bd0f0d7` 2026-11-20 · feat(sync): add cross-platform sync module and Android worker
+- CMP `6c5db1c138` 2026-11-20 · build: add sync module and WorkManager dependency
+- CMP `b643ec91c1` 2026-11-20 · docs: add Android/KMP audit and Zipline migration plan
+- CMP `5aa5cb9bcd` 2026-11-20 · feat(plugins): add plugin system, samples and host/api plugins
+- CMP `05b3d138fa` 2026-11-20 · refactor(mcp): adapt tool registry to shared core modules
+- CMP `1e3d406e79` 2026-11-20 · feat(cli): add plugin commands and adapt CLI to shared modules
+- CMP `f0cc7ef655` 2026-11-20 · refactor(android): migrate Android entry point to shared module
+- CMP `04ce58cac1` 2026-11-20 · refactor(shared,desktop): move UI into shared commonMain/androidJvmMain
+- CMP `05ee1dc162` 2026-11-20 · refactor(infra): migrate config, pixiv-network and storage to KMP source sets
+- CMP `fdd5da0a2d` 2026-11-20 · refactor(core): migrate contracts, domain and application to commonMain
+- CMP `823db9f0e7` 2026-11-20 · build: wire KMP source sets and dependencies
+- CMP `fbfcce0e8b` 2026-11-20 · docs: record 100% Shaft feature migration completion and AGENTS.md compliance audit
+- CMP `7bcbff4735` 2026-11-20 · fix(core,desktop): deduplicate ugoira contracts and complete viewer braces
+- CMP `f585127b86` 2026-11-20 · Merge branch 'swarm-manga-novel-c15f8211' into feat/tomato-base
+- CMP `e536793b6f` 2026-11-20 · Merge branch 'swarm-mute-features-e803be51' into feat/tomato-base
+- CMP `e641dad0a6` 2026-11-20 · Merge branch 'swarm-panel-architect-a627e34b' into feat/tomato-base
+- CMP `878f6e3627` 2026-11-20 · Merge branch 'swarm-cli-mcp-52a232e5' into feat/tomato-base
+- CMP `2dfe71adbd` 2026-11-20 · Merge branch 'swarm-ugoira-media-117330ae' into feat/tomato-base
+- CMP `08588054eb` 2026-11-20 · fix(core): restore getHomeFeed parameter order for positional callers
+- CMP `b115a275a7` 2026-11-20 · Merge branch 'swarm-core-lead-d8240f98' into swarm-cli-mcp-52a232e5
+- CMP `42b527dd35` 2026-11-20 · feat(cli,mcp): implement new subcommands, mcp tools and test suite
+- CMP `d841e75a8e` 2026-11-20 · feat(contracts): expose type and isUgoira in IllustSummaryDto
+- CMP `c31e92611e` 2026-11-20 · feat(core,infra): implement missing Shaft backend features and data models
+- CMP `4832d98969` 2026-11-20 · feat(media): implement Ugoira player, animated exporter, and AI enhance studio
+- CMP `53e2902ee7` 2026-11-20 · refactor(desktop): extract PtiloPixivPanel into discrete components under 1000 lines
+- CMP `8e4882fa60` 2026-11-20 · feat(desktop): add Mute system UI, Reverse Image Search, and Watch Later page
+- CMP `aac6857488` 2026-11-20 · feat(desktop): implement manga reader, ranking date picker, novel features, and following users dialog
+- CMP `53987e93bb` 2026-11-20 · docs(agents): add AGENTS.md rule on single file line limit
+- CMP `6d3c5f1e8c` 2026-11-20 · fix(desktop): fix layout scope nesting in PtiloPixivPanel
+- CMP `3a7d75464f` 2026-11-20 · docs: refresh README (zh/en), SVG assets and migration progress
+- CMP `d776a042b0` 2026-11-20 · feat(desktop): add card customization, adaptive layout and series/bookmark UI
+- CMP `cd83517db3` 2026-11-20 · feat(infra): add series/novel-bookmark APIs and layout settings compatibility
+- CMP `38660b328c` 2026-11-20 · feat(core): add series/bookmark use cases and layout/card settings models
+- CMP `b61b383b61` 2026-11-19 · docs: add README hero, architecture and palette SVGs
+- CMP `6db575f6cb` 2026-11-19 · chore(agents): add project-level README and Material 3 Expressive skills
+- CMP `2328574516` 2026-11-19 · feat(desktop): add library page and refine Pixiv gallery/novel UI
+- CMP `f3ee991fbd` 2026-11-19 · perf(infra): raise image client concurrency and connection pooling
+- CMP `939f1dc1ce` 2026-11-19 · docs: add Shaft migration tracker and Ptilo icon assets
+- CMP `40d03c5e58` 2026-11-19 · feat(desktop): add embedded login browser, artist sheet, i18n and UI polish
+- CMP `75b63c02ba` 2026-11-19 · test(mcp): extend MCP tool registry coverage
+- CMP `344c806041` 2026-11-19 · feat(cli): expand auth/content commands and tests
+- CMP `28c1623de8` 2026-11-19 · feat(infra): add OAuth config store and enhance network/auth gateways
+- CMP `c72adcef7a` 2026-11-19 · feat(core): extend contracts/domain/application for OAuth and richer Pixiv APIs
+- CMP `2178ea0d14` 2026-11-19 · build: wire JavaFX WebView, JitPack and pixiv-login; finish Ptilo packaging
+- CMP `3e80ab3786` 2026-11-19 · chore: vendor Pixiv-Shaft as upstream submodule
+- CMP `dab5e55d4b` 2026-11-19 · feat(desktop): integrate Ptilo core into the desktop app
+- CMP `2a2bf165ed` 2026-11-19 · feat(mcp): add optional MCP tool registry module
+- CMP `4800ce9f1c` 2026-11-19 · feat(cli): add agent-first CLI module
+- CMP `740638df76` 2026-11-19 · feat(infra): add config, pixiv-network and storage modules
+- CMP `5542d93a13` 2026-11-19 · feat(core): add clean-room contracts, domain and application modules
+- CMP `b74908ba46` 2026-11-19 · build: rename project to Ptilo and declare new modules/dependencies
+- CMP `bf63fd5994` 2026-11-17 · Translated using Weblate (Russian)
+- Venire `95b757377b` 2026-12-06 · test(reader): 补充嵌入式阅读器宿主复用测试
+- Venire `2e04ac8161` 2026-12-06 · feat(ptilo): 补齐发现/搜索/我的/详情/设置 slices 与视觉对账证据
+- Venire `c368acf5c3` 2026-12-06 · refactor(i18n): 统一 Ptilo 系统语言宿主与双语翻译表
+- Venire `8d16a0f533` 2026-12-06 · refactor(ptilo): FRB 生成绑定优先与 Rust 动态库打包
+- Venire `cf7e640419` 2026-12-06 · docs(adr): 新增 Freya 公共数据根与 Breeze 只读兼容决策
+- Venire `bc9128ea1b` 2026-12-06 · docs(arch): 固化 FRB 生成绑定优先与迁移门禁规则
+- Venire `9601a2dc11` 2026-12-06 · feat(ptilo): 我的/搜索/设置分区 UI 与视觉基准更新
+- Venire `1b0fc83433` 2026-12-06 · fix(reader): 嵌入式阅读器补齐 Localizations 覆盖
+- Venire `2f26ec822e` 2026-12-06 · feat(ptilo): 桥接路由扩展能力域与错误类型对齐
+- Venire `b4ec34dd74` 2026-12-06 · refactor(ptilo): 合并临时引擎至单一 libptilo_uniffi 动态库
+- Venire `da048d5557` 2026-12-06 · feat(ptilo): 搜索体系与工作区 UI 增强
+- Venire `2ac0b6452e` 2026-12-06 · feat(fushi): 落地 Fushi 小说阅读器模块
+- Venire `eb60babc9e` 2026-12-06 · refactor(reader): 阅读器导航隔离与 chrome 输入增强
+- Venire `233b2f7655` 2026-12-06 · feat(ptilo): 单 Rust vendor 引擎与桥接复用层
+- Venire `ba4e82004b` 2026-12-06 · docs(arch): 修订 Ptilo Rust 单一真源架构与构建任务
+- Venire `2024203bc8` 2026-12-06 · feat(studio): 新增 venire_studio 工作台应用
+- Venire `5cce9545df` 2026-12-06 · feat(ptilo): UI 迁移 slices 与视觉对账证据
+- Venire `a0ac0a6c1f` 2026-12-06 · feat(prisma): 新增 Pawchive 适配器与云盘直链解析
+- Venire `417a0d63e5` 2026-12-06 · refactor(ui): 增强公共组件契约与 Expressive 控件
+- Venire `077866ef77` 2026-12-06 · refactor(i18n): 统一 slang 中英双语与模块翻译表
+- Venire `749c635a6a` 2026-12-06 · refactor(reader): 抽出共享媒体播放器包并增强阅读器宿主
+- Venire `ee7c7be287` 2026-12-06 · feat(ptilo): Rust 化双绑定与后端路由
+- Venire `87e0a2b54d` 2026-12-06 · feat(cli): 可组合 Rust CLI 架构与双入口骨架
+- Venire `28d964ed52` 2026-12-06 · chore(vendor): 注册上游子仓库并补充架构规则
+- Venire `7ae75dadc8` 2026-12-05 · chore(ptilo): 更新 vendor/ptilo 指针至行为轨迹导出测试
+- Venire `c1dd186527` 2026-12-05 · chore(ignore): 排除本地参考仓库目录 ref/
+- Venire `126fc4a6f3` 2026-12-05 · chore(branding): 迭代 Rossi 图标 SVG 生成脚本
+- Venire `6a35f9ec82` 2026-12-05 · test(parity): 落地迁移账本与视觉/行为对账基建
+- Venire `c8d58eb01a` 2026-12-05 · refactor(reader): 阅读器组件原地复用与外部源面板
+- Venire `068245025b` 2026-12-05 · feat(ptilo-ui): Ptilo 页面/设置/对话框按账本迁移
+- Venire `981a650476` 2026-12-05 · refactor(design-system): 组件复用优先与动态取色接线
+- Venire `560f0b9301` 2026-12-05 · feat(ptilo-bridge): 补齐事件流与同步 RPC 通道
+- Venire `41fb0b89d7` 2026-12-05 · chore(tooling): 调整构建缓存与 CI/Gradle 接线
+- Venire `acb8798aa9` 2026-12-05 · docs(adr): 补登 ADR-0014/0015/0016 并同步架构索引
+- Venire `98f6c376ab` 2026-12-05 · docs(adr): 补登 ADR-0012 并保持索引连续
+- Venire `9295d38d74` 2026-12-05 · feat(branding): 正式启用 Venire 应用图标
+- Venire `2e3a364a87` 2026-12-05 · fix(dev): 修复 task dev 编译失败与 unified 回归断言
+- Venire `f69d281dcc` 2026-12-05 · feat(ptilo): 打通 settings 写通道，设置不再只读
+- Venire `0db3e23f41` 2026-12-05 · fix(android): 补 PlatformPrimitives_jvmKt 兼容垫片，修 R8 Missing class
+- Venire `cd91b7f3c7` 2026-12-05 · fix(ci): 构建前补一个空的 .env.proxy
+- Venire `1cb41460b2` 2026-12-04 · fix(ci): 交叉编 dav1d 静态库，补 -lpthread 链接脚本
+- Venire `3fd46ca1ae` 2026-12-04 · fix(ci): 递归拉 rossi 的 vendor/mimageviewer，local_core 的 build.rs 需要它
+- Venire `08b0d1470b` 2026-12-04 · fix(android): compileSdk 带上 minorApiLevel = 2，满足内嵌 ptilo 的 AAR metadata
+- Venire `adf5bd3896` 2026-12-04 · docs(adr): 补齐 ADR-0011 的 Android 腿接线与验收判据
+- Venire `0f0f2ebbb5` 2026-12-04 · fix(ci): 递归拉 ptilo 的 upstream/pixiv-shaft 与 upstream/pipixiv
+- Venire `b99a1bb419` 2026-12-04 · feat(ptilo): 快速回顾撤销栈 + 气泡内本地详情层级，弹簧改临界阻尼
+- Venire `c358837c0b` 2026-12-04 · feat(parity): 落地 ADR-0012 行为等价基建，CMP→Flutter 10 场景门禁全绿
+- Venire `36462c2189` 2026-12-04 · fix(android): 修正 ptilo_bridge shared 源码路径，Gradle/AGP 升到本地验证过的版本
+- Venire `793baf4e4e` 2026-12-04 · fix(ci): 拉取 vendor/ptilo 子模块，unified 的 includeBuild 需要它
+- Venire `41e7ec89de` 2026-12-04 · fix(ci): 子模块步骤补 working-directory: .，之前跑在 app 目录里
+- Venire `dc2e2a402c` 2026-12-04 · fix(ci): 不依赖 git submodule 子命令，直接 clone 子模块
+- Venire `42e5935ab0` 2026-12-04 · fix(ci): 用 submodule init 注册，sync 不会新建注册项
+- Venire `48b2936b7a` 2026-12-04 · chore(vendor): 更新 rossi 子模块指针（关闭 Cargo 增量编译）
+- Venire `1ef630365b` 2026-12-04 · refactor(ptilo_jvm): 桥接层迁至 Kotlin shared source set 并提供强类型 Dart 客户端
+- Venire `6aa7659732` 2026-12-04 · feat(apps): unified 接入 Android 多任务栈并统一应用标识与签名
+- Venire `cb3f59de33` 2026-12-04 · feat(ptilo): 补全 Ptilo UI 1:1 复刻与交互门禁
+- Venire `0b1db1471a` 2026-12-04 · feat(modules): 新增 Prisma 多源站点模块并在应用入口注册
+- Venire `a217910887` 2026-12-04 · feat(contracts): 新增统一内容源协议层 venire_source_contracts
+- Venire `1e65d1557b` 2026-12-04 · feat(packages): 接入官方 M3E 主题与响应式多窗口布局
+- Venire `08339f287b` 2026-12-04 · chore(tooling): 切换 Flutter 至 main 频道并启用桌面多窗口实验开关
+- Venire `b32b1432fd` 2026-12-04 · fix(ci): 拉子模块前先 git submodule sync
+- Venire `ace19fea90` 2026-12-04 · fix(ci): unified 必须编 Rust，补回工具链；修 NDK 版本读取
+- Venire `5eaa10f348` 2026-12-04 · feat(ci): Android workflow 改为只出 unified 的 APK，产物用项目名
+- Venire `3770a15a5a` 2026-12-04 · fix(ci): checkout 递归拉取 submodule
+- Venire `7264e9a5dc` 2026-12-04 · docs(adr,agents): 写入 Rossi/Ptilo submodule 独立 venire 分支与双向反补规范
+- Venire `01a1dad6f6` 2026-12-04 · feat(ci): 新增 Android 构建 workflow，签名链路与 rossi 同源
+- Venire `323b6e0f88` 2026-12-04 · chore(vendor): 将 rossi 与 Ptilo 切换为真实 git submodule 并切出 venire 分支
+- Venire `117c06b31d` 2026-12-04 · fix(vendor): 补齐 build.rs 与 workspace 继承所需的上游文件
+- Venire `84ad600f58` 2026-12-04 · chore: 补全 .gitignore，排除构建产物与临时残留
+- Venire `765b35b323` 2026-12-04 · chore(vendor): 收口外部上游 mimageviewer 至 vendor 只读层
+- Venire `6c16e63a81` 2026-12-04 · feat(apps): 迁入 rossi_standalone 漫画阅读器独立应用
+- Venire `d954315359` 2026-12-04 · feat(apps): 迁入 unified 统一壳与 ptilo_standalone 独立入口
+- Venire `29d1ca2b57` 2026-12-04 · feat(modules): 迁入 Rossi / Ptilo / Fushi 三个隔离业务模块
+- Venire `d747bc0c09` 2026-12-04 · feat(packages): 迁入 10 个领域无关公共 Flutter 包
+- Venire `fb7bcaa785` 2026-12-04 · feat(core_jvm): 迁入 Ptilo 纯血 Kotlin 桥接守护进程与 Dart 客户端
+- Venire `d538d38e62` 2026-12-04 · feat(core): 迁入 windcore Rust 核心与本地漫画引擎
+- Venire `95427e2dc9` 2026-12-04 · chore: 初始化 Venire 仓库骨架与架构决策记录

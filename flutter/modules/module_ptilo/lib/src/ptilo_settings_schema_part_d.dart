@@ -4,6 +4,26 @@ import 'ptilo_settings_schema_model.dart';
 
 const List<PtiloSettingFieldSpec> kPtiloSettingsSchemaPartD = [
   PtiloSettingFieldSpec(
+    key: 'navigation.dockTabOrder',
+    groupKey: 'navigation',
+    sectionName: 'navigation',
+    fieldName: 'dockTabOrder',
+    label: 'Dock Tab Order',
+    ktType: 'List<String>',
+    kind: PtiloSettingFieldKind.text,
+    defaultValue: '["discover","recommend","following","ranking","search","library","me"]',
+  ),
+  PtiloSettingFieldSpec(
+    key: 'navigation.dockHiddenTabs',
+    groupKey: 'navigation',
+    sectionName: 'navigation',
+    fieldName: 'dockHiddenTabs',
+    label: 'Dock Hidden Tabs',
+    ktType: 'List<String>',
+    kind: PtiloSettingFieldKind.text,
+    defaultValue: '[]',
+  ),
+  PtiloSettingFieldSpec(
     key: 'navigation.topBarShowQuickReview',
     groupKey: 'navigation',
     sectionName: 'navigation',

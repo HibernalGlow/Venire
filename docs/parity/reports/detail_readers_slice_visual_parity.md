@@ -47,3 +47,38 @@
 ## 阅读器仅做宿主接入验收
 
 `flutter/packages/venire_shell_ui/test/venire_reader_host_test.dart` 覆盖注入契约提供方、惰性初始化与从根 Navigator 原地嵌入；Fushi 契约测试还验证 `OpenNovelRequest`、`ReaderSessionDelegate` 默认不写宿主历史、委托进度回调以及退出恢复调用方。测试 provider 为替身，不证明阅读器本体、数据库隔离实现或渲染表现，不作为 `readers.manga_novel_and_merge` 的提档依据。
+
+---
+
+## 追加：4 条缺 `parity_evidence` 条目的桌面六维对账（2026-12-06）
+
+> 本报告「可升 VERIFIED 清单」曾列出 `ui.screen.quick_review_page`、`ui.pane.stack_review_playground_pane`、`ui.pane.ptilo_illust_inspector_pane`、`ui.pane.ptilo_novel_inspector_pane` 仍应按未覆盖项补齐。本节即对该 4 条做实际看图核对。
+> **方法**：把 `docs/parity/screenshots/detail_readers_slice/` 下每对 `baseline_desktop_*` / `venire_desktop_*` 用 ImageMagick 等比缩放后左右并排，逐对实际打开查看（桌面原图 `1280×840`）。移动端与深色截图本轮未逐张打开，第 6 维统一记「未核对」。
+
+### 六维总体结论
+
+| 核对维度 | 原版 Ptilo (CMP) 表现 | Venire (Flutter) 实测 | 结论 |
+| :--- | :--- | :--- | :--- |
+| 1. 表面层级与容器 | 暖白无边框卡；详情面板停靠在左侧、右侧为评论/推荐 | 详情面板停靠侧**左右镜像**（作品详情），评论/推荐改到下方 | FIX（P1：布局镜像） |
+| 2. 异形徽章与几何比例 | 快速回顾起始卡为全宽左对齐大卡；卡堆实验室有完整舞台 | 起始卡变窄且偏右；实验室无舞台、仅剩手感测试条 | FIX（P1：几何/微件缺失） |
+| 3. 主视觉微件与预览 | 卡堆实验室含堆叠作品卡、操作按钮、进度条；详情含作品缩略图墙 | 实验室仅「上下拖拽测试物理手感」横条；小说详情缺次级栏 | FIX（P1：微件缺失） |
+| 4. 排版层级与信息密度 | 标题、副标题、批次说明、作品信息密度固定 | 文案基本一致，但 21 的信息量大幅减少、46 的列结构不同 | FIX（P1） |
+| 5. 交互态与动效 | 起始/批次/卡堆状态可切换；作品切换回退有真实状态 | 静态截图不证明转场；21 的 `returnToCollapsed` 调试文本仍在图中 | FIX（P1：调试文案） |
+| 6. 双端视口与深浅主题 | 桌面 + 移动基线 | 本轮未逐张查看移动端/深色截图 | 未核对 |
+
+### 逐场景实测记录（4 条）
+
+| 场景 | 账本条目 | 界面是否同一 | 桌面实测发现（1–5 维） | 结论 |
+| :--- | :--- | :--- | :--- | :--- |
+| `19_quick_review_start` | `ui.screen.quick_review_page` | 同界面 | 两侧标题「快速回顾」、副标题「仅图片 · 关注动态」、起始卡文案与按钮一致；基线起始卡为近全宽卡且左对齐，Venire 为窄卡且位于右半区，留白节奏明显不同。 | FIX（P1：几何/对齐） |
+| `21_quick_review_stack_lab` | `ui.pane.stack_review_playground_pane` | 同页不同内容 | 基线为完整「卡片栈回顾原型」：返回钮、`1/3` 胶囊、交互试验区、深色堆叠作品卡、收藏数、进度、上一张/下一张/展开多卡/重置队列按钮与开关。Venire 仅剩「卡片栈手感实时测试区」浅绿横条与「上下拖拽测试线物理手感（上次落点: returnToCollapsed）」调试文本，无舞台与操作按钮。 | FIX（P1：主视觉缺失 + 调试文案） |
+| `46_inspector_illust_side` | `ui.pane.ptilo_illust_inspector_pane` | 同界面 | 基线详情面板停靠在左（约 x=30–500），右侧为作品评论与相关作品推荐；Venire 详情面板停靠在右（约 x=970–1250），左侧为大面积空白画布，评论/推荐移到下方。两侧为同一界面但停靠侧镜像、列结构不同。 | FIX（P1：镜像布局） |
+| `48_inspector_novel` | `ui.pane.ptilo_novel_inspector_pane` | 同界面 | 两侧标题「小说详情」、小说名、系列、字数/收藏、标签与简介一致；基线「开始阅读」按钮较窄且另有次级横条，Venire 按钮近满宽；基线作品评论面板带有二级条形区，Venire 无；收藏/分享按钮位置不同。 | FIX（P1：按钮宽度/次级栏） |
+
+### 剩余差异与整改记录
+
+- 本轮**未修改任何 `flutter/` 或 `vendor/` 代码**（任务约束），上述 FIX 均待修复与复拍。
+- `21` 的缺口与本切片原结论一致（实验室仅有手感测试卡，不能用实际回顾截图替代），且 Venire 截图仍带 `returnToCollapsed` 调试文本；`46` 的左右镜像是新的明确 P1。
+- 第 6 维未核对：`50–53` 阅读器本体按 ADR-0015 仍不纳入本切片，本轮也未打开移动端/深色截图。
+- 本轮**不将任何一条升为 `VERIFIED`**。
+

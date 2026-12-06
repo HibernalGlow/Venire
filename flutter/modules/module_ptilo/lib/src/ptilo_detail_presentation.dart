@@ -111,55 +111,17 @@ class PtiloDetailStyleSwitcher extends StatelessWidget {
     final activeIdx = _activeIndex;
     final activeIcon = _options[activeIdx].$5;
 
-    return PopupMenuButton<int>(
+    return VenireMoreMenuButton(
       key: const ValueKey('ptilo_detail_style_switcher'),
       tooltip: '详情面板布局：${_options[activeIdx].$1}',
-      color: scheme.surfaceContainerHigh,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      onSelected: (idx) => onChangeStyle(_options[idx].$3, _options[idx].$4),
-      itemBuilder: (context) => [
+      itemsBuilder: (context) => [
         for (var i = 0; i < _options.length; i++)
-          PopupMenuItem<int>(
-            value: i,
-            child: Row(
-              children: [
-                Icon(
-                  _options[i].$5,
-                  size: 18,
-                  color: i == activeIdx
-                      ? scheme.primary
-                      : scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        _options[i].$1,
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: i == activeIdx
-                              ? scheme.primary
-                              : scheme.onSurface,
-                          fontWeight: i == activeIdx
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
-                      ),
-                      Text(
-                        _options[i].$2,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (i == activeIdx)
-                  Icon(Icons.check_rounded, size: 16, color: scheme.primary),
-              ],
-            ),
+          VenireMoreMenuItem(
+            icon: _options[i].$5,
+            label: _options[i].$1,
+            subtitle: _options[i].$2,
+            checked: i == activeIdx,
+            onPressed: () => onChangeStyle(_options[i].$3, _options[i].$4),
           ),
       ],
       child: Material(
@@ -228,11 +190,13 @@ class PtiloSidebarResizeHandle extends StatefulWidget {
     required this.side,
     required this.onResizeDelta,
     required this.onCollapse,
+    this.onResizeEnd,
   });
 
   final PtiloDetailSidebarSide side;
   final ValueChanged<double> onResizeDelta;
   final VoidCallback onCollapse;
+  final VoidCallback? onResizeEnd;
 
   @override
   State<PtiloSidebarResizeHandle> createState() =>
@@ -268,7 +232,11 @@ class _PtiloSidebarResizeHandleState extends State<PtiloSidebarResizeHandle> {
             widget.onResizeDelta(delta);
           }
         },
-        onHorizontalDragEnd: (_) => _dragged = false,
+        onHorizontalDragEnd: (_) {
+          final wasDragged = _dragged;
+          _dragged = false;
+          if (wasDragged) widget.onResizeEnd?.call();
+        },
         child: SizedBox(
           width: 14,
           height: double.infinity,
@@ -297,6 +265,7 @@ class PtiloDockedDetailRow extends StatelessWidget {
     required this.detail,
     required this.background,
     this.onResizeDelta,
+    this.onResizeEnd,
     this.onCollapseSidebar,
   });
 
@@ -305,6 +274,7 @@ class PtiloDockedDetailRow extends StatelessWidget {
   final Widget detail;
   final Widget background;
   final ValueChanged<double>? onResizeDelta;
+  final VoidCallback? onResizeEnd;
   final VoidCallback? onCollapseSidebar;
 
   @override
@@ -327,6 +297,7 @@ class PtiloDockedDetailRow extends StatelessWidget {
                       child: PtiloSidebarResizeHandle(
                         side: placement.sidebarSide,
                         onResizeDelta: onResizeDelta!,
+                        onResizeEnd: onResizeEnd,
                         onCollapse: onCollapseSidebar!,
                       ),
                     ),
@@ -357,6 +328,7 @@ class PtiloDetailOverlayHost extends StatelessWidget {
     required this.background,
     required this.detail,
     this.onResizeSidebarDelta,
+    this.onResizeSidebarEnd,
   });
 
   final PtiloDetailPlacement placement;
@@ -366,6 +338,7 @@ class PtiloDetailOverlayHost extends StatelessWidget {
   final Widget background;
   final Widget detail;
   final ValueChanged<double>? onResizeSidebarDelta;
+  final VoidCallback? onResizeSidebarEnd;
 
   @override
   Widget build(BuildContext context) {
@@ -377,6 +350,7 @@ class PtiloDetailOverlayHost extends StatelessWidget {
         detail: detail,
         background: background,
         onResizeDelta: onResizeSidebarDelta,
+        onResizeEnd: onResizeSidebarEnd,
         onCollapseSidebar: onResizeSidebarDelta != null ? onClose : null,
       );
     }

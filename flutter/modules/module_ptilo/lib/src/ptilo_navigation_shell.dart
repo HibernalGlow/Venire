@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:module_ptilo/i18n/strings.g.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 
+import 'ptilo_settings_store.dart';
 import 'ptilo_vector_icons.dart';
 
 /// 1:1 对齐 Ptilo `SidebarMetrics` 几何常量，并兼容第 3 种 Fushi Expressive 侧栏。
@@ -11,7 +14,7 @@ abstract final class PtiloSidebarMetrics {
   static const double edge = 16.0;
   static const double collapsedWidth = 80.0;
   static const double expandedTabletWidth = 200.0;
-  static const double expandedDesktopWidth = 228.0;
+  static const double expandedDesktopWidth = 220.0;
   static const double iconTarget = 48.0;
   static const double cornerRadius = 24.0;
   static const double elevation = 2.0;
@@ -119,6 +122,89 @@ enum PtiloTab {
   bool get isUtilityGroup => this == downloads || this == settings;
 }
 
+/// 从 [PtiloSettingsStore] 解析出的侧栏 / Dock 定制配置（顺序、显隐、形态、展开与标签策略）。
+final class PtiloDockConfig {
+  const PtiloDockConfig({
+    required this.visibleTabs,
+    required this.hasCustomOrder,
+    required this.sidebarStyle,
+    required this.sidebarExpanded,
+    required this.labelDisplayMode,
+  });
+
+  final List<PtiloTab> visibleTabs;
+  final bool hasCustomOrder;
+  final PtiloSidebarStyle sidebarStyle;
+  final bool sidebarExpanded;
+  final String labelDisplayMode;
+
+  factory PtiloDockConfig.fromSettings(
+    PtiloSettingsStore store, {
+    PtiloSidebarStyle fallbackStyle = PtiloSidebarStyle.fushiExpressiveRail,
+    bool fallbackExpanded = true,
+  }) {
+    final byName = {for (final tab in PtiloTab.values) tab.name: tab};
+    final ordered = <PtiloTab>[];
+    var hasCustomOrder = false;
+    final rawOrder = store.stringValue('navigation.dockTabOrder', '').trim();
+    if (rawOrder.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawOrder);
+        if (decoded is List) {
+          for (final entry in decoded.whereType<String>()) {
+            final tab = byName[entry];
+            if (tab != null && !ordered.contains(tab)) ordered.add(tab);
+          }
+        }
+      } catch (_) {}
+    }
+    for (final tab in PtiloTab.values) {
+      if (!ordered.contains(tab)) ordered.add(tab);
+    }
+    for (var i = 0; i < PtiloTab.values.length; i++) {
+      if (ordered[i] != PtiloTab.values[i]) {
+        hasCustomOrder = true;
+        break;
+      }
+    }
+
+    final hidden = <PtiloTab>{};
+    final rawHidden = store.stringValue('navigation.dockHiddenTabs', '').trim();
+    if (rawHidden.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawHidden);
+        if (decoded is List) {
+          for (final entry in decoded.whereType<String>()) {
+            final tab = byName[entry];
+            if (tab != null) hidden.add(tab);
+          }
+        }
+      } catch (_) {}
+    }
+
+    final visible = [for (final tab in ordered) if (!hidden.contains(tab)) tab];
+    final safeVisible = visible.isNotEmpty ? visible : <PtiloTab>[PtiloTab.settings];
+
+    final styleRaw = store.stringValue('navigation.dockStyle', '');
+    final style = PtiloSidebarStyle.values.firstWhere(
+      (s) => s.name == styleRaw,
+      orElse: () => fallbackStyle,
+    );
+    final expanded = store.hasKey('navigation.sidebarExpanded')
+        ? store.boolValue('navigation.sidebarExpanded', fallbackExpanded)
+        : fallbackExpanded;
+    final labelMode = store.stringValue('navigation.labelDisplayMode', 'always');
+
+    return PtiloDockConfig(
+      visibleTabs: safeVisible,
+      hasCustomOrder: hasCustomOrder,
+      sidebarStyle: style,
+      sidebarExpanded: expanded,
+      labelDisplayMode: labelMode,
+    );
+  }
+}
+
 /// 融合 Ptilo 双悬浮岛 / 经典左侧轨 与 Fushi MD3E 分组侧栏 + 悬浮药丸底栏。
 class PtiloNavigationShell extends StatelessWidget {
   const PtiloNavigationShell({
@@ -133,6 +219,9 @@ class PtiloNavigationShell extends StatelessWidget {
     required this.onSelectBubble,
     required this.onDismissBubble,
     required this.body,
+    this.visibleTabs = PtiloTab.values,
+    this.hasCustomTabOrder = false,
+    this.labelDisplayMode = 'auto',
     this.embedded = false,
     this.reduceDockMotion = false,
   });
@@ -147,6 +236,9 @@ class PtiloNavigationShell extends StatelessWidget {
   final ValueChanged<String> onSelectBubble;
   final ValueChanged<String> onDismissBubble;
   final Widget body;
+  final List<PtiloTab> visibleTabs;
+  final bool hasCustomTabOrder;
+  final String labelDisplayMode;
 
   /// 作为宿主泳道内的嵌入式面板运行：不画侧栏，改用顶部紧凑标签条。
   final bool embedded;
@@ -171,6 +263,8 @@ class PtiloNavigationShell extends StatelessWidget {
               bottom: 0,
               child: _PtiloFloatingBottomDock(
                 activeTab: activeTab,
+                visibleTabs: visibleTabs,
+                hasCustomTabOrder: hasCustomTabOrder,
                 reduceMotion: reduceDockMotion,
                 onTabSelect: onTabSelect,
               ),
@@ -188,6 +282,9 @@ class PtiloNavigationShell extends StatelessWidget {
           children: [
             _FushiExpressiveSidebar(
               activeTab: activeTab,
+              visibleTabs: visibleTabs,
+              hasCustomTabOrder: hasCustomTabOrder,
+              labelDisplayMode: labelDisplayMode,
               expanded: effectiveExpanded,
               isTablet: isTablet,
               bubbleController: bubbleController,
@@ -220,6 +317,8 @@ class PtiloNavigationShell extends StatelessWidget {
           children: [
             _PtiloClassicRail(
               activeTab: activeTab,
+              visibleTabs: visibleTabs,
+              labelDisplayMode: labelDisplayMode,
               expanded: effectiveExpanded,
               isTablet: isTablet,
               bubbleController: bubbleController,
@@ -255,6 +354,9 @@ class PtiloNavigationShell extends StatelessWidget {
             bottom: PtiloSidebarMetrics.edge,
             child: _PtiloFloatingIslands(
               activeTab: activeTab,
+              visibleTabs: visibleTabs,
+              hasCustomTabOrder: hasCustomTabOrder,
+              labelDisplayMode: labelDisplayMode,
               expanded: effectiveExpanded,
               isTablet: isTablet,
               bubbleController: bubbleController,
@@ -279,6 +381,9 @@ class PtiloNavigationShell extends StatelessWidget {
 class _FushiExpressiveSidebar extends StatelessWidget {
   const _FushiExpressiveSidebar({
     required this.activeTab,
+    required this.visibleTabs,
+    required this.hasCustomTabOrder,
+    required this.labelDisplayMode,
     required this.expanded,
     required this.isTablet,
     required this.bubbleController,
@@ -290,6 +395,9 @@ class _FushiExpressiveSidebar extends StatelessWidget {
   });
 
   final PtiloTab activeTab;
+  final List<PtiloTab> visibleTabs;
+  final bool hasCustomTabOrder;
+  final String labelDisplayMode;
   final bool expanded;
   final bool isTablet;
   final WorkspaceBubbleController bubbleController;
@@ -306,9 +414,10 @@ class _FushiExpressiveSidebar extends StatelessWidget {
       expanded: expanded,
       isTablet: isTablet,
     );
-    final browseTabs = PtiloTab.values.where((t) => t.isBrowseGroup).toList();
-    final libraryTabs = PtiloTab.values.where((t) => t.isLibraryGroup).toList();
-    final utilityTabs = PtiloTab.values.where((t) => t.isUtilityGroup).toList();
+    final tabs = visibleTabs.isNotEmpty ? visibleTabs : PtiloTab.values;
+    final browseTabs = tabs.where((t) => t.isBrowseGroup).toList();
+    final libraryTabs = tabs.where((t) => t.isLibraryGroup).toList();
+    final utilityTabs = tabs.where((t) => t.isUtilityGroup).toList();
 
     return AnimatedContainer(
       duration: VenireMotion.sidebarTransition,
@@ -324,37 +433,58 @@ class _FushiExpressiveSidebar extends StatelessWidget {
           Expanded(
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 2),
-              children: [
-                _FushiSectionHeader(title: t.ptilo.explore, expanded: expanded),
-                for (final tab in browseTabs)
-                  _SidebarNavItem(
-                    tab: tab,
-                    selected: tab == activeTab,
-                    expanded: expanded,
-                    fushiPillStyle: true,
-                    onTap: () => onTabSelect(tab),
-                  ),
-                const SizedBox(height: 2),
-                _FushiSectionHeader(title: t.ptilo.personal_assets, expanded: expanded),
-                for (final tab in libraryTabs)
-                  _SidebarNavItem(
-                    tab: tab,
-                    selected: tab == activeTab,
-                    expanded: expanded,
-                    fushiPillStyle: true,
-                    onTap: () => onTabSelect(tab),
-                  ),
-                const SizedBox(height: 2),
-                _FushiSectionHeader(title: t.ptilo.tools, expanded: expanded),
-                for (final tab in utilityTabs)
-                  _SidebarNavItem(
-                    tab: tab,
-                    selected: tab == activeTab,
-                    expanded: expanded,
-                    fushiPillStyle: true,
-                    onTap: () => onTabSelect(tab),
-                  ),
-              ],
+              children: hasCustomTabOrder
+                  ? [
+                      for (final tab in tabs)
+                        _SidebarNavItem(
+                          tab: tab,
+                          selected: tab == activeTab,
+                          expanded: expanded,
+                          labelDisplayMode: labelDisplayMode,
+                          fushiPillStyle: true,
+                          onTap: () => onTabSelect(tab),
+                        ),
+                    ]
+                  : [
+                      if (browseTabs.isNotEmpty) ...[
+                        _FushiSectionHeader(title: t.ptilo.explore, expanded: expanded),
+                        for (final tab in browseTabs)
+                          _SidebarNavItem(
+                            tab: tab,
+                            selected: tab == activeTab,
+                            expanded: expanded,
+                            labelDisplayMode: labelDisplayMode,
+                            fushiPillStyle: true,
+                            onTap: () => onTabSelect(tab),
+                          ),
+                      ],
+                      if (libraryTabs.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        _FushiSectionHeader(title: t.ptilo.personal_assets, expanded: expanded),
+                        for (final tab in libraryTabs)
+                          _SidebarNavItem(
+                            tab: tab,
+                            selected: tab == activeTab,
+                            expanded: expanded,
+                            labelDisplayMode: labelDisplayMode,
+                            fushiPillStyle: true,
+                            onTap: () => onTabSelect(tab),
+                          ),
+                      ],
+                      if (utilityTabs.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        _FushiSectionHeader(title: t.ptilo.tools, expanded: expanded),
+                        for (final tab in utilityTabs)
+                          _SidebarNavItem(
+                            tab: tab,
+                            selected: tab == activeTab,
+                            expanded: expanded,
+                            labelDisplayMode: labelDisplayMode,
+                            fushiPillStyle: true,
+                            onTap: () => onTabSelect(tab),
+                          ),
+                      ],
+                    ],
             ),
           ),
           SidebarWorkspaceBubbles(
@@ -418,6 +548,9 @@ class _FushiSectionHeader extends StatelessWidget {
 class _PtiloFloatingIslands extends StatelessWidget {
   const _PtiloFloatingIslands({
     required this.activeTab,
+    required this.visibleTabs,
+    required this.hasCustomTabOrder,
+    required this.labelDisplayMode,
     required this.expanded,
     required this.isTablet,
     required this.bubbleController,
@@ -429,6 +562,9 @@ class _PtiloFloatingIslands extends StatelessWidget {
   });
 
   final PtiloTab activeTab;
+  final List<PtiloTab> visibleTabs;
+  final bool hasCustomTabOrder;
+  final String labelDisplayMode;
   final bool expanded;
   final bool isTablet;
   final WorkspaceBubbleController bubbleController;
@@ -444,12 +580,17 @@ class _PtiloFloatingIslands extends StatelessWidget {
       expanded: expanded,
       isTablet: isTablet,
     );
-    final primaryTabs = PtiloTab.values
-        .where((t) => t.isPrimaryIsland)
-        .toList();
-    final actionTabs = PtiloTab.values
-        .where((t) => !t.isPrimaryIsland)
-        .toList();
+    final tabs = visibleTabs.isNotEmpty ? visibleTabs : PtiloTab.values;
+    final List<PtiloTab> primaryTabs;
+    final List<PtiloTab> actionTabs;
+    if (hasCustomTabOrder) {
+      final splitAt = (tabs.length * 0.55).ceil().clamp(1, tabs.length);
+      primaryTabs = tabs.take(splitAt).toList(growable: false);
+      actionTabs = tabs.skip(splitAt).toList(growable: false);
+    } else {
+      primaryTabs = tabs.where((t) => t.isPrimaryIsland).toList(growable: false);
+      actionTabs = tabs.where((t) => !t.isPrimaryIsland).toList(growable: false);
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -476,6 +617,7 @@ class _PtiloFloatingIslands extends StatelessWidget {
                           tab: tab,
                           selected: tab == activeTab,
                           expanded: expanded,
+                          labelDisplayMode: labelDisplayMode,
                           onTap: () => onTabSelect(tab),
                         ),
                     ],
@@ -500,6 +642,7 @@ class _PtiloFloatingIslands extends StatelessWidget {
                                 tab: tab,
                                 selected: tab == activeTab,
                                 expanded: expanded,
+                                labelDisplayMode: labelDisplayMode,
                                 onTap: () => onTabSelect(tab),
                               ),
                             SidebarWorkspaceBubbles(
@@ -534,6 +677,8 @@ class _PtiloFloatingIslands extends StatelessWidget {
 class _PtiloClassicRail extends StatelessWidget {
   const _PtiloClassicRail({
     required this.activeTab,
+    required this.visibleTabs,
+    required this.labelDisplayMode,
     required this.expanded,
     required this.isTablet,
     required this.bubbleController,
@@ -545,6 +690,8 @@ class _PtiloClassicRail extends StatelessWidget {
   });
 
   final PtiloTab activeTab;
+  final List<PtiloTab> visibleTabs;
+  final String labelDisplayMode;
   final bool expanded;
   final bool isTablet;
   final WorkspaceBubbleController bubbleController;
@@ -561,6 +708,7 @@ class _PtiloClassicRail extends StatelessWidget {
       expanded: expanded,
       isTablet: isTablet,
     );
+    final tabs = visibleTabs.isNotEmpty ? visibleTabs : PtiloTab.values;
     return AnimatedContainer(
       duration: VenireMotion.sidebarTransition,
       curve: VenireMotion.standardSpatialCurve,
@@ -575,11 +723,12 @@ class _PtiloClassicRail extends StatelessWidget {
           Expanded(
             child: ListView(
               children: [
-                for (final tab in PtiloTab.values)
+                for (final tab in tabs)
                   _SidebarNavItem(
                     tab: tab,
                     selected: tab == activeTab,
                     expanded: expanded,
+                    labelDisplayMode: labelDisplayMode,
                     onTap: () => onTabSelect(tab),
                   ),
               ],
@@ -699,6 +848,7 @@ class _SidebarNavItem extends StatelessWidget {
     required this.selected,
     required this.expanded,
     required this.onTap,
+    this.labelDisplayMode = 'always',
     this.fushiPillStyle = false,
   });
 
@@ -706,6 +856,7 @@ class _SidebarNavItem extends StatelessWidget {
   final bool selected;
   final bool expanded;
   final VoidCallback onTap;
+  final String labelDisplayMode;
   final bool fushiPillStyle;
 
   @override
@@ -721,7 +872,12 @@ class _SidebarNavItem extends StatelessWidget {
         : scheme.onSurfaceVariant;
     final item = LayoutBuilder(
       builder: (context, constraints) {
-        final showLabel = expanded && constraints.maxWidth >= 110;
+        final allowsLabel = switch (labelDisplayMode) {
+          'none' => false,
+          'selected' => selected,
+          _ => true,
+        };
+        final showLabel = expanded && allowsLabel && constraints.maxWidth >= 110;
         return Padding(
           padding: EdgeInsets.symmetric(
             horizontal: showLabel ? 10 : 0,
@@ -842,7 +998,7 @@ class _SidebarButtonContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final glyph = PtiloVectorIcon(icon, key: iconKey, size: 21);
+    final glyph = FadeBox(child: PtiloVectorIcon(icon, key: iconKey, size: 21));
     if (label == null) return glyph;
     return Row(
       children: [
@@ -871,15 +1027,19 @@ class _SidebarButtonContent extends StatelessWidget {
 class _PtiloFloatingBottomDock extends StatelessWidget {
   const _PtiloFloatingBottomDock({
     required this.activeTab,
+    required this.visibleTabs,
+    required this.hasCustomTabOrder,
     required this.reduceMotion,
     required this.onTabSelect,
   });
 
   final PtiloTab activeTab;
+  final List<PtiloTab> visibleTabs;
+  final bool hasCustomTabOrder;
   final bool reduceMotion;
   final ValueChanged<PtiloTab> onTabSelect;
 
-  static const _mobileTabs = [
+  static const _defaultMobileTabs = [
     PtiloTab.recommend,
     PtiloTab.discover,
     PtiloTab.following,
@@ -888,13 +1048,25 @@ class _PtiloFloatingBottomDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final selected = _mobileTabs.indexOf(activeTab);
+    final List<PtiloTab> finalTabs;
+    if (hasCustomTabOrder) {
+      finalTabs = visibleTabs.take(5).toList(growable: false);
+    } else {
+      final mobileTabs = [
+        for (final tab in visibleTabs)
+          if (_defaultMobileTabs.contains(tab)) tab,
+      ];
+      finalTabs = mobileTabs.isNotEmpty
+          ? mobileTabs
+          : (visibleTabs.isNotEmpty ? visibleTabs.take(4).toList() : _defaultMobileTabs);
+    }
+    final selected = finalTabs.indexOf(activeTab);
     return VenireFloatingNavigation(
       reduceMotion: reduceMotion,
       selectedIndex: selected < 0 ? null : selected,
-      onDestinationSelected: (index) => onTabSelect(_mobileTabs[index]),
+      onDestinationSelected: (index) => onTabSelect(finalTabs[index]),
       destinations: [
-        for (final tab in _mobileTabs)
+        for (final tab in finalTabs)
           VenireFloatingDestination(
             label: tab.labelT,
             icon: PtiloVectorIcon(tab.icon, size: 24),

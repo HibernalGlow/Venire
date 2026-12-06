@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart' hide WidgetSpan;
+import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_widget_board/venire_widget_board.dart';
 
 import 'package:module_ptilo/i18n/strings.g.dart';
 
+import 'ptilo_action_controls.dart';
 import 'ptilo_search_bar_and_controls.dart';
 import 'ptilo_search_smart_router.dart';
 import 'ptilo_workspace_controller.dart';
@@ -229,7 +231,7 @@ class PtiloSearchBarWidgetCard extends StatelessWidget {
               if (searchMode == 0) ...[
                 const SizedBox(width: 8),
                 SizedBox(
-                  height: 36,
+                  height: kPtiloConnectedTabHeight,
                   child: FilledButton.tonalIcon(
                     key: const ValueKey('ptilo_search_filter_sheet_btn'),
                     onPressed: onOpenFilter,
@@ -241,13 +243,13 @@ class PtiloSearchBarWidgetCard extends StatelessWidget {
                       foregroundColor: activeFilterCount > 0
                           ? scheme.onPrimaryContainer
                           : scheme.onSurfaceVariant,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
                       minimumSize: Size.zero,
                     ),
-                    icon: const Icon(Icons.tune_rounded, size: 16),
+                    icon: const Icon(Icons.tune_rounded, size: 18),
                     label: Text(
                       activeFilterCount > 0 ? '筛选 ($activeFilterCount)' : '筛选',
-                      style: Theme.of(context).textTheme.labelMedium,
+                      style: Theme.of(context).textTheme.labelLarge,
                     ),
                   ),
                 ),
@@ -481,38 +483,36 @@ class _ExpressivePresetChip extends StatelessWidget {
                     ),
                   ),
                 ],
-                PopupMenuButton<String>(
+                VenireMoreMenuButton(
                   tooltip: '预设操作',
-                  padding: EdgeInsets.zero,
-                  iconSize: 15,
-                  icon: Icon(
-                    Icons.more_vert_rounded,
-                    size: 15,
-                    color: fg.withValues(alpha: 0.72),
-                  ),
-                  onSelected: (v) {
-                    if (v == 'overwrite') onOverwrite();
-                    if (v == 'toggle') onToggleAutoCheck();
-                    if (v == 'delete') onDelete();
-                  },
-                  itemBuilder: (context) => [
-                    if (canOverwrite)
-                      const PopupMenuItem(
-                        value: 'overwrite',
-                        child: Text('用当前搜索条件更新'),
-                      ),
-                    PopupMenuItem(
-                      value: 'toggle',
-                      child: Text(
-                        preset.autoCheckEnabled ? '暂停自动监测' : '开启自动监测',
-                      ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(5),
+                    child: Icon(
+                      Icons.more_vert_rounded,
+                      size: 15,
+                      color: fg.withValues(alpha: 0.72),
                     ),
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: Text(
-                        '删除预设',
-                        style: TextStyle(color: scheme.error),
+                  ),
+                  itemsBuilder: (context) => [
+                    if (canOverwrite)
+                      VenireMoreMenuItem(
+                        icon: Icons.sync_rounded,
+                        label: '用当前搜索条件更新',
+                        onPressed: onOverwrite,
                       ),
+                    VenireMoreMenuItem(
+                      icon: preset.autoCheckEnabled
+                          ? Icons.notifications_off_outlined
+                          : Icons.notifications_active_outlined,
+                      label: preset.autoCheckEnabled ? '暂停自动监测' : '开启自动监测',
+                      onPressed: onToggleAutoCheck,
+                    ),
+                    VenireMoreMenuItem(
+                      icon: Icons.delete_outline_rounded,
+                      label: '删除预设',
+                      danger: true,
+                      dividerBefore: true,
+                      onPressed: onDelete,
                     ),
                   ],
                 ),

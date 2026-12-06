@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:venire_design_system/venire_design_system.dart';
 
 import 'ptilo_async_image.dart';
 import 'ptilo_detail_presentation.dart';
@@ -278,6 +279,7 @@ class PtiloDetailQuickStripRow extends StatelessWidget {
     required this.onOpenReader,
     this.onMore,
     this.moreMenuBuilder,
+    this.moreMenuItemsBuilder,
     this.onSelectMoreAction,
     this.showDragHandle = true,
   });
@@ -286,6 +288,8 @@ class PtiloDetailQuickStripRow extends StatelessWidget {
   final VoidCallback onOpenReader;
   final VoidCallback? onMore;
   final PopupMenuItemBuilder<String>? moreMenuBuilder;
+  final List<VenireMoreMenuItem> Function(BuildContext context)?
+  moreMenuItemsBuilder;
   final ValueChanged<String>? onSelectMoreAction;
   final bool showDragHandle;
 
@@ -412,7 +416,14 @@ class PtiloDetailQuickStripRow extends StatelessWidget {
                 right: Radius.circular(14),
               ),
               clipBehavior: Clip.antiAlias,
-              child: moreMenuBuilder != null
+              child: moreMenuItemsBuilder != null
+                  ? VenireMoreMenuButton(
+                      key: const ValueKey('ptilo_detail_more_menu'),
+                      tooltip: '更多',
+                      itemsBuilder: moreMenuItemsBuilder!,
+                      child: morePillContent,
+                    )
+                  : moreMenuBuilder != null
                   ? PopupMenuButton<String>(
                       key: const ValueKey('ptilo_detail_more_menu'),
                       tooltip: '更多',
@@ -780,11 +791,15 @@ class PtiloDetailMiniPill extends StatelessWidget {
                 Icon(leadingIcon, size: 12, color: fg),
                 const SizedBox(width: 3),
               ],
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: fg,
-                  fontWeight: FontWeight.w600,
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: fg,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               if (trailingIcon != null) ...[
@@ -795,6 +810,58 @@ class PtiloDetailMiniPill extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 居中悬浮详情页（47a / 47b）右侧顶栏迷你标题条。
+class PtiloDetailFloatingTopMiniHeader extends StatelessWidget {
+  const PtiloDetailFloatingTopMiniHeader({
+    super.key,
+    required this.presentationStyle,
+    required this.sidebarSide,
+    required this.onChangeStyle,
+    required this.onClose,
+  });
+
+  final PtiloDetailPresentationStyle presentationStyle;
+  final PtiloDetailSidebarSide sidebarSide;
+  final void Function(PtiloDetailPresentationStyle, PtiloDetailSidebarSide)
+  onChangeStyle;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            '作品详情',
+            style: Theme.of(
+              context,
+            ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ),
+        const Spacer(),
+        PtiloDetailStyleSwitcher(
+          presentationStyle: presentationStyle,
+          sidebarSide: sidebarSide,
+          onChangeStyle: onChangeStyle,
+        ),
+        const SizedBox(width: 6),
+        IconButton.filledTonal(
+          visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+          onPressed: onClose,
+          icon: const Icon(Icons.arrow_forward_rounded, size: 17),
+        ),
+      ],
     );
   }
 }

@@ -15,6 +15,7 @@ enum PtiloMediaLens {
   final String apiValue;
 }
 
+/// 19 档 Pixiv 榜单（14 插画 + 5 漫画，与 Rust `RankingDimension::ALL` 及 CMP 1:1 对齐）+ 本地热度榜。
 enum PtiloRankingDimension {
   day('今日综合', 'day'),
   week('本周综合', 'week'),
@@ -23,16 +24,45 @@ enum PtiloRankingDimension {
   dayFemale('女性向', 'day_female'),
   weekOriginal('本周原创', 'week_original'),
   weekRookie('新人榜', 'week_rookie'),
-  dayManga('今日漫画', 'day_manga'),
-  weekManga('本周漫画', 'week_manga'),
-  monthManga('本月漫画', 'month_manga'),
   dayAi('AI 榜', 'day_ai'),
-  dayR18('R-18 榜', 'day_r18'),
-  localPopularity('本地热度榜', 'day');
+  dayR18('R-18 日榜', 'day_r18', isR18: true),
+  dayMaleR18('男性向 R-18', 'day_male_r18', isR18: true),
+  dayFemaleR18('女性向 R-18', 'day_female_r18', isR18: true),
+  weekR18('R-18 周榜', 'week_r18', isR18: true),
+  dayR18Ai('AI R-18 榜', 'day_r18_ai', isR18: true),
+  weekR18g('R-18G 周榜', 'week_r18g', isR18: true),
+  dayManga('今日漫画', 'day_manga', isManga: true),
+  weekManga('本周漫画', 'week_manga', isManga: true),
+  monthManga('本月漫画', 'month_manga', isManga: true),
+  weekRookieManga('漫画新人榜', 'week_rookie_manga', isManga: true),
+  dayR18Manga('漫画 R-18', 'day_r18_manga', isR18: true, isManga: true),
+  localPopularity('本地热度榜', 'day', isLocal: true);
 
-  const PtiloRankingDimension(this.label, this.apiMode);
+  const PtiloRankingDimension(
+    this.label,
+    this.apiMode, {
+    this.isR18 = false,
+    this.isManga = false,
+    this.isLocal = false,
+  });
+
   final String label;
   final String apiMode;
+  final bool isR18;
+  final bool isManga;
+  final bool isLocal;
+
+  static List<PtiloRankingDimension> forCategory({
+    bool? manga,
+    bool includeR18 = true,
+    bool includeLocal = true,
+  }) => [
+    for (final dim in values)
+      if ((includeLocal || !dim.isLocal) &&
+          (includeR18 || !dim.isR18) &&
+          (manga == null || dim.isLocal || dim.isManga == manga))
+        dim,
+  ];
 }
 
 enum PtiloSearchProviderOverride {
@@ -138,7 +168,8 @@ final class PtiloArtworkItem {
   }) {
     final artistKey = 'artist:${dto.authorId}';
     final isFollowed = followedArtistIds.contains(artistKey);
-    final isMuted = dto.tags.any(mutedTags.contains);
+    final lowerMuted = {for (final m in mutedTags) m.trim().toLowerCase()};
+    final isMuted = dto.tags.any((t) => lowerMuted.contains(t.trim().toLowerCase()));
     final isBookmarked =
         dto.isBookmarked || bookmarkedIds.contains(dto.id.toString());
     final status = isMuted
@@ -206,7 +237,8 @@ final class PtiloArtworkItem {
     final artistKey = 'artist:${dto.authorId}';
     final itemKey = 'novel:${dto.id}';
     final isFollowed = followedArtistIds.contains(artistKey);
-    final isMuted = dto.tags.any(mutedTags.contains);
+    final lowerMuted = {for (final m in mutedTags) m.trim().toLowerCase()};
+    final isMuted = dto.tags.any((t) => lowerMuted.contains(t.trim().toLowerCase()));
     final isBookmarked =
         dto.isBookmarked || bookmarkedIds.contains(itemKey);
     final status = isMuted

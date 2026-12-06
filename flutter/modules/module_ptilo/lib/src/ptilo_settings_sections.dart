@@ -319,64 +319,17 @@ class PtiloSettingSectionJumpPill extends StatelessWidget {
     final idx = activeIndex.clamp(0, sections.length - 1);
     final current = sections[idx];
 
-    return PopupMenuButton<int>(
+    return VenireMoreMenuButton(
       key: const ValueKey('ptilo_settings_jump_pill'),
-      onSelected: onSelect,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-      color: scheme.surfaceContainerHigh,
-      itemBuilder: (context) => [
+      minWidth: 210,
+      itemsBuilder: (context) => [
         for (var i = 0; i < sections.length; i++)
-          PopupMenuItem<int>(
-            value: i,
-            child: Row(
-              children: [
-                Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: i == idx
-                        ? scheme.primaryContainer
-                        : scheme.surfaceContainerHighest,
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    '${i + 1}',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: i == idx
-                          ? scheme.onPrimaryContainer
-                          : scheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Icon(
-                  sections[i].icon,
-                  size: 16,
-                  color: i == idx ? scheme.primary : scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    sections[i].title,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: i == idx ? scheme.primary : scheme.onSurface,
-                      fontWeight: i == idx ? FontWeight.w700 : null,
-                    ),
-                  ),
-                ),
-                if (i == idx)
-                  Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      color: scheme.primary,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-              ],
-            ),
+          VenireMoreMenuItem(
+            icon: sections[i].icon,
+            label: sections[i].title,
+            detail: '${i + 1}',
+            checked: i == idx,
+            onPressed: () => onSelect(i),
           ),
       ],
       child: Container(

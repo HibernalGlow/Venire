@@ -88,59 +88,56 @@ Future<bool?> showPtiloResetDataDialog(
 
 /// 1:1 对齐原版 `LicenseBottomSheet.kt`：完整 GNU GPL v3.0 协议展示抽屉。
 Future<void> showPtiloLicenseBottomSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
+  return VenireAdaptiveSheet.show<void>(
     context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (ctx) {
+    title: 'GNU GPL v3.0',
+    fitsContent: false,
+    detents: const [0.72, 0.92],
+    builder: (ctx, scrollController) {
       final scheme = Theme.of(ctx).colorScheme;
       final tt = Theme.of(ctx).textTheme;
       return VenireExpressiveThemeBridge(
-        child: SafeArea(
-          child: ConstrainedBox(
-            key: const ValueKey('ptilo_license_bottom_sheet'),
-            constraints: const BoxConstraints(maxHeight: 560),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(24, 4, 24, 28),
-              children: [
-                Text(
-                  'GNU GENERAL PUBLIC LICENSE · Version 3',
-                  style: tt.titleLarge?.copyWith(
-                    color: scheme.primary,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Copyright © 2007 Free Software Foundation, Inc. <https://fsf.org/>\n'
-                  'Everyone is permitted to copy and distribute verbatim copies of this license document, but changing it is not allowed.',
-                  style: tt.bodyMedium,
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  'Preamble',
-                  style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'The GNU General Public License is a free, copyleft license for software and other kinds of works. '
-                  'You have the freedom to copy, distribute, and modify covered works while preserving the same freedoms for downstream recipients.',
-                  style: tt.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  'TERMS AND CONDITIONS · 0. Definitions',
-                  style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '“This License” refers to version 3 of the GNU General Public License. '
-                  '“The Program” refers to any copyrightable work licensed under this License.',
-                  style: tt.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                ),
-              ],
+        child: ListView(
+          key: const ValueKey('ptilo_license_bottom_sheet'),
+          controller: scrollController,
+          padding: const EdgeInsets.fromLTRB(24, 4, 24, 28),
+          children: [
+            Text(
+              'GNU GENERAL PUBLIC LICENSE · Version 3',
+              style: tt.titleLarge?.copyWith(
+                color: scheme.primary,
+                fontWeight: FontWeight.w800,
+              ),
             ),
-          ),
+            const SizedBox(height: 8),
+            Text(
+              'Copyright © 2007 Free Software Foundation, Inc. <https://fsf.org/>\n'
+              'Everyone is permitted to copy and distribute verbatim copies of this license document, but changing it is not allowed.',
+              style: tt.bodyMedium,
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Preamble',
+              style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'The GNU General Public License is a free, copyleft license for software and other kinds of works. '
+              'You have the freedom to copy, distribute, and modify covered works while preserving the same freedoms for downstream recipients.',
+              style: tt.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'TERMS AND CONDITIONS · 0. Definitions',
+              style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '“This License” refers to version 3 of the GNU General Public License. '
+              '“The Program” refers to any copyrightable work licensed under this License.',
+              style: tt.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ],
         ),
       );
     },
@@ -152,74 +149,67 @@ Future<void> showPtiloLocaleBottomSheet(
   BuildContext context,
   PtiloSettingsStore store,
 ) {
-  return showModalBottomSheet<void>(
+  return VenireAdaptiveSheet.show<void>(
     context: context,
-    showDragHandle: true,
-    builder: (ctx) {
+    title: t.ptilo.interface_language_language,
+    fitsContent: true,
+    detents: const [0.46, 0.72],
+    builder: (ctx, _) {
       final tt = Theme.of(ctx).textTheme;
       return VenireExpressiveThemeBridge(
-        child: SafeArea(
-          child: Padding(
-            key: const ValueKey('ptilo_locale_bottom_sheet'),
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-            child: ListenableBuilder(
-              listenable: store,
-              builder: (ctx, _) {
-                final translations = ptiloSettingTranslations(ctx);
-                final current = translations.$meta.locale;
-                final locales = [
-                  (
-                    AppLocale.zhCn,
-                    translations.ptilo.simplified_chinese,
-                    'zh_CN',
-                  ),
-                  (AppLocale.enUs, 'English', 'en_US'),
-                ];
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      t.ptilo.interface_language_language,
-                      style: tt.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
+        child: Padding(
+          key: const ValueKey('ptilo_locale_bottom_sheet'),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          child: ListenableBuilder(
+            listenable: store,
+            builder: (ctx, _) {
+              final translations = ptiloSettingTranslations(ctx);
+              final current = translations.$meta.locale;
+              final locales = [
+                (
+                  AppLocale.zhCn,
+                  translations.ptilo.simplified_chinese,
+                  'zh_CN',
+                ),
+                (AppLocale.enUs, 'English', 'en_US'),
+              ];
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var i = 0; i < locales.length; i++)
+                    PtiloSegmentedTile(
+                      key: ValueKey('ptilo_locale_choice_${locales[i].$3}'),
+                      index: i,
+                      count: locales.length,
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        ptiloApplySettingsLocale(store, locales[i].$1);
+                      },
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  locales[i].$2,
+                                  style: tt.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Text(locales[i].$3, style: tt.bodySmall),
+                              ],
+                            ),
+                          ),
+                          if (current == locales[i].$1)
+                            const Icon(Icons.check_circle_rounded, size: 20),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    for (var i = 0; i < locales.length; i++)
-                      PtiloSegmentedTile(
-                        key: ValueKey('ptilo_locale_choice_${locales[i].$3}'),
-                        index: i,
-                        count: locales.length,
-                        onTap: () {
-                          Navigator.of(ctx).pop();
-                          ptiloApplySettingsLocale(store, locales[i].$1);
-                        },
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    locales[i].$2,
-                                    style: tt.titleSmall?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  Text(locales[i].$3, style: tt.bodySmall),
-                                ],
-                              ),
-                            ),
-                            if (current == locales[i].$1)
-                              const Icon(Icons.check_circle_rounded, size: 20),
-                          ],
-                        ),
-                      ),
-                  ],
-                );
-              },
-            ),
+                ],
+              );
+            },
           ),
         ),
       );
@@ -234,69 +224,64 @@ showPtiloCreateTopicBottomSheet(BuildContext context) {
   Color selectedColor = const Color(0xFF5D7A44);
   M3EShapeKind selectedShape = M3EShapeKind.clover4Leaf;
 
-  return showModalBottomSheet<({String name, Color color, M3EShapeKind shape})>(
+  return VenireAdaptiveSheet.show<
+    ({String name, Color color, M3EShapeKind shape})
+  >(
     context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (ctx) => StatefulBuilder(
+    title: ptiloL10n(context, '新建主题标签', 'Create New Topic'),
+    fitsContent: true,
+    detents: const [0.58, 0.85],
+    builder: (ctx, _) => StatefulBuilder(
       builder: (ctx, setState) {
-        final tt = Theme.of(ctx).textTheme;
         return VenireExpressiveThemeBridge(
-          child: SafeArea(
-            child: Padding(
-              key: const ValueKey('ptilo_create_topic_bottom_sheet'),
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    ptiloL10n(ctx, '新建主题标签', 'Create New Topic'),
-                    style: tt.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    key: const ValueKey('create_topic_name_input'),
-                    controller: ctrl,
-                    decoration: InputDecoration(
-                      labelText: ptiloL10n(ctx, '主题名称', 'Topic Name'),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
+          child: SingleChildScrollView(
+            key: const ValueKey('ptilo_create_topic_bottom_sheet'),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  key: const ValueKey('create_topic_name_input'),
+                  controller: ctrl,
+                  decoration: InputDecoration(
+                    labelText: ptiloL10n(ctx, '主题名称', 'Topic Name'),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  _TopicShapeColorSection(
-                    selectedColor: selectedColor,
-                    selectedShape: selectedShape,
-                    onColorChanged: (c) => setState(() => selectedColor = c),
-                    onShapeChanged: (s) => setState(() => selectedShape = s),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      TextButton(
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        child: Text(t.ptilo.cancel),
-                      ),
-                      const SizedBox(width: 8),
-                      FilledButton(
-                        onPressed: () {
-                          final name = ctrl.text.trim();
-                          if (name.isEmpty) return;
-                          Navigator.of(ctx).pop((
-                            name: name,
-                            color: selectedColor,
-                            shape: selectedShape,
-                          ));
-                        },
-                        child: Text(ptiloL10n(ctx, '创建', 'Create')),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 14),
+                _TopicShapeColorSection(
+                  selectedColor: selectedColor,
+                  selectedShape: selectedShape,
+                  onColorChanged: (c) => setState(() => selectedColor = c),
+                  onShapeChanged: (s) => setState(() => selectedShape = s),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      child: Text(t.ptilo.cancel),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: () {
+                        final name = ctrl.text.trim();
+                        if (name.isEmpty) return;
+                        Navigator.of(ctx).pop((
+                          name: name,
+                          color: selectedColor,
+                          shape: selectedShape,
+                        ));
+                      },
+                      child: Text(ptiloL10n(ctx, '创建', 'Create')),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         );
@@ -314,43 +299,38 @@ showPtiloTopicShapeColorBottomSheet(
 }) {
   Color selectedColor = initialColor;
   M3EShapeKind selectedShape = initialShape;
-  return showModalBottomSheet<({Color color, M3EShapeKind shape})>(
+  return VenireAdaptiveSheet.show<({Color color, M3EShapeKind shape})>(
     context: context,
-    showDragHandle: true,
-    builder: (ctx) => StatefulBuilder(
+    title: ptiloL10n(context, '主题形状与色彩', 'Topic Shape & Color'),
+    fitsContent: true,
+    detents: const [0.52, 0.8],
+    builder: (ctx, _) => StatefulBuilder(
       builder: (ctx, setState) {
-        final tt = Theme.of(ctx).textTheme;
         return VenireExpressiveThemeBridge(
-          child: SafeArea(
-            child: Padding(
-              key: const ValueKey('ptilo_topic_shape_color_bottom_sheet'),
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    ptiloL10n(ctx, '主题形状与色彩', 'Topic Shape & Color'),
-                    style: tt.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+          child: SingleChildScrollView(
+            key: const ValueKey('ptilo_topic_shape_color_bottom_sheet'),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _TopicShapeColorSection(
+                  selectedColor: selectedColor,
+                  selectedShape: selectedShape,
+                  onColorChanged: (c) => setState(() => selectedColor = c),
+                  onShapeChanged: (s) => setState(() => selectedShape = s),
+                ),
+                const SizedBox(height: 16),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton(
+                    onPressed: () => Navigator.of(
+                      ctx,
+                    ).pop((color: selectedColor, shape: selectedShape)),
+                    child: Text(t.ptilo.done),
                   ),
-                  const SizedBox(height: 12),
-                  _TopicShapeColorSection(
-                    selectedColor: selectedColor,
-                    selectedShape: selectedShape,
-                    onColorChanged: (c) => setState(() => selectedColor = c),
-                    onShapeChanged: (s) => setState(() => selectedShape = s),
-                  ),
-                  const SizedBox(height: 16),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: FilledButton(
-                      onPressed: () => Navigator.of(ctx)
-                          .pop((color: selectedColor, shape: selectedShape)),
-                      child: Text(t.ptilo.done),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         );

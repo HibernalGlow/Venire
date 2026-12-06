@@ -5,6 +5,7 @@ import 'package:venire_widget_board/venire_widget_board.dart';
 
 import 'package:module_ptilo/i18n/strings.g.dart';
 
+import 'ptilo_action_controls.dart';
 import 'ptilo_async_image.dart';
 import 'ptilo_booru_and_filter_dialogs.dart';
 import 'ptilo_search_board_widgets.dart';
@@ -875,20 +876,23 @@ class PtiloBooruFeedModeStrip extends StatelessWidget {
         Expanded(
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: M3EButtonGroup(
-              key: const ValueKey('ptilo_booru_feed_modes'),
-              type: M3EButtonGroupType.connected,
-              size: M3EButtonSize.xs,
-              style: M3EButtonStyle.tonal,
-              selectedIndex: selectedMode,
-              selectionRequired: true,
-              onSelectedIndexChanged: (idx) {
-                if (idx != null) onSelectMode(idx);
-              },
-              actions: [
-                for (final label in labels)
-                  M3EButtonGroupAction(label: Text(label)),
-              ],
+            child: ptiloConnectedTabScope(
+              context,
+              child: M3EButtonGroup(
+                key: const ValueKey('ptilo_booru_feed_modes'),
+                type: M3EButtonGroupType.connected,
+                size: ptiloConnectedTabSize,
+                style: M3EButtonStyle.tonal,
+                selectedIndex: selectedMode,
+                selectionRequired: true,
+                onSelectedIndexChanged: (idx) {
+                  if (idx != null) onSelectMode(idx);
+                },
+                actions: [
+                  for (final label in labels)
+                    M3EButtonGroupAction(label: Text(label)),
+                ],
+              ),
             ),
           ),
         ),

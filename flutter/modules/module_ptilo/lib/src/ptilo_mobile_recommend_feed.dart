@@ -39,13 +39,13 @@ extension _PtiloMobileRecommendFeed on _PtiloInteractiveWorkspaceState {
                       const Spacer(),
                       PtiloStandaloneIconSquare(
                         vectorIcon: PtiloVectorIconData.backup,
-                        size: 34,
+                        size: kPtiloTopBarActionSize,
                         onTap: _controller.triggerCloudSync,
                       ),
                       const SizedBox(width: 6),
                       PtiloStandaloneIconSquare(
                         vectorIcon: PtiloVectorIconData.settings,
-                        size: 34,
+                        size: kPtiloTopBarActionSize,
                         onTap: () => _onSelectTab(PtiloTab.settings),
                       ),
                     ],
@@ -60,32 +60,27 @@ extension _PtiloMobileRecommendFeed on _PtiloInteractiveWorkspaceState {
                     children: [
                       PtiloStandaloneIconSquare(
                         vectorIcon: PtiloVectorIconData.listView,
-                        size: 34,
                         onTap: _controller.cycleLayoutMode,
                         onLongPress: _showLayoutDensityPopover,
                       ),
                       const SizedBox(width: 6),
                       PtiloStandaloneIconSquare(
                         vectorIcon: PtiloVectorIconData.gridView,
-                        size: 34,
                         onTap: _showLayoutDensityPopover,
                       ),
                       const SizedBox(width: 6),
                       PtiloStandaloneIconSquare(
                         vectorIcon: PtiloVectorIconData.play,
-                        size: 34,
                         onTap: () => _onSelectTab(PtiloTab.quickReview),
                       ),
                       const SizedBox(width: 6),
                       PtiloStandaloneIconSquare(
                         vectorIcon: PtiloVectorIconData.r18Badge,
-                        size: 34,
                         onTap: () => _onSelectTab(PtiloTab.ranking),
                       ),
                       const SizedBox(width: 6),
                       PtiloStandaloneIconSquare(
                         vectorIcon: PtiloVectorIconData.refresh,
-                        size: 34,
                         onTap: _controller.hydrateFromBackend,
                       ),
                     ],
@@ -286,6 +281,13 @@ extension _PtiloMobileRecommendFeed on _PtiloInteractiveWorkspaceState {
                   onOpenDetail: () => _openDetail(art),
                   onOpenPage: (idx) => _openDetail(art, page: idx),
                   onToggleBookmark: () => _controller.toggleBookmark(art),
+                  onToggleKeep: () => _controller.toggleKeep(art),
+                  onQuickDownload: () => _controller.enqueueDownload(art),
+                  onToggleFavoriteTag: _controller.toggleFavoriteTag,
+                  onToggleMuteTag: (tag) => _controller.mutedTags.contains(tag)
+                      ? _controller.removeMuteTag(tag)
+                      : _controller.addMuteTag(tag),
+                  onSearchTagFromMenu: _openTagSearchInBubble,
                   onOpenArtist: () => _controller.openArtistBubble(
                     art.artistId,
                     art.artistName,

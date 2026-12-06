@@ -6,6 +6,8 @@ import 'package:module_ptilo/i18n/strings.g.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
+import 'ptilo_tag_action_menu.dart';
+
 /// 1:1 对齐原版 `contextmenu/` 场景右键菜单（含 `PtiloTagMenuClickable.jvm.kt` / `34e12cc2e` 策略）：
 /// - 使用 `HitTestBehavior.opaque` + 防重入保护拦截右键事件，避免标签胶囊嵌套在作品卡片或详情画布内时，
 ///   一次右键向上冒泡同时触发两层上下文菜单；
@@ -18,9 +20,16 @@ class PtiloSceneContextMenuRegion extends StatefulWidget {
     required this.bookmarked,
     required this.isKept,
     required this.onToggleBookmark,
-    required this.onToggleKeep,
+    this.onToggleKeep,
     required this.onOpenArtist,
-    required this.onQuickDownload,
+    this.onQuickDownload,
+    this.artworkId,
+    this.isWatchLater = false,
+    this.onOpenDetail,
+    this.onToggleWatchLater,
+    this.onCopyLink,
+    this.onMuteWork,
+    this.onScrollToTop,
     required this.child,
   });
 
@@ -28,9 +37,16 @@ class PtiloSceneContextMenuRegion extends StatefulWidget {
   final bool bookmarked;
   final bool isKept;
   final VoidCallback onToggleBookmark;
-  final VoidCallback onToggleKeep;
+  final VoidCallback? onToggleKeep;
   final VoidCallback onOpenArtist;
-  final VoidCallback onQuickDownload;
+  final VoidCallback? onQuickDownload;
+  final String? artworkId;
+  final bool isWatchLater;
+  final VoidCallback? onOpenDetail;
+  final VoidCallback? onToggleWatchLater;
+  final VoidCallback? onCopyLink;
+  final VoidCallback? onMuteWork;
+  final VoidCallback? onScrollToTop;
   final Widget child;
 
   @override
@@ -40,62 +56,96 @@ class PtiloSceneContextMenuRegion extends StatefulWidget {
 
 class _PtiloSceneContextMenuRegionState
     extends State<PtiloSceneContextMenuRegion> {
-  static bool _globalMenuOpening = false;
-
   Future<void> _showMenu(BuildContext context, Offset globalPos) async {
-    // 全局防重入闸门：即便父子均挂载了右键区域，也只允许最内层命中的菜单弹出，防止双重菜单叠加。
-    if (_globalMenuOpening) return;
-    final overlay =
-        Overlay.of(context).context.findRenderObject() as RenderBox?;
-    if (overlay == null) return;
-    _globalMenuOpening = true;
-    try {
-      final selected = await showMenu<String>(
+    // 与标签菜单共用全局防重入闸门：最内层命中优先，绝不双重弹出。
+    final navBox =
+        Navigator.maybeOf(context)?.context.findRenderObject() as RenderBox?;
+    final localAnchor = navBox != null
+        ? navBox.globalToLocal(globalPos) & const Size(1, 1)
+        : globalPos & const Size(1, 1);
+
+    await PtiloContextMenuGuard.runExclusive(() async {
+      final resolvedUrl =
+          (widget.artworkId != null && widget.artworkId!.isNotEmpty)
+          ? 'https://www.pixiv.net/artworks/${widget.artworkId}'
+          : null;
+      await showVenireAnchoredMenu(
         context: context,
-        position: RelativeRect.fromRect(
-          globalPos & const Size(1, 1),
-          Offset.zero & overlay.size,
-        ),
+        anchorOf: () => localAnchor,
+        placement: PopupPlacement.belowPoint,
         items: [
-          PopupMenuItem(
-            value: 'bookmark',
-            child: Text(
-              widget.bookmarked
-                  ? t.ptilo.remove_bookmark
-                  : t.ptilo.add_to_bookmarks,
+          if (widget.onScrollToTop != null)
+            VenireMoreMenuItem(
+              icon: Icons.vertical_align_top_rounded,
+              label: t.ptilo.back_to_top,
+              onPressed: widget.onScrollToTop,
             ),
+          if (widget.onOpenDetail != null)
+            VenireMoreMenuItem(
+              icon: Icons.open_in_new_rounded,
+              label: '查看详情',
+              onPressed: widget.onOpenDetail,
+            ),
+          VenireMoreMenuItem(
+            icon: widget.bookmarked
+                ? Icons.favorite_rounded
+                : Icons.favorite_border_rounded,
+            label: widget.bookmarked
+                ? t.ptilo.remove_bookmark
+                : t.ptilo.add_to_bookmarks,
+            onPressed: widget.onToggleBookmark,
           ),
-          PopupMenuItem(
-            value: 'keep',
-            child: Text(
-              widget.isKept
+          if (widget.onToggleKeep != null)
+            VenireMoreMenuItem(
+              icon: widget.isKept
+                  ? Icons.inventory_2_rounded
+                  : Icons.inventory_2_outlined,
+              label: widget.isKept
                   ? t.ptilo.remove_from_local_keep
                   : t.ptilo.add_to_local_keep,
+              onPressed: widget.onToggleKeep,
             ),
+          if (widget.onToggleWatchLater != null)
+            VenireMoreMenuItem(
+              icon: widget.isWatchLater
+                  ? Icons.watch_later_rounded
+                  : Icons.watch_later_outlined,
+              label: widget.isWatchLater
+                  ? t.ptilo.added_to_watch_later
+                  : t.ptilo.watch_later,
+              onPressed: widget.onToggleWatchLater,
+            ),
+          VenireMoreMenuItem(
+            icon: Icons.person_outline_rounded,
+            label: t.ptilo.open_artist_workspace,
+            onPressed: widget.onOpenArtist,
           ),
-          PopupMenuItem(
-            value: 'artist',
-            child: Text(t.ptilo.open_artist_workspace),
-          ),
-          PopupMenuItem(
-            value: 'download',
-            child: Text(t.ptilo.download_original),
-          ),
+          if (widget.onQuickDownload != null)
+            VenireMoreMenuItem(
+              icon: Icons.download_rounded,
+              label: t.ptilo.download_original,
+              dividerBefore: true,
+              onPressed: widget.onQuickDownload,
+            ),
+          if (widget.onCopyLink != null || resolvedUrl != null)
+            VenireMoreMenuItem(
+              icon: Icons.link_rounded,
+              label: '复制作品链接',
+              onPressed:
+                  widget.onCopyLink ??
+                  () => Clipboard.setData(ClipboardData(text: resolvedUrl!)),
+            ),
+          if (widget.onMuteWork != null)
+            VenireMoreMenuItem(
+              icon: Icons.visibility_off_rounded,
+              label: '屏蔽该作品',
+              dividerBefore: true,
+              onPressed: widget.onMuteWork,
+            ),
         ],
       );
-      switch (selected) {
-        case 'bookmark':
-          widget.onToggleBookmark();
-        case 'keep':
-          widget.onToggleKeep();
-        case 'artist':
-          widget.onOpenArtist();
-        case 'download':
-          widget.onQuickDownload();
-      }
-    } finally {
-      _globalMenuOpening = false;
-    }
+      return null;
+    });
   }
 
   void _showMenuAtWidgetCenter(BuildContext context) {

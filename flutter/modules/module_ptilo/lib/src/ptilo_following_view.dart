@@ -118,14 +118,14 @@ class _PtiloFollowingViewState extends State<PtiloFollowingView> {
                         ),
                         const SizedBox(width: 8),
                         _LayoutModeSwitchButton(
-                          layoutMode: c.layoutMode,
+                          layoutMode: c.layoutModeFor('following'),
                           compact: isCompact,
                           onToggle: () {
-                            final next =
-                                c.layoutMode == PtiloFeedLayoutMode.masonry
+                            final current = c.layoutModeFor('following');
+                            final next = current == PtiloFeedLayoutMode.masonry
                                 ? PtiloFeedLayoutMode.stream
                                 : PtiloFeedLayoutMode.masonry;
-                            c.setLayoutMode(next);
+                            c.setLayoutModeFor('following', next);
                           },
                         ),
                       ],
@@ -182,7 +182,7 @@ class _PtiloFollowingViewState extends State<PtiloFollowingView> {
                   ),
                 ),
               )
-            else if (c.layoutMode == PtiloFeedLayoutMode.stream)
+            else if (c.layoutModeFor('following') == PtiloFeedLayoutMode.stream)
               SliverPadding(
                 padding: EdgeInsets.symmetric(horizontal: hPad),
                 sliver: _buildSocialSliverFeed(
@@ -242,7 +242,7 @@ class _PtiloFollowingViewState extends State<PtiloFollowingView> {
     final c = widget.controller;
     final cols = computeAdaptiveColumnCount(
       viewportWidth: width,
-      layoutMode: c.layoutMode,
+      layoutMode: c.layoutModeFor('following'),
       densityOffset: c.densityOffset,
     );
     return PtiloSliverMasonryGrid<PtiloArtworkItem>(
@@ -254,7 +254,7 @@ class _PtiloFollowingViewState extends State<PtiloFollowingView> {
         sourcePrefix: 'following',
         bookmarkCue: c.bookmarkCue,
         bookmarked: c.bookmarkedIds.contains(art.id),
-        isKept: c.keptIds.contains(art.numericId),
+        isKept: c.isArtworkKept(art),
         infoStyle: c.cardInfoStyle,
         enableMultiCarousel: c.masonryMultiImageCarousel,
         aspectRatio: computePtiloAspectRatio(
@@ -266,8 +266,13 @@ class _PtiloFollowingViewState extends State<PtiloFollowingView> {
         blockedTags: c.mutedTags.toSet(),
         onOpenDetail: () => widget.onOpenDetail(art),
         onToggleBookmark: () => c.toggleBookmark(art),
+        onToggleKeep: () => c.toggleKeep(art),
         onOpenArtist: () => widget.onOpenArtist(art.artistId, art.artistName),
         onQuickDownload: () => c.enqueueDownload(art),
+        onToggleFavoriteTag: c.toggleFavoriteTag,
+        onToggleMuteTag: (tag) => c.mutedTags.contains(tag)
+            ? c.removeMuteTag(tag)
+            : c.addMuteTag(tag),
       ),
     );
   }
@@ -637,12 +642,7 @@ class _PtiloConnectedTabGroup<T> extends StatelessWidget {
                   key: ValueKey('$keyPrefix$i'),
                   style: M3EButtonStyle.tonal,
                   shape: M3EButtonShape.round,
-                  size: M3EButtonSize.xs.copyWith(
-                    height: 36,
-                    hPadding: 14,
-                    iconSize: 15,
-                    iconGap: 6,
-                  ),
+                  size: ptiloConnectedTabSize,
                   isGroupConnected: true,
                   isFirstInGroup: i == 0,
                   isLastInGroup: i == items.length - 1,
@@ -663,8 +663,8 @@ class _PtiloConnectedTabGroup<T> extends StatelessWidget {
                           : FontWeight.w600,
                     ),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
-                    minimumSize: Size.zero,
-                    connectedInnerRadius: 6,
+                    minimumSize: const Size(0, kPtiloConnectedTabHeight),
+                    connectedInnerRadius: 8,
                     selectedRadius: 999,
                     pressedRadius: 8,
                     tapTargetSize: venireCompactM3ETapTarget,
@@ -673,7 +673,7 @@ class _PtiloConnectedTabGroup<T> extends StatelessWidget {
                       ? null
                       : Icon(
                           iconOf!(item),
-                          size: 15,
+                          size: 16,
                           color: isSelected
                               ? scheme.onPrimaryContainer
                               : scheme.onSurfaceVariant,
@@ -714,11 +714,17 @@ class _LayoutModeSwitchButton extends StatelessWidget {
     return M3EButton.tonal(
       key: const ValueKey('following_layout_mode_toggle'),
       shape: M3EButtonShape.square,
-      size: M3EButtonSize.xs.copyWith(
-        height: 36,
-        hPadding: compact ? 10 : 14,
-        iconGap: 6,
-      ),
+      size: compact
+          ? M3EButtonSize.sm.copyWith(
+              height: kPtiloActionButtonSize,
+              width: kPtiloActionButtonSize,
+              hPadding: 0,
+            )
+          : M3EButtonSize.sm.copyWith(
+              height: kPtiloActionButtonSize,
+              hPadding: 14,
+              iconGap: 6,
+            ),
       tooltip: hint,
       semanticLabel: hint,
       onPressed: onToggle,
@@ -730,14 +736,19 @@ class _LayoutModeSwitchButton extends StatelessWidget {
         textStyle: Theme.of(
           context,
         ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
-        padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 14),
-        minimumSize: Size.zero,
-        borderRadius: 14,
+        padding: compact
+            ? EdgeInsets.zero
+            : const EdgeInsets.symmetric(horizontal: 14),
+        minimumSize: compact
+            ? const Size.square(kPtiloActionButtonSize)
+            : const Size(0, kPtiloActionButtonSize),
+        fixedSize: compact ? const Size.square(kPtiloActionButtonSize) : null,
+        borderRadius: 13,
         tapTargetSize: venireCompactM3ETapTarget,
       ),
-      icon: compact ? null : Icon(icon, size: 17),
+      icon: compact ? null : Icon(icon, size: 18),
       label: compact ? null : Text(label, maxLines: 1),
-      child: compact ? Icon(icon, size: 17) : null,
+      child: compact ? Icon(icon, size: kPtiloActionIconSize) : null,
     );
   }
 }
@@ -763,7 +774,7 @@ class _SquircleActionButton extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return M3EButton.tonal(
       shape: M3EButtonShape.square,
-      size: M3EButtonSize.xs.copyWith(height: size, width: size, hPadding: 0),
+      size: M3EButtonSize.sm.copyWith(height: size, width: size, hPadding: 0),
       onPressed: onPressed,
       tooltip: tooltip,
       semanticLabel: tooltip,

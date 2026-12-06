@@ -12,6 +12,7 @@ import 'ptilo_async_image.dart';
 import 'ptilo_detail_and_workspace_views.dart';
 import 'ptilo_detail_live_host.dart';
 import 'ptilo_discover_view.dart';
+import 'ptilo_dock_customization_dialog.dart' hide PtiloDockConfig;
 import 'ptilo_extra_dialogs.dart';
 import 'ptilo_feed_cards.dart';
 import 'ptilo_layout_density_sheet.dart';
@@ -167,6 +168,39 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
     });
   }
 
+  /// 按 `navigation.tagSearchInBubble` 设置决定标签菜单搜索走浮动搜索气泡还是内联搜索页（GAP-SET-006）。
+  void _openTagSearchInBubble(String tag) {
+    if (!_settingsStore.boolValue('navigation.tagSearchInBubble', true)) {
+      _openTagSearch(tag);
+      return;
+    }
+    _controller.setSearchQuery(tag);
+    _controller.executeRemoteSearch(refresh: true);
+    setState(() => _selectedDetail = null);
+    _controller.bubbles.openSpecialPanel(
+      SpecialPanelKind.search,
+      initialWindowMode: WorkspaceWindowMode.floating,
+    );
+  }
+
+  /// 按对应 `navigation.*InBubble` 开关决定特殊面板走气泡还是主 Tab（GAP-SET-006）。
+  void _openSpecialPanelOrTab(
+    PtiloTab tab,
+    SpecialPanelKind kind,
+    String settingKey, {
+    bool defaultInBubble = false,
+  }) {
+    if (_settingsStore.boolValue(settingKey, defaultInBubble)) {
+      setState(() => _selectedDetail = null);
+      _controller.bubbles.openSpecialPanel(
+        kind,
+        initialWindowMode: WorkspaceWindowMode.floating,
+      );
+      return;
+    }
+    _onSelectTab(tab);
+  }
+
   void _onSelectTab(PtiloTab tab) {
     _controller.bubbles.unfocusToMain();
     setState(() {
@@ -226,6 +260,13 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
         _settingsStore,
       ]),
       builder: (context, _) {
+        final dockConfig = PtiloDockConfig.fromSettings(
+          _settingsStore,
+          fallbackStyle: _sidebarStyle,
+          fallbackExpanded: _sidebarExpanded,
+        );
+        final effectiveSidebarStyle = dockConfig.sidebarStyle;
+        final effectiveSidebarExpanded = dockConfig.sidebarExpanded;
         final backAction = _currentBackAction();
         return PopScope(
           canPop: backAction == null,
@@ -238,19 +279,27 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
             inSwimlane: widget.embedded,
             child: PtiloNavigationShell(
               activeTab: _activeTab,
+              visibleTabs: dockConfig.visibleTabs,
+              hasCustomTabOrder: dockConfig.hasCustomOrder,
+              labelDisplayMode: dockConfig.labelDisplayMode,
               reduceDockMotion: _settingsStore.boolValue(
                 'appearance.reducedMotion',
                 false,
               ),
-              sidebarStyle: _sidebarStyle,
-              sidebarExpanded: _sidebarExpanded,
+              sidebarStyle: effectiveSidebarStyle,
+              sidebarExpanded: effectiveSidebarExpanded,
               embedded: widget.embedded,
               bubbleController: _controller.bubbles,
               onTabSelect: _onSelectTab,
-              onToggleSidebarExpand: () =>
-                  setState(() => _sidebarExpanded = !_sidebarExpanded),
-              onToggleSidebarStyle: () =>
-                  setState(() => _sidebarStyle = _sidebarStyle.next),
+              onToggleSidebarExpand: () {
+                final next = !effectiveSidebarExpanded;
+                setState(() => _sidebarExpanded = next);
+                _settingsStore.setValue('navigation.sidebarExpanded', next);
+              },
+              onToggleSidebarStyle: () => showPtiloDockCustomizationDialog(
+                context,
+                settingsStore: _settingsStore,
+              ),
               onSelectBubble: (id) {
                 _controller.bubbles.selectWorkspace(id);
                 if (id.startsWith('artist:'))
@@ -269,8 +318,13 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                       ? _controller.knownArtworksPool
                       : PtiloWorkspaceController.catalog;
 
-                  final baseContent = IndexedStack(
+                  final reduceMotion = _settingsStore.boolValue(
+                    'appearance.reducedMotion',
+                    false,
+                  );
+                  final baseContent = VenireRetainedTabSwitcher(
                     index: _activeTab.index,
+                    reduceMotion: reduceMotion,
                     children: [
                       isPhone
                           ? _buildMobileRecommendFeed()
@@ -281,25 +335,47 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                               onOpenTagSearch: _openTagSearch,
                               onOpenRanking: () =>
                                   _onSelectTab(PtiloTab.ranking),
-                              onOpenQuickReview: () =>
-                                  _onSelectTab(PtiloTab.quickReview),
-                              onOpenSearch: () => _onSelectTab(PtiloTab.search),
-                              onOpenSettings: () =>
-                                  _onSelectTab(PtiloTab.settings),
+                              onOpenQuickReview: () => _openSpecialPanelOrTab(
+                                PtiloTab.quickReview,
+                                SpecialPanelKind.quickReview,
+                                'navigation.quickReviewInBubble',
+                              ),
+                              onOpenSearch: () => _openSpecialPanelOrTab(
+                                PtiloTab.search,
+                                SpecialPanelKind.search,
+                                'navigation.searchInBubble',
+                              ),
+                              onOpenSettings: () => _openSpecialPanelOrTab(
+                                PtiloTab.settings,
+                                SpecialPanelKind.settings,
+                                'navigation.settingsInBubble',
+                              ),
                               onOpenLayoutPopover: _showLayoutDensityPopover,
                               desktopMoreMenu: _buildDesktopMoreMenu(),
                             ),
                       PtiloDiscoverView(
                         controller: _controller,
+                        settingsStore: _settingsStore,
                         onOpenDetail: _openDetail,
                         onOpenArtist: _controller.openArtistBubble,
                         onOpenTagSearch: _openTagSearch,
                         onOpenRecommend: () => _onSelectTab(PtiloTab.recommend),
                         onOpenRanking: () => _onSelectTab(PtiloTab.ranking),
-                        onOpenSearch: () => _onSelectTab(PtiloTab.search),
-                        onOpenQuickReview: () =>
-                            _onSelectTab(PtiloTab.quickReview),
-                        onOpenSettings: () => _onSelectTab(PtiloTab.settings),
+                        onOpenSearch: () => _openSpecialPanelOrTab(
+                          PtiloTab.search,
+                          SpecialPanelKind.search,
+                          'navigation.searchInBubble',
+                        ),
+                        onOpenQuickReview: () => _openSpecialPanelOrTab(
+                          PtiloTab.quickReview,
+                          SpecialPanelKind.quickReview,
+                          'navigation.quickReviewInBubble',
+                        ),
+                        onOpenSettings: () => _openSpecialPanelOrTab(
+                          PtiloTab.settings,
+                          SpecialPanelKind.settings,
+                          'navigation.settingsInBubble',
+                        ),
                         onOpenLayoutPopover: _showLayoutDensityPopover,
                         onSync: _controller.triggerCloudSync,
                         desktopMoreMenu: isPhone ? null : _buildDesktopMoreMenu(),
@@ -353,13 +429,17 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                       PtiloMePage(
                         controller: _controller,
                         settingsStore: _settingsStore,
-                        sidebarStyle: _sidebarStyle,
-                        sidebarExpanded: _sidebarExpanded,
-                        onSelectSidebarStyle: (style) =>
-                            setState(() => _sidebarStyle = style),
-                        onToggleSidebarExpanded: () => setState(
-                          () => _sidebarExpanded = !_sidebarExpanded,
-                        ),
+                        sidebarStyle: effectiveSidebarStyle,
+                        sidebarExpanded: effectiveSidebarExpanded,
+                        onSelectSidebarStyle: (style) {
+                          setState(() => _sidebarStyle = style);
+                          _settingsStore.setValue('navigation.dockStyle', style.name);
+                        },
+                        onToggleSidebarExpanded: () {
+                          final next = !effectiveSidebarExpanded;
+                          setState(() => _sidebarExpanded = next);
+                          _settingsStore.setValue('navigation.sidebarExpanded', next);
+                        },
                         onNavigateTab: _onSelectTab,
                         onOpenDetail: _openDetail,
                       ),
@@ -367,13 +447,17 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                       PtiloSettingsView(
                         controller: _controller,
                         settingsStore: _settingsStore,
-                        sidebarStyle: _sidebarStyle,
-                        sidebarExpanded: _sidebarExpanded,
-                        onSelectSidebarStyle: (style) =>
-                            setState(() => _sidebarStyle = style),
-                        onToggleSidebarExpanded: () => setState(
-                          () => _sidebarExpanded = !_sidebarExpanded,
-                        ),
+                        sidebarStyle: effectiveSidebarStyle,
+                        sidebarExpanded: effectiveSidebarExpanded,
+                        onSelectSidebarStyle: (style) {
+                          setState(() => _sidebarStyle = style);
+                          _settingsStore.setValue('navigation.dockStyle', style.name);
+                        },
+                        onToggleSidebarExpanded: () {
+                          final next = !effectiveSidebarExpanded;
+                          setState(() => _sidebarExpanded = next);
+                          _settingsStore.setValue('navigation.sidebarExpanded', next);
+                        },
                       ),
                     ],
                   );
@@ -395,6 +479,7 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                       stageStyle: stageStyle,
                       child: PtiloBubbleWorkspaceHost(
                         controller: _controller,
+                        settingsStore: _settingsStore,
                         onOpenDetail: _openDetail,
                         onHandoffNovelToFushi: handoffNovelForTest,
                       ),
@@ -412,6 +497,7 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                       onClose: () => setState(() => _selectedDetail = null),
                       onOpenArtwork: _openDetail,
                       onOpenTagSearch: _openTagSearch,
+                      onSearchTagFromMenu: _openTagSearchInBubble,
                       onHandoffToRossi: _handoffToRossiReader,
                       onHandoffNovel: handoffNovelForTest,
                     );
@@ -421,12 +507,33 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                     viewKey = 'main';
                   }
 
+                  final mobileBubbleDecision = resolveMobileBubblePlacement(
+                    isPhone: isPhone,
+                    hasWorkspaces: _controller.bubbles.workspaces.isNotEmpty,
+                    placement: MobileBubblePlacement.fromSetting(
+                      _settingsStore.stringValue(
+                        'navigation.mobileBubblePlacement',
+                        MobileBubblePlacement.floatingAboveDock.settingValue,
+                      ),
+                    ),
+                    barState: _controller.bubbles.barState,
+                  );
+
                   return Stack(
                     children: [
-                      AnimatedSwitcher(
-                        duration: VenireMotion.defaultEffects,
-                        switchInCurve: VenireMotion.standardSpatialCurve,
-                        switchOutCurve: Curves.easeOut,
+                      PageTransitionSwitcher(
+                        duration: reduceMotion
+                            ? Duration.zero
+                            : VenireMotion.defaultEffects,
+                        layoutBuilder: (entries) =>
+                            Stack(fit: StackFit.expand, children: entries),
+                        transitionBuilder:
+                            (child, primaryAnimation, secondaryAnimation) =>
+                                FadeThroughTransition(
+                                  animation: primaryAnimation,
+                                  secondaryAnimation: secondaryAnimation,
+                                  child: child,
+                                ),
                         child: KeyedSubtree(
                           key: ValueKey(viewKey),
                           child: activeView,
@@ -434,7 +541,9 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                       ),
                       if (!widget.embedded &&
                           _controller.bubbles.windowMode !=
-                              WorkspaceWindowMode.floating)
+                              WorkspaceWindowMode.floating &&
+                          (!isPhone ||
+                              mobileBubbleDecision.showFloatingCapsule))
                         Padding(
                           padding: EdgeInsets.only(
                             bottom: (isPhone &&
@@ -503,10 +612,12 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                           left: 16,
                           right: 16,
                           child: Center(
-                            child: PtiloTopNotificationOverlay(
-                              message: _controller.lastSyncStatus,
-                              onDismiss: () =>
-                                  setState(() => _dismissedTopNotice = true),
+                            child: FadeScaleEnterBox(
+                              child: PtiloTopNotificationOverlay(
+                                message: _controller.lastSyncStatus,
+                                onDismiss: () =>
+                                    setState(() => _dismissedTopNotice = true),
+                              ),
                             ),
                           ),
                         ),
@@ -521,11 +632,13 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                           right: 16,
                           bottom: 16,
                           width: 240,
-                          child: PtiloGlobalHubOverlay(
-                            activeTasks: _controller.downloadTasks.length,
-                            syncStatus: _controller.lastSyncStatus,
-                            onOpenDownloads: () =>
-                                _onSelectTab(PtiloTab.downloads),
+                          child: FadeScaleEnterBox(
+                            child: PtiloGlobalHubOverlay(
+                              activeTasks: _controller.downloadTasks.length,
+                              syncStatus: _controller.lastSyncStatus,
+                              onOpenDownloads: () =>
+                                  _onSelectTab(PtiloTab.downloads),
+                            ),
                           ),
                         ),
                     ],
@@ -540,64 +653,44 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
   }
 
   Widget _buildDesktopMoreMenu() {
-    final scheme = Theme.of(context).colorScheme;
-    return PopupMenuButton<String>(
+    final currentStyle = PtiloDockConfig.fromSettings(
+      _settingsStore,
+      fallbackStyle: _sidebarStyle,
+      fallbackExpanded: _sidebarExpanded,
+    ).sidebarStyle;
+    return VenireMoreMenuButton(
       key: const ValueKey('ptilo_desktop_more_menu'),
       tooltip: t.ptilo.more_actions,
-      onSelected: (value) {
-        if (value == 'cycle_sidebar') {
-          setState(() => _sidebarStyle = _sidebarStyle.next);
-        } else if (value == 'toggle_quick_hub') {
-          setState(() => _quickHubOpen = !_quickHubOpen);
-        }
-      },
-      itemBuilder: (context) => [
-        PopupMenuItem<String>(
+      size: kPtiloActionButtonSize,
+      iconSize: kPtiloActionIconSize,
+      itemsBuilder: (context) => [
+        VenireMoreMenuItem(
           key: const ValueKey('ptilo_more_menu_sidebar_style'),
-          value: 'cycle_sidebar',
-          child: ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.view_sidebar_outlined, size: 18),
-            title: Text(
-              t.ptilo.switch_sidebar_style_current(
-                ph1: switch (_sidebarStyle) {
-                  PtiloSidebarStyle.fushiExpressiveRail =>
-                    t.ptilo.sidebar_style_fushi_expressive,
-                  PtiloSidebarStyle.floatingIslands =>
-                    t.ptilo.sidebar_style_floating_islands,
-                  PtiloSidebarStyle.classicRail =>
-                    t.ptilo.sidebar_style_classic_rail,
-                },
-              ),
-            ),
+          icon: Icons.view_sidebar_outlined,
+          label: t.ptilo.switch_sidebar_style_current(
+            ph1: switch (currentStyle) {
+              PtiloSidebarStyle.fushiExpressiveRail =>
+                t.ptilo.sidebar_style_fushi_expressive,
+              PtiloSidebarStyle.floatingIslands =>
+                t.ptilo.sidebar_style_floating_islands,
+              PtiloSidebarStyle.classicRail =>
+                t.ptilo.sidebar_style_classic_rail,
+            },
           ),
+          onPressed: () {
+            final next = currentStyle.next;
+            setState(() => _sidebarStyle = next);
+            _settingsStore.setValue('navigation.dockStyle', next.name);
+          },
         ),
-        const PopupMenuItem<String>(
-          key: ValueKey('ptilo_more_menu_quick_hub'),
-          value: 'toggle_quick_hub',
-          child: ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.hub_outlined, size: 18),
-            title: Text('快捷中枢'),
-          ),
+        VenireMoreMenuItem(
+          key: const ValueKey('ptilo_more_menu_quick_hub'),
+          icon: Icons.hub_outlined,
+          label: '快捷中枢',
+          checked: _quickHubOpen,
+          onPressed: () => setState(() => _quickHubOpen = !_quickHubOpen),
         ),
       ],
-      child: Material(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(14),
-        clipBehavior: Clip.antiAlias,
-        child: SizedBox(
-          width: 38,
-          height: 38,
-          child: Icon(
-            Icons.more_vert_rounded,
-            size: 19,
-            color: scheme.onSurfaceVariant,
-          ),
-        ),
-      ),
     );
   }
 

@@ -4,6 +4,7 @@ import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 
+import 'ptilo_action_controls.dart';
 import 'ptilo_async_image.dart';
 import 'ptilo_extra_pages_and_panes.dart';
 import 'ptilo_me_widgets.dart';
@@ -65,8 +66,8 @@ class _PtiloStatsViewState extends State<PtiloStatsView> {
               'id': h.workId.toString(),
               'authorName': h.authorName,
               'workType': h.workType,
-              'tags': const <String>[],
-              'sourceId': 'pixiv',
+              'tags': h.tags,
+              'sourceId': h.sourceId,
             },
         ],
         bookmarks: [
@@ -206,16 +207,19 @@ class _PtiloStatsViewState extends State<PtiloStatsView> {
             const SizedBox(height: 12),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: M3EButtonGroup(
-                type: M3EButtonGroupType.connected,
-                size: M3EButtonSize.xs,
-                style: M3EButtonStyle.tonal,
-                selectedIndex: _subTabIndex,
-                selectionRequired: true,
-                onSelectedIndexChanged: (idx) {
-                  if (idx != null) setState(() => _subTabIndex = idx);
-                },
-                actions: [for (final label in _subTabs) M3EButtonGroupAction(label: Text(label))],
+              child: ptiloConnectedTabScope(
+                context,
+                child: M3EButtonGroup(
+                  type: M3EButtonGroupType.connected,
+                  size: ptiloConnectedTabSize,
+                  style: M3EButtonStyle.tonal,
+                  selectedIndex: _subTabIndex,
+                  selectionRequired: true,
+                  onSelectedIndexChanged: (idx) {
+                    if (idx != null) setState(() => _subTabIndex = idx);
+                  },
+                  actions: [for (final label in _subTabs) M3EButtonGroupAction(label: Text(label))],
+                ),
               ),
             ),
             const SizedBox(height: 14),
@@ -757,16 +761,19 @@ class _PtiloDownloadsViewState extends State<PtiloDownloadsView> {
                 ),
                 const Spacer(),
                 if (!isPhone) ...[
-                  M3EButtonGroup(
-                    type: M3EButtonGroupType.connected,
-                    size: M3EButtonSize.xs,
-                    style: M3EButtonStyle.tonal,
-                    selectedIndex: _viewMode,
-                    selectionRequired: true,
-                    onSelectedIndexChanged: (idx) {
-                      if (idx != null) setState(() => _viewMode = idx);
-                    },
-                    actions: const [M3EButtonGroupAction(label: Text('任务卡片')), M3EButtonGroupAction(label: Text('作品画廊'))],
+                  ptiloConnectedTabScope(
+                    context,
+                    child: M3EButtonGroup(
+                      type: M3EButtonGroupType.connected,
+                      size: ptiloConnectedTabSize,
+                      style: M3EButtonStyle.tonal,
+                      selectedIndex: _viewMode,
+                      selectionRequired: true,
+                      onSelectedIndexChanged: (idx) {
+                        if (idx != null) setState(() => _viewMode = idx);
+                      },
+                      actions: const [M3EButtonGroupAction(label: Text('任务卡片')), M3EButtonGroupAction(label: Text('作品画廊'))],
+                    ),
                   ),
                   const SizedBox(width: 8),
                 ],
@@ -849,26 +856,29 @@ class _PtiloDownloadsViewState extends State<PtiloDownloadsView> {
                 Expanded(
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
-                    child: M3EButtonGroup(
-                      type: M3EButtonGroupType.connected,
-                      size: M3EButtonSize.xs,
-                      style: M3EButtonStyle.tonal,
-                      selectedIndex: _filterIndex,
-                      selectionRequired: true,
-                      onSelectedIndexChanged: (idx) {
-                        if (idx != null) {
-                          setState(() {
-                            _filterIndex = idx;
-                            _lastQueueSig = -1;
-                          });
-                        }
-                      },
-                      actions: [
-                        M3EButtonGroupAction(label: Text('${t.ptilo.all} (${tasks.length})')),
-                        M3EButtonGroupAction(label: Text('进行中 ($runningCount)')),
-                        M3EButtonGroupAction(label: Text('已完成 ($completedCount)')),
-                        M3EButtonGroupAction(label: Text('${t.ptilo.failed} ($failedCount)')),
-                      ],
+                    child: ptiloConnectedTabScope(
+                      context,
+                      child: M3EButtonGroup(
+                        type: M3EButtonGroupType.connected,
+                        size: ptiloConnectedTabSize,
+                        style: M3EButtonStyle.tonal,
+                        selectedIndex: _filterIndex,
+                        selectionRequired: true,
+                        onSelectedIndexChanged: (idx) {
+                          if (idx != null) {
+                            setState(() {
+                              _filterIndex = idx;
+                              _lastQueueSig = -1;
+                            });
+                          }
+                        },
+                        actions: [
+                          M3EButtonGroupAction(label: Text('${t.ptilo.all} (${tasks.length})')),
+                          M3EButtonGroupAction(label: Text('进行中 ($runningCount)')),
+                          M3EButtonGroupAction(label: Text('已完成 ($completedCount)')),
+                          M3EButtonGroupAction(label: Text('${t.ptilo.failed} ($failedCount)')),
+                        ],
+                      ),
                     ),
                   ),
                 ),

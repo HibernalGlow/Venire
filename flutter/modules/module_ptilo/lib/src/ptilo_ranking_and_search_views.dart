@@ -54,7 +54,8 @@ class PtiloRankingView extends StatelessWidget {
         if (controller.rankingDate != null)
           M3EButton.tonal(
             key: const ValueKey('ptilo_ranking_date_clear_btn'),
-            size: M3EButtonSize.xs,
+            size: ptiloConnectedTabSize,
+            decoration: ptiloConnectedTabDecoration(context),
             onPressed: () => controller.setRankingDate(null),
             label: const Text('重置为今日'),
           ),
@@ -69,29 +70,37 @@ class PtiloRankingView extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: pickRankingDate,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.calendar_today_rounded,
-                    size: 14,
-                    color: controller.rankingDate != null
-                        ? scheme.onPrimaryContainer
-                        : scheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    controller.rankingDate ?? '今日榜单',
-                    style: textTheme.labelMedium?.copyWith(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: kPtiloConnectedTabHeight,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.calendar_today_rounded,
+                      size: 16,
                       color: controller.rankingDate != null
                           ? scheme.onPrimaryContainer
-                          : scheme.onSurface,
-                      fontWeight: FontWeight.w600,
+                          : scheme.onSurfaceVariant,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 6),
+                    Text(
+                      controller.rankingDate ?? '今日榜单',
+                      style: textTheme.labelLarge?.copyWith(
+                        color: controller.rankingDate != null
+                            ? scheme.onPrimaryContainer
+                            : scheme.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -160,12 +169,16 @@ class PtiloRankingView extends StatelessWidget {
                       const SizedBox(width: 8),
                     ],
                     M3EIconButton(
-                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      icon: const Icon(
+                        Icons.refresh_rounded,
+                        size: kPtiloActionIconSize,
+                      ),
                       semanticLabel: t.ptilo.refresh,
                       variant: M3EIconButtonVariant.tonal,
                       shape: M3EIconButtonShapeVariant.square,
-                      size: M3EIconButtonSize.xs,
-                      visualSize: const Size.square(36),
+                      size: M3EIconButtonSize.sm,
+                      visualSize: const Size.square(kPtiloActionButtonSize),
+                      inflateHitTarget: false,
                       onPressed: () => controller.loadRankingFeed(
                         controller.activeRanking,
                         refresh: true,
@@ -185,7 +198,9 @@ class PtiloRankingView extends StatelessWidget {
                         scrollDirection: Axis.horizontal,
                         child: Row(
                           children: [
-                            for (final dim in PtiloRankingDimension.values) ...[
+                            for (final dim in PtiloRankingDimension.forCategory(
+                              includeR18: !controller.searchHideR18,
+                            )) ...[
                               _RankingDimensionPill(
                                 label: dim.label,
                                 selected: controller.activeRanking == dim,
@@ -204,13 +219,14 @@ class PtiloRankingView extends StatelessWidget {
                           controller.layoutMode == PtiloFeedLayoutMode.stream
                               ? Icons.view_agenda_rounded
                               : Icons.dashboard_rounded,
-                          size: 16,
+                          size: kPtiloActionIconSize,
                         ),
                         semanticLabel: controller.layoutMode.label,
                         variant: M3EIconButtonVariant.tonal,
                         shape: M3EIconButtonShapeVariant.square,
-                        size: M3EIconButtonSize.xs,
-                        visualSize: const Size.square(34),
+                        size: M3EIconButtonSize.sm,
+                        visualSize: const Size.square(kPtiloActionButtonSize),
+                        inflateHitTarget: false,
                         onPressed: controller.cycleLayoutMode,
                       )
                     else
@@ -423,15 +439,22 @@ class _RankingDimensionPill extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: selected
-                  ? scheme.onPrimaryContainer
-                  : scheme.onSurfaceVariant,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: kPtiloConnectedTabHeight,
+          ),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Text(
+                label,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: selected
+                      ? scheme.onPrimaryContainer
+                      : scheme.onSurfaceVariant,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
             ),
           ),
         ),

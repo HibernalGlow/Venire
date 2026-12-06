@@ -79,9 +79,16 @@ class _PtiloQuickReviewPageState extends State<PtiloQuickReviewPage> {
   void initState() {
     super.initState();
     if (widget.controller.currentBatch == null && widget.artworks.isNotEmpty) {
-      widget.controller.startBatch(
-        widget.artworks.map((a) => a.id).toList(growable: false),
-      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted ||
+            widget.controller.currentBatch != null ||
+            widget.artworks.isEmpty) {
+          return;
+        }
+        widget.controller.startBatch(
+          widget.artworks.map((a) => a.id).toList(growable: false),
+        );
+      });
     }
   }
 

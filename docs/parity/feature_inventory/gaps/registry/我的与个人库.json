@@ -1,0 +1,332 @@
+{
+  "domain": "我的与个人库",
+  "source_md": "gaps/我的与个人库.md",
+  "items": [
+    {
+      "id": "GAP-ME-003",
+      "domain": "我的与个人库",
+      "entry": "我的小组件编辑",
+      "input": "抓手/标题拖动、角落缩放、隐藏",
+      "state": "编辑态",
+      "cmp": "标题或抓手拖动重排且只保存一次，正文拖动不重排，角落只调大小，可隐藏",
+      "venire": "只有上下移按钮与跨度循环 chip，无拖动手势，无隐藏入口",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "PtiloWidgetTitleDragTest.kt L74, L92, L120, L133, L150",
+          "PtiloWidgetGrid.kt:484,490"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_me_page.dart:116-127,≈250-281"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "拖动结束只调一次 updateMePlacements，取消不写；补隐藏写 visible；角落缩放按档位吸附",
+        "reuse": "venire_widget_board WorkspaceBoardLayout / resizeCard",
+        "tests": {
+          "rust": "packWidgetSlotsRust 重排",
+          "bridge": "",
+          "ui": "拖动后顺序正确且保存 1 次，取消恢复"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-ME-004",
+      "domain": "我的与个人库",
+      "entry": "Keep 多源",
+      "input": "留存 Booru 作品",
+      "state": "字符串原生 id",
+      "cmp": "Pixiv 与 Booru 多源 Keep，兼容旧数据",
+      "venire": "keptIds 为 Set<int>，toggleKeep(int)，keep_repo 无来源与账号维度",
+      "verdict": "部分",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "MultiSourceKeepStorageTest.kt L16"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_workspace_controller.dart:125",
+          "bridges/ptilo_jvm/lib/src/ptilo_core_client.dart:594",
+          "vendor/ptilo/rust/crates/ptilo-storage/src/keep_repo.rs"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "键 = 账号 + 来源 + 原生 id，迁移旧数据；桥接带 sourceId；Dart 用复合键集合，与 GAP-DISC-001 一并改",
+        "reuse": "",
+        "tests": {
+          "rust": "L16",
+          "bridge": "toggleKeep 往返",
+          "ui": "Booru 作品留存"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-ME-005",
+      "domain": "我的与个人库",
+      "entry": "个人库账号隔离",
+      "input": "切换账号",
+      "state": "Keep/稍后再看/书签",
+      "cmp": "SqliteBookmarkStateTest.kt:29-52：Keep / 稍后再看 / 书签 三者按账号隔离",
+      "venire": "只有书签在 Rust 侧按账号隔离：ptilo_bookmark_states 建表含 accountId（desktop_storage_ext.rs:31-37），并有 clear_account（:275-277）。Keep 与稍后再看都没有账号列：ptilo_keeps 只有 artworkId 与 createdAt（V014__room_v14_baseline.sql:8-12）；ptilo_watch_later 只有 workId、workType、title、authorName、coverUrl、addedAt（local_store.rs:19-27）。Dart 侧切号只清 keptIds，bookmarkedIds 全程不清，watchLater 拉取失败会回退旧值，也没有调用 clear_account（ptilo_workspace_controller.dart:124,249-263,862-869）",
+      "verdict": "部分",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/infrastructure/storage/src/jvmTest/kotlin/org/ptilo/infrastructure/storage/SqliteBookmarkStateTest.kt:29"
+        ],
+        "venire": [
+          "vendor/ptilo/rust/crates/ptilo-engine/src/desktop_storage_ext.rs:31",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/desktop_storage_ext.rs:275",
+          "vendor/ptilo/rust/crates/ptilo-storage/migrations/V014__room_v14_baseline.sql:8",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/local_store.rs:19",
+          "flutter/modules/module_ptilo/lib/src/ptilo_workspace_controller.dart:249"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "给 ptilo_keeps 与 ptilo_watch_later 补 accountId 列并迁移；切号时 Dart 侧清空三个列表的本地缓存并调用 clear_account，watchLater 拉取失败不再回退旧值",
+        "reuse": "desktop_storage_ext.rs 的 clear_account",
+        "tests": {
+          "rust": "三表账号隔离",
+          "bridge": "切号往返",
+          "ui": "切号后三个列表不串"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-ME-006",
+      "domain": "我的与个人库",
+      "entry": "统计事件与会话",
+      "input": "浏览、切号",
+      "state": "多账号",
+      "cmp": "行为事件持久化与裁剪、recallSessionId、积压统计按账号",
+      "venire": "桥接只有纯计算 computeStatsOverviewRust，无事件记录与会话 id，backlog 未见",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "StatisticsUseCasesTest.kt L76, L161, L200",
+          "SqliteStatisticsRepositoryTest.kt L19"
+        ],
+        "venire": [
+          "bridges/ptilo_jvm/lib/src/ptilo_core_client_rust_ext.dart:413-428"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "先读 stats.rs；补 Rust 事件仓库与会话 id，桥接 record/query",
+        "reuse": "",
+        "tests": {
+          "rust": "L19/L76/L161/L200",
+          "bridge": "事件往返",
+          "ui": "切号后统计不串"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-ME-007",
+      "domain": "我的与个人库",
+      "entry": "书签/小说/关注镜像筛选",
+      "input": "多标签 AND/OR/排除、朝向、分面、长度排序",
+      "state": "资料库",
+      "cmp": "镜像查询与分面",
+      "venire": "桥接与 Rust 已有，module_ptilo 无调用方",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "BookmarkMirrorStorageTest.kt L30, L127"
+        ],
+        "venire": [
+          "bridges/ptilo_jvm/lib/src/ptilo_core_client_rust_ext.dart:203-226",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/bookmark_mirror.rs"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "确认 Rust 覆盖面后接入资料库书签页筛选与分面",
+        "reuse": "PtiloLibTabPill",
+        "tests": {
+          "rust": "L30/L127",
+          "bridge": "query 往返",
+          "ui": "多标签筛选"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-ME-008",
+      "domain": "我的与个人库",
+      "entry": "本地合集池",
+      "input": "排名、跨源去重、多标签索引",
+      "state": "多来源",
+      "cmp": "字符串原生 id、倒排索引、分数增长排名、跨源 md5 去重",
+      "venire": "有 score、md5 字段与 score DESC 查询，无增长排名与跨源去重，倒排索引未读",
+      "verdict": "部分",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "LocalCollectionPoolStorageTest.kt L29, L148"
+        ],
+        "venire": [
+          "vendor/ptilo/rust/crates/ptilo-storage/src/local_pool_repo.rs:32,36,154-159"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "Rust 补增长排名与跨源去重并经桥接暴露",
+        "reuse": "local_pool_repo",
+        "tests": {
+          "rust": "L29/L148",
+          "bridge": "",
+          "ui": ""
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-ME-009",
+      "domain": "我的与个人库",
+      "entry": "我的页文案",
+      "input": "切换语言",
+      "state": "非中文 locale",
+      "cmp": "走 i18n",
+      "venire": "「我的工作台」「定制布局」硬编码中文",
+      "verdict": "部分",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_me_page.dart:≈372,≈412"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "走 t.ptilo.* 并补 zh_CN、en_US",
+        "reuse": "",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "en_US 无中文残留"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-ME-010",
+      "domain": "我的与个人库",
+      "entry": "编辑头部窄屏",
+      "input": "宽 360 / 280",
+      "state": "编辑态",
+      "cmp": "PtiloWidgetGridHeaderLayoutTest.kt:36-49：宽 360 / 280 下完成与重置始终可见，最长标题能放下",
+      "venire": "ptilo_me_page.dart:365-420 是纯 Row 加 Container、Text、Spacer 与两个按钮，没有 Flexible、Expanded 或 Wrap，标题是硬编码字面量且没有省略。完成与重置在 360 / 280 宽度下没有防挤出机制。现有测试 ptilo_me_and_settings_parity_test.dart:58 只测点击，没有窄屏溢出断言。溢出为代码推断，未实际渲染验证",
+      "verdict": "缺失",
+      "priority": "P3",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/shared/src/jvmTest/kotlin/org/nsh07/pomodoro/ui/widgets/PtiloWidgetGridHeaderLayoutTest.kt:36"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_me_page.dart:365",
+          "flutter/modules/module_ptilo/test/ptilo_me_and_settings_parity_test.dart:58"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "标题加 Flexible 与省略，按钮区可收缩；补 360 / 280 宽度的 widget 测试",
+        "reuse": "",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "360/280 宽无 overflow 且按钮在屏内"
+        }
+      },
+      "progress": "open",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-ME-011",
+      "domain": "我的与个人库",
+      "entry": "控制器初值",
+      "input": "离线或后端失败",
+      "state": "启动",
+      "cmp": "无演示数据",
+      "venire": "keptIds = {120002}、mutedTags = ['R-18G'] 硬编码，mutedTags 失败时不被覆盖",
+      "verdict": "部分",
+      "priority": "P3",
+      "evidence": {
+        "cmp": [],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_workspace_controller.dart:125,≈127"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "初值改空，演示数据只留在 ptiloOfflineFallbackCatalog",
+        "reuse": "",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "后端失败时无假数据"
+        }
+      },
+      "progress": "open",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-ME-012",
+      "domain": "我的与个人库",
+      "entry": "书签切换",
+      "input": "点书签",
+      "state": "服务端状态、失败",
+      "cmp": "乐观切换、服务端播种、无覆盖回退 DTO 值",
+      "venire": "有乐观切换，无播种与 DTO 回退，失败回滚未见",
+      "verdict": "部分",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "PtiloBookmarkStoreTest.kt L34, L43, L53, L69"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_workspace_controller.dart:≈783-800"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "播种与回退收敛到同一读取函数，失败回滚",
+        "reuse": "",
+        "tests": {
+          "rust": "",
+          "bridge": "toggleBookmark 失败往返",
+          "ui": "对应 4 条用例"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    }
+  ]
+}

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:module_ptilo/i18n/strings.g.dart';
 
 import 'package:flutter/material.dart';
+import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
 import 'ptilo_direct_test_pane.dart';
@@ -44,6 +45,9 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
 
   bool _showDirectTest = false;
   int _activeJumpSection = 0;
+  String? _appApiProxyError;
+  String? _githubProxyError;
+  String? _desktopProxyError;
 
   final GlobalKey _secTransportsKey = GlobalKey();
   final GlobalKey _secDirectDohKey = GlobalKey();
@@ -96,6 +100,33 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
     super.dispose();
   }
 
+  Future<void> _validateProxyUrl(
+    String raw,
+    ValueChanged<String?> assignError,
+  ) async {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) {
+      if (mounted) setState(() => assignError(null));
+      return;
+    }
+    bool valid = false;
+    try {
+      final res = await widget.controller.client.validateProxyRust(trimmed);
+      valid = res['valid'] == true;
+    } catch (_) {
+      final uri = Uri.tryParse(trimmed);
+      valid = uri != null &&
+          const {'http', 'https', 'socks5', 'socks5h'}.contains(uri.scheme.toLowerCase()) &&
+          uri.host.isNotEmpty;
+    }
+    if (!mounted) return;
+    setState(
+      () => assignError(
+        valid ? null : ptiloL10n(context, '代理地址格式无效（需以 http/https/socks5 开头）', 'Invalid proxy URL (expected http/https/socks5)'),
+      ),
+    );
+  }
+
   Future<void> _setImageTimeout(int seconds) async {
     final clamped = seconds.clamp(5, 60);
     await widget.settingsStore.setValue('network.imageReadTimeout', clamped);
@@ -131,9 +162,16 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
     final textTheme = Theme.of(context).textTheme;
     final store = widget.settingsStore;
 
-    final directConnect = store.boolValue('network.direct_connect', false);
-    final useSecureDns = store.boolValue('network.secure_dns', true);
-    final imageHostMode = store.stringValue('network.image_host_mode', 'PIXIV');
+    // 统一使用 schema 驼峰键，兼容旧下划线键一次性只读迁移（GAP-NET-001）。
+    final directConnect = store.hasKey('network.directConnect')
+        ? store.boolValue('network.directConnect', false)
+        : store.boolValue('network.direct_connect', false);
+    final useSecureDns = store.hasKey('network.useSecureDns')
+        ? store.boolValue('network.useSecureDns', true)
+        : store.boolValue('network.secure_dns', true);
+    final imageHostMode = store.hasKey('network.imageHostMode')
+        ? store.stringValue('network.imageHostMode', 'PIXIV')
+        : store.stringValue('network.image_host_mode', 'PIXIV');
     final timeoutSec = store
         .intValue(
           'network.imageReadTimeoutSeconds',
@@ -279,7 +317,7 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
                 count: 3,
                 onTap: () async {
                   final next = !directConnect;
-                  await store.setValue('network.direct_connect', next);
+                  await store.setValue('network.directConnect', next);
                   await _setImageTimeout(next ? 20 : 15);
                 },
                 child: Row(
@@ -317,7 +355,7 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
                       value: directConnect,
                       semanticLabel: t.ptilo.direct_mode_autofuckchina,
                       onChanged: (v) async {
-                        await store.setValue('network.direct_connect', v);
+                        await store.setValue('network.directConnect', v);
                         await _setImageTimeout(v ? 20 : 15);
                       },
                     ),
@@ -329,7 +367,7 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
                 index: 1,
                 count: 3,
                 onTap: () =>
-                    store.setValue('network.secure_dns', !useSecureDns),
+                    store.setValue('network.useSecureDns', !useSecureDns),
                 child: Row(
                   children: [
                     Icon(
@@ -367,7 +405,8 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
                       value: useSecureDns,
                       semanticLabel:
                           t.ptilo.enable_doh_secure_dns_resolution_usesecuredns,
-                      onChanged: (v) => store.setValue('network.secure_dns', v),
+                      onChanged: (v) =>
+                          store.setValue('network.useSecureDns', v),
                     ),
                   ],
                 ),
@@ -513,14 +552,14 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
                       index: i,
                       count: _imageHostModes.length,
                       onTap: () =>
-                          store.setValue('network.image_host_mode', host.$1),
+                          store.setValue('network.imageHostMode', host.$1),
                       child: Row(
                         children: [
                           M3ERadio<String>(
                             value: host.$1,
                             groupValue: imageHostMode,
                             onChanged: (_) => store.setValue(
-                              'network.image_host_mode',
+                              'network.imageHostMode',
                               host.$1,
                             ),
                           ),
@@ -593,11 +632,24 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
                     TextField(
                       key: const ValueKey('net_app_api_proxy'),
                       controller: _appApiProxyCtrl,
-                      onChanged: (v) =>
-                          store.setValue('network.appApiProxy', v.trim()),
+                      onChanged: (v) {
+                        store.setValue('network.appApiProxy', v.trim());
+                        if (_appApiProxyError != null) {
+                          setState(() => _appApiProxyError = null);
+                        }
+                      },
+                      onSubmitted: (v) => _validateProxyUrl(
+                        v,
+                        (err) => _appApiProxyError = err,
+                      ),
+                      onEditingComplete: () => _validateProxyUrl(
+                        _appApiProxyCtrl.text,
+                        (err) => _appApiProxyError = err,
+                      ),
                       decoration: InputDecoration(
                         labelText:
                             t.ptilo.app_api_custom_proxy_pxveapi_appapiproxy,
+                        errorText: _appApiProxyError,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
                         ),
@@ -607,11 +659,24 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
                     TextField(
                       key: const ValueKey('net_github_proxy'),
                       controller: _githubProxyCtrl,
-                      onChanged: (v) =>
-                          store.setValue('network.githubProxy', v.trim()),
+                      onChanged: (v) {
+                        store.setValue('network.githubProxy', v.trim());
+                        if (_githubProxyError != null) {
+                          setState(() => _githubProxyError = null);
+                        }
+                      },
+                      onSubmitted: (v) => _validateProxyUrl(
+                        v,
+                        (err) => _githubProxyError = err,
+                      ),
+                      onEditingComplete: () => _validateProxyUrl(
+                        _githubProxyCtrl.text,
+                        (err) => _githubProxyError = err,
+                      ),
                       decoration: InputDecoration(
                         labelText:
                             t.ptilo.github_asset_accelerator_prefix_githubproxy,
+                        errorText: _githubProxyError,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
                         ),
@@ -664,16 +729,25 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
                             child: TextField(
                               key: const ValueKey('net_proxy_host'),
                               controller: _proxyHostCtrl,
-                              onSubmitted: (v) => store.setValue(
-                                'network.desktopProxyHost',
-                                v.trim(),
-                              ),
-                              onChanged: (v) => store.setValue(
-                                'network.desktopProxyHost',
-                                v.trim(),
-                              ),
+                              onSubmitted: (v) {
+                                final host = v.trim();
+                                store.setValue('network.desktopProxyHost', host);
+                                final schemePrefix = proxyType == 'SOCKS5' ? 'socks5' : 'http';
+                                final port = _proxyPortCtrl.text.trim().isEmpty ? '7890' : _proxyPortCtrl.text.trim();
+                                _validateProxyUrl(
+                                  host.isEmpty ? '' : '$schemePrefix://$host:$port',
+                                  (err) => _desktopProxyError = err,
+                                );
+                              },
+                              onChanged: (v) {
+                                store.setValue('network.desktopProxyHost', v.trim());
+                                if (_desktopProxyError != null) {
+                                  setState(() => _desktopProxyError = null);
+                                }
+                              },
                               decoration: InputDecoration(
                                 labelText: t.ptilo.proxy_host_host,
+                                errorText: _desktopProxyError,
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(16),
                                 ),

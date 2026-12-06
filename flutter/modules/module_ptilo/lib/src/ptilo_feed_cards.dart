@@ -11,6 +11,7 @@ import 'ptilo_artist_and_tag_badges.dart';
 import 'ptilo_async_image.dart';
 import 'ptilo_context_menu_and_ugoira.dart';
 import 'ptilo_masonry_grid.dart';
+import 'ptilo_tag_action_menu.dart';
 import 'ptilo_workspace_controller.dart';
 
 export 'ptilo_action_controls.dart';
@@ -41,8 +42,12 @@ class PtiloOverlayArtworkCard extends StatefulWidget {
     this.rankBadge,
     this.metaBadge,
     this.onOpenPage,
+    this.onToggleKeep,
     this.onQuickDownload,
     this.showQuickDownload = false,
+    this.onToggleFavoriteTag,
+    this.onToggleMuteTag,
+    this.onSearchTagFromMenu,
   });
 
   final PtiloArtworkItem artwork;
@@ -62,8 +67,12 @@ class PtiloOverlayArtworkCard extends StatefulWidget {
   final int? rankBadge;
   final String? metaBadge;
   final ValueChanged<int>? onOpenPage;
+  final VoidCallback? onToggleKeep;
   final VoidCallback? onQuickDownload;
   final bool showQuickDownload;
+  final ValueChanged<String>? onToggleFavoriteTag;
+  final ValueChanged<String>? onToggleMuteTag;
+  final ValueChanged<String>? onSearchTagFromMenu;
 
   @override
   State<PtiloOverlayArtworkCard> createState() =>
@@ -167,6 +176,7 @@ class _PtiloOverlayArtworkCardState extends State<PtiloOverlayArtworkCard> {
                   onTap: (idx) {
                     if (idx != _activePage) {
                       setState(() => _activePage = idx);
+                      return;
                     }
                     if (widget.onOpenPage != null) {
                       widget.onOpenPage!(idx);
@@ -412,12 +422,14 @@ class _PtiloOverlayArtworkCardState extends State<PtiloOverlayArtworkCard> {
     );
     return PtiloSceneContextMenuRegion(
       title: art.title,
+      artworkId: art.id,
       bookmarked: widget.bookmarked,
       isKept: widget.isKept,
+      onOpenDetail: widget.onOpenDetail,
       onToggleBookmark: widget.onToggleBookmark,
-      onToggleKeep: widget.onOpenDetail,
+      onToggleKeep: widget.onToggleKeep,
       onOpenArtist: widget.onOpenArtist,
-      onQuickDownload: widget.onQuickDownload ?? widget.onOpenDetail,
+      onQuickDownload: widget.onQuickDownload,
       child: card,
     );
   }
@@ -445,28 +457,41 @@ class _PtiloOverlayArtworkCardState extends State<PtiloOverlayArtworkCard> {
       runSpacing: 3,
       children: [
         for (final tag in classifiedTags.take(maxVisibleTags))
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-            decoration: BoxDecoration(
-              color: tag.kind == TagHighlightKind.favorite
-                  ? scheme.primaryContainer.withValues(alpha: 0.85)
-                  : tag.kind == TagHighlightKind.blocked
-                  ? scheme.errorContainer.withValues(alpha: 0.85)
-                  : tagBg,
-              borderRadius: BorderRadius.circular(5),
-            ),
-            child: Text(
-              '#${tag.name}',
-              style: TextStyle(
+          PtiloTagMenuRegion(
+            tag: tag.name,
+            isFavorite: widget.favoriteTags.contains(tag.name),
+            isMuted: widget.blockedTags.contains(tag.name),
+            openMenuOnTap: true,
+            onToggleFavorite: widget.onToggleFavoriteTag == null
+                ? null
+                : () => widget.onToggleFavoriteTag!(tag.name),
+            onToggleMute: widget.onToggleMuteTag == null
+                ? null
+                : () => widget.onToggleMuteTag!(tag.name),
+            onSearchTagFromMenu: widget.onSearchTagFromMenu,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+              decoration: BoxDecoration(
                 color: tag.kind == TagHighlightKind.favorite
-                    ? scheme.onPrimaryContainer
+                    ? scheme.primaryContainer.withValues(alpha: 0.85)
                     : tag.kind == TagHighlightKind.blocked
-                    ? scheme.onErrorContainer
-                    : tagFg,
-                fontSize: 9.5,
-                fontWeight: tag.kind == TagHighlightKind.normal
-                    ? FontWeight.w500
-                    : FontWeight.w700,
+                    ? scheme.errorContainer.withValues(alpha: 0.85)
+                    : tagBg,
+                borderRadius: BorderRadius.circular(5),
+              ),
+              child: Text(
+                '#${tag.name}',
+                style: TextStyle(
+                  color: tag.kind == TagHighlightKind.favorite
+                      ? scheme.onPrimaryContainer
+                      : tag.kind == TagHighlightKind.blocked
+                      ? scheme.onErrorContainer
+                      : tagFg,
+                  fontSize: 9.5,
+                  fontWeight: tag.kind == TagHighlightKind.normal
+                      ? FontWeight.w500
+                      : FontWeight.w700,
+                ),
               ),
             ),
           ),

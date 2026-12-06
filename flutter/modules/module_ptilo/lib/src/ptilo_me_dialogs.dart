@@ -7,6 +7,7 @@ import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 
+import 'ptilo_action_controls.dart';
 import 'ptilo_async_image.dart';
 import 'ptilo_workspace_controller.dart';
 
@@ -303,21 +304,24 @@ class _PtiloAuthManageDialogState extends State<_PtiloAuthManageDialog> {
                     ],
                   ],
                   const Divider(height: 20),
-                  M3EButtonGroup(
-                    type: M3EButtonGroupType.connected,
-                    size: M3EButtonSize.xs,
-                    style: M3EButtonStyle.tonal,
-                    selectedIndex: _loginTab,
-                    selectionRequired: true,
-                    onSelectedIndexChanged: (idx) {
-                      if (idx != null) setState(() => _loginTab = idx);
-                    },
-                    actions: [
-                      M3EButtonGroupAction(
-                        label: Text(t.ptilo.generate_pkce_oauth_sign_in_link),
-                      ),
-                      M3EButtonGroupAction(label: Text(t.ptilo.token_sign_in)),
-                    ],
+                  ptiloConnectedTabScope(
+                    context,
+                    child: M3EButtonGroup(
+                      type: M3EButtonGroupType.connected,
+                      size: ptiloConnectedTabSize,
+                      style: M3EButtonStyle.tonal,
+                      selectedIndex: _loginTab,
+                      selectionRequired: true,
+                      onSelectedIndexChanged: (idx) {
+                        if (idx != null) setState(() => _loginTab = idx);
+                      },
+                      actions: [
+                        M3EButtonGroupAction(
+                          label: Text(t.ptilo.generate_pkce_oauth_sign_in_link),
+                        ),
+                        M3EButtonGroupAction(label: Text(t.ptilo.token_sign_in)),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 12),
                   if (_loginTab == 0) ...[
@@ -599,25 +603,28 @@ class _PtiloFollowingUsersDialogState
                     children: [
                       Row(
                         children: [
-                          M3EButtonGroup(
-                            type: M3EButtonGroupType.connected,
-                            size: M3EButtonSize.xs,
-                            style: M3EButtonStyle.tonal,
-                            selectedIndex: _restrictIdx,
-                            selectionRequired: true,
-                            onSelectedIndexChanged: (idx) {
-                              if (idx != null) {
-                                setState(() => _restrictIdx = idx);
-                              }
-                            },
-                            actions: [
-                              M3EButtonGroupAction(
-                                label: Text(t.ptilo.public_follow),
-                              ),
-                              M3EButtonGroupAction(
-                                label: Text(t.ptilo.private_follow),
-                              ),
-                            ],
+                          ptiloConnectedTabScope(
+                            context,
+                            child: M3EButtonGroup(
+                              type: M3EButtonGroupType.connected,
+                              size: ptiloConnectedTabSize,
+                              style: M3EButtonStyle.tonal,
+                              selectedIndex: _restrictIdx,
+                              selectionRequired: true,
+                              onSelectedIndexChanged: (idx) {
+                                if (idx != null) {
+                                  setState(() => _restrictIdx = idx);
+                                }
+                              },
+                              actions: [
+                                M3EButtonGroupAction(
+                                  label: Text(t.ptilo.public_follow),
+                                ),
+                                M3EButtonGroupAction(
+                                  label: Text(t.ptilo.private_follow),
+                                ),
+                              ],
+                            ),
                           ),
                           const SizedBox(width: 8),
                           Expanded(

@@ -69,16 +69,16 @@ class _PtiloRecommendViewState extends State<PtiloRecommendView> {
 
     final tabs = <M3EButtonGroupAction>[
       M3EButtonGroupAction(
-        icon: PtiloVectorIcon(PtiloVectorIconData.recommend, size: 16),
+        icon: PtiloVectorIcon(PtiloVectorIconData.recommend, size: 18),
         label: const Text('推荐内容'),
       ),
       M3EButtonGroupAction(
-        icon: PtiloVectorIcon(PtiloVectorIconData.label, size: 16),
+        icon: PtiloVectorIcon(PtiloVectorIconData.label, size: 18),
         label: Text(t.ptilo.hot_tags),
       ),
       if (_showR18Tab)
         const M3EButtonGroupAction(
-          icon: Icon(Icons.explicit_rounded, size: 16),
+          icon: Icon(Icons.explicit_rounded, size: 18),
           label: Text('R-18'),
         ),
     ];
@@ -96,17 +96,20 @@ class _PtiloRecommendViewState extends State<PtiloRecommendView> {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final compactActions = constraints.maxWidth < 880;
-                  final tabStrip = M3EButtonGroup(
-                    key: const ValueKey('ptilo_recommend_segments'),
-                    type: M3EButtonGroupType.connected,
-                    size: M3EButtonSize.xs,
-                    style: M3EButtonStyle.tonal,
-                    selectedIndex: effectivePage,
-                    selectionRequired: true,
-                    onSelectedIndexChanged: (idx) {
-                      if (idx != null) setState(() => _pageIndex = idx);
-                    },
-                    actions: tabs,
+                  final tabStrip = ptiloConnectedTabScope(
+                    context,
+                    child: M3EButtonGroup(
+                      key: const ValueKey('ptilo_recommend_segments'),
+                      type: M3EButtonGroupType.connected,
+                      size: ptiloConnectedTabSize,
+                      style: M3EButtonStyle.tonal,
+                      selectedIndex: effectivePage,
+                      selectionRequired: true,
+                      onSelectedIndexChanged: (idx) {
+                        if (idx != null) setState(() => _pageIndex = idx);
+                      },
+                      actions: tabs,
+                    ),
                   );
 
                   final actionStrip = Wrap(
@@ -119,7 +122,6 @@ class _PtiloRecommendViewState extends State<PtiloRecommendView> {
                           vectorIcon: c.layoutMode == PtiloFeedLayoutMode.grid
                               ? PtiloVectorIconData.gridView
                               : PtiloVectorIconData.listView,
-                          size: 38,
                           onTap: c.cycleLayoutMode,
                           onLongPress: widget.onOpenLayoutPopover,
                         ),
@@ -130,7 +132,6 @@ class _PtiloRecommendViewState extends State<PtiloRecommendView> {
                         ),
                       PtiloStandaloneIconSquare(
                         vectorIcon: PtiloVectorIconData.play,
-                        size: 38,
                         onTap: widget.onOpenQuickReview,
                       ),
                       Tooltip(
@@ -156,12 +157,12 @@ class _PtiloRecommendViewState extends State<PtiloRecommendView> {
                               });
                             },
                             child: SizedBox(
-                              width: 38,
-                              height: 38,
+                              width: kPtiloActionButtonSize,
+                              height: kPtiloActionButtonSize,
                               child: Center(
                                 child: PtiloVectorIcon(
                                   PtiloVectorIconData.r18Badge,
-                                  size: 19,
+                                  size: kPtiloActionIconSize,
                                   color: _showR18Tab && effectivePage == 2
                                       ? scheme.onErrorContainer
                                       : scheme.onSurfaceVariant,
@@ -173,12 +174,10 @@ class _PtiloRecommendViewState extends State<PtiloRecommendView> {
                       ),
                       PtiloStandaloneIconSquare(
                         vectorIcon: PtiloVectorIconData.refresh,
-                        size: 38,
                         onTap: () => c.loadRecommendFeed(refresh: true),
                       ),
                       PtiloStandaloneIconSquare(
                         vectorIcon: PtiloVectorIconData.settings,
-                        size: 38,
                         onTap: widget.onOpenSettings,
                       ),
                       if (widget.desktopMoreMenu != null)
@@ -284,9 +283,15 @@ class _PtiloRecommendViewState extends State<PtiloRecommendView> {
                         onOpenPage: (idx) =>
                             widget.onOpenDetail(art, page: idx),
                         onToggleBookmark: () => c.toggleBookmark(art),
+                        onToggleKeep: () => c.toggleKeep(art),
                         onOpenArtist: () =>
                             widget.onOpenArtist(art.artistId, art.artistName),
                         onQuickDownload: () => c.enqueueDownload(art),
+                        onToggleFavoriteTag: c.toggleFavoriteTag,
+                        onToggleMuteTag: (tag) => c.mutedTags.contains(tag)
+                            ? c.removeMuteTag(tag)
+                            : c.addMuteTag(tag),
+                        onSearchTagFromMenu: widget.onOpenTagSearch,
                       ),
                     );
                   },
@@ -484,9 +489,15 @@ class _PtiloRecommendViewState extends State<PtiloRecommendView> {
                 blockedTags: c.mutedTags.toSet(),
                 onOpenDetail: () => widget.onOpenDetail(art),
                 onToggleBookmark: () => c.toggleBookmark(art),
+                onToggleKeep: () => c.toggleKeep(art),
                 onOpenArtist: () =>
                     widget.onOpenArtist(art.artistId, art.artistName),
                 onQuickDownload: () => c.enqueueDownload(art),
+                onToggleFavoriteTag: c.toggleFavoriteTag,
+                onToggleMuteTag: (tag) => c.mutedTags.contains(tag)
+                    ? c.removeMuteTag(tag)
+                    : c.addMuteTag(tag),
+                onSearchTagFromMenu: widget.onOpenTagSearch,
               ),
             );
           },
@@ -513,26 +524,15 @@ class _RecommendMediaLensButton extends StatelessWidget {
       (PtiloMediaLens.illust, '插画·漫画', Icons.image_rounded),
       (PtiloMediaLens.novel, '小说', Icons.menu_book_rounded),
     ];
-    return PopupMenuButton<PtiloMediaLens>(
+    return VenireMoreMenuButton(
       tooltip: '媒体透镜',
-      onSelected: onSelect,
-      itemBuilder: (context) => [
+      itemsBuilder: (context) => [
         for (final (lens, label, icon) in options)
-          PopupMenuItem<PtiloMediaLens>(
-            value: lens,
-            child: Row(
-              children: [
-                Icon(
-                  icon,
-                  size: 18,
-                  color: selected == lens
-                      ? scheme.primary
-                      : scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 8),
-                Text(label),
-              ],
-            ),
+          VenireMoreMenuItem(
+            icon: icon,
+            label: label,
+            checked: selected == lens,
+            onPressed: () => onSelect(lens),
           ),
       ],
       child: Material(
@@ -542,13 +542,13 @@ class _RecommendMediaLensButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         clipBehavior: Clip.antiAlias,
         child: SizedBox(
-          width: 38,
-          height: 38,
+          width: kPtiloActionButtonSize,
+          height: kPtiloActionButtonSize,
           child: Icon(
             selected == PtiloMediaLens.novel
                 ? Icons.menu_book_rounded
                 : Icons.grid_view_rounded,
-            size: 19,
+            size: kPtiloActionIconSize,
             color: selected != PtiloMediaLens.all
                 ? scheme.onPrimaryContainer
                 : scheme.onSurfaceVariant,

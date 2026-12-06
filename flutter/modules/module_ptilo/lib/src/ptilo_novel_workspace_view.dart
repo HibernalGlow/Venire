@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:module_ptilo/i18n/strings.g.dart';
 
 import 'package:venire_contracts/venire_contracts.dart';
+import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 
@@ -141,28 +142,36 @@ class _PtiloNovelWorkspaceViewState extends State<PtiloNovelWorkspaceView> {
                     onPressed: c.bubbles.popOneLevel,
                     icon: const Icon(Icons.close_rounded, size: 19),
                   ),
-                  PopupMenuButton<String>(
+                  VenireMoreMenuButton(
                     key: const ValueKey('ptilo_novel_more_menu'),
                     tooltip: '作品工具',
-                    icon: const Icon(Icons.more_vert_rounded, size: 19),
-                    onSelected: (value) {
-                      if (value == 'series' &&
-                          (novel.seriesTitle ?? '').isNotEmpty) {
-                        showPtiloSeriesDialog(
-                          context,
-                          seriesTitle: novel.seriesTitle!,
-                          authorName: novel.authorName,
-                          chapters: [
-                            (
-                              id: novelId,
-                              title: novel.title,
-                              summary: '当前章节 · ${novel.text.length} 字',
-                            ),
-                          ],
-                          onOpenChapter: (_) {},
-                        );
-                      } else if (value == 'merge') {
-                        showPtiloNovelMergeStudioSheet(
+                    size: 36,
+                    iconSize: 19,
+                    itemsBuilder: (menuContext) => [
+                      if ((novel.seriesTitle ?? '').isNotEmpty)
+                        VenireMoreMenuItem(
+                          key: const ValueKey('novel_workspace_series_btn'),
+                          icon: Icons.collections_bookmark_outlined,
+                          label: '查看系列目录',
+                          onPressed: () => showPtiloSeriesDialog(
+                            context,
+                            seriesTitle: novel.seriesTitle!,
+                            authorName: novel.authorName,
+                            chapters: [
+                              (
+                                id: novelId,
+                                title: novel.title,
+                                summary: '当前章节 · ${novel.text.length} 字',
+                              ),
+                            ],
+                            onOpenChapter: (_) {},
+                          ),
+                        ),
+                      VenireMoreMenuItem(
+                        key: const ValueKey('novel_workspace_merge_btn'),
+                        icon: Icons.merge_type_rounded,
+                        label: t.ptilo.batch_novel_merge_studio,
+                        onPressed: () => showPtiloNovelMergeStudioSheet(
                           context,
                           client: c.client,
                           items: [
@@ -176,59 +185,21 @@ class _PtiloNovelWorkspaceViewState extends State<PtiloNovelWorkspaceView> {
                               seriesTitle: novel.seriesTitle,
                             ),
                           ],
-                        );
-                      } else if (value == 'handoff_fushi' &&
-                          widget.onHandoffNovelToFushi != null) {
-                        widget.onHandoffNovelToFushi!(
-                          novelId: novelId,
-                          title: novel.title,
-                          contentText: novel.text,
-                          authorName: novel.authorName,
-                          seriesId: novel.seriesId?.toString(),
-                          seriesTitle: novel.seriesTitle,
-                        );
-                      }
-                    },
-                    itemBuilder: (context) => [
-                      if ((novel.seriesTitle ?? '').isNotEmpty)
-                        const PopupMenuItem<String>(
-                          key: ValueKey('novel_workspace_series_btn'),
-                          value: 'series',
-                          child: ListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            leading: Icon(
-                              Icons.collections_bookmark_outlined,
-                              size: 18,
-                            ),
-                            title: Text('查看系列目录'),
-                          ),
-                        ),
-                      PopupMenuItem<String>(
-                        key: const ValueKey('novel_workspace_merge_btn'),
-                        value: 'merge',
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: const Icon(
-                            Icons.merge_type_rounded,
-                            size: 18,
-                          ),
-                          title: Text(t.ptilo.batch_novel_merge_studio),
                         ),
                       ),
                       if (widget.onHandoffNovelToFushi != null)
-                        PopupMenuItem<String>(
+                        VenireMoreMenuItem(
                           key: const ValueKey('ptilo_handoff_fushi_novel_btn'),
-                          value: 'handoff_fushi',
-                          child: ListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            leading: const Icon(
-                              Icons.auto_stories_rounded,
-                              size: 18,
-                            ),
-                            title: Text(t.ptilo.hand_off_to_fushi_novel_reader),
+                          icon: Icons.auto_stories_rounded,
+                          label: t.ptilo.hand_off_to_fushi_novel_reader,
+                          dividerBefore: true,
+                          onPressed: () => widget.onHandoffNovelToFushi!(
+                            novelId: novelId,
+                            title: novel.title,
+                            contentText: novel.text,
+                            authorName: novel.authorName,
+                            seriesId: novel.seriesId?.toString(),
+                            seriesTitle: novel.seriesTitle,
                           ),
                         ),
                     ],

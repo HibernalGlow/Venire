@@ -171,6 +171,10 @@ class PtiloSettingsStore extends ChangeNotifier {
     }
     final fromJson = _readNested(key);
     if (fromJson is bool) return fromJson;
+    if (fromJson is String) {
+      if (fromJson.toLowerCase() == 'true') return true;
+      if (fromJson.toLowerCase() == 'false') return false;
+    }
     return fallback;
   }
 
@@ -182,6 +186,10 @@ class PtiloSettingsStore extends ChangeNotifier {
     }
     final fromJson = _readNested(key);
     if (fromJson is num) return fromJson.toInt();
+    if (fromJson is String) {
+      final parsed = int.tryParse(fromJson);
+      if (parsed != null) return parsed;
+    }
     return fallback;
   }
 
@@ -193,14 +201,31 @@ class PtiloSettingsStore extends ChangeNotifier {
     }
     final fromJson = _readNested(key);
     if (fromJson is num) return fromJson.toDouble();
+    if (fromJson is String) {
+      final parsed = double.tryParse(fromJson);
+      if (parsed != null) return parsed;
+    }
     return fallback;
   }
 
+  bool hasKey(String key) =>
+      _kvCache.containsKey(key) || _readNested(key) != null;
+
   Object? _readNested(String dottedKey) {
+    if (_rawSnapshot.containsKey(dottedKey)) {
+      return _rawSnapshot[dottedKey];
+    }
     final parts = dottedKey.split('.');
     Object? cur = _rawSnapshot;
     for (final p in parts) {
-      if (cur is Map<String, Object?> && cur.containsKey(p)) {
+      if (cur is String && cur.trimLeft().startsWith('{')) {
+        try {
+          cur = jsonDecode(cur);
+        } catch (_) {
+          return null;
+        }
+      }
+      if (cur is Map && cur.containsKey(p)) {
         cur = cur[p];
       } else {
         return null;
@@ -238,16 +263,21 @@ class PtiloSettingsStore extends ChangeNotifier {
       if (exported.trim().isNotEmpty) {
         final decoded = jsonDecode(exported);
         if (decoded is Map) {
+          final map = decoded.cast<String, Object?>();
           _rawSnapshot
             ..clear()
-            ..addAll(decoded.cast<String, Object?>());
+            ..addAll(map);
+          _flattenIntoKvCache(map);
           _restoreMePlacementsFromSnapshot();
         }
       }
-      // 同步常用 CLI 键（兼容旧版 SettingsKeyAccess）
+      await _hydrateMePlacementsFromRust();
       for (final key in const [
         'ui.theme',
         'ui.language',
+        'network.directConnect',
+        'network.useSecureDns',
+        'network.imageHostMode',
         'network.direct_connect',
         'network.secure_dns',
         'network.image_host_mode',
@@ -257,9 +287,7 @@ class PtiloSettingsStore extends ChangeNotifier {
         try {
           final v = await client.getSetting(key);
           if (v != null) _kvCache[key] = v;
-        } catch (_) {
-          // 单个 key 在回环模式下可能不存在，忽略继续
-        }
+        } catch (_) {}
       }
       _hydrated = true;
     } catch (e) {
@@ -297,16 +325,40 @@ class PtiloSettingsStore extends ChangeNotifier {
     }
   }
 
-  /// 导出完整 JSON 字符串（供备份与恢复分区使用）。
-  Future<String> exportFullJson() async {
+  void _flattenIntoKvCache(Map<String, Object?> map, [String prefix = '']) {
+    for (final entry in map.entries) {
+      final key = prefix.isEmpty ? entry.key : '$prefix.${entry.key}';
+      final val = entry.value;
+      if (val == null || entry.key == 'ptiloAccount') continue;
+      if (val is Map) {
+        _flattenIntoKvCache(val.cast<String, Object?>(), key);
+      } else if (key.contains('.')) {
+        _kvCache[key] = val.toString();
+      }
+    }
+  }
+
+  /// 导出完整 JSON 字符串（供备份与恢复分区使用；`includeAccount` 默认 false 为显式 opt-in）。
+  Future<String> exportFullJson({bool includeAccount = false}) async {
     try {
+      if (includeAccount) {
+        final resp = await client.transport.invoke('settings.export', {
+          'includeAccount': true,
+        });
+        final res = resp.result;
+        if (res is Map) {
+          final data = res['data'] is Map ? res['data'] as Map : res;
+          final raw = data['json'] as String?;
+          if (raw != null && raw.trim().isNotEmpty) return raw;
+        }
+      }
       final raw = await client.exportSettingsJson();
       if (raw.trim().isNotEmpty) return raw;
     } catch (_) {}
     return const JsonEncoder.withIndent('  ').convert(_rawSnapshot);
   }
 
-  /// 导入完整 JSON 字符串至 Kotlin 后端并重新拉取（兼容原版 Ptilo / Shaft 完整导出快照）。
+  /// 导入完整 JSON 字符串至 Rust 后端并重新拉取（兼容原版 Ptilo / Shaft 完整导出快照）。
   Future<bool> importFullJson(String rawJson) async {
     final outcome = await importFullJsonDetailed(rawJson);
     return outcome.ok;
@@ -314,7 +366,7 @@ class PtiloSettingsStore extends ChangeNotifier {
 
   /// 导入完整 JSON 并返回结构化结果：
   /// - 完整设置（含顶层字段、`ptiloExtensions`、搜索预设、Booru 站点、WebDAV 配置与小组件布局）
-  ///   交由纯血 Kotlin `settings.import`（`ShaftSettingsCompat`）解析持久化；
+  ///   交由 Rust `settings.import`（Shaft 兼容解码 + 范围 clamp）解析持久化；
   /// - 若 JSON 中携带 `ptiloAccount.refreshToken`，单独提取返回给上层通过 `auth.login_refresh_token`
   ///   恢复 Pixiv 登录态，避免把账号凭据残留在普通设置快照内存里。
   Future<({bool ok, String? accountRefreshToken, String? error})>
@@ -338,14 +390,15 @@ class PtiloSettingsStore extends ChangeNotifier {
         }
       }
       await client.importSettingsJson(rawJson);
-      // 优先以 Kotlin 后端标准化后的快照覆盖本地缓存，确保字段清洗与默认值对齐。
+      // 优先以 Rust 后端标准化后的快照覆盖本地缓存，确保字段清洗与默认值对齐。
       final normalized = await _tryExportSnapshot();
+      final nextMap = normalized ??
+          (Map<String, Object?>.from(map)..remove('ptiloAccount'));
       _rawSnapshot
         ..clear()
-        ..addAll(
-          normalized ??
-              (Map<String, Object?>.from(map)..remove('ptiloAccount')),
-        );
+        ..addAll(nextMap);
+      _kvCache.clear();
+      _flattenIntoKvCache(nextMap);
       _restoreMePlacementsFromSnapshot();
       _lastError = null;
       _safeNotify();
@@ -367,16 +420,22 @@ class PtiloSettingsStore extends ChangeNotifier {
     return null;
   }
 
-  /// 运行 Kotlin 后端网络与系统诊断（`system.diagnostics`）。
+  /// 运行 Rust 四维网络诊断（`network.diagnose`，GAP-NET-005），回环模式不支持时回退 `system.diagnostics`。
   Future<void> runDiagnostics() async {
     if (_runningDiagnostics) return;
     _runningDiagnostics = true;
     notifyListeners();
     try {
-      final resp = await client.transport.invoke('system.diagnostics');
-      _lastDiagnosticsJson = const JsonEncoder.withIndent(
-        '  ',
-      ).convert(resp.result ?? {'ok': resp.ok, 'error': resp.error?.message});
+      Map<String, Object?> payload;
+      try {
+        payload = await client.diagnoseNetworkRust();
+      } catch (_) {
+        final resp = await client.transport.invoke('system.diagnostics');
+        payload = resp.result is Map<String, Object?>
+            ? resp.result! as Map<String, Object?>
+            : {'ok': resp.ok, 'error': resp.error?.message};
+      }
+      _lastDiagnosticsJson = const JsonEncoder.withIndent('  ').convert(payload);
     } catch (e) {
       _lastDiagnosticsJson = t.ptilo.diagnostic_call_failed_e(ph1: e);
     } finally {
@@ -385,41 +444,78 @@ class PtiloSettingsStore extends ChangeNotifier {
     }
   }
 
-  /// 更新「我的」小组件布局并持久化到 Kotlin 后端。
+  /// 更新「我的」小组件布局并通过 Rust 一等小组件 RPC 持久化（GAP-SET-003）。
   Future<void> updateMePlacements(List<PtiloMeWidgetPlacement> next) async {
     _mePlacements = List.of(next);
-    _writeNested(
-      'ptiloExtensions.widgetBoards.me.items',
-      _mePlacements.map((e) => e.toJson()).toList(growable: false),
-    );
+    final itemsJson = _mePlacements.map((e) => e.toJson()).toList(growable: false);
+    _writeNested('ptiloExtensions.widgetBoards.me.items', itemsJson);
     notifyListeners();
-    await persistSnapshot();
+    final boardPayload = jsonEncode({
+      'widgetBoards': {
+        'me': {'items': itemsJson},
+      },
+    });
+    try {
+      await client.transport.invoke('sync.widget_boards.import', {
+        'json': boardPayload,
+      });
+    } catch (_) {
+      await persistSnapshot();
+    }
   }
 
   Future<void> resetMePlacements() =>
       updateMePlacements(kDefaultMeWidgetPlacements);
 
-  void _restoreMePlacementsFromSnapshot() {
-    final raw = _readNested('ptiloExtensions.widgetBoards.me.items');
-    if (raw is List && raw.isNotEmpty) {
-      final parsed = <PtiloMeWidgetPlacement>[];
-      final seen = <String>{};
-      for (final entry in raw) {
-        if (entry is Map) {
-          final p = PtiloMeWidgetPlacement.fromJson(
-            entry.cast<String, Object?>(),
-          );
-          if (PtiloMeWidgetIds.all.contains(p.id) && seen.add(p.id)) {
-            parsed.add(p);
+  Future<void> _hydrateMePlacementsFromRust() async {
+    try {
+      final resp = await client.transport.invoke('sync.widget_boards.export');
+      final res = resp.result;
+      String? raw;
+      if (res is Map) {
+        final data = res['data'] is Map ? res['data'] as Map : res;
+        raw = data['json'] as String?;
+      }
+      if (raw != null && raw.trim().isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          final boards = decoded['widgetBoards'] is Map
+              ? decoded['widgetBoards'] as Map
+              : decoded;
+          final me = boards['me'];
+          if (me is Map && me['items'] is List) {
+            _applyParsedMePlacements(me['items'] as List);
           }
         }
       }
-      for (final def in kDefaultMeWidgetPlacements) {
-        if (seen.add(def.id)) parsed.add(def);
+    } catch (_) {}
+  }
+
+  void _restoreMePlacementsFromSnapshot() {
+    final raw = _readNested('ptiloExtensions.widgetBoards.me.items');
+    if (raw is List && raw.isNotEmpty) {
+      _applyParsedMePlacements(raw);
+    }
+  }
+
+  void _applyParsedMePlacements(List<dynamic> raw) {
+    final parsed = <PtiloMeWidgetPlacement>[];
+    final seen = <String>{};
+    for (final entry in raw) {
+      if (entry is Map) {
+        final p = PtiloMeWidgetPlacement.fromJson(
+          entry.cast<String, Object?>(),
+        );
+        if (PtiloMeWidgetIds.all.contains(p.id) && seen.add(p.id)) {
+          parsed.add(p);
+        }
       }
-      if (parsed.isNotEmpty) {
-        _mePlacements = parsed;
-      }
+    }
+    for (final def in kDefaultMeWidgetPlacements) {
+      if (seen.add(def.id)) parsed.add(def);
+    }
+    if (parsed.isNotEmpty) {
+      _mePlacements = parsed;
     }
   }
 }

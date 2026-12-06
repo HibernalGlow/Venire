@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:module_ptilo/i18n/strings.g.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:venire_design_system/venire_design_system.dart';
 
 import 'ptilo_ai_compare_viewer.dart';
 import 'ptilo_detail_comments_pane.dart';
@@ -26,6 +27,7 @@ class PtiloLiveDetailHost extends StatefulWidget {
     required this.onClose,
     required this.onOpenArtwork,
     required this.onOpenTagSearch,
+    this.onSearchTagFromMenu,
     required this.onHandoffToRossi,
     required this.onHandoffNovel,
     this.settingsStore,
@@ -39,6 +41,7 @@ class PtiloLiveDetailHost extends StatefulWidget {
   final VoidCallback onClose;
   final void Function(PtiloArtworkItem art, {int page}) onOpenArtwork;
   final ValueChanged<String> onOpenTagSearch;
+  final ValueChanged<String>? onSearchTagFromMenu;
   final void Function(PtiloArtworkItem art, {int page}) onHandoffToRossi;
   final Future<void> Function({
     required String novelId,
@@ -61,6 +64,7 @@ class _PtiloLiveDetailHostState extends State<PtiloLiveDetailHost> {
   late PtiloDetailPresentationStyle _presentationStyle;
   PtiloDetailSidebarSide _sidebarSide = PtiloDetailSidebarSide.right;
   bool _sidebarPinned = true;
+  double _sidebarWidth = 420;
   PtiloDetailContentLayout _contentLayout = PtiloDetailContentLayout.classic;
   bool _showFullComments = false;
 
@@ -70,6 +74,13 @@ class _PtiloLiveDetailHostState extends State<PtiloLiveDetailHost> {
     _presentationStyle = widget.isPhone
         ? PtiloDetailPresentationStyle.floatingCenter
         : PtiloDetailPresentationStyle.sidePanel;
+    final savedWidth = widget.settingsStore?.doubleValue(
+      'detail.sidebarWidth',
+      420.0,
+    );
+    if (savedWidth != null && savedWidth >= 280.0 && savedWidth <= 820.0) {
+      _sidebarWidth = savedWidth;
+    }
     widget.controller.loadArtworkDetailExtras(widget.artwork);
   }
 
@@ -128,63 +139,38 @@ class _PtiloLiveDetailHostState extends State<PtiloLiveDetailHost> {
     });
   }
 
-  List<PopupMenuEntry<String>> _buildMoreMenuItems(BuildContext context) => [
-    PopupMenuItem<String>(
-      value: 'handoff_rossi',
-      child: ListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        leading: const Icon(Icons.menu_book_rounded, size: 18),
-        title: Text(
+  List<VenireMoreMenuItem> _buildMoreMenuItems(BuildContext context) => [
+    VenireMoreMenuItem(
+      icon: Icons.menu_book_rounded,
+      label:
           t.ptilo.hand_off_to_the_rossi_reader_for_lossless_full_screen_viewing,
-        ),
-      ),
+      onPressed: () => _handleMoreAction('handoff_rossi'),
     ),
-    const PopupMenuItem<String>(
-      value: 'spherical_cap',
-      child: ListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        leading: Icon(Icons.public_rounded, size: 18),
-        title: Text('切换球冠空间视图'),
-      ),
+    VenireMoreMenuItem(
+      icon: Icons.public_rounded,
+      label: '切换球冠空间视图',
+      onPressed: () => _handleMoreAction('spherical_cap'),
     ),
-    const PopupMenuItem<String>(
-      value: 'danmaku_control',
-      child: ListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        leading: Icon(Icons.subtitles_rounded, size: 18),
-        title: Text('弹幕数据源与过滤抽屉'),
-      ),
+    VenireMoreMenuItem(
+      icon: Icons.subtitles_rounded,
+      label: '弹幕数据源与过滤抽屉',
+      onPressed: () => _handleMoreAction('danmaku_control'),
     ),
-    const PopupMenuItem<String>(
-      value: 'ai_compare',
-      child: ListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        leading: Icon(Icons.compare_rounded, size: 18),
-        title: Text('AI 增强分屏对比'),
-      ),
+    VenireMoreMenuItem(
+      icon: Icons.compare_rounded,
+      label: 'AI 增强分屏对比',
+      onPressed: () => _handleMoreAction('ai_compare'),
     ),
-    const PopupMenuItem<String>(
-      value: 'reverse_search',
-      child: ListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        leading: Icon(Icons.image_search_rounded, size: 18),
-        title: Text('以图搜图 (SauceNAO / IQDB)'),
-      ),
+    VenireMoreMenuItem(
+      icon: Icons.image_search_rounded,
+      label: '以图搜图 (SauceNAO / IQDB)',
+      onPressed: () => _handleMoreAction('reverse_search'),
     ),
-    const PopupMenuDivider(),
-    const PopupMenuItem<String>(
-      value: 'close_detail',
-      child: ListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        leading: Icon(Icons.close_rounded, size: 18),
-        title: Text('关闭作品详情'),
-      ),
+    VenireMoreMenuItem(
+      icon: Icons.close_rounded,
+      label: '关闭作品详情',
+      dividerBefore: true,
+      onPressed: () => _handleMoreAction('close_detail'),
     ),
   ];
 
@@ -342,20 +328,27 @@ class _PtiloLiveDetailHostState extends State<PtiloLiveDetailHost> {
           c.openArtistBubble(art.artistId, art.artistName);
         },
         onOpenTagSearch: widget.onOpenTagSearch,
+        onSearchTagFromMenu: widget.onSearchTagFromMenu,
         onOpenReader: (page) => widget.onHandoffToRossi(art, page: page),
         onSwitchSpherical: () => setState(
           () => _contentLayout = PtiloDetailContentLayout.sphericalCap,
         ),
         onOpenFullComments: () => setState(() => _showFullComments = true),
-        moreMenuBuilder: _buildMoreMenuItems,
-        onSelectMoreAction: _handleMoreAction,
+        moreMenuItemsBuilder: _buildMoreMenuItems,
       );
     }
 
     return PtiloDetailOverlayHost(
       placement: _effectivePlacement,
       isPhone: widget.isPhone,
-      sidebarWidth: 420,
+      sidebarWidth: _sidebarWidth,
+      onResizeSidebarDelta: (delta) => setState(
+        () => _sidebarWidth = (_sidebarWidth + delta).clamp(280.0, 820.0),
+      ),
+      onResizeSidebarEnd: () => widget.settingsStore?.setValue(
+        'detail.sidebarWidth',
+        _sidebarWidth.round(),
+      ),
       onClose: widget.onClose,
       background: widget.background,
       detail: detailPane,

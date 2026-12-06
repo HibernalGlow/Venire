@@ -1,0 +1,138 @@
+{
+  "domain": "发现推荐与关注",
+  "source_md": "gaps/发现推荐与关注.md",
+  "items": [
+    {
+      "id": "GAP-DISC-007",
+      "domain": "发现推荐与关注",
+      "entry": "发现货架模块集合",
+      "input": "打开发现页",
+      "state": "默认",
+      "cmp": "9 个模块：HERO_ENTRY、PIXIVISION、PRIME_TAGS、LATEST、RECENT_HOT、SITE_RECOMMEND、CATEGORIES、SHAFT_RANKS、PLAZA",
+      "venire": "只有 5 个（hot_tags、hottest、monthly、latest、pixivision）",
+      "verdict": "部分",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/PtiloDiscoverShelfModels.kt:5-18"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_discover_view.dart:84-90"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "先确认 HERO_ENTRY/CATEGORIES/SHAFT_RANKS/PLAZA 是否另有入口，再补模块，键名对齐原版 entries.name",
+        "reuse": "",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "默认顺序等于枚举声明顺序（ModuleOrderTest L10）"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DISC-008",
+      "domain": "发现推荐与关注",
+      "entry": "推荐画师缓存/账号隔离/预览数",
+      "input": "刷新、切号、改预览数",
+      "state": "多账号",
+      "cmp": "RecommendedArtistsStore 复用缓存、按账号隔离、丢弃旧账号迟到响应、按预览数增长取作品",
+      "venire": "无 store；cards.recommendedArtistPreviewCount 无消费者",
+      "verdict": "缺失",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "RecommendedArtistsStoreTest.kt L74-L191"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_panes_visual.dart:312,532"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "缓存、账号隔离、迟到丢弃落 Rust，经 FRB 暴露，Dart 只展示",
+        "reuse": "showPtiloRecommendedArtistsDialog",
+        "tests": {
+          "rust": "迁移 L74-L191",
+          "bridge": "账号隔离往返",
+          "ui": "预览数变更后重新取作品"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DISC-009",
+      "domain": "发现推荐与关注",
+      "entry": "切换账号后货架状态清理",
+      "input": "切号",
+      "state": "货架请求在途",
+      "cmp": "PtiloDiscoverShelfLifecycleTest.kt:29-49,51-74：切 tab 保留状态，切账号清空并取消旧请求",
+      "venire": "切 tab 靠 VenireRetainedTabSwitcher 保留状态（ptilo_interactive_workspace.dart:290-293）。切账号没有取消令牌也没有请求代号：module_ptilo 搜 cancelToken、requestGeneration、abortController 零命中，_loadDiscoverShelves（ptilo_workspace_controller.dart:314）的 Future.wait 结果直接写 controller 字段，旧响应会覆盖新账号的货架。本地子频道态（ptilo_discover_view.dart:81,95）切号时也不清",
+      "verdict": "部分",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/shared/src/jvmTest/kotlin/org/nsh07/pomodoro/ui/PtiloDiscoverShelfLifecycleTest.kt:29",
+          "vendor/ptilo/shared/src/jvmTest/kotlin/org/nsh07/pomodoro/ui/PtiloDiscoverShelfLifecycleTest.kt:51"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_interactive_workspace.dart:290",
+          "flutter/modules/module_ptilo/lib/src/ptilo_discover_view.dart:81",
+          "flutter/modules/module_ptilo/lib/src/ptilo_workspace_controller.dart:314",
+          "flutter/modules/module_ptilo/lib/src/ptilo_workspace_controller.dart:862"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "给 _loadDiscoverShelves 加请求代号或取消令牌，切号时丢弃过期响应；切号清空发现货架与本地子频道态",
+        "reuse": "VenireRetainedTabSwitcher",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "切号后货架清空且旧响应不落地"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DISC-010",
+      "domain": "发现推荐与关注",
+      "entry": "发现/关注页文案",
+      "input": "切换语言",
+      "state": "非中文 locale",
+      "cmp": "全部走 i18n",
+      "venire": "「编辑模块排序」「模块排序模式…」「重置默认」「完成」「推荐画师」「留存 · 稍后」硬编码中文",
+      "verdict": "部分",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_discover_view.dart:≈352,≈427,≈442,≈447",
+          "flutter/modules/module_ptilo/lib/src/ptilo_following_view.dart",
+          "flutter/modules/module_ptilo/lib/src/ptilo_utility_views.dart:277"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "走 t.ptilo.* 并补 zh_CN、en_US（AGENTS §5）",
+        "reuse": "",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "en_US 下无中文残留"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    }
+  ]
+}

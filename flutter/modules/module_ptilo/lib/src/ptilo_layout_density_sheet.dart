@@ -6,30 +6,28 @@ import 'package:module_ptilo/i18n/strings.g.dart';
 import 'ptilo_masonry_grid.dart';
 import 'ptilo_workspace_controller.dart';
 
-/// 1:1 复刻原版长按布局切换按钮弹出的密度、信息栏风格与多图轮播设置面板。
+/// 1:1 复刻原版长按布局切换按钮弹出的密度、信息栏风格与多图轮播设置面板，
+/// 底层接入 VenireAdaptiveSheet（手机端 FlClash SnapSheetRoute 弹性停靠，
+/// 桌面/平板端 FlClash ModalSideSheetRoute 右侧滑出）。
 Future<void> showPtiloLayoutDensitySheet(
   BuildContext context,
   PtiloWorkspaceController controller,
 ) {
-  return showModalBottomSheet<void>(
+  return VenireAdaptiveSheet.show<void>(
     context: context,
-    showDragHandle: true,
-    builder: (ctx) => ListenableBuilder(
+    title: t
+        .ptilo
+        .waterfall_layout_card_appearance_1_1_replica_of_the_original_long_press_density_panel,
+    fitsContent: true,
+    builder: (ctx, scrollController) => ListenableBuilder(
       listenable: controller,
-      builder: (context, _) => Padding(
+      builder: (context, _) => SingleChildScrollView(
+        controller: scrollController,
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              t
-                  .ptilo
-                  .waterfall_layout_card_appearance_1_1_replica_of_the_original_long_press_density_panel,
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 12),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -69,26 +67,26 @@ Future<void> showPtiloLayoutDensitySheet(
               ],
             ),
             const SizedBox(height: 10),
-            Row(
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(t.ptilo.column_density),
-                const SizedBox(width: 8),
                 for (final (label, val) in [
                   (t.ptilo.loose, -1),
                   (t.ptilo.comfortable, 0),
                   (t.ptilo.compact, 1),
                   (t.ptilo.ultra_dense, 2),
                 ])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(label),
-                      selected: controller.densityOffset == val,
-                      onSelected: (_) => controller.setDensityOffset(val),
-                    ),
+                  ChoiceChip(
+                    label: Text(label),
+                    selected: controller.densityOffset == val,
+                    onSelected: (_) => controller.setDensityOffset(val),
                   ),
               ],
             ),
+            const SizedBox(height: 6),
             VenireSwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(

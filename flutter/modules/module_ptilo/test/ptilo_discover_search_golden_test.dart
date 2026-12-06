@@ -254,7 +254,8 @@ void main() {
       find.byType(PtiloInteractiveWorkspace),
     );
     // ignore: avoid_dynamic_calls
-    workspaceState.controllerForTest.setRankingDate('2026-11-25');
+    (workspaceState.controllerForTest as PtiloWorkspaceController)
+        .setRankingDate('2026-11-25');
     await _settle(tester);
     expect(
       find.byKey(const ValueKey('ptilo_ranking_date_clear_btn')).hitTestable(),

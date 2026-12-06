@@ -119,6 +119,16 @@ class _PtiloSearchViewState extends State<PtiloSearchView> {
         );
       case PtiloSearchSmartRouteKind.novel:
         c.loadNovelContent('novel:$id');
+      case PtiloSearchSmartRouteKind.novelSeries:
+        _searchWithTerm('series:$id');
+      case PtiloSearchSmartRouteKind.pixivision:
+        _searchWithTerm('pixivision:$id');
+      case PtiloSearchSmartRouteKind.tag:
+        _searchWithTerm(id);
+      case PtiloSearchSmartRouteKind.externalUrl:
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('外部链接：$id')),
+        );
     }
   }
 
@@ -145,16 +155,19 @@ class _PtiloSearchViewState extends State<PtiloSearchView> {
     } else if (_searchType == PtiloSearchType.smart ||
         _searchType == PtiloSearchType.urlJump) {
       PtiloSearchSmartRoute? route;
-      if (widget.controller.isLiveBackend) {
-        final rustRoute = await widget.controller.client.parseSmartSearchRoute(
-          q,
-        );
-        if (rustRoute != null && rustRoute.id.isNotEmpty) {
-          final kind = switch (rustRoute.kind) {
-            'artist' => PtiloSearchSmartRouteKind.artist,
-            'novel' => PtiloSearchSmartRouteKind.novel,
-            _ => PtiloSearchSmartRouteKind.artwork,
-          };
+      final rustRoute = await widget.controller.client.parseSmartSearchRoute(q);
+      if (rustRoute != null && rustRoute.id.isNotEmpty) {
+        final kind = switch (rustRoute.kind) {
+          'artwork' => PtiloSearchSmartRouteKind.artwork,
+          'artist' => PtiloSearchSmartRouteKind.artist,
+          'novel' => PtiloSearchSmartRouteKind.novel,
+          'novel_series' => PtiloSearchSmartRouteKind.novelSeries,
+          'pixivision' => PtiloSearchSmartRouteKind.pixivision,
+          'tag' => PtiloSearchSmartRouteKind.tag,
+          'external_url' => PtiloSearchSmartRouteKind.externalUrl,
+          _ => null,
+        };
+        if (kind != null) {
           route = PtiloSearchSmartRoute(kind: kind, id: rustRoute.id);
         }
       }
@@ -300,70 +313,89 @@ class _PtiloSearchViewState extends State<PtiloSearchView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth:
-                              isCompact && showResultsMode && !isExternalSource
-                              ? 226
-                              : 320,
-                        ),
-                        child: M3EButtonGroup(
-                          key: const ValueKey('ptilo_search_top_tabs'),
-                          type: M3EButtonGroupType.connected,
-                          size: M3EButtonSize.xs,
-                          style: M3EButtonStyle.tonal,
-                          selectedIndex: _isLocalTab ? 1 : 0,
-                          selectionRequired: true,
-                          onSelectedIndexChanged: (idx) {
-                            if (idx == null) return;
-                            setState(() {
-                              _isLocalTab = idx == 1;
-                              _isEditingBoard = false;
-                            });
-                          },
-                          actions: const [
-                            M3EButtonGroupAction(
-                              icon: Icon(Icons.search_rounded, size: 16),
-                              label: Text('搜索'),
+                Builder(
+                  builder: (context) {
+                    final topTabs = ptiloConnectedTabScope(
+                      context,
+                      child: M3EButtonGroup(
+                        key: const ValueKey('ptilo_search_top_tabs'),
+                        type: M3EButtonGroupType.connected,
+                        size: ptiloConnectedTabSize,
+                        style: M3EButtonStyle.tonal,
+                        selectedIndex: _isLocalTab ? 1 : 0,
+                        selectionRequired: true,
+                        onSelectedIndexChanged: (idx) {
+                          if (idx == null) return;
+                          setState(() {
+                            _isLocalTab = idx == 1;
+                            _isEditingBoard = false;
+                          });
+                        },
+                        actions: const [
+                          M3EButtonGroupAction(
+                            icon: Icon(Icons.search_rounded, size: 18),
+                            label: Text('搜索'),
+                          ),
+                          M3EButtonGroupAction(
+                            icon: Icon(Icons.view_day_rounded, size: 18),
+                            label: Text('本地'),
+                          ),
+                        ],
+                      ),
+                    );
+                    return Row(
+                      children: [
+                        if (isCompact && !showResultsMode)
+                          Expanded(child: topTabs)
+                        else ...[
+                          Flexible(
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth:
+                                    isCompact &&
+                                        showResultsMode &&
+                                        !isExternalSource
+                                    ? 226
+                                    : 320,
+                              ),
+                              child: topTabs,
                             ),
-                            M3EButtonGroupAction(
-                              icon: Icon(Icons.view_day_rounded, size: 16),
-                              label: Text('本地'),
+                          ),
+                          const Spacer(),
+                        ],
+                        if (c.loadingSearch) ...[
+                          if (isCompact && !showResultsMode)
+                            const SizedBox(width: 8),
+                          const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: FittedBox(
+                              child: M3EProgressIndicator.circular(),
                             ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const Spacer(),
-                    if (c.loadingSearch)
-                      const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: FittedBox(
-                          child: M3EProgressIndicator.circular(),
-                        ),
-                      ),
-                    if (showResultsMode && !isExternalSource) ...[
-                      const SizedBox(width: 8),
-                      ActionChip(
-                        key: const ValueKey('ptilo_search_back_to_board_btn'),
-                        avatar: const Icon(
-                          Icons.dashboard_outlined,
-                          size: 15,
-                        ),
-                        label: const Text('小组件看板'),
-                        visualDensity: isCompact
-                            ? VisualDensity.compact
-                            : VisualDensity.standard,
-                        shape: const StadiumBorder(),
-                        onPressed: () =>
-                            setState(() => _showSearchResults = false),
-                      ),
-                    ],
-                  ],
+                          ),
+                        ],
+                        if (showResultsMode && !isExternalSource) ...[
+                          const SizedBox(width: 8),
+                          ActionChip(
+                            key: const ValueKey(
+                              'ptilo_search_back_to_board_btn',
+                            ),
+                            avatar: const Icon(
+                              Icons.dashboard_outlined,
+                              size: 15,
+                            ),
+                            label: const Text('小组件看板'),
+                            visualDensity: isCompact
+                                ? VisualDensity.compact
+                                : VisualDensity.standard,
+                            shape: const StadiumBorder(),
+                            onPressed: () =>
+                                setState(() => _showSearchResults = false),
+                          ),
+                        ],
+                      ],
+                    );
+                  },
                 ),
                 if (!_isLocalTab) ...[
                   const SizedBox(height: 10),
@@ -512,14 +544,15 @@ class _PtiloSearchViewState extends State<PtiloSearchView> {
                       const Spacer(),
                       M3EButton.tonal(
                         key: const ValueKey('ptilo_search_board_edit_btn'),
-                        size: M3EButtonSize.xs,
+                        size: ptiloConnectedTabSize,
+                        decoration: ptiloConnectedTabDecoration(context),
                         onPressed: () =>
                             setState(() => _isEditingBoard = !_isEditingBoard),
                         icon: Icon(
                           _isEditingBoard
                               ? Icons.check_rounded
                               : Icons.dashboard_customize_outlined,
-                          size: 15,
+                          size: 18,
                         ),
                         label: Text(_isEditingBoard ? '完成编辑' : '定制布局'),
                       ),

@@ -2,12 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:module_ptilo/i18n/strings.g.dart';
+import 'package:module_ptilo/src/ptilo_action_controls.dart';
+import 'package:module_ptilo/src/ptilo_discover_view.dart';
+import 'package:module_ptilo/src/ptilo_following_view.dart';
 import 'package:module_ptilo/src/ptilo_quick_review_page.dart';
+import 'package:module_ptilo/src/ptilo_recommend_view.dart';
 import 'package:module_ptilo/src/ptilo_search_bar_and_controls.dart';
+import 'package:module_ptilo/src/ptilo_search_board_widgets.dart';
 import 'package:module_ptilo/src/ptilo_search_smart_router.dart';
+import 'package:module_ptilo/src/ptilo_vector_icons.dart';
 import 'package:module_ptilo/src/ptilo_workspace_controller.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_quick_review/venire_quick_review.dart';
+import 'package:venire_shell_ui/venire_shell_ui.dart';
 
 Finder _key(String value) => find.byKey(ValueKey(value));
 
@@ -196,4 +203,245 @@ void main() {
     expect(tester.getSize(illust).height, greaterThanOrEqualTo(48));
     expect(tester.takeException(), isNull);
   });
+
+  Future<void> pumpExpressive(
+    WidgetTester tester,
+    Widget surface, {
+    required double width,
+    TargetPlatform platform = TargetPlatform.macOS,
+  }) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = Size(width, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: VenireTheme.build(
+          brightness: Brightness.light,
+          preset: VenirePalettePreset.ptiloSage,
+        ).copyWith(platform: platform),
+        home: VenireExpressiveThemeBridge(
+          child: Scaffold(
+            body: VenireResponsiveContainer(child: surface),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  for (final platform in [TargetPlatform.macOS, TargetPlatform.android]) {
+    testWidgets(
+      'CMP tabs and action squares match 40dp / 44dp / 36dp on $platform',
+      (tester) async {
+        await pumpExpressive(
+          tester,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 372,
+                child: PtiloDiscoverSegments(
+                  selectedIndex: 0,
+                  onChanged: (_) {},
+                ),
+              ),
+              Row(
+                children: [
+                  PtiloStandaloneIconSquare(
+                    key: const ValueKey('test_action_44'),
+                    vectorIcon: PtiloVectorIconData.search,
+                    onTap: () {},
+                  ),
+                  PtiloStandaloneIconSquare(
+                    key: const ValueKey('test_action_44_long'),
+                    vectorIcon: PtiloVectorIconData.listView,
+                    onTap: () {},
+                    onLongPress: () {},
+                  ),
+                  PtiloStandaloneIconSquare(
+                    key: const ValueKey('test_topbar_36'),
+                    vectorIcon: PtiloVectorIconData.settings,
+                    size: kPtiloTopBarActionSize,
+                    onTap: () {},
+                  ),
+                ],
+              ),
+            ],
+          ),
+          width: 400,
+          platform: platform,
+        );
+
+        final segments = find.byType(PtiloDiscoverSegments);
+        expect(tester.getSize(segments).height, 40.0);
+        final recLabel = find.descendant(
+          of: segments,
+          matching: find.text(t.ptilo.recommended),
+        ).hitTestable().first;
+        expect(
+          DefaultTextStyle.of(tester.element(recLabel)).style.fontSize,
+          14.0,
+        );
+        final segIcon = tester.widget<PtiloVectorIcon>(
+          find
+              .descendant(of: segments, matching: find.byType(PtiloVectorIcon))
+              .first,
+        );
+        expect(segIcon.size, 18.0);
+
+        for (final k in ['test_action_44', 'test_action_44_long']) {
+          final finder = _key(k);
+          expect(tester.getSize(finder), const Size.square(44));
+          final icon = tester.widget<PtiloVectorIcon>(
+            find.descendant(of: finder, matching: find.byType(PtiloVectorIcon)),
+          );
+          expect(icon.size, 20.0);
+        }
+
+        final topbar = _key('test_topbar_36');
+        expect(tester.getSize(topbar), const Size.square(36));
+        final topbarIcon = tester.widget<PtiloVectorIcon>(
+          find.descendant(of: topbar, matching: find.byType(PtiloVectorIcon)),
+        );
+        expect(topbarIcon.size, 18.0);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('PtiloRecommendView uses 40dp segments and 44dp actions at 1280px', (
+    tester,
+  ) async {
+    final controller = PtiloWorkspaceController();
+    addTearDown(controller.dispose);
+    await pumpExpressive(
+      tester,
+      PtiloRecommendView(
+        controller: controller,
+        onOpenDetail: (_, {page = 0}) {},
+        onOpenArtist: (_, _) {},
+        onOpenTagSearch: (_) {},
+        onOpenRanking: () {},
+        onOpenQuickReview: () {},
+        onOpenSearch: () {},
+        onOpenSettings: () {},
+        onOpenLayoutPopover: () {},
+      ),
+      width: 1280,
+    );
+    expect(tester.getSize(_key('ptilo_recommend_segments')).height, 40.0);
+    expect(
+      tester.getSize(_key('ptilo_recommend_r18_toggle')),
+      const Size.square(44),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final (width, expectCompactSquare) in [(390.0, true), (960.0, false)]) {
+    testWidgets(
+      'PtiloFollowingView keeps 40dp tabs and 44dp layout toggle at $width',
+      (tester) async {
+        final controller = PtiloWorkspaceController();
+        addTearDown(controller.dispose);
+        await controller.loadFollowingFeed(refresh: true);
+        await pumpExpressive(
+          tester,
+          PtiloFollowingView(
+            controller: controller,
+            onOpenDetail: (_) {},
+            onOpenArtist: (_, _) {},
+          ),
+          width: width,
+        );
+        expect(tester.getSize(_key('following_lens_0')).height, 40.0);
+        expect(tester.getSize(_key('following_restrict_0')).height, 40.0);
+        final layoutSize = tester.getSize(_key('following_layout_mode_toggle'));
+        if (expectCompactSquare) {
+          expect(layoutSize, const Size.square(44));
+        } else {
+          expect(layoutSize.height, 44.0);
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'PtiloSearchBarWidgetCard fits 40dp mode tabs and filter chip at 360px',
+    (tester) async {
+      final controller = PtiloWorkspaceController();
+      final query = TextEditingController();
+      addTearDown(controller.dispose);
+      addTearDown(query.dispose);
+      await pumpExpressive(
+        tester,
+        PtiloSearchBarWidgetCard(
+          controller: controller,
+          queryTextController: query,
+          searchType: PtiloSearchType.smart,
+          searchMode: 0,
+          isCompact: true,
+          chips: const [],
+          smartSuggestions: const [],
+          activeFilterCount: 2,
+          onSearchTypeChange: (_) {},
+          onSearchModeChange: (_) {},
+          onDraftChanged: (_) {},
+          onClear: () {},
+          onSubmit: () {},
+          onRemoveChip: (_) {},
+          onSelectAutocomplete: (_) {},
+          onAppendAutocomplete: (_) {},
+          onSelectSmartSuggestion: (_) {},
+          onOpenFilter: () {},
+        ),
+        width: 360,
+      );
+      expect(tester.getSize(find.byType(PtiloSearchModeTabs)).height, 40.0);
+      expect(
+        tester.getSize(_key('ptilo_search_filter_sheet_btn')).height,
+        40.0,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'PtiloDiscoverView keeps 44dp header squares and 36dp topbar settings at 400px',
+    (tester) async {
+      final controller = PtiloWorkspaceController();
+      addTearDown(controller.dispose);
+      await pumpExpressive(
+        tester,
+        PtiloDiscoverView(
+          controller: controller,
+          onOpenDetail: (_, {page = 0}) {},
+          onOpenArtist: (_, _) {},
+          onOpenTagSearch: (_) {},
+          onOpenRecommend: () {},
+          onOpenRanking: () {},
+          onOpenSearch: () {},
+          onOpenQuickReview: () {},
+          onOpenSettings: () {},
+          onOpenLayoutPopover: () {},
+        ),
+        width: 400,
+        platform: TargetPlatform.android,
+      );
+      expect(
+        tester.getSize(_key('ptilo_discover_search_button')),
+        const Size.square(44),
+      );
+      expect(
+        tester.getSize(_key('ptilo_discover_reorder_btn')),
+        const Size.square(44),
+      );
+      expect(
+        tester.getSize(_key('ptilo_mobile_settings_button')),
+        const Size.square(36),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

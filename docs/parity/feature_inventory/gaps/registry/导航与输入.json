@@ -1,0 +1,169 @@
+{
+  "items": [
+    {
+      "id": "GAP-NAV-003",
+      "domain": "导航与输入",
+      "entry": "手势识别走 Rust FRB 的实际切流",
+      "input": "手势",
+      "state": "recognizeGesture",
+      "cmp": "ptilo-gesture 有 15 条 parity 夹具与单测；原版手势识别在 Kotlin",
+      "venire": "Rust 侧 ptilo-gesture 实现与 15 条夹具齐备（lib.rs:81/135/157、migration/contracts/gesture/parity_cases.json，cases 数组 15 条，sourceBaseline 指向 gesture-engine 的 HybridGestureRecognizerTest.kt），FRB 通道 gesture.recognize 存在；但没有测试走真 FRB。macOS 激活后默认走 Kotlin daemon（bridges/ptilo_jvm/lib/src/ptilo_daemon_locator.dart:70 的 createDefaultTransport）。recognizeGesture 不传 activeScopes，Rust 默认用 [\"global\"]，Flutter 用不到 scope 覆盖。ptilo_jvm_bridge_test.dart:55-75 测的是 Kotlin 契约，不能当 Rust 手势证据",
+      "verdict": "部分",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/rust/crates/ptilo-gesture/src/lib.rs:81",
+          "vendor/ptilo/rust/crates/ptilo-gesture/src/lib.rs:135",
+          "vendor/ptilo/rust/crates/ptilo-gesture/src/lib.rs:157"
+        ],
+        "venire": [
+          "vendor/ptilo/rust/crates/ptilo-gesture/src/lib.rs:81",
+          "vendor/ptilo/rust/crates/ptilo-gesture/src/lib.rs:135",
+          "vendor/ptilo/rust/crates/ptilo-gesture/src/lib.rs:157",
+          "vendor/ptilo/migration/contracts/gesture/parity_cases.json",
+          "bridges/ptilo_jvm/lib/src/ptilo_daemon_locator.dart:70"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "补一条真 FRB 端到端测试证明切流命中生成绑定；recognizeGesture 补 activeScopes 参数让 Flutter 能覆盖 scope",
+        "reuse": "ptilo-gesture",
+        "tests": {
+          "rust": "已有 15 条 parity 夹具",
+          "bridge": "真 FRB 往返断言（不是 Kotlin 契约测试）",
+          "ui": ""
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-NAV-004",
+      "domain": "导航与输入",
+      "entry": "Flutter 侧手势宿主",
+      "input": "手势",
+      "state": "—",
+      "cmp": "原版手势由 Compose 侧识别并绑定到页面动作",
+      "venire": "flutter/ 与 bridges/ 里搜手势宿主零命中。Rust 有识别能力但没有 Flutter 宿主接；Radial / OperationBinding 只在 Rossi 侧有，module_ptilo 没复用",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [],
+        "venire": []
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "在 module_ptilo 接手势宿主，消费 Rust gesture.recognize；Radial / OperationBinding 优先复用 Rossi 侧现有实现，不重写",
+        "reuse": "vendor/rossi 手势实现",
+        "tests": {
+          "rust": "",
+          "bridge": "宿主 → gesture.recognize 往返",
+          "ui": "手势触发页面动作的 widget 测试"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-NAV-005",
+      "domain": "导航与输入",
+      "entry": "多源统一搜索的并发检索与合并排序",
+      "input": "搜索",
+      "state": "多源",
+      "cmp": "UnifiedMultiSourceSearchEngine（infrastructure/booru-network）并发检索各源并合并排序",
+      "venire": "Rust 侧有跨源分类与过滤翻译，但没有并发检索与合并排序。合并去重与故障隔离的具体缺口见 GAP-SRCH-014",
+      "verdict": "部分",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/infrastructure/booru-network/src/androidJvmMain/kotlin/org/ptilo/infrastructure/booru/UnifiedMultiSourceSearchEngine.kt:29"
+        ],
+        "venire": []
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "并发检索与合并排序落 Rust core；故障隔离与去重规则见 GAP-SRCH-014",
+        "reuse": "",
+        "tests": {
+          "rust": "并发检索与合并排序用例",
+          "bridge": "FRB 多源往返",
+          "ui": ""
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-NAV-006",
+      "domain": "导航与输入",
+      "entry": "标签分组（collection / bucket 命名未搜）",
+      "input": "标签",
+      "state": "分组",
+      "cmp": "原版有标签分组能力",
+      "venire": "按 group 命名搜索零命中，判缺失；但没搜 collection、bucket 等命名，可能是换名实现",
+      "verdict": "待证",
+      "priority": "P3",
+      "evidence": {
+        "cmp": [],
+        "venire": []
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "取证步骤：rg collection / bucket / tagGroup / 标签分组 在 vendor/ptilo/rust 与 module_ptilo，确认是否换名实现",
+        "reuse": "",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": ""
+        }
+      },
+      "progress": "open",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-NAV-007",
+      "domain": "导航与输入",
+      "entry": "返回导航与顶栏折叠的测试覆盖",
+      "input": "返回/滚动",
+      "state": "—",
+      "cmp": "原版有返回导航与紧凑顶栏收起用例",
+      "venire": "Venire 实现已存在（navigateBackInWorkspace:612、popOneLevel:653、dismissWorkspace:656），测试覆盖：bubble_stack_test.dart:5/33、ptilo_behavioral_parity_test.dart:540/617、mobile_bubble_placement_policy_test.dart:58（顶栏折叠）、ptilo_floating_navigation_test.dart:74/119/148/169（dock）",
+      "verdict": "已有",
+      "priority": "P3",
+      "evidence": {
+        "cmp": [],
+        "venire": [
+          "flutter/packages/venire_workspace_bubbles/lib/src/bubble_controller.dart:612",
+          "flutter/packages/venire_workspace_bubbles/lib/src/bubble_controller.dart:653",
+          "flutter/packages/venire_workspace_bubbles/lib/src/bubble_controller.dart:656",
+          "flutter/packages/venire_workspace_bubbles/test/bubble_stack_test.dart:5",
+          "flutter/packages/venire_workspace_bubbles/test/bubble_stack_test.dart:33",
+          "flutter/modules/module_ptilo/test/ptilo_behavioral_parity_test.dart:540",
+          "flutter/modules/module_ptilo/test/ptilo_behavioral_parity_test.dart:617",
+          "flutter/packages/venire_workspace_bubbles/test/mobile_bubble_placement_policy_test.dart:58",
+          "flutter/modules/module_ptilo/test/ptilo_floating_navigation_test.dart:74",
+          "flutter/modules/module_ptilo/test/ptilo_floating_navigation_test.dart:119",
+          "flutter/modules/module_ptilo/test/ptilo_floating_navigation_test.dart:148",
+          "flutter/modules/module_ptilo/test/ptilo_floating_navigation_test.dart:169"
+        ]
+      },
+      "fix": {
+        "layer": "package:venire_workspace_bubbles",
+        "approach": "无需修复，实现与测试均已存在",
+        "reuse": "",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": ""
+        }
+      },
+      "progress": "open",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    }
+  ]
+}

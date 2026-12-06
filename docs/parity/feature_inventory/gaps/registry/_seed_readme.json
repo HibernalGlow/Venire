@@ -1,0 +1,823 @@
+{
+  "source": "README.md 人工对照（2026-12-06）",
+  "items": [
+    {
+      "id": "GAP-DET-001",
+      "domain": "详情与媒体",
+      "entry": "桌面详情固定侧栏握把",
+      "input": "拖动后松手",
+      "state": "换作品/重进",
+      "cmp": "onResizeFinished 写设置，宽度 280–820dp 持久",
+      "venire": "只改局部 _sidebarWidth，未写回；HEAD 仍传固定 420",
+      "verdict": "部分",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "PtiloIllustSidebarFrame.kt:44",
+          "PtiloInspectorHost.kt:58"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_detail_live_host.dart",
+          "flutter/modules/module_ptilo/lib/src/ptilo_detail_presentation.dart:250"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "握把 onResizeEnd 经 settings.set 写宽度，启动读回；clamp 280–820",
+        "reuse": "PtiloSidebarResizeHandle",
+        "tests": {
+          "rust": "settings 宽度字段往返",
+          "bridge": "settings.set 命中 FRB",
+          "ui": "拖动→松手→重建后宽度保持"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DET-002",
+      "domain": "详情与媒体",
+      "entry": "悬浮详情栏/空选择占位/画师工作区",
+      "input": "拖动握把",
+      "state": "非固定栏",
+      "cmp": "空态也有握把；画师工作区有独立 updateSidebarWidth",
+      "venire": "悬浮分支单独 clamp 320–480，不走握把；无独立宽度",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "PtiloIllustInspectorPane.kt"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_detail_presentation.dart"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "三处共用同一握把与按工作区键存储的宽度",
+        "reuse": "PtiloSidebarResizeHandle",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "悬浮/空态/画师各一条拖宽用例"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-NAV-001",
+      "domain": "导航与输入",
+      "entry": "左侧主导航栏",
+      "input": "长按/右键",
+      "state": "任意",
+      "cmp": "打开 Dock 定制",
+      "venire": "轮换下个侧栏样式",
+      "verdict": "接错",
+      "priority": "P0",
+      "evidence": {
+        "cmp": [
+          "PtiloSidebarCommon.kt"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_interactive_workspace.dart:249"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "回调改为打开 Dock 定制页",
+        "reuse": "ptilo_navigation_shell.dart 已有手势识别",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "长按/右键→定制页出现且侧栏样式不变"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-NAV-002",
+      "domain": "导航与输入",
+      "entry": "左侧主导航栏宽度",
+      "input": "展开",
+      "state": "桌面",
+      "cmp": "桌面展开 220dp",
+      "venire": "228",
+      "verdict": "部分",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "PtiloSidebarCommon.kt"
+        ],
+        "venire": [
+          "PtiloSidebarMetrics"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "常量对齐 220",
+        "reuse": "PtiloSidebarMetrics",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "桌面展开宽度断言"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-TAG-001",
+      "domain": "标签与屏蔽",
+      "entry": "详情 Bento 标签",
+      "input": "单击/长按/右键/Shift+F10/无障碍",
+      "state": "普通与多选模式",
+      "cmp": "单击开标签菜单，多选模式切换选择",
+      "venire": "只接 onTapTag 直转主搜索；多选/收起 pill 未接 onTap",
+      "verdict": "缺失",
+      "priority": "P0",
+      "evidence": {
+        "cmp": [
+          "PtiloTagMenuClickable.kt",
+          "PtiloTagMultiSelectTest.kt"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_detail_bento_sections.dart:29"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "标签包进上下文菜单区域，接入标签菜单与多选状态",
+        "reuse": "PtiloSceneContextMenuRegion（泛化到标签）",
+        "tests": {
+          "rust": "标签收藏/屏蔽用例",
+          "bridge": "tag 操作 RPC 命中",
+          "ui": "五种输入各一条；多选切换"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-TAG-002",
+      "domain": "标签与屏蔽",
+      "entry": "信息流卡片覆层标签",
+      "input": "长按/点按",
+      "state": "任意",
+      "cmp": "标签自身可开标签菜单",
+      "venire": "Container+Text，长按命中父卡作品菜单",
+      "verdict": "缺失",
+      "priority": "P0",
+      "evidence": {
+        "cmp": [
+          "PtiloTagMenuClickable.kt"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_feed_cards.dart:442"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "覆层标签改可交互组件并拦截父卡手势",
+        "reuse": "同 GAP-TAG-001 标签菜单",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "长按标签只出标签菜单"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-TAG-003",
+      "domain": "标签与屏蔽",
+      "entry": "标签菜单项",
+      "input": "菜单选择",
+      "state": "单选/批量",
+      "cmp": "PtiloExpressiveTagActionMenu.kt:99-221 共 8 项：收藏、屏蔽、搜索、多选、复制原名、复制译名、Pixiv 页、复制链接；PtiloTagBatchActions.kt（shared/src/androidJvmMain）:65-74 批量剔除无需项并换行连接",
+      "venire": "菜单可从被点标签打开（ptilo_feed_cards.dart:458-462 标签 openMenuOnTap:true；ptilo_detail_bento_sections.dart:194-210 同样可达）。ptilo_tag_action_menu.dart:81-131 只有 6 项：收藏、屏蔽、搜索、选中、复制标签原名、复制 Pixiv 标签链接；缺「复制译名」和「在 Pixiv 网页查看」两项，全 lib grep 无命中。批量剔除与换行已在 Rust（ptilo-domain/src/filter.rs:266-312，seen 去重、:311 join \"\\n\"），Dart 侧 ptilo_detail_bento_sections.dart:78 仅兜底",
+      "verdict": "部分",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/PtiloExpressiveTagActionMenu.kt:99",
+          "vendor/ptilo/shared/src/androidJvmMain/kotlin/org/nsh07/pomodoro/ui/PtiloTagBatchActions.kt:65"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_feed_cards.dart:458",
+          "flutter/modules/module_ptilo/lib/src/ptilo_detail_bento_sections.dart:194",
+          "flutter/modules/module_ptilo/lib/src/ptilo_tag_action_menu.dart:81",
+          "vendor/ptilo/rust/crates/ptilo-domain/src/filter.rs:266",
+          "vendor/ptilo/rust/crates/ptilo-domain/src/filter.rs:311"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "补「复制译名」与「在 Pixiv 网页查看」两个菜单项；批量剔除已在 Rust，Dart 兜底可收敛",
+        "reuse": "ptilo-domain/src/filter.rs 批量剔除",
+        "tests": {
+          "rust": "已有 seen 去重与 join(\"\\n\")",
+          "bridge": "",
+          "ui": "8 个菜单项各一条"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-TAG-004",
+      "domain": "标签与屏蔽",
+      "entry": "标签菜单→搜索",
+      "input": "选择搜索",
+      "state": "任意",
+      "cmp": "菜单搜索必开浮动气泡；直接点按遵循偏好",
+      "venire": "详情回调 unfocusToMain()",
+      "verdict": "接错",
+      "priority": "P0",
+      "evidence": {
+        "cmp": [
+          "PtiloSpecialPanelRoutingTest.kt:165"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_detail_live_host.dart"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "区分菜单来源与直点来源路由",
+        "reuse": "venire_workspace_bubbles",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "菜单搜索→浮动气泡；直点→按设置"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-WS-001",
+      "domain": "工作区与气泡",
+      "entry": "手机气泡摆位",
+      "input": "设置三选一",
+      "state": "展开/收起/回顾页",
+      "cmp": "顶栏/Dock/Dock 上方悬浮，不重复，Dock 隐藏规则，弹层避边",
+      "venire": "按嵌入/窗口态挂 overlay，未按三位置字段判定",
+      "verdict": "部分",
+      "priority": "P0",
+      "evidence": {
+        "cmp": [
+          "PtiloWorkspacePlacement.kt",
+          "PtiloTopBarWorkspaceBubbleTest.kt"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_interactive_workspace.dart:435",
+          "flutter/modules/module_ptilo/lib/src/ptilo_top_bar_policy.dart"
+        ]
+      },
+      "fix": {
+        "layer": "package:venire_workspace_bubbles",
+        "approach": "摆位策略纯函数放公共包，宿主按设置挂载并接入生产路径",
+        "reuse": "ptilo_top_bar_policy.dart",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "三位置×展开态矩阵、去重、避边"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-WS-002",
+      "domain": "工作区与气泡",
+      "entry": "桌面/平板侧栏气泡",
+      "input": "选择/关闭/溢出",
+      "state": "窄栏/宽栏",
+      "cmp": "上限 3，头像/带名，余数",
+      "venire": "已实现",
+      "verdict": "已有",
+      "priority": "P3",
+      "evidence": {
+        "cmp": [
+          "PtiloSidebarWorkspaceBubbles.kt"
+        ],
+        "venire": [
+          "flutter/packages/venire_workspace_bubbles/lib/src/sidebar_workspace_bubbles.dart:16"
+        ]
+      },
+      "fix": {
+        "layer": "package:venire_workspace_bubbles",
+        "approach": "不重做；补摆位组合测试",
+        "reuse": "SidebarWorkspaceBubbles",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "bubble_stack_test 需先修 ui.Hyphens 编译"
+        }
+      },
+      "progress": "open",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DISC-001",
+      "domain": "发现推荐与关注",
+      "entry": "信息流作品卡菜单",
+      "input": "选择留存/下载",
+      "state": "无快速下载",
+      "cmp": "执行留存/下载",
+      "venire": "留存传 onOpenDetail；下载回退开详情",
+      "verdict": "接错",
+      "priority": "P0",
+      "evidence": {
+        "cmp": [
+          "PtiloSceneContextMenu.kt:245"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_feed_cards.dart:413"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "接到与详情相同的 keep/下载动作",
+        "reuse": "ptilo_detail_bento_cards.dart:619 的 keep 回调",
+        "tests": {
+          "rust": "keep 写入",
+          "bridge": "keep RPC 命中",
+          "ui": "菜单留存→状态改变且不开详情"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DISC-002",
+      "domain": "发现推荐与关注",
+      "entry": "信息流作品菜单项集合",
+      "input": "长按/右键",
+      "state": "按视图",
+      "cmp": "回顶、详情、收藏、留存、稍后看、下载、画师、多选、复制链接、外部打开、屏蔽作品",
+      "venire": "仅收藏/留存/画师/下载",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "PtiloSceneContextMenu.kt:215"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_context_menu_and_ugoira.dart:47"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "按视图上下文生成完整菜单",
+        "reuse": "PtiloSceneContextMenuRegion",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "每视图菜单项快照"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DET-003",
+      "domain": "详情与媒体",
+      "entry": "轮播相邻页",
+      "input": "单击",
+      "state": "非当前页",
+      "cmp": "首次聚焦，再点打开",
+      "venire": "首次即打开",
+      "verdict": "接错",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "PtiloExpressiveMediaCarouselTest.kt"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_feed_cards.dart:160"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "非当前页 onTap 只更新页号后返回",
+        "reuse": "现有按页传递",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "相邻页一点聚焦二点打开"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DISC-003",
+      "domain": "发现推荐与关注",
+      "entry": "动态布局开关",
+      "input": "切换",
+      "state": "多目的地",
+      "cmp": "只改当前目的地",
+      "venire": "写全局 layoutMode",
+      "verdict": "部分",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "PtiloFeedLayoutDestinationTest.kt"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_following_view.dart:125",
+          "flutter/modules/module_ptilo/lib/src/ptilo_workspace_controller.dart:753"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "布局按目的地键存储",
+        "reuse": "",
+        "tests": {
+          "rust": "按目的地读写",
+          "bridge": "settings 往返",
+          "ui": "切动态不影响发现"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DISC-004",
+      "domain": "发现推荐与关注",
+      "entry": "发现货架排序",
+      "input": "移动/置顶/完成",
+      "state": "排序模式",
+      "cmp": "移动、置顶、保存",
+      "venire": "_moduleOrder 只有初始值与重置",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "PtiloDiscoverShelfModuleOrderTest.kt"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_discover_view.dart:84"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "实现移动/置顶并经 settings.set 保存",
+        "reuse": "可排序列表现成组件",
+        "tests": {
+          "rust": "顺序持久化",
+          "bridge": "settings.set",
+          "ui": "移动→完成→重进顺序保持"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DISC-005",
+      "domain": "发现推荐与关注",
+      "entry": "断点续刷",
+      "input": "滚动/离开/返回",
+      "state": "已开启",
+      "cmp": "第4项后1.5s防抖、离开立即刷写、最多补取5页、锚点回退、高亮横幅",
+      "venire": "只见设置读写",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "PtiloFeedProgressControllerTest.kt:82",
+          "PtiloFeedProgressResumeUiTest.kt"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_panes_visual_reading.dart:374"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "进度状态机落 Rust，Flutter 只喂滚动事件",
+        "reuse": "",
+        "tests": {
+          "rust": "防抖/补页/锚点回退",
+          "bridge": "FRB 异步",
+          "ui": "横幅与高亮"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DISC-006",
+      "domain": "发现推荐与关注",
+      "entry": "动态横条末尾推荐画师",
+      "input": "点按",
+      "state": "有回调",
+      "cmp": "有入口",
+      "venire": "回调只声明未渲染",
+      "verdict": "缺失",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_following_view.dart:25"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "恢复 5cce954^ 末尾 chip 并由宿主传回调",
+        "reuse": "",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "chip 可见且可点"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-ME-001",
+      "domain": "我的与个人库",
+      "entry": "我的顶栏订阅按钮",
+      "input": "点按",
+      "state": "任意",
+      "cmp": "基线为 Venire 历史 9601a2d^ 的 me_header_subscription_btn；CMP PtiloMePage.kt 未证实有顶栏订阅入口",
+      "venire": "按钮消失，搜索/设置仍可进",
+      "verdict": "部分",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_search_view.dart:382"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "对照 CMP 决定是否恢复 me_header_subscription_btn",
+        "reuse": "showPtiloSubscriptionCenter",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "按钮开订阅中心"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SRCH-001",
+      "domain": "搜索与榜单",
+      "entry": "多搜索气泡",
+      "input": "分页/休眠",
+      "state": "主Tab+2气泡",
+      "cmp": "PtiloSearchSessionsTest.kt:33,46,52,69,130,136-142：会话互不覆盖，休眠释放只恢复自身",
+      "venire": "全局单结果表加单游标：remoteSearchItems 与 searchNextCursor 只有一份（ptilo_workspace_controller.dart:111-112），读写也是单游标（:484,487-488）。所有搜索气泡共用同一个 controller（ptilo_bubble_workspace_host.dart:70-71）。module_ptilo 全 lib 搜 SearchSession、dormant 零命中，没有休眠释放与恢复自身的能力。多气泡分页会互相覆盖",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/shared/src/jvmTest/kotlin/org/nsh07/pomodoro/ui/PtiloSearchSessionsTest.kt:33",
+          "vendor/ptilo/shared/src/jvmTest/kotlin/org/nsh07/pomodoro/ui/PtiloSearchSessionsTest.kt:130"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_workspace_controller.dart:111",
+          "flutter/modules/module_ptilo/lib/src/ptilo_workspace_controller.dart:484",
+          "flutter/modules/module_ptilo/lib/src/ptilo_bubble_workspace_host.dart:70"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "按会话 id 维护游标与结果集，气泡休眠时只释放自身会话；恢复时只恢复自身",
+        "reuse": "",
+        "tests": {
+          "rust": "三会话隔离",
+          "bridge": "FRB 会话往返",
+          "ui": "两气泡分页互不影响"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-ME-002",
+      "domain": "我的与个人库",
+      "entry": "统计概览",
+      "input": "打开",
+      "state": "多源历史",
+      "cmp": "按真实标签与来源归因",
+      "venire": "历史项写死 tags:[]、sourceId:pixiv；根因 PtiloBrowseHistoryItem 缺 tags/sourceId，Dart 回退另有一份统计",
+      "verdict": "接错",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "StatisticsUseCasesTest.kt"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_utility_views.dart:48"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "历史由 Rust 直接取全字段，不在 Dart 拼",
+        "reuse": "computeStatsOverviewRust",
+        "tests": {
+          "rust": "多源归因",
+          "bridge": "FRB 实际命中",
+          "ui": "多源计数"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SET-001",
+      "domain": "设置",
+      "entry": "dockTabOrder / dockHiddenTabs",
+      "input": "设置",
+      "state": "默认",
+      "cmp": "有列表默认值",
+      "venire": "Dock 定制弹窗以 JSON 字符串读写两个键（ptilo_dock_customization_dialog.dart:44 读排序、:69 读隐藏、:88 回写），长按左侧栏可打开（ptilo_gap_fixes_test.dart:263）；schema 未声明这两个键，Rust 与 bridges 无列表默认值，默认值只写死在弹窗里；Dock 渲染侧不读这两个键，排序和隐藏写得进去但界面不变",
+      "verdict": "部分",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/core/domain/src/commonMain/kotlin/org/ptilo/core/domain/NavigationSettings.kt"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_dock_customization_dialog.dart:44",
+          "flutter/modules/module_ptilo/lib/src/ptilo_dock_customization_dialog.dart:69",
+          "flutter/modules/module_ptilo/lib/src/ptilo_dock_customization_dialog.dart:88",
+          "flutter/modules/module_ptilo/test/ptilo_gap_fixes_test.dart:263"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "补 schema 声明和 Rust 列表默认值；Dock 渲染改为读取 order/hidden；弹窗读写已有。读排序时按 PtiloTab.name 解析并去重、缺的 tab 补末尾、解析失败退回 PtiloTab.values；读隐藏项时空值或解析失败都当空集合",
+        "reuse": "",
+        "tests": {
+          "rust": "默认值",
+          "bridge": "settings 往返",
+          "ui": "隐藏/排序生效"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-WS-003",
+      "domain": "工作区与气泡",
+      "entry": "气泡 LRU 休眠上限与可见数常量",
+      "input": "工作区",
+      "state": "lruActiveLimit=6",
+      "cmp": "原版有气泡活跃上限与可见数限制",
+      "venire": "WorkspaceBubbleController（bubble_controller.dart:167）已有 maxVisibleExpanded=5（:194）、maxVisibleCollapsed=2（:195）、lruActiveLimit=6（:196）；liveWorkspaceCount（:751）、estimatedRetainedCacheBytes（:753）为公开成员；763 行后全是私有方法，公开成员清单完整。文件共 824 行",
+      "verdict": "已有",
+      "priority": "P3",
+      "evidence": {
+        "cmp": [],
+        "venire": [
+          "flutter/packages/venire_workspace_bubbles/lib/src/bubble_controller.dart:167",
+          "flutter/packages/venire_workspace_bubbles/lib/src/bubble_controller.dart:194",
+          "flutter/packages/venire_workspace_bubbles/lib/src/bubble_controller.dart:195",
+          "flutter/packages/venire_workspace_bubbles/lib/src/bubble_controller.dart:196",
+          "flutter/packages/venire_workspace_bubbles/lib/src/bubble_controller.dart:751",
+          "flutter/packages/venire_workspace_bubbles/lib/src/bubble_controller.dart:753"
+        ]
+      },
+      "fix": {
+        "layer": "package:venire_workspace_bubbles",
+        "approach": "无需修复，常量与公开成员均已存在",
+        "reuse": "",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": ""
+        }
+      },
+      "progress": "open",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-WS-004",
+      "domain": "工作区与气泡",
+      "entry": "回顾会话与账号快照检查点",
+      "input": "回顾",
+      "state": "persistContext=true",
+      "cmp": "QuickReviewWorkspaceSession 带 accountId/request/persistContext/pager/legacyUndoToken/artistBatches/artistBatchIndex/artistViewports/checkpointRequest；persistContext=true 时 restore() 从账号快照 account.recallWorkspaces 找同 request 的检查点，恢复 pager、批次历史（最多 MAX_BATCH_HISTORY 条）、当前批次与视口；accountChanges() 保证主批次与上下文工作区互不干扰",
+      "venire": "Venire 侧搜回顾会话相关关键词一条都没命中。不只是内存会话缺失，落到账号快照的检查点也没有",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/quickreview/QuickReviewWorkspaceSession.kt:11",
+          "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/workspace/ArtistWorkspaceState.kt:171"
+        ],
+        "venire": []
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "回顾会话状态与检查点落 Rust，随账号快照持久化；restore 按 request 匹配，批次历史上限 MAX_BATCH_HISTORY",
+        "reuse": "",
+        "tests": {
+          "rust": "检查点恢复与批次历史上限",
+          "bridge": "账号快照往返",
+          "ui": "切账号后回顾工作区不串"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-WS-005",
+      "domain": "工作区与气泡",
+      "entry": "推荐画师取数与历史持久化",
+      "input": "发现",
+      "state": "推荐画师",
+      "cmp": "RecommendedArtistsUseCases 先调 getRecommendedUsers() 取一页，再调 recommendationHistory.saveArtistPage(accountId, batchId, cursor, items, nextCursor) 存成推荐历史批次，并把返回 id 写进 recommendationBatchId；途中切账号则该页不写入历史；写入失败只在结果上附带 persistenceWarning，列表照常返回",
+      "venire": "只有设置项（ptilo_settings_schema_part_d.dart:97-100）和弹窗（ptilo_settings_feature_dialog_parts.dart:752），没有 Store、取数和历史持久化。recommendedArtistsFeedLayout 与 refreshRecommendedArtistsOnFollowingEnter 两个键在 Dart 侧没找到。recommendationHistory 是仓库接口，背后具体哪张表未读到实现",
+      "verdict": "部分",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/core/application/src/commonMain/kotlin/org/ptilo/core/application/RecommendedArtistsUseCases.kt:12",
+          "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/PtiloRecommendedArtistsStore.kt:41"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_schema_part_d.dart:97",
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_feature_dialog_parts.dart:752"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "取数与推荐历史批次落 Rust；切账号在途页丢弃、写入失败只带 warning 不阻断列表。补 recommendedArtistsFeedLayout 与 refreshRecommendedArtistsOnFollowingEnter 两个键",
+        "reuse": "",
+        "tests": {
+          "rust": "批次写入与切账号丢弃",
+          "bridge": "FRB 取数往返",
+          "ui": "弹窗读写生效"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-WS-006",
+      "domain": "工作区与气泡",
+      "entry": "通知中枢的认领与释放",
+      "input": "通知",
+      "state": "hostId → channels",
+      "cmp": "PtiloNotificationCenter 用 claims = mutableStateMapOf<String, Set<PtiloNotificationChannel>>() 以 hostId 为键存认领；claim(hostId, channels) 传空集合等于删除该 host 认领，否则覆盖；release(hostId) 直接删除；isClaimed(channel) 任一 host 认领即 true，用来压掉重复弹窗。activeResumeNotification() 出通知前过三道门：inAppNotificationsEnabled / inAppNotifyResumeProgress 两个开关、本次会话免打扰（PtiloNotificationDndStore.mutedForSession）、当前有无挂着进度控制器。全部在内存，无落盘",
+      "venire": "15 个 navigation.pulseHub* 设置项都在，但没有 claim/release，也没有防重复弹窗的逻辑；4 条路由测试也都没覆盖。pulseHubSuppressDuplicatePopupWhenVisible 只是一个开关，背后没有对应逻辑，不能当已实现的证据",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/notification/PtiloNotificationCenter.kt:71",
+          "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/notification/PtiloNotificationCenter.kt:76",
+          "vendor/ptilo/shared/src/commonTest/kotlin/org/nsh07/pomodoro/ui/PtiloPulseHubNotificationRoutingTest.kt:96"
+        ],
+        "venire": []
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "补以 hostId 为键的认领表与 isClaimed 查询，再加出通知前的三道门（两个开关、会话免打扰、进度控制器在挂）",
+        "reuse": "",
+        "tests": {
+          "rust": "claim/release/isClaimed 与三道门",
+          "bridge": "FRB 认领往返",
+          "ui": "重复弹窗被压掉"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    }
+  ]
+}

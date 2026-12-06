@@ -7,7 +7,10 @@ extension _PtiloSystemDownloadAboutPanes on _PtiloSystemSettingsDetailPaneState 
     final tt = Theme.of(context).textTheme;
     final concurrent = store.intValue('download.concurrent', 3);
     final r18Split = store.boolValue('download.r18DivideSave', false);
-    final aiSplit = store.boolValue('download.aiDivideSave', false);
+    final aiSplit = store.boolValue(
+      'download.AIDivideSave',
+      store.boolValue('download.aiDivideSave', false),
+    );
     final ugoiraFmt = store.stringValue('download.ugoiraSaveFormat', 'GIF');
     final conflict = store.stringValue('download.conflictStrategy', 'OVERWRITE');
     final pageFrom1 = store.boolValue('download.pageIndexFrom1', true);
@@ -179,7 +182,7 @@ extension _PtiloSystemDownloadAboutPanes on _PtiloSystemSettingsDetailPaneState 
                 count: 2,
                 title: t.ptilo.save_ai_artworks_in_a_separate_directory,
                 value: aiSplit,
-                onChanged: (v) => store.setValue('download.aiDivideSave', v),
+                onChanged: (v) => store.setValue('download.AIDivideSave', v),
               ),
             ],
           ),
