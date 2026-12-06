@@ -170,6 +170,17 @@ tasks:
     cmds:
       - cargo build -p windcore --release
 
+  rust:ptilo:
+    desc: 编译 Venire Flutter 与 Ptilo CMP 共用的唯一 Rust 动态库 libptilo_uniffi（复用 /Volumes/BOX/rossi-target）
+    dir: core/ptilo_rust
+    cmds:
+      - cargo build -p ptilo-uniffi --release
+
+  test:ptilo-rust:
+    desc: 运行 vendor/ptilo/rust 统一工作区全部单元测试（含 ptilo-engine 与 ptilo-uniffi）
+    cmds:
+      - cargo test --offline --manifest-path vendor/ptilo/rust/Cargo.toml
+
   dev:rossi:
     desc: 运行完整移植的独立 Rossi 分发壳（macOS；默认 --profile；native assets hook 复用 /Volumes/BOX/rossi-target/native-assets-hook）
     dir: flutter/apps/rossi_standalone

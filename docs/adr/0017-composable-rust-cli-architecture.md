@@ -1,12 +1,12 @@
 # ADR-0017：Venire Rust 可组合 CLI 架构（Composable CLI Host + CommandDescriptor 单一真源）
 
-- **状态**：已采纳
+- **状态**：已采纳（“Ptilo 后端永久纯血 Kotlin”相关表述由 [ADR-0018](./0018-ptilo-rustification-and-dual-bindings.md) 修订，CLI 架构本身不变）
 - **日期**：2026-12-05
-- **关联决策**：[ADR-0002](./0002-core-flutter-separation-and-rust-first.md)、[ADR-0003](./0003-per-module-vendor-and-upstream-sync.md)、[ADR-0011](./0011-ptilo-pure-kotlin-cmp-compatibility.md)、[ADR-0014](./0014-ptilo-bridge-event-stream-and-single-channel.md)
+- **关联决策**：[ADR-0002](./0002-core-flutter-separation-and-rust-first.md)、[ADR-0003](./0003-per-module-vendor-and-upstream-sync.md)、[ADR-0011](./0011-ptilo-pure-kotlin-cmp-compatibility.md)、[ADR-0014](./0014-ptilo-bridge-event-stream-and-single-channel.md)、[ADR-0018](./0018-ptilo-rustification-and-dual-bindings.md)
 
 ## 背景与动机
 
-1. **双产品形态共生**：Rossi 既是 Venire 的一个核心业务模块，也是可以独立构建与发行的 CLI/桌面产品；Ptilo 则保持纯血 Kotlin（KMP/CMP 兼容）后端并通过 `core_jvm/ptilo_bridge` 的 NDJSON v1.1 单通道暴露能力。如果分别为 `venire` 和 `rossi` 各写一套命令行解析与执行逻辑，必然导致参数漂移、维护翻倍和双套数据库/服务初始化冲突。
+1. **双产品形态共生**：Rossi 既是 Venire 的一个核心业务模块，也是可以独立构建与发行的 CLI/桌面产品；Ptilo 后端按 ADR-0018 正渐进锈化为 `vendor/ptilo/rust/` Rust Workspace 单一真源，Kotlin 桥接（`core_jvm/ptilo_bridge` 的 NDJSON v1.1 单通道）在过渡期保留为回退路径。如果分别为 `venire` 和 `rossi` 各写一套命令行解析与执行逻辑，必然导致参数漂移、维护翻倍和双套数据库/服务初始化冲突。
 2. **统一自动化与多端消费**：除终端人工操作外，Venire 还需要向 MCP Server、Agent 工作流、JSON-RPC 与 Flutter UI 暴露结构化命令能力与 Schema。若将 Clap `Command` 当作唯一定义来源，无法无损生成 MCP `tools/list`、`output_schema` 与权限声明。
 3. **物理边界与缓存约束**：
    - `vendor/rossi/rust/Cargo.toml` 的根包 `windcore` 仅输出 `cdylib`/`staticlib` 并强绑定 `flutter_rust_bridge = "=2.12.0"` 与三段互斥 `cfg` 的 `ort`，不适合让 CLI 直接依赖整个 `windcore`，也不能将 Venire 宿主 CLI 写入 `vendor/rossi` 污染 `venire` 子模块分支（ADR-0003）；
