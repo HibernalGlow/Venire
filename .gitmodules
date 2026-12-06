@@ -6,3 +6,19 @@
 	path = vendor/ptilo
 	url = https://github.com/HibernalGlow/Ptilo.git
 	branch = venire
+[submodule "vendor/pixiv-api"]
+	path = vendor/pixiv-api
+	url = https://github.com/modenicheng/pixiv-api.git
+[submodule "vendor/pansy"]
+	path = vendor/pansy
+	url = https://github.com/niuhuan/pansy.git
+[submodule "vendor/freepiv"]
+	path = vendor/freepiv
+	url = https://github.com/normalllll/freepiv.git
+[submodule "vendor/Fushi"]
+	path = vendor/Fushi
+	url = https://github.com/hajisensai/Fushi.git
+	branch = venire
+[submodule "vendor/Prisma"]
+	path = vendor/Prisma
+	url = https://github.com/RarDog/Prisma.git
