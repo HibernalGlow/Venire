@@ -2,11 +2,11 @@ import 'package:flutter/material.dart' hide WidgetSpan;
 
 import 'package:module_ptilo/i18n/strings.g.dart';
 
+import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 import 'package:venire_widget_board/venire_widget_board.dart';
 
 import 'ptilo_async_image.dart';
-import 'ptilo_feature_dialogs.dart';
 import 'ptilo_me_dialogs.dart';
 import 'ptilo_me_widgets.dart';
 import 'ptilo_navigation_shell.dart';
@@ -87,7 +87,7 @@ class _PtiloMePageState extends State<PtiloMePage> {
         final width = VenireViewportScope.widthOf(context);
         final isPhone = width < 600;
         final columns = isPhone ? 2 : 4;
-        final cellHeight = isPhone ? 132.0 : 144.0;
+        final cellHeight = isPhone ? 156.0 : 158.0;
         final spacing = isPhone ? 10.0 : 12.0;
         final horizontalPad = isPhone ? 14.0 : 24.0;
 
@@ -115,10 +115,6 @@ class _PtiloMePageState extends State<PtiloMePage> {
                 _MeCompactAccountHeader(
                   controller: widget.controller,
                   isPhone: isPhone,
-                  isEditing: _isEditing,
-                  onToggleEditing: () =>
-                      setState(() => _isEditing = !_isEditing),
-                  onResetBoard: widget.settingsStore.resetMePlacements,
                   onOpenAuth: () =>
                       showPtiloAuthManageDialog(context, widget.controller),
                   onOpenProfile: () => showPtiloPersonalProfileDialog(
@@ -128,13 +124,15 @@ class _PtiloMePageState extends State<PtiloMePage> {
                     onOpenFollowing: () =>
                         widget.onNavigateTab(PtiloTab.following),
                   ),
-                  onOpenSubscriptionCenter: () =>
-                      showPtiloSubscriptionCenterDialog(
-                        context,
-                        widget.controller,
-                      ),
                 ),
-                SizedBox(height: isPhone ? 14 : 18),
+                SizedBox(height: isPhone ? 16 : 20),
+                _MeWorkbenchSectionHeader(
+                  isEditing: _isEditing,
+                  onToggleEditing: () =>
+                      setState(() => _isEditing = !_isEditing),
+                  onResetBoard: widget.settingsStore.resetMePlacements,
+                ),
+                SizedBox(height: isPhone ? 10 : 12),
                 LayoutBuilder(
                   builder: (context, constraints) {
                     final totalW = constraints.maxWidth;
@@ -298,26 +296,91 @@ class _PtiloMePageState extends State<PtiloMePage> {
   }
 }
 
+class _MeWorkbenchSectionHeader extends StatelessWidget {
+  const _MeWorkbenchSectionHeader({
+    required this.isEditing,
+    required this.onToggleEditing,
+    required this.onResetBoard,
+  });
+
+  final bool isEditing;
+  final VoidCallback onToggleEditing;
+  final VoidCallback onResetBoard;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Container(
+          width: 4,
+          height: 16,
+          decoration: BoxDecoration(
+            color: scheme.primary,
+            borderRadius: BorderRadius.circular(999),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          '我的工作台',
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const Spacer(),
+        if (isEditing) ...[
+          OutlinedButton(
+            onPressed: onResetBoard,
+            style: OutlinedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              shape: const StadiumBorder(),
+            ),
+            child: Text(t.ptilo.restore_defaults),
+          ),
+          const SizedBox(width: 8),
+        ],
+        FilledButton.tonalIcon(
+          key: const ValueKey('me_board_edit_toggle'),
+          onPressed: onToggleEditing,
+          style: FilledButton.styleFrom(
+            backgroundColor: isEditing
+                ? scheme.primaryContainer
+                : scheme.surfaceContainerHigh,
+            foregroundColor: isEditing
+                ? scheme.onPrimaryContainer
+                : scheme.onSurface,
+            visualDensity: VisualDensity.compact,
+            shape: const StadiumBorder(),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          ),
+          icon: Icon(
+            isEditing ? Icons.check_rounded : Icons.edit_rounded,
+            size: 15,
+          ),
+          label: Text(
+            isEditing ? t.ptilo.finish_layout : '定制布局',
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _MeCompactAccountHeader extends StatelessWidget {
   const _MeCompactAccountHeader({
     required this.controller,
     required this.isPhone,
-    required this.isEditing,
-    required this.onToggleEditing,
-    required this.onResetBoard,
     required this.onOpenAuth,
     required this.onOpenProfile,
-    this.onOpenSubscriptionCenter,
   });
 
   final PtiloWorkspaceController controller;
   final bool isPhone;
-  final bool isEditing;
-  final VoidCallback onToggleEditing;
-  final VoidCallback onResetBoard;
   final VoidCallback onOpenAuth;
   final VoidCallback onOpenProfile;
-  final VoidCallback? onOpenSubscriptionCenter;
 
   @override
   Widget build(BuildContext context) {
@@ -336,21 +399,22 @@ class _MeCompactAccountHeader extends StatelessWidget {
       child: Stack(
         children: [
           Positioned(
-            right: -28,
-            top: -32,
-            child: Container(
-              width: isPhone ? 104 : 136,
-              height: isPhone ? 104 : 136,
-              decoration: BoxDecoration(
-                color: scheme.primaryContainer.withValues(alpha: 0.22),
-                shape: BoxShape.circle,
+            right: -22,
+            top: -28,
+            child: IgnorePointer(
+              child: M3EShapeContainer(
+                kind: M3EShapeKind.flower,
+                width: isPhone ? 116 : 148,
+                height: isPhone ? 116 : 148,
+                color: scheme.primaryContainer.withValues(alpha: 0.24),
+                child: const SizedBox.shrink(),
               ),
             ),
           ),
           Padding(
             padding: EdgeInsets.symmetric(
-              horizontal: isPhone ? 14 : 20,
-              vertical: isPhone ? 12 : 16,
+              horizontal: isPhone ? 16 : 22,
+              vertical: isPhone ? 16 : 20,
             ),
             child: Column(
               children: [
@@ -358,11 +422,17 @@ class _MeCompactAccountHeader extends StatelessWidget {
                   children: [
                     GestureDetector(
                       onTap: isAuthenticated ? onOpenProfile : onOpenAuth,
-                      child: PtiloAvatarImage(
-                        url: auth?.activeAvatarUrl ?? '',
-                        name: auth?.activeUserName ?? t.ptilo.guest,
-                        client: controller.client,
-                        size: isPhone ? 50 : 58,
+                      child: M3EShapeContainer(
+                        kind: M3EShapeKind.cookie9Sided,
+                        width: isPhone ? 54 : 60,
+                        height: isPhone ? 54 : 60,
+                        color: scheme.primaryContainer,
+                        child: PtiloAvatarImage(
+                          url: auth?.activeAvatarUrl ?? '',
+                          name: auth?.activeUserName ?? t.ptilo.guest,
+                          client: controller.client,
+                          size: isPhone ? 54 : 60,
+                        ),
                       ),
                     ),
                     SizedBox(width: isPhone ? 12 : 16),
@@ -440,49 +510,30 @@ class _MeCompactAccountHeader extends StatelessWidget {
                       ),
                     ),
                     if (!isPhone) ...[
-                      const SizedBox(width: 8),
-                      if (isEditing)
-                        OutlinedButton(
-                          onPressed: onResetBoard,
-                          child: Text(t.ptilo.restore_defaults),
+                      const SizedBox(width: 12),
+                      FilledButton.tonalIcon(
+                        onPressed: onOpenProfile,
+                        style: FilledButton.styleFrom(
+                          shape: const StadiumBorder(),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
                         ),
-                      const SizedBox(width: 6),
-                      OutlinedButton.icon(
-                        key: const ValueKey('me_board_edit_toggle'),
-                        onPressed: onToggleEditing,
-                        icon: Icon(
-                          isEditing
-                              ? Icons.check_rounded
-                              : Icons.dashboard_customize_rounded,
-                          size: 16,
-                        ),
-                        label: Text(
-                          isEditing
-                              ? t.ptilo.finish_layout
-                              : t.ptilo.edit_widgets,
-                        ),
+                        icon: const Icon(Icons.person_outline_rounded, size: 16),
+                        label: Text(t.ptilo.homepage),
                       ),
                       const SizedBox(width: 8),
-                      if (onOpenSubscriptionCenter != null) ...[
-                        IconButton.filledTonal(
-                          key: const ValueKey('me_header_subscription_btn'),
-                          tooltip: '订阅中心与关注画师导出',
-                          onPressed: onOpenSubscriptionCenter,
-                          icon: const Icon(Icons.subscriptions_rounded, size: 16),
-                        ),
-                        const SizedBox(width: 6),
-                      ],
-                      if (isAuthenticated) ...[
-                        FilledButton.tonalIcon(
-                          onPressed: onOpenProfile,
-                          icon: const Icon(Icons.person_rounded, size: 16),
-                          label: Text(t.ptilo.homepage),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
                       FilledButton(
                         key: const ValueKey('me_header_auth_button'),
                         onPressed: onOpenAuth,
+                        style: FilledButton.styleFrom(
+                          shape: const StadiumBorder(),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 10,
+                          ),
+                        ),
                         child: Text(
                           isAuthenticated
                               ? t.ptilo.switch_account
@@ -493,25 +544,29 @@ class _MeCompactAccountHeader extends StatelessWidget {
                   ],
                 ),
                 if (isPhone) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 14),
                   Row(
                     children: [
                       Expanded(
-                        child: OutlinedButton(
-                          key: const ValueKey('me_board_edit_toggle'),
-                          onPressed: onToggleEditing,
-                          child: Text(
-                            isEditing
-                                ? t.ptilo.finish_layout
-                                : t.ptilo.edit_widgets,
+                        child: FilledButton.tonalIcon(
+                          onPressed: onOpenProfile,
+                          style: FilledButton.styleFrom(
+                            shape: const StadiumBorder(),
+                            padding: const EdgeInsets.symmetric(vertical: 11),
                           ),
+                          icon: const Icon(Icons.person_outline_rounded, size: 16),
+                          label: const Text('个人主页'),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: FilledButton(
                           key: const ValueKey('me_header_auth_button'),
                           onPressed: onOpenAuth,
+                          style: FilledButton.styleFrom(
+                            shape: const StadiumBorder(),
+                            padding: const EdgeInsets.symmetric(vertical: 11),
+                          ),
                           child: Text(
                             isAuthenticated
                                 ? t.ptilo.switch_account

@@ -39,6 +39,7 @@ class PtiloOverlayArtworkCard extends StatefulWidget {
     this.enableMultiCarousel = false,
     this.aspectRatio,
     this.rankBadge,
+    this.metaBadge,
     this.onOpenPage,
     this.onQuickDownload,
     this.showQuickDownload = false,
@@ -59,6 +60,7 @@ class PtiloOverlayArtworkCard extends StatefulWidget {
   final bool enableMultiCarousel;
   final double? aspectRatio;
   final int? rankBadge;
+  final String? metaBadge;
   final ValueChanged<int>? onOpenPage;
   final VoidCallback? onQuickDownload;
   final bool showQuickDownload;
@@ -249,6 +251,15 @@ class _PtiloOverlayArtworkCardState extends State<PtiloOverlayArtworkCard> {
                           label: 'R-18',
                           background: scheme.errorContainer,
                           foreground: scheme.onErrorContainer,
+                        ),
+                      if (widget.metaBadge != null &&
+                          widget.metaBadge!.isNotEmpty)
+                        _CornerBadge(
+                          label: widget.metaBadge!,
+                          background: scheme.secondaryContainer.withValues(
+                            alpha: 0.94,
+                          ),
+                          foreground: scheme.onSecondaryContainer,
                         ),
                     ],
                   ),
@@ -634,7 +645,7 @@ class PtiloDiscoverSectionCard extends StatelessWidget {
       margin: EdgeInsets.zero,
       elevation: 0,
       color: scheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -643,24 +654,24 @@ class PtiloDiscoverSectionCard extends StatelessWidget {
             ListTile(
               onTap: onActionTap,
               dense: true,
-              minTileHeight: 32,
+              minTileHeight: 34,
               minVerticalPadding: 0,
-              minLeadingWidth: 28,
+              minLeadingWidth: 30,
               horizontalTitleGap: 10,
               contentPadding: EdgeInsets.zero,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
               ),
               leading: SizedBox.square(
-                dimension: 28,
+                dimension: 30,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: scheme.secondaryContainer,
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(11),
                   ),
                   child: Icon(
                     icon,
-                    size: 15,
+                    size: 16,
                     color: scheme.onSecondaryContainer,
                   ),
                 ),
@@ -675,10 +686,19 @@ class PtiloDiscoverSectionCard extends StatelessWidget {
               ),
               trailing: onActionTap == null
                   ? null
-                  : Icon(
-                      Icons.chevron_right_rounded,
-                      size: 18,
-                      color: scheme.onSurfaceVariant,
+                  : Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHigh,
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.chevron_right_rounded,
+                        size: 17,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
             ),
             const SizedBox(height: 12),
@@ -726,39 +746,51 @@ class PtiloHotTagClusterCard extends StatelessWidget {
                       url: previewUrl,
                       client: client,
                       fit: BoxFit.cover,
-                      fallbackTopColor: color,
-                      fallbackBottomColor: color.withValues(alpha: 0.72),
+                      fallbackTopColor: Color.lerp(
+                        color,
+                        scheme.primaryContainer,
+                        0.45,
+                      )!,
+                      fallbackBottomColor: Color.lerp(
+                        color,
+                        scheme.surfaceContainerHighest,
+                        0.35,
+                      )!,
                     ),
                   ),
                 ),
-                const SizedBox(width: 5),
+                const SizedBox(width: 4),
                 Expanded(
-                  child: Container(
+                  child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHighest,
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Color.lerp(color, scheme.secondaryContainer, 0.58)!,
+                          Color.lerp(color, scheme.surfaceContainerHigh, 0.45)!,
+                        ],
+                      ),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    alignment: Alignment.center,
-                    child: Icon(
-                      Icons.palette_outlined,
-                      size: 16,
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    child: const SizedBox.expand(),
                   ),
                 ),
-                const SizedBox(width: 5),
+                const SizedBox(width: 4),
                 Expanded(
-                  child: Container(
+                  child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHighest,
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Color.lerp(color, scheme.tertiaryContainer, 0.65)!,
+                          Color.lerp(color, scheme.surfaceContainerHighest, 0.55)!,
+                        ],
+                      ),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    alignment: Alignment.center,
-                    child: Icon(
-                      Icons.palette_outlined,
-                      size: 16,
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    child: const SizedBox.expand(),
                   ),
                 ),
               ],

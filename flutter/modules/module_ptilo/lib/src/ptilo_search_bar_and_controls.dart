@@ -595,12 +595,11 @@ class PtiloSearchSourceScopeStrip extends StatelessWidget {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          const SizedBox(width: 4),
-                          Text(
-                            '▾',
-                            style: textTheme.labelMedium?.copyWith(
-                              color: scheme.onSecondaryContainer,
-                            ),
+                          const SizedBox(width: 2),
+                          Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 16,
+                            color: scheme.onSecondaryContainer,
                           ),
                         ],
                       ),

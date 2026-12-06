@@ -68,7 +68,7 @@ class PtiloSearchWidgetCardShell extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -806,7 +806,7 @@ class PtiloSearchFavoriteTagsWidgetCard extends StatelessWidget {
                       color: scheme.onTertiaryContainer,
                     ),
                     label: Text(
-                      tag,
+                      tag.startsWith('#') ? tag.substring(1) : tag,
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         color: scheme.onTertiaryContainer,
                         fontWeight: FontWeight.w600,
