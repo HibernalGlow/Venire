@@ -377,10 +377,19 @@ void main() {
       expect(find.text('12 维榜单与本地热度榜'), findsOneWidget);
       expect(find.textContaining('无损二次筛选'), findsOneWidget);
 
-      // 2. 搜索 Tab：Search V3 + 按需标签池小库创建
+      // 2. 搜索 Tab：CMP 原版 5 小组件看板 + 切换「本地」Tab 创建按需标签池小库
       await tester.tap(find.text('搜索').first);
       await tester.pumpAndSettle();
-      expect(find.text('统一搜索 V3 · 按需标签池小库'), findsOneWidget);
+      expect(find.byKey(const ValueKey('ptilo_search_page')), findsOneWidget);
+      expect(find.text('搜索小组件看板'), findsOneWidget);
+      expect(find.text('搜索与筛选'), findsOneWidget);
+      expect(find.text('搜索预设'), findsOneWidget);
+      expect(find.text('搜索历史与置顶'), findsOneWidget);
+      expect(find.text('收藏标签'), findsOneWidget);
+      expect(find.text('热门标签趋势'), findsOneWidget);
+
+      await tester.tap(find.text('本地').first);
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('ptilo_pool_seed_input')),
         'silverash',

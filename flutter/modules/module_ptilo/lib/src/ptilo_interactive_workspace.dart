@@ -110,6 +110,7 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
         sessionDelegate: buildPtiloReaderSessionDelegate(
           _controller,
           art,
+          onOpenTag: _openTagSearch,
         ),
       );
 
@@ -340,9 +341,18 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                   final Widget activeView;
                   final String viewKey;
                   if (_controller.bubbles.isWorkspaceFocused) {
+                    final stageStyle =
+                        _settingsStore.stringValue(
+                              'navigation.floatingStageStyle',
+                              'floating',
+                            ) ==
+                            'fused'
+                        ? FloatingStageStyle.fused
+                        : FloatingStageStyle.floating;
                     activeView = WorkspaceFloatingStage(
                       controller: _controller.bubbles,
                       isPhone: isPhone,
+                      stageStyle: stageStyle,
                       child: PtiloBubbleWorkspaceHost(
                         controller: _controller,
                         onOpenDetail: _openDetail,

@@ -4,6 +4,7 @@ import 'package:venire_design_system/venire_design_system.dart';
 import 'package:module_ptilo/i18n/strings.g.dart';
 
 import 'package:flutter/services.dart';
+import 'package:ptilo_jvm/ptilo_jvm.dart';
 
 import 'ptilo_settings_store.dart';
 
@@ -247,18 +248,21 @@ class _PtiloNovelReaderViewState extends State<PtiloNovelReaderView> {
 Future<String?> showPtiloNovelMergeStudioSheet(
   BuildContext context, {
   required List<PtiloNovelMergeItem> items,
+  PtiloCoreClient? client,
 }) {
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
-    builder: (_) => _PtiloNovelMergeStudioSheet(initialItems: items),
+    builder: (_) =>
+        _PtiloNovelMergeStudioSheet(initialItems: items, client: client),
   );
 }
 
 class _PtiloNovelMergeStudioSheet extends StatefulWidget {
-  const _PtiloNovelMergeStudioSheet({required this.initialItems});
+  const _PtiloNovelMergeStudioSheet({required this.initialItems, this.client});
 
   final List<PtiloNovelMergeItem> initialItems;
+  final PtiloCoreClient? client;
 
   @override
   State<_PtiloNovelMergeStudioSheet> createState() =>
@@ -268,11 +272,35 @@ class _PtiloNovelMergeStudioSheet extends StatefulWidget {
 class _PtiloNovelMergeStudioSheetState
     extends State<_PtiloNovelMergeStudioSheet> {
   late List<PtiloNovelMergeItem> _ordered;
+  bool _smartSortRequested = false;
 
   @override
   void initState() {
     super.initState();
     _ordered = List.of(widget.initialItems);
+  }
+
+  Future<String> _mergeViaRustOrFallback() async {
+    final client = widget.client;
+    if (client != null && client.isLiveKotlinDaemon) {
+      try {
+        final res = await client.mergeNovels(
+          items: [
+            for (final item in _ordered)
+              {
+                'id': item.id,
+                'title': item.title,
+                'authorName': item.authorName,
+                'content': item.content,
+                if (item.seriesTitle != null) 'seriesTitle': item.seriesTitle,
+              },
+          ],
+          smartSort: _smartSortRequested,
+        );
+        if (res.text.isNotEmpty) return res.text;
+      } catch (_) {}
+    }
+    return _buildMergedText();
   }
 
   String _buildMergedText() {
@@ -322,6 +350,7 @@ class _PtiloNovelMergeStudioSheetState
                 OutlinedButton(
                   onPressed: () {
                     setState(() {
+                      _smartSortRequested = true;
                       _ordered.sort((a, b) => a.title.compareTo(b.title));
                     });
                   },
@@ -370,9 +399,10 @@ class _PtiloNovelMergeStudioSheetState
                 const SizedBox(width: 8),
                 FilledButton.icon(
                   key: const ValueKey('novel_merge_confirm_btn'),
-                  onPressed: () {
-                    final merged = _buildMergedText();
-                    Clipboard.setData(ClipboardData(text: merged));
+                  onPressed: () async {
+                    final merged = await _mergeViaRustOrFallback();
+                    await Clipboard.setData(ClipboardData(text: merged));
+                    if (!context.mounted) return;
                     Navigator.of(context).pop(merged);
                   },
                   icon: const Icon(Icons.done_all_rounded, size: 16),

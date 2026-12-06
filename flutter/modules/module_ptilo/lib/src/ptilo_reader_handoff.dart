@@ -10,15 +10,19 @@ import 'ptilo_async_image.dart';
 import 'ptilo_workspace_controller.dart';
 
 /// 构造 Ptilo → Rossi 阅读器会话委托（ADR-0015）：
-/// 默认不写入 Rossi 本地漫画历史，将收藏 / Keep / 打开画师回传 Ptilo 纯血 Kotlin Core。
+/// 默认不写入 Rossi 本地漫画历史，将收藏 / Keep / 稍后再看 / 下载原图 / 打开画师 / 标签搜图回传 Ptilo 纯血 Kotlin Core。
 ReaderSessionDelegate buildPtiloReaderSessionDelegate(
   PtiloWorkspaceController controller,
-  PtiloArtworkItem art,
-) {
+  PtiloArtworkItem art, {
+  ValueChanged<String>? onOpenTag,
+}) {
   return ReaderSessionDelegate(
     persistInHostHistory: false,
     initialBookmarked: controller.bookmarkedIds.contains(art.id),
     initialKept: controller.keptIds.contains(art.numericId),
+    initialWatchLater: controller.watchLaterItems.any(
+      (e) => e.workId == art.numericId,
+    ),
     onToggleBookmark: () async {
       await controller.toggleBookmark(art);
       return controller.bookmarkedIds.contains(art.id);
@@ -27,8 +31,17 @@ ReaderSessionDelegate buildPtiloReaderSessionDelegate(
       await controller.toggleKeep(art);
       return controller.keptIds.contains(art.numericId);
     },
+    onToggleWatchLater: () async {
+      await controller.toggleWatchLater(art);
+      return controller.watchLaterItems.any((e) => e.workId == art.numericId);
+    },
+    onDownload: () async {
+      await controller.enqueueDownload(art);
+      return true;
+    },
     onOpenAuthor: () =>
         controller.openArtistBubble(art.artistId, art.artistName),
+    onOpenTag: onOpenTag,
   );
 }
 
@@ -171,18 +184,36 @@ Future<CapabilityResult?> handoffNovelToFushi({
     return null;
   }
 
-  final res = await dispatcher.dispatch(
-    OpenNovelRequest(
-      sourceId: 'pixiv',
-      uri: 'ptilo://novel/$novelId',
-      title: title,
-      contentText: trimmed,
-      authorName: authorName,
-      seriesId: seriesId,
-      seriesTitle: seriesTitle,
-      initialPage: initialPage,
-    ),
+  final request = OpenNovelRequest(
+    sourceId: 'pixiv',
+    uri: 'ptilo://novel/$novelId',
+    title: title,
+    contentText: trimmed,
+    authorName: authorName,
+    seriesId: seriesId,
+    seriesTitle: seriesTitle,
+    initialPage: initialPage,
   );
+
+  final shell = VenireShellScope.maybeOf(context);
+  final hasEmbeddedNovelReader =
+      shell != null &&
+      shell.modules.any((m) => m is VenireEmbeddedNovelReaderProvider);
+  if (hasEmbeddedNovelReader && context.mounted) {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (routeContext) {
+          final host = VenireNovelReaderHost(request: request);
+          return VenireShellScope.maybeOf(routeContext) != null
+              ? host
+              : VenireShellScope(controller: shell, child: host);
+        },
+      ),
+    );
+    return const CapabilityResult.ok(handledByModuleId: 'fushi');
+  }
+
+  final res = await dispatcher.dispatch(request);
   if (context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

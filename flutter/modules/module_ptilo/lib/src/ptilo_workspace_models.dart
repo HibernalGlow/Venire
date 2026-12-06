@@ -52,6 +52,52 @@ enum PtiloTranslationDisplayStyle {
   final String label;
 }
 
+/// 1:1 对齐原版 `SearchPreset`：保存关键词、筛选条件与更新计数。
+final class PtiloSearchPreset {
+  const PtiloSearchPreset({
+    required this.id,
+    required this.name,
+    required this.query,
+    this.autoCheckEnabled = true,
+    this.unreadNewCount = 0,
+    this.collectedCount,
+    this.hideAi = false,
+    this.hideR18 = true,
+    this.sort = 'popular_desc',
+  });
+
+  final String id;
+  final String name;
+  final String query;
+  final bool autoCheckEnabled;
+  final int unreadNewCount;
+  final int? collectedCount;
+  final bool hideAi;
+  final bool hideR18;
+  final String sort;
+
+  PtiloSearchPreset copyWith({
+    String? name,
+    String? query,
+    bool? autoCheckEnabled,
+    int? unreadNewCount,
+    int? collectedCount,
+    bool? hideAi,
+    bool? hideR18,
+    String? sort,
+  }) => PtiloSearchPreset(
+    id: id,
+    name: name ?? this.name,
+    query: query ?? this.query,
+    autoCheckEnabled: autoCheckEnabled ?? this.autoCheckEnabled,
+    unreadNewCount: unreadNewCount ?? this.unreadNewCount,
+    collectedCount: collectedCount ?? this.collectedCount,
+    hideAi: hideAi ?? this.hideAi,
+    hideR18: hideR18 ?? this.hideR18,
+    sort: sort ?? this.sort,
+  );
+}
+
 final class PtiloArtworkItem {
   const PtiloArtworkItem({
     required this.id,
@@ -151,6 +197,61 @@ final class PtiloArtworkItem {
     );
   }
 
+  factory PtiloArtworkItem.fromNovelSummary(
+    PtiloNovelSummary dto, {
+    required Set<String> followedArtistIds,
+    required Set<String> bookmarkedIds,
+    required Set<String> mutedTags,
+  }) {
+    final artistKey = 'artist:${dto.authorId}';
+    final itemKey = 'novel:${dto.id}';
+    final isFollowed = followedArtistIds.contains(artistKey);
+    final isMuted = dto.tags.any(mutedTags.contains);
+    final isBookmarked =
+        dto.isBookmarked || bookmarkedIds.contains(itemKey);
+    final status = isMuted
+        ? const ArtistStatusSnapshot(
+            state: ArtistRelationshipState.blockedOrHasBlockedWorks,
+            isArtistMuted: true,
+          )
+        : isFollowed
+        ? const ArtistStatusSnapshot(
+            state: ArtistRelationshipState.followed,
+            isFollowed: true,
+          )
+        : isBookmarked
+        ? const ArtistStatusSnapshot(
+            state: ArtistRelationshipState.hasBookmarkedWorks,
+            hasBookmarkedWorks: true,
+          )
+        : const ArtistStatusSnapshot(state: ArtistRelationshipState.neutral);
+    final palette = _paletteForId(dto.id);
+    return PtiloArtworkItem(
+      id: itemKey,
+      title: dto.title,
+      translatedTitle: dto.title,
+      artistId: artistKey,
+      artistName: dto.authorName,
+      translatedArtistName: dto.authorName,
+      width: 900,
+      height: 1200,
+      pageCount: 1,
+      bookmarkCount: dto.totalBookmarks,
+      tags: dto.tags,
+      topColor: palette.$1,
+      bottomColor: palette.$2,
+      artistStatus: status,
+      previewUrl: dto.coverUrl,
+      pageUrls: dto.coverUrl.isNotEmpty ? [dto.coverUrl] : const [],
+      authorAvatarUrl: dto.authorAvatarUrl,
+      caption: dto.caption,
+      seriesId: dto.seriesId,
+      seriesTitle: dto.seriesTitle,
+      mediaType: PtiloMediaLens.novel,
+      initialBookmarked: isBookmarked,
+    );
+  }
+
   static (Color, Color) _paletteForId(int id) {
     const pairs = [
       (Color(0xFF4A6648), Color(0xFF222E21)),
@@ -192,7 +293,10 @@ final class PtiloArtworkItem {
   final String sourceId;
   final Map<String, String> mediaHeaders;
 
-  int get numericId => int.tryParse(id) ?? 0;
+  int get numericId {
+    final raw = id.startsWith('novel:') ? id.substring('novel:'.length) : id;
+    return int.tryParse(raw) ?? 0;
+  }
 
   int get numericArtistId {
     final raw = artistId.startsWith('artist:')

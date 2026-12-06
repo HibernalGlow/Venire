@@ -5,6 +5,7 @@ import 'package:module_ptilo/i18n/strings.g.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 
+import 'ptilo_ai_compare_viewer.dart';
 import 'ptilo_booru_and_filter_dialogs.dart';
 import 'ptilo_feature_dialogs.dart';
 import 'ptilo_network_settings_pane.dart';
@@ -299,6 +300,30 @@ class _PtiloSystemSettingsDetailPaneState
               onChanged: (v) =>
                   widget.settingsStore.setValue('aiTranslate.hideAiWorks', v),
             ),
+            const SizedBox(height: 10),
+            FilledButton.tonalIcon(
+              key: const ValueKey('settings_open_ai_compare_preview'),
+              onPressed: () {
+                final pool = widget.controller.knownArtworksPool;
+                final sample = pool.isNotEmpty
+                    ? pool.first
+                    : PtiloWorkspaceController.catalog.first;
+                showPtiloAiCompareDialog(
+                  context,
+                  title: sample.displayTitle(
+                    widget.controller.translationStyle,
+                    widget.controller.translationEnabled,
+                  ),
+                  originalUrl: sample.previewUrl,
+                  enhancedUrl: sample.previewUrl,
+                  client: widget.controller.client,
+                  fallbackTopColor: sample.topColor,
+                  fallbackBottomColor: sample.bottomColor,
+                );
+              },
+              icon: const Icon(Icons.compare_rounded, size: 16),
+              label: const Text('AI 分屏对比预览'),
+            ),
           ],
         ),
       ),
@@ -306,6 +331,19 @@ class _PtiloSystemSettingsDetailPaneState
   }
 
   List<Widget> _buildMutePane(BuildContext context) {
+    final store = widget.settingsStore;
+    final contextFilterEnabled = store.boolValue('browsing.enabled', true);
+    const browseContexts = <(String, String, bool)>[
+      ('discover', '发现与推荐', true),
+      ('following', '关注动态', true),
+      ('search', '搜索结果', true),
+      ('localRanking', '排行榜 / 本地排行', true),
+      ('quickReview', '快速浏览', true),
+      ('related', '相关作品', true),
+      ('artistWorks', '画师作品', false),
+      ('library', '收藏库', false),
+    ];
+
     return [
       PtiloSettingsGroupCard(
         title: t.ptilo.tag_mute_rules_direct_kotlin_mute_tag_add_remove,
@@ -354,6 +392,27 @@ class _PtiloSystemSettingsDetailPaneState
                       onDeleted: () => widget.controller.removeMuteTag(tag),
                     ),
                 ],
+              ),
+          ],
+        ),
+      ),
+      PtiloSettingsGroupCard(
+        title: '按浏览上下文独立屏蔽过滤',
+        subtitle: '对齐原版 fa5096a28：分别控制 8 个页面上下文是否启用屏蔽规则过滤',
+        child: VenireSettingsToggleList(
+          toggles: [
+            VenireSettingToggle(
+              key: const ValueKey('mute_ctx_master_enabled'),
+              title: '启用浏览上下文屏蔽过滤总开关',
+              value: contextFilterEnabled,
+              onChanged: (v) => store.setValue('browsing.enabled', v),
+            ),
+            for (final ctx in browseContexts)
+              VenireSettingToggle(
+                key: ValueKey('mute_ctx_${ctx.$1}'),
+                title: ctx.$2,
+                value: store.boolValue('browsing.${ctx.$1}', ctx.$3),
+                onChanged: (v) => store.setValue('browsing.${ctx.$1}', v),
               ),
           ],
         ),

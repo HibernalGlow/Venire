@@ -9,6 +9,7 @@ import 'package:venire_design_system/venire_design_system.dart';
 
 import 'ptilo_artist_and_tag_badges.dart';
 import 'ptilo_async_image.dart';
+import 'ptilo_context_menu_and_ugoira.dart';
 import 'ptilo_masonry_grid.dart';
 import 'ptilo_workspace_controller.dart';
 
@@ -373,7 +374,7 @@ class _PtiloOverlayArtworkCardState extends State<PtiloOverlayArtworkCard> {
           )
         : buildImageArea();
 
-    return M3ECard(
+    final card = M3ECard(
       variant: M3ECardVariant.filled,
       color: scheme.surfaceContainerLow,
       borderRadius: tokens.cardRadius,
@@ -397,6 +398,16 @@ class _PtiloOverlayArtworkCardState extends State<PtiloOverlayArtworkCard> {
               ],
             )
           : mediaBox,
+    );
+    return PtiloSceneContextMenuRegion(
+      title: art.title,
+      bookmarked: widget.bookmarked,
+      isKept: widget.isKept,
+      onToggleBookmark: widget.onToggleBookmark,
+      onToggleKeep: widget.onOpenDetail,
+      onOpenArtist: widget.onOpenArtist,
+      onQuickDownload: widget.onQuickDownload ?? widget.onOpenDetail,
+      child: card,
     );
   }
 

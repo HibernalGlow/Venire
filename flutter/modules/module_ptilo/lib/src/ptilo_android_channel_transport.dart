@@ -130,13 +130,26 @@ final class PtiloAndroidChannelTransport implements PtiloCoreTransport {
     }
   }
 
-  /// 按当前运行平台自动选择真实纯血 Kotlin 传输层：
-  /// - Android 真机/模拟器（非 `flutter test`）：进程内 `MethodChannel` 直连 KMP 核心；
-  /// - Desktop：自动探测并懒启动 `ptilo-bridge-daemon` NDJSON 守护进程；
+  /// 按当前运行平台自动选择传输层（单 Rust 优先，Kotlin 仅作遗留兜底）：
+  /// - Android 真机/模拟器（非 `flutter test`）：优先直连 `libptilo_vendor_pixiv.so` 单 Rust 引擎，
+  ///   仅当 `.so` 未随包打包时才回退进程内 `MethodChannel`；
+  /// - Desktop：默认优先直连 `libptilo_vendor_pixiv.dylib/.so/.dll` 单 Rust 引擎；
   /// - `flutter test` 或无宿主环境：自动回退至 `LoopbackPtiloTransport`。
   static PtiloCoreTransport resolvePlatformTransport() {
     if (!Platform.environment.containsKey('FLUTTER_TEST') &&
         Platform.isAndroid) {
+      if (Platform.environment['PTILO_DISABLE_RUST_ENGINE'] != '1') {
+        try {
+          final rust = PtiloSingleRustTransport(PtiloVendorPixivFfi.open());
+          return PtiloBackendRouter(
+            kotlinTransport: PtiloAndroidChannelTransport(),
+            rustTransport: rust,
+            config: PtiloBackendRoutingConfig.singleRustFirst,
+          );
+        } catch (_) {
+          // 未打包 libptilo_vendor_pixiv.so 时回退 Android MethodChannel
+        }
+      }
       return PtiloAndroidChannelTransport();
     }
     return PtiloDaemonLocator.createDefaultTransport();

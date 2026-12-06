@@ -15,6 +15,7 @@ import 'ptilo_workspace_models.dart';
 
 export 'ptilo_workspace_models.dart';
 
+part 'ptilo_workspace_controller_actions.dart';
 part 'ptilo_workspace_sync_actions.dart';
 
 final class PtiloWorkspaceController extends ChangeNotifier
@@ -86,7 +87,10 @@ final class PtiloWorkspaceController extends ChangeNotifier
   bool loadingRanking = false;
 
   List<PtiloArtworkItem> followingItems = [];
+  List<PtiloArtworkItem> followingNovelItems = [];
+  String followingRestrict = 'all';
   String? followingNextCursor;
+  String? followingNovelNextCursor;
   bool loadingFollowing = false;
 
   List<PtiloArtworkItem> remoteSearchItems = [];
@@ -101,6 +105,8 @@ final class PtiloWorkspaceController extends ChangeNotifier
   final Map<String, PtiloIllustDetail> detailCache = {};
   final Map<String, List<PtiloIllustComment>> commentsCache = {};
   final Map<String, List<PtiloArtworkItem>> relatedCache = {};
+  final Map<String, String?> relatedNextCursorCache = {};
+  bool loadingMoreRelated = false;
   final Map<String, PtiloUserDetail> artistProfileCache = {};
   final Map<String, List<PtiloArtworkItem>> artistIllustsCache = {};
   final Map<String, List<PtiloArtworkItem>> artistMangaCache = {};
@@ -161,6 +167,22 @@ final class PtiloWorkspaceController extends ChangeNotifier
     t.ptilo.landscape_2,
     t.ptilo.manga,
   ];
+  final List<PtiloSearchPreset> searchPresets = [
+    const PtiloSearchPreset(
+      id: 'preset_ptilopsis',
+      name: '白面鸮 · 1000+',
+      query: '白面鸮',
+      unreadNewCount: 3,
+      collectedCount: 128,
+    ),
+    const PtiloSearchPreset(
+      id: 'preset_arknights_landscape',
+      name: '明日方舟 风景',
+      query: '明日方舟 风景',
+      autoCheckEnabled: false,
+    ),
+  ];
+  String? activeSearchPresetId;
 
   String downloadPathTemplate = '{source}/{artist}/{id}_{title}_p{page}.{ext}';
   String? previousPathTemplate;
@@ -188,6 +210,23 @@ final class PtiloWorkspaceController extends ChangeNotifier
   bool _cloudSyncing = false;
 
   bool get isLiveBackend => client.isLiveKotlinDaemon;
+
+  List<PtiloArtworkItem> _mapNovelSummaries(List<PtiloNovelSummary> list) {
+    final muteSet = mutedTags.toSet();
+    final mapped = <PtiloArtworkItem>[];
+    for (final dto in list) {
+      if (dto.isBookmarked) bookmarkedIds.add('novel:${dto.id}');
+      mapped.add(
+        PtiloArtworkItem.fromNovelSummary(
+          dto,
+          followedArtistIds: followedArtistIds,
+          bookmarkedIds: bookmarkedIds,
+          mutedTags: muteSet,
+        ),
+      );
+    }
+    return mapped;
+  }
 
   List<PtiloArtworkItem> _mapSummaries(List<PtiloIllustSummary> list) {
     final muteSet = mutedTags.toSet();
@@ -354,18 +393,45 @@ final class PtiloWorkspaceController extends ChangeNotifier
     }
   }
 
-  Future<void> loadFollowingFeed({bool refresh = false}) async {
+  Future<void> loadFollowingFeed({
+    bool refresh = false,
+    String? restrict,
+  }) async {
+    if (restrict != null) followingRestrict = restrict;
     if (!isLiveBackend || loadingFollowing) return;
     loadingFollowing = true;
     notifyListeners();
     try {
-      final page = await client.getFollowingFeed(
-        limit: 30,
-        cursor: refresh ? null : followingNextCursor,
-      );
-      final mapped = _mapSummaries(page.items);
-      followingItems = refresh ? mapped : [...followingItems, ...mapped];
-      followingNextCursor = page.nextCursor;
+      final results = await Future.wait([
+        _safeCall(
+          () => client.getFollowingFeed(
+            restrict: followingRestrict,
+            limit: 30,
+            cursor: refresh ? null : followingNextCursor,
+          ),
+        ),
+        _safeCall(
+          () => client.getFollowingNovels(
+            restrict: followingRestrict,
+            limit: 30,
+            cursor: refresh ? null : followingNovelNextCursor,
+          ),
+        ),
+      ]);
+      final illustPage = results[0] as PtiloPagedResult<PtiloIllustSummary>?;
+      if (illustPage != null) {
+        final mapped = _mapSummaries(illustPage.items);
+        followingItems = refresh ? mapped : [...followingItems, ...mapped];
+        followingNextCursor = illustPage.nextCursor;
+      }
+      final novelPage = results[1] as PtiloPagedResult<PtiloNovelSummary>?;
+      if (novelPage != null) {
+        final mappedNovels = _mapNovelSummaries(novelPage.items);
+        followingNovelItems = refresh
+            ? mappedNovels
+            : [...followingNovelItems, ...mappedNovels];
+        followingNovelNextCursor = novelPage.nextCursor;
+      }
     } catch (e) {
       lastBackendError = '$e';
     } finally {
@@ -454,8 +520,41 @@ final class PtiloWorkspaceController extends ChangeNotifier
     final comments = results[1] as List<PtiloIllustComment>?;
     if (comments != null) commentsCache[art.id] = comments;
     final related = results[2] as PtiloPagedResult<PtiloIllustSummary>?;
-    if (related != null) relatedCache[art.id] = _mapSummaries(related.items);
+    if (related != null) {
+      relatedCache[art.id] = _mapSummaries(related.items);
+      relatedNextCursorCache[art.id] = related.nextCursor;
+    }
     notifyListeners();
+  }
+
+  /// 分页加载更多相关推荐作品（对齐原版 `aec0be7bc`）。
+  Future<void> loadMoreRelatedArtworks(PtiloArtworkItem art) async {
+    if (!isLiveBackend || art.numericId <= 0 || loadingMoreRelated) return;
+    final cursor = relatedNextCursorCache[art.id];
+    if (cursor == null || cursor.isEmpty) return;
+    loadingMoreRelated = true;
+    notifyListeners();
+    try {
+      final page = await client.getRelatedIllustrations(
+        art.numericId,
+        limit: 12,
+        cursor: cursor,
+      );
+      final existing = relatedCache[art.id] ?? const <PtiloArtworkItem>[];
+      final seen = {for (final a in existing) a.id};
+      final merged = [
+        ...existing,
+        for (final item in _mapSummaries(page.items))
+          if (seen.add(item.id)) item,
+      ];
+      relatedCache[art.id] = merged;
+      relatedNextCursorCache[art.id] = page.nextCursor;
+    } catch (e) {
+      lastBackendError = '$e';
+    } finally {
+      loadingMoreRelated = false;
+      notifyListeners();
+    }
   }
 
   Future<void> loadArtistWorkspace(String artistId) async {
@@ -591,9 +690,25 @@ final class PtiloWorkspaceController extends ChangeNotifier
   }
 
   List<PtiloArtworkItem> get activeFollowingList {
-    if (isLiveBackend) return followingItems;
+    if (isLiveBackend) {
+      if (followingNovelItems.isEmpty) return followingItems;
+      if (followingItems.isEmpty) return followingNovelItems;
+      final merged = <PtiloArtworkItem>[];
+      final maxLen = followingItems.length > followingNovelItems.length
+          ? followingItems.length
+          : followingNovelItems.length;
+      for (var i = 0; i < maxLen; i++) {
+        if (i < followingItems.length) merged.add(followingItems[i]);
+        if (i < followingNovelItems.length) merged.add(followingNovelItems[i]);
+      }
+      return merged;
+    }
     return catalog
-        .where((a) => followedArtistIds.contains(a.artistId))
+        .where(
+          (a) =>
+              followedArtistIds.contains(a.artistId) ||
+              a.mediaType == PtiloMediaLens.novel,
+        )
         .toList(growable: false);
   }
 
@@ -886,102 +1001,94 @@ final class PtiloWorkspaceController extends ChangeNotifier
     notifyListeners();
   }
 
-  Future<void> enqueueDownload(PtiloArtworkItem art) async {
-    if (isLiveBackend && art.numericId > 0) {
-      await _safeCall(() => client.downloadIllustration(art.numericId));
-      downloadTasks =
-          await _safeCall(() => client.listDownloadTasks()) ?? downloadTasks;
-      notifyListeners();
-      return;
-    }
-    if (downloadTasks.any((t) => t.workId == art.numericId)) return;
-    downloadTasks = [
-      PtiloDownloadTaskSummary(
-        taskId: 'dl_${art.id}_${downloadTasks.length}',
-        title: '${art.title} (${art.pageCount}P)',
-        workId: art.numericId,
-        status: 'downloading',
-        outputPath: downloadPathTemplate
-            .replaceAll('{source}', art.sourceId)
-            .replaceAll('{artist}', art.artistName)
-            .replaceAll('{id}', art.id)
-            .replaceAll('{title}', art.title)
-            .replaceAll('{page}', '0')
-            .replaceAll('{ext}', 'png'),
-        progress: 0.25,
-        totalBytes: art.pageCount * 1600000,
-      ),
-      ...downloadTasks,
-    ];
-    notifyListeners();
-  }
-
-  void togglePauseDownload(String taskId) {
-    final idx = downloadTasks.indexWhere((t) => t.taskId == taskId);
-    if (idx < 0) return;
-    final curr = downloadTasks[idx];
-    downloadTasks = [
-      for (var i = 0; i < downloadTasks.length; i++)
-        if (i == idx)
-          curr.copyWith(
-            status: curr.status == 'paused' ? 'downloading' : 'paused',
-          )
-        else
-          downloadTasks[i],
-    ];
-    notifyListeners();
-  }
-
-  Future<void> cancelDownload(String taskId) async {
-    if (isLiveBackend) {
-      await _safeCall(() => client.cancelDownloadTask(taskId));
-    }
-    downloadTasks = downloadTasks
-        .where((t) => t.taskId != taskId)
-        .toList(growable: false);
-    notifyListeners();
-  }
-
-  void updateDownloadPathTemplate(String template) {
-    if (template.trim().isEmpty || template == downloadPathTemplate) return;
-    previousPathTemplate = downloadPathTemplate;
-    downloadPathTemplate = template.trim();
-    notifyListeners();
-  }
-
-  void rollbackDownloadPathTemplate() {
-    if (previousPathTemplate == null) return;
-    downloadPathTemplate = previousPathTemplate!;
-    previousPathTemplate = null;
-    notifyListeners();
-  }
-
-  void setDirectNetworkConfig(DirectTransportConfig config) {
-    directNetworkConfig = config;
-    notifyListeners();
-  }
-
-  void setTranslationStyle(PtiloTranslationDisplayStyle style) {
-    translationStyle = style;
-    notifyListeners();
-  }
-
-  void toggleTranslationEnabled(bool enabled) {
-    translationEnabled = enabled;
-    notifyListeners();
-  }
-
-  void toggleDanmakuSpamFilter(bool enabled) {
-    danmakuSpamFilterEnabled = enabled;
-    notifyListeners();
-  }
-
-  void toggleDanmakuSource(DanmakuSource src, bool selected) {
-    if (selected) {
-      danmakuSources.add(src);
+  void togglePinKeyword(String term) {
+    final trimmed = term.trim();
+    if (trimmed.isEmpty) return;
+    if (pinnedKeywords.contains(trimmed)) {
+      pinnedKeywords.remove(trimmed);
     } else {
-      danmakuSources.remove(src);
+      pinnedKeywords.insert(0, trimmed);
     }
+    notifyListeners();
+  }
+
+  void removeSearchHistoryItem(String term) {
+    searchHistory.remove(term);
+    notifyListeners();
+  }
+
+  void clearSearchHistory() {
+    searchHistory.clear();
+    notifyListeners();
+  }
+
+  void saveSearchPreset({
+    required String name,
+    required String query,
+    bool autoCheck = true,
+    String? updatePresetId,
+  }) {
+    final trimmedQuery = query.trim();
+    if (trimmedQuery.isEmpty) return;
+    final finalName = name.trim().isEmpty ? trimmedQuery : name.trim();
+    if (updatePresetId != null) {
+      final idx = searchPresets.indexWhere((p) => p.id == updatePresetId);
+      if (idx >= 0) {
+        searchPresets[idx] = searchPresets[idx].copyWith(
+          name: finalName,
+          query: trimmedQuery,
+          autoCheckEnabled: autoCheck,
+          hideAi: searchHideAi,
+          hideR18: searchHideR18,
+          sort: searchSort,
+        );
+        activeSearchPresetId = updatePresetId;
+        notifyListeners();
+        return;
+      }
+    }
+    final id = 'preset_${DateTime.now().microsecondsSinceEpoch}';
+    searchPresets.insert(
+      0,
+      PtiloSearchPreset(
+        id: id,
+        name: finalName,
+        query: trimmedQuery,
+        autoCheckEnabled: autoCheck,
+        hideAi: searchHideAi,
+        hideR18: searchHideR18,
+        sort: searchSort,
+      ),
+    );
+    activeSearchPresetId = id;
+    notifyListeners();
+  }
+
+  void applySearchPreset(PtiloSearchPreset preset) {
+    activeSearchPresetId = preset.id;
+    searchHideAi = preset.hideAi;
+    searchHideR18 = preset.hideR18;
+    searchSort = preset.sort;
+    final idx = searchPresets.indexWhere((p) => p.id == preset.id);
+    if (idx >= 0 && searchPresets[idx].unreadNewCount > 0) {
+      searchPresets[idx] = searchPresets[idx].copyWith(unreadNewCount: 0);
+    }
+    setSearchQuery(preset.query);
+    executeRemoteSearch(refresh: true);
+  }
+
+  void toggleSearchPresetAutoCheck(String presetId) {
+    final idx = searchPresets.indexWhere((p) => p.id == presetId);
+    if (idx < 0) return;
+    searchPresets[idx] = searchPresets[idx].copyWith(
+      autoCheckEnabled: !searchPresets[idx].autoCheckEnabled,
+    );
+    notifyListeners();
+  }
+
+  void deleteSearchPreset(String presetId) {
+    searchPresets.removeWhere((p) => p.id == presetId);
+    if (activeSearchPresetId == presetId) activeSearchPresetId = null;
     notifyListeners();
   }
 

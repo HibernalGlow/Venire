@@ -105,6 +105,22 @@ class _PtiloDirectTestPaneState extends State<PtiloDirectTestPane> {
         ];
         for (final tgt in targets) {
           final plan = resolver.resolve(host: tgt.host, config: cfg);
+          Map<String, Object?>? rustDoh;
+          if (widget.controller.isLiveBackend) {
+            try {
+              rustDoh = await widget.controller.client.dohResolve(
+                tgt.host,
+                endpoint: plan.dohEndpoint,
+              );
+            } catch (_) {}
+          }
+          final dohIps =
+              (rustDoh?['resolvedIps'] as List<Object?>? ?? const [])
+                  .whereType<String>()
+                  .toList(growable: false);
+          final effectiveIps = dohIps.isNotEmpty ? dohIps : plan.resolvedIps;
+          final dohOk = rustDoh == null || rustDoh['ok'] == true;
+          final dohMessage = rustDoh?['message'] as String?;
           final steps = <_DirectStepView>[
             _DirectStepView(
               statusLabel: t.ptilo.pass,
@@ -114,21 +130,19 @@ class _PtiloDirectTestPaneState extends State<PtiloDirectTestPane> {
                   'DoH=${plan.dohEndpoint}',
             ),
             _DirectStepView(
-              statusLabel:
-                  plan.resolvedIps.isNotEmpty ||
-                      !plan.effectiveMode.usesRustRhttp
-                  ? t.ptilo.pass
-                  : t.ptilo.note,
+              statusLabel: dohOk ? t.ptilo.pass : t.ptilo.note,
               label: t.ptilo.candidate_direct_ip_pool,
-              detail: plan.resolvedIps.isEmpty
-                  ? t.ptilo.via_system_dns_proxy_routing
-                  : plan.resolvedIps.join(', '),
+              detail: dohMessage ??
+                  (effectiveIps.isEmpty
+                      ? t.ptilo.via_system_dns_proxy_routing
+                      : effectiveIps.join(', ')),
+              isError: !dohOk,
             ),
           ];
           reports.add(
             _DirectTargetReportView(
               title: tgt.title,
-              statusLabel: t.ptilo.ready,
+              statusLabel: dohOk ? t.ptilo.ready : t.ptilo.failed,
               subtitle:
                   plan.fallbackReason ??
                   t.ptilo.follows_the_pixez_flutter_adr_0010_routing_policy,
@@ -136,7 +150,7 @@ class _PtiloDirectTestPaneState extends State<PtiloDirectTestPane> {
             ),
           );
           logBuf.writeln(
-            '[${tgt.title}] mode=${plan.effectiveMode.name} ips=${plan.resolvedIps}',
+            '[${tgt.title}] mode=${plan.effectiveMode.name} ips=$effectiveIps${dohMessage != null ? ' | $dohMessage' : ''}',
           );
         }
 
@@ -169,7 +183,7 @@ class _PtiloDirectTestPaneState extends State<PtiloDirectTestPane> {
 
       if (illustId != null) {
         final resp = await widget.controller.client.transport.invoke(
-          'illust.detail',
+          'illustration.detail',
           {'illustId': illustId},
         );
         final detailJson = const JsonEncoder.withIndent(
