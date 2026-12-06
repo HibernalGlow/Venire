@@ -88,8 +88,16 @@ enum PtiloSearchType {
 }
 
 /// 1:1 对齐原版 `PtiloSearchSmartRouter.kt`：
-/// 智能识别 Pixiv 作品 URL / 纯数字 ID、画师主页 URL / `uid:xxx`、小说 URL / `novel:xxx`。
-enum PtiloSearchSmartRouteKind { artwork, artist, novel }
+/// 智能识别 Pixiv 作品/画师/小说/小说系列/标签/Pixivision 特辑与外部网页链接。
+enum PtiloSearchSmartRouteKind {
+  artwork,
+  artist,
+  novel,
+  novelSeries,
+  pixivision,
+  tag,
+  externalUrl,
+}
 
 final class PtiloSearchSmartRoute {
   const PtiloSearchSmartRoute({required this.kind, required this.id});
@@ -97,6 +105,18 @@ final class PtiloSearchSmartRoute {
   final PtiloSearchSmartRouteKind kind;
   final String id;
 
+  static final _pixivisionUrlRe = RegExp(
+    r'pixivision\.net/(?:[a-z]{2}/)?a/(\d+)',
+    caseSensitive: false,
+  );
+  static final _novelSeriesUrlRe = RegExp(
+    r'pixiv\.net/(?:[a-z]{2}/)?novel/series/(\d+)',
+    caseSensitive: false,
+  );
+  static final _tagUrlRe = RegExp(
+    r'pixiv\.net/(?:[a-z]{2}/)?tags/([^/?#]+)',
+    caseSensitive: false,
+  );
   static final _artworkUrlRe = RegExp(
     r'pixiv\.net/(?:[a-z]{2}/)?artworks/(\d+)',
     caseSensitive: false,
@@ -125,12 +145,41 @@ final class PtiloSearchSmartRoute {
     r'^(?:novel|n)[:：\s#]+(\d+)$',
     caseSensitive: false,
   );
+  static final _prefixedSeriesRe = RegExp(
+    r'^(?:series|novel_series)[:：\s#]+(\d+)$',
+    caseSensitive: false,
+  );
+  static final _prefixedVisionRe = RegExp(
+    r'^(?:pixivision|vision)[:：\s#]+(\d+)$',
+    caseSensitive: false,
+  );
   static final _pureDigitsRe = RegExp(r'^#?(\d{4,12})$');
 
   static PtiloSearchSmartRoute? parse(String rawInput) {
     final q = rawInput.trim();
     if (q.isEmpty) return null;
 
+    final visionUrl = _pixivisionUrlRe.firstMatch(q);
+    if (visionUrl != null) {
+      return PtiloSearchSmartRoute(
+        kind: PtiloSearchSmartRouteKind.pixivision,
+        id: visionUrl.group(1)!,
+      );
+    }
+    final seriesUrl = _novelSeriesUrlRe.firstMatch(q);
+    if (seriesUrl != null) {
+      return PtiloSearchSmartRoute(
+        kind: PtiloSearchSmartRouteKind.novelSeries,
+        id: seriesUrl.group(1)!,
+      );
+    }
+    final tagUrl = _tagUrlRe.firstMatch(q);
+    if (tagUrl != null) {
+      return PtiloSearchSmartRoute(
+        kind: PtiloSearchSmartRouteKind.tag,
+        id: Uri.decodeComponent(tagUrl.group(1)!),
+      );
+    }
     final novelUrl = _novelUrlRe.firstMatch(q);
     if (novelUrl != null) {
       return PtiloSearchSmartRoute(
@@ -153,6 +202,29 @@ final class PtiloSearchSmartRoute {
         id: userUrl.group(1)!,
       );
     }
+    final parsedUri = Uri.tryParse(q);
+    if (parsedUri != null &&
+        (parsedUri.scheme == 'http' || parsedUri.scheme == 'https') &&
+        parsedUri.host.isNotEmpty) {
+      return PtiloSearchSmartRoute(
+        kind: PtiloSearchSmartRouteKind.externalUrl,
+        id: q,
+      );
+    }
+    final preSeries = _prefixedSeriesRe.firstMatch(q);
+    if (preSeries != null) {
+      return PtiloSearchSmartRoute(
+        kind: PtiloSearchSmartRouteKind.novelSeries,
+        id: preSeries.group(1)!,
+      );
+    }
+    final preVision = _prefixedVisionRe.firstMatch(q);
+    if (preVision != null) {
+      return PtiloSearchSmartRoute(
+        kind: PtiloSearchSmartRouteKind.pixivision,
+        id: preVision.group(1)!,
+      );
+    }
     final preNovel = _prefixedNovelRe.firstMatch(q);
     if (preNovel != null) {
       return PtiloSearchSmartRoute(
@@ -165,6 +237,12 @@ final class PtiloSearchSmartRoute {
       return PtiloSearchSmartRoute(
         kind: PtiloSearchSmartRouteKind.artist,
         id: preArtist.group(1)!,
+      );
+    }
+    if (q.startsWith('#') && q.length > 1 && !_pureDigitsRe.hasMatch(q)) {
+      return PtiloSearchSmartRoute(
+        kind: PtiloSearchSmartRouteKind.tag,
+        id: q.substring(1).trim(),
       );
     }
     final preArt =
@@ -251,6 +329,30 @@ List<PtiloSearchSmartSuggestion> resolvePtiloSmartSuggestions(String rawInput) {
         value: route.id,
         label: '打开小说 #${route.id}',
         icon: Icons.menu_book_rounded,
+      ),
+      PtiloSearchSmartRouteKind.novelSeries => PtiloSearchSmartSuggestion(
+        kind: PtiloSmartSuggestionKind.keyword,
+        value: 'series:${route.id}',
+        label: '打开小说系列 #${route.id}',
+        icon: Icons.collections_bookmark_rounded,
+      ),
+      PtiloSearchSmartRouteKind.pixivision => PtiloSearchSmartSuggestion(
+        kind: PtiloSmartSuggestionKind.keyword,
+        value: 'pixivision:${route.id}',
+        label: '打开 Pixivision 特辑 #${route.id}',
+        icon: Icons.article_rounded,
+      ),
+      PtiloSearchSmartRouteKind.tag => PtiloSearchSmartSuggestion(
+        kind: PtiloSmartSuggestionKind.keyword,
+        value: route.id,
+        label: '搜索标签 #${route.id}',
+        icon: Icons.label_rounded,
+      ),
+      PtiloSearchSmartRouteKind.externalUrl => PtiloSearchSmartSuggestion(
+        kind: PtiloSmartSuggestionKind.keyword,
+        value: route.id,
+        label: '外部链接 ${route.id}',
+        icon: Icons.open_in_new_rounded,
       ),
     },
   ];

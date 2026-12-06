@@ -5,6 +5,7 @@ import 'package:module_ptilo/i18n/strings.g.dart';
 import 'package:flutter/material.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
+import 'ptilo_manga_reader_view.dart';
 import 'ptilo_navigation_shell.dart';
 import 'ptilo_settings_l10n.dart';
 import 'ptilo_settings_sections.dart';
@@ -384,7 +385,7 @@ class PtiloReaderBentoTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final rtl = settingsStore.boolValue('reader.rightToLeft', false);
-    final rawMode = settingsStore.stringValue('reader.mode', 'paged');
+    final rawMode = resolvePtiloDefaultReaderMode(settingsStore);
     final modeLabel = switch (rawMode) {
       'adaptive' => t.ptilo.adaptive,
       'v3_shaft' => t.ptilo.engine,
@@ -687,8 +688,11 @@ class PtiloAppearanceBentoTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final detailMode = settingsStore.stringValue(
-      'appearance.detailPresentation',
-      'floating_center',
+      'cards.detailPresentationStyle',
+      settingsStore.stringValue(
+        'appearance.detailPresentation',
+        'floating_center',
+      ),
     );
     final translations = ptiloSettingTranslations(context);
     final langTag = switch (translations.$meta.locale) {

@@ -476,24 +476,24 @@ extension _PtiloVisualSettingsThemeAppearancePanes
     final translations = ptiloSettingTranslations(context);
     final lang = translations.$meta.locale;
     final detailMode = settingsStore.stringValue(
-      'appearance.detailPresentation',
-      'docked_right',
+      'cards.detailPresentationStyle',
+      settingsStore.stringValue('appearance.detailPresentation', 'docked_right'),
     );
     final sidebarSide = settingsStore.stringValue(
-      'appearance.detailSidebarSide',
-      'right',
+      'cards.detailSidebarSide',
+      settingsStore.stringValue('appearance.detailSidebarSide', 'right'),
     );
     final sidebarWidth = settingsStore.intValue(
-      'appearance.detailSidebarWidthDp',
-      332,
+      'cards.detailSidebarWidthDp',
+      settingsStore.intValue('appearance.detailSidebarWidthDp', 332),
     );
     final hideSingleTab = settingsStore.boolValue(
       'appearance.hideSingleArtworkTab',
       true,
     );
     final pinSidebar = settingsStore.boolValue(
-      'appearance.detailSidebarPinned',
-      true,
+      'cards.detailSidebarPinned',
+      settingsStore.boolValue('appearance.detailSidebarPinned', true),
     );
     final showPlaceholder = settingsStore.boolValue(
       'appearance.showDetailPlaceholder',
@@ -508,8 +508,8 @@ extension _PtiloVisualSettingsThemeAppearancePanes
       false,
     );
     final hideDetailTopClose = settingsStore.boolValue(
-      'appearance.detailHideTopCloseButton',
-      false,
+      'cards.detailHideTopCloseButton',
+      settingsStore.boolValue('appearance.detailHideTopCloseButton', false),
     );
 
     return [
@@ -548,7 +548,7 @@ extension _PtiloVisualSettingsThemeAppearancePanes
                 keyPrefix: 'appearance_detail_mode',
                 selectedValue: detailMode,
                 onSelected: (v) =>
-                    settingsStore.setValue('appearance.detailPresentation', v),
+                    settingsStore.setValue('cards.detailPresentationStyle', v),
                 options: [
                   (
                     value: 'docked_right',
@@ -592,7 +592,7 @@ extension _PtiloVisualSettingsThemeAppearancePanes
                 keyPrefix: 'appearance_sidebar_side',
                 selectedValue: sidebarSide,
                 onSelected: (v) =>
-                    settingsStore.setValue('appearance.detailSidebarSide', v),
+                    settingsStore.setValue('cards.detailSidebarSide', v),
                 options: [
                   (value: 'right', label: t.ptilo.dock_right, icon: null),
                   (value: 'left', label: t.ptilo.dock_left, icon: null),
@@ -610,7 +610,7 @@ extension _PtiloVisualSettingsThemeAppearancePanes
                 ),
                 value: pinSidebar,
                 onChanged: (v) =>
-                    settingsStore.setValue('appearance.detailSidebarPinned', v),
+                    settingsStore.setValue('cards.detailSidebarPinned', v),
               ),
               PtiloSegmentedSwitchTile(
                 index: 1,
@@ -640,7 +640,7 @@ extension _PtiloVisualSettingsThemeAppearancePanes
                 max: 520,
                 divisions: 12,
                 onChanged: (v) => settingsStore.setValue(
-                  'appearance.detailSidebarWidthDp',
+                  'cards.detailSidebarWidthDp',
                   v.round(),
                 ),
               ),
@@ -785,7 +785,7 @@ extension _PtiloVisualSettingsThemeAppearancePanes
               ),
               value: hideDetailTopClose,
               onChanged: (v) => settingsStore.setValue(
-                'appearance.detailHideTopCloseButton',
+                'cards.detailHideTopCloseButton',
                 v,
               ),
             ),

@@ -6,11 +6,13 @@ class PtiloBubbleWorkspaceHost extends StatefulWidget {
     super.key,
     required this.controller,
     required this.onOpenDetail,
+    this.settingsStore,
     this.onHandoffNovelToFushi,
   });
 
   final PtiloWorkspaceController controller;
   final ValueChanged<PtiloArtworkItem> onOpenDetail;
+  final PtiloSettingsStore? settingsStore;
   final PtiloNovelHandoffCallback? onHandoffNovelToFushi;
 
   @override
@@ -25,11 +27,8 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
   Widget build(BuildContext context) {
     final c = widget.controller;
     final scheme = Theme.of(context).colorScheme;
-    final activeId = c.bubbles.selectedWorkspaceId;
-    final current = c.bubbles.workspaces.firstWhere(
-      (w) => w.workspaceId == activeId,
-      orElse: () => c.bubbles.workspaces.first,
-    );
+    final current = c.bubbles.activeWorkspace;
+    if (current == null) return const SizedBox.shrink();
 
     if (current.kind == WorkspaceBubbleKind.novel) {
       return PtiloNovelWorkspaceView(
@@ -43,7 +42,7 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
       final reviewPool = c.knownArtworksPool.isNotEmpty
           ? c.knownArtworksPool
           : PtiloWorkspaceController.catalog;
-      return PtiloQuickReviewPage(
+      final body = PtiloQuickReviewPage(
         artworks: reviewPool,
         controller: c.quickReview,
         currentIndex: 0,
@@ -53,8 +52,7 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
         keptIds: c.keptIds,
         hasAccount: c.authStatus?.authenticated ?? true,
         isBubble: true,
-        onOpenDetail: (art) =>
-            c.bubbles.openLocalDetail(current.workspaceId, art.id),
+        onOpenDetail: (art) => c.openBubbleDetail(current.workspaceId, art),
         onToggleBookmark: c.toggleBookmark,
         onToggleKeep: c.toggleKeep,
         onOpenArtist: c.openArtistBubble,
@@ -62,6 +60,18 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
         onClose: () => c.bubbles.dismissWorkspace(current.workspaceId),
         onTogglePresentation: c.bubbles.toggleFloatingMode,
       );
+      return _withLocalDetail(context, current, body, reviewPool);
+    }
+    if (current.kind == WorkspaceBubbleKind.specialPanel &&
+        current.specialPanelKind == SpecialPanelKind.search) {
+      final body = PtiloSearchView(
+        controller: c,
+        settingsStore: widget.settingsStore,
+        onOpenDetail: (art, {int page = 0}) =>
+            c.openBubbleDetail(current.workspaceId, art, page: page),
+        onOpenArtist: c.openArtistBubble,
+      );
+      return _withLocalDetail(context, current, body, c.knownArtworksPool);
     }
 
     final profile = c.artistProfileCache[current.workspaceId];
@@ -323,11 +333,27 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
                                 ),
                                 favoriteTags: c.favoriteTags,
                                 blockedTags: c.mutedTags.toSet(),
-                                onOpenDetail: () => c.bubbles.openLocalDetail(
+                                onOpenDetail: () => c.openBubbleDetail(
                                   current.workspaceId,
-                                  art.id,
+                                  art,
                                 ),
                                 onToggleBookmark: () => c.toggleBookmark(art),
+                                onToggleKeep: () => c.toggleKeep(art),
+                                onQuickDownload: () => c.enqueueDownload(art),
+                                onToggleFavoriteTag: c.toggleFavoriteTag,
+                                onToggleMuteTag: (tag) =>
+                                    c.mutedTags.contains(tag)
+                                    ? c.removeMuteTag(tag)
+                                    : c.addMuteTag(tag),
+                                onSearchTagFromMenu: (tag) {
+                                  c.setSearchQuery(tag);
+                                  c.executeRemoteSearch(refresh: true);
+                                  c.bubbles.openSpecialPanel(
+                                    SpecialPanelKind.search,
+                                    initialWindowMode:
+                                        WorkspaceWindowMode.floating,
+                                  );
+                                },
                                 onOpenArtist: () => c.openArtistBubble(
                                   art.artistId,
                                   art.artistName,
@@ -385,25 +411,59 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
       ],
     );
 
+    return _withLocalDetail(context, current, artistFeedBody, [
+      ...allArtistWorks,
+      ...mangaWorks,
+      ...bookmarkWorks,
+      ...c.knownArtworksPool,
+    ]);
+  }
+
+  Widget _withLocalDetail(
+    BuildContext context,
+    WorkspaceBubbleItem current,
+    Widget background,
+    Iterable<PtiloArtworkItem> knownWorks,
+  ) {
+    final c = widget.controller;
+    final scheme = Theme.of(context).colorScheme;
     final localDetailId = current.activeLocalDetailId;
     if (localDetailId != null) {
       final worksById = {
-        for (final art in allArtistWorks) art.id: art,
-        for (final art in c.knownArtworksPool) art.id: art,
+        for (final art in knownWorks) art.id: art,
+        for (final id in current.localDetailStack)
+          if (c.bubbleDetail(current.workspaceId, id) case final entry?)
+            id: entry.artwork,
       };
-      final detailArt =
-          worksById[localDetailId] ?? PtiloWorkspaceController.catalog.first;
+      final detailArt = worksById[localDetailId];
+      if (detailArt == null) return background;
       final isPhone = VenireViewportScope.widthOf(context) < 600;
       final detail = PtiloLiveDetailHost(
         artwork: detailArt,
         controller: c,
         isPhone: isPhone,
-        initialPage: 0,
-        background: artistFeedBody,
+        initialPage:
+            c.bubbleDetail(current.workspaceId, localDetailId)?.page ?? 0,
+        background: background,
         onClose: c.bubbles.popOneLevel,
         onOpenArtwork: (nextArt, {int page = 0}) =>
-            c.bubbles.openLocalDetail(current.workspaceId, nextArt.id),
-        onOpenTagSearch: (_) => c.bubbles.unfocusToMain(),
+            c.openBubbleDetail(current.workspaceId, nextArt, page: page),
+        onOpenTagSearch: (tag) {
+          c.setSearchQuery(tag);
+          c.executeRemoteSearch(refresh: true);
+          c.bubbles.openSpecialPanel(
+            SpecialPanelKind.search,
+            initialWindowMode: WorkspaceWindowMode.floating,
+          );
+        },
+        onSearchTagFromMenu: (tag) {
+          c.setSearchQuery(tag);
+          c.executeRemoteSearch(refresh: true);
+          c.bubbles.openSpecialPanel(
+            SpecialPanelKind.search,
+            initialWindowMode: WorkspaceWindowMode.floating,
+          );
+        },
         onHandoffToRossi: (art, {int page = 0}) => widget.onOpenDetail(art),
         onHandoffNovel:
             ({
@@ -488,6 +548,6 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
       );
     }
 
-    return artistFeedBody;
+    return background;
   }
 }

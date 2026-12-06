@@ -206,24 +206,27 @@ class _PtiloR18ViewState extends State<PtiloR18View> {
                     Expanded(
                       child: SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
-                        child: M3EButtonGroup(
-                          type: M3EButtonGroupType.connected,
-                          size: M3EButtonSize.xs,
-                          style: M3EButtonStyle.tonal,
-                          selectedIndex: _modeIndex,
-                          selectionRequired: true,
-                          onSelectedIndexChanged: (idx) {
-                            if (idx != null) {
-                              setState(() {
-                                _modeIndex = idx;
-                                _rustMatchedIds = null;
-                              });
-                            }
-                          },
-                          actions: [
-                            for (final m in _r18Modes)
-                              M3EButtonGroupAction(label: Text(m.$2)),
-                          ],
+                        child: ptiloConnectedTabScope(
+                          context,
+                          child: M3EButtonGroup(
+                            type: M3EButtonGroupType.connected,
+                            size: ptiloConnectedTabSize,
+                            style: M3EButtonStyle.tonal,
+                            selectedIndex: _modeIndex,
+                            selectionRequired: true,
+                            onSelectedIndexChanged: (idx) {
+                              if (idx != null) {
+                                setState(() {
+                                  _modeIndex = idx;
+                                  _rustMatchedIds = null;
+                                });
+                              }
+                            },
+                            actions: [
+                              for (final m in _r18Modes)
+                                M3EButtonGroupAction(label: Text(m.$2)),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -390,26 +393,29 @@ class _PtiloNovelRecommendationCardStreamState
           ),
         Row(
           children: [
-            M3EButtonGroup(
-              key: const ValueKey('ptilo_novel_recommend_tabs'),
-              type: M3EButtonGroupType.connected,
-              size: M3EButtonSize.xs,
-              style: M3EButtonStyle.tonal,
-              selectedIndex: _showTags ? 1 : 0,
-              selectionRequired: true,
-              onSelectedIndexChanged: (idx) {
-                if (idx != null) setState(() => _showTags = idx == 1);
-              },
-              actions: const [
-                M3EButtonGroupAction(
-                  icon: Icon(Icons.menu_book_rounded, size: 16),
-                  label: Text('推荐小说'),
-                ),
-                M3EButtonGroupAction(
-                  icon: Icon(Icons.label_outline_rounded, size: 16),
-                  label: Text('热门标签'),
-                ),
-              ],
+            ptiloConnectedTabScope(
+              context,
+              child: M3EButtonGroup(
+                key: const ValueKey('ptilo_novel_recommend_tabs'),
+                type: M3EButtonGroupType.connected,
+                size: ptiloConnectedTabSize,
+                style: M3EButtonStyle.tonal,
+                selectedIndex: _showTags ? 1 : 0,
+                selectionRequired: true,
+                onSelectedIndexChanged: (idx) {
+                  if (idx != null) setState(() => _showTags = idx == 1);
+                },
+                actions: const [
+                  M3EButtonGroupAction(
+                    icon: Icon(Icons.menu_book_rounded, size: 18),
+                    label: Text('推荐小说'),
+                  ),
+                  M3EButtonGroupAction(
+                    icon: Icon(Icons.label_outline_rounded, size: 18),
+                    label: Text('热门标签'),
+                  ),
+                ],
+              ),
             ),
             const Spacer(),
             TextButton(

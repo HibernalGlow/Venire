@@ -1,0 +1,268 @@
+{
+  "domain": "标签与屏蔽",
+  "source_md": "gaps/标签与屏蔽.md",
+  "items": [
+    {
+      "id": "GAP-TAG-005",
+      "domain": "标签与屏蔽",
+      "entry": "详情球冠（spherical cap）标签",
+      "input": "",
+      "state": "单击=onTapTag；其余全无",
+      "cmp": "同 E1",
+      "venire": "`mp/ptilo_detail_spherical_cap.dart:489`(PtiloCosmicPill onTap),`:32,52,102`",
+      "verdict": "缺失",
+      "priority": "P0",
+      "evidence": {
+        "cmp": [
+          "同 E1"
+        ],
+        "venire": [
+          "`mp/ptilo_detail_spherical_cap.dart:489`(PtiloCosmicPill onTap),`:32,52,102`"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "球冠详情的 PtiloCosmicPill 增 onOpenMenu 与触发壳",
+        "reuse": "",
+        "tests": {
+          "rust": "同 TAG-001",
+          "bridge": "同 TAG-001",
+          "ui": "五种输入各一条"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-TAG-006",
+      "domain": "标签与屏蔽",
+      "entry": "详情 Bento 标签（插画）",
+      "input": "",
+      "state": "单击=直转搜索；长按/右键/Shift+F10/无障碍：无（仅 InkWell）；多选：「多选」胶囊未接回调",
+      "cmp": "`oa/PtiloIllustInspectorParts.kt:376`(ptiloTagMenuClickable),`:447`(PtiloTagActionMenu)；`oj/PtiloTagMenuClickable.jvm.kt:34-60`",
+      "venire": "`mp/ptilo_detail_bento_sections.dart:32`(多选 pill 无回调),`:51`(onTap→onTapTag)；`mp/ptilo_detail_live_host.dart:272,323`",
+      "verdict": "缺失",
+      "priority": "P0",
+      "evidence": {
+        "cmp": [
+          "`oa/PtiloIllustInspectorParts.kt:376`(ptiloTagMenuClickable),`:447`(PtiloTagActionMenu)；`oj/PtiloTagMenuClickable.jvm.kt:34-60`"
+        ],
+        "venire": [
+          "`mp/ptilo_detail_bento_sections.dart:32`(多选 pill 无回调),`:51`(onTap→onTapTag)；`mp/ptilo_detail_live_host.dart:272,323`"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "PtiloTagPill 加 onOpenMenu 与多选选中态；先盘点 Venire 使用点",
+        "reuse": "",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "胶囊三态+菜单触发的 widget 测试"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-TAG-007",
+      "domain": "标签与屏蔽",
+      "entry": "收藏库标签筛选与卡片",
+      "input": "",
+      "state": "`_selectedTag` 筛选交互未读；卡片同 E4",
+      "cmp": "`oa/PtiloTagCollection.kt:65,72,132,215`(多选标签集合)",
+      "venire": "`mp/ptilo_library_and_following_views.dart:155,224,264`",
+      "verdict": "待证",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "`oa/PtiloTagCollection.kt:65,72,132,215`(多选标签集合)"
+        ],
+        "venire": [
+          "`mp/ptilo_library_and_following_views.dart:155,224,264`"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "初判部分；收藏库标签区、标签工作台、收藏标签小组件逐个读源码，确认与原版一致后再决定是否加菜单",
+        "reuse": "",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "按读到的入口补"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-TAG-008",
+      "domain": "标签与屏蔽",
+      "entry": "屏蔽过滤下沉 Rust（含大小写不敏感匹配）",
+      "input": "",
+      "state": "",
+      "cmp": "`PtiloMuteOverlay.kt:140-144`；`PtiloMuteStore.kt:202-207`",
+      "venire": "只有标签精确匹配 `mp/ptilo_workspace_controller.dart:627,673`；`mp/ptilo_workspace_models.dart:141,209`；无译名、用户、作品",
+      "verdict": "部分",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "`PtiloMuteOverlay.kt:140-144`；`PtiloMuteStore.kt:202-207`"
+        ],
+        "venire": [
+          "只有标签精确匹配 `mp/ptilo_workspace_controller.dart:627,673`；`mp/ptilo_workspace_models.dart:141,209`；无译名、用户、作品"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core + bridges",
+        "approach": "屏蔽过滤目前在 Dart 内存里做，且只有区分大小写的精确匹配；Rust 已有 mute.filter_works 与 mute.context.get/set（`reader_and_mute.rs:221`、`local_store.rs:51`），但桥接客户端没有对应方法",
+        "reuse": "",
+        "tests": {
+          "rust": "mute.filter_works 含译名、用户、作品、分场景开关",
+          "bridge": "桥接 filterWorks / context 往返",
+          "ui": "各 feed 屏蔽后不可见；关闭分场景开关后可见"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-TAG-009",
+      "domain": "标签与屏蔽",
+      "entry": "用户/作品屏蔽",
+      "input": "",
+      "state": "",
+      "cmp": "`PtiloMuteStore.kt:65-66,83,95`",
+      "venire": "控制器只有 mutedTags；模块内无 mutedUsers；桥接的用户集合只在 Dart 传输层内存里 `bj/ptilo_core_transport.dart:175,410`",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "`PtiloMuteStore.kt:65-66,83,95`"
+        ],
+        "venire": [
+          "控制器只有 mutedTags；模块内无 mutedUsers；桥接的用户集合只在 Dart 传输层内存里 `bj/ptilo_core_transport.dart:175,410`"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core + module_ptilo",
+        "approach": "用户/作品屏蔽在控制器和 UI 层没有；先查 66_dialog_mute（`mp/ptilo_feature_dialogs.dart:136-137`）覆盖了什么",
+        "reuse": "",
+        "tests": {
+          "rust": "用户/作品屏蔽 CRUD",
+          "bridge": "桥接 mute 用户/作品方法",
+          "ui": "屏蔽用户后作品隐藏"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-TAG-010",
+      "domain": "标签与屏蔽",
+      "entry": "标签浏览器与官方标签区",
+      "input": "",
+      "state": "",
+      "cmp": "`oa/PtiloSearchOfficialTags.kt:30-52`",
+      "venire": "只有「热门标签」小组件 `mp/ptilo_search_local_and_trending_widgets.dart:14`；无官方分类区",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "`oa/PtiloSearchOfficialTags.kt:30-52`"
+        ],
+        "venire": [
+          "只有「热门标签」小组件 `mp/ptilo_search_local_and_trending_widgets.dart:14`；无官方分类区"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo + rust_core",
+        "approach": "补标签浏览器与官方标签区；分组、重叠优先级、代表作等逻辑落 Rust，UI 只做适配",
+        "reuse": "",
+        "tests": {
+          "rust": "分组/优先级/代表作",
+          "bridge": "FRB 调用",
+          "ui": "360dp 选中不丢状态与位置"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-TAG-011",
+      "domain": "标签与屏蔽",
+      "entry": "搜索栏标签输入 chips",
+      "input": "",
+      "state": "chip 可删；点击 chip、菜单：无",
+      "cmp": "PtiloSearchTagInput.kt:47-77,85,140：分词、去重、chip 删除、draft 状态机",
+      "venire": "分词与去重已有（ptilo_search_smart_router.dart:259-268 chipsFromSearchQuery 按 \\s+ 切分加 seen 去重；:270-277 commitDraftIntoChips 去重追加）；chip 删除已有（ptilo_search_view.dart:212,245-250,553-558；ptilo_search_bar_and_controls.dart:117,268-276 的 InputChip onDeleted）。粘贴没有专门分支，靠 TextField onChanged 写整串再按空格重切 chip 间接成立，也没有原版的 draft 状态机。纯函数在 Dart 模块层，不在 Rust",
+      "verdict": "部分",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/shared/src/androidJvmMain/kotlin/org/nsh07/pomodoro/ui/PtiloSearchTagInput.kt:47",
+          "vendor/ptilo/shared/src/androidJvmMain/kotlin/org/nsh07/pomodoro/ui/PtiloSearchTagInput.kt:85"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_search_smart_router.dart:259",
+          "flutter/modules/module_ptilo/lib/src/ptilo_search_smart_router.dart:270",
+          "flutter/modules/module_ptilo/lib/src/ptilo_search_view.dart:245",
+          "flutter/modules/module_ptilo/lib/src/ptilo_search_bar_and_controls.dart:268"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "补粘贴专门分支与 draft 状态机；分词去重纯函数可迁 Rust",
+        "reuse": "",
+        "tests": {
+          "rust": "纯函数单测可先放 Dart",
+          "bridge": "",
+          "ui": "对应原版 10 个用例，含粘贴"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-TAG-012",
+      "domain": "标签与屏蔽",
+      "entry": "Prime 标签解析等杂项",
+      "input": "",
+      "state": "",
+      "cmp": "PrimeTags.kt:31-37 有 primeTags 字段，:39-51 PrimeTagsParser.parse 做 JSON 解析",
+      "venire": "弹窗 showPtiloPrimeTagsDialog（ptilo_settings_feature_dialog_parts.dart:259-307）的 defaultItems 是硬编码 4 条常量，没有 jsonDecode、没有 settings 键、没有 Rust 调用。vendor/ptilo/rust 全量搜 prime 零命中；pixiv_extras.rs:49 是自动补全的 translated_name，与 Prime 解析无关。全仓只有 golden 测试调用（ptilo_settings_dialogs_golden_test.dart:416），没有生产调用方",
+      "verdict": "缺失",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/core/contracts/src/commonMain/kotlin/org/ptilo/core/contracts/PrimeTags.kt:31",
+          "vendor/ptilo/core/contracts/src/commonMain/kotlin/org/ptilo/core/contracts/PrimeTags.kt:39"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_feature_dialog_parts.dart:259",
+          "flutter/modules/module_ptilo/test/ptilo_settings_dialogs_golden_test.dart:416"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "Prime 标签 JSON 解析落 Rust，弹窗改为读 settings 真源，不再用硬编码常量",
+        "reuse": "",
+        "tests": {
+          "rust": "PrimeTagsParser.parse 用例迁移",
+          "bridge": "FRB 往返",
+          "ui": "弹窗显示解析后的标签"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    }
+  ]
+}

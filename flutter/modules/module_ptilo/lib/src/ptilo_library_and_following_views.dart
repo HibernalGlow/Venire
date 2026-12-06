@@ -625,24 +625,27 @@ class _PtiloLibraryViewState extends State<PtiloLibraryView> {
                         ),
                       ),
                       const Spacer(),
-                      M3EButtonGroup(
-                        type: M3EButtonGroupType.connected,
-                        size: M3EButtonSize.xs,
-                        style: M3EButtonStyle.tonal,
-                        selectedIndex: _keepSort == 'recent' ? 0 : 1,
-                        selectionRequired: true,
-                        onSelectedIndexChanged: (idx) {
-                          if (idx != null) {
-                            setState(() {
-                              _keepSort = idx == 0 ? 'recent' : 'oldest';
-                              _rustMatchedIds = null;
-                            });
-                          }
-                        },
-                        actions: const [
-                          M3EButtonGroupAction(label: Text('最新留存')),
-                          M3EButtonGroupAction(label: Text('最早留存')),
-                        ],
+                      ptiloConnectedTabScope(
+                        context,
+                        child: M3EButtonGroup(
+                          type: M3EButtonGroupType.connected,
+                          size: ptiloConnectedTabSize,
+                          style: M3EButtonStyle.tonal,
+                          selectedIndex: _keepSort == 'recent' ? 0 : 1,
+                          selectionRequired: true,
+                          onSelectedIndexChanged: (idx) {
+                            if (idx != null) {
+                              setState(() {
+                                _keepSort = idx == 0 ? 'recent' : 'oldest';
+                                _rustMatchedIds = null;
+                              });
+                            }
+                          },
+                          actions: const [
+                            M3EButtonGroupAction(label: Text('最新留存')),
+                            M3EButtonGroupAction(label: Text('最早留存')),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -764,35 +767,38 @@ class _PtiloLibraryViewState extends State<PtiloLibraryView> {
                         ),
                         if (!isPhone) ...[
                           const SizedBox(width: 8),
-                          M3EButtonGroup(
-                            type: M3EButtonGroupType.connected,
-                            size: M3EButtonSize.xs,
-                            style: M3EButtonStyle.tonal,
-                            selectedIndex: switch (_watchLaterSort) {
-                              'bookmarks' => 1,
-                              'title' => 2,
-                              _ => 0,
-                            },
-                            selectionRequired: true,
-                            onSelectedIndexChanged: (idx) {
-                              if (idx != null) {
-                                setState(() {
-                                  _watchLaterSort = switch (idx) {
-                                    1 => 'bookmarks',
-                                    2 => 'title',
-                                    _ => 'recent',
-                                  };
-                                  _rustMatchedIds = null;
-                                });
-                              }
-                            },
-                            actions: [
-                              const M3EButtonGroupAction(label: Text('最新')),
-                              M3EButtonGroupAction(
-                                label: Text(t.ptilo.bookmark),
-                              ),
-                              const M3EButtonGroupAction(label: Text('名称')),
-                            ],
+                          ptiloConnectedTabScope(
+                            context,
+                            child: M3EButtonGroup(
+                              type: M3EButtonGroupType.connected,
+                              size: ptiloConnectedTabSize,
+                              style: M3EButtonStyle.tonal,
+                              selectedIndex: switch (_watchLaterSort) {
+                                'bookmarks' => 1,
+                                'title' => 2,
+                                _ => 0,
+                              },
+                              selectionRequired: true,
+                              onSelectedIndexChanged: (idx) {
+                                if (idx != null) {
+                                  setState(() {
+                                    _watchLaterSort = switch (idx) {
+                                      1 => 'bookmarks',
+                                      2 => 'title',
+                                      _ => 'recent',
+                                    };
+                                    _rustMatchedIds = null;
+                                  });
+                                }
+                              },
+                              actions: [
+                                const M3EButtonGroupAction(label: Text('最新')),
+                                M3EButtonGroupAction(
+                                  label: Text(t.ptilo.bookmark),
+                                ),
+                                const M3EButtonGroupAction(label: Text('名称')),
+                              ],
+                            ),
                           ),
                         ],
                       ],

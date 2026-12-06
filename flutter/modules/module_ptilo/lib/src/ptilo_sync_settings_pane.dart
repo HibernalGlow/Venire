@@ -78,6 +78,12 @@ class _PtiloSyncSettingsPaneState extends State<PtiloSyncSettingsPane> {
   bool _includeDownloads = false;
   bool _includeAccount = false;
   bool _includeWidgets = true;
+  bool _syncIncludeSettings = true;
+  bool _syncIncludeSearchPresets = true;
+  bool _syncIncludeHistory = true;
+  bool _syncIncludeWatchLater = true;
+  bool _syncIncludeMutes = true;
+  bool _syncIncludeCollections = true;
   bool _hasWebDavPass = false;
   bool _hasGithubToken = false;
   int _lastTimestamp = 0;
@@ -157,6 +163,19 @@ class _PtiloSyncSettingsPaneState extends State<PtiloSyncSettingsPane> {
       _includeAccount = (data['includeAccount'] as bool?) ?? _includeAccount;
       _includeWidgets =
           (data['includeWidgetLayouts'] as bool?) ?? _includeWidgets;
+      _syncIncludeSettings =
+          (data['syncIncludeSettings'] as bool?) ?? _syncIncludeSettings;
+      _syncIncludeSearchPresets =
+          (data['syncIncludeSearchPresets'] as bool?) ??
+          _syncIncludeSearchPresets;
+      _syncIncludeHistory =
+          (data['syncIncludeHistory'] as bool?) ?? _syncIncludeHistory;
+      _syncIncludeWatchLater =
+          (data['syncIncludeWatchLater'] as bool?) ?? _syncIncludeWatchLater;
+      _syncIncludeMutes =
+          (data['syncIncludeMutes'] as bool?) ?? _syncIncludeMutes;
+      _syncIncludeCollections =
+          (data['syncIncludeCollections'] as bool?) ?? _syncIncludeCollections;
       _lastTimestamp = (data['lastTimestamp'] as num?)?.toInt() ?? 0;
       _lastSummary = (data['lastSummary'] as String?) ?? '';
     });
@@ -188,6 +207,12 @@ class _PtiloSyncSettingsPaneState extends State<PtiloSyncSettingsPane> {
       'includeDownloadsInZip': _includeDownloads,
       'includeAccount': _includeAccount,
       'includeWidgetLayouts': _includeWidgets,
+      'syncIncludeSettings': _syncIncludeSettings,
+      'syncIncludeSearchPresets': _syncIncludeSearchPresets,
+      'syncIncludeHistory': _syncIncludeHistory,
+      'syncIncludeWatchLater': _syncIncludeWatchLater,
+      'syncIncludeMutes': _syncIncludeMutes,
+      'syncIncludeCollections': _syncIncludeCollections,
     };
     final saved = await widget.controller.client.saveSyncConfig(payload);
     if (!mounted) return;
@@ -652,13 +677,24 @@ class _PtiloSyncSettingsPaneState extends State<PtiloSyncSettingsPane> {
                       ],
                     ),
                   ],
-                  if (_statusMessage != null) ...[
+                  if (_statusMessage case final String message) ...[
                     const SizedBox(height: 10),
-                    SelectableText(
-                      _statusMessage!,
+                    // SelectableText is a read-only text field. Updating its
+                    // value can crash the Flutter macOS accessibility bridge.
+                    Semantics(
                       key: const ValueKey('sync_status_message'),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: _statusIsError ? scheme.error : scheme.primary,
+                      container: true,
+                      liveRegion: true,
+                      child: SelectionArea(
+                        child: Text(
+                          message,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: _statusIsError
+                                    ? scheme.error
+                                    : scheme.primary,
+                              ),
+                        ),
                       ),
                     ),
                   ],
@@ -681,7 +717,7 @@ class _PtiloSyncSettingsPaneState extends State<PtiloSyncSettingsPane> {
         ),
         PtiloSegmentedTile(
           index: 2,
-          count: 4,
+          count: 5,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -711,7 +747,7 @@ class _PtiloSyncSettingsPaneState extends State<PtiloSyncSettingsPane> {
         ),
         PtiloSegmentedTile(
           index: 3,
-          count: 4,
+          count: 5,
           child: Column(
             children: [
               VenireSwitchListTile(
@@ -748,6 +784,80 @@ class _PtiloSyncSettingsPaneState extends State<PtiloSyncSettingsPane> {
                   ),
                   Text(t.ptilo.intervalminutes_min(ph1: _intervalMinutes)),
                 ],
+              ),
+            ],
+          ),
+        ),
+        PtiloSegmentedTile(
+          index: 4,
+          count: 5,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                ptiloL10n(context, '同步与备份包含的数据域', 'Synced & Backed-up Domains'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              VenireSwitchListTile(
+                key: const ValueKey('sync_include_settings_switch'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(ptiloL10n(context, '包含应用设置', 'Include Settings')),
+                value: _syncIncludeSettings,
+                onChanged: (v) async {
+                  setState(() => _syncIncludeSettings = v);
+                  await _persistConfig();
+                },
+              ),
+              VenireSwitchListTile(
+                key: const ValueKey('sync_include_search_presets_switch'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(ptiloL10n(context, '包含搜索预设与置顶词', 'Include Search Presets')),
+                value: _syncIncludeSearchPresets,
+                onChanged: (v) async {
+                  setState(() => _syncIncludeSearchPresets = v);
+                  await _persistConfig();
+                },
+              ),
+              VenireSwitchListTile(
+                key: const ValueKey('sync_include_history_switch'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(ptiloL10n(context, '包含浏览历史', 'Include Browse History')),
+                value: _syncIncludeHistory,
+                onChanged: (v) async {
+                  setState(() => _syncIncludeHistory = v);
+                  await _persistConfig();
+                },
+              ),
+              VenireSwitchListTile(
+                key: const ValueKey('sync_include_watch_later_switch'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(ptiloL10n(context, '包含稍后再看', 'Include Watch Later')),
+                value: _syncIncludeWatchLater,
+                onChanged: (v) async {
+                  setState(() => _syncIncludeWatchLater = v);
+                  await _persistConfig();
+                },
+              ),
+              VenireSwitchListTile(
+                key: const ValueKey('sync_include_mutes_switch'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(ptiloL10n(context, '包含屏蔽规则', 'Include Mute Rules')),
+                value: _syncIncludeMutes,
+                onChanged: (v) async {
+                  setState(() => _syncIncludeMutes = v);
+                  await _persistConfig();
+                },
+              ),
+              VenireSwitchListTile(
+                key: const ValueKey('sync_include_collections_switch'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(ptiloL10n(context, '包含标签池与本地收藏集', 'Include Collections & Pools')),
+                value: _syncIncludeCollections,
+                onChanged: (v) async {
+                  setState(() => _syncIncludeCollections = v);
+                  await _persistConfig();
+                },
               ),
             ],
           ),

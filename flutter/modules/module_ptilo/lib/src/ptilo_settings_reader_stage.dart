@@ -4,6 +4,7 @@ import 'package:module_ptilo/i18n/strings.g.dart';
 
 import 'package:venire_design_system/venire_design_system.dart';
 
+import 'ptilo_manga_reader_view.dart';
 import 'ptilo_settings_l10n.dart';
 import 'ptilo_settings_preview_kit.dart';
 import 'ptilo_settings_store.dart';
@@ -34,7 +35,7 @@ class _PtiloReaderTestStageState extends State<PtiloReaderTestStage> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final mode = _store.stringValue('reader.mode', 'adaptive');
+    final mode = resolvePtiloDefaultReaderMode(_store);
     final rtl = _store.boolValue('reader.rightToLeft', false);
     final viewer = _store.stringValue(
       'ptiloExtensions.defaultImageViewerMode',

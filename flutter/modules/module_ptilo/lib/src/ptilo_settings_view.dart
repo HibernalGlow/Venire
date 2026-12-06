@@ -313,8 +313,16 @@ class _PtiloSettingsViewState extends State<PtiloSettingsView> {
                 _selectSection(sec, isCompact: onCompactBack != null),
           );
 
-    return AnimatedSwitcher(
-      duration: VenireMotion.defaultEffects,
+    final reduceMotion = _store.boolValue('appearance.reducedMotion', false);
+    return PageTransitionSwitcher(
+      duration: reduceMotion ? Duration.zero : VenireMotion.defaultEffects,
+      layoutBuilder: (entries) => Stack(fit: StackFit.expand, children: entries),
+      transitionBuilder: (child, primaryAnimation, secondaryAnimation) =>
+          FadeThroughTransition(
+            animation: primaryAnimation,
+            secondaryAnimation: secondaryAnimation,
+            child: child,
+          ),
       child: child,
     );
   }

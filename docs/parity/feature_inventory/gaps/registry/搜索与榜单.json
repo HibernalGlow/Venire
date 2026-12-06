@@ -1,0 +1,462 @@
+{
+  "domain": "搜索与榜单",
+  "source_md": "gaps/搜索与榜单.md",
+  "items": [
+    {
+      "id": "GAP-SRCH-002",
+      "domain": "搜索与榜单",
+      "entry": "休眠释放与只恢复自身",
+      "input": "",
+      "state": "休眠策略存在，但搜索结果没有接入（同一行同时含 dormant 与 search 的命中为空）",
+      "cmp": "`oa/PtiloSearchSession.kt:296-304,306-318`；`PtiloSearchSessions.reconcile :343-355`",
+      "venire": "`flutter/packages/venire_workspace_bubbles/lib/src/workspace_retention_policy.dart:87-159`",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "`oa/PtiloSearchSession.kt:296-304,306-318`；`PtiloSearchSessions.reconcile :343-355`"
+        ],
+        "venire": [
+          "`flutter/packages/venire_workspace_bubbles/lib/src/workspace_retention_policy.dart:87-159`"
+        ]
+      },
+      "fix": {
+        "layer": "venire_workspace_bubbles + module_ptilo",
+        "approach": "retention policy 已能算出休眠集合（`workspace_retention_policy.dart:87-159`），需把结果接到搜索会话：休眠清结果、唤醒只重载自己",
+        "reuse": "",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "休眠释放、唤醒恢复；PtiloSearchSessionsTest.kt:129"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SRCH-003",
+      "domain": "搜索与榜单",
+      "entry": "弹出气泡时复制结果但不共享游标",
+      "input": "",
+      "state": "全模块无 popOut 命中",
+      "cmp": "`oa/PtiloSearchSession.kt:254-277`(copyFrom)；`PtiloPixivPanel.kt:545`",
+      "venire": "—",
+      "verdict": "缺失",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "`oa/PtiloSearchSession.kt:254-277`(copyFrom)；`PtiloPixivPanel.kt:545`"
+        ],
+        "venire": []
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "弹出气泡 = 复制结果快照而不共享游标和排序（copyFrom）",
+        "reuse": "",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "PtiloSearchSessionsTest.kt:109"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SRCH-004",
+      "domain": "搜索与榜单",
+      "entry": "分页游标（按会话、同游标防环、结果去重）",
+      "input": "",
+      "state": "加载更多直接拼接，无去重；`nextCursor` 不比对上一游标",
+      "cmp": "`oa/PtiloSearchSession.kt:190-192,228,231`(distinctBy canonicalKey、cursor!=上一游标)",
+      "venire": "`mp/ptilo_workspace_controller.dart:471-472`",
+      "verdict": "部分",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "`oa/PtiloSearchSession.kt:190-192,228,231`(distinctBy canonicalKey、cursor!=上一游标)"
+        ],
+        "venire": [
+          "`mp/ptilo_workspace_controller.dart:471-472`"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "加载更多按 canonicalKey 去重；游标等于上一游标则置空，防止无限翻页",
+        "reuse": "",
+        "tests": {
+          "rust": "去重纯函数",
+          "bridge": "",
+          "ui": "重复页、同游标两个用例"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SRCH-005",
+      "domain": "搜索与榜单",
+      "entry": "12 维榜单",
+      "input": "",
+      "state": "Dart 枚举 13 项，与 Rust 12 维、原版 CMP 19 档三方互不一致",
+      "cmp": "`oc/PtiloDiscoverPage.kt:58-90`(14 插画+5 漫画)",
+      "venire": "`mp/ptilo_workspace_models.dart:18-36`；Rust `vr/ptilo-domain/src/models.rs:43`；视图注释称 12 维 `mp/ptilo_ranking_and_search_views.dart:12`",
+      "verdict": "部分",
+      "priority": "P0",
+      "evidence": {
+        "cmp": [
+          "`oc/PtiloDiscoverPage.kt:58-90`(14 插画+5 漫画)"
+        ],
+        "venire": [
+          "`mp/ptilo_workspace_models.dart:18-36`；Rust `vr/ptilo-domain/src/models.rs:43`；视图注释称 12 维 `mp/ptilo_ranking_and_search_views.dart:12`"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core（先子后主）+ module_ptilo",
+        "approach": "三方对不上：Dart 13 项（含 3 个漫画榜+localPopularity）；Rust 12 维（缺漫画，含 day_male_r18、day_female_r18、week_r18）；CMP 19 档（插画 14，含 day_male_r18、day_female_r18、week_r18、day_r18_ai、week_r18g；漫画 5，含 week_rookie_manga、day_r18_manga）。需先定产品口径，Rust 作唯一目录，Dart 只映射标签；改 Rust 要在 vendor/ptilo 的 venire 分支提交",
+        "reuse": "",
+        "tests": {
+          "rust": "`twelve_ranking_dimensions_cover_all_shaft_modes`(lib.rs:85) 扩展",
+          "bridge": "getRankingFeed 各 mode 往返",
+          "ui": "每个维度一次加载；R-18 开关联动 `forCategory(includeR18)`"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SRCH-006",
+      "domain": "搜索与榜单",
+      "entry": "Search V3 过滤字段贯通到请求",
+      "input": "",
+      "state": "请求只带 query/contentType/searchTarget/sort/aiMode/r18Mode/minBookmarks/hideBookmarked；无时长、日期、比例；控制器未读设置面板的筛选",
+      "cmp": "`core/domain` ShaftSearchFilterV3.kt:75-105；`ShaftSearchFilterV3Test.kt:33-110`",
+      "venire": "`bj/ptilo_core_client.dart:625-650`；`mp/ptilo_workspace_controller.dart:462-471`；`mp/ptilo_search_view.dart:580-586`",
+      "verdict": "部分",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "`core/domain` ShaftSearchFilterV3.kt:75-105；`ShaftSearchFilterV3Test.kt:33-110`"
+        ],
+        "venire": [
+          "`bj/ptilo_core_client.dart:625-650`；`mp/ptilo_workspace_controller.dart:462-471`；`mp/ptilo_search_view.dart:580-586`"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core + bridges + module_ptilo",
+        "approach": "Search V3 过滤字段（时长、日期、比例、searchTarget、users入り）需进入请求；客户端兜底过滤放 Rust",
+        "reuse": "",
+        "tests": {
+          "rust": "ShaftSearchFilterV3Test 6 例迁移",
+          "bridge": "searchIllustrations 增字段往返",
+          "ui": "筛选面板应用后请求体包含新字段"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SRCH-007",
+      "domain": "搜索与榜单",
+      "entry": "Search V3 是否走 Rust FRB",
+      "input": "",
+      "state": "方法名走 transport.invoke('search.illustrations')，Rust 有同名方法；FRB 层只有通用分发与二次筛选；生产用哪种传输未确认",
+      "cmp": "SearchIllustRepo.kt:135-138,176 与 ShaftIllustSearchTest.kt:37,82：免费账号预览与官方排序的请求构造",
+      "venire": "FRB 绑定链真实存在（ptilo_rust_frb_transport.dart:77-80 与 vendor/ptilo/rust/bindings/ptilo-frb/src/api.rs:22-23），但切流只在 createSingleRustTransport 路径命中（ptilo_daemon_locator.dart:108）。macOS 上若 ptilo.active 标记为 room-v1 且 ptilo_room.db 存在，就走 Kotlin NDJSON daemon（:71,80-81,97），绕过 FRB。非 Android 平台默认走 DaemonLocator（flutter/modules/module_ptilo/lib/src/ptilo_android_channel_transport.dart:145-161）。免费账号预览与官方排序的请求构造在克隆侧完全缺失（ptilo_core_client.dart:192-217 只有通用参数）。按 AGENTS.md「切流须证明实际命中生成绑定」，当前不满足",
+      "verdict": "部分",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/upstream/pixiv-shaft/app/src/main/java/ceui/lisa/repo/SearchIllustRepo.kt:135",
+          "vendor/ptilo/upstream/pixiv-shaft/app/src/main/java/ceui/lisa/repo/SearchIllustRepo.kt:176"
+        ],
+        "venire": [
+          "bridges/ptilo_jvm/lib/src/ptilo_daemon_locator.dart:71",
+          "bridges/ptilo_jvm/lib/src/ptilo_daemon_locator.dart:108",
+          "flutter/modules/module_ptilo/lib/src/ptilo_android_channel_transport.dart:145",
+          "vendor/ptilo/rust/bindings/ptilo-frb/src/api.rs:22",
+          "bridges/ptilo_jvm/lib/src/ptilo_core_client.dart:192"
+        ]
+      },
+      "fix": {
+        "layer": "bridges",
+        "approach": "先实测目标机走的是 FRB 还是 Kotlin daemon（看 ptilo.active 标记与 dylib 能否解析），再决定是否切流；免费账号预览与官方排序的请求构造要补",
+        "reuse": "",
+        "tests": {
+          "rust": "ShaftIllustSearchTest 4 例",
+          "bridge": "传输选择断言（实际命中 FRB）",
+          "ui": ""
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SRCH-008",
+      "domain": "搜索与榜单",
+      "entry": "按 provider 分存的搜索历史与置顶",
+      "input": "",
+      "state": "",
+      "cmp": "`SearchSettings.kt`",
+      "venire": "设置键已声明 `mp/ptilo_settings_schema_part_e.dart:67,87`；迁移默认值未核",
+      "verdict": "部分",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "`SearchSettings.kt`"
+        ],
+        "venire": [
+          "设置键已声明 `mp/ptilo_settings_schema_part_e.dart:67,87`；迁移默认值未核"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo + 设置真源",
+        "approach": "搜索历史/置顶按 provider 存取，读写 search.searchHistoryByProvider 等已声明键；加上限、去重、角标；可见性对话框与历史列表接通",
+        "reuse": "",
+        "tests": {
+          "rust": "SearchProviderScope 与 Codec 例",
+          "bridge": "settings 往返",
+          "ui": "可见性切换后历史列表变化"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SRCH-009",
+      "domain": "搜索与榜单",
+      "entry": "预设检查器（快照/未读/重置/记忆上次）",
+      "input": "",
+      "state": "",
+      "cmp": "`PtiloLocalRankingPresetSelector.kt:60`",
+      "venire": "有文案与条带 `mp/ptilo_search_local_and_trending_widgets.dart:214-217`；设置键 `:137-141`；阻塞加载逻辑未见",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "`PtiloLocalRankingPresetSelector.kt:60`"
+        ],
+        "venire": [
+          "有文案与条带 `mp/ptilo_search_local_and_trending_widgets.dart:214-217`；设置键 `:137-141`；阻塞加载逻辑未见"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core + module_ptilo",
+        "approach": "预设检查器（快照、未读、重置、记忆上次预设）落 Rust；UI 做选择器与未读徽标；360/400dp 不重叠",
+        "reuse": "",
+        "tests": {
+          "rust": "PresetChecker 17 例迁移",
+          "bridge": "桥接保存/读取快照",
+          "ui": "选择器门闩；未读徽标"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SRCH-010",
+      "domain": "搜索与榜单",
+      "entry": "搜索栏独占一行的滞回断点",
+      "input": "",
+      "state": "",
+      "cmp": "`PtiloAdaptiveSearchToolbar.kt:28,53`",
+      "venire": "只有固定断点 width<600 `mp/ptilo_search_view.dart:206-207`；无 promote/hysteresis 命中",
+      "verdict": "缺失",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "`PtiloAdaptiveSearchToolbar.kt:28,53`"
+        ],
+        "venire": [
+          "只有固定断点 width<600 `mp/ptilo_search_view.dart:206-207`；无 promote/hysteresis 命中"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "把固定 600dp 断点换成带滞回的纯函数 shouldPromoteSearchBarToOwnRow",
+        "reuse": "",
+        "tests": {
+          "rust": "4 例 Dart 纯函数单测",
+          "bridge": "",
+          "ui": "临界宽度不闪烁"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SRCH-011",
+      "domain": "搜索与榜单",
+      "entry": "联想命中高亮",
+      "input": "",
+      "state": "",
+      "cmp": "`PtiloSearchAutocompleteDropdown.kt:79`",
+      "venire": "命中项无高亮函数；highlight 命中均为胶囊高亮",
+      "verdict": "缺失",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "`PtiloSearchAutocompleteDropdown.kt:79`"
+        ],
+        "venire": [
+          "命中项无高亮函数；highlight 命中均为胶囊高亮"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "联想命中高亮纯函数；弹层定位是否需要等价待确认",
+        "reuse": "",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "3 例高亮单测"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SRCH-012",
+      "domain": "搜索与榜单",
+      "entry": "智能路由解析（Pixivision/标签/小说系列/外链）",
+      "input": "",
+      "state": "",
+      "cmp": "`PtiloSearchType.kt:121`",
+      "venire": "Rust search.parse_smart_route + Dart 兜底 `mp/ptilo_search_view.dart:545,557`；URL 变体覆盖未核",
+      "verdict": "部分",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "`PtiloSearchType.kt:121`"
+        ],
+        "venire": [
+          "Rust search.parse_smart_route + Dart 兜底 `mp/ptilo_search_view.dart:545,557`；URL 变体覆盖未核"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core + module_ptilo",
+        "approach": "parse_smart_route 补 Pixivision/标签/小说系列/外部网页目标；去掉 Dart 兜底的重复逻辑；补剪贴板建议",
+        "reuse": "",
+        "tests": {
+          "rust": "URL 变体用例",
+          "bridge": "parseSmartSearchRoute 往返",
+          "ui": "默认分支不再当作 artwork"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SRCH-013",
+      "domain": "搜索与榜单",
+      "entry": "采集榜与预设 CLI",
+      "input": "",
+      "state": "",
+      "cmp": "原版 CLI 有 preset collect（incremental / refresh / backfill 加日期窗口）与 preset rank（本地榜加临时二次筛选），调度含冷却；见 Main.kt:122-124,187、PresetCommands.kt:150-157,312、PresetCollectionModels.kt:31、PresetCollectionScheduler.kt:38-46",
+      "venire": "vendor/ptilo/rust 全量 *.rs 搜 backfill、leaderboard、SNAPSHOT_REFRESH、PresetCollection 零命中。parity_and_domain.rs:315,318 只是 MCP 描述文本；reader_and_mute.rs:20,38-39,135 的 cooldown 属阅读器手势；cloud_and_oauth.rs:380-382 的 snapshot 属同步；service.rs 的 pool.collect 只有分页搜索加入库。采集榜的回填、冷却、热度快照在 Rust core 里都没有对应实现。是否需要 CLI 入口属产品决策",
+      "verdict": "缺失",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/cli/src/main/kotlin/org/ptilo/cli/Main.kt:122",
+          "vendor/ptilo/cli/src/main/kotlin/org/ptilo/cli/PresetCommands.kt:150",
+          "vendor/ptilo/core/domain/src/commonMain/kotlin/org/ptilo/core/domain/PresetCollectionModels.kt:31",
+          "vendor/ptilo/core/application/src/commonMain/kotlin/org/ptilo/core/application/PresetCollectionScheduler.kt:38"
+        ],
+        "venire": []
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "采集榜的增量/刷新/回填、冷却与热度快照落 Rust core；CLI 入口是否需要待产品确认",
+        "reuse": "",
+        "tests": {
+          "rust": "回填与冷却用例",
+          "bridge": "",
+          "ui": ""
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SRCH-014",
+      "domain": "搜索与榜单",
+      "entry": "多源统一搜索的合并去重与故障隔离",
+      "input": "",
+      "state": "",
+      "cmp": "`UnifiedMultiSourceSearchEngine.kt:29,321,338`",
+      "venire": "有 booru 搜索与标签映射 RPC `bj/ptilo_core_client.dart:469`,`bj/ptilo_core_client_rust_ext.dart:283`；search_view 有 all_prisma 项 `:592`；合并去重与故障隔离未核",
+      "verdict": "待证",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "`UnifiedMultiSourceSearchEngine.kt:29,321,338`"
+        ],
+        "venire": [
+          "有 booru 搜索与标签映射 RPC `bj/ptilo_core_client.dart:469`,`bj/ptilo_core_client_rust_ext.dart:283`；search_view 有 all_prisma 项 `:592`；合并去重与故障隔离未核"
+        ]
+      },
+      "fix": {
+        "layer": "bridges + module_ptilo",
+        "approach": "读 external_sources_mixin 与 all_prisma，核对合并去重、故障隔离",
+        "reuse": "",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": ""
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SRCH-015",
+      "domain": "搜索与榜单",
+      "entry": "筛选摘要 chips 与逐项重置",
+      "input": "",
+      "state": "",
+      "cmp": "PtiloSearchFilterSummary.kt:18,37,54,67,98,114 共 5 处：14 维枚举、单维清空、单维激活判断、单维摘要文案、按维度可点击 chips",
+      "venire": "PtiloActiveFilterChipsBar 已存在（ptilo_search_board_widgets.dart:271-314），但只有 3 个标签（:285-289：隐藏 AI、全年龄、按热度降序），点击只开筛选面板（:309 的 onPressed: onOpenFilter）。ptilo_booru_and_filter_dialogs.dart:678-685 只有全局重置本地镜像过滤。module_ptilo 搜 FilterDimension、clearFilterDimension 零命中，没有逐维重置，也没有维度级操作",
+      "verdict": "部分",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/shared/src/androidJvmMain/kotlin/org/nsh07/pomodoro/ui/PtiloSearchFilterSummary.kt:18",
+          "vendor/ptilo/shared/src/androidJvmMain/kotlin/org/nsh07/pomodoro/ui/PtiloSearchFilterSummary.kt:98"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_search_board_widgets.dart:271",
+          "flutter/modules/module_ptilo/lib/src/ptilo_search_board_widgets.dart:285",
+          "flutter/modules/module_ptilo/lib/src/ptilo_search_board_widgets.dart:309",
+          "flutter/modules/module_ptilo/lib/src/ptilo_booru_and_filter_dialogs.dart:678"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "补 14 维筛选枚举、逐维摘要文案与逐维清空；chips 改为按维度可点击，触发维度级操作而不是只开面板",
+        "reuse": "",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "对应原版 5 处"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    }
+  ]
+}

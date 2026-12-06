@@ -17,6 +17,9 @@ export 'ptilo_workspace_models.dart';
 
 part 'ptilo_workspace_controller_actions.dart';
 part 'ptilo_workspace_sync_actions.dart';
+part 'ptilo_workspace_quick_review_actions.dart';
+part 'ptilo_workspace_search_actions.dart';
+part 'ptilo_workspace_bubble_loads.dart';
 
 final class PtiloWorkspaceController extends ChangeNotifier
     with PtiloExternalSourcesMixin {
@@ -26,6 +29,13 @@ final class PtiloWorkspaceController extends ChangeNotifier
   }) : client = client ?? PtiloCoreClient(),
        sourceRegistry = sourceRegistry ?? ContentSourceRegistry.instance {
     attachExternalSourceListener();
+    bubbles.addListener(_discardClosedBubbleLoads);
+    quickReview.onPersistError = (accountId, error) {
+      if (!_disposed && _activeReviewAccountId == accountId) {
+        lastBackendError = '$error';
+        notifyListeners();
+      }
+    };
     if (!this.client.isLiveKotlinDaemon) {
       bookmarkedIds.addAll([
         for (final art in catalog)
@@ -52,6 +62,11 @@ final class PtiloWorkspaceController extends ChangeNotifier
   }
 
   final PtiloCoreClient client;
+  bool _disposed = false;
+  int _quickReviewLoadGeneration = 0;
+  final _bubbleRequests = <String, ({Object token, bool inBubble})>{};
+  final _bubbleDetails =
+      <(String, String), ({PtiloArtworkItem artwork, int page})>{};
 
   void _notifyWorkspaceListeners() => notifyListeners();
   @override
@@ -85,6 +100,13 @@ final class PtiloWorkspaceController extends ChangeNotifier
   String? rankingDate;
   String? rankingNextCursor;
   bool loadingRanking = false;
+  List<PtiloArtworkItem> localRankingItems = [];
+  int localRankingTotalCount = 0;
+  String localRankingSort = 'bookmarks_desc';
+  String localRankingKeyword = '';
+  bool loadingLocalRanking = false;
+  bool collectingLocalRanking = false;
+  String? lastLocalRankingError;
 
   List<PtiloArtworkItem> followingItems = [];
   List<PtiloArtworkItem> followingNovelItems = [];
@@ -115,6 +137,7 @@ final class PtiloWorkspaceController extends ChangeNotifier
 
   // ── 卡片排版与密度设置（对齐原版 PtiloFeedPresentationSettings）──
   PtiloFeedLayoutMode layoutMode = PtiloFeedLayoutMode.masonry;
+  final Map<String, PtiloFeedLayoutMode> layoutModesByDestination = {};
   PtiloCardAspectMode cardAspectMode = PtiloCardAspectMode.masonry;
   PtiloCardInfoStyle cardInfoStyle = PtiloCardInfoStyle.overlay;
   int densityOffset = 0;
@@ -123,8 +146,11 @@ final class PtiloWorkspaceController extends ChangeNotifier
   // ── 收藏 / Keep / 稍后再看 / 屏蔽 / 本地标签池 / 账号 / 手势 ──
   final Set<String> bookmarkedIds = {};
   final Set<int> keptIds = {120002};
+  final Set<String> keptKeys = {'pixiv:120002'};
   List<PtiloWatchLaterItem> watchLaterItems = [];
   List<String> mutedTags = ['R-18G'];
+  final Set<int> mutedUserIds = {};
+  final Set<int> mutedWorkIds = {};
   List<PtiloLocalPoolSummary> localPools = [];
   List<PtiloAccountSummary> accounts = [];
   List<PtiloGestureTemplate> gestureTemplates = [];
@@ -255,14 +281,51 @@ final class PtiloWorkspaceController extends ChangeNotifier
       await client.connect();
       capabilities = await client.getCapabilities();
       authStatus = await _safeCall(() => client.getAuthStatus());
-      accounts = await _safeCall(() => client.listAccounts()) ?? accounts;
-      keptIds
-        ..clear()
-        ..addAll(await _safeCall(() => client.listKeptIds()) ?? const {});
-      watchLaterItems =
-          await _safeCall(() => client.listWatchLater()) ?? watchLaterItems;
+      final loadedAccounts = await _safeCall(() => client.listAccounts());
+      accounts = loadedAccounts ?? accounts;
+      final activeAid = activeAccountId;
+      final remoteKeepKeys = await _safeCall(
+        () => client.listKeptKeys(accountId: activeAid),
+      );
+      keptKeys.clear();
+      keptIds.clear();
+      if (remoteKeepKeys != null) {
+        keptKeys.addAll(remoteKeepKeys);
+        for (final key in remoteKeepKeys) {
+          if (key.startsWith('pixiv:')) {
+            final parsed = int.tryParse(key.substring('pixiv:'.length));
+            if (parsed != null) keptIds.add(parsed);
+          }
+        }
+      }
+      final remoteWatchLater = await _safeCall(
+        () => client.listWatchLater(accountId: activeAid),
+      );
+      watchLaterItems = remoteWatchLater ?? const [];
+      for (final dest in const ['discover', 'following']) {
+        final layoutRes = await _safeCall(
+          () => client.getFeedLayoutModeRust(dest),
+        );
+        final modeName = layoutRes?['layoutMode'] as String?;
+        if (modeName != null) {
+          for (final m in PtiloFeedLayoutMode.values) {
+            if (m.name == modeName) {
+              layoutModesByDestination[dest] = m;
+              break;
+            }
+          }
+        }
+      }
       final mutes = await _safeCall(() => client.getMutes());
-      if (mutes != null) mutedTags = mutes.tags;
+      if (mutes != null) {
+        mutedTags = mutes.tags;
+        mutedUserIds
+          ..clear()
+          ..addAll(mutes.userIds);
+        mutedWorkIds
+          ..clear()
+          ..addAll(mutes.workIds);
+      }
       localPools = await _safeCall(() => client.listLocalPools()) ?? localPools;
       gestureTemplates =
           await _safeCall(() => client.listGestureTemplates()) ??
@@ -271,6 +334,7 @@ final class PtiloWorkspaceController extends ChangeNotifier
           await _safeCall(() => client.listDownloadTasks()) ?? downloadTasks;
       browseHistory =
           await _safeCall(() => client.listBrowseHistory()) ?? browseHistory;
+      if (loadedAccounts != null) await syncQuickReviewForActiveAccount();
 
       if (isLiveBackend) {
         await Future.wait([
@@ -468,8 +532,30 @@ final class PtiloWorkspaceController extends ChangeNotifier
         cursor: refresh ? null : searchNextCursor,
       );
       final mapped = _mapSummaries(page.items);
-      remoteSearchItems = refresh ? mapped : [...remoteSearchItems, ...mapped];
-      searchNextCursor = page.nextCursor;
+      if (refresh) {
+        final seen = <String>{};
+        remoteSearchItems = [
+          for (final item in mapped)
+            if (seen.add('${item.sourceId}:${item.id}')) item,
+        ];
+      } else {
+        final existingKeys = {
+          for (final e in remoteSearchItems) '${e.sourceId}:${e.id}',
+        };
+        remoteSearchItems = [
+          ...remoteSearchItems,
+          for (final item in mapped)
+            if (existingKeys.add('${item.sourceId}:${item.id}')) item,
+        ];
+      }
+      final prevCursor = refresh ? null : searchNextCursor;
+      final nextCursor = page.nextCursor;
+      searchNextCursor =
+          (prevCursor != null &&
+              prevCursor.isNotEmpty &&
+              nextCursor == prevCursor)
+          ? null
+          : nextCursor;
     } catch (e) {
       lastBackendError = '$e';
     } finally {
@@ -557,58 +643,6 @@ final class PtiloWorkspaceController extends ChangeNotifier
     }
   }
 
-  Future<void> loadArtistWorkspace(String artistId) async {
-    if (!isLiveBackend) return;
-    final raw = artistId.startsWith('artist:')
-        ? artistId.substring('artist:'.length)
-        : artistId;
-    final uid = int.tryParse(raw);
-    if (uid == null || uid <= 0) return;
-
-    final results = await Future.wait([
-      _safeCall(() => client.getUserProfile(uid)),
-      _safeCall(() => client.getUserIllustrations(uid, limit: 30)),
-      _safeCall(() => client.getUserManga(uid, limit: 20)),
-      _safeCall(() => client.getUserBookmarks(uid, limit: 20)),
-    ]);
-
-    final profile = results[0] as PtiloUserDetail?;
-    if (profile != null) {
-      artistProfileCache[artistId] = profile;
-      if (profile.isFollowed) {
-        followedArtistIds.add(artistId);
-      } else {
-        followedArtistIds.remove(artistId);
-      }
-    }
-    final illusts = results[1] as PtiloPagedResult<PtiloIllustSummary>?;
-    if (illusts != null) {
-      artistIllustsCache[artistId] = _mapSummaries(illusts.items);
-    }
-    final manga = results[2] as PtiloPagedResult<PtiloIllustSummary>?;
-    if (manga != null) {
-      artistMangaCache[artistId] = _mapSummaries(manga.items);
-    }
-    final bookmarks = results[3] as PtiloPagedResult<PtiloIllustSummary>?;
-    if (bookmarks != null) {
-      artistBookmarksCache[artistId] = _mapSummaries(bookmarks.items);
-    }
-    notifyListeners();
-  }
-
-  Future<void> loadNovelContent(String workspaceId) async {
-    final raw = workspaceId.startsWith('novel:')
-        ? workspaceId.substring('novel:'.length)
-        : workspaceId;
-    final nid = int.tryParse(raw);
-    if (nid == null || nid <= 0) return;
-    final read = await _safeCall(() => client.readNovel(nid));
-    if (read != null) {
-      novelReadCache[workspaceId] = read;
-      notifyListeners();
-    }
-  }
-
   // ── 统一数据源 Getter（真实后端优先，离线回环回退 sample catalog）──
 
   List<PtiloArtworkItem> get activeRecommendList =>
@@ -622,13 +656,54 @@ final class PtiloWorkspaceController extends ChangeNotifier
       ? discoverMonthlyItems
       : catalog.reversed.toList(growable: false);
 
+  bool isArtworkMuted(PtiloArtworkItem art) {
+    if (art.numericId > 0 && mutedWorkIds.contains(art.numericId)) return true;
+    if (art.numericArtistId > 0 && mutedUserIds.contains(art.numericArtistId)) {
+      return true;
+    }
+    if (mutedTags.isEmpty) return false;
+    final lowerMuted = {for (final m in mutedTags) m.trim().toLowerCase()};
+    return art.tags.any((t) => lowerMuted.contains(t.trim().toLowerCase()));
+  }
+
+  /// 调用 Rust `mute.filter_works` 按浏览场景过滤作品列表（含大小写不敏感标签、译名、用户与作品屏蔽）。
+  Future<List<PtiloArtworkItem>> filterArtworksWithRustMute(
+    String context,
+    List<PtiloArtworkItem> items,
+  ) async {
+    if (items.isEmpty) return items;
+    final payload = [
+      for (final art in items)
+        {
+          'id': art.numericId,
+          'authorId': art.numericArtistId,
+          'tags': art.tags,
+        },
+    ];
+    final res = await _safeCall(
+      () => client.filterWorksByMuteContext(context: context, items: payload),
+    );
+    final keptList = res?['items'];
+    if (keptList is! List) {
+      return items.where((a) => !isArtworkMuted(a)).toList(growable: false);
+    }
+    final keptIds = {
+      for (final e in keptList)
+        if (e is Map && e['id'] != null) '${e['id']}',
+    };
+    return items
+        .where((a) => keptIds.contains('${a.numericId}'))
+        .toList(growable: false);
+  }
+
   List<PtiloArtworkItem> get visibleFeedArtworks => activeRecommendList
       .where((art) {
-        if (art.tags.any((t) => mutedTags.contains(t))) return false;
-        if (mediaLens != PtiloMediaLens.all && art.mediaType != mediaLens) {
-          return false;
+        if (isArtworkMuted(art)) return false;
+        if (mediaLens == PtiloMediaLens.all) return true;
+        if (mediaLens == PtiloMediaLens.illust) {
+          return art.mediaType != PtiloMediaLens.novel;
         }
-        return true;
+        return art.mediaType == mediaLens;
       })
       .toList(growable: false);
 
@@ -670,7 +745,7 @@ final class PtiloWorkspaceController extends ChangeNotifier
     final kw = searchQuery.trim().toLowerCase();
     final base = recommendItems.isNotEmpty ? recommendItems : catalog;
     final filtered = base.where((art) {
-      if (art.tags.any((t) => mutedTags.contains(t))) return false;
+      if (isArtworkMuted(art)) return false;
       if (searchHideAi && art.isAi) return false;
       if (searchHideR18 && art.isR18) return false;
       if (searchMediaType != PtiloMediaLens.all &&
@@ -751,12 +826,16 @@ final class PtiloWorkspaceController extends ChangeNotifier
 
   void cycleLayoutMode() {
     layoutMode = layoutMode.next;
+    layoutModesByDestination['discover'] = layoutMode;
     notifyListeners();
+    _safeCall(() => client.setFeedLayoutModeRust('discover', layoutMode.name));
   }
 
   void setLayoutMode(PtiloFeedLayoutMode mode) {
     layoutMode = mode;
+    layoutModesByDestination['discover'] = mode;
     notifyListeners();
+    _safeCall(() => client.setFeedLayoutModeRust('discover', mode.name));
   }
 
   void setCardAspectMode(PtiloCardAspectMode mode) {
@@ -779,7 +858,7 @@ final class PtiloWorkspaceController extends ChangeNotifier
     notifyListeners();
   }
 
-  // ── 业务操作（直连纯血 Kotlin 后端）──
+  // ── 业务操作（直连 Rust / Kotlin 后端）──
 
   Future<void> toggleBookmark(PtiloArtworkItem art) async {
     final wasBookmarked = bookmarkedIds.contains(art.id);
@@ -795,78 +874,6 @@ final class PtiloWorkspaceController extends ChangeNotifier
             ? client.removeBookmark(art.numericId)
             : client.addBookmark(art.numericId),
       );
-    }
-  }
-
-  Future<void> toggleKeep(PtiloArtworkItem art) async {
-    final status = await client.toggleKeep(art.numericId);
-    if (status.kept) {
-      keptIds.add(art.numericId);
-    } else {
-      keptIds.remove(art.numericId);
-    }
-    notifyListeners();
-  }
-
-  Future<void> toggleWatchLater(PtiloArtworkItem art) async {
-    final exists = watchLaterItems.any((e) => e.workId == art.numericId);
-    if (exists) {
-      await client.removeWatchLater(art.numericId);
-    } else {
-      await client.addWatchLater(
-        workId: art.numericId,
-        title: art.title,
-        authorName: art.artistName,
-        workType: art.mediaType.apiValue,
-        coverUrl: art.previewUrl,
-      );
-    }
-    watchLaterItems = await client.listWatchLater();
-    notifyListeners();
-  }
-
-  Future<void> addMuteTag(String tag) async {
-    final trimmed = tag.trim();
-    if (trimmed.isEmpty) return;
-    await client.addMuteTag(trimmed);
-    mutedTags = (await client.getMutes()).tags;
-    notifyListeners();
-  }
-
-  Future<void> removeMuteTag(String tag) async {
-    await client.removeMuteTag(tag);
-    mutedTags = (await client.getMutes()).tags;
-    notifyListeners();
-  }
-
-  Future<void> createLocalPool({
-    required String sourceId,
-    required String seedQuery,
-    required String name,
-  }) async {
-    await client.createLocalPool(
-      sourceId: sourceId,
-      seedQuery: seedQuery,
-      name: name,
-    );
-    localPools = await client.listLocalPools();
-    notifyListeners();
-  }
-
-  Future<void> deleteLocalPool(String poolId) async {
-    await client.deleteLocalPool(poolId);
-    localPools = await client.listLocalPools();
-    notifyListeners();
-  }
-
-  Future<void> switchAccount(int userId) async {
-    await client.switchAccount(userId);
-    accounts = await client.listAccounts();
-    authStatus = await _safeCall(() => client.getAuthStatus());
-    if (isLiveBackend) {
-      await hydrateFromBackend();
-    } else {
-      notifyListeners();
     }
   }
 
@@ -932,169 +939,26 @@ final class PtiloWorkspaceController extends ChangeNotifier
     notifyListeners();
   }
 
-  void setActiveRanking(PtiloRankingDimension dim) {
-    loadRankingFeed(dim, refresh: true);
-  }
-
-  void setRankingDate(String? date) {
-    rankingDate = date;
-    loadRankingFeed(activeRanking, refresh: true);
-  }
-
-  void updateSecondaryFilter({
-    String? keyword,
-    PtiloMediaLens? mediaType,
-    bool? hideAi,
-    bool? hideBookmarked,
-    int? minBookmarks,
-    bool clearMinBookmarks = false,
-  }) {
-    if (keyword != null) secondaryKeyword = keyword;
-    if (mediaType != null) secondaryMediaType = mediaType;
-    if (hideAi != null) secondaryHideAi = hideAi;
-    if (hideBookmarked != null) secondaryHideBookmarked = hideBookmarked;
-    if (clearMinBookmarks) {
-      secondaryMinBookmarks = null;
-    } else if (minBookmarks != null) {
-      secondaryMinBookmarks = minBookmarks;
-    }
-    notifyListeners();
-  }
-
-  void setSearchQuery(String query) {
-    searchQuery = query;
-    final trimmed = query.trim();
-    if (trimmed.isNotEmpty && !searchHistory.contains(trimmed)) {
-      searchHistory.insert(0, trimmed);
-    }
-    notifyListeners();
-    if (activeSearchSourceId != 'pixiv') {
-      refreshExternalSearch();
-    }
-  }
-
-  void setSearchMediaType(PtiloMediaLens lens) {
-    searchMediaType = lens;
-    notifyListeners();
-    if (searchQuery.trim().isNotEmpty) executeRemoteSearch(refresh: true);
-  }
-
-  void setSearchSort(String sort) {
-    searchSort = sort;
-    notifyListeners();
-    if (searchQuery.trim().isNotEmpty) executeRemoteSearch(refresh: true);
-  }
-
-  void setSearchFilters({bool? hideAi, bool? hideR18}) {
-    if (hideAi != null) searchHideAi = hideAi;
-    if (hideR18 != null) searchHideR18 = hideR18;
-    notifyListeners();
-    if (searchQuery.trim().isNotEmpty) executeRemoteSearch(refresh: true);
-  }
-
-  void setSearchProviderOverrides({
-    PtiloSearchProviderOverride? entry,
-    PtiloSearchProviderOverride? history,
-  }) {
-    if (entry != null) searchEntryOverride = entry;
-    if (history != null) searchHistoryOverride = history;
-    notifyListeners();
-  }
-
-  void togglePinKeyword(String term) {
-    final trimmed = term.trim();
-    if (trimmed.isEmpty) return;
-    if (pinnedKeywords.contains(trimmed)) {
-      pinnedKeywords.remove(trimmed);
-    } else {
-      pinnedKeywords.insert(0, trimmed);
-    }
-    notifyListeners();
-  }
-
-  void removeSearchHistoryItem(String term) {
-    searchHistory.remove(term);
-    notifyListeners();
-  }
-
-  void clearSearchHistory() {
-    searchHistory.clear();
-    notifyListeners();
-  }
-
-  void saveSearchPreset({
+  @override
+  Future<void> createLocalPool({
+    required String sourceId,
+    required String seedQuery,
     required String name,
-    required String query,
-    bool autoCheck = true,
-    String? updatePresetId,
-  }) {
-    final trimmedQuery = query.trim();
-    if (trimmedQuery.isEmpty) return;
-    final finalName = name.trim().isEmpty ? trimmedQuery : name.trim();
-    if (updatePresetId != null) {
-      final idx = searchPresets.indexWhere((p) => p.id == updatePresetId);
-      if (idx >= 0) {
-        searchPresets[idx] = searchPresets[idx].copyWith(
-          name: finalName,
-          query: trimmedQuery,
-          autoCheckEnabled: autoCheck,
-          hideAi: searchHideAi,
-          hideR18: searchHideR18,
-          sort: searchSort,
-        );
-        activeSearchPresetId = updatePresetId;
-        notifyListeners();
-        return;
-      }
-    }
-    final id = 'preset_${DateTime.now().microsecondsSinceEpoch}';
-    searchPresets.insert(
-      0,
-      PtiloSearchPreset(
-        id: id,
-        name: finalName,
-        query: trimmedQuery,
-        autoCheckEnabled: autoCheck,
-        hideAi: searchHideAi,
-        hideR18: searchHideR18,
-        sort: searchSort,
-      ),
+  }) async {
+    await client.createLocalPool(
+      sourceId: sourceId,
+      seedQuery: seedQuery,
+      name: name,
     );
-    activeSearchPresetId = id;
-    notifyListeners();
-  }
-
-  void applySearchPreset(PtiloSearchPreset preset) {
-    activeSearchPresetId = preset.id;
-    searchHideAi = preset.hideAi;
-    searchHideR18 = preset.hideR18;
-    searchSort = preset.sort;
-    final idx = searchPresets.indexWhere((p) => p.id == preset.id);
-    if (idx >= 0 && searchPresets[idx].unreadNewCount > 0) {
-      searchPresets[idx] = searchPresets[idx].copyWith(unreadNewCount: 0);
-    }
-    setSearchQuery(preset.query);
-    executeRemoteSearch(refresh: true);
-  }
-
-  void toggleSearchPresetAutoCheck(String presetId) {
-    final idx = searchPresets.indexWhere((p) => p.id == presetId);
-    if (idx < 0) return;
-    searchPresets[idx] = searchPresets[idx].copyWith(
-      autoCheckEnabled: !searchPresets[idx].autoCheckEnabled,
-    );
-    notifyListeners();
-  }
-
-  void deleteSearchPreset(String presetId) {
-    searchPresets.removeWhere((p) => p.id == presetId);
-    if (activeSearchPresetId == presetId) activeSearchPresetId = null;
+    localPools = await client.listLocalPools();
     notifyListeners();
   }
 
   @override
   void dispose() {
+    _disposed = true;
     detachExternalSourceListener();
+    bubbles.removeListener(_discardClosedBubbleLoads);
     bubbles.dispose();
     quickReview.dispose();
     bookmarkCue.dispose();

@@ -1,16 +1,22 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_design_system/venire_design_system.dart';
+import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 
 import 'ptilo_async_image.dart';
 import 'ptilo_detail_presentation.dart';
+import 'ptilo_detail_spherical_controls.dart';
+import 'ptilo_tag_action_menu.dart';
 import 'ptilo_workspace_controller.dart';
 
 /// 1:1 复刻 CMP `SphericalCapIllustInspector`（47e 球冠空间详情页 · Desktop & Mobile）：
 /// - 深邃宇宙黑底（`#090B10`）+ 顶部画师胶囊 / 「经典」切回按钮 / 页码指示；
 /// - 桌面三翼：左「相关推荐」（有机 MD3E 形状卡）、中 `P1/N` 大画布、右「TAGS」紫红胶囊翼板；
-/// - 手机端：顶部画师卡+页码纵列、中间左右微缩指示条+居中大画布、底部四联统计与评论翼板。
-class PtiloSphericalCapInspector extends StatelessWidget {
+/// - 手机端：顶部画师卡+页码纵列、中间左右微缩指示条+居中大画布、底部四联统计与评论翼板；
+/// - 支持全画布 2D 拖拽转动球面视角、双击回正视角、偏心自动切换青柠回正角楔与右下角「⋯」自定义浮层。
+class PtiloSphericalCapInspector extends StatefulWidget {
   const PtiloSphericalCapInspector({
     super.key,
     required this.artwork,
@@ -29,6 +35,7 @@ class PtiloSphericalCapInspector extends StatelessWidget {
     required this.onOpenArtist,
     required this.onOpenReader,
     required this.onClose,
+    this.onOpenFullComments,
   });
 
   final PtiloArtworkItem artwork;
@@ -48,7 +55,15 @@ class PtiloSphericalCapInspector extends StatelessWidget {
   final VoidCallback onOpenArtist;
   final VoidCallback onOpenReader;
   final VoidCallback onClose;
+  final VoidCallback? onOpenFullComments;
 
+  @override
+  State<PtiloSphericalCapInspector> createState() =>
+      _PtiloSphericalCapInspectorState();
+}
+
+class _PtiloSphericalCapInspectorState
+    extends State<PtiloSphericalCapInspector> {
   static const _bgDeep = Color(0xFF090B10);
   static const _tealBar = Color(0xFF103234);
   static const _plumWing = Color(0xFF1C142B);
@@ -63,14 +78,117 @@ class PtiloSphericalCapInspector extends StatelessWidget {
     Color(0xFFBBD78C),
   ];
 
+  double _viewLon = 0.0;
+  double _viewLat = 0.0;
+  double _sensitivity = 1.0;
+  bool _showCustomize = false;
+  int _lastTapEpochMs = 0;
+  List<String> _cornerLabels = ['返回/回正', '全屏', '自定义', '下载'];
+
+  bool get _isOffCenter =>
+      math.sqrt(_viewLon * _viewLon + _viewLat * _viewLat) > 0.14;
+
+  PtiloArtworkItem get artwork => widget.artwork;
+  PtiloWorkspaceController get controller => widget.controller;
+  bool get isPhone => widget.isPhone;
+  int get activePage => widget.activePage;
+  int get totalPages => widget.totalPages;
+  List<PtiloIllustComment> get comments => widget.comments;
+  List<PtiloArtworkItem> get related => widget.related;
+  PtiloDetailPresentationStyle get presentationStyle => widget.presentationStyle;
+  PtiloDetailSidebarSide get sidebarSide => widget.sidebarSide;
+  void Function(PtiloDetailPresentationStyle, PtiloDetailSidebarSide)
+  get onChangeStyle => widget.onChangeStyle;
+  VoidCallback get onSwitchToClassic => widget.onSwitchToClassic;
+  ValueChanged<PtiloArtworkItem> get onSelectArtwork => widget.onSelectArtwork;
+  ValueChanged<String> get onTapTag => widget.onTapTag;
+  VoidCallback get onOpenArtist => widget.onOpenArtist;
+  VoidCallback get onOpenReader => widget.onOpenReader;
+  VoidCallback get onClose => widget.onClose;
+
+  void _resetCamera() => setState(() {
+    _viewLon = 0.0;
+    _viewLat = 0.0;
+  });
+
+  Widget _applySphericalTilt(Widget child) {
+    if (!_isOffCenter) return child;
+    return Transform(
+      alignment: Alignment.center,
+      transform: Matrix4.identity()
+        ..setEntry(3, 2, 0.0008)
+        ..rotateY(_viewLon * 0.12)
+        ..rotateX(-_viewLat * 0.10)
+        ..translateByDouble(-_viewLon * 18.0, -_viewLat * 12.0, 0.0, 1.0),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final transformed = Padding(
+      padding: const EdgeInsets.all(8),
+      child: isPhone ? _buildMobile(context) : _buildDesktop(context),
+    );
     return ColoredBox(
       key: const ValueKey('ptilo_spherical_cap_inspector'),
       color: _bgDeep,
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: isPhone ? _buildMobile(context) : _buildDesktop(context),
+      child: Listener(
+        key: const ValueKey('ptilo_spherical_pan_stage'),
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) {
+          final now = DateTime.now().millisecondsSinceEpoch;
+          if (now - _lastTapEpochMs < 280 && _isOffCenter && !_showCustomize) {
+            _resetCamera();
+          }
+          _lastTapEpochMs = now;
+        },
+        onPointerMove: (e) {
+          if (_showCustomize) return;
+          setState(() {
+            _viewLon = (_viewLon - e.delta.dx * 0.004 * _sensitivity).clamp(
+              -1.0,
+              1.0,
+            );
+            _viewLat = (_viewLat - e.delta.dy * 0.004 * _sensitivity).clamp(
+              -1.0,
+              1.0,
+            );
+          });
+        },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            transformed,
+            if (_showCustomize)
+              Center(
+                child: PtiloSphericalCustomizeOverlay(
+                  sensitivity: _sensitivity,
+                  cornerLabels: _cornerLabels,
+                  onSensitivityChange: (v) => setState(() => _sensitivity = v),
+                  onRotateCorners: () => setState(() {
+                    _cornerLabels = [
+                      _cornerLabels[3],
+                      _cornerLabels[0],
+                      _cornerLabels[1],
+                      _cornerLabels[2],
+                    ];
+                  }),
+                  onResetAll: () => setState(() {
+                    _sensitivity = 1.0;
+                    _cornerLabels = ['返回/回正', '全屏', '自定义', '下载'];
+                    _viewLon = 0.0;
+                    _viewLat = 0.0;
+                  }),
+                  onOpenFullComments: () {
+                    setState(() => _showCustomize = false);
+                    widget.onOpenFullComments?.call();
+                  },
+                  onDismiss: () => setState(() => _showCustomize = false),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -83,11 +201,16 @@ class PtiloSphericalCapInspector extends StatelessWidget {
           height: 44,
           child: Row(
             children: [
-              _CosmicIconTile(
-                color: _tealBar,
-                icon: Icons.arrow_back_rounded,
-                iconColor: const Color(0xFF8BE2D6),
-                onTap: onClose,
+              PtiloCosmicIconTile(
+                key: const ValueKey('ptilo_spherical_back_or_recenter'),
+                color: _isOffCenter ? const Color(0xFFCDE9A3) : _tealBar,
+                icon: _isOffCenter
+                    ? Icons.refresh_rounded
+                    : Icons.arrow_back_rounded,
+                iconColor: _isOffCenter
+                    ? const Color(0xFF152910)
+                    : const Color(0xFF8BE2D6),
+                onTap: _isOffCenter ? _resetCamera : onClose,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -129,7 +252,7 @@ class PtiloSphericalCapInspector extends StatelessWidget {
                         ),
                       ),
                       const Spacer(),
-                      _CosmicPill(
+                      PtiloCosmicPill(
                         label: '经典',
                         bg: const Color(0xFF47376E),
                         fg: Colors.white,
@@ -142,14 +265,14 @@ class PtiloSphericalCapInspector extends StatelessWidget {
                         onChangeStyle: onChangeStyle,
                       ),
                       const SizedBox(width: 6),
-                      _CosmicCircleIcon(
+                      PtiloCosmicCircleIcon(
                         icon: Icons.close_rounded,
                         bg: const Color(0xFF4B2038),
                         fg: const Color(0xFFF3B8D4),
                         onTap: onClose,
                       ),
                       const Spacer(),
-                      _CosmicPill(
+                      PtiloCosmicPill(
                         label: '主页',
                         trailingIcon: Icons.chevron_right_rounded,
                         bg: const Color(0xFF8BE2D6),
@@ -180,7 +303,7 @@ class PtiloSphericalCapInspector extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              _CosmicIconTile(
+              PtiloCosmicIconTile(
                 color: const Color(0xFF1E3243),
                 icon: Icons.open_in_full_rounded,
                 iconColor: const Color(0xFFB7D6F5),
@@ -192,7 +315,8 @@ class PtiloSphericalCapInspector extends StatelessWidget {
         const SizedBox(height: 8),
         // 中部三翼空间舞台
         Expanded(
-          child: Row(
+          child: _applySphericalTilt(
+            Row(
             children: [
               // 左翼：相关推荐
               Expanded(
@@ -354,17 +478,42 @@ class PtiloSphericalCapInspector extends StatelessWidget {
                         runSpacing: 8,
                         children: [
                           for (var i = 0; i < artwork.tags.length; i++)
-                            _CosmicPill(
-                              label: artwork.tags[i].startsWith('#')
-                                  ? artwork.tags[i]
-                                  : '#${artwork.tags[i]}',
-                              bg: i == 0
-                                  ? const Color(0xFFF3A7D2)
-                                  : const Color(0xFF47253B),
-                              fg: i == 0
-                                  ? const Color(0xFF361028)
-                                  : const Color(0xFFF3D1E4),
-                              onTap: () => onTapTag(artwork.tags[i]),
+                            PtiloTagMenuRegion(
+                              tag: artwork.tags[i],
+                              isFavorite: controller.favoriteTags.contains(
+                                artwork.tags[i],
+                              ),
+                              isMuted: controller.mutedTags.contains(
+                                artwork.tags[i],
+                              ),
+                              openMenuOnTap: true,
+                              onToggleFavorite: () => controller
+                                  .toggleFavoriteTag(artwork.tags[i]),
+                              onToggleMute: () =>
+                                  controller.mutedTags.contains(artwork.tags[i])
+                                  ? controller.removeMuteTag(artwork.tags[i])
+                                  : controller.addMuteTag(artwork.tags[i]),
+                              onSearchTagFromMenu: (tag) {
+                                controller.setSearchQuery(tag);
+                                controller.executeRemoteSearch(refresh: true);
+                                controller.bubbles.openSpecialPanel(
+                                  SpecialPanelKind.search,
+                                  initialWindowMode:
+                                      WorkspaceWindowMode.floating,
+                                );
+                              },
+                              child: PtiloCosmicPill(
+                                label: artwork.tags[i].startsWith('#')
+                                    ? artwork.tags[i]
+                                    : '#${artwork.tags[i]}',
+                                bg: i == 0
+                                    ? const Color(0xFFF3A7D2)
+                                    : const Color(0xFF47253B),
+                                fg: i == 0
+                                    ? const Color(0xFF361028)
+                                    : const Color(0xFFF3D1E4),
+                                onTap: () {},
+                              ),
                             ),
                         ],
                       ),
@@ -373,6 +522,7 @@ class PtiloSphericalCapInspector extends StatelessWidget {
                 ),
               ),
             ],
+          ),
           ),
         ),
         const SizedBox(height: 8),
@@ -386,28 +536,28 @@ class PtiloSphericalCapInspector extends StatelessWidget {
           ),
           child: Row(
             children: [
-              _CosmicCircleIcon(
+              PtiloCosmicCircleIcon(
                 icon: Icons.favorite_border_rounded,
                 bg: const Color(0xFF4B2038),
                 fg: const Color(0xFFF3B8D4),
                 onTap: () => controller.toggleBookmark(artwork),
               ),
               const SizedBox(width: 8),
-              _CosmicCircleIcon(
+              PtiloCosmicCircleIcon(
                 icon: Icons.bookmark_rounded,
                 bg: const Color(0xFF8BE2D6),
                 fg: const Color(0xFF082D2B),
                 onTap: () => controller.toggleKeep(artwork),
               ),
               const Spacer(),
-              _CosmicCircleIcon(
+              PtiloCosmicCircleIcon(
                 icon: Icons.download_rounded,
                 bg: const Color(0xFF3E3161),
                 fg: const Color(0xFFD5C4FF),
                 onTap: () => controller.enqueueDownload(artwork),
               ),
               const SizedBox(width: 8),
-              _CosmicCircleIcon(
+              PtiloCosmicCircleIcon(
                 icon: Icons.open_in_full_rounded,
                 bg: const Color(0xFF1E3243),
                 fg: const Color(0xFFB7D6F5),
@@ -421,7 +571,7 @@ class PtiloSphericalCapInspector extends StatelessWidget {
           height: 46,
           child: Row(
             children: [
-              _CosmicIconTile(
+              PtiloCosmicIconTile(
                 color: const Color(0xFF3D2E5E),
                 icon: Icons.download_rounded,
                 iconColor: const Color(0xFFD5C4FF),
@@ -435,7 +585,7 @@ class PtiloSphericalCapInspector extends StatelessWidget {
                     color: _amberDock,
                     borderRadius: BorderRadius.circular(18),
                   ),
-                  child: _CosmicPill(
+                  child: PtiloCosmicPill(
                     label: '${artwork.bookmarkCount}',
                     leadingIcon: Icons.favorite_rounded,
                     bg: const Color(0xFFEBA888),
@@ -452,7 +602,7 @@ class PtiloSphericalCapInspector extends StatelessWidget {
                     color: _indigoDock,
                     borderRadius: BorderRadius.circular(18),
                   ),
-                  child: _CosmicPill(
+                  child: PtiloCosmicPill(
                     label: '${comments.length}',
                     leadingIcon: Icons.chat_bubble_rounded,
                     bg: const Color(0xFF282B4B),
@@ -462,11 +612,12 @@ class PtiloSphericalCapInspector extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              _CosmicIconTile(
+              PtiloCosmicIconTile(
+                key: const ValueKey('ptilo_spherical_more_customize'),
                 color: const Color(0xFF47253B),
                 icon: Icons.more_horiz_rounded,
                 iconColor: const Color(0xFFF3B8D4),
-                onTap: onSwitchToClassic,
+                onTap: () => setState(() => _showCustomize = !_showCustomize),
               ),
             ],
           ),
@@ -483,7 +634,7 @@ class PtiloSphericalCapInspector extends StatelessWidget {
           height: 112,
           child: Row(
             children: [
-              _CosmicIconTile(
+              PtiloCosmicIconTile(
                 color: _tealBar,
                 icon: Icons.arrow_back_rounded,
                 iconColor: const Color(0xFF8BE2D6),
@@ -516,14 +667,14 @@ class PtiloSphericalCapInspector extends StatelessWidget {
                             ),
                           ),
                           const Spacer(),
-                          _CosmicPill(
+                          PtiloCosmicPill(
                             label: '经典',
                             bg: const Color(0xFF47376E),
                             fg: Colors.white,
                             onTap: onSwitchToClassic,
                           ),
                           const SizedBox(width: 4),
-                          _CosmicCircleIcon(
+                          PtiloCosmicCircleIcon(
                             icon: Icons.close_rounded,
                             bg: const Color(0xFF4B2038),
                             fg: const Color(0xFFF3B8D4),
@@ -596,7 +747,7 @@ class PtiloSphericalCapInspector extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              _CosmicIconTile(
+              PtiloCosmicIconTile(
                 color: const Color(0xFF1E3243),
                 icon: Icons.open_in_full_rounded,
                 iconColor: const Color(0xFFB7D6F5),
@@ -665,7 +816,7 @@ class PtiloSphericalCapInspector extends StatelessWidget {
           height: 156,
           child: Row(
             children: [
-              _CosmicIconTile(
+              PtiloCosmicIconTile(
                 color: const Color(0xFF3D2E5E),
                 icon: Icons.download_rounded,
                 iconColor: const Color(0xFFD5C4FF),
@@ -753,7 +904,7 @@ class PtiloSphericalCapInspector extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              _CosmicIconTile(
+              PtiloCosmicIconTile(
                 color: const Color(0xFF47253B),
                 icon: Icons.more_horiz_rounded,
                 iconColor: const Color(0xFFF3B8D4),
@@ -822,116 +973,4 @@ class _CosmicHeroCanvas extends StatelessWidget {
   }
 }
 
-class _CosmicIconTile extends StatelessWidget {
-  const _CosmicIconTile({
-    required this.color,
-    required this.icon,
-    required this.iconColor,
-    required this.onTap,
-    this.width = 44,
-    this.height = 44,
-  });
 
-  final Color color;
-  final IconData icon;
-  final Color iconColor;
-  final VoidCallback onTap;
-  final double width;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: color,
-    borderRadius: BorderRadius.circular(16),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      child: SizedBox(
-        width: width,
-        height: height,
-        child: Icon(icon, size: 18, color: iconColor),
-      ),
-    ),
-  );
-}
-
-class _CosmicCircleIcon extends StatelessWidget {
-  const _CosmicCircleIcon({
-    required this.icon,
-    required this.bg,
-    required this.fg,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final Color bg;
-  final Color fg;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: bg,
-    shape: const CircleBorder(),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      child: SizedBox(
-        width: 26,
-        height: 26,
-        child: Icon(icon, size: 14, color: fg),
-      ),
-    ),
-  );
-}
-
-class _CosmicPill extends StatelessWidget {
-  const _CosmicPill({
-    required this.label,
-    required this.bg,
-    required this.fg,
-    required this.onTap,
-    this.leadingIcon,
-    this.trailingIcon,
-  });
-
-  final String label;
-  final Color bg;
-  final Color fg;
-  final VoidCallback onTap;
-  final IconData? leadingIcon;
-  final IconData? trailingIcon;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: bg,
-    shape: const StadiumBorder(),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (leadingIcon != null) ...[
-              Icon(leadingIcon, size: 12, color: fg),
-              const SizedBox(width: 4),
-            ],
-            Text(
-              label,
-              style: TextStyle(
-                color: fg,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            if (trailingIcon != null) ...[
-              const SizedBox(width: 2),
-              Icon(trailingIcon, size: 13, color: fg),
-            ],
-          ],
-        ),
-      ),
-    ),
-  );
-}

@@ -3,6 +3,7 @@ import 'package:venire_design_system/venire_design_system.dart';
 
 import 'package:module_ptilo/i18n/strings.g.dart';
 
+import 'ptilo_action_controls.dart';
 import 'ptilo_search_smart_router.dart';
 import 'ptilo_workspace_controller.dart';
 
@@ -299,70 +300,18 @@ class PtiloSearchTypeSwitcher extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
-    return PopupMenuButton<PtiloSearchType>(
+    return VenireMoreMenuButton(
       key: const ValueKey('ptilo_search_type_switcher'),
       tooltip: '当前搜索模式: ${selectedType.title}，点击切换模式',
-      initialValue: selectedType,
-      color: scheme.surfaceContainerHigh,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      onSelected: onSelectType,
-      itemBuilder: (context) => [
+      placement: PopupPlacement.overAnchorStart,
+      itemsBuilder: (context) => [
         for (final type in PtiloSearchType.values)
-          PopupMenuItem<PtiloSearchType>(
-            value: type,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Icon(
-                    type.icon,
-                    size: 18,
-                    color: type == selectedType
-                        ? scheme.primary
-                        : scheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            type.title,
-                            style: textTheme.bodyMedium?.copyWith(
-                              fontWeight: type == selectedType
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                              color: type == selectedType
-                                  ? scheme.primary
-                                  : scheme.onSurface,
-                            ),
-                          ),
-                          if (type == selectedType) ...[
-                            const SizedBox(width: 6),
-                            Icon(
-                              Icons.check_rounded,
-                              size: 15,
-                              color: scheme.primary,
-                            ),
-                          ],
-                        ],
-                      ),
-                      Text(
-                        type.description,
-                        style: textTheme.labelSmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+          VenireMoreMenuItem(
+            icon: type.icon,
+            label: type.title,
+            subtitle: type.description,
+            checked: type == selectedType,
+            onPressed: () => onSelectType(type),
           ),
       ],
       child: Material(
@@ -459,29 +408,32 @@ class PtiloSearchModeTabs extends StatelessWidget {
   final ValueChanged<int> onSelectMode;
 
   @override
-  Widget build(BuildContext context) => M3EButtonGroup(
-    type: M3EButtonGroupType.connected,
-    size: M3EButtonSize.xs,
-    style: M3EButtonStyle.tonal,
-    selectedIndex: selectedMode,
-    selectionRequired: true,
-    onSelectedIndexChanged: (idx) {
-      if (idx != null) onSelectMode(idx);
-    },
-    actions: const [
-      M3EButtonGroupAction(
-        icon: Icon(Icons.palette_rounded, size: 15),
-        label: Text('插画'),
-      ),
-      M3EButtonGroupAction(
-        icon: Icon(Icons.person_rounded, size: 15),
-        label: Text('画师'),
-      ),
-      M3EButtonGroupAction(
-        icon: Icon(Icons.menu_book_rounded, size: 15),
-        label: Text('小说'),
-      ),
-    ],
+  Widget build(BuildContext context) => ptiloConnectedTabScope(
+    context,
+    child: M3EButtonGroup(
+      type: M3EButtonGroupType.connected,
+      size: ptiloTightConnectedTabSize,
+      style: M3EButtonStyle.tonal,
+      selectedIndex: selectedMode,
+      selectionRequired: true,
+      onSelectedIndexChanged: (idx) {
+        if (idx != null) onSelectMode(idx);
+      },
+      actions: const [
+        M3EButtonGroupAction(
+          icon: Icon(Icons.palette_rounded, size: 16),
+          label: Text('插画'),
+        ),
+        M3EButtonGroupAction(
+          icon: Icon(Icons.person_rounded, size: 16),
+          label: Text('画师'),
+        ),
+        M3EButtonGroupAction(
+          icon: Icon(Icons.menu_book_rounded, size: 16),
+          label: Text('小说'),
+        ),
+      ],
+    ),
   );
 }
 
@@ -533,51 +485,39 @@ class PtiloSearchSourceScopeStrip extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              PopupMenuButton<String>(
+              VenireMoreMenuButton(
                 key: const ValueKey('ptilo_source_selector_dropdown'),
                 tooltip: '切换搜索图源',
-                color: scheme.surfaceContainerHigh,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                onSelected: controller.selectSearchSource,
-                itemBuilder: (context) => [
-                  PopupMenuItem<String>(
-                    value: 'pixiv',
-                    child: Text(
-                      controller.activeSearchSourceId == 'pixiv'
-                          ? '✓ Pixiv'
-                          : 'Pixiv',
-                      style: TextStyle(
-                        fontWeight: controller.activeSearchSourceId == 'pixiv'
-                            ? FontWeight.w700
-                            : FontWeight.w400,
-                      ),
-                    ),
+                placement: PopupPlacement.overAnchorStart,
+                itemsBuilder: (context) => [
+                  VenireMoreMenuItem(
+                    icon: Icons.palette_outlined,
+                    label: 'Pixiv',
+                    checked: controller.activeSearchSourceId == 'pixiv',
+                    onPressed: () => controller.selectSearchSource('pixiv'),
                   ),
                   if (hasExternal) ...[
-                    PopupMenuItem<String>(
-                      value: 'all_prisma',
-                      child: Text(
-                        controller.activeSearchSourceId == 'all_prisma'
-                            ? '✓ 跨源统一（全部启用）'
-                            : '跨源统一（全部启用）',
-                        style: TextStyle(
-                          fontWeight:
-                              controller.activeSearchSourceId == 'all_prisma'
-                              ? FontWeight.w700
-                              : FontWeight.w400,
-                        ),
-                      ),
+                    VenireMoreMenuItem(
+                      icon: Icons.hub_outlined,
+                      label: '跨源统一（全部启用）',
+                      checked: controller.activeSearchSourceId == 'all_prisma',
+                      onPressed: () =>
+                          controller.selectSearchSource('all_prisma'),
                     ),
-                    const PopupMenuDivider(),
-                    for (final src in controller.enabledExternalSources)
-                      PopupMenuItem<String>(
-                        value: src.descriptor.id,
-                        child: Text(
-                          controller.activeSearchSourceId == src.descriptor.id
-                              ? '✓ ${src.descriptor.displayName}'
-                              : src.descriptor.displayName,
+                    for (var i = 0;
+                        i < controller.enabledExternalSources.length;
+                        i++)
+                      VenireMoreMenuItem(
+                        icon: Icons.public_rounded,
+                        label: controller
+                            .enabledExternalSources[i]
+                            .descriptor
+                            .displayName,
+                        checked: controller.activeSearchSourceId ==
+                            controller.enabledExternalSources[i].descriptor.id,
+                        dividerBefore: i == 0,
+                        onPressed: () => controller.selectSearchSource(
+                          controller.enabledExternalSources[i].descriptor.id,
                         ),
                       ),
                   ],
@@ -855,20 +795,23 @@ Future<void> showSaveOrUpdatePresetDialog(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (existing.isNotEmpty) ...[
-                  M3EButtonGroup(
-                    type: M3EButtonGroupType.connected,
-                    size: M3EButtonSize.xs,
-                    style: M3EButtonStyle.tonal,
-                    selectedIndex: updateExisting ? 1 : 0,
-                    selectionRequired: true,
-                    onSelectedIndexChanged: (i) {
-                      if (i == null) return;
-                      setState(() => updateExisting = i == 1);
-                    },
-                    actions: const [
-                      M3EButtonGroupAction(label: Text('新建预设')),
-                      M3EButtonGroupAction(label: Text('更新已有')),
-                    ],
+                  ptiloConnectedTabScope(
+                    context,
+                    child: M3EButtonGroup(
+                      type: M3EButtonGroupType.connected,
+                      size: ptiloConnectedTabSize,
+                      style: M3EButtonStyle.tonal,
+                      selectedIndex: updateExisting ? 1 : 0,
+                      selectionRequired: true,
+                      onSelectedIndexChanged: (i) {
+                        if (i == null) return;
+                        setState(() => updateExisting = i == 1);
+                      },
+                      actions: const [
+                        M3EButtonGroupAction(label: Text('新建预设')),
+                        M3EButtonGroupAction(label: Text('更新已有')),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 12),
                 ],

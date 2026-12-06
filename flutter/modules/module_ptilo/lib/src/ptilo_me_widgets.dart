@@ -4,6 +4,8 @@ import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 import 'package:venire_widget_board/venire_widget_board.dart';
 
+import 'ptilo_action_controls.dart';
+
 export 'ptilo_me_content_widgets.dart';
 export 'ptilo_me_control_widgets.dart';
 
@@ -237,9 +239,10 @@ class MeSelectablePill extends StatelessWidget {
     return FilledButton.tonal(
       onPressed: onTap,
       style: FilledButton.styleFrom(
-        visualDensity: VisualDensity.compact,
-        minimumSize: const Size(0, 32),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+        visualDensity: VisualDensity.standard,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        minimumSize: const Size(0, kPtiloCompactConnectedTabHeight),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
         backgroundColor: selected
             ? scheme.primaryContainer
             : scheme.surfaceContainerHigh,
@@ -274,7 +277,7 @@ class MeSelectablePill extends StatelessWidget {
               text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
                 color: selected
                     ? scheme.onPrimaryContainer
                     : scheme.onSurfaceVariant,
@@ -391,29 +394,34 @@ class PtiloLibTabPill extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 16,
-                color: selected
-                    ? scheme.onPrimaryContainer
-                    : scheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: kPtiloConnectedTabHeight,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  size: 18,
                   color: selected
                       ? scheme.onPrimaryContainer
                       : scheme.onSurfaceVariant,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 ),
-              ),
-            ],
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: selected
+                        ? scheme.onPrimaryContainer
+                        : scheme.onSurfaceVariant,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -545,23 +553,27 @@ class PtiloMirrorControlBar extends StatelessWidget {
           children: [
             Row(
               children: [
-                M3EButtonGroup(
-                  type: M3EButtonGroupType.connected,
-                  size: M3EButtonSize.xs,
-                  style: M3EButtonStyle.tonal,
-                  selectedIndex: restrictIndex,
-                  selectionRequired: true,
-                  onSelectedIndexChanged: (idx) {
-                    if (idx != null) onRestrictChanged(idx);
-                  },
-                  actions: [
-                    M3EButtonGroupAction(
-                      label: Text(compact ? '公开' : t.ptilo.public_bookmark),
-                    ),
-                    M3EButtonGroupAction(
-                      label: Text(compact ? '悄悄' : t.ptilo.private_follow),
-                    ),
-                  ],
+                ptiloConnectedTabScope(
+                  context,
+                  compact: true,
+                  child: M3EButtonGroup(
+                    type: M3EButtonGroupType.connected,
+                    size: ptiloCompactConnectedTabSize,
+                    style: M3EButtonStyle.tonal,
+                    selectedIndex: restrictIndex,
+                    selectionRequired: true,
+                    onSelectedIndexChanged: (idx) {
+                      if (idx != null) onRestrictChanged(idx);
+                    },
+                    actions: [
+                      M3EButtonGroupAction(
+                        label: Text(compact ? '公开' : t.ptilo.public_bookmark),
+                      ),
+                      M3EButtonGroupAction(
+                        label: Text(compact ? '悄悄' : t.ptilo.private_follow),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(

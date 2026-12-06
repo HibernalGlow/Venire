@@ -1,0 +1,304 @@
+{
+  "domain": "回顾",
+  "source_md": "gaps/回顾.md",
+  "items": [
+    {
+      "id": "GAP-REV-001",
+      "domain": "回顾",
+      "entry": "快速回顾持久化",
+      "input": "重启、重开",
+      "state": "有进行中批次",
+      "cmp": "批次、已读、偏好跨重启恢复，主快照损坏回退上一份",
+      "venire": "批次、已读、撤销、偏好全在 Dart 内存；browsing.quickReview 无消费者；_batchSeq 不持久",
+      "verdict": "缺失",
+      "priority": "P0",
+      "evidence": {
+        "cmp": [
+          "QuickReviewStoreTest.kt L28, L40, L96, L121, L157, L166"
+        ],
+        "venire": [
+          "flutter/packages/venire_quick_review/lib/src/quick_review_models.dart:206",
+          "flutter/modules/module_ptilo/lib/src/ptilo_workspace_controller.dart:60"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "状态机与存储落 Rust，FRB 暴露，QuickReviewController 退化为薄适配",
+        "reuse": "local_store.rs 路由表",
+        "tests": {
+          "rust": "迁移 StoreTest 各用例",
+          "bridge": "保存后重开读回",
+          "ui": "重启回到同一批次同一位置"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-REV-002",
+      "domain": "回顾",
+      "entry": "快速回顾账号隔离",
+      "input": "切换账号或访客",
+      "state": "多账号",
+      "cmp": "访客与各账号不共享批次与已读",
+      "venire": "无 accountId，全局单实例，切号后沿用上一账号的批次与标记",
+      "verdict": "缺失",
+      "priority": "P0",
+      "evidence": {
+        "cmp": [
+          "QuickReviewStoreTest.kt L76",
+          "RecallEngineTest.kt L235, L262"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_workspace_controller.dart:862-869"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "存储键含 accountId（访客为 0），切号后 Dart 重读",
+        "reuse": "",
+        "tests": {
+          "rust": "L76/L235/L262",
+          "bridge": "切号往返",
+          "ui": "切号后批次不串"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-REV-003",
+      "domain": "回顾",
+      "entry": "重置已读",
+      "input": "重置当前批次 / 账号",
+      "state": "有撤销栈与多批次",
+      "cmp": "重置使撤销失效；单批重置保留其他批次；有墓碑、水位线，清 lastPage",
+      "venire": "resetRead 不清 _undoStack；任意作用域都清空全部批次历史；无墓碑与 lastPage",
+      "verdict": "接错",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "QuickReviewResetTest.kt L18, L43, L72, L104, L143",
+          "QuickReviewBatchHistoryResetTest.kt L15, L55"
+        ],
+        "venire": [
+          "flutter/packages/venire_quick_review/lib/src/quick_review_models.dart:380-395"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "按作用域重置并使撤销栈失效，墓碑与水位线落 Rust",
+        "reuse": "desktop_storage_ext.rs 的 feed_progress 墓碑实现",
+        "tests": {
+          "rust": "ResetTest 各用例",
+          "bridge": "墓碑往返",
+          "ui": "重置后撤销不可用，单批重置后上一批仍可回看"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-REV-004",
+      "domain": "回顾",
+      "entry": "多设备同步",
+      "input": "两设备合并",
+      "state": "并发修改",
+      "cmp": "合并类型化访问、较新撤销，已关闭批次不复活，滚动位置合并幂等",
+      "venire": "无合并与同步",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "QuickReviewStoreTest.kt L313, L378, L406"
+        ],
+        "venire": []
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "复用 sync 路由与 LWW、墓碑风格",
+        "reuse": "sync.*",
+        "tests": {
+          "rust": "L313/L378/L406",
+          "bridge": "合并往返",
+          "ui": ""
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-REV-005",
+      "domain": "回顾",
+      "entry": "回顾取数",
+      "input": "开始批次、翻页",
+      "state": "候选有重复、多来源",
+      "cmp": "去重、总预算、来源交错、游标分页、补取预览页",
+      "venire": "startBatch 不去重，无预算、交错、游标、补页",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "QuickReviewStoreTest.kt L181, L192, L212-L252",
+          "QuickReviewBatchSizeTest.kt L90"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_quick_review_page.dart:82,135,225"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "recall pager 落 Rust，Dart 驱动加载",
+        "reuse": "",
+        "tests": {
+          "rust": "迁移上述用例",
+          "bridge": "分页往返",
+          "ui": "重复 id 只占一个名额"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-REV-006",
+      "domain": "回顾",
+      "entry": "已读口径",
+      "input": "部分已读组、同号异类型",
+      "state": "图片/小说/画师同 id",
+      "cmp": "页级已见、类型隔离、书签推断已读、积压与旧版导入",
+      "venire": "作品级状态，Map<String,…> 无类型维度，无积压与导入",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "QuickReviewReadFilterTest.kt L18, L31, L57",
+          "QuickReviewStoreTest.kt L275, L296",
+          "QuickReviewResetTest.kt L85, L128"
+        ],
+        "venire": [
+          "flutter/packages/venire_quick_review/lib/src/quick_review_models.dart"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "键含类型与来源，页级已见落 Rust",
+        "reuse": "",
+        "tests": {
+          "rust": "L18/L31/L57/L246",
+          "bridge": "",
+          "ui": "恢复到首个未见页"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-REV-007",
+      "domain": "回顾",
+      "entry": "回顾加载失败",
+      "input": "IO 错误、来源不可用、取消",
+      "state": "busy",
+      "cmp": "结构化错误、清 busy 保留状态、取消继续传播、可重试",
+      "venire": "_error 无法被置非空，无 busy 清理与取消传播",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "QuickReviewRecoveryTest.kt L16-L54",
+          "QuickReviewEditRecoveryTest.kt L14-L30"
+        ],
+        "venire": [
+          "flutter/packages/venire_quick_review/lib/src/quick_review_models.dart"
+        ]
+      },
+      "fix": {
+        "layer": "package:venire_quick_review",
+        "approach": "Rust 返回结构化错误，适配层统一包装并在 finally 清 busy",
+        "reuse": "",
+        "tests": {
+          "rust": "错误分类",
+          "bridge": "错误往返",
+          "ui": "错误后可重试"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-REV-008",
+      "domain": "回顾",
+      "entry": "召回引擎与来源",
+      "input": "资料库/推荐批次/货架/搜索/排行回顾",
+      "state": "异构来源",
+      "cmp": "分页器保留页尾与类型化身份，新来源可注册并恢复会话",
+      "venire": "无召回引擎；Rust 只有导航状态命中",
+      "verdict": "缺失",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "RecallEngineTest.kt L210, L275",
+          "RecallSourcesTest.kt L140-L272"
+        ],
+        "venire": [
+          "vendor/ptilo/rust/crates/ptilo-engine/src/lib.rs:515-519"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "召回引擎落 Rust，评估复用 ContentSourceRegistry",
+        "reuse": "sourceRegistry",
+        "tests": {
+          "rust": "L210/L275",
+          "bridge": "分页往返",
+          "ui": ""
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-REV-009",
+      "domain": "回顾",
+      "entry": "堆叠回顾引擎与手机布局",
+      "input": "甩动、滚动",
+      "state": "手机宽度",
+      "cmp": "StackReviewEngineTest.kt:25-178 几何与状态机用例；QuickReviewLayoutTest.kt:33-159 紧凑顶栏随滚动收起",
+      "venire": "stack_geometry_check.dart:17-94 确有 4 组测试，覆盖橡皮筋、阈值裁决、露边级数、24dp 圆角，但文件名不是 _test.dart，默认不被测试运行器收集。几何实现见 stack_review_geometry.dart:88-169,200-343，缺 computeMetrics 公式与状态机用例，Dart 侧也没见 StackReviewState 状态机实现。生产 stack 模式下顶栏恒显示，滚动收起只在非 stack 分支（ptilo_quick_review_page.dart:75,202-215,253-260），而 useStackMode 恒为 true（ptilo_workspace_controller.dart:75-77）",
+      "verdict": "部分",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/shared/src/jvmTest/kotlin/org/nsh07/pomodoro/ui/quickreview/stack/StackReviewEngineTest.kt:25",
+          "vendor/ptilo/shared/src/jvmTest/kotlin/org/nsh07/pomodoro/ui/quickreview/QuickReviewLayoutTest.kt:33"
+        ],
+        "venire": [
+          "flutter/packages/venire_quick_review/test/stack_geometry_check.dart:17",
+          "flutter/packages/venire_quick_review/lib/src/stack_review_geometry.dart:88",
+          "flutter/modules/module_ptilo/lib/src/ptilo_quick_review_page.dart:202",
+          "flutter/modules/module_ptilo/lib/src/ptilo_workspace_controller.dart:75"
+        ]
+      },
+      "fix": {
+        "layer": "package:venire_quick_review",
+        "approach": "stack_geometry_check.dart 改名成 _test.dart 让测试可达；补 computeMetrics 公式与 StackReviewState 状态机用例；stack 模式下也要实现顶栏随滚动收起（当前 useStackMode 恒 true，非 stack 分支等于死代码）",
+        "reuse": "",
+        "tests": {
+          "rust": "迁移 6 条引擎用例",
+          "bridge": "",
+          "ui": "手机宽度顶栏收起（stack 模式）"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    }
+  ]
+}

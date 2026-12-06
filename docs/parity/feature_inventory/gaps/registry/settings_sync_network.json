@@ -1,0 +1,669 @@
+{
+  "source": "gaps/设置.md、同步与备份.md、网络与诊断.md 人工对照(2026-12-06)",
+  "items": [
+    {
+      "id": "GAP-SET-002",
+      "domain": "设置",
+      "entry": "settings.export 扁平 KV 与 Dart 嵌套回读",
+      "input": "启动 / 进入设置页",
+      "state": "重启后",
+      "cmp": "Kotlin 导出 Shaft 嵌套 JSON,UI 读到的就是所存",
+      "venire": "默认路由 settings 先走 Rust;Rust export 是扁平 KV(值全是字符串),store 按点号逐级读嵌套 Map。除 hydrate 预取的 7 个键外,其余键重启后大概率回落默认值(静态读码,未实跑)",
+      "verdict": "接错",
+      "priority": "P0",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/core/application/src/commonMain/kotlin/org/ptilo/core/application/DownloadAndSettingsUseCases.kt:689",
+          "vendor/ptilo/infrastructure/config/src/commonMain/kotlin/org/ptilo/infrastructure/config/SettingsKeyAccess.kt:13"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_store.dart:201",
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_store.dart:237",
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_store.dart:258",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/local_extended.rs:578",
+          "bridges/ptilo_jvm/lib/src/ptilo_backend_router.dart:17"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "Rust 提供类型化读取与分组导出,store 只读 FRB 契约;删掉 Dart 嵌套快照这第二份真源;读回走 FRB 异步通道",
+        "reuse": "PtiloSettingsStore(保留对外 API)",
+        "tests": {
+          "rust": "导出 → 重启 → 读回全部 schema 键",
+          "bridge": "settings.set 后换新进程再 settings.get / export",
+          "ui": "改值 → 重建 store → 控件值保持"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SET-003",
+      "domain": "设置",
+      "entry": "我的页小组件布局 / setValue 失败兜底",
+      "input": "改小组件布局;写非白名单键",
+      "state": "重启后",
+      "cmp": "布局经快照回写并可恢复",
+      "venire": "updateMePlacements 直接 persistSnapshot,Rust import 把嵌套对象 to_string 存成顶层 ptiloExtensions 字符串;export 回来是字符串,_readNested 遇字符串返回 null,布局恢复不到。setValue 的 catch 兜底在 Rust 对任意键都成功时永不触发(静态读码,未实跑)",
+      "verdict": "接错",
+      "priority": "P0",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/infrastructure/config/src/commonMain/kotlin/org/ptilo/infrastructure/config/ShaftSettingsCompat.kt:828",
+          "vendor/ptilo/infrastructure/config/src/jvmTest/kotlin/org/ptilo/infrastructure/config/WidgetBoardSettingsCodecTest.kt:13"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_store.dart:274",
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_store.dart:290",
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_store.dart:343",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/local_extended.rs:294"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "小组件布局作为 Rust 一等数据(独立 RPC),不经整包快照;setValue 去掉死兜底并按错误码决定回滚 UI",
+        "reuse": "venire_widget_board",
+        "tests": {
+          "rust": "小组件布局往返",
+          "bridge": "widget 写入 → 换进程读回",
+          "ui": "拖动 → 重启 → 布局保持"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SET-004",
+      "domain": "设置",
+      "entry": "UI 键与 schema 键双轨(非网络部分)",
+      "input": "设置页专用控件",
+      "state": "任意",
+      "cmp": "一个设置一个键",
+      "venire": "AIDivideSave、5 个 detail*(UI 写 appearance.*,schema 是 cards.*)、filterComment(UI 写 browsing.*,schema 是 bookmark.*)共 7 个字段两套键;appearance.thumbnail* 等另有 6 个疑似命名不一致的键。通用渲染器与专用控件各写各的,同一设置有两份状态",
+      "verdict": "接错",
+      "priority": "P0",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/infrastructure/config/src/commonMain/kotlin/org/ptilo/infrastructure/config/SettingsKeyAccess.kt:13",
+          "vendor/ptilo/infrastructure/config/src/jvmTest/kotlin/org/ptilo/infrastructure/config/ShaftSettingsCompatTest.kt:106"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_panes_visual_theme.dart",
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_extra_dialog_parts.dart",
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_schema_part_d.dart"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "专用控件统一写 schema 键并删别名;迁移期读旧键一次后写新键",
+        "reuse": "PtiloSchemaSettingsSection",
+        "tests": {
+          "rust": "Rust 不动;键约定单测",
+          "bridge": "settings.set 命中 schema 键",
+          "ui": "改控件 → 断言写入键 = schema 键;通用渲染器与专用控件联动"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SET-005",
+      "domain": "设置",
+      "entry": "UI 孤儿键(无 schema、无 CSV 字段)",
+      "input": "各设置页与弹窗",
+      "state": "任意",
+      "cmp": "SettingsKeyAccess.kt:13-55 是原版键白名单，原版字段都在 PtiloSettings 分组里",
+      "venire": "抽样 15 个「不在 schema」的键，只有 1 个在原版白名单：search.sort（ptilo_booru_and_filter_dialogs.dart:233,330，对应 SettingsKeyAccess.kt:37）。另 14 个不在：quickReview.batchSize/filterRead/layout/mediaType/source（ptilo_settings_panes_visual_reading.dart:581-589、ptilo_settings_pulse_qr_stage.dart:259-261）、mirrorFilter.sort/workType（ptilo_booru_and_filter_dialogs.dart:622-624）、search.aspect/workType/aiMode（同文件 :243-246）、reader.mode/rightToLeft（ptilo_settings_reader_stage.dart:37-38）、novelReader.fontSizeSp（同文件 :397）。另可举 download.concurrent（:28）、download.dir（:27）、ui.theme（:41）在白名单内。抽样未覆盖全量 PtiloSettings 分组（如 NovelReaderSettings.kt），「不在白名单」不等于原版无此字段",
+      "verdict": "部分",
+      "priority": "P3",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/infrastructure/config/src/commonMain/kotlin/org/ptilo/infrastructure/config/SettingsKeyAccess.kt:13"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_booru_and_filter_dialogs.dart:233",
+          "flutter/modules/module_ptilo/lib/src/ptilo_booru_and_filter_dialogs.dart:622",
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_panes_visual_reading.dart:581",
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_reader_stage.dart:37"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "先逐键回查原版 PtiloSettings 全量分组（含 NovelReaderSettings.kt）并入账本：原版有的补 schema 声明，原版没有的删除。抽样 14/15 疑为 Venire 自造，但需全量核完再删",
+        "reuse": "",
+        "tests": {
+          "rust": "键清单与原版字段对账脚本",
+          "bridge": "",
+          "ui": "UI 键全部 ∈ schema"
+        }
+      },
+      "progress": "open",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SET-006",
+      "domain": "设置",
+      "entry": "schema 字段无业务消费(假开关风险)",
+      "input": "通用渲染器 / 专用控件",
+      "state": "任意",
+      "cmp": "改值后行为变化",
+      "venire": "CSV 里 355 个字段的生产消费列为空;Rust 业务代码里没有按键读取设置的地方;5 个特殊面板气泡开关(recommendedArtistsInBubble 等)全 lib 只被 schema、气泡设置页与 bento 文案引用,无控制器消费(AGENTS 第 4 节禁止只改设置字段假装生效)",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/infrastructure/config/src/jvmTest/kotlin/org/ptilo/infrastructure/config/SpecialPanelSettingsCompatTest.kt:14"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_panes_visual_nav.dart:491",
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_bento_home.dart:69",
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_schema_part_d.dart:97"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "按模块逐批接消费方:设置语义在 Rust,Dart 适配层只翻译;先做气泡开关与下载并发这类高频项",
+        "reuse": "PtiloSchemaSettingsSection",
+        "tests": {
+          "rust": "每个字段的默认值与读取",
+          "bridge": "settings.set → 业务调用行为变化",
+          "ui": "改值 → 对应页面行为变化"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SET-007",
+      "domain": "设置",
+      "entry": "设置导入导出与 Shaft 兼容往返",
+      "input": "备份页导出 / 导入 JSON",
+      "state": "任意",
+      "cmp": "Shaft 兼容嵌套 JSON,敏感键剥离,账号导出 opt-in,未知字段保留",
+      "venire": "Rust import 逐键写 KV,restoredAccounts 恒 0,无分组往返、无范围 clamp、无账号 opt-in;扁平 JSON 导入后 _rawSnapshot 仍是扁平,回读同 GAP-SET-002",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/infrastructure/config/src/jvmTest/kotlin/org/ptilo/infrastructure/config/ShaftSettingsCompatTest.kt:18",
+          "vendor/ptilo/infrastructure/config/src/jvmTest/kotlin/org/ptilo/infrastructure/config/GroupedSettingsCompatTest.kt:12"
+        ],
+        "venire": [
+          "vendor/ptilo/rust/crates/ptilo-engine/src/local_extended.rs:288",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/local_extended.rs:294",
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_store.dart:303",
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_store.dart:340"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "Rust 实现 Shaft 兼容导出 / 导入与 clamp,Dart 只调 FRB",
+        "reuse": "",
+        "tests": {
+          "rust": "L18 / L41 / L52 / L204 对应用例",
+          "bridge": "settings.export → import 往返",
+          "ui": "备份页导出再导入,控件值一致"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SET-008",
+      "domain": "设置",
+      "entry": "设置三层测试锚点不足",
+      "input": "测试",
+      "state": "—",
+      "cmp": "Rust 核心 + 桥接 + UI 三层",
+      "venire": "Rust 只有 1 个 settings 往返单测(lib.rs:228);Dart 测试用 Loopback 替身;真 Kotlin 守护进程用例需 VENIRE_PTILO_TEST_DAEMON,默认 skip,且不是 Rust 后端;schema 完整性测试期望不少于 376,而按 key 字面量只数到 375(口径可能不同,待跑)",
+      "verdict": "部分",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/shared/src/jvmTest/kotlin/org/nsh07/pomodoro/ui/SettingsPanesVerificationTest.kt:9"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/test/ptilo_settings_track2_behavior_test.dart:294",
+          "flutter/modules/module_ptilo/test/ptilo_settings_schema_and_readers_test.dart:15",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/lib.rs:228"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "补 Rust 侧设置往返与分组测试;桥接测试走 FRB 真通道;UI 测试保留 Loopback",
+        "reuse": "",
+        "tests": {
+          "rust": "settings 往返、默认值、敏感键",
+          "bridge": "FRB 往返",
+          "ui": "Loopback + 真 FRB 各一条"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SYNC-001",
+      "domain": "同步与备份",
+      "entry": "sync.now 路由与三路合并名不符实",
+      "input": "同步页「立即同步」",
+      "state": "已启用 WebDAV / GitHub",
+      "cmp": "Kotlin PtiloSyncCoordinator:三路合并、冲突策略、gzip、加密、前置条件",
+      "venire": "sync 前缀默认先走 Rust,只在 Rust 报错时回退 Kotlin;Rust 推送成功即返回,cloud_and_oauth.rs 全文无 merge / conflict / etag / gzip / encrypt 关键字,所以 Kotlin 合并实现不会被触达。Dart 测试用 Loopback 返回「三路合并成功」字样,不能证明真合并",
+      "verdict": "接错",
+      "priority": "P0",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/infrastructure/sync/src/jvmTest/kotlin/org/ptilo/infrastructure/sync/ReadingCloudSyncTest.kt:22",
+          "vendor/ptilo/infrastructure/sync/src/jvmTest/kotlin/org/ptilo/infrastructure/sync/PresetCollectionSyncAndCompressionTest.kt:29",
+          "core_jvm/ptilo_bridge/src/shared/kotlin/org/venire/ptilo/bridge/PtiloBridgeDispatcher.kt:506"
+        ],
+        "venire": [
+          "bridges/ptilo_jvm/lib/src/ptilo_backend_router.dart:17",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/service.rs:207",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/local_store.rs:190",
+          "flutter/modules/module_ptilo/lib/src/ptilo_workspace_sync_actions.dart:25",
+          "bridges/ptilo_jvm/lib/src/ptilo_core_transport.dart:649",
+          "bridges/ptilo_jvm/lib/src/ptilo_core_transport.dart:658"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "把 PtiloSyncCoordinator 的合并、冲突、压缩、加密语义移植到 Rust;过渡期若想让 sync.* 暂回 Kotlin,须在 ADR-0018 评审里写理由与退役条件",
+        "reuse": "",
+        "tests": {
+          "rust": "合并 / 冲突 / 防重放 / 压缩 对应原版 L22-L63 用例",
+          "bridge": "sync.now 经 FRB 命中 Rust 合并(不是回退)",
+          "ui": "点立即同步,断言增量摘要而非固定文案"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SYNC-002",
+      "domain": "同步与备份",
+      "entry": "同步快照范围与 6 个包含开关",
+      "input": "同步 / 备份",
+      "state": "—",
+      "cmp": "设置、预设、收藏集、历史、稍后看、屏蔽、阅读进度、统计、手势命令、小组件都可同步并有各自开关",
+      "venire": "快照只有 settings 与 widgetBoards;schema 的 6 个 syncInclude*(Settings、SearchPresets、History、WatchLater、Mutes、Collections)在同步页与 Rust 配置里都没有开关;ZIP 同样只含 settings.json 与 widget_boards.json",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/infrastructure/sync/src/jvmTest/kotlin/org/ptilo/infrastructure/sync/WidgetBoardSyncTest.kt:109",
+          "vendor/ptilo/infrastructure/sync/src/jvmTest/kotlin/org/ptilo/infrastructure/sync/GestureCommandsSyncTest.kt:60"
+        ],
+        "venire": [
+          "vendor/ptilo/rust/crates/ptilo-engine/src/local_extended.rs:435",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/local_extended.rs:660",
+          "flutter/modules/module_ptilo/lib/src/ptilo_sync_settings_pane.dart:156"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "按数据域扩展快照与 ZIP,每域一个开关,开关由 Rust 读取;UI 在同步页加开关组",
+        "reuse": "venire_design_system 设置列表与开关",
+        "tests": {
+          "rust": "各域快照 / 开关隔离",
+          "bridge": "sync.config.save 往返",
+          "ui": "开关改动后快照内容变化"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SYNC-003",
+      "domain": "同步与备份",
+      "entry": "同步配置开关存了不生效",
+      "input": "同步页的包含 / 冲突 / 自动开关",
+      "state": "—",
+      "cmp": "开关决定快照内容与合并方式",
+      "venire": "includeDownloadsInZip、includeAccount、includeWidgetLayouts、conflictPolicy、autoEnabled、intervalMinutes 只存进 __sync_config__;local_extended.rs 只在默认值处出现(693-695),zip 无条件含 widget_boards,widgetBoardCount 写死 1(cloud_and_oauth.rs 与自动调度未逐行核)",
+      "verdict": "接错",
+      "priority": "P0",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/infrastructure/sync/src/jvmTest/kotlin/org/ptilo/infrastructure/sync/WidgetBoardSyncTest.kt:109"
+        ],
+        "venire": [
+          "vendor/ptilo/rust/crates/ptilo-engine/src/local_extended.rs:435",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/local_extended.rs:693",
+          "flutter/modules/module_ptilo/lib/src/ptilo_sync_settings_pane.dart:186"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "由 Rust 读配置决定导出内容;自动同步调度放 Rust;widgetBoardCount 取真实值",
+        "reuse": "",
+        "tests": {
+          "rust": "开关隔离、间隔 clamp(15-360)",
+          "bridge": "配置往返",
+          "ui": "改开关 → 导出内容变化"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SYNC-004",
+      "domain": "同步与备份",
+      "entry": "ZIP 备份导出 / 导入往返",
+      "input": "备份页",
+      "state": "—",
+      "cmp": "完整备份并可无损恢复",
+      "venire": "export_zip 只含 settings 与 widget_boards;import_zip 对解析失败静默忽略(if let Ok),无回滚与校验,敏感键一律丢弃,includeAccount opt-in 不存在",
+      "verdict": "部分",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/infrastructure/sync/src/jvmTest/kotlin/org/ptilo/infrastructure/sync/WidgetBoardSyncTest.kt:147"
+        ],
+        "venire": [
+          "vendor/ptilo/rust/crates/ptilo-engine/src/local_extended.rs:435",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/local_extended.rs:464"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "导入先校验再事务写入,返回成功 / 失败计数;账号导出 opt-in",
+        "reuse": "",
+        "tests": {
+          "rust": "zip 往返与坏包",
+          "bridge": "sync.export_zip → import_zip",
+          "ui": "备份页导出再导入"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-SYNC-005",
+      "domain": "同步与备份",
+      "entry": "同步测试只测替身",
+      "input": "测试",
+      "state": "—",
+      "cmp": "Rust + 桥接 + UI 三层",
+      "venire": "同步页测试走 LoopbackPtiloTransport 的固定文案;Rust 侧没有同步单测",
+      "verdict": "部分",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/infrastructure/sync/src/jvmTest/kotlin/org/ptilo/infrastructure/sync/PtiloSyncDeltaTest.kt:14"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/test/ptilo_sync_and_bento_parity_test.dart:96",
+          "bridges/ptilo_jvm/lib/src/ptilo_core_transport.dart:649"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "Rust 补同步合并单测;桥接用 FRB 真通道;UI 用 Loopback 只验交互",
+        "reuse": "",
+        "tests": {
+          "rust": "合并 / 增量统计",
+          "bridge": "sync.now 经 FRB",
+          "ui": "按钮与文案"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-NET-001",
+      "domain": "网络与诊断",
+      "entry": "直连 / 安全 DNS / 图床模式键名",
+      "input": "网络页开关与单选",
+      "state": "—",
+      "cmp": "network.directConnect / useSecureDns / imageHostMode",
+      "venire": "UI 与测试写 network.direct_connect / secure_dns / image_host_mode(下划线)。schema 是驼峰,Kotlin 只认全小写无下划线的 network.directconnect 这类,所以这三个键两侧都对不上",
+      "verdict": "接错",
+      "priority": "P0",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/infrastructure/config/src/commonMain/kotlin/org/ptilo/infrastructure/config/SettingsKeyAccess.kt:16",
+          "vendor/ptilo/infrastructure/config/src/commonMain/kotlin/org/ptilo/infrastructure/config/SettingsKeyAccess.kt:18",
+          "vendor/ptilo/infrastructure/pixiv-network/src/jvmTest/kotlin/org/ptilo/infrastructure/network/DoHDnsResolverSettingsTest.kt:18"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_network_settings_pane.dart:134",
+          "flutter/modules/module_ptilo/lib/src/ptilo_network_settings_pane.dart:282",
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_schema_part_d.dart:607",
+          "flutter/modules/module_ptilo/test/ptilo_network_settings_parity_test.dart:85"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "UI、store 预取清单、直连测试页统一改用 schema 键;旧键读取一次迁移",
+        "reuse": "PtiloNetworkSettingsPane 现有控件",
+        "tests": {
+          "rust": "键约定单测",
+          "bridge": "settings.set 用 schema 键往返",
+          "ui": "点直连 → 断言 schema 键被写;测试不再断言下划线键"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-NET-002",
+      "domain": "网络与诊断",
+      "entry": "按目标的传输策略(App API / OAuth / Web / Image)",
+      "input": "连接方式抽屉",
+      "state": "—",
+      "cmp": "每个目标独立,键形状 network.{目标}Mode",
+      "venire": "Dart 写 network.pixivNetworkPolicy.{目标},Kotlin 只认 network.{目标}Mode;读取时无逐目标键就回落旧整体键,而选 App API 又同时写旧整体键,于是另外三个目标跟着变(静态读码)",
+      "verdict": "接错",
+      "priority": "P0",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/infrastructure/config/src/commonMain/kotlin/org/ptilo/infrastructure/config/PixivNetworkSettingsCompat.kt:35",
+          "vendor/ptilo/core/domain/src/commonTest/kotlin/org/ptilo/core/domain/PixivNetworkPolicyTest.kt:10"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_network_mode_settings.dart:123",
+          "flutter/modules/module_ptilo/lib/src/ptilo_network_mode_settings.dart:130",
+          "flutter/modules/module_ptilo/lib/src/ptilo_network_mode_settings.dart:141",
+          "flutter/modules/module_ptilo/lib/src/ptilo_network_mode_settings.dart:145"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "逐目标键对齐原版键形状,删去写旧整体键的分支;旧值只读迁移一次",
+        "reuse": "PtiloNetworkModeSection",
+        "tests": {
+          "rust": "默认值互相独立",
+          "bridge": "settings.set 逐目标往返",
+          "ui": "改 App API 后其余三目标不变"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-NET-003",
+      "domain": "网络与诊断",
+      "entry": "传输策略落地到传输层",
+      "input": "连接方式抽屉",
+      "state": "—",
+      "cmp": "每个目标各自使用所选传输",
+      "venire": "只有 App API 的选择会调用 setDirectNetworkConfig;OAuth / Web / Image 只存键,没有传输效果,也未见该配置被持久化(待证)",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/infrastructure/pixiv-network/src/jvmTest/kotlin/org/ptilo/infrastructure/network/PixivNetworkDispatcherTest.kt:19"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_network_mode_settings.dart:145"
+        ]
+      },
+      "fix": {
+        "layer": "package:venire_network_direct",
+        "approach": "按目标建传输配置并持久化,复用 DirectTransportConfig",
+        "reuse": "venire_network_direct",
+        "tests": {
+          "rust": "按目标独立应用",
+          "bridge": "设置读回后传输配置一致",
+          "ui": "切换目标后各自生效"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-NET-004",
+      "domain": "网络与诊断",
+      "entry": "网络模式枚举到后端的映射",
+      "input": "连接方式抽屉",
+      "state": "—",
+      "cmp": "DirectConnectTransportTest.kt:71-94：QUIC = 原生 QUIC、AUTO = 自适应；PixivDirectClientHelloTest.kt:24-47 验证 ECH 与 ClientHello 行为",
+      "venire": "选 QUIC 实际走 jvmConscryptFallback（ptilo_network_mode_settings.dart:149-156），没有 HTTP/3；AUTO 写死 rhttpSniBypass。DirectTransportMode 枚举（direct_transport_policy.dart:4-23）只有 rhttpEch、rhttpSniBypass、systemDirect、jvmConscryptFallback 四个成员，没有 QUIC。jvmConscryptFallback 在 pixez_direct_adapter.dart:185-196 只是代理通道，无代理时返回 null。venire_network_direct 与 module_ptilo 的 pubspec.yaml 都没有 rhttp 依赖（只在 description 里提到）。test/direct_network_policy_test.dart:32-49 只断言布尔值。全 flutter/bridges 搜 http3、quic、conscrypt 只有注释命中。UI 上选的模式和实际传输不一致，ECH 与 ClientHello 无实现也无验证",
+      "verdict": "接错",
+      "priority": "P3",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/infrastructure/pixiv-network/src/jvmTest/kotlin/org/ptilo/infrastructure/network/shaft/DirectConnectTransportTest.kt:71",
+          "vendor/ptilo/infrastructure/pipixiv-transport/src/test/kotlin/org/ptilo/infrastructure/network/pipixiv/PixivDirectClientHelloTest.kt:24"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_network_mode_settings.dart:149",
+          "flutter/packages/venire_network_direct/lib/src/direct_transport_policy.dart:4",
+          "flutter/packages/venire_network_direct/lib/src/pixez_direct_adapter.dart:185",
+          "flutter/packages/venire_network_direct/test/direct_network_policy_test.dart:32"
+        ]
+      },
+      "fix": {
+        "layer": "package:venire_network_direct",
+        "approach": "QUIC 与 AUTO 当前是错标：要么补真实 QUIC / 自适应实现，要么在 UI 明示不支持并去掉这两个模式。ECH 与 ClientHello 需实测后再定映射；rhttp 依赖缺失也要一并核",
+        "reuse": "venire_network_direct",
+        "tests": {
+          "rust": "模式 → 传输映射",
+          "bridge": "",
+          "ui": "选择后抽屉说明与实际传输一致"
+        }
+      },
+      "progress": "open",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-NET-005",
+      "domain": "网络与诊断",
+      "entry": "网络诊断",
+      "input": "网络页「运行诊断」/ 直连测试页",
+      "state": "—",
+      "cmp": "四维连通与测速诊断",
+      "venire": "入口文案是「四维网络诊断」,实际调 system.diagnostics,Rust 返回的是引擎元数据(sqliteOk、schemaVersion、os 等);Rust 有真正的 network.diagnose,Dart 没有调用点",
+      "verdict": "接错",
+      "priority": "P0",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/shared/src/androidJvmMain/kotlin/org/nsh07/pomodoro/di/RustStorageRepositoriesExt.kt:530"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_store.dart:376",
+          "flutter/modules/module_ptilo/lib/src/ptilo_network_settings_pane.dart:722",
+          "flutter/modules/module_ptilo/lib/src/ptilo_direct_test_pane.dart:160",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/parity_and_domain.rs:20",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/service.rs:788"
+        ]
+      },
+      "fix": {
+        "layer": "bridge",
+        "approach": "PtiloCoreClient 增加 network.diagnose 方法,诊断入口改调它;system.diagnostics 只留给后端链路检查",
+        "reuse": "PtiloNetworkSettingsPane",
+        "tests": {
+          "rust": "network.diagnose 结果结构",
+          "bridge": "FRB 调用往返",
+          "ui": "点诊断 → 展示四维结果"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-NET-006",
+      "domain": "网络与诊断",
+      "entry": "代理地址校验",
+      "input": "代理输入框",
+      "state": "—",
+      "cmp": "输入时校验代理 URL",
+      "venire": "Rust 有 network.validate_proxy,Dart 无调用点;appApiProxy / githubProxy / 桌面代理字段不校验",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/shared/src/jvmTest/kotlin/org/nsh07/pomodoro/ui/PtiloDirectTestPresentationTest.kt:22"
+        ],
+        "venire": [
+          "vendor/ptilo/rust/crates/ptilo-engine/src/service.rs:782",
+          "flutter/modules/module_ptilo/lib/src/ptilo_network_settings_pane.dart"
+        ]
+      },
+      "fix": {
+        "layer": "bridge",
+        "approach": "PtiloCoreClient 加 validateProxy;输入框失焦时校验并给错误文案(走 i18n)",
+        "reuse": "现有设置输入控件",
+        "tests": {
+          "rust": "URL 校验用例",
+          "bridge": "validate_proxy 往返",
+          "ui": "输错 → 提示"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-NET-007",
+      "domain": "网络与诊断",
+      "entry": "网络设置测试锚点",
+      "input": "测试",
+      "state": "—",
+      "cmp": "Rust + 桥接 + UI 三层",
+      "venire": "网络页测试走 Loopback 并断言下划线键;Rust 只有 1 个 network_diag 辅助单测;原版 18 个网络测试类基本没有对应",
+      "verdict": "部分",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/infrastructure/pixiv-network/src/jvmTest/kotlin/org/ptilo/infrastructure/network/PixivNetworkDispatcherTest.kt:19"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/test/ptilo_network_settings_parity_test.dart:85",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/lib.rs:600"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "按 GAP-NET-001 到 006 各补一条三层锚点",
+        "reuse": "",
+        "tests": {
+          "rust": "逐目标策略、DoH、代理校验",
+          "bridge": "FRB 往返",
+          "ui": "网络页逐项"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    }
+  ]
+}

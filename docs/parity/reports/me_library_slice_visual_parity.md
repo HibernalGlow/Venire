@@ -30,3 +30,50 @@ magick "$root/baseline_mobile_22_statistics.png" "$root/venire_mobile_22_statist
 ## 验收边界
 
 本轮仅通过双端视口、DPR 与 Flutter 截图回归检查。相同尺寸不证明同主题色值、业务样本、内容密度或交互状态等价；例如 CMP「我的」测试直接传入插画、历史和下载样本，Flutter 走独立 fixture。表面层级、几何比例、主视觉、排版、动效及端侧布局仍需逐场景视觉核对，真实后端行为需另验。本记录不作为 `VERIFIED` 晋升依据。
+
+---
+
+## 追加：桌面浅色六维视觉对账（2026-12-06）
+
+> 本节是对上面「验收边界」的补充实测。核对范围为账本 11 条 UI 条目：
+> `ui.screen.ptilo_{library,keep,watch_later,r18,recommendation_history,downloads,statistics,me}_page`
+> 与 `ui.dialog.ptilo_{auth_manage,personal_profile,following_users}_dialog`。
+> **方法**：把 `docs/parity/screenshots/me_library_slice/` 下每对 `baseline_desktop_*` / `venire_desktop_*` 用 ImageMagick 等比缩放后左右并排，逐对实际打开查看（桌面原图均 `1280×840`）。移动端与深色截图本轮未逐张打开，故第 6 维统一写「未核对」，不写 PASS。
+
+### 六维总体结论
+
+| 核对维度 | 原版 Ptilo (CMP) 表现 | Venire (Flutter) 实测 | 结论 |
+| :--- | :--- | :--- | :--- |
+| 1. 表面层级与容器 | 暖白 `surfaceBright` 无边框分组卡 + 细边距；侧栏无独立「下载」入口 | 同为无边框暖白，但侧栏普遍多出「下载」项；弹窗 scrim 更深 | FIX（P1：侧栏项集合） |
+| 2. 异形徽章与几何比例 | 花形/cookie 异形头像徽章、空状态居中大卡片 | 多处退化为圆角方徽或字母徽；空状态卡片宽度/位置偏移 | FIX（P1） |
+| 3. 主视觉微件与预览 | 作品卡为浅青/浅绿渐变占位，卡片叠层文字在上 | 普遍为深绿/青绿渐变占位；「我的」预览微件由迷你卡变为文字列表 | FIX（P1：色板/预览） |
+| 4. 排版层级与信息密度 | 标签胶囊、统计行、空状态文案密度固定 | 多处副标题、统计口径、选项集合不同（如日本語缺失属 settings，但本切片为统计口径） | FIX（P1：文案与状态） |
+| 5. 交互态与动效 | 选中胶囊为浅绿填充，关闭态带 `✗`；统计页复选为勾选态 | 选中胶囊偏深绿；统计页关闭态为普通描边、复选为 `✓` 勾选 | FIX（P1：选中态） |
+| 6. 双端视口与深浅主题 | 桌面 + 移动（`12b` 深色） | 本轮未逐张查看移动端/深色截图 | 未核对 |
+
+### 逐场景实测记录（11 条）
+
+> 「同界面」=标题与主体控件一致可逐维比较；「同页不同状态」=同一页面但 fixture 数据/展开状态不同，不能据此判 1:1。
+> 全部场景的第 6 维均为「未核对」，下表不再重复。
+
+| 场景 | 账本条目 | 界面是否同一 | 桌面实测发现（1–5 维） | 结论 |
+| :--- | :--- | :--- | :--- | :--- |
+| `18_downloads` | `ui.screen.ptilo_downloads_page` | 同界面 | 基线侧栏无「下载」项，Venire 多出并选中；基线「全部(3)」选中为浅绿，Venire 为深绿；进度条基线为波浪形、Venire 为直线；基线副标题与 Venire 不同。 | FIX（P1） |
+| `14_keep` | `ui.screen.ptilo_keep_page` | 同界面 | 基线作品卡浅青/浅绿渐变，Venire 深绿/青绿；基线 6 件、Venire 5 件；标签胶囊样式不同。 | FIX（P1：色板） |
+| `12_library_bookmarks` | `ui.screen.ptilo_library_page` | 同界面 | Venire 侧栏多「下载」项；Venire 筛选行有「云端收藏(3)/云端镜像/本地留存 Keep(5)/稍后再看(0)/浏览历史(0)/屏蔽管理(1)」，基线筛选集合不同。 | FIX（P1：筛选/导航） |
+| `57_dialog_personal_profile` | `ui.dialog.ptilo_personal_profile_dialog` | 同界面 | 基线头像徽章为无字母绿圆，Venire 为绿底「F」；基线统计为「6 我的收藏 / 128 我的作品 / 0 关注画师 / 0 稍后再看」，Venire 为「3 云端收藏 / 6 插画作品 / 3 关注画师 / 0 稍后再看」；弹窗尺寸与作品卡色板不同。 | FIX（P1：口径/徽章） |
+| `16_r18` | `ui.screen.ptilo_r18_page` | 同界面 | 作品卡浅青/浅绿 vs 深绿/青绿渐变；卡片顺序与收藏数不同；筛选胶囊选中态一致。 | FIX（P1：色板） |
+| `17_recommendation_history` | `ui.screen.ptilo_recommendation_history_page` | 同页不同状态 | 基线为单个批次卡（灰色缩略图 + `ILLUST · 0 件` + 「定位批次/保留策略/导入 Shaft/删除」），Venire 为 6 行作品列表（无「删除」）。同页标题但状态与信息结构不同，不能判 1:1。 | FIX（P1：fixture 状态） |
+| `15_watch_later` | `ui.screen.ptilo_watch_later_page` | 同界面（空态） | 基线空态卡更宽且居中、青色花形徽章；Venire 空态卡更窄且偏左上、绿色 cookie 徽章。 | FIX（P1：徽章/几何） |
+| `22_statistics` | `ui.screen.ptilo_statistics_page` | 同界面 | Venire 侧栏多「下载」项；基线时间胶囊「30 天」为浅绿填充，Venire 带 `✓`；基线「总览」为浅绿，Venire 深绿；基线关闭态开关带 `✗`，Venire 为普通描边。 | FIX（P1：选中态） |
+| `56_dialog_auth_manage` | `ui.dialog.ptilo_auth_manage_dialog` | 同界面 | 基线标题「Pixiv 账号登录与切换」，Venire「Pixiv 多账号与登录管理」；基线弹窗约 850px 宽，Venire 约 690px 且更高；基线按钮「浏览器 PKCE 登录 / Refresh Token 登录」，Venire「生成 PKCE OAuth 登录链接 / Token 登录」；Venire 多出添加账号图标。 | FIX（P1：文案/几何） |
+| `58_dialog_following_users` | `ui.dialog.ptilo_following_users_dialog` | 同页不同状态 | 基线为空态（「立即同步」按钮），Venire 显示 1 位画师「チイ」；基线标题「关注的创作者」，Venire「关注画师管理 (1)」。 | FIX（P1：fixture 状态） |
+| `23_me` | `ui.screen.ptilo_me_page` | 同界面 | 基线头像为绿色花形徽章，Venire 为圆角方「F」；基线作品卡浅青/浅绿，Venire 深绿/青绿；基线「插画卡片」预览为 3 张迷你卡，Venire 为文字列表。 | FIX（P1：徽章/预览） |
+
+### 剩余差异与整改记录
+
+- 本轮**未修改任何 `flutter/` 或 `vendor/` 代码**（任务约束），上述 FIX 均待修复与复拍，不是已闭环。
+- 高频 P1：①作品卡色板（浅青/浅绿 → 深绿/青绿）在 6 条中复现；②侧栏多出「下载」入口；③徽章由花形/cookie 退化为圆角方或字母；④两处 fixture 状态不一致（17、58）。
+- 第 6 维「双端视口与深浅主题」未核对：`12b` 深色手机图已归档但未打开，不得据此宣称深色一致。
+- 本轮**不将任何一条升为 `VERIFIED`**。
+

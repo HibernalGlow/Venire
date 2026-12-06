@@ -101,56 +101,44 @@ void main() {
       expect(find.text('本月收藏'), findsOneWidget);
       expect(find.text('抚云间 · 晨雾中的白面鸮'), findsWidgets);
 
-      // 2. 依次长按切换三形态：Fushi 侧栏 → 双悬浮岛 → 经典左侧轨 → Fushi 侧栏（通过更多菜单校验当前形态）
+      // 2. 长按侧栏开关弹出 Dock 定制面板（GAP-NAV-001，不篡改侧栏形态）
       await tester.longPress(find.byKey(const ValueKey('ptilo_sidebar_toggle')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('ptilo_desktop_more_menu')));
-      await tester.pumpAndSettle();
       expect(
-        find.text(
-          t.ptilo.switch_sidebar_style_current(
-            ph1: t.ptilo.sidebar_style_floating_islands,
-          ),
-        ),
+        find.byKey(const ValueKey('ptilo_dock_customization_dialog')),
         findsOneWidget,
       );
-      await tester.tapAt(Offset.zero);
+      await tester.tap(find.text('取消'));
       await tester.pumpAndSettle();
 
-      await tester.longPress(find.byKey(const ValueKey('ptilo_sidebar_toggle')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('ptilo_desktop_more_menu')));
-      await tester.pumpAndSettle();
-      expect(
-        find.text(
-          t.ptilo.switch_sidebar_style_current(
-            ph1: t.ptilo.sidebar_style_classic_rail,
-          ),
-        ),
-        findsOneWidget,
-      );
-      await tester.tapAt(Offset.zero);
-      await tester.pumpAndSettle();
+      // 3. 通过更多菜单依次切换三形态：Fushi 侧栏 → 双悬浮岛 → 经典左侧轨 → Fushi 侧栏
+      for (final expectedStyle in [
+        t.ptilo.sidebar_style_floating_islands,
+        t.ptilo.sidebar_style_classic_rail,
+        t.ptilo.sidebar_style_fushi_expressive,
+      ]) {
+        await tester.tap(find.byKey(const ValueKey('ptilo_desktop_more_menu')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('ptilo_more_menu_sidebar_style')),
+        );
+        await tester.pumpAndSettle();
 
-      await tester.longPress(find.byKey(const ValueKey('ptilo_sidebar_toggle')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('ptilo_desktop_more_menu')));
-      await tester.pumpAndSettle();
-      expect(
-        find.text(
-          t.ptilo.switch_sidebar_style_current(
-            ph1: t.ptilo.sidebar_style_fushi_expressive,
-          ),
-        ),
-        findsOneWidget,
-      );
-      await tester.tapAt(Offset.zero);
-      await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('ptilo_desktop_more_menu')));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(t.ptilo.switch_sidebar_style_current(ph1: expectedStyle)),
+          findsOneWidget,
+        );
+        await tester.tapAt(Offset.zero);
+        await tester.pumpAndSettle();
+      }
 
       // 4. 点击气泡进入画师工作区，点击返回逐级退回主界面（气泡仍保活）
       await tester.tap(find.text('白面鸮画师').first);
       await tester.pumpAndSettle();
-      expect(find.textContaining('保活运行中'), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_back_rounded), findsWidgets);
+      expect(find.textContaining(t.ptilo.illustrations), findsWidgets);
 
       await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
       await tester.pumpAndSettle();
@@ -515,10 +503,14 @@ void main() {
       // 3. 切回 Fushi 展开侧栏，截取全部核心子页面供视觉还原度逐项验收
       await tester.tap(find.byKey(const ValueKey('ptilo_sidebar_toggle')));
       await tester.pumpAndSettle();
-      await tester.longPress(find.byKey(const ValueKey('ptilo_sidebar_toggle')));
-      await tester.pumpAndSettle();
-      await tester.longPress(find.byKey(const ValueKey('ptilo_sidebar_toggle')));
-      await tester.pumpAndSettle();
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.byKey(const ValueKey('ptilo_desktop_more_menu')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('ptilo_more_menu_sidebar_style')),
+        );
+        await tester.pumpAndSettle();
+      }
 
       await tester.tap(find.text('推荐').first);
       await tester.pumpAndSettle();

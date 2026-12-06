@@ -9,6 +9,74 @@ import 'ptilo_async_image.dart';
 import 'ptilo_vector_icons.dart';
 import 'ptilo_workspace_controller.dart';
 
+/// Standard CMP header action button size (`PtiloExpressiveIconAction` / `PtiloFeedLayoutSwitch`).
+const double kPtiloActionButtonSize = 44;
+
+/// Standard CMP header action icon glyph size.
+const double kPtiloActionIconSize = 20;
+
+/// Compact mobile topbar action size (`TopBarExpressiveIconAction`).
+const double kPtiloTopBarActionSize = 36;
+
+/// Compact mobile topbar action icon glyph size.
+const double kPtiloTopBarActionIconSize = 18;
+
+/// Standard CMP connected tab height (`PtiloAdaptiveSegmentedTabs` / `PtiloConnectedTabGroup`).
+const double kPtiloConnectedTabHeight = 40;
+
+/// Compact CMP connected tab height (`PtiloConnectedTabGroup(compact = true)`).
+const double kPtiloCompactConnectedTabHeight = 34;
+
+/// Standard 40 dp connected tab size with `M3EButtonSize.sm` outer/inner radii.
+final M3EButtonSize ptiloConnectedTabSize = M3EButtonSize.sm.copyWith(
+  height: kPtiloConnectedTabHeight,
+  hPadding: 14,
+  iconGap: 6,
+);
+
+/// Tighter 40 dp connected tab size for dense mobile rows (e.g. search mode + filter).
+final M3EButtonSize ptiloTightConnectedTabSize = M3EButtonSize.sm.copyWith(
+  height: kPtiloConnectedTabHeight,
+  hPadding: 10,
+  iconGap: 5,
+);
+
+/// Compact 34 dp connected tab size matching CMP `compact = true`.
+final M3EButtonSize ptiloCompactConnectedTabSize = M3EButtonSize.sm.copyWith(
+  height: kPtiloCompactConnectedTabHeight,
+  hPadding: 10,
+  iconGap: 4,
+);
+
+/// Resolves CMP-aligned tab label typography without overriding button selection colors.
+M3EButtonDecoration ptiloConnectedTabDecoration(
+  BuildContext context, {
+  bool compact = false,
+}) {
+  final textTheme = Theme.of(context).textTheme;
+  final base = compact ? textTheme.labelMedium : textTheme.labelLarge;
+  return M3EButtonDecoration(
+    textStyle: TextStyle(
+      fontSize: base?.fontSize ?? (compact ? 12 : 14),
+      height: base?.height,
+      letterSpacing: base?.letterSpacing,
+      fontFamily: base?.fontFamily,
+      fontFamilyFallback: base?.fontFamilyFallback,
+      fontWeight: FontWeight.w600,
+    ),
+  );
+}
+
+/// Applies CMP tab typography to descendant [M3EButtonGroup] segments.
+Widget ptiloConnectedTabScope(
+  BuildContext context, {
+  bool compact = false,
+  required Widget child,
+}) => M3EButtonDecorationScope(
+  decoration: ptiloConnectedTabDecoration(context, compact: compact),
+  child: child,
+);
+
 class PtiloStandaloneActionPill extends StatelessWidget {
   const PtiloStandaloneActionPill({
     super.key,
@@ -27,12 +95,13 @@ class PtiloStandaloneActionPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => M3EButton.tonal(
-    size: M3EButtonSize.xs,
+    size: ptiloConnectedTabSize,
+    decoration: ptiloConnectedTabDecoration(context),
     onPressed: onTap,
     onLongPress: onLongPress,
     icon: vectorIcon != null
-        ? PtiloVectorIcon(vectorIcon!, size: 16)
-        : (icon == null ? null : Icon(icon, size: 16)),
+        ? PtiloVectorIcon(vectorIcon!, size: 18)
+        : (icon == null ? null : Icon(icon, size: 18)),
     label: Text(label),
   );
 }
@@ -43,17 +112,22 @@ class PtiloStandaloneIconSquare extends StatelessWidget {
     required this.vectorIcon,
     required this.onTap,
     this.onLongPress,
-    this.size = 36,
+    this.size = kPtiloActionButtonSize,
+    this.iconSize,
   });
 
   final PtiloVectorIconData vectorIcon;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
   final double size;
+  final double? iconSize;
 
   @override
   Widget build(BuildContext context) {
-    final icon = PtiloVectorIcon(vectorIcon, size: 17);
+    final effectiveIconSize =
+        iconSize ??
+        (size >= 40 ? kPtiloActionIconSize : kPtiloTopBarActionIconSize);
+    final icon = PtiloVectorIcon(vectorIcon, size: effectiveIconSize);
     final label = switch (vectorIcon) {
       PtiloVectorIconData.search => t.ptilo.search,
       PtiloVectorIconData.settings => t.ptilo.settings,
@@ -69,9 +143,16 @@ class PtiloStandaloneIconSquare extends StatelessWidget {
     };
     if (onLongPress != null) {
       // The upstream icon button does not expose a long-press action.
+      final buttonSize = size >= 40 ? M3EButtonSize.sm : M3EButtonSize.xs;
       return M3EButton.tonal(
-        size: M3EButtonSize.xs.copyWith(height: size, width: size, hPadding: 0),
+        size: buttonSize.copyWith(height: size, width: size, hPadding: 0),
         shape: M3EButtonShape.square,
+        decoration: M3EButtonDecoration(
+          minimumSize: Size.square(size),
+          fixedSize: Size.square(size),
+          padding: EdgeInsets.zero,
+          tapTargetSize: venireCompactM3ETapTarget,
+        ),
         onPressed: onTap,
         onLongPress: onLongPress,
         semanticLabel: label,
@@ -84,13 +165,9 @@ class PtiloStandaloneIconSquare extends StatelessWidget {
       semanticLabel: label,
       variant: M3EIconButtonVariant.tonal,
       shape: M3EIconButtonShapeVariant.square,
-      size: M3EIconButtonSize.xs,
+      size: size >= 40 ? M3EIconButtonSize.sm : M3EIconButtonSize.xs,
       visualSize: Size.square(size),
-      // Keep the compact visual size without shrinking touch targets.
-      inflateHitTarget: switch (Theme.of(context).platform) {
-        TargetPlatform.android || TargetPlatform.iOS => true,
-        _ => false,
-      },
+      inflateHitTarget: false,
     );
   }
 }
@@ -106,25 +183,28 @@ class PtiloDiscoverSegments extends StatelessWidget {
   final ValueChanged<int> onChanged;
 
   @override
-  Widget build(BuildContext context) => M3EButtonGroup(
-    type: M3EButtonGroupType.connected,
-    size: M3EButtonSize.xs,
-    style: M3EButtonStyle.tonal,
-    selectedIndex: selectedIndex,
-    selectionRequired: true,
-    onSelectedIndexChanged: (value) {
-      if (value != null) onChanged(value);
-    },
-    actions: [
-      M3EButtonGroupAction(
-        icon: PtiloVectorIcon(PtiloVectorIconData.recommend, size: 16),
-        label: Text(t.ptilo.recommended),
-      ),
-      M3EButtonGroupAction(
-        icon: PtiloVectorIcon(PtiloVectorIconData.label, size: 16),
-        label: Text(t.ptilo.hot_tags),
-      ),
-    ],
+  Widget build(BuildContext context) => ptiloConnectedTabScope(
+    context,
+    child: M3EButtonGroup(
+      type: M3EButtonGroupType.connected,
+      size: ptiloConnectedTabSize,
+      style: M3EButtonStyle.tonal,
+      selectedIndex: selectedIndex,
+      selectionRequired: true,
+      onSelectedIndexChanged: (value) {
+        if (value != null) onChanged(value);
+      },
+      actions: [
+        M3EButtonGroupAction(
+          icon: PtiloVectorIcon(PtiloVectorIconData.recommend, size: 18),
+          label: Text(t.ptilo.recommended),
+        ),
+        M3EButtonGroupAction(
+          icon: PtiloVectorIcon(PtiloVectorIconData.label, size: 18),
+          label: Text(t.ptilo.hot_tags),
+        ),
+      ],
+    ),
   );
 }
 

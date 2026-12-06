@@ -332,33 +332,36 @@ class _PtiloPersonalProfileDialogState
               const SizedBox(height: 12),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                child: M3EButtonGroup(
-                  type: M3EButtonGroupType.connected,
-                  size: M3EButtonSize.xs,
-                  style: M3EButtonStyle.tonal,
-                  selectedIndex: _activeTab,
-                  selectionRequired: true,
-                  onSelectedIndexChanged: (idx) {
-                    if (idx != null) setState(() => _activeTab = idx);
-                  },
-                  actions: [
-                    M3EButtonGroupAction(
-                      label: Text(
-                        '${t.ptilo.cloud_bookmark} (${bookmarks.length})',
+                child: ptiloConnectedTabScope(
+                  context,
+                  child: M3EButtonGroup(
+                    type: M3EButtonGroupType.connected,
+                    size: ptiloConnectedTabSize,
+                    style: M3EButtonStyle.tonal,
+                    selectedIndex: _activeTab,
+                    selectionRequired: true,
+                    onSelectedIndexChanged: (idx) {
+                      if (idx != null) setState(() => _activeTab = idx);
+                    },
+                    actions: [
+                      M3EButtonGroupAction(
+                        label: Text(
+                          '${t.ptilo.cloud_bookmark} (${bookmarks.length})',
+                        ),
                       ),
-                    ),
-                    M3EButtonGroupAction(
-                      label: Text(
-                        '${t.ptilo.illustrations} (${ownWorks.length})',
+                      M3EButtonGroupAction(
+                        label: Text(
+                          '${t.ptilo.illustrations} (${ownWorks.length})',
+                        ),
                       ),
-                    ),
-                    M3EButtonGroupAction(label: Text(t.ptilo.watch_later)),
-                    M3EButtonGroupAction(
-                      label: Text(
-                        '${t.ptilo.browse_history} (${history.length})',
+                      M3EButtonGroupAction(label: Text(t.ptilo.watch_later)),
+                      M3EButtonGroupAction(
+                        label: Text(
+                          '${t.ptilo.browse_history} (${history.length})',
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 12),

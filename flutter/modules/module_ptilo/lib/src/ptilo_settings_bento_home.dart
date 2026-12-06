@@ -70,17 +70,23 @@ class PtiloSettingsBentoHome extends StatelessWidget {
       true,
     );
     final directConnect = settingsStore.boolValue(
-      'network.direct_connect',
-      true,
+      'network.directConnect',
+      settingsStore.boolValue('network.direct_connect', true),
     );
-    final secureDns = settingsStore.boolValue('network.secure_dns', true);
+    final secureDns = settingsStore.boolValue(
+      'network.useSecureDns',
+      settingsStore.boolValue('network.secure_dns', true),
+    );
     final concurrent = settingsStore.intValue('download.concurrent', 3);
     final ugoiraFmt = settingsStore.stringValue(
       'download.ugoiraSaveFormat',
       'GIF',
     );
     final r18Split = settingsStore.boolValue('download.r18DivideSave', false);
-    final aiSplit = settingsStore.boolValue('download.aiDivideSave', false);
+    final aiSplit = settingsStore.boolValue(
+      'download.AIDivideSave',
+      settingsStore.boolValue('download.aiDivideSave', false),
+    );
     final enabledExternalCount = controller.inheritedExternalSources
         .where(
           (s) =>
@@ -91,7 +97,10 @@ class PtiloSettingsBentoHome extends StatelessWidget {
       settingsStore.boolValue('browsing.filterRankBookmarked', false),
       settingsStore.boolValue('browsing.filterRecmdBookmarked', false),
       settingsStore.boolValue('browsing.searchFilterBookmarked', false),
-      settingsStore.boolValue('browsing.filterComment', false),
+      settingsStore.boolValue(
+        'bookmark.filterComment',
+        settingsStore.boolValue('browsing.filterComment', false),
+      ),
     ].where((v) => v).length;
 
     return ListView(

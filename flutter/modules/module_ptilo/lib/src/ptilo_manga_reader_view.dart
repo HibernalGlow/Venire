@@ -16,6 +16,17 @@ enum PtiloMangaReadMode {
   final String label;
 }
 
+/// 单点默认阅读模式解析（GAP-READ-001）：统一设置舞台、Bento 磁贴与漫画阅读器的默认值。
+const String kPtiloDefaultReaderMode = 'paged';
+
+String resolvePtiloDefaultReaderMode(PtiloSettingsStore store) {
+  final raw = store.stringValue('reader.mode', '').trim().toLowerCase();
+  if (raw == 'adaptive' || raw == 'paged' || raw == 'v3_shaft') {
+    return raw;
+  }
+  return kPtiloDefaultReaderMode;
+}
+
 /// 1:1 复刻原版 `PtiloMangaReader.kt`：
 /// - 支持分页（PageView + 左右/右开 RTL 翻页）与长条自适应滚动模式切换；
 /// - 内置 `InteractiveViewer` 缩放、底部页码进度滑块、顶/底 HUD 点击显隐、与 Rossi 无损阅读器一键移交。
@@ -60,7 +71,7 @@ class _PtiloMangaReaderViewState extends State<PtiloMangaReaderView> {
         : widget.initialPage.clamp(0, widget.pageUrls.length - 1);
     _currentPage = safeInitial;
     _pageController = PageController(initialPage: safeInitial);
-    _mode = widget.settingsStore.stringValue('reader.mode', 'paged') == 'adaptive'
+    _mode = resolvePtiloDefaultReaderMode(widget.settingsStore) == 'adaptive'
         ? PtiloMangaReadMode.adaptiveStrip
         : PtiloMangaReadMode.paged;
     _rightToLeft = widget.settingsStore.boolValue('reader.rightToLeft', false);
@@ -222,30 +233,23 @@ class _PtiloMangaReaderViewState extends State<PtiloMangaReaderView> {
                       ),
                       if (widget.onHandoffToRossi != null) ...[
                         const SizedBox(width: 4),
-                        PopupMenuButton<String>(
+                        VenireMoreMenuButton(
                           key: const ValueKey('manga_reader_more_menu'),
                           tooltip: '更多',
-                          icon: const Icon(
-                            Icons.more_vert_rounded,
-                            color: Colors.white,
+                          child: const Padding(
+                            padding: EdgeInsets.all(8),
+                            child: Icon(
+                              Icons.more_vert_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            ),
                           ),
-                          onSelected: (value) {
-                            if (value == 'handoff_rossi') {
-                              widget.onHandoffToRossi!(_currentPage);
-                            }
-                          },
-                          itemBuilder: (context) => [
-                            PopupMenuItem<String>(
-                              value: 'handoff_rossi',
-                              child: ListTile(
-                                dense: true,
-                                contentPadding: EdgeInsets.zero,
-                                leading: const Icon(
-                                  Icons.menu_book_rounded,
-                                  size: 18,
-                                ),
-                                title: Text(t.ptilo.rossi_viewer),
-                              ),
+                          itemsBuilder: (context) => [
+                            VenireMoreMenuItem(
+                              icon: Icons.menu_book_rounded,
+                              label: t.ptilo.rossi_viewer,
+                              onPressed: () =>
+                                  widget.onHandoffToRossi!(_currentPage),
                             ),
                           ],
                         ),

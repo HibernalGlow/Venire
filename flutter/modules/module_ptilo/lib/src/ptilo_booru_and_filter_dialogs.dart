@@ -182,22 +182,20 @@ Future<void> showPtiloSearchFilterSheet(
       ),
     );
   }
-  return showModalBottomSheet<void>(
+  return VenireAdaptiveSheet.show<void>(
     context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (ctx) => SafeArea(
-      child: ConstrainedBox(
-        key: const ValueKey('ptilo_search_filter_sheet'),
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(ctx).height * 0.78,
-        ),
-        child: _SearchFilterContent(
-          store: store,
-          query: query,
-          isDesktopTwoCol: false,
-          onApply: onApply,
-        ),
+    sideSheetBreakpoint: 640,
+    detents: const [0.78, 0.94],
+    builder: (ctx, _) => ConstrainedBox(
+      key: const ValueKey('ptilo_search_filter_sheet'),
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(ctx).height * 0.78,
+      ),
+      child: _SearchFilterContent(
+        store: store,
+        query: query,
+        isDesktopTwoCol: false,
+        onApply: onApply,
       ),
     ),
   );
@@ -797,45 +795,34 @@ Future<void> showSharedLocalCollectionPoolSheet(
   BuildContext context,
   PtiloWorkspaceController controller,
 ) {
-  return showModalBottomSheet<void>(
+  return VenireAdaptiveSheet.show<void>(
     context: context,
-    showDragHandle: true,
-    builder: (context) => VenireExpressiveThemeBridge(
-      child: SafeArea(
-        child: Padding(
-          key: const ValueKey('shared_local_collection_pool_sheet'),
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                t.ptilo.on_demand_tag_pool_library_controller_localpools_length(
-                  ph1: controller.localPools.length,
-                ),
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 8),
-              if (controller.localPools.isEmpty)
-                Text(
-                  t
-                      .ptilo
-                      .no_local_tag_pools_yet_enter_a_seed_tag_on_the_search_page_to_create_one,
-                )
-              else
-                for (final pool in controller.localPools.take(8))
-                  ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.storage_rounded),
-                    title: Text(pool.name),
-                    subtitle: Text('${pool.sourceId} · ${pool.seedQuery}'),
-                  ),
-            ],
-          ),
-        ),
-      ),
+    title: t.ptilo.on_demand_tag_pool_library_controller_localpools_length(
+      ph1: controller.localPools.length,
+    ),
+    builder: (sheetContext, scrollController) => ListView(
+      key: const ValueKey('shared_local_collection_pool_sheet'),
+      controller: scrollController,
+      shrinkWrap: true,
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      children: [
+        if (controller.localPools.isEmpty)
+          VenireEmptyState(
+            icon: Icons.storage_rounded,
+            title: t
+                .ptilo
+                .no_local_tag_pools_yet_enter_a_seed_tag_on_the_search_page_to_create_one,
+            compact: true,
+          )
+        else
+          for (final pool in controller.localPools.take(8))
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.storage_rounded),
+              title: Text(pool.name),
+              subtitle: Text('${pool.sourceId} · ${pool.seedQuery}'),
+            ),
+      ],
     ),
   );
 }

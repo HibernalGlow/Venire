@@ -1,22 +1,118 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 
 import 'ptilo_async_image.dart';
 import 'ptilo_detail_bento_cards.dart';
+import 'ptilo_tag_action_menu.dart';
 import 'ptilo_workspace_controller.dart';
 
-/// CMP 基线「作品标签」Bento 卡。
-class PtiloDetailTagsBentoCard extends StatelessWidget {
+/// CMP 基线「作品标签」Bento 卡：
+/// - 单击/长按/右键/Shift+F10/无障碍打开标签菜单；
+/// - 支持「多选」切换与批量操作（走 Rust `tags.plan_batch_actions` 剔除冗余项）；
+/// - 支持「收起 / 展开」切换。
+class PtiloDetailTagsBentoCard extends StatefulWidget {
   const PtiloDetailTagsBentoCard({
     super.key,
     required this.tags,
     required this.onTapTag,
     this.title = '作品标签',
+    this.favoriteTags = const {},
+    this.mutedTags = const {},
+    this.onToggleFavoriteTag,
+    this.onToggleMuteTag,
+    this.onSearchTagFromMenu,
+    this.client,
   });
 
   final List<String> tags;
   final ValueChanged<String> onTapTag;
   final String title;
+  final Set<String> favoriteTags;
+  final Set<String> mutedTags;
+  final ValueChanged<String>? onToggleFavoriteTag;
+  final ValueChanged<String>? onToggleMuteTag;
+  final ValueChanged<String>? onSearchTagFromMenu;
+  final PtiloCoreClient? client;
+
+  @override
+  State<PtiloDetailTagsBentoCard> createState() =>
+      _PtiloDetailTagsBentoCardState();
+}
+
+class _PtiloDetailTagsBentoCardState extends State<PtiloDetailTagsBentoCard> {
+  bool _multiSelectMode = false;
+  bool _collapsed = false;
+  final Set<String> _selectedTags = <String>{};
+
+  void _toggleTagSelection(String tag) {
+    setState(() {
+      if (!_multiSelectMode) _multiSelectMode = true;
+      if (!_selectedTags.remove(tag)) {
+        _selectedTags.add(tag);
+      }
+    });
+  }
+
+  Future<Map<String, Object?>> _planBatch() async {
+    final selected = _selectedTags.toList(growable: false);
+    if (widget.client != null) {
+      try {
+        return await widget.client!.planTagBatchActionsRust(
+          selectedTags: selected,
+          favoriteTags: widget.favoriteTags.toList(growable: false),
+          mutedTags: widget.mutedTags.toList(growable: false),
+        );
+      } catch (_) {}
+    }
+    return {
+      'normalizedTags': selected,
+      'toFavorite': [
+        for (final t in selected)
+          if (!widget.favoriteTags.contains(t)) t,
+      ],
+      'toMute': [
+        for (final t in selected)
+          if (!widget.mutedTags.contains(t)) t,
+      ],
+      'copyText': selected.join('\n'),
+      'searchQuery': selected.join(' '),
+    };
+  }
+
+  Future<void> _batchFavorite() async {
+    final plan = await _planBatch();
+    final toFav = (plan['toFavorite'] as List<Object?>? ?? const [])
+        .whereType<String>();
+    for (final tag in toFav) {
+      widget.onToggleFavoriteTag?.call(tag);
+    }
+  }
+
+  Future<void> _batchMute() async {
+    final plan = await _planBatch();
+    final toMute = (plan['toMute'] as List<Object?>? ?? const [])
+        .whereType<String>();
+    for (final tag in toMute) {
+      widget.onToggleMuteTag?.call(tag);
+    }
+  }
+
+  Future<void> _batchCopy() async {
+    final plan = await _planBatch();
+    final text = (plan['copyText'] as String?) ?? _selectedTags.join('\n');
+    if (text.isNotEmpty) {
+      await Clipboard.setData(ClipboardData(text: text));
+    }
+  }
+
+  Future<void> _batchSearch() async {
+    final plan = await _planBatch();
+    final query = (plan['searchQuery'] as String?) ?? _selectedTags.join(' ');
+    if (query.isNotEmpty) {
+      (widget.onSearchTagFromMenu ?? widget.onTapTag)(query);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -26,45 +122,117 @@ class PtiloDetailTagsBentoCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           PtiloDetailBentoSectionHeader(
-            title: title,
-            countText: '${tags.length}',
-            trailing: const [
-              PtiloDetailMiniPill(label: '多选'),
+            title: widget.title,
+            countText: _multiSelectMode && _selectedTags.isNotEmpty
+                ? '${_selectedTags.length}/${widget.tags.length}'
+                : '${widget.tags.length}',
+            trailing: [
               PtiloDetailMiniPill(
-                label: '收起',
-                trailingIcon: Icons.keyboard_arrow_up_rounded,
-                highlighted: true,
+                key: const ValueKey('ptilo_detail_tags_multiselect_pill'),
+                label: _multiSelectMode ? '完成' : '多选',
+                highlighted: _multiSelectMode,
+                onTap: () => setState(() {
+                  _multiSelectMode = !_multiSelectMode;
+                  if (!_multiSelectMode) _selectedTags.clear();
+                }),
+              ),
+              PtiloDetailMiniPill(
+                key: const ValueKey('ptilo_detail_tags_collapse_pill'),
+                label: _collapsed ? '展开' : '收起',
+                trailingIcon: _collapsed
+                    ? Icons.keyboard_arrow_down_rounded
+                    : Icons.keyboard_arrow_up_rounded,
+                highlighted: !_collapsed,
+                onTap: () => setState(() => _collapsed = !_collapsed),
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final tag in tags)
-                Material(
-                  color: scheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(10),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () => onTapTag(tag),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 5,
-                      ),
-                      child: Text(
-                        tag.startsWith('#') ? tag : '# $tag',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
+          if (!_collapsed) ...[
+            if (_multiSelectMode && _selectedTags.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                key: const ValueKey('ptilo_detail_tags_batch_bar'),
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  PtiloDetailMiniPill(
+                    label: '批量收藏',
+                    highlighted: true,
+                    onTap: _batchFavorite,
                   ),
-                ),
+                  PtiloDetailMiniPill(label: '批量屏蔽', onTap: _batchMute),
+                  PtiloDetailMiniPill(label: '批量复制', onTap: _batchCopy),
+                  PtiloDetailMiniPill(label: '合并搜索', onTap: _batchSearch),
+                ],
+              ),
             ],
-          ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final tag in widget.tags)
+                  Builder(
+                    builder: (context) {
+                      final selected = _selectedTags.contains(tag);
+                      final isFav = widget.favoriteTags.contains(tag);
+                      final isMuted = widget.mutedTags.contains(tag);
+                      final bg = selected
+                          ? scheme.primaryContainer
+                          : isFav
+                          ? scheme.tertiaryContainer.withValues(alpha: 0.72)
+                          : isMuted
+                          ? scheme.errorContainer.withValues(alpha: 0.72)
+                          : scheme.surfaceContainerHigh;
+                      final fg = selected
+                          ? scheme.onPrimaryContainer
+                          : isFav
+                          ? scheme.onTertiaryContainer
+                          : isMuted
+                          ? scheme.onErrorContainer
+                          : scheme.onSurface;
+                      return PtiloTagMenuRegion(
+                        tag: tag,
+                        isFavorite: isFav,
+                        isMuted: isMuted,
+                        isSelected: selected,
+                        multiSelectMode: _multiSelectMode,
+                        openMenuOnTap: true,
+                        onTapDirect: () => widget.onTapTag(tag),
+                        onToggleFavorite: widget.onToggleFavoriteTag == null
+                            ? null
+                            : () => widget.onToggleFavoriteTag!(tag),
+                        onToggleMute: widget.onToggleMuteTag == null
+                            ? null
+                            : () => widget.onToggleMuteTag!(tag),
+                        onSearchTagFromMenu:
+                            widget.onSearchTagFromMenu ?? widget.onTapTag,
+                        onToggleSelection: () => _toggleTagSelection(tag),
+                        child: Material(
+                          color: bg,
+                          borderRadius: BorderRadius.circular(10),
+                          clipBehavior: Clip.antiAlias,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 5,
+                            ),
+                            child: Text(
+                              tag.startsWith('#') ? tag : '# $tag',
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    color: fg,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );

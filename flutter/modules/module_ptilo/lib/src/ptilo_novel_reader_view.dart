@@ -274,10 +274,10 @@ Future<String?> showPtiloNovelMergeStudioSheet(
   required List<PtiloNovelMergeItem> items,
   PtiloCoreClient? client,
 }) {
-  return showModalBottomSheet<String>(
+  return VenireAdaptiveSheet.show<String>(
     context: context,
-    isScrollControlled: true,
-    builder: (_) =>
+    detents: const [0.65, 0.9],
+    builder: (_, _) =>
         _PtiloNovelMergeStudioSheet(initialItems: items, client: client),
   );
 }
@@ -372,10 +372,50 @@ class _PtiloNovelMergeStudioSheetState
                   ),
                 ),
                 OutlinedButton(
-                  onPressed: () {
+                  key: const ValueKey('novel_merge_smart_sort_btn'),
+                  onPressed: () async {
+                    _smartSortRequested = true;
+                    final client = widget.client;
+                    if (client != null) {
+                      try {
+                        final res = await client.sortNovelsForMerge(
+                          sortMode: 'smart_auto',
+                          items: [
+                            for (final item in _ordered)
+                              {
+                                'id': item.id,
+                                'title': item.title,
+                                'authorName': item.authorName,
+                                'content': item.content,
+                                if (item.seriesTitle != null)
+                                  'seriesTitle': item.seriesTitle,
+                              },
+                          ],
+                        );
+                        final rawItems = (res['items'] as List<Object?>? ??
+                                const [])
+                            .whereType<Map<String, Object?>>();
+                        if (rawItems.isNotEmpty) {
+                          final byId = {
+                            for (final item in _ordered) item.id: item,
+                          };
+                          final sorted = <PtiloNovelMergeItem>[
+                            for (final row in rawItems)
+                              if (byId[row['id']?.toString()] case final found?)
+                                found,
+                          ];
+                          if (sorted.length == _ordered.length && mounted) {
+                            setState(() => _ordered = sorted);
+                            return;
+                          }
+                        }
+                      } catch (_) {}
+                    }
+                    if (!mounted) return;
                     setState(() {
-                      _smartSortRequested = true;
-                      _ordered.sort((a, b) => a.title.compareTo(b.title));
+                      _ordered.sort(
+                        (a, b) => _naturalCompareTitle(a.title, b.title),
+                      );
                     });
                   },
                   child: Text(t.ptilo.smart_sort),
@@ -439,4 +479,20 @@ class _PtiloNovelMergeStudioSheetState
       ),
     );
   }
+}
+
+int _naturalCompareTitle(String a, String b) {
+  final re = RegExp(r'\d+|\D+');
+  final ta = [for (final m in re.allMatches(a)) m.group(0)!];
+  final tb = [for (final m in re.allMatches(b)) m.group(0)!];
+  final len = ta.length < tb.length ? ta.length : tb.length;
+  for (var i = 0; i < len; i++) {
+    final na = int.tryParse(ta[i]);
+    final nb = int.tryParse(tb[i]);
+    final cmp = (na != null && nb != null)
+        ? na.compareTo(nb)
+        : ta[i].compareTo(tb[i]);
+    if (cmp != 0) return cmp;
+  }
+  return ta.length.compareTo(tb.length);
 }

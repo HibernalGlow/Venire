@@ -140,15 +140,20 @@ Future<void> showPtiloMuteDialog(
   required PtiloArtworkItem artwork,
 }) {
   final customTagCtrl = TextEditingController();
-  var artistMuted = false;
-  var workMuted = false;
 
   return showDialog<void>(
     context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setState) {
+    builder: (ctx) => ListenableBuilder(
+      listenable: controller,
+      builder: (ctx, _) {
         final scheme = Theme.of(ctx).colorScheme;
         final tt = Theme.of(ctx).textTheme;
+        final artistUid = artwork.numericArtistId;
+        final workId = artwork.numericId;
+        final artistMuted =
+            artistUid > 0 && controller.mutedUserIds.contains(artistUid);
+        final workMuted =
+            workId > 0 && controller.mutedWorkIds.contains(workId);
         return PtiloExpressiveDialogShell(
           key: const ValueKey('ptilo_mute_dialog'),
           title: ptiloL10n(ctx, '快捷屏蔽规则', 'Quick Mute Rules'),
@@ -238,7 +243,15 @@ Future<void> showPtiloMuteDialog(
                     ),
                   ),
                   FilledButton(
-                    onPressed: () => setState(() => artistMuted = !artistMuted),
+                    key: const ValueKey('ptilo_mute_artist_btn'),
+                    onPressed: artistUid <= 0
+                        ? null
+                        : () => artistMuted
+                              ? controller.unmuteUser(artistUid)
+                              : controller.muteUser(
+                                  artistUid,
+                                  userName: artwork.artistName,
+                                ),
                     style: artistMuted
                         ? FilledButton.styleFrom(
                             backgroundColor: scheme.errorContainer,
@@ -286,7 +299,19 @@ Future<void> showPtiloMuteDialog(
                     ),
                   ),
                   FilledButton(
-                    onPressed: () => setState(() => workMuted = !workMuted),
+                    key: const ValueKey('ptilo_mute_work_btn'),
+                    onPressed: workId <= 0
+                        ? null
+                        : () => workMuted
+                              ? controller.unmuteWork(
+                                  workId,
+                                  workType: artwork.mediaType.apiValue,
+                                )
+                              : controller.muteWork(
+                                  workId,
+                                  workType: artwork.mediaType.apiValue,
+                                  title: artwork.title,
+                                ),
                     style: workMuted
                         ? FilledButton.styleFrom(
                             backgroundColor: scheme.errorContainer,
@@ -314,26 +339,26 @@ Future<void> showPtiloMuteDialog(
                 ),
               ),
               const SizedBox(height: 8),
-              ListenableBuilder(
-                listenable: controller,
-                builder: (ctx, _) => Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final tag in artwork.tags)
-                      FilterChip(
-                        label: Text('#$tag'),
-                        selected: controller.mutedTags.contains(tag),
-                        onSelected: (sel) {
-                          if (sel) {
-                            controller.addMuteTag(tag);
-                          } else {
-                            controller.removeMuteTag(tag);
-                          }
-                        },
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final tag in artwork.tags)
+                    FilterChip(
+                      label: Text('#$tag'),
+                      selected: controller.mutedTags.any(
+                        (m) => m.trim().toLowerCase() ==
+                            tag.trim().toLowerCase(),
                       ),
-                  ],
-                ),
+                      onSelected: (sel) {
+                        if (sel) {
+                          controller.addMuteTag(tag);
+                        } else {
+                          controller.removeMuteTag(tag);
+                        }
+                      },
+                    ),
+                ],
               ),
               const SizedBox(height: 10),
               Row(

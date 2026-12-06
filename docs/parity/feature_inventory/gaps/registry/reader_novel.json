@@ -1,0 +1,505 @@
+{
+  "source": "gaps/阅读与小说.md 机械转换（2026-12-06）",
+  "items": [
+    {
+      "id": "GAP-READ-001",
+      "domain": "阅读与小说",
+      "entry": "默认阅读模式解析与模式切换",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "`ComicReaderStoreAndModeTest.kt` L44 `defaultViewerModeResolvesCorrectly`；`PtiloReaderTest.kt` L82 `modeSwitchRebuildsThePresentation`",
+      "venire": "同一个键 `reader.mode` 有两个默认值：设置页阅读舞台默认 `adaptive`（`mp/ptilo_settings_reader_stage.dart:37`），Bento 磁贴与漫画阅读器默认 `paged`（`mp/ptilo_settings_bento_visual_tiles.dart:387`、`mp/ptilo_manga_reader_view.dart:63`）。另有第二个键 `ptiloExtensions.defaultImageViewerMode`（`mp/ptilo_settings_reader_stage.dart:40`、`mp/ptilo_settings_panes_visual_reading.dart:262,290`），除设置页外无读取方。结果：新用户设置页显示自适应，实际打开是分页",
+      "verdict": "接错",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "ComicReaderStoreAndModeTest.kt",
+          "PtiloReaderTest.kt"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_reader_stage.dart:37",
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_bento_visual_tiles.dart:387",
+          "flutter/modules/module_ptilo/lib/src/ptilo_manga_reader_view.dart:63",
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_reader_stage.dart:40",
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_panes_visual_reading.dart:262,290"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "层：默认模式解析只留一处（设置 schema 单点默认，或 core 里的解析函数）。两个键二选一，对应原版哪个键需核。测试：Rust 或桥接默认解析；UI 未设置时设置页与阅读器模式一致，切换后重建",
+        "reuse": "",
+        "tests": {
+          "rust": "Rust 或桥接默认解析",
+          "bridge": "",
+          "ui": "UI 未设置时设置页与阅读器模式一致，切换后重建"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-READ-002",
+      "domain": "阅读与小说",
+      "entry": "滚轮惯性翻页",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "`ComicReaderStoreAndModeTest.kt` L95（惯性爆发吸收为一次翻页）、L114（单格响应与快速反向）",
+      "venire": "Rust 有 `rs/reader_and_mute.rs:67` `step_wheel_inertia` 与 :170 路由 `reader.wheel.step`，Rust 测试 `rs/lib.rs:407-414`（转一格、惯性吸收、快速反向回退）。桥接有 `bj/ptilo_core_client_rust_ext.dart:29-34` `stepReaderWheelInertia`。但 rg `stepReaderWheelInertia` 在 flutter 与 bridges 里只有定义，没有调用方。`flutter/modules/module_rossi/lib` 与 `venire_reader_host.dart` 里 rg `wheel`、`PointerSignal` 零命中。Rossi 应用是否自带滚轮逻辑没搜",
+      "verdict": "部分",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "ComicReaderStoreAndModeTest.kt"
+        ],
+        "venire": [
+          "vendor/ptilo/rust/crates/ptilo-engine/src/reader_and_mute.rs:67",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/lib.rs:407-414",
+          "bridges/ptilo_jvm/lib/src/ptilo_core_client_rust_ext.dart:29-34",
+          "venire_reader_host.dart"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "层：Rust 与桥接已就绪，缺 UI 接线。先确认 Rossi 宿主是否已有自己的滚轮实现，再决定接入点，避免两套。测试：UI 滚轮事件序列断言翻页数",
+        "reuse": "",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "UI 滚轮事件序列断言翻页数"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-READ-003",
+      "domain": "阅读与小说",
+      "entry": "阅读进度、书签、账号隔离与同步",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "`ReaderStoreTest.kt` L14（换实例后恢复位置，账号隔离）、L43（只同步账号级 Pixiv 来源，文本来源留本地）；`ComicReaderStoreAndModeTest.kt` L57（进度、书签与同步往返）",
+      "venire": "Rust 全 crate rg `reader.` 路由，只有 `reader.wheel.step`（`rs/reader_and_mute.rs:170`、`rs/local_store.rs:55`）。`reader.add_bookmark` 只是手势绑定里的动作 id 字符串（`vendor/ptilo/rust/crates/ptilo-gesture/src/lib.rs:187`），不是路由，Dart 也无调用方。桥接没有进度读写方法。Ptilo 内嵌小说阅读器只在 widget 状态里算滚动比例 `_progress`（`mp/ptilo_novel_reader_view.dart:62,76-77`），有开关 `novelReader.autoRestoreProgress`（:123、:258）。Fushi 自带书签面板与进度恢复偏好（`fu/fushi_novel_reader_panels.dart:19,241`、`fu/fushi_novel_reader_preferences.dart:35,87`），其持久化与账号隔离没读",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "ReaderStoreTest.kt",
+          "ComicReaderStoreAndModeTest.kt"
+        ],
+        "venire": [
+          "vendor/ptilo/rust/crates/ptilo-engine/src/reader_and_mute.rs:170",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/local_store.rs:55",
+          "vendor/ptilo/rust/crates/ptilo-gesture/src/lib.rs:187",
+          "flutter/modules/module_ptilo/lib/src/ptilo_novel_reader_view.dart:62,76-77",
+          "flutter/modules/module_fushi/lib/src/fushi_novel_reader_panels.dart:19,241",
+          "flutter/modules/module_fushi/lib/src/fushi_novel_reader_preferences.dart:35,87"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "层：进度与书签存储、账号隔离、同步落 Rust core（`vendor/ptilo/rust`），经桥接暴露保存、读取、清除。Dart 只发位置。先读 Fushi 的持久化，能复用就复用，不要两处各存一份。测试：Rust 迁移 L14、L43、L57；桥接账号隔离往返；UI 重进恢复位置、切账号不串",
+        "reuse": "",
+        "tests": {
+          "rust": "Rust 迁移 L14、L43、L57",
+          "bridge": "桥接账号隔离往返",
+          "ui": "UI 重进恢复位置、切账号不串"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-READ-004",
+      "domain": "阅读与小说",
+      "entry": "阅读会话与访问记录（缓存与离线刷新记访问、历史写失败不阻断打开、旧缓存带图刷新）",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "ReaderSessionTest.kt:41,68,90,114,135：缓存与离线刷新记访问、历史写失败不阻断打开、旧缓存带图刷新",
+      "venire": "三处 ReaderSessionDelegate（ptilo_novel_reader_view.dart:103-105、ptilo_novel_workspace_view.dart:110-112、ptilo_manga_reader_view.dart:100-102）与 handoff（ptilo_reader_handoff.dart:19-45）都只传 persistInHostHistory: false 加收藏、Keep、稍后再看、下载、画师、标签回调，没有历史或进度回调。能力合约的委托字段里也没有访问与进度回调（venire_contracts/lib/src/capability_request.dart:20-60）。桥接只有 history.list 与 history.clear（ptilo_core_client.dart:523-535），Rust 侧 history.add 有路由（local_extended.rs:361）但 mp 与 bridges 里没有 Dart 调用方；onProgressChanged 在 mp 零命中。记访问、写失败不阻断、旧缓存带图刷新三条语义都没落到 Dart",
+      "verdict": "缺失",
+      "priority": "P3",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/shared/src/jvmTest/kotlin/org/nsh07/pomodoro/ui/reader/ReaderSessionTest.kt:41",
+          "vendor/ptilo/shared/src/jvmTest/kotlin/org/nsh07/pomodoro/ui/reader/ReaderSessionTest.kt:135"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_reader_handoff.dart:19",
+          "flutter/modules/module_ptilo/lib/src/ptilo_novel_reader_view.dart:103",
+          "flutter/modules/module_ptilo/lib/src/ptilo_manga_reader_view.dart:100",
+          "flutter/packages/venire_contracts/lib/src/capability_request.dart:20",
+          "bridges/ptilo_jvm/lib/src/ptilo_core_client.dart:523",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/local_extended.rs:361"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo + bridges",
+        "approach": "ReaderSessionDelegate 补访问与进度回调；桥接补 history.add；缓存与离线打开也要记访问，历史写失败不阻断打开",
+        "reuse": "Rust history.add 路由已存在",
+        "tests": {
+          "rust": "历史写失败仍返回内容",
+          "bridge": "history.add 往返",
+          "ui": "打开缓存内容时记一次访问"
+        }
+      },
+      "progress": "open",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-READ-005",
+      "domain": "阅读与小说",
+      "entry": "小说合并工作室：排序模式、导出格式、建议书名与作者摘要",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "`NovelMergeSortEngineTest.kt` L9、L30、L46、L72；`MergedNovelExportTest.kt` L22；`MediaAndNovelExportTest.kt` L297、L347",
+      "venire": "Rust 已完整：排序模式 smart_auto、custom、author_group_then_series、title_natural_asc/desc、word_count_asc/desc（`rs/novel_merge_engine.rs:92-128`），`suggest_book_title`（:133）、`summarize_authors`（:167），路由 `novel.merge.sort`、`novel.merge`（含 epub，见 `rs/lib.rs` 里 `rust_wheel_inertia_context_mute_novel_merge_and_source_features_work` 测试）。桥接 `bj/ptilo_core_client_rust_ext.dart:70-72` 有 sortMode，但 `mergeNovels`（`bj/ptilo_core_client.dart:424-430`）只有 `smartSort` 布尔和 `format`（默认 txt），文档写「TXT/Markdown」。UI `mp/ptilo_novel_reader_view.dart:285-425` 合并工作室（≈340-440 范围）只见拖拽排序列表与确认键，未见排序模式选择、格式选择、建议书名与作者摘要。`smartSort: true` 时手动拖拽的顺序是否被覆盖，没读 Rust 处理。设置 `novelReader.defaultNovelExportFormat`（`mp/ptilo_settings_schema_part_d.dart:527`）无读取方",
+      "verdict": "部分",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "NovelMergeSortEngineTest.kt",
+          "MergedNovelExportTest.kt",
+          "MediaAndNovelExportTest.kt"
+        ],
+        "venire": [
+          "vendor/ptilo/rust/crates/ptilo-engine/src/novel_merge_engine.rs:92-128",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/lib.rs",
+          "bridges/ptilo_jvm/lib/src/ptilo_core_client_rust_ext.dart:70-72",
+          "bridges/ptilo_jvm/lib/src/ptilo_core_client.dart:424-430",
+          "flutter/modules/module_ptilo/lib/src/ptilo_novel_reader_view.dart:285-425",
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_schema_part_d.dart:527"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "层：UI 加排序模式与格式选择，书名与作者摘要用 Rust 建议。`mergeNovels` 改传 sortMode，custom 顺序要能传入。默认格式读设置。测试：Rust 4 个排序用例加 epub 与 txt 导出；桥接 sortMode 往返；UI 选模式后列表顺序变化",
+        "reuse": "",
+        "tests": {
+          "rust": "Rust 4 个排序用例加 epub 与 txt 导出",
+          "bridge": "桥接 sortMode 往返",
+          "ui": "UI 选模式后列表顺序变化"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-READ-006",
+      "domain": "阅读与小说",
+      "entry": "合并工作室「按标题排序」按钮",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "`NovelMergeSortEngineTest.kt` L46（自然序）、L9（序章、章节、尾声、番外）；Rust 对应 `rs/lib.rs` 里的 `novel.merge.sort` 用例",
+      "venire": "`mp/ptilo_novel_reader_view.dart:≈378` `_ordered.sort((a, b) => a.title.compareTo(b.title))`，是 Dart 字符串码点比较，不是 Rust 自然序（`rs/novel_merge_engine.rs:109,214`）。结果：`第10章` 排在 `第2章` 前；`第三章`（U+4E09）排在 `第二章`（U+4E8C）前。同时是在 Dart 内存里重复实现业务排序",
+      "verdict": "接错",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "NovelMergeSortEngineTest.kt",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/lib.rs"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_novel_reader_view.dart:378",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/novel_merge_engine.rs:109,214"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "层：去掉本地 sort，调桥接 `novel.merge.sort`（`bj/ptilo_core_client_rust_ext.dart:70-72`）。测试：UI 点「按标题排序」后断言第2章在第10章前；桥接往返",
+        "reuse": "",
+        "tests": {
+          "rust": "",
+          "bridge": "桥接往返",
+          "ui": "UI 点「按标题排序」后断言第2章在第10章前"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-READ-007",
+      "domain": "阅读与小说",
+      "entry": "小说内嵌图与上传图",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "`WebNovelImagesTest.kt` L16（按标记与页解析内嵌图）、L37（缺失、非对象、非法 URL 安全）、L45（上传图走直连客户端并带 Pixiv Referer）",
+      "venire": "Fushi 解析器识别 `[newpage]`、`[chapter:标题]` 与内嵌插图标记（`fu/fushi_novel_reader_view.dart:10-30`）。但移交请求 `OpenNovelRequest` 只带 sourceId、uri、title、contentText、authorName、seriesId、seriesTitle、initialPage（`mp/ptilo_reader_handoff.dart:≈186-195`），没有图片映射，也没有 Referer。该类是否另有带默认值的字段未核。Rust `rs/pixiv_web_reads.rs:199` 只有一处 `uploadedimage` 命中，未见按标记与页解析、非对象映射与非法 URL 的安全处理。Fushi 是否自行取图没读",
+      "verdict": "缺失",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "WebNovelImagesTest.kt"
+        ],
+        "venire": [
+          "flutter/modules/module_fushi/lib/src/fushi_novel_reader_view.dart:10-30",
+          "flutter/modules/module_ptilo/lib/src/ptilo_reader_handoff.dart:186-195",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/pixiv_web_reads.rs:199"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "层：Rust 的 `novel.read` 返回按标记解析好的图片地址和取图所需请求头，移交请求带上，Dart 只渲染。测试：Rust 3 个用例；桥接字段往返；UI 带图小说显示插图",
+        "reuse": "",
+        "tests": {
+          "rust": "Rust 3 个用例",
+          "bridge": "桥接字段往返",
+          "ui": "UI 带图小说显示插图"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-READ-008",
+      "domain": "阅读与小说",
+      "entry": "小说全文搜索、正则、书签偏移",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "`ReaderDocumentTest.kt` L10、L26、L37、L45",
+      "venire": "Fushi 有书签条目（`fu/fushi_novel_reader_panels.dart:19`）并解析 Pixiv 标记。Ptilo 自带小说阅读器没有搜索、书签、正则（`mp/ptilo_novel_reader_view.dart` rg `search`、`bookmark`、`RegExp` 无命中）。Fushi 的全文搜索、正则（非法正则报错且保留字面搜索）、标记剥离后偏移是否保持、图片标记偏移与进度分数，均未读",
+      "verdict": "部分",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "ReaderDocumentTest.kt"
+        ],
+        "venire": [
+          "flutter/modules/module_fushi/lib/src/fushi_novel_reader_panels.dart:19",
+          "flutter/modules/module_ptilo/lib/src/ptilo_novel_reader_view.dart"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "层：文档模型（偏移、搜索、章节、图片标记）是框架无关逻辑，按本仓惯例落 core。先读 Fushi 现有实现，能复用就把这 4 个用例补到 Fushi 测试里。测试：Rust 或 Dart 单测 4 条；UI 搜索高亮与跳转",
+        "reuse": "",
+        "tests": {
+          "rust": "Rust 或 Dart 单测 4 条",
+          "bridge": "",
+          "ui": "UI 搜索高亮与跳转"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-READ-009",
+      "domain": "阅读与小说",
+      "entry": "小说推荐历史批次（快照、冷恢复、刷新失败重试、账号与类型隔离、写失败告警）",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "`vt/novelfeed/NovelRecommendationHistoryTest.kt` L63、L86、L95、L115、L137、L154、L165",
+      "venire": "`PtiloRecommendationHistoryView`（`mp/ptilo_extra_pages_and_panes.dart:610-640`）注释声明 1:1 对齐原版页面，有批次数、定位批、保留策略、导入 Shaft。但数据源只是 `controller.recommendItems`，为空时回退 `knownArtworksPool`（≈631-633），没有批次、快照、游标续取，也没有按账号与类型分区。全库 rg `novelHistory`、`novel.*snapshot`、`saveNovelBatch`、`recommendationHistory`（排除 schema）只命中这个页面。`rs/pixiv_web_reads.rs`、`rs/service.rs` 里 rg `snapshot`、`restore`、`batch` 无命中（只查了这两个文件）。小说推荐流走 `novel.recommended` 游标（`bj/ptilo_core_client.dart:379`）",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/shared/src/jvmTest/kotlin/org/nsh07/pomodoro/ui/novelfeed/NovelRecommendationHistoryTest.kt"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_extra_pages_and_panes.dart:610-640",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/pixiv_web_reads.rs",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/service.rs",
+          "bridges/ptilo_jvm/lib/src/ptilo_core_client.dart:379"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "层：批次存储、冷恢复、失败重试不静默回放旧批、账号隔离、写失败只告警不影响展示，全部落 Rust core。Dart 只展示。存储就位前，该页面不应声称对齐。测试：Rust 迁移 7 个用例；桥接账号隔离；UI 刷新失败显示重试、不回放旧批",
+        "reuse": "",
+        "tests": {
+          "rust": "Rust 迁移 7 个用例",
+          "bridge": "桥接账号隔离",
+          "ui": "UI 刷新失败显示重试、不回放旧批"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-READ-010",
+      "domain": "阅读与小说",
+      "entry": "小说推荐响应：首页拆分排行与推荐、排行缺失与空游标容忍",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "NovelRecommendationResponseTest.kt:17,37：首页拆分排行与推荐、排行缺失与空游标容忍",
+      "venire": "空游标与缺 items 的容忍已实现（_unwrapPagedNovels 用 as String? 与 ?? const []，ptilo_core_client.dart:375-385,950-962）。但首屏 ranking_novels → rankingPreview 的拆分在 Rust 响应（service.rs:527-537 只有 items 与 nextCursor）和 Dart 解包里都不存在；全仓搜 ranking_novels、rankingPreview 零命中，而上游模型是有的（pixiv-shaft Models.kt:835）。getRecommendedNovels 只有定义没有调用方，首页榜单走的是另一条插画榜 getRankingFeed",
+      "verdict": "部分",
+      "priority": "P3",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/infrastructure/pixiv-network/src/jvmTest/kotlin/org/ptilo/infrastructure/network/NovelRecommendationResponseTest.kt:17",
+          "vendor/ptilo/infrastructure/pixiv-network/src/jvmTest/kotlin/org/ptilo/infrastructure/network/NovelRecommendationResponseTest.kt:37"
+        ],
+        "venire": [
+          "bridges/ptilo_jvm/lib/src/ptilo_core_client.dart:375",
+          "bridges/ptilo_jvm/lib/src/ptilo_core_client.dart:950",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/service.rs:527",
+          "vendor/ptilo/upstream/pixiv-shaft/app/src/main/java/ceui/pixiv/api/model/Models.kt:835"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "Rust 响应转发上游 ranking_novels 并拆出 rankingPreview；Dart 解包补对应字段。getRecommendedNovels 需接上调用方",
+        "reuse": "",
+        "tests": {
+          "rust": "两个原版用例迁移",
+          "bridge": "空游标与缺排行往返",
+          "ui": ""
+        }
+      },
+      "progress": "open",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-READ-011",
+      "domain": "阅读与小说",
+      "entry": "发现页媒体镜头「插画·漫画」",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "`vt/novelfeed/PtiloMediaLensPresentationTest.kt` L7（选可容纳的最丰富呈现，图标始终保持在最小尺寸以上）、L25（保持子集与顺序，不带计数）",
+      "venire": "发现页分段控件 3 项：全部、插画·漫画、小说（`mp/ptilo_discover_view.dart:596-607`，标签 ≈614-622）。选第 2 项调 `setMediaLens(PtiloMediaLens.illust)`，控制器按严格相等过滤 `art.mediaType != mediaLens`（`mp/ptilo_workspace_controller.dart:628`），而作品类型会解析为 `manga`、`ugoira`（`mp/ptilo_workspace_models.dart:163-165`）。结果：选「插画·漫画」后，漫画与动图被藏掉。反向：当 mediaLens 为 manga 或 ugoira 时，分段控件回显「全部」（:597-600 的 `_ => 0`）。三个标签是硬编码中文，违反 AGENTS §5",
+      "verdict": "接错",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/shared/src/jvmTest/kotlin/org/nsh07/pomodoro/ui/novelfeed/PtiloMediaLensPresentationTest.kt"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_discover_view.dart:596-607",
+          "flutter/modules/module_ptilo/lib/src/ptilo_workspace_controller.dart:628",
+          "flutter/modules/module_ptilo/lib/src/ptilo_workspace_models.dart:163-165"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "层：UI。「插画·漫画」应对应 illust 加 manga（动图是否含入需对照原版定义）。过滤改为集合包含，不用严格相等。标签走 `t.ptilo.*`。测试：UI 选「插画·漫画」后漫画仍可见；mediaLens 为 manga 时控件回显不为「全部」",
+        "reuse": "",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "UI 选「插画·漫画」后漫画仍可见；mediaLens 为 manga 时控件回显不为「全部」"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-READ-012",
+      "domain": "阅读与小说",
+      "entry": "阅读器布局网格、预览页先聚焦再打开、模式切换重建",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "ReaderLayoutTest.kt L21/28/40/54/61/75/88/95 共 8 条；PtiloReaderTest.kt L29/57/82",
+      "venire": "mp 的 fallback 阅读器有分页与长条模式切换并 setState 重建（ptilo_manga_reader_view.dart:11-17,63-66,128-157,195-210），但没有列数、宽高比或占位网格。Rossi 侧有条漫与横翻 LTR/RTL 及槽位公式（read_layout.dart:6-17,50-61）。原版 ReaderLayout.arrange 的目标列宽、宽高比偏置、竖版占位在两侧都没找到；Flutter 全仓没有 media_carousel_page 的两段式聚焦，swipePreview 只显示预览画面（read_image_widget.dart:370-400）。移交也不传预览与网格参数（ptilo_reader_handoff.dart:84-109）。L29 预览页先聚焦再打开仍缺，修复跟随 GAP-DET-003",
+      "verdict": "部分",
+      "priority": "P3",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/reader/src/commonTest/kotlin/org/ptilo/reader/ReaderLayoutTest.kt:21",
+          "vendor/ptilo/reader/src/commonTest/kotlin/org/ptilo/reader/ReaderLayoutTest.kt:95",
+          "vendor/ptilo/reader/src/jvmTest/kotlin/org/ptilo/reader/PtiloReaderTest.kt:29"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_manga_reader_view.dart:128",
+          "flutter/apps/rossi_standalone/lib/page/comic_read/widgets/layout/read_layout.dart:6",
+          "flutter/apps/rossi_standalone/lib/page/comic_read/widgets/image/read_image_widget.dart:370",
+          "flutter/modules/module_ptilo/lib/src/ptilo_reader_handoff.dart:84"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core + module_rossi",
+        "approach": "ReaderLayout.arrange 的目标列宽、宽高比偏置与竖版占位落 Rust core，Rossi 宿主消费；补预览页先聚焦再打开（跟随 GAP-DET-003）",
+        "reuse": "Rossi read_layout 槽位公式",
+        "tests": {
+          "rust": "arrange 列宽与占位用例",
+          "bridge": "",
+          "ui": "UI 逐条对应原版 8 条"
+        }
+      },
+      "progress": "open",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-READ-013",
+      "domain": "阅读与小说",
+      "entry": "漫画文字检测、擦除、重排与 OCR",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "MangaPipelineTest.kt:13,49；ComicTextDetectorRealInferenceTest.kt（MediaAI/mediaai-runtime-onnx）:15,61（原版 MediaAI 的 CTD 与 MangaOCR ONNX 推理）",
+      "venire": "能力链路通：ocrTranslate 已在合约声明（app_module.dart:10）并在 module_rossi 注册（module_rossi.dart:50），Rossi 阅读器自带检测、擦字、重排、翻译与在线轨芯片（translated_page_builder.dart:104-135、ocr_translator.dart:6-7、online_translated_page_surface.dart:23-95、reader_online_translated_page_chip.dart:40-65）。但原版 MediaAI 的 CTD 与 MangaOCR ONNX 没有迁到 Rust core 或桥接（vendor/ptilo/rust、core/ptilo_rust、bridges 全无命中），mp 移交也不显式传 OCR 能力（OpenMediaRequest 无 OCR 字段，capability_request.dart:64-93），完全依赖内嵌完整 Rossi。属替代实现，不是原样承接",
+      "verdict": "部分",
+      "priority": "P3",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/MediaAI/mediaai-comic/src/commonTest/kotlin/org/ptilo/mediaai/comic/MangaPipelineTest.kt:13",
+          "vendor/ptilo/MediaAI/mediaai-runtime-onnx/src/jvmTest/kotlin/org/ptilo/mediaai/runtime/onnx/ComicTextDetectorRealInferenceTest.kt:15"
+        ],
+        "venire": [
+          "flutter/packages/venire_contracts/lib/src/app_module.dart:10",
+          "flutter/modules/module_rossi/lib/module_rossi.dart:50",
+          "flutter/apps/rossi_standalone/lib/service/ocr/translated_page_builder.dart:104",
+          "flutter/apps/rossi_standalone/lib/service/ocr/ocr_translator.dart:6",
+          "flutter/packages/venire_contracts/lib/src/capability_request.dart:64"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "产品范围决策：当前靠内嵌 Rossi 的 OCR 翻译替代原版 MediaAI ONNX。若要原样承接，CTD 与 MangaOCR 推理需落 Rust core 并经桥接暴露；否则在账本里记为「以 Rossi 能力替代」并明确 mp 移交时的能力传递",
+        "reuse": "Rossi OCR 翻译链路",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": ""
+        }
+      },
+      "progress": "open",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-READ-014",
+      "domain": "阅读与小说",
+      "entry": "小说与动图导出格式、下载命名与目录路由设置",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "`MediaAndNovelExportTest.kt` L190（小说命名）、L243（动图命名）、L297（小说导出路由）、L347（小说格式解析）、L414（动图格式）、L504（动图目录路由）",
+      "venire": "`novelReader.defaultNovelExportFormat`（`mp/ptilo_settings_schema_part_d.dart:527`）、`download.ugoiraSaveFormat`、目录命名模板：除设置页外，flutter 与 bridges 排除 schema 与设置面板后，只剩 `bj/ptilo_core_client.dart:455` 的 `download.plan_path` 定义，没有调用方。下载入口 `enqueueDownload` 的命名与格式选择没读",
+      "verdict": "缺失",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "MediaAndNovelExportTest.kt"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_schema_part_d.dart:527",
+          "bridges/ptilo_jvm/lib/src/ptilo_core_client.dart:455"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "层：命名、路由、格式解析落 Rust（`download.plan_path` 已存在，下载调度属 Rust，ADR-0018）。桥接传设置，UI 不再自行拼路径。与 GAP-DET-019 同批处理。测试：Rust 6 个用例迁移；桥接设置传入；UI 改设置后任务路径与格式变化",
+        "reuse": "",
+        "tests": {
+          "rust": "Rust 6 个用例迁移",
+          "bridge": "桥接设置传入",
+          "ui": "UI 改设置后任务路径与格式变化"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    }
+  ]
+}

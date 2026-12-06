@@ -1,0 +1,580 @@
+{
+  "source": "gaps/详情与媒体.md 机械转换（2026-12-06）",
+  "items": [
+    {
+      "id": "GAP-DET-004",
+      "domain": "详情与媒体",
+      "entry": "详情主媒体聚光（末端、底部、默认展开、边缘折叠、场景默认与覆盖、桌面手机隔离）",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "`vc/PtiloDetailMediaSpotlightTest.kt` L8、L26、L47、L63、L81（竖图横图在末端与底部的按比例适配）、L96（默认展开与边缘折叠）、L111（场景默认与覆盖持久化）、L130（桌面手机配置隔离与无缝退出）",
+      "venire": "设置已声明：`cards.defaultSpotlight`（`mp/ptilo_settings_schema_part_a.dart:207`）、`cards.detailMediaSpotlightDefault`（:417）、ktType `DetailSpotlightToolbarDock`（:262）。在 flutter 与 bridges 全域 rg `detailMediaSpotlightDefault`、`defaultSpotlight`、`spotlightProfile`、`SpotlightState`、`endSpotlight`、`bottomSpotlight`，排除 schema 文件后零命中，即没有消费者。Venire 里叫 spotlight 的符号只有 Pixivision 专题 `PtiloSpotlightArticle`（`mp/ptilo_feed_cards.dart:821`、`mp/ptilo_discover_view.dart:269-285`），与详情聚光无关",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/shared/src/commonTest/kotlin/org/nsh07/pomodoro/ui/PtiloDetailMediaSpotlightTest.kt"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_schema_part_a.dart:207",
+          "flutter/modules/module_ptilo/lib/src/ptilo_feed_cards.dart:821",
+          "flutter/modules/module_ptilo/lib/src/ptilo_discover_view.dart:269-285"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "层：比例适配与状态机是纯数学，沿用 `bd/` 里已有的 1:1 移植求解器（零 Flutter 依赖）。设置读写走设置真源，不能只改 Dart 内存。设置项在落地前属 AGENTS §4 禁止的假开关。测试：Rust 无；桥接 settings 往返；UI 对应 8 个用例，另加重启后默认保持",
+        "reuse": "",
+        "tests": {
+          "rust": "Rust 无",
+          "bridge": "桥接 settings 往返",
+          "ui": "UI 对应 8 个用例，另加重启后默认保持"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DET-005",
+      "domain": "详情与媒体",
+      "entry": "响应式详情布局求解器是否被详情宿主使用",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "PtiloDetailResponsiveLayoutTest.kt L9/23/36/49/63/81；SpatialAdaptiveEngineTest.kt:114,132",
+      "venire": "computeDetailResponsivePlan 在 mp 有真实调用且 plan 被消费（ptilo_detail_and_workspace_views.dart:7 导入、:162 调用、:656 用 plan.sideMetaWidthDp、:829 用 plan.mode）。但调用方 PtiloBentoDetailView 只被测试引用（ptilo_image_pipeline_test.dart:630），实际宿主 ptilo_detail_live_host.dart:314 走 PtiloIllustInspectorPane，没接求解器。ptilo_detail_spatial_engine.dart（:21,56,116）与包内 spatial_adaptive_engine.dart（:33,150,177）不是重复实现：mp 侧是方向锁与吸附引擎，包内是几何布局，只有 snap 常量与 stage 枚举重叠",
+      "verdict": "部分",
+      "priority": "P3",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/shared/src/commonTest/kotlin/org/nsh07/pomodoro/ui/SpatialAdaptiveEngineTest.kt:114",
+          "vendor/ptilo/shared/src/commonTest/kotlin/org/nsh07/pomodoro/ui/SpatialAdaptiveEngineTest.kt:132"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_detail_and_workspace_views.dart:162",
+          "flutter/modules/module_ptilo/lib/src/ptilo_detail_and_workspace_views.dart:829",
+          "flutter/modules/module_ptilo/lib/src/ptilo_detail_live_host.dart:314",
+          "flutter/modules/module_ptilo/lib/src/ptilo_detail_spatial_engine.dart:21",
+          "flutter/packages/venire_bento_detail/lib/src/spatial_adaptive_engine.dart:33"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "把详情宿主从 PtiloIllustInspectorPane 切到消费 computeDetailResponsivePlan 的路径，或把求解器接进现有宿主。PtiloBentoDetailView 当前只有测试入口，需确认有没有生产入口",
+        "reuse": "venire_bento_detail 的 detail_responsive_layout",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "竖图多页选 spread、竖图单页选 L 分割、横图满宽、宽侧栏双轨、方图避免窄双轨"
+        }
+      },
+      "progress": "open",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DET-006",
+      "domain": "详情与媒体",
+      "entry": "相关作品聚焦时弹性借宽与滞回防抖",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "`vc/SpatialAdaptiveEngineTest.kt` L300、L334",
+      "venire": "`mp/ptilo_detail_and_workspace_views.dart:73` `_relatedFocusBoosted`，:89-104 调 `resolveScrollBorrowTarget(currentlyBoosted: ...)` 后 setState。判定函数 `bd/detail_responsive_layout.dart:381-385` 注明 1:1 移植原版。引擎入参 `relatedFocusBoost` 在 `bd/spatial_adaptive_engine.dart:187-195`（clamp 0–1）。布尔值如何传给 boost 本轮没读到",
+      "verdict": "已有",
+      "priority": "P3",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/shared/src/commonTest/kotlin/org/nsh07/pomodoro/ui/SpatialAdaptiveEngineTest.kt"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_detail_and_workspace_views.dart:73",
+          "flutter/packages/venire_bento_detail/lib/src/detail_responsive_layout.dart:381-385",
+          "flutter/packages/venire_bento_detail/lib/src/spatial_adaptive_engine.dart:187-195"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "无需修复。落地前确认 `_relatedFocusBoosted` 到 `relatedFocusBoost` 的传参，并确认包内有对应 L300、L334 的 Dart 用例",
+        "reuse": "",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": ""
+        }
+      },
+      "progress": "open",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DET-007",
+      "domain": "详情与媒体",
+      "entry": "空间手势：残余命中测试、紧凑屏对称吸附、下拉锁翻折、底栏左滑开查看器、悬停预览",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "`vc/SpatialAdaptiveEngineTest.kt` L14、L69、L95（flipFold，已有）、L219、L250",
+      "venire": "有 `mp/ptilo_detail_spatial_engine.dart`：flipFold 轴锁（:17、:50-51、:82-89），调用处 `mp/ptilo_detail_illust_modes.dart:147`，用例 `flutter/modules/module_ptilo/test/ptilo_detail_gestures_test.dart:63`。符号搜索 `residualHit`、`hoverPeek` 没有命中（输出受 `head -20` 限制，可能被截断）。底栏左滑开查看器、紧凑屏对称吸附未检到",
+      "verdict": "部分",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/shared/src/commonTest/kotlin/org/nsh07/pomodoro/ui/SpatialAdaptiveEngineTest.kt"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_detail_spatial_engine.dart",
+          "flutter/modules/module_ptilo/lib/src/ptilo_detail_illust_modes.dart:147",
+          "flutter/modules/module_ptilo/test/ptilo_detail_gestures_test.dart:63"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "先不截断重跑 rg 确认。缺的部分放进 `mp/ptilo_detail_spatial_engine.dart` 或包内。测试：UI 对应 L14、L69、L219、L250 各一条，L95 沿用现有用例",
+        "reuse": "",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "UI 对应 L14、L69、L219、L250 各一条，L95 沿用现有用例"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DET-008",
+      "domain": "详情与媒体",
+      "entry": "检视器设置项：隐藏单标签、固定侧栏、侧栏宽度",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "`vc/PtiloInspectorDensityTest.kt` L9（只在单标签时隐藏）、L17（窄宽度下缩略图列连间距都放得下）、L26（短侧栏单页多页都排得下）",
+      "venire": "`appearance.hideSingleArtworkTab`（默认 true）、`appearance.detailSidebarPinned`、`appearance.detailSidebarWidthDp` 只出现在 `mp/ptilo_settings_panes_visual_theme.dart:487-495,586,613,643`。在 flutter 与 bridges 范围内排除 schema 后，没有别的读取方。设置页能改，详情页不听，属 AGENTS §4 禁止的假开关。宽度部分见 GAP-DET-001",
+      "verdict": "缺失",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/shared/src/commonTest/kotlin/org/nsh07/pomodoro/ui/PtiloInspectorDensityTest.kt"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_panes_visual_theme.dart:487-495,586,613,643"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "层：详情宿主读设置；单标签隐藏与缩略图列计算放包内纯函数。测试：桥接 settings 往返；UI 单标签隐藏、多标签不隐藏、窄宽度缩略图列不溢出",
+        "reuse": "",
+        "tests": {
+          "rust": "",
+          "bridge": "桥接 settings 往返",
+          "ui": "UI 单标签隐藏、多标签不隐藏、窄宽度缩略图列不溢出"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DET-009",
+      "domain": "详情与媒体",
+      "entry": "紧凑检视器：短横屏、超高图回收留白带、短侧栏紧凑行、评论预览兜底",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "PtiloCompactIllustInspectorTest.kt L9/15/21/27/37/47/57/67/75/84 共 10 条",
+      "venire": "只有画幅分支（横/竖/超宽，ptilo_detail_illust_modes.dart:639-666,723,826,890）和评论预告兜底（ptilo_detail_bento_sections.dart:310-340）算部分覆盖。4 条留白带回收、短侧栏紧凑行、filmstrip 列数与下限求解器都没有实现。computeMainMediaSafeBounds 在 module_ptilo 零命中，留白带判断没有复用包内能力",
+      "verdict": "缺失",
+      "priority": "P3",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/shared/src/jvmTest/kotlin/org/nsh07/pomodoro/ui/PtiloCompactIllustInspectorTest.kt:9",
+          "vendor/ptilo/shared/src/jvmTest/kotlin/org/nsh07/pomodoro/ui/PtiloCompactIllustInspectorTest.kt:84"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_detail_illust_modes.dart:639",
+          "flutter/modules/module_ptilo/lib/src/ptilo_detail_illust_modes.dart:826",
+          "flutter/modules/module_ptilo/lib/src/ptilo_detail_bento_sections.dart:310",
+          "flutter/packages/venire_bento_detail/lib/src/detail_responsive_layout.dart:41"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "补 4 条留白带回收、短侧栏紧凑行、filmstrip 列数与下限求解；留白带判断复用包内 computeMainMediaSafeBounds",
+        "reuse": "venire_bento_detail 的 computeMainMediaSafeBounds",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "UI 逐条对应原版 10 个用例"
+        }
+      },
+      "progress": "open",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DET-010",
+      "domain": "详情与媒体",
+      "entry": "详情标签组合搜索（多选标签、保序、去空白、空格拼接）",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "`vt/PtiloDetailComboTagSearchTest.kt` L8（添加移除保序）、L20（忽略空白）、L26（去重拼接）",
+      "venire": "module_ptilo、packages、bridges 里 rg `comboSearch`、`toggleCombo`、`comboTag`、`buildCombo`、`multiTag` 零命中。详情宿主把标签点击接到 `widget.onOpenTagSearch`，是单标签",
+      "verdict": "缺失",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "vt/PtiloDetailComboTagSearchTest.kt"
+        ],
+        "venire": []
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "层：标签切换与拼接是框架无关逻辑，按本仓惯例落 core，Dart 只调用。若评估后认为过轻，可放纯 Dart 包内，并在 ADR 里记录。测试：Rust 三个用例迁移；UI 多选标签态与搜索词显示",
+        "reuse": "",
+        "tests": {
+          "rust": "Rust 三个用例迁移",
+          "bridge": "",
+          "ui": "UI 多选标签态与搜索词显示"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DET-011",
+      "domain": "详情与媒体",
+      "entry": "进入详情后的高亮标记",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "`vt/PtiloDetailHighlightTest.kt` L19（初始为空）、L25、L34（非法 id 忽略）、L45（换作品更新）、L56（清除）",
+      "venire": "`mp/` 内 rg `markDetailEntered`、`detailHighlight`、`highlightedId`、`highlightedDetail` 零命中，控制器没有相应状态",
+      "verdict": "缺失",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "vt/PtiloDetailHighlightTest.kt"
+        ],
+        "venire": []
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "层：UI 状态，不持久化。控制器加 `highlightedId`、`markDetailEntered`、`clear`，非法 id 忽略。卡片高亮样式复用 `venire_design_system`。测试：UI 5 个用例对应",
+        "reuse": "",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "UI 5 个用例对应"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DET-012",
+      "domain": "详情与媒体",
+      "entry": "图片查看器翻页控件（首尾禁用、每个动作一个箭头方向）",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "PtiloImageViewerControlsTest.kt:21；PtiloImageViewerControls.kt:63-115",
+      "venire": "module_ptilo、module_rossi、rossi_standalone、venire_shell_ui 全仓搜 viewer_prev_page、viewer_next_page 零命中，没有翻页箭头按钮，首尾禁用与每动作一个箭头方向都没有对应实现。mp 的 ptilo_manga_reader_view.dart 只有页码与滑杆（:92-107,132,251-287），rightToLeft 只作用于 PageView.reverse（:66）。查看器本体移交 Rossi ComicReadPage（module_rossi.dart:119-146，经 venire_reader_host.dart:188）。vendor/rossi 内 ComicReadPage 的翻页控件源码未逐行读完",
+      "verdict": "缺失",
+      "priority": "P3",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/shared/src/jvmTest/kotlin/org/nsh07/pomodoro/ui/PtiloImageViewerControlsTest.kt:21",
+          "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/PtiloImageViewerControls.kt:63"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_manga_reader_view.dart:66",
+          "flutter/modules/module_ptilo/lib/src/ptilo_manga_reader_view.dart:92",
+          "flutter/modules/module_rossi/lib/module_rossi.dart:119",
+          "flutter/packages/venire_shell_ui/lib/src/venire_reader_host.dart:188"
+        ]
+      },
+      "fix": {
+        "layer": "module_rossi",
+        "approach": "先读完 vendor/rossi 的 ComicReadPage 翻页控件确认现状；在共享阅读器里补首末页禁用与每动作一个箭头方向。属共享能力，不在 module_ptilo 重写",
+        "reuse": "Rossi ComicReadPage",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "首页末页禁用与箭头方向断言"
+        }
+      },
+      "progress": "open",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DET-013",
+      "domain": "详情与媒体",
+      "entry": "弹幕垃圾过滤开关",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "`vt/danmaku/PtiloDanmakuFeaturesTest.kt` L65（垃圾与空文本过滤由两个独立开关控制）",
+      "venire": "`mp/ptilo_workspace_controller.dart:194` `danmakuSpamFilterEnabled = true`。叠层按 `(!filterSpam \\|\\| !e.isSpam)` 过滤（`bd/danmaku_overlay.dart:53`），但 `isSpam` 默认 false（:24），全库只有定义与这一处读取。`mp/ptilo_detail_and_workspace_views.dart:141-158` 构造的 `DanmakuEntry` 都没传 `isSpam`，开关打开也过滤不掉任何条目。叠层注释自称 1:1 复刻原版（`mp/ptilo_danmaku_overlay.dart:4`）",
+      "verdict": "接错",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "vt/danmaku/PtiloDanmakuFeaturesTest.kt"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_workspace_controller.dart:194",
+          "flutter/packages/venire_bento_detail/lib/src/danmaku_overlay.dart:53",
+          "flutter/modules/module_ptilo/lib/src/ptilo_detail_and_workspace_views.dart:141-158",
+          "flutter/modules/module_ptilo/lib/src/ptilo_danmaku_overlay.dart:4"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "层：垃圾判定规则属框架无关逻辑，落 core，由 core 对每条文本返回 isSpam，Dart 只传入。测试：Rust 垃圾判定与空文本判定；桥接往返；UI 开关打开后垃圾条目不出现",
+        "reuse": "",
+        "tests": {
+          "rust": "Rust 垃圾判定与空文本判定",
+          "bridge": "桥接往返",
+          "ui": "UI 开关打开后垃圾条目不出现"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DET-014",
+      "domain": "详情与媒体",
+      "entry": "弹幕自定义多区域调度、空文本独立开关、外语翻译",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "`vt/danmaku/PtiloDanmakuFeaturesTest.kt` L25（自定义多区域调度到绘制边界）、L65、L91（语种检测：中文跳过、外语翻译）",
+      "venire": "区域只有 3 个固定枚举 `topHalf`、`full`、`bottomStrip`（`bd/danmaku_overlay.dart:14,61-64`），没有自定义多块区域。控制器只有 spam 一个布尔，没有空文本开关。弹幕相关文件里 rg `language`、`translate` 零命中（controller :682 的 translate 是作品标题搜索，无关）",
+      "verdict": "缺失",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "vt/danmaku/PtiloDanmakuFeaturesTest.kt"
+        ],
+        "venire": [
+          "flutter/packages/venire_bento_detail/lib/src/danmaku_overlay.dart:14,61-64"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "层：区域调度是纯数学，放包内。语种检测与翻译不能放 Dart UI，走 Rust core 或既有翻译服务。是否属当前产品要求待确认。测试：UI 自定义区域；Rust 语种检测",
+        "reuse": "",
+        "tests": {
+          "rust": "Rust 语种检测",
+          "bridge": "",
+          "ui": "UI 自定义区域"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DET-015",
+      "domain": "详情与媒体",
+      "entry": "无评论时的占位弹幕",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "场景清单里没有对应用例，未核原版是否有占位",
+      "venire": "`mp/ptilo_detail_and_workspace_views.dart:≈147-151` 当 `comments` 与 `localComments` 都为空时，塞入 `t.ptilo.the_lighting_is_stunning` 文案的评论弹幕；:≈154-157 无条件塞一条「{画师}的作品」弹幕。演示数据混在生产路径，用户会把它当真实评论",
+      "verdict": "接错",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_detail_and_workspace_views.dart:147-151"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "层：UI。空数据不出弹幕；画师作品条仅在有数据时出。测试：UI 无评论无标签时断言弹幕列表为空",
+        "reuse": "",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "UI 无评论无标签时断言弹幕列表为空"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DET-016",
+      "domain": "详情与媒体",
+      "entry": "动图播放控制条",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "`UgoiraFrameSchedulerTest.kt` L9、L19、L66；`PixivUgoiraMetadataLoaderTest.kt` L15、L45；`vt/ugoira/UgoiraSourceLoaderTest.kt` L23",
+      "venire": "`mp/ptilo_context_menu_and_ugoira.dart:132` `PtiloUgoiraControlsOverlay`（注释称 1:1 对齐原版）。状态只是局部 `_frame`、`_speed`（≈151-152），滑块与倍速按钮只 setState，无 Timer、无帧源、无解包。详情页只在 `mediaType == ugoira` 时挂它（`mp/ptilo_detail_and_workspace_views.dart:268-274`）。Rust 已有 `rs/ugoira.rs`（解包 :59、GIF 编码 :91、zip 转 GIF :143）与路由 `illustration.ugoira_metadata`（`rs/service.rs:397`）、`illustration.ugoira_to_gif`（:624），但 Dart 桥 `bridges/ptilo_jvm/lib` 没有对应方法（rg ugoira 只命中 `ptilo_content_models.dart:145` 的 `isUgoira`），上一轮取证里 flutter 与 core_jvm 调用方也是空",
+      "verdict": "缺失",
+      "priority": "P1",
+      "evidence": {
+        "cmp": [
+          "UgoiraFrameSchedulerTest.kt",
+          "PixivUgoiraMetadataLoaderTest.kt",
+          "vt/ugoira/UgoiraSourceLoaderTest.kt"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_context_menu_and_ugoira.dart:132",
+          "flutter/modules/module_ptilo/lib/src/ptilo_detail_and_workspace_views.dart:268-274",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/ugoira.rs",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/service.rs:397",
+          "ptilo_content_models.dart:145"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "层：Rust 暴露「取元数据、解包、帧时间表」，桥接加方法，Dart 只按帧时间表渲染并驱动控制条。测试：Rust 解包与时间表；桥接往返；UI 点播放后帧号推进、暂停停住",
+        "reuse": "",
+        "tests": {
+          "rust": "Rust 解包与时间表",
+          "bridge": "桥接往返",
+          "ui": "UI 点播放后帧号推进、暂停停住"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DET-017",
+      "domain": "详情与媒体",
+      "entry": "动图元数据解析、帧调度、GIF 时序量化",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "`UgoiraFrameSchedulerTest.kt` L9、L19、L66、L97；`PixivUgoiraMetadataLoaderTest.kt` L15、L45",
+      "venire": "Rust 有帧提取、带 `delays_ms` 的 GIF 编码（`rs/ugoira.rs:53-59,91`）、`map_ugoira_metadata`（`rs/mapper.rs:307`）、路由 `rs/service.rs:397-403`。没检到：按累计延时二分查帧（L19）、步进与进度（L66）、GIF 时序量化（L97）、原图 zip 回退（L45）。rg `frame_scheduler`、`quantiz` 只命中无关的手势量化",
+      "verdict": "部分",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "UgoiraFrameSchedulerTest.kt",
+          "PixivUgoiraMetadataLoaderTest.kt"
+        ],
+        "venire": [
+          "vendor/ptilo/rust/crates/ptilo-engine/src/ugoira.rs:53-59,91",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/mapper.rs:307",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/service.rs:397-403"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "层：帧调度器落 Rust core，放在 `ugoira.rs` 旁，用例 1:1 迁移。桥接暴露调度结果。测试：Rust 4 个调度用例加 2 个元数据用例；桥接往返",
+        "reuse": "",
+        "tests": {
+          "rust": "Rust 4 个调度用例加 2 个元数据用例",
+          "bridge": "桥接往返",
+          "ui": ""
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DET-018",
+      "domain": "详情与媒体",
+      "entry": "动图 RIFE 插帧、源加载缓存与损坏缓存清理",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "`vt/ugoira/UgoiraRifePipelineTest.kt` L50（插帧并缓存）、L120（不值得时回退）；`vt/ugoira/UgoiraSourceLoaderTest.kt` L23（本地缓存命中）、L75（清除损坏缓存目录并使引擎失效）",
+      "venire": "在 flutter、bridges、`vendor/ptilo/rust` 里 rg `rife`、`interpolat`、`purgeBroken`、`ugoira.*cache` 无相关命中（命中的 interpolate 是手势 protractor 与 rossi 超分脚本，无关）",
+      "verdict": "缺失",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "vt/ugoira/UgoiraRifePipelineTest.kt",
+          "vt/ugoira/UgoiraSourceLoaderTest.kt"
+        ],
+        "venire": []
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "层：缓存与失效属 Rust core。插帧依赖原版 RIFE 模型，是否纳入 Venire 需要产品决策，先登记为缺失待决策。测试：Rust 缓存命中、损坏清理；插帧用例待决策后再定",
+        "reuse": "",
+        "tests": {
+          "rust": "Rust 缓存命中、损坏清理",
+          "bridge": "",
+          "ui": "插帧用例待决策后再定"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DET-019",
+      "domain": "详情与媒体",
+      "entry": "动图保存格式设置",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "`MediaAndNovelExportTest.kt` L414（格式解析）、L504（目录路由）、L243（命名）",
+      "venire": "`download.ugoiraSaveFormat`（默认 GIF）只在设置页读写（`mp/ptilo_settings_panes_system_about.dart:11,159-162`、`mp/ptilo_settings_bento_home.dart:78-79`、schema_part_c.dart:617）。Rust 只见 GIF 编码（`rs/ugoira.rs:91`），未见其他格式分支（未通读）。下载入口 `enqueueDownload` 的格式选择未读",
+      "verdict": "缺失",
+      "priority": "P2",
+      "evidence": {
+        "cmp": [
+          "MediaAndNovelExportTest.kt"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_panes_system_about.dart:11,159-162",
+          "flutter/modules/module_ptilo/lib/src/ptilo_settings_bento_home.dart:78-79",
+          "vendor/ptilo/rust/crates/ptilo-engine/src/ugoira.rs:91"
+        ]
+      },
+      "fix": {
+        "layer": "rust_core",
+        "approach": "层：格式解析与目录路由落 Rust，`download.plan_path` 已在 `bridges/ptilo_jvm/lib/src/ptilo_core_client.dart:455` 暴露。下载调度属 Rust（ADR-0018）。与 GAP-READ-014 同批处理。测试：Rust 格式解析与路径；桥接设置传入；UI 改设置后任务带新格式",
+        "reuse": "",
+        "tests": {
+          "rust": "Rust 格式解析与路径",
+          "bridge": "桥接设置传入",
+          "ui": "UI 改设置后任务带新格式"
+        }
+      },
+      "progress": "fixed",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    },
+    {
+      "id": "GAP-DET-020",
+      "domain": "详情与媒体",
+      "entry": "搜索气泡详情布局继承、固定面板不遮挡搜索结果",
+      "input": "见场景",
+      "state": "见场景",
+      "cmp": "PtiloSearchDetailLayoutTest.kt:34（气泡继承实时默认，直到自己改过布局）、:66（固定左右面板不遮挡且可点击）；PtiloVisualAuditDetailModesTest.kt:87",
+      "venire": "搜索气泡分支直接返回 PtiloSearchView（ptilo_bubble_workspace_host.dart:68-77），只压栈 workId（onOpenDetail 走 bubbles.openLocalDetail），没有 detailSettings 或 updatePresentation 的继承通道，宿主每次新建即取默认值（ptilo_detail_live_host.dart:64-84、ptilo_detail_presentation.dart:284-314）。固定面板 PtiloDockedDetailRow 用 Row 加 Expanded 且宽度留 160dp，组件级不遮挡（bubble_controller.dart:591-605），但搜索气泡走不到该宿主",
+      "verdict": "缺失",
+      "priority": "P3",
+      "evidence": {
+        "cmp": [
+          "vendor/ptilo/shared/src/jvmTest/kotlin/org/nsh07/pomodoro/ui/PtiloSearchDetailLayoutTest.kt:34",
+          "vendor/ptilo/shared/src/jvmTest/kotlin/org/nsh07/pomodoro/ui/PtiloSearchDetailLayoutTest.kt:66",
+          "vendor/ptilo/shared/src/jvmTest/kotlin/org/nsh07/pomodoro/ui/PtiloVisualAuditDetailModesTest.kt:87"
+        ],
+        "venire": [
+          "flutter/modules/module_ptilo/lib/src/ptilo_bubble_workspace_host.dart:68",
+          "flutter/packages/venire_workspace_bubbles/lib/src/bubble_controller.dart:591",
+          "flutter/modules/module_ptilo/lib/src/ptilo_detail_live_host.dart:64",
+          "flutter/modules/module_ptilo/lib/src/ptilo_detail_presentation.dart:284"
+        ]
+      },
+      "fix": {
+        "layer": "module_ptilo",
+        "approach": "布局默认值落设置真源；气泡宿主持有「是否已覆盖」标志，未覆盖时继承实时默认、改过后独立。搜索气泡需走到 PtiloDockedDetailRow 才能保证固定面板不遮挡",
+        "reuse": "PtiloDockedDetailRow",
+        "tests": {
+          "rust": "",
+          "bridge": "",
+          "ui": "气泡继承默认、改后独立、固定面板下结果可点"
+        }
+      },
+      "progress": "open",
+      "ledger_ids": [],
+      "updated": "2026-12-06"
+    }
+  ]
+}

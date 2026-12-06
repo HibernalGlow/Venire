@@ -376,8 +376,8 @@ extension _PtiloVisualSettingsReadingPanes on _PtiloVisualSettingsDetailPaneStat
       true,
     );
     final filterComment = settingsStore.boolValue(
-      'browsing.filterComment',
-      false,
+      'bookmark.filterComment',
+      settingsStore.boolValue('browsing.filterComment', false),
     );
 
     return [
@@ -562,7 +562,7 @@ extension _PtiloVisualSettingsReadingPanes on _PtiloVisualSettingsDetailPaneStat
           ),
           value: filterComment,
           onChanged: (v) =>
-              settingsStore.setValue('browsing.filterComment', v),
+              settingsStore.setValue('bookmark.filterComment', v),
         ),
       ),
     ];

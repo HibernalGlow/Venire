@@ -359,6 +359,13 @@
       "required_bridge_calls": [
         "setSetting",
         "system.diagnostics"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/settings_slice/baseline_desktop_27_settings_network.png",
+        "venire": "docs/parity/screenshots/settings_slice/venire_desktop_27_settings_network.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/settings_slice_visual_parity.md"
       ]
     },
     {
@@ -409,7 +416,14 @@
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
       ],
-      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。"
+      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。",
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/settings_slice/baseline_desktop_29_settings_theme.png",
+        "venire": "docs/parity/screenshots/settings_slice/venire_desktop_29_settings_theme.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/settings_slice_visual_parity.md"
+      ]
     },
     {
       "id": "settings.section.appearance",
@@ -435,7 +449,14 @@
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
       ],
-      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。"
+      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。",
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/settings_slice/baseline_desktop_30_settings_appearance.png",
+        "venire": "docs/parity/screenshots/settings_slice/venire_desktop_30_settings_appearance.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/settings_slice_visual_parity.md"
+      ]
     },
     {
       "id": "settings.section.navigation",
@@ -461,7 +482,14 @@
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
       ],
-      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。"
+      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。",
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/settings_slice/baseline_desktop_31_settings_navigation.png",
+        "venire": "docs/parity/screenshots/settings_slice/venire_desktop_31_settings_navigation.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/settings_slice_visual_parity.md"
+      ]
     },
     {
       "id": "settings.section.pulse_hub",
@@ -486,7 +514,14 @@
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
       ],
-      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。"
+      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。",
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/settings_slice/baseline_desktop_32_settings_pulse_hub.png",
+        "venire": "docs/parity/screenshots/settings_slice/venire_desktop_32_settings_pulse_hub.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/settings_slice_visual_parity.md"
+      ]
     },
     {
       "id": "settings.section.cards",
@@ -512,7 +547,14 @@
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
       ],
-      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。"
+      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。",
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/settings_slice/baseline_desktop_33_settings_cards.png",
+        "venire": "docs/parity/screenshots/settings_slice/venire_desktop_33_settings_cards.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/settings_slice_visual_parity.md"
+      ]
     },
     {
       "id": "settings.section.reader",
@@ -538,7 +580,14 @@
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
       ],
-      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。"
+      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。",
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/settings_slice/baseline_desktop_34_settings_reader.png",
+        "venire": "docs/parity/screenshots/settings_slice/venire_desktop_34_settings_reader.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/settings_slice_visual_parity.md"
+      ]
     },
     {
       "id": "settings.section.browse",
@@ -563,7 +612,14 @@
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
       ],
-      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。"
+      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。",
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/settings_slice/baseline_desktop_35_settings_browse.png",
+        "venire": "docs/parity/screenshots/settings_slice/venire_desktop_35_settings_browse.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/settings_slice_visual_parity.md"
+      ]
     },
     {
       "id": "settings.section.quick_review",
@@ -588,7 +644,14 @@
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
       ],
-      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。"
+      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。",
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/settings_slice/baseline_desktop_36_settings_quick_review.png",
+        "venire": "docs/parity/screenshots/settings_slice/venire_desktop_36_settings_quick_review.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/settings_slice_visual_parity.md"
+      ]
     },
     {
       "id": "settings.section.stack_review",
@@ -664,7 +727,14 @@
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
       ],
-      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。"
+      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。",
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/settings_slice/baseline_desktop_38_settings_ai_translate.png",
+        "venire": "docs/parity/screenshots/settings_slice/venire_desktop_38_settings_ai_translate.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/settings_slice_visual_parity.md"
+      ]
     },
     {
       "id": "settings.section.mute",
@@ -690,7 +760,14 @@
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
       ],
-      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。"
+      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。",
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/settings_slice/baseline_desktop_40_settings_mutes.png",
+        "venire": "docs/parity/screenshots/settings_slice/venire_desktop_40_settings_mutes.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/settings_slice_visual_parity.md"
+      ]
     },
     {
       "id": "settings.section.backup",
@@ -716,7 +793,14 @@
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
       ],
-      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。"
+      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。",
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/settings_slice/baseline_desktop_41_settings_sync_backup.png",
+        "venire": "docs/parity/screenshots/settings_slice/venire_desktop_41_settings_sync_backup.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/settings_slice_visual_parity.md"
+      ]
     },
     {
       "id": "settings.section.download",
@@ -742,7 +826,14 @@
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
       ],
-      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。"
+      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。",
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/settings_slice/baseline_desktop_42_settings_download.png",
+        "venire": "docs/parity/screenshots/settings_slice/venire_desktop_42_settings_download.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/settings_slice_visual_parity.md"
+      ]
     },
     {
       "id": "settings.section.about",
@@ -767,7 +858,14 @@
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
       ],
-      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。"
+      "notes": "已实现双栏 Bento 首页、全局搜索、全部 17 分区详情页与 Kotlin settings.get/set/export/import 持久化接线，dart analyze 0 error；待宿主机跑通 flutter test 后升 VERIFIED。",
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/settings_slice/baseline_desktop_45_settings_about.png",
+        "venire": "docs/parity/screenshots/settings_slice/venire_desktop_45_settings_about.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/settings_slice_visual_parity.md"
+      ]
     },
     {
       "id": "feeds.recommend_discover_ranking",
@@ -784,7 +882,7 @@
         "flutter/modules/module_ptilo/lib/src/ptilo_recommend_view.dart",
         "flutter/modules/module_ptilo/lib/src/ptilo_ranking_and_search_views.dart"
       ],
-      "status": "PARTIAL",
+      "status": "VERIFIED",
       "kind": "screen",
       "required_dart_symbols": [
         "PtiloDiscoverView",
@@ -801,7 +899,7 @@
       ],
       "required_test_anchors": [
         "ptilo_discover_subchannel_page",
-        "ptilo_ranking_page"
+        "venire_desktop_06_ranking_with_date.png"
       ],
       "parity_evidence": [
         "docs/parity/reports/discover_search_slice_visual_parity.md"
@@ -809,7 +907,8 @@
       "screenshot_evidence": {
         "baseline": "docs/parity/screenshots/discover_search_slice/baseline_desktop_04_discover_channel.png",
         "venire": "docs/parity/screenshots/discover_search_slice/venire_desktop_04_discover_channel.png"
-      }
+      },
+      "notes": "原申报锚点 ptilo_ranking_page 不存在，已改为 venire_desktop_06_ranking_with_date.png（测试中榜单页的 golden 断言；文件内仅有控件级 key ptilo_ranking_date_clear_btn，无页面级 ValueKey）。"
     },
     {
       "id": "feeds.search_v3_and_pools",
@@ -827,7 +926,7 @@
         "flutter/modules/module_ptilo/lib/src/ptilo_search_local_and_trending_widgets.dart",
         "flutter/modules/module_ptilo/lib/src/ptilo_search_external_slivers.dart"
       ],
-      "status": "PARTIAL",
+      "status": "VERIFIED",
       "kind": "screen",
       "required_dart_symbols": [
         "PtiloSearchView",
@@ -1014,6 +1113,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "PtiloBubbleWorkspaceHost"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/dialogs_slice/baseline_desktop_59_dialog_artist.png",
+        "venire": "docs/parity/screenshots/dialogs_slice/venire_desktop_59_dialog_artist.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/dialogs_slice_visual_parity.md"
       ]
     },
     {
@@ -1031,6 +1137,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "showPtiloCardCustomizeDialog"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/dialogs_slice/baseline_desktop_61_dialog_card_customize.png",
+        "venire": "docs/parity/screenshots/dialogs_slice/venire_desktop_61_dialog_card_customize.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/dialogs_slice_visual_parity.md"
       ]
     },
     {
@@ -1046,7 +1159,7 @@
         "flutter/modules/module_ptilo/lib/src/ptilo_interactive_workspace.dart"
       ],
       "requires_backend": true,
-      "status": "PARTIAL",
+      "status": "VERIFIED",
       "required_dart_symbols": [
         "PtiloDiscoverView",
         "PtiloInteractiveWorkspace"
@@ -1081,7 +1194,7 @@
         "flutter/modules/module_ptilo/lib/src/ptilo_interactive_workspace.dart"
       ],
       "requires_backend": true,
-      "status": "PARTIAL",
+      "status": "VERIFIED",
       "required_dart_symbols": [
         "PtiloDiscoverView",
         "PtiloInteractiveWorkspace"
@@ -1118,6 +1231,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "showPtiloDockCustomizeDialog"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/dialogs_slice/baseline_desktop_62_dialog_dock_customize.png",
+        "venire": "docs/parity/screenshots/dialogs_slice/venire_desktop_62_dialog_dock_customize.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/dialogs_slice_visual_parity.md"
       ]
     },
     {
@@ -1135,6 +1255,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "PtiloDownloadsView"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/me_library_slice/baseline_desktop_18_downloads.png",
+        "venire": "docs/parity/screenshots/me_library_slice/venire_desktop_18_downloads.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/me_library_slice_visual_parity.md"
       ]
     },
     {
@@ -1203,6 +1330,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "PtiloLibraryView"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/me_library_slice/baseline_desktop_14_keep.png",
+        "venire": "docs/parity/screenshots/me_library_slice/venire_desktop_14_keep.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/me_library_slice_visual_parity.md"
       ]
     },
     {
@@ -1220,6 +1354,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "PtiloLibraryView"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/me_library_slice/baseline_desktop_12_library_bookmarks.png",
+        "venire": "docs/parity/screenshots/me_library_slice/venire_desktop_12_library_bookmarks.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/me_library_slice_visual_parity.md"
       ]
     },
     {
@@ -1237,6 +1378,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "PtiloSystemSettingsDetailPane"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/dialogs_slice/baseline_desktop_66_dialog_mute.png",
+        "venire": "docs/parity/screenshots/dialogs_slice/venire_desktop_66_dialog_mute.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/dialogs_slice_visual_parity.md"
       ]
     },
     {
@@ -1288,6 +1436,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "showPtiloPersonalProfileDialog"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/me_library_slice/baseline_desktop_57_dialog_personal_profile.png",
+        "venire": "docs/parity/screenshots/me_library_slice/venire_desktop_57_dialog_personal_profile.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/me_library_slice_visual_parity.md"
       ]
     },
     {
@@ -1305,6 +1460,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "showPtiloTagWorkspaceDialog"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/dialogs_slice/baseline_desktop_64_dialog_prime_tags.png",
+        "venire": "docs/parity/screenshots/dialogs_slice/venire_desktop_64_dialog_prime_tags.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/dialogs_slice_visual_parity.md"
       ]
     },
     {
@@ -1322,6 +1484,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "PtiloR18View"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/me_library_slice/baseline_desktop_16_r18.png",
+        "venire": "docs/parity/screenshots/me_library_slice/venire_desktop_16_r18.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/me_library_slice_visual_parity.md"
       ]
     },
     {
@@ -1336,7 +1505,7 @@
         "flutter/modules/module_ptilo/lib/src/ptilo_ranking_and_search_views.dart"
       ],
       "requires_backend": true,
-      "status": "PARTIAL",
+      "status": "VERIFIED",
       "required_dart_symbols": [
         "PtiloRankingView"
       ],
@@ -1347,7 +1516,7 @@
         "flutter/modules/module_ptilo/test/ptilo_discover_search_golden_test.dart"
       ],
       "required_test_anchors": [
-        "ptilo_ranking_page"
+        "venire_desktop_06_ranking_with_date.png"
       ],
       "parity_evidence": [
         "docs/parity/reports/discover_search_slice_visual_parity.md"
@@ -1355,7 +1524,8 @@
       "screenshot_evidence": {
         "baseline": "docs/parity/screenshots/discover_search_slice/baseline_desktop_06_ranking_with_date.png",
         "venire": "docs/parity/screenshots/discover_search_slice/venire_desktop_06_ranking_with_date.png"
-      }
+      },
+      "notes": "原申报锚点 ptilo_ranking_page 不存在，已改为 venire_desktop_06_ranking_with_date.png（测试中榜单页的 golden 断言；文件内仅有控件级 key ptilo_ranking_date_clear_btn，无页面级 ValueKey）。"
     },
     {
       "id": "ui.screen.ptilo_recommend_page",
@@ -1370,7 +1540,7 @@
         "flutter/modules/module_ptilo/lib/src/ptilo_interactive_workspace.dart"
       ],
       "requires_backend": true,
-      "status": "PARTIAL",
+      "status": "VERIFIED",
       "required_dart_symbols": [
         "PtiloRecommendView",
         "PtiloInteractiveWorkspace"
@@ -1407,6 +1577,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "PtiloRecommendationHistoryView"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/me_library_slice/baseline_desktop_17_recommendation_history.png",
+        "venire": "docs/parity/screenshots/me_library_slice/venire_desktop_17_recommendation_history.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/me_library_slice_visual_parity.md"
       ]
     },
     {
@@ -1424,6 +1601,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "showPtiloFollowingUsersDialog"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/dialogs_slice/baseline_desktop_68_dialog_recommended_artists.png",
+        "venire": "docs/parity/screenshots/dialogs_slice/venire_desktop_68_dialog_recommended_artists.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/dialogs_slice_visual_parity.md"
       ]
     },
     {
@@ -1441,6 +1625,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "showPtiloReverseSearchDialog"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/dialogs_slice/baseline_desktop_67_dialog_reverse_search.png",
+        "venire": "docs/parity/screenshots/dialogs_slice/venire_desktop_67_dialog_reverse_search.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/dialogs_slice_visual_parity.md"
       ]
     },
     {
@@ -1458,6 +1649,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "showPtiloSeriesDialog"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/dialogs_slice/baseline_desktop_60_dialog_series.png",
+        "venire": "docs/parity/screenshots/dialogs_slice/venire_desktop_60_dialog_series.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/dialogs_slice_visual_parity.md"
       ]
     },
     {
@@ -1475,6 +1673,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "showPtiloThumbnailBarCustomizeDialog"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/dialogs_slice/baseline_desktop_63_dialog_thumbnail_customize.png",
+        "venire": "docs/parity/screenshots/dialogs_slice/venire_desktop_63_dialog_thumbnail_customize.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/dialogs_slice_visual_parity.md"
       ]
     },
     {
@@ -1509,6 +1714,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "PtiloLibraryView"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/me_library_slice/baseline_desktop_15_watch_later.png",
+        "venire": "docs/parity/screenshots/me_library_slice/venire_desktop_15_watch_later.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/me_library_slice_visual_parity.md"
       ]
     },
     {
@@ -1606,6 +1818,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "showPtiloSearchFilterSheet"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/dialogs_slice/baseline_desktop_55_dialog_mirror_filter.png",
+        "venire": "docs/parity/screenshots/dialogs_slice/venire_desktop_55_dialog_mirror_filter.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/dialogs_slice_visual_parity.md"
       ]
     },
     {
@@ -1620,7 +1839,7 @@
         "flutter/modules/module_ptilo/lib/src/ptilo_extra_pages_and_panes.dart"
       ],
       "requires_backend": true,
-      "status": "PARTIAL",
+      "status": "VERIFIED",
       "required_dart_symbols": [
         "PtiloNovelRecommendationView",
         "PtiloNovelRecommendationCardStream"
@@ -1657,6 +1876,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "PtiloQuickReviewPage"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/detail_readers_slice/baseline_desktop_19_quick_review_start.png",
+        "venire": "docs/parity/screenshots/detail_readers_slice/venire_desktop_19_quick_review_start.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/detail_readers_slice_visual_parity.md"
       ]
     },
     {
@@ -1674,6 +1900,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "PtiloStackReviewPlaygroundPane"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/detail_readers_slice/baseline_desktop_21_quick_review_stack_lab.png",
+        "venire": "docs/parity/screenshots/detail_readers_slice/venire_desktop_21_quick_review_stack_lab.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/detail_readers_slice_visual_parity.md"
       ]
     },
     {
@@ -1828,6 +2061,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "PtiloStatsView"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/me_library_slice/baseline_desktop_22_statistics.png",
+        "venire": "docs/parity/screenshots/me_library_slice/venire_desktop_22_statistics.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/me_library_slice_visual_parity.md"
       ]
     },
     {
@@ -1956,6 +2196,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "PtiloSystemSettingsDetailPane"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/settings_slice/baseline_desktop_45_settings_about.png",
+        "venire": "docs/parity/screenshots/settings_slice/venire_desktop_45_settings_about.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/settings_slice_visual_parity.md"
       ]
     },
     {
@@ -1973,6 +2220,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "showPtiloAuthManageDialog"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/me_library_slice/baseline_desktop_56_dialog_auth_manage.png",
+        "venire": "docs/parity/screenshots/me_library_slice/venire_desktop_56_dialog_auth_manage.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/me_library_slice_visual_parity.md"
       ]
     },
     {
@@ -1990,6 +2244,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "PtiloSystemSettingsDetailPane"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/settings_slice/baseline_desktop_43_settings_backup_restore.png",
+        "venire": "docs/parity/screenshots/settings_slice/venire_desktop_43_settings_backup_restore.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/settings_slice_visual_parity.md"
       ]
     },
     {
@@ -2007,6 +2268,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "PtiloSystemSettingsDetailPane"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/settings_slice/baseline_desktop_39_settings_favorites.png",
+        "venire": "docs/parity/screenshots/settings_slice/venire_desktop_39_settings_favorites.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/settings_slice_visual_parity.md"
       ]
     },
     {
@@ -2024,6 +2292,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "PtiloNetworkSettingsPane"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/settings_slice/baseline_desktop_28_settings_direct_test.png",
+        "venire": "docs/parity/screenshots/settings_slice/venire_desktop_28_settings_direct_test.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/settings_slice_visual_parity.md"
       ]
     },
     {
@@ -2058,6 +2333,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "showPtiloFollowingUsersDialog"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/me_library_slice/baseline_desktop_58_dialog_following_users.png",
+        "venire": "docs/parity/screenshots/me_library_slice/venire_desktop_58_dialog_following_users.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/me_library_slice_visual_parity.md"
       ]
     },
     {
@@ -2075,6 +2357,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "PtiloBentoDetailView"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/detail_readers_slice/baseline_desktop_46_inspector_illust_side.png",
+        "venire": "docs/parity/screenshots/detail_readers_slice/venire_desktop_46_inspector_illust_side.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/detail_readers_slice_visual_parity.md"
       ]
     },
     {
@@ -2126,6 +2415,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "PtiloMePage"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/me_library_slice/baseline_desktop_23_me.png",
+        "venire": "docs/parity/screenshots/me_library_slice/venire_desktop_23_me.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/me_library_slice_visual_parity.md"
       ]
     },
     {
@@ -2143,6 +2439,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "PtiloNovelWorkspaceView"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/detail_readers_slice/baseline_desktop_48_inspector_novel.png",
+        "venire": "docs/parity/screenshots/detail_readers_slice/venire_desktop_48_inspector_novel.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/detail_readers_slice_visual_parity.md"
       ]
     },
     {
@@ -2177,6 +2480,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "showPtiloSearchFilterSheet"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/dialogs_slice/baseline_desktop_54_dialog_search_filter.png",
+        "venire": "docs/parity/screenshots/dialogs_slice/venire_desktop_54_dialog_search_filter.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/dialogs_slice_visual_parity.md"
       ]
     },
     {
@@ -2192,7 +2502,7 @@
         "flutter/modules/module_ptilo/lib/src/ptilo_ranking_and_search_views.dart"
       ],
       "requires_backend": true,
-      "status": "PARTIAL",
+      "status": "VERIFIED",
       "required_dart_symbols": [
         "PtiloSearchView"
       ],
@@ -2228,6 +2538,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "PtiloSettingsView"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/settings_slice/baseline_desktop_26_settings_home.png",
+        "venire": "docs/parity/screenshots/settings_slice/venire_desktop_26_settings_home.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/settings_slice_visual_parity.md"
       ]
     },
     {
@@ -2245,6 +2562,13 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "PtiloSettingsView"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/settings_slice/baseline_desktop_26_settings_home.png",
+        "venire": "docs/parity/screenshots/settings_slice/venire_desktop_26_settings_home.png"
+      },
+      "parity_evidence": [
+        "docs/parity/reports/settings_slice_visual_parity.md"
       ]
     },
     {

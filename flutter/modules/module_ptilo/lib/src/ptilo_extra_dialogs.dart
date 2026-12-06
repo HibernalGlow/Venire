@@ -3,6 +3,7 @@ import 'package:module_ptilo/i18n/strings.g.dart';
 import 'package:venire_bento_detail/venire_bento_detail.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
+import 'ptilo_dock_customization_dialog.dart';
 import 'ptilo_masonry_grid.dart';
 import 'ptilo_navigation_shell.dart';
 import 'ptilo_settings_l10n.dart';
@@ -396,6 +397,20 @@ Future<void> showPtiloDockCustomizeDialog(
                     ),
                   ],
                 ),
+                if (settingsStore != null) ...[
+                  const SizedBox(height: 12),
+                  FilledButton.tonalIcon(
+                    key: const ValueKey('dlg_dock_reorder_tabs_btn'),
+                    onPressed: () => showPtiloDockCustomizationDialog(
+                      context,
+                      settingsStore: settingsStore,
+                    ),
+                    icon: const Icon(Icons.reorder_rounded, size: 16),
+                    label: Text(
+                      ptiloL10n(context, '调整侧栏导航项顺序与显隐', 'Reorder & Hide Navigation Items'),
+                    ),
+                  ),
+                ],
               ] else ...[
                 Text(
                   ptiloL10n(
@@ -495,55 +510,47 @@ Future<void> showSearchProviderVisibilityDialog(
   );
 }
 
-/// 1:1 对齐 `PtiloDanmakuControlSheet.kt`：弹幕数据源与垃圾过滤控制抽屉。
+/// 1:1 对齐 `PtiloDanmakuControlSheet.kt`：弹幕数据源与垃圾过滤控制抽屉
+/// （升级为 VenireAdaptiveSheet：手机端 FlClash SnapSheet / 桌面端 FlClash SideSheet）。
 Future<void> showPtiloDanmakuControlSheet(
   BuildContext context,
   PtiloWorkspaceController controller,
 ) {
-  return showModalBottomSheet<void>(
+  return VenireAdaptiveSheet.show<void>(
     context: context,
-    showDragHandle: true,
-    builder: (context) => VenireExpressiveThemeBridge(
-      child: SafeArea(
-        child: Padding(
-          key: const ValueKey('ptilo_danmaku_control_sheet'),
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-          child: ListenableBuilder(
-            listenable: controller,
-            builder: (context, _) => Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+    title: t.ptilo.danmaku_sources_filter_controls,
+    fitsContent: true,
+    builder: (context, scrollController) => SingleChildScrollView(
+      controller: scrollController,
+      key: const ValueKey('ptilo_danmaku_control_sheet'),
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      child: ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            PtiloSegmentedSwitchTile(
+              index: 0,
+              count: 1,
+              title: t.ptilo.enable_shaft_spam_comment_filter,
+              value: controller.danmakuSpamFilterEnabled,
+              onChanged: controller.toggleDanmakuSpamFilter,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
               children: [
-                Text(
-                  t.ptilo.danmaku_sources_filter_controls,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
+                for (final src in DanmakuSource.values)
+                  FilterChip(
+                    label: Text(src.label),
+                    selected: controller.danmakuSources.contains(src),
+                    onSelected: (v) => controller.toggleDanmakuSource(src, v),
                   ),
-                ),
-                const SizedBox(height: 10),
-                PtiloSegmentedSwitchTile(
-                  index: 0,
-                  count: 1,
-                  title: t.ptilo.enable_shaft_spam_comment_filter,
-                  value: controller.danmakuSpamFilterEnabled,
-                  onChanged: controller.toggleDanmakuSpamFilter,
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    for (final src in DanmakuSource.values)
-                      FilterChip(
-                        label: Text(src.label),
-                        selected: controller.danmakuSources.contains(src),
-                        onSelected: (v) => controller.toggleDanmakuSource(src, v),
-                      ),
-                  ],
-                ),
               ],
             ),
-          ),
+          ],
         ),
       ),
     ),

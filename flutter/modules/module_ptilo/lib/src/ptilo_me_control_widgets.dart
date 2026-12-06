@@ -7,6 +7,7 @@ import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 import 'package:venire_widget_board/venire_widget_board.dart';
 
+import 'ptilo_action_controls.dart';
 import 'ptilo_masonry_grid.dart';
 import 'ptilo_me_widgets.dart';
 import 'ptilo_navigation_shell.dart';
@@ -487,22 +488,25 @@ class _PtiloMotionShowcaseViewState extends State<PtiloMotionShowcaseView> {
         children: [
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: M3EButtonGroup(
-              type: M3EButtonGroupType.connected,
-              size: M3EButtonSize.xs,
-              style: M3EButtonStyle.tonal,
-              selectedIndex: _selected,
-              selectionRequired: true,
-              onSelectedIndexChanged: (idx) {
-                if (idx != null) setState(() => _selected = idx);
-              },
-              actions: [
-                for (final c in _categories)
-                  M3EButtonGroupAction(
-                    icon: Icon(c.$2, size: 16),
-                    label: Text(isPhone ? '' : c.$1),
-                  ),
-              ],
+            child: ptiloConnectedTabScope(
+              context,
+              child: M3EButtonGroup(
+                type: M3EButtonGroupType.connected,
+                size: ptiloConnectedTabSize,
+                style: M3EButtonStyle.tonal,
+                selectedIndex: _selected,
+                selectionRequired: true,
+                onSelectedIndexChanged: (idx) {
+                  if (idx != null) setState(() => _selected = idx);
+                },
+                actions: [
+                  for (final c in _categories)
+                    M3EButtonGroupAction(
+                      icon: Icon(c.$2, size: 18),
+                      label: Text(isPhone ? '' : c.$1),
+                    ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 12),

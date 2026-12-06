@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:module_ptilo/i18n/strings.g.dart';
 import 'package:venire_design_system/venire_design_system.dart';
@@ -5,6 +7,7 @@ import 'package:venire_design_system/venire_design_system.dart';
 import 'ptilo_feed_cards.dart';
 import 'ptilo_masonry_grid.dart';
 import 'ptilo_navigation_shell.dart';
+import 'ptilo_settings_store.dart';
 import 'ptilo_vector_icons.dart';
 import 'ptilo_workspace_controller.dart';
 
@@ -57,6 +60,7 @@ class PtiloDiscoverView extends StatefulWidget {
     this.onSync,
     this.desktopMoreMenu,
     this.initialSubChannel,
+    this.settingsStore,
   });
 
   final PtiloWorkspaceController controller;
@@ -72,16 +76,14 @@ class PtiloDiscoverView extends StatefulWidget {
   final VoidCallback? onSync;
   final Widget? desktopMoreMenu;
   final PtiloDiscoverChannel? initialSubChannel;
+  final PtiloSettingsStore? settingsStore;
 
   @override
   State<PtiloDiscoverView> createState() => _PtiloDiscoverViewState();
 }
 
 class _PtiloDiscoverViewState extends State<PtiloDiscoverView> {
-  PtiloDiscoverChannel? _subChannel;
-  PtiloDiscoverRankingPeriod _rankingPeriod = PtiloDiscoverRankingPeriod.day;
-  bool _isReordering = false;
-  List<String> _moduleOrder = const [
+  static const List<String> _kDefaultModuleOrder = [
     'hot_tags',
     'hottest',
     'monthly',
@@ -89,10 +91,63 @@ class _PtiloDiscoverViewState extends State<PtiloDiscoverView> {
     'pixivision',
   ];
 
+  PtiloDiscoverChannel? _subChannel;
+  PtiloDiscoverRankingPeriod _rankingPeriod = PtiloDiscoverRankingPeriod.day;
+  bool _isReordering = false;
+  List<String> _moduleOrder = List<String>.of(_kDefaultModuleOrder);
+
   @override
   void initState() {
     super.initState();
     _subChannel = widget.initialSubChannel;
+    _moduleOrder = _loadSavedModuleOrder();
+  }
+
+  List<String> _loadSavedModuleOrder() {
+    final raw = widget.settingsStore?.stringValue(
+      'discover.shelfModuleOrder',
+      '',
+    );
+    if (raw != null && raw.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) {
+          final parsed = <String>[];
+          for (final id in decoded.whereType<String>()) {
+            if (_kDefaultModuleOrder.contains(id) && !parsed.contains(id)) {
+              parsed.add(id);
+            }
+          }
+          for (final id in _kDefaultModuleOrder) {
+            if (!parsed.contains(id)) parsed.add(id);
+          }
+          if (parsed.isNotEmpty) return parsed;
+        }
+      } catch (_) {}
+    }
+    return List<String>.of(_kDefaultModuleOrder);
+  }
+
+  void _persistModuleOrder() {
+    widget.settingsStore?.setValue(
+      'discover.shelfModuleOrder',
+      jsonEncode(_moduleOrder),
+    );
+  }
+
+  void _moveModule(int index, int targetIndex) {
+    if (index < 0 ||
+        index >= _moduleOrder.length ||
+        targetIndex < 0 ||
+        targetIndex >= _moduleOrder.length ||
+        index == targetIndex) {
+      return;
+    }
+    setState(() {
+      final item = _moduleOrder.removeAt(index);
+      _moduleOrder.insert(targetIndex, item);
+    });
+    _persistModuleOrder();
   }
 
   @override
@@ -141,14 +196,14 @@ class _PtiloDiscoverViewState extends State<PtiloDiscoverView> {
           const Spacer(),
           PtiloStandaloneIconSquare(
             vectorIcon: PtiloVectorIconData.backup,
-            size: 34,
+            size: kPtiloTopBarActionSize,
             onTap: widget.onSync ?? c.triggerCloudSync,
           ),
           const SizedBox(width: 6),
           PtiloStandaloneIconSquare(
             key: const ValueKey('ptilo_mobile_settings_button'),
             vectorIcon: PtiloVectorIconData.settings,
-            size: 34,
+            size: kPtiloTopBarActionSize,
             onTap: widget.onOpenSettings,
           ),
         ],
@@ -332,7 +387,6 @@ class _PtiloDiscoverViewState extends State<PtiloDiscoverView> {
                       if (isCompact)
                         PtiloStandaloneIconSquare(
                           vectorIcon: PtiloVectorIconData.listView,
-                          size: 36,
                           onTap: () => setState(
                             () => _subChannel = PtiloDiscoverChannel.recommend,
                           ),
@@ -361,13 +415,13 @@ class _PtiloDiscoverViewState extends State<PtiloDiscoverView> {
                             onTap: () =>
                                 setState(() => _isReordering = !_isReordering),
                             child: SizedBox(
-                              width: isCompact ? 36 : 38,
-                              height: isCompact ? 36 : 38,
+                              width: kPtiloActionButtonSize,
+                              height: kPtiloActionButtonSize,
                               child: Icon(
                                 _isReordering
                                     ? Icons.check_rounded
                                     : Icons.edit_outlined,
-                                size: 18,
+                                size: kPtiloActionIconSize,
                                 color: _isReordering
                                     ? scheme.onPrimaryContainer
                                     : scheme.onSurfaceVariant,
@@ -380,13 +434,11 @@ class _PtiloDiscoverViewState extends State<PtiloDiscoverView> {
                       PtiloStandaloneIconSquare(
                         key: const ValueKey('ptilo_discover_search_button'),
                         vectorIcon: PtiloVectorIconData.search,
-                        size: isCompact ? 36 : 38,
                         onTap: widget.onOpenSearch,
                       ),
                       SizedBox(width: isCompact ? 6 : 8),
                       PtiloStandaloneIconSquare(
                         vectorIcon: PtiloVectorIconData.refresh,
-                        size: isCompact ? 36 : 38,
                         onTap: c.hydrateFromBackend,
                       ),
                       if (!isCompact) ...[
@@ -430,20 +482,21 @@ class _PtiloDiscoverViewState extends State<PtiloDiscoverView> {
                             ),
                           ),
                           TextButton(
-                            onPressed: () => setState(() {
-                              _moduleOrder = const [
-                                'hot_tags',
-                                'hottest',
-                                'monthly',
-                                'latest',
-                                'pixivision',
-                              ];
-                            }),
+                            key: const ValueKey('ptilo_discover_reorder_reset'),
+                            onPressed: () {
+                              setState(() {
+                                _moduleOrder = List<String>.of(_kDefaultModuleOrder);
+                              });
+                              _persistModuleOrder();
+                            },
                             child: const Text('重置默认'),
                           ),
                           FilledButton.tonal(
-                            onPressed: () =>
-                                setState(() => _isReordering = false),
+                            key: const ValueKey('ptilo_discover_reorder_done'),
+                            onPressed: () {
+                              _persistModuleOrder();
+                              setState(() => _isReordering = false);
+                            },
                             child: const Text('完成'),
                           ),
                         ],
@@ -462,7 +515,55 @@ class _PtiloDiscoverViewState extends State<PtiloDiscoverView> {
                 horizontalPad,
                 i == _moduleOrder.length - 1 ? (isCompact ? 96 : 24) : 14,
               ),
-              sliver: SliverToBoxAdapter(child: buildModule(_moduleOrder[i])),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_isReordering)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            TextButton.icon(
+                              key: ValueKey('discover_pin_${_moduleOrder[i]}'),
+                              onPressed: i == 0 ? null : () => _moveModule(i, 0),
+                              icon: const Icon(
+                                Icons.vertical_align_top_rounded,
+                                size: 15,
+                              ),
+                              label: const Text('置顶'),
+                            ),
+                            IconButton(
+                              key: ValueKey('discover_up_${_moduleOrder[i]}'),
+                              visualDensity: VisualDensity.compact,
+                              tooltip: '上移',
+                              onPressed:
+                                  i == 0 ? null : () => _moveModule(i, i - 1),
+                              icon: const Icon(
+                                Icons.arrow_upward_rounded,
+                                size: 16,
+                              ),
+                            ),
+                            IconButton(
+                              key: ValueKey('discover_down_${_moduleOrder[i]}'),
+                              visualDensity: VisualDensity.compact,
+                              tooltip: '下移',
+                              onPressed: i == _moduleOrder.length - 1
+                                  ? null
+                                  : () => _moveModule(i, i + 1),
+                              icon: const Icon(
+                                Icons.arrow_downward_rounded,
+                                size: 16,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    buildModule(_moduleOrder[i]),
+                  ],
+                ),
+              ),
             ),
           ],
         ],
@@ -530,13 +631,13 @@ class _PtiloDiscoverViewState extends State<PtiloDiscoverView> {
                       const Spacer(),
                       PtiloStandaloneIconSquare(
                         vectorIcon: PtiloVectorIconData.backup,
-                        size: 34,
+                        size: kPtiloTopBarActionSize,
                         onTap: widget.onSync ?? c.triggerCloudSync,
                       ),
                       const SizedBox(width: 6),
                       PtiloStandaloneIconSquare(
                         vectorIcon: PtiloVectorIconData.settings,
-                        size: 34,
+                        size: kPtiloTopBarActionSize,
                         onTap: widget.onOpenSettings,
                       ),
                     ],
@@ -553,80 +654,96 @@ class _PtiloDiscoverViewState extends State<PtiloDiscoverView> {
                             key: const ValueKey(
                               'ptilo_discover_subchannel_back',
                             ),
-                            visualDensity: VisualDensity.compact,
+                            style: IconButton.styleFrom(
+                              fixedSize: const Size.square(
+                                kPtiloConnectedTabHeight,
+                              ),
+                              padding: EdgeInsets.zero,
+                            ),
                             onPressed: () =>
                                 setState(() => _subChannel = null),
                             icon: const Icon(
                               Icons.arrow_back_rounded,
-                              size: 18,
+                              size: 20,
                             ),
                           ),
                           const SizedBox(width: 8),
-                          M3EButtonGroup(
-                            key: const ValueKey(
-                              'ptilo_discover_channel_tabs',
+                          ptiloConnectedTabScope(
+                            context,
+                            child: M3EButtonGroup(
+                              key: const ValueKey(
+                                'ptilo_discover_channel_tabs',
+                              ),
+                              type: M3EButtonGroupType.connected,
+                              size: ptiloConnectedTabSize,
+                              style: M3EButtonStyle.tonal,
+                              selectedIndex: channel.index,
+                              selectionRequired: true,
+                              onSelectedIndexChanged: (idx) {
+                                if (idx == null) return;
+                                final next = PtiloDiscoverChannel.values[idx];
+                                setState(() => _subChannel = next);
+                                if (next == PtiloDiscoverChannel.ranking) {
+                                  c.setActiveRanking(_rankingPeriod.dimension);
+                                }
+                              },
+                              actions: [
+                                for (final ch in PtiloDiscoverChannel.values)
+                                  M3EButtonGroupAction(label: Text(ch.label)),
+                              ],
                             ),
-                            type: M3EButtonGroupType.connected,
-                            size: M3EButtonSize.xs,
-                            style: M3EButtonStyle.tonal,
-                            selectedIndex: channel.index,
-                            selectionRequired: true,
-                            onSelectedIndexChanged: (idx) {
-                              if (idx == null) return;
-                              final next = PtiloDiscoverChannel.values[idx];
-                              setState(() => _subChannel = next);
-                              if (next == PtiloDiscoverChannel.ranking) {
-                                c.setActiveRanking(_rankingPeriod.dimension);
-                              }
-                            },
-                            actions: [
-                              for (final ch in PtiloDiscoverChannel.values)
-                                M3EButtonGroupAction(label: Text(ch.label)),
-                            ],
                           ),
                         ],
                       ),
                     );
 
                     final trailingItems = [
-                      M3EButtonGroup(
-                        type: M3EButtonGroupType.connected,
-                        size: M3EButtonSize.xs,
-                        style: M3EButtonStyle.tonal,
-                        selectedIndex: switch (c.mediaLens) {
-                          PtiloMediaLens.all => 0,
-                          PtiloMediaLens.illust => 1,
-                          PtiloMediaLens.novel => 2,
-                          _ => 0,
-                        },
-                        selectionRequired: true,
-                        onSelectedIndexChanged: (idx) {
-                          if (idx == null) return;
-                          c.setMediaLens(switch (idx) {
-                            1 => PtiloMediaLens.illust,
-                            2 => PtiloMediaLens.novel,
-                            _ => PtiloMediaLens.all,
-                          });
-                        },
-                        actions: const [
-                          M3EButtonGroupAction(
-                            icon: Icon(Icons.apps_rounded, size: 14),
-                            label: Text('全部'),
+                      ptiloConnectedTabScope(
+                        context,
+                        child: M3EButtonGroup(
+                          key: const ValueKey(
+                            'ptilo_discover_media_lens_group',
                           ),
-                          M3EButtonGroupAction(
-                            icon: Icon(Icons.image_rounded, size: 14),
-                            label: Text('插画·漫画'),
-                          ),
-                          M3EButtonGroupAction(
-                            icon: Icon(Icons.menu_book_rounded, size: 14),
-                            label: Text('小说'),
-                          ),
-                        ],
+                          type: M3EButtonGroupType.connected,
+                          size: ptiloConnectedTabSize,
+                          style: M3EButtonStyle.tonal,
+                          selectedIndex: switch (c.mediaLens) {
+                            PtiloMediaLens.all => 0,
+                            PtiloMediaLens.novel => 2,
+                            _ => 1,
+                          },
+                          selectionRequired: true,
+                          onSelectedIndexChanged: (idx) {
+                            if (idx == null) return;
+                            c.setMediaLens(switch (idx) {
+                              1 => PtiloMediaLens.illust,
+                              2 => PtiloMediaLens.novel,
+                              _ => PtiloMediaLens.all,
+                            });
+                          },
+                          actions: [
+                            M3EButtonGroupAction(
+                              icon: const Icon(Icons.apps_rounded, size: 16),
+                              label: Text(t.ptilo.all),
+                            ),
+                            M3EButtonGroupAction(
+                              icon: const Icon(Icons.image_rounded, size: 16),
+                              label: Text(t.ptilo.illustrations_manga),
+                            ),
+                            M3EButtonGroupAction(
+                              icon: const Icon(
+                                Icons.menu_book_rounded,
+                                size: 16,
+                              ),
+                              label: Text(t.ptilo.novel),
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(width: 6),
                       PtiloStandaloneIconSquare(
                         vectorIcon: PtiloVectorIconData.play,
-                        size: 36,
+                        size: kPtiloConnectedTabHeight,
                         onTap: widget.onOpenQuickReview,
                       ),
                       const SizedBox(width: 6),
@@ -634,13 +751,12 @@ class _PtiloDiscoverViewState extends State<PtiloDiscoverView> {
                         vectorIcon: c.layoutMode == PtiloFeedLayoutMode.grid
                             ? PtiloVectorIconData.gridView
                             : PtiloVectorIconData.listView,
-                        size: 36,
                         onTap: c.cycleLayoutMode,
                       ),
                       const SizedBox(width: 6),
                       PtiloStandaloneIconSquare(
                         vectorIcon: PtiloVectorIconData.refresh,
-                        size: 36,
+                        size: kPtiloConnectedTabHeight,
                         onTap: c.hydrateFromBackend,
                       ),
                     ];
@@ -695,23 +811,26 @@ class _PtiloDiscoverViewState extends State<PtiloDiscoverView> {
                   const SizedBox(height: 10),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
-                    child: M3EButtonGroup(
-                      key: const ValueKey('ptilo_discover_ranking_periods'),
-                      type: M3EButtonGroupType.connected,
-                      size: M3EButtonSize.xs,
-                      style: M3EButtonStyle.tonal,
-                      selectedIndex: _rankingPeriod.index,
-                      selectionRequired: true,
-                      onSelectedIndexChanged: (idx) {
-                        if (idx == null) return;
-                        final period = PtiloDiscoverRankingPeriod.values[idx];
-                        setState(() => _rankingPeriod = period);
-                        c.setActiveRanking(period.dimension);
-                      },
-                      actions: [
-                        for (final p in PtiloDiscoverRankingPeriod.values)
-                          M3EButtonGroupAction(label: Text(p.label)),
-                      ],
+                    child: ptiloConnectedTabScope(
+                      context,
+                      child: M3EButtonGroup(
+                        key: const ValueKey('ptilo_discover_ranking_periods'),
+                        type: M3EButtonGroupType.connected,
+                        size: ptiloConnectedTabSize,
+                        style: M3EButtonStyle.tonal,
+                        selectedIndex: _rankingPeriod.index,
+                        selectionRequired: true,
+                        onSelectedIndexChanged: (idx) {
+                          if (idx == null) return;
+                          final period = PtiloDiscoverRankingPeriod.values[idx];
+                          setState(() => _rankingPeriod = period);
+                          c.setActiveRanking(period.dimension);
+                        },
+                        actions: [
+                          for (final p in PtiloDiscoverRankingPeriod.values)
+                            M3EButtonGroupAction(label: Text(p.label)),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -749,9 +868,15 @@ class _PtiloDiscoverViewState extends State<PtiloDiscoverView> {
                   blockedTags: c.mutedTags.toSet(),
                   onOpenDetail: () => widget.onOpenDetail(art),
                   onToggleBookmark: () => c.toggleBookmark(art),
+                  onToggleKeep: () => c.toggleKeep(art),
                   onOpenArtist: () =>
                       widget.onOpenArtist(art.artistId, art.artistName),
                   onQuickDownload: () => c.enqueueDownload(art),
+                  onToggleFavoriteTag: c.toggleFavoriteTag,
+                  onToggleMuteTag: (tag) => c.mutedTags.contains(tag)
+                      ? c.removeMuteTag(tag)
+                      : c.addMuteTag(tag),
+                  onSearchTagFromMenu: widget.onOpenTagSearch,
                 ),
               );
             },
@@ -811,6 +936,12 @@ class _DiscoverHorizontalShelfList extends StatelessWidget {
       blockedTags: controller.mutedTags.toSet(),
       onOpenDetail: () => onOpenDetail(art),
       onToggleBookmark: () => controller.toggleBookmark(art),
+      onToggleKeep: () => controller.toggleKeep(art),
+      onQuickDownload: () => controller.enqueueDownload(art),
+      onToggleFavoriteTag: controller.toggleFavoriteTag,
+      onToggleMuteTag: (tag) => controller.mutedTags.contains(tag)
+          ? controller.removeMuteTag(tag)
+          : controller.addMuteTag(tag),
       onOpenArtist: () => onOpenArtist(art.artistId, art.artistName),
     );
 
