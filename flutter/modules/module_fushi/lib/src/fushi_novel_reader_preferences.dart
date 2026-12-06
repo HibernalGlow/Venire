@@ -1,0 +1,92 @@
+import 'package:flutter/material.dart';
+
+/// Fushi 小说阅读器护眼配色预设（对齐原版 Ptilo 小说阅读器排版定制）。
+enum FushiNovelThemePreset {
+  system('跟随系统'),
+  sepia('暖纸护眼'),
+  sage('豆沙柔绿'),
+  amoled('暗夜纯黑');
+
+  const FushiNovelThemePreset(this.label);
+  final String label;
+
+  Color? backgroundColor(ColorScheme scheme) => switch (this) {
+    FushiNovelThemePreset.system => null,
+    FushiNovelThemePreset.sepia => const Color(0xFFF6EFE2),
+    FushiNovelThemePreset.sage => const Color(0xFFE7F0E5),
+    FushiNovelThemePreset.amoled => const Color(0xFF0A0A0A),
+  };
+
+  Color? foregroundColor(ColorScheme scheme) => switch (this) {
+    FushiNovelThemePreset.system => null,
+    FushiNovelThemePreset.sepia => const Color(0xFF33291E),
+    FushiNovelThemePreset.sage => const Color(0xFF1F3021),
+    FushiNovelThemePreset.amoled => const Color(0xFFE6E6E6),
+  };
+}
+
+/// Fushi 小说阅读器排版、护眼配色、TTS 语速与断点进度单源状态：
+/// 设置页与嵌入式小说阅读器实时双向同步。
+final class FushiNovelReaderPreferences extends ChangeNotifier {
+  double _fontSize = 17.0;
+  double _lineHeight = 1.85;
+  double _horizontalPadding = 28.0;
+  double _ttsSpeed = 1.0;
+  bool _autoRestoreProgress = true;
+  FushiNovelThemePreset _themePreset = FushiNovelThemePreset.system;
+  final Map<String, int> _savedPageByUri = <String, int>{};
+
+  double get fontSize => _fontSize;
+  double get lineHeight => _lineHeight;
+  double get horizontalPadding => _horizontalPadding;
+  double get ttsSpeed => _ttsSpeed;
+  bool get autoRestoreProgress => _autoRestoreProgress;
+  FushiNovelThemePreset get themePreset => _themePreset;
+
+  int? savedPageFor(String uri) => _savedPageByUri[uri];
+
+  void savePageFor(String uri, int page) {
+    if (uri.trim().isEmpty || page < 0) return;
+    _savedPageByUri[uri] = page;
+  }
+
+  void setFontSize(double value) {
+    final next = value.clamp(13.0, 28.0);
+    if ((next - _fontSize).abs() < 0.01) return;
+    _fontSize = next;
+    notifyListeners();
+  }
+
+  void setLineHeight(double value) {
+    final next = value.clamp(1.4, 2.4);
+    if ((next - _lineHeight).abs() < 0.01) return;
+    _lineHeight = next;
+    notifyListeners();
+  }
+
+  void setHorizontalPadding(double value) {
+    final next = value.clamp(14.0, 56.0);
+    if ((next - _horizontalPadding).abs() < 0.5) return;
+    _horizontalPadding = next;
+    notifyListeners();
+  }
+
+  void setTtsSpeed(double value) {
+    final next = value.clamp(0.75, 2.0);
+    if ((next - _ttsSpeed).abs() < 0.01) return;
+    _ttsSpeed = next;
+    notifyListeners();
+  }
+
+  void setThemePreset(FushiNovelThemePreset preset) {
+    if (preset == _themePreset) return;
+    _themePreset = preset;
+    notifyListeners();
+  }
+
+  void setAutoRestoreProgress(bool value) {
+    if (value == _autoRestoreProgress) return;
+    _autoRestoreProgress = value;
+    notifyListeners();
+  }
+}
