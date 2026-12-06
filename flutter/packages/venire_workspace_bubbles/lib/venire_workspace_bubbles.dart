@@ -1,4 +1,5 @@
 export 'src/bubble_controller.dart';
+export 'src/mobile_bubble_placement_policy.dart';
 export 'src/sidebar_workspace_bubbles.dart';
 export 'src/workspace_bubble_avatar.dart';
 export 'src/workspace_bubble_bar_overlay.dart';

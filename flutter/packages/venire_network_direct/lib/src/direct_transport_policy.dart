@@ -184,3 +184,70 @@ final class DirectRouteResolver {
     );
   }
 }
+
+/// GAP-NET-003: 按目标（App API / OAuth / Web / Image）独立传输配置与序列化。
+enum PixivTransportTarget {
+  appApi('appApiMode'),
+  oauth('oauthMode'),
+  web('webMode'),
+  image('imageMode');
+
+  const PixivTransportTarget(this.settingsField);
+  final String settingsField;
+}
+
+final class PerTargetDirectTransportPolicy {
+  PerTargetDirectTransportPolicy({
+    Map<PixivTransportTarget, DirectTransportConfig>? configs,
+  }) : _configs = {
+         for (final t in PixivTransportTarget.values)
+           t: configs?[t] ?? const DirectTransportConfig(),
+       };
+
+  final Map<PixivTransportTarget, DirectTransportConfig> _configs;
+
+  DirectTransportConfig configFor(PixivTransportTarget target) =>
+      _configs[target] ?? const DirectTransportConfig();
+
+  PerTargetDirectTransportPolicy withTargetConfig(
+    PixivTransportTarget target,
+    DirectTransportConfig config,
+  ) => PerTargetDirectTransportPolicy(
+    configs: {..._configs, target: config},
+  );
+
+  Map<String, Object?> toJson() => {
+    for (final entry in _configs.entries)
+      entry.key.settingsField: {
+        'mode': entry.value.mode.name,
+        'dohPreset': entry.value.dohPreset.name,
+        if (entry.value.customDohUrl != null)
+          'customDohUrl': entry.value.customDohUrl,
+        if (entry.value.proxyUrl != null) 'proxyUrl': entry.value.proxyUrl,
+      },
+  };
+
+  factory PerTargetDirectTransportPolicy.fromJson(Map<String, Object?> json) {
+    final map = <PixivTransportTarget, DirectTransportConfig>{};
+    for (final target in PixivTransportTarget.values) {
+      final raw = json[target.settingsField];
+      if (raw is Map) {
+        final modeName = raw['mode']?.toString();
+        final dohName = raw['dohPreset']?.toString();
+        map[target] = DirectTransportConfig(
+          mode: DirectTransportMode.values.firstWhere(
+            (m) => m.name == modeName,
+            orElse: () => DirectTransportMode.rhttpSniBypass,
+          ),
+          dohPreset: DohProviderPreset.values.firstWhere(
+            (d) => d.name == dohName,
+            orElse: () => DohProviderPreset.cloudflare,
+          ),
+          customDohUrl: raw['customDohUrl']?.toString(),
+          proxyUrl: raw['proxyUrl']?.toString(),
+        );
+      }
+    }
+    return PerTargetDirectTransportPolicy(configs: map);
+  }
+}

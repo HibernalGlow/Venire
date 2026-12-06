@@ -314,7 +314,10 @@ class _VenireAppState extends State<VenireApp> {
               locale: widget.locale,
               supportedLocales:
                   widget.supportedLocales ?? const <Locale>[Locale('en', 'US')],
-              localizationsDelegates: widget.localizationsDelegates,
+              localizationsDelegates: [
+                const VenirePrismUiLocalizationsDelegate(),
+                ...?widget.localizationsDelegates,
+              ],
               home: VenireHostShell(
                 title: widget.title,
                 modules: widget.modules,

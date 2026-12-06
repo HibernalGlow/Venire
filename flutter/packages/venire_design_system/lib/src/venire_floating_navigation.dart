@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:prism_ui/animated_visibility.dart' as prism_vis;
 import 'package:salomon_bottom_bar/salomon_bottom_bar.dart';
 
 import 'expressive_motion.dart';
@@ -20,6 +21,7 @@ final class VenireFloatingDestination {
 
 /// An inset navigation island. A null index leaves all destinations inactive
 /// (e.g. on a settings or downloads route outside the primary navigation).
+/// Supports smooth FlClash [prism_vis.AnimatedVisibility.bottomNavigation] show/hide.
 class VenireFloatingNavigation extends StatelessWidget {
   const VenireFloatingNavigation({
     super.key,
@@ -27,12 +29,14 @@ class VenireFloatingNavigation extends StatelessWidget {
     required this.selectedIndex,
     required this.onDestinationSelected,
     this.reduceMotion = false,
+    this.visible = true,
   });
 
   final List<VenireFloatingDestination> destinations;
   final int? selectedIndex;
   final ValueChanged<int> onDestinationSelected;
   final bool reduceMotion;
+  final bool visible;
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +62,7 @@ class VenireFloatingNavigation extends StatelessWidget {
         ? selectedIndex
         : null;
 
-    return SafeArea(
+    final bar = SafeArea(
       top: false,
       minimum: const EdgeInsets.only(bottom: 10),
       child: Padding(
@@ -72,10 +76,6 @@ class VenireFloatingNavigation extends StatelessWidget {
             shape: const StadiumBorder(),
             child: LayoutBuilder(
               builder: (context, constraints) {
-                // The package reserves a fixed 20dp label slot and uses a Row
-                // without flex. Keep scaled labels readable via SDK navigation
-                // when the slot or viewport cannot accommodate up to two
-                // simultaneously transitioning labels.
                 final scaler = MediaQuery.textScalerOf(context);
                 var maxExtra1 = 0.0;
                 var maxExtra2 = 0.0;
@@ -193,6 +193,11 @@ class VenireFloatingNavigation extends StatelessWidget {
           ),
         ),
       ),
+    );
+
+    return prism_vis.AnimatedVisibility.bottomNavigation(
+      visible: visible,
+      child: bar,
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
 import 'bookmark_artist_cue.dart';
@@ -9,6 +10,9 @@ import 'bookmark_artist_cue.dart';
 /// - 不改变收藏按钮自身占位，杜绝瀑布流重排；
 /// - 仅「未收藏 → 已收藏」时播放心形弹性缩放（0.80 → 1.24 → 1.0）并弹出画师快跳胶囊；
 /// - 3.2s 自动收回（底部 2dp 进度条），桌面端悬停暂停倒计时，移出后 800ms 宽限收回。
+/// - 胶囊几何对齐 Kotlin `resolveBookmarkArtistPlacement`：START_ATTACHED 贴合按钮左侧，
+///   左侧空间不足自动翻到按钮正上方；ABOVE_CENTER 悬于按钮正上方、顶部不足翻下方；
+///   全局统一 8px 边距夹取。胶囊经 OverlayPortal 挂载到顶层，绝不参与卡片布局。
 class BookmarkArtistAnchor extends StatefulWidget {
   const BookmarkArtistAnchor({
     super.key,
@@ -37,7 +41,7 @@ class BookmarkArtistAnchor extends StatefulWidget {
 
 class _BookmarkArtistAnchorState extends State<BookmarkArtistAnchor>
     with TickerProviderStateMixin {
-  final LayerLink _layerLink = LayerLink();
+  final GlobalKey _buttonKey = GlobalKey();
   final OverlayPortalController _overlayController = OverlayPortalController();
 
   late final AnimationController _heartController;
@@ -164,26 +168,16 @@ class _BookmarkArtistAnchorState extends State<BookmarkArtistAnchor>
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final tokens = context.venireTokens;
-    final targetAnchor = widget.placement == BookmarkArtistCuePlacement.aboveCenter
-        ? Alignment.topCenter
-        : Alignment.centerLeft;
-    final followerAnchor =
-        widget.placement == BookmarkArtistCuePlacement.aboveCenter
-        ? Alignment.bottomCenter
-        : Alignment.centerRight;
-    final offset = widget.placement == BookmarkArtistCuePlacement.aboveCenter
-        ? const Offset(0, -8)
-        : const Offset(-6, 0);
 
     return OverlayPortal(
       controller: _overlayController,
       overlayChildBuilder: (context) {
-        return CompositedTransformFollower(
-          link: _layerLink,
-          showWhenUnlinked: false,
-          targetAnchor: targetAnchor,
-          followerAnchor: followerAnchor,
-          offset: offset,
+        return _CuePositioner(
+          anchorKey: _buttonKey,
+          placement: widget.placement,
+          gap: widget.placement == BookmarkArtistCuePlacement.aboveCenter
+              ? 8
+              : 6,
           child: MouseRegion(
             onEnter: (_) {
               _hovered = true;
@@ -214,6 +208,7 @@ class _BookmarkArtistAnchorState extends State<BookmarkArtistAnchor>
                   constraints: const BoxConstraints(maxWidth: 196),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Padding(
                         padding: const EdgeInsets.symmetric(
@@ -277,23 +272,143 @@ class _BookmarkArtistAnchorState extends State<BookmarkArtistAnchor>
           ),
         );
       },
-      child: CompositedTransformTarget(
-        link: _layerLink,
-        child: ScaleTransition(
-          scale: _heartScale,
-          child: IconButton(
-            icon: Icon(
-              widget.bookmarked ? Icons.favorite : Icons.favorite_border,
-              size: 18,
-              color: widget.bookmarked
-                  ? const Color(0xFF81D4C2)
-                  : Colors.white70,
-            ),
-            tooltip: '收藏（${tokens.styleId} 联体画师胶囊）',
-            onPressed: _handleTap,
+      child: ScaleTransition(
+        scale: _heartScale,
+        child: IconButton(
+          key: _buttonKey,
+          icon: Icon(
+            widget.bookmarked ? Icons.favorite : Icons.favorite_border,
+            size: 18,
+            color: widget.bookmarked
+                ? const Color(0xFF81D4C2)
+                : Colors.white70,
           ),
+          tooltip: '收藏（${tokens.styleId} 联体画师胶囊）',
+          onPressed: _handleTap,
         ),
       ),
     );
+  }
+}
+
+/// 1:1 移植 Kotlin `resolveBookmarkArtistPlacement`：胶囊在窗口坐标系内定位，
+/// 8px 边距夹取；START_ATTACHED 左侧优先、空间不足翻上方，ABOVE_CENTER 上方优先、翻下方。
+class _CuePositioner extends StatefulWidget {
+  const _CuePositioner({
+    required this.anchorKey,
+    required this.placement,
+    required this.gap,
+    required this.child,
+  });
+
+  final GlobalKey anchorKey;
+  final BookmarkArtistCuePlacement placement;
+  final double gap;
+  final Widget child;
+
+  @override
+  State<_CuePositioner> createState() => _CuePositionerState();
+}
+
+class _CuePositionerState extends State<_CuePositioner> {
+  static const double _cueMargin = 8;
+
+  Size? _pillSize;
+
+  void _measurePill(Size size) {
+    if (_pillSize == size) return;
+    setState(() => _pillSize = size);
+  }
+
+  Offset _resolveOffset(Size windowSize) {
+    final anchorContext = widget.anchorKey.currentContext;
+    if (anchorContext == null) return Offset.zero;
+    final anchorBox = anchorContext.findRenderObject() as RenderBox?;
+    if (anchorBox == null || !anchorBox.hasSize) return Offset.zero;
+    final anchorTopLeft = anchorBox.localToGlobal(Offset.zero);
+    final anchorSize = anchorBox.size;
+
+    final pillSize = _pillSize ?? const Size(196, 34);
+    final margin = _cueMargin;
+    final maxX = (windowSize.width - pillSize.width - margin)
+        .clamp(margin, double.infinity);
+    final maxY = (windowSize.height - pillSize.height - margin)
+        .clamp(margin, double.infinity);
+
+    double x, y;
+    if (widget.placement == BookmarkArtistCuePlacement.aboveCenter) {
+      x = anchorTopLeft.dx + (anchorSize.width - pillSize.width) / 2;
+      final aboveY = anchorTopLeft.dy - pillSize.height - widget.gap;
+      y = aboveY >= margin
+          ? aboveY
+          : anchorTopLeft.dy + anchorSize.height + widget.gap;
+    } else {
+      final leftX = anchorTopLeft.dx - pillSize.width - widget.gap;
+      if (leftX >= margin) {
+        x = leftX;
+        y = anchorTopLeft.dy + (anchorSize.height - pillSize.height) / 2;
+      } else {
+        x = anchorTopLeft.dx + (anchorSize.width - pillSize.width) / 2;
+        final aboveY = anchorTopLeft.dy - pillSize.height - widget.gap;
+        y = aboveY >= margin
+            ? aboveY
+            : anchorTopLeft.dy + anchorSize.height + widget.gap;
+      }
+    }
+    return Offset(x.clamp(margin, maxX), y.clamp(margin, maxY));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // 构建期禁止读取 Overlay 尺寸：改由 LayoutBuilder 在布局阶段提供窗口约束，
+    // 此时锚点已完成布局，localToGlobal 结果也稳定。
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final windowSize = constraints.biggest.isFinite
+            ? constraints.biggest
+            : MediaQuery.sizeOf(context);
+        final offset = _resolveOffset(windowSize);
+        return Stack(
+          children: [
+            Positioned(
+              left: offset.dx,
+              top: offset.dy,
+              child: _PillMeasurer(
+                onMeasured: (size) {
+                  // 布局完成后修正估位尺寸，避免渲染帧中 setState。
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) _measurePill(size);
+                  });
+                },
+                child: widget.child,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// 首帧未测量时用名义胶囊尺寸（196×34）估位，布局后修正为真实尺寸。
+class _PillMeasurer extends SingleChildRenderObjectWidget {
+  const _PillMeasurer({required this.onMeasured, required super.child});
+
+  final ValueChanged<Size> onMeasured;
+
+  @override
+  _RenderPillMeasurer createRenderObject(BuildContext context) =>
+      _RenderPillMeasurer(onMeasured);
+}
+
+class _RenderPillMeasurer extends RenderProxyBox {
+  _RenderPillMeasurer(this.onMeasured);
+
+  final ValueChanged<Size> onMeasured;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    onMeasured(size);
   }
 }

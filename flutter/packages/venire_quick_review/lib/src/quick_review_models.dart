@@ -46,10 +46,7 @@ enum QuickReviewMedia {
 }
 
 /// 1:1 对齐 Ptilo `QuickReviewReset.kt` 的 `QuickReviewResetScope`。
-enum QuickReviewResetScope {
-  currentBatch,
-  account,
-}
+enum QuickReviewResetScope { currentBatch, account }
 
 /// 1:1 对齐 Ptilo `QuickReviewPage.kt` 的 `QuickReviewAction`。
 enum QuickReviewAction {
@@ -95,7 +92,8 @@ final class QuickReviewPreferences {
   final QuickReviewMedia media;
   final bool openDetailOnImageTap;
 
-  int get limit => batchSize == 0 ? 0x7fffffff : (batchSize < 1 ? 1 : batchSize);
+  int get limit =>
+      batchSize == 0 ? 0x7fffffff : (batchSize < 1 ? 1 : batchSize);
 
   QuickReviewPreferences normalized() =>
       copyWith(batchSize: batchSize < 0 ? 0 : batchSize);
@@ -184,16 +182,35 @@ final class QuickReviewBatchSnapshot {
   }
 }
 
-/// 快速回顾状态管理器：完整复刻 Ptilo 批次历史栈、已读/跳过标记、撤销与重置作用域。
+/// 快速回顾状态管理器：完整复刻 Ptilo 批次历史栈、已读/跳过标记、撤销与重置作用域，
+/// 并支持按 accountId 隔离持久化到 Rust SQLite 引擎（含损坏备份回退）。
 final class QuickReviewController extends ChangeNotifier {
   QuickReviewController({
     QuickReviewPreferences initialPreferences = const QuickReviewPreferences(),
     bool useStackMode = false,
     bool autoAdvance = false,
+    int accountId = 0,
+    this.onPersistState,
+    this.onPersistError,
   }) : _preferences = initialPreferences,
        _useStackMode = useStackMode,
-       _autoAdvance = autoAdvance;
+       _autoAdvance = autoAdvance,
+       _accountId = accountId,
+       _initialPreferences = initialPreferences,
+       _initialUseStackMode = useStackMode,
+       _initialAutoAdvance = autoAdvance;
 
+  Future<void> Function(int accountId, Map<String, Object?> state)?
+  onPersistState;
+  void Function(int accountId, Object error)? onPersistError;
+
+  final QuickReviewPreferences _initialPreferences;
+  final bool _initialUseStackMode;
+  final bool _initialAutoAdvance;
+  Future<void> _pendingPersistence = Future.value();
+  Future<void> get pendingPersistence => _pendingPersistence;
+
+  int _accountId;
   QuickReviewPreferences _preferences;
   bool _useStackMode;
   bool _autoAdvance;
@@ -205,7 +222,10 @@ final class QuickReviewController extends ChangeNotifier {
   final Map<String, QuickReviewReadState> _statuses = {};
   final List<({String workId, QuickReviewReadState prev})> _undoStack = [];
   int _batchSeq = 0;
+  int? _resetWatermarkMs;
+  final Map<String, int> _resetTombstones = {};
 
+  int get accountId => _accountId;
   QuickReviewPreferences get preferences => _preferences;
   bool get useStackMode => _useStackMode;
   bool get autoAdvance => _autoAdvance;
@@ -213,11 +233,13 @@ final class QuickReviewController extends ChangeNotifier {
   String? get error => _error;
   Map<String, QuickReviewReadState> get statuses => Map.unmodifiable(_statuses);
   bool get canUndo => _undoStack.isNotEmpty;
+  int? get resetWatermarkMs => _resetWatermarkMs;
+  Map<String, int> get resetTombstones => Map.unmodifiable(_resetTombstones);
 
   QuickReviewBatchSnapshot? get currentBatch =>
       (_batchHistoryIndex >= 0 && _batchHistoryIndex < _batchHistory.length)
-          ? _batchHistory[_batchHistoryIndex]
-          : null;
+      ? _batchHistory[_batchHistoryIndex]
+      : null;
 
   bool get canGoPreviousBatch => _batchHistoryIndex > 0;
   bool get canGoNextSavedBatch =>
@@ -240,23 +262,221 @@ final class QuickReviewController extends ChangeNotifier {
     return count;
   }
 
+  Map<String, Object?> toJson() => {
+    'accountId': _accountId,
+    'batchSeq': _batchSeq,
+    'batchHistoryIndex': _batchHistoryIndex,
+    'useStackMode': _useStackMode,
+    'autoAdvance': _autoAdvance,
+    'preferences': {
+      'layout': _preferences.layout.name,
+      'source': _preferences.source.name,
+      'batchSize': _preferences.batchSize,
+      'filterRead': _preferences.filterRead,
+      'includePartialImages': _preferences.includePartialImages,
+      'media': _preferences.media.name,
+      'openDetailOnImageTap': _preferences.openDetailOnImageTap,
+    },
+    'batchHistory': [
+      for (final b in _batchHistory)
+        {
+          'id': b.id,
+          'workIds': b.workIds,
+          if (b.source != null) 'source': b.source!.name,
+          'media': b.media.name,
+          'currentIndex': b.currentIndex,
+          'scrollIndex': b.scrollIndex,
+          'scrollOffset': b.scrollOffset,
+        },
+    ],
+    'statuses': {for (final e in _statuses.entries) e.key: e.value.name},
+    'undoStack': [
+      for (final u in _undoStack) {'workId': u.workId, 'prev': u.prev.name},
+    ],
+    if (_resetWatermarkMs != null) 'resetWatermarkMs': _resetWatermarkMs,
+    'resetTombstones': Map<String, int>.of(_resetTombstones),
+  };
+
+  /// 从 Rust 持久化快照恢复指定账号的回顾状态；若快照为空则清空当前内存状态以保证账号隔离。
+  void restoreFromJson(Map<String, Object?>? json, {int? accountId}) {
+    final targetAccount = accountId ?? _accountId;
+    final embeddedAccount = json?['accountId'];
+    if (embeddedAccount != null && embeddedAccount != targetAccount) {
+      throw const FormatException('Quick Review snapshot account mismatch');
+    }
+
+    // Parse before committing so malformed stored data cannot destroy live state.
+    var batchSeq = 0;
+    var batchHistoryIndex = -1;
+    var useStackMode = _initialUseStackMode;
+    var autoAdvance = _initialAutoAdvance;
+    var preferences = _initialPreferences;
+    int? resetWatermarkMs;
+    final batchHistory = <QuickReviewBatchSnapshot>[];
+    final statuses = <String, QuickReviewReadState>{};
+    final undoStack = <({String workId, QuickReviewReadState prev})>[];
+    final resetTombstones = <String, int>{};
+
+    if (json != null) {
+      batchSeq = (json['batchSeq'] as num?)?.toInt() ?? 0;
+      useStackMode = (json['useStackMode'] as bool?) ?? useStackMode;
+      autoAdvance = (json['autoAdvance'] as bool?) ?? autoAdvance;
+      resetWatermarkMs = (json['resetWatermarkMs'] as num?)?.toInt();
+
+      final prefRaw = json['preferences'];
+      if (prefRaw is Map) {
+        preferences = QuickReviewPreferences(
+          layout: QuickReviewLayout.values.firstWhere(
+            (e) => e.name == prefRaw['layout'],
+            orElse: () => preferences.layout,
+          ),
+          source: QuickReviewSource.values.firstWhere(
+            (e) => e.name == prefRaw['source'],
+            orElse: () => preferences.source,
+          ),
+          batchSize:
+              (prefRaw['batchSize'] as num?)?.toInt() ?? preferences.batchSize,
+          filterRead:
+              (prefRaw['filterRead'] as bool?) ?? preferences.filterRead,
+          includePartialImages:
+              (prefRaw['includePartialImages'] as bool?) ??
+              preferences.includePartialImages,
+          media: QuickReviewMedia.values.firstWhere(
+            (e) => e.name == prefRaw['media'],
+            orElse: () => preferences.media,
+          ),
+          openDetailOnImageTap:
+              (prefRaw['openDetailOnImageTap'] as bool?) ??
+              preferences.openDetailOnImageTap,
+        ).normalized();
+      }
+
+      final histRaw = json['batchHistory'];
+      if (histRaw is List) {
+        for (final entry in histRaw) {
+          if (entry is! Map) continue;
+          final id = '${entry['id'] ?? ''}'.trim();
+          if (id.isEmpty) continue;
+          final workIds = [
+            if (entry['workIds'] is List)
+              for (final w in entry['workIds'] as List) '$w',
+          ];
+          final srcName = entry['source']?.toString();
+          final source = srcName == null
+              ? null
+              : QuickReviewSource.values.cast<QuickReviewSource?>().firstWhere(
+                  (e) => e?.name == srcName,
+                  orElse: () => null,
+                );
+          final media = QuickReviewMedia.values.firstWhere(
+            (e) => e.name == entry['media'],
+            orElse: () => QuickReviewMedia.illustrations,
+          );
+          batchHistory.add(
+            QuickReviewBatchSnapshot(
+              id: id,
+              workIds: workIds,
+              source: source,
+              media: media,
+              currentIndex: (entry['currentIndex'] as num?)?.toInt() ?? 0,
+              scrollIndex: (entry['scrollIndex'] as num?)?.toInt() ?? 0,
+              scrollOffset: (entry['scrollOffset'] as num?)?.toInt() ?? 0,
+            ),
+          );
+        }
+      }
+      final idxRaw = (json['batchHistoryIndex'] as num?)?.toInt() ?? -1;
+      batchHistoryIndex = (idxRaw >= 0 && idxRaw < batchHistory.length)
+          ? idxRaw
+          : -1;
+
+      final statusRaw = json['statuses'];
+      if (statusRaw is Map) {
+        for (final entry in statusRaw.entries) {
+          final st = QuickReviewReadState.values.firstWhere(
+            (e) => e.name == entry.value?.toString(),
+            orElse: () => QuickReviewReadState.unread,
+          );
+          statuses['${entry.key}'] = st;
+        }
+      }
+
+      final undoRaw = json['undoStack'];
+      if (undoRaw is List) {
+        for (final u in undoRaw) {
+          if (u is! Map) continue;
+          final wid = '${u['workId'] ?? ''}'.trim();
+          if (wid.isEmpty) continue;
+          final prev = QuickReviewReadState.values.firstWhere(
+            (e) => e.name == u['prev']?.toString(),
+            orElse: () => QuickReviewReadState.unread,
+          );
+          undoStack.add((workId: wid, prev: prev));
+        }
+      }
+
+      final tombRaw = json['resetTombstones'];
+      if (tombRaw is Map) {
+        for (final entry in tombRaw.entries) {
+          final ts = (entry.value as num?)?.toInt();
+          if (ts != null) resetTombstones['${entry.key}'] = ts;
+        }
+      }
+    }
+    _accountId = targetAccount;
+    _batchSeq = batchSeq;
+    _batchHistoryIndex = batchHistoryIndex;
+    _useStackMode = useStackMode;
+    _autoAdvance = autoAdvance;
+    _preferences = preferences;
+    _resetWatermarkMs = resetWatermarkMs;
+    _batchHistory
+      ..clear()
+      ..addAll(batchHistory);
+    _statuses
+      ..clear()
+      ..addAll(statuses);
+    _undoStack
+      ..clear()
+      ..addAll(undoStack);
+    _resetTombstones
+      ..clear()
+      ..addAll(resetTombstones);
+    _error = null;
+    notifyListeners();
+  }
+
+  void _persistSnapshot() {
+    final cb = onPersistState;
+    if (cb == null) return;
+    final account = _accountId;
+    final snapshot = toJson();
+    _pendingPersistence = _pendingPersistence.then((_) async {
+      try {
+        await cb(account, snapshot);
+      } catch (error) {
+        onPersistError?.call(account, error);
+      }
+    });
+  }
+
   void startBatch(List<String> candidateWorkIds) {
     final filtered = _preferences.filterRead
         ? candidateWorkIds
-            .where((id) {
-              final st = _statuses[id] ?? QuickReviewReadState.unread;
-              if (st == QuickReviewReadState.read ||
-                  st == QuickReviewReadState.skipped) {
-                return false;
-              }
-              if (st == QuickReviewReadState.viewed &&
-                  !_preferences.includePartialImages) {
-                return false;
-              }
-              return true;
-            })
-            .take(_preferences.limit)
-            .toList(growable: false)
+              .where((id) {
+                final st = _statuses[id] ?? QuickReviewReadState.unread;
+                if (st == QuickReviewReadState.read ||
+                    st == QuickReviewReadState.skipped) {
+                  return false;
+                }
+                if (st == QuickReviewReadState.viewed &&
+                    !_preferences.includePartialImages) {
+                  return false;
+                }
+                return true;
+              })
+              .take(_preferences.limit)
+              .toList(growable: false)
         : candidateWorkIds.take(_preferences.limit).toList(growable: false);
 
     final batch = QuickReviewBatchSnapshot(
@@ -272,18 +492,21 @@ final class QuickReviewController extends ChangeNotifier {
     _batchHistoryIndex = _batchHistory.length - 1;
     _error = null;
     notifyListeners();
+    _persistSnapshot();
   }
 
   void previousBatch() {
     if (!canGoPreviousBatch) return;
     _batchHistoryIndex--;
     notifyListeners();
+    _persistSnapshot();
   }
 
   void nextBatch(List<String> candidateWorkIds) {
     if (canGoNextSavedBatch) {
       _batchHistoryIndex++;
       notifyListeners();
+      _persistSnapshot();
       return;
     }
     startBatch(candidateWorkIds);
@@ -305,6 +528,7 @@ final class QuickReviewController extends ChangeNotifier {
       nextBatch(nextCandidates);
     } else {
       notifyListeners();
+      _persistSnapshot();
     }
   }
 
@@ -327,11 +551,13 @@ final class QuickReviewController extends ChangeNotifier {
       scrollIndex: scrollIndex,
       scrollOffset: scrollOffset,
     );
+    _persistSnapshot();
   }
 
   void endBatch() {
     _batchHistoryIndex = -1;
     notifyListeners();
+    _persistSnapshot();
   }
 
   void markWorkStatus(String workId, QuickReviewReadState status) {
@@ -340,6 +566,7 @@ final class QuickReviewController extends ChangeNotifier {
     _undoStack.add((workId: workId, prev: prev));
     _statuses[workId] = status;
     notifyListeners();
+    _persistSnapshot();
   }
 
   bool undoLast() {
@@ -347,6 +574,7 @@ final class QuickReviewController extends ChangeNotifier {
     final last = _undoStack.removeLast();
     _statuses[last.workId] = last.prev;
     notifyListeners();
+    _persistSnapshot();
     return true;
   }
 
@@ -357,18 +585,21 @@ final class QuickReviewController extends ChangeNotifier {
     _batchHistory.clear();
     _batchHistoryIndex = -1;
     notifyListeners();
+    _persistSnapshot();
   }
 
   void setUseStackMode(bool enabled) {
     if (_useStackMode == enabled) return;
     _useStackMode = enabled;
     notifyListeners();
+    _persistSnapshot();
   }
 
   void setAutoAdvance(bool enabled) {
     if (_autoAdvance == enabled) return;
     _autoAdvance = enabled;
     notifyListeners();
+    _persistSnapshot();
   }
 
   void setBusy(bool value) {
@@ -377,7 +608,62 @@ final class QuickReviewController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// GAP-REV-007: 结构化错误捕获并在 finally 中强制清理 busy 状态。
+  Future<void> runBusyAction(Future<void> Function() action) async {
+    if (_busy) return;
+    _busy = true;
+    _error = null;
+    notifyListeners();
+    try {
+      await action();
+    } catch (e) {
+      _error = e.toString();
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  /// GAP-WS-004: 批次历史上限，防止长会话内存无限增长。
+  static const int maxBatchHistory = 20;
+
+  /// GAP-REV-006: 复合已读键 `{sourceId}:{workType}:{workId}` 与页级已见追踪。
+  static String compositeWorkKey(
+    String workId, {
+    String sourceId = 'pixiv',
+    String workType = 'illust',
+  }) {
+    if (workId.contains(':')) return workId;
+    final src = sourceId.trim().isEmpty ? 'pixiv' : sourceId.trim();
+    final wt = workType.trim().isEmpty ? 'illust' : workType.trim();
+    return '$src:$wt:$workId';
+  }
+
+  final Map<String, Set<int>> _seenPages = {};
+
+  QuickReviewReadState markPageSeen(
+    String workId,
+    int pageIndex,
+    int pageCount, {
+    String sourceId = 'pixiv',
+    String workType = 'illust',
+  }) {
+    final key = compositeWorkKey(workId, sourceId: sourceId, workType: workType);
+    final pages = _seenPages.putIfAbsent(key, () => <int>{});
+    pages.add(pageIndex);
+    final target = pages.length >= (pageCount < 1 ? 1 : pageCount)
+        ? QuickReviewReadState.read
+        : QuickReviewReadState.viewed;
+    markWorkStatus(key, target);
+    return target;
+  }
+
+  /// 按作用域重置已读状态（GAP-REV-003）：
+  /// - 任意重置均使 `_undoStack` 失效并记录墓碑与水位线；
+  /// - `currentBatch` 仅移除/重置当前批次，保留历史栈中的其他批次；
+  /// - `account` 清空当前账号的全部批次历史与非跳过已读状态。
   void resetRead(QuickReviewResetScope scope) {
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
     final targets = switch (scope) {
       QuickReviewResetScope.currentBatch =>
         currentBatch?.workIds.toSet() ?? const <String>{},
@@ -386,10 +672,27 @@ final class QuickReviewController extends ChangeNotifier {
     for (final id in targets) {
       if (_statuses[id] != QuickReviewReadState.skipped) {
         _statuses[id] = QuickReviewReadState.unread;
+        _resetTombstones[id] = nowMs;
       }
     }
-    _batchHistory.clear();
-    _batchHistoryIndex = -1;
+    _undoStack.clear();
+    _resetWatermarkMs = nowMs;
+    if (scope == QuickReviewResetScope.account) {
+      _batchHistory.clear();
+      _batchHistoryIndex = -1;
+    } else if (_batchHistoryIndex >= 0 &&
+        _batchHistoryIndex < _batchHistory.length) {
+      _batchHistory.removeAt(_batchHistoryIndex);
+      if (_batchHistory.isEmpty) {
+        _batchHistoryIndex = -1;
+      } else {
+        _batchHistoryIndex = (_batchHistoryIndex - 1).clamp(
+          0,
+          _batchHistory.length - 1,
+        );
+      }
+    }
     notifyListeners();
+    _persistSnapshot();
   }
 }

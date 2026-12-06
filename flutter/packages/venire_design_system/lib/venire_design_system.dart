@@ -2,6 +2,7 @@ export 'package:material_3_expressive/material_3_expressive.dart'
     show
         M3EButton,
         M3EButtonDecoration,
+        M3EButtonDecorationScope,
         M3EButtonGroup,
         M3EButtonGroupAction,
         M3EButtonGroupType,
@@ -50,3 +51,11 @@ export 'src/expressive_theme_bridge.dart';
 export 'src/venire_color_scheme_adapter.dart' show toMaterialUiColorScheme;
 export 'src/venire_system_colors.dart';
 export 'src/venire_floating_navigation.dart';
+export 'src/venire_prism_bridge.dart';
+export 'src/venire_prism_motion.dart';
+export 'src/venire_more_menu.dart';
+export 'src/venire_navigation_kit.dart';
+export 'src/ui/venire_chips_and_badges.dart';
+export 'src/ui/venire_dialog.dart';
+export 'src/ui/venire_feedback.dart';
+export 'src/ui/venire_surface.dart';

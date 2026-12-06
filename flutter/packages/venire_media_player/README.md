@@ -1,6 +1,6 @@
 # venire_media_player
 
-Shared Material 3 Expressive media player package for Venire hosts (`rossi_standalone`, `unified`, and external `rossi`).
+Shared Material 3 Expressive media player package for Venire hosts (`vendor/rossi`, `unified`, and external hosts).
 
 ## Architecture & Boundaries
 
@@ -28,8 +28,8 @@ Tested empirically on Flutter `3.50.0` / Dart `3.14.0`:
 1. **Standalone resolution** (inside `flutter/packages/venire_media_player`):
    - Intentionally omits `resolution: workspace` and depends only on sibling `../venire_design_system` (unused `venire_contracts` removed) plus local `dependency_overrides` (`dynamic_color: ^2.1.0`, `meta: ^1.19.0`) to resolve `m3e_collection` (`m3e_design` -> `dynamic_color ^1.8.1`) against `venire_design_system` (`^2.1.0`).
    - Run standalone: `flutter pub get && dart analyze && flutter test`.
-2. **Inside Venire workspace** (`flutter/apps/rossi_standalone` or modules):
-   - Add `venire_media_player: { path: ../../packages/venire_media_player }`. Venire's root `pubspec.yaml` already provides `dynamic_color: ^2.1.0` and `meta: ^1.19.0` overrides, and keeps `venire_media_player`'s standalone `.dart_tool/` and `pubspec.lock` intact because `venire_media_player` is not a workspace member.
+2. **Inside Venire workspace** (e.g. `vendor/rossi`):
+   - `vendor/rossi` uses `venire_media_player: { path: ../../flutter/packages/venire_media_player }`. Venire's root `pubspec.yaml` already provides `dynamic_color: ^2.1.0` and `meta: ^1.19.0` overrides, and keeps `venire_media_player`'s standalone `.dart_tool/` and `pubspec.lock` intact because `venire_media_player` is not a workspace member.
 3. **External `rossi` CI / standalone fallback (`git` + `path`)**:
    - Declare `venire_media_player` with `git: { url: https://github.com/HibernalGlow/Venire.git, ref: ..., path: flutter/packages/venire_media_player }`.
    - `pubspec.yaml` resolves sibling `../venire_design_system` and `../../../vendor/Fushi/packages/fushi_video_player` via relative paths; in remote `git+path` checkouts, `vendor/Fushi/packages/fushi_video_player` must be tracked in the git checkout (or overridden to a `git` dependency).

@@ -24,8 +24,7 @@ workspace:
   - flutter/modules/module_fushi
   - flutter/modules/module_prisma
   - flutter/apps/unified
-  - flutter/apps/rossi_standalone
-  - flutter/apps/ptilo_standalone
+  - vendor/rossi
   - flutter/apps/venire_studio
 
 dependency_overrides:
