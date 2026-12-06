@@ -23,6 +23,62 @@ abstract interface class ContentSource {
   Future<MediaWork?> fetchWorkDetail(String workId);
 }
 
+/// 可选能力：为作品图片/文件提供防盗链请求头（如 `Referer` / `User-Agent`）。
+abstract interface class MediaHeaderProvider {
+  Map<String, String> mediaHeadersForWork(
+    MediaWork work, {
+    SourceSiteCredentials? credentials,
+  });
+}
+
+/// 可选能力：读取作品评论列表。
+abstract interface class WorkCommentProvider {
+  Future<List<SourceWorkComment>> fetchWorkComments(
+    String workId, {
+    SourceSiteCredentials? credentials,
+  });
+}
+
+/// 可选能力：创作者归档列表、档案、标签、外链与公告。
+abstract interface class CreatorArchiveProvider {
+  Future<List<SourceCreatorProfile>> listCreators({
+    CreatorArchiveService service = CreatorArchiveService.all,
+    String? query,
+    int page = 1,
+    int limit = 30,
+    SourceSiteCredentials? credentials,
+  });
+
+  Future<SourceCreatorProfile?> getCreatorProfile(
+    String service,
+    String artistId, {
+    SourceSiteCredentials? credentials,
+  });
+
+  Future<List<MediaWork>> fetchCreatorPosts(
+    SourceCreatorPostsQuery query, {
+    SourceSiteCredentials? credentials,
+  });
+
+  Future<List<SourceCreatorTag>> fetchCreatorTags(
+    String service,
+    String artistId, {
+    SourceSiteCredentials? credentials,
+  });
+
+  Future<List<SourceCreatorLink>> fetchCreatorLinks(
+    String service,
+    String artistId, {
+    SourceSiteCredentials? credentials,
+  });
+
+  Future<List<SourceCreatorAnnouncement>> fetchCreatorAnnouncements(
+    String service,
+    String artistId, {
+    SourceSiteCredentials? credentials,
+  });
+}
+
 typedef RegistryChangeListener = void Function();
 
 /// 跨模块共享的内容源注册中心：
@@ -143,6 +199,7 @@ final class ContentSourceRegistry {
           SourceSearchQuery(
             sourceId: source.descriptor.id,
             query: query,
+            page: source.descriptor.zeroBasedPagination ? 0 : 1,
             includeR18: includeR18,
             hideAi: hideAi,
             minScore: minScore,

@@ -139,6 +139,7 @@ final class ContentSourceDescriptor {
     this.accentColorHex = 0xFF5D7A44,
     this.supportsCustomMirror = true,
     this.defaultNsfw = false,
+    this.zeroBasedPagination = false,
   });
 
   final String id;
@@ -152,6 +153,7 @@ final class ContentSourceDescriptor {
   final int accentColorHex;
   final bool supportsCustomMirror;
   final bool defaultNsfw;
+  final bool zeroBasedPagination;
 }
 
 /// 创作者归档帖子的多附件条目（如 ZIP / PSD / 原图 / 音频 / 外链）。
@@ -161,12 +163,130 @@ final class CreatorPostAttachment {
     required this.url,
     required this.kind,
     this.sizeBytes = 0,
+    this.previewUrl = '',
+    this.previewOnly = false,
   });
 
   final String name;
   final String url;
   final String kind;
   final int sizeBytes;
+  final String previewUrl;
+  final bool previewOnly;
+}
+
+/// 作品评论条目（用于 Pawchive 等支持评论的站点）。
+final class SourceWorkComment {
+  const SourceWorkComment({
+    required this.id,
+    required this.workId,
+    required this.sourceId,
+    required this.authorName,
+    required this.body,
+    this.publishedAt,
+  });
+
+  final String id;
+  final String workId;
+  final String sourceId;
+  final String authorName;
+  final String body;
+  final DateTime? publishedAt;
+}
+
+/// 创作者档案摘要（对应 Pawchive /api/v1/creators 等）。
+final class SourceCreatorProfile {
+  const SourceCreatorProfile({
+    required this.id,
+    required this.sourceId,
+    required this.service,
+    required this.name,
+    required this.displayName,
+    required this.url,
+    this.avatarUrl = '',
+    this.bannerUrl = '',
+    this.updatedAt,
+    this.postCount,
+  });
+
+  final String id;
+  final String sourceId;
+  final String service;
+  final String name;
+  final String displayName;
+  final String url;
+  final String avatarUrl;
+  final String bannerUrl;
+  final DateTime? updatedAt;
+  final int? postCount;
+}
+
+/// 创作者标签统计（对应 /api/v1/{service}/user/{id}/tags）。
+final class SourceCreatorTag {
+  const SourceCreatorTag({
+    required this.tag,
+    this.postCount = 0,
+  });
+
+  final String tag;
+  final int postCount;
+}
+
+/// 创作者关联账号（对应 /api/v1/{service}/user/{id}/links）。
+final class SourceCreatorLink {
+  const SourceCreatorLink({
+    required this.id,
+    required this.service,
+    required this.name,
+    this.publicId = '',
+    this.indexedAt,
+    this.updatedAt,
+  });
+
+  final String id;
+  final String service;
+  final String name;
+  final String publicId;
+  final DateTime? indexedAt;
+  final DateTime? updatedAt;
+}
+
+/// 创作者公告（对应 /api/v1/{service}/user/{id}/announcements）。
+final class SourceCreatorAnnouncement {
+  const SourceCreatorAnnouncement({
+    required this.service,
+    required this.userId,
+    required this.content,
+    this.addedAt,
+    this.hash = '',
+  });
+
+  final String service;
+  final String userId;
+  final String content;
+  final DateTime? addedAt;
+  final String hash;
+}
+
+/// 创作者作品列表查询参数。
+final class SourceCreatorPostsQuery {
+  const SourceCreatorPostsQuery({
+    required this.service,
+    required this.artistId,
+    this.artistName = '',
+    this.page = 0,
+    this.limit = 50,
+    this.queryText,
+    this.tagFilter,
+  });
+
+  final String service;
+  final String artistId;
+  final String artistName;
+  final int page;
+  final int limit;
+  final String? queryText;
+  final String? tagFilter;
 }
 
 /// 漫画或轻小说的章节摘要。
@@ -213,6 +333,14 @@ final class MediaWork {
     this.isAi = false,
     this.previewUrl = '',
     this.originalUrl = '',
+    this.pageUrls = const [],
+    this.description = '',
+    this.sourceUrl = '',
+    this.publishedAt,
+    this.artistAvatarUrl = '',
+    this.primaryFileType = '',
+    this.mediaHeaders = const {},
+    this.comments = const [],
     this.creatorService,
     this.attachments = const [],
     this.chapters = const [],
@@ -240,6 +368,14 @@ final class MediaWork {
   final bool isAi;
   final String previewUrl;
   final String originalUrl;
+  final List<String> pageUrls;
+  final String description;
+  final String sourceUrl;
+  final DateTime? publishedAt;
+  final String artistAvatarUrl;
+  final String primaryFileType;
+  final Map<String, String> mediaHeaders;
+  final List<SourceWorkComment> comments;
   final CreatorArchiveService? creatorService;
   final List<CreatorPostAttachment> attachments;
   final List<MediaChapterSummary> chapters;
@@ -248,6 +384,84 @@ final class MediaWork {
 
   bool get isR18 => rating == ContentRating.explicit;
   String get canonicalKey => '$sourceId:$id';
+
+  List<String> get resolvedPageUrls {
+    if (pageUrls.isNotEmpty) return pageUrls;
+    if (originalUrl.isNotEmpty) return [originalUrl];
+    return const [];
+  }
+
+  MediaWork copyWith({
+    String? id,
+    String? sourceId,
+    String? sourceDisplayName,
+    ContentSourceCategory? category,
+    MediaWorkKind? kind,
+    String? title,
+    String? translatedTitle,
+    String? artistId,
+    String? artistName,
+    String? translatedArtistName,
+    double? aspectRatio,
+    int? pageCount,
+    int? score,
+    int? bookmarkCount,
+    List<String>? tags,
+    String? md5,
+    ContentRating? rating,
+    bool? isAi,
+    String? previewUrl,
+    String? originalUrl,
+    List<String>? pageUrls,
+    String? description,
+    String? sourceUrl,
+    DateTime? publishedAt,
+    String? artistAvatarUrl,
+    String? primaryFileType,
+    Map<String, String>? mediaHeaders,
+    List<SourceWorkComment>? comments,
+    CreatorArchiveService? creatorService,
+    List<CreatorPostAttachment>? attachments,
+    List<MediaChapterSummary>? chapters,
+    int? accentTopHex,
+    int? accentBottomHex,
+  }) {
+    return MediaWork(
+      id: id ?? this.id,
+      sourceId: sourceId ?? this.sourceId,
+      sourceDisplayName: sourceDisplayName ?? this.sourceDisplayName,
+      category: category ?? this.category,
+      kind: kind ?? this.kind,
+      title: title ?? this.title,
+      translatedTitle: translatedTitle ?? this.translatedTitle,
+      artistId: artistId ?? this.artistId,
+      artistName: artistName ?? this.artistName,
+      translatedArtistName: translatedArtistName ?? this.translatedArtistName,
+      aspectRatio: aspectRatio ?? this.aspectRatio,
+      pageCount: pageCount ?? this.pageCount,
+      score: score ?? this.score,
+      bookmarkCount: bookmarkCount ?? this.bookmarkCount,
+      tags: tags ?? this.tags,
+      md5: md5 ?? this.md5,
+      rating: rating ?? this.rating,
+      isAi: isAi ?? this.isAi,
+      previewUrl: previewUrl ?? this.previewUrl,
+      originalUrl: originalUrl ?? this.originalUrl,
+      pageUrls: pageUrls ?? this.pageUrls,
+      description: description ?? this.description,
+      sourceUrl: sourceUrl ?? this.sourceUrl,
+      publishedAt: publishedAt ?? this.publishedAt,
+      artistAvatarUrl: artistAvatarUrl ?? this.artistAvatarUrl,
+      primaryFileType: primaryFileType ?? this.primaryFileType,
+      mediaHeaders: mediaHeaders ?? this.mediaHeaders,
+      comments: comments ?? this.comments,
+      creatorService: creatorService ?? this.creatorService,
+      attachments: attachments ?? this.attachments,
+      chapters: chapters ?? this.chapters,
+      accentTopHex: accentTopHex ?? this.accentTopHex,
+      accentBottomHex: accentBottomHex ?? this.accentBottomHex,
+    );
+  }
 }
 
 /// 跨源统一搜索请求。

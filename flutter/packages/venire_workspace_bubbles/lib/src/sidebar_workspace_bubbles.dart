@@ -70,35 +70,37 @@ class SidebarWorkspaceBubbles extends StatelessWidget {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 4),
-                          InkWell(
-                            borderRadius: BorderRadius.circular(
-                              VenireShapes.full,
-                            ),
-                            onTap: controller.toggleBarExpanded,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
+                          if (overflowCount > 0) ...[
+                            const SizedBox(width: 4),
+                            InkWell(
+                              borderRadius: BorderRadius.circular(
+                                VenireShapes.full,
                               ),
-                              decoration: BoxDecoration(
-                                color: isExpandedBar
-                                    ? scheme.primaryContainer
-                                    : scheme.surfaceContainerHigh,
-                                borderRadius: BorderRadius.circular(
-                                  VenireShapes.full,
+                              onTap: controller.toggleBarExpanded,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
                                 ),
-                              ),
-                              child: Text(
-                                overflowCount > 0 ? '+$overflowCount 展开' : '悬浮栏',
-                                style: textTheme.labelSmall?.copyWith(
+                                decoration: BoxDecoration(
                                   color: isExpandedBar
-                                      ? scheme.onPrimaryContainer
-                                      : scheme.onSurfaceVariant,
+                                      ? scheme.primaryContainer
+                                      : scheme.surfaceContainerHigh,
+                                  borderRadius: BorderRadius.circular(
+                                    VenireShapes.full,
+                                  ),
+                                ),
+                                child: Text(
+                                  '+$overflowCount 展开',
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: isExpandedBar
+                                        ? scheme.onPrimaryContainer
+                                        : scheme.onSurfaceVariant,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                     );

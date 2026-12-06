@@ -1,6 +1,49 @@
 import 'package:flutter/gestures.dart' show kTouchSlop;
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+
+/// Drop-in Material 3 Expressive replacement for [SwitchListTile] backed by
+/// [M3ESwitch].
+class VenireSwitchListTile extends StatelessWidget {
+  const VenireSwitchListTile({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.secondary,
+    required this.value,
+    required this.onChanged,
+    this.dense,
+    this.contentPadding,
+    this.semanticLabel,
+  });
+
+  final Widget title;
+  final Widget? subtitle;
+  final Widget? secondary;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final bool? dense;
+  final EdgeInsetsGeometry? contentPadding;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: secondary,
+      title: title,
+      subtitle: subtitle,
+      dense: dense,
+      contentPadding: contentPadding,
+      enabled: onChanged != null,
+      onTap: onChanged == null ? null : () => onChanged!(!value),
+      trailing: M3ESwitch(
+        value: value,
+        onChanged: onChanged,
+        semanticLabel: semanticLabel,
+      ),
+    );
+  }
+}
 
 /// Data and action slots for one row of [VenireSettingsToggleList].
 class VenireSettingToggle {

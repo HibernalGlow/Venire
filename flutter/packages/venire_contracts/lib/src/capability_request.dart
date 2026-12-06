@@ -16,22 +16,27 @@ typedef ExternalImageFileResolver = Future<String?> Function(String url);
 /// - 阅读设置与操作绑定由阅读器引擎自身负责；
 /// - 浏览历史默认不污染宿主阅读器的本地漫画/书架历史库（[persistInHostHistory] = false），
 ///   而是经 [onProgressChanged] 回传给内容源写入自身历史库与断点；
-/// - 收藏 / Keep / 打开画师等源专属动作经回调直接驱动内容源后端。
+/// - 收藏 / Keep / 稍后再看 / 下载原图 / 打开画师 / 标签检索等源专属动作经回调直接驱动内容源后端。
 final class ReaderSessionDelegate {
   const ReaderSessionDelegate({
     this.persistInHostHistory = false,
     this.initialBookmarked = false,
     this.initialKept = false,
+    this.initialWatchLater = false,
     this.onProgressChanged,
     this.onToggleBookmark,
     this.onToggleKeep,
+    this.onToggleWatchLater,
+    this.onDownload,
     this.onOpenAuthor,
+    this.onOpenTag,
   });
 
   /// 是否允许宿主阅读器将本次阅读写入自身本地历史表（外部来源默认 false，防止跨库污染）。
   final bool persistInHostHistory;
   final bool initialBookmarked;
   final bool initialKept;
+  final bool initialWatchLater;
 
   /// 页码变化或退出阅读器时回调内容源（0-based [pageIndex] 与总页数 [totalPages]）。
   final void Function(int pageIndex, int totalPages)? onProgressChanged;
@@ -42,8 +47,17 @@ final class ReaderSessionDelegate {
   /// 切换源侧独立留存（Keep）状态，返回切换后的最新 Keep 态。
   final Future<bool> Function()? onToggleKeep;
 
+  /// 切换源侧「稍后再看」状态，返回切换后的最新稍后再看态。
+  final Future<bool> Function()? onToggleWatchLater;
+
+  /// 触发源侧原图下载入队（例如 Ptilo 的 Pixiv 原图下载队列），返回是否成功入队。
+  final Future<bool> Function()? onDownload;
+
   /// 打开源侧创作者/画师主页或气泡。
   final void Function()? onOpenAuthor;
+
+  /// 在阅读器中点击作品标签时，交回内容源执行标签搜索。
+  final void Function(String tag)? onOpenTag;
 }
 
 /// 请求具备阅读能力的模块打开本地压缩包、图片列表或漫画章节。

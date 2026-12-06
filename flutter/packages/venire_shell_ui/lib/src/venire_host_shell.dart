@@ -159,6 +159,9 @@ class VenireApp extends StatefulWidget {
     this.initialThemeMode = ThemeMode.dark,
     this.enablePlatformMenuBar = true,
     this.androidTaskModuleId,
+    this.locale,
+    this.supportedLocales,
+    this.localizationsDelegates,
   });
 
   final String title;
@@ -170,6 +173,12 @@ class VenireApp extends StatefulWidget {
   final ThemeMode initialThemeMode;
   final bool enablePlatformMenuBar;
   final String? androidTaskModuleId;
+
+  /// i18n 接线（AGENTS.md §5）：分发壳传入自身翻译表的 locale 配置。
+  /// 为 null 时 MaterialApp 使用 Flutter 默认委托，行为与旧版一致。
+  final Locale? locale;
+  final List<Locale>? supportedLocales;
+  final Iterable<LocalizationsDelegate<dynamic>>? localizationsDelegates;
 
   @override
   State<VenireApp> createState() => _VenireAppState();
@@ -302,6 +311,10 @@ class _VenireAppState extends State<VenireApp> {
               themeMode: _themeMode,
               theme: themes.light,
               darkTheme: themes.dark,
+              locale: widget.locale,
+              supportedLocales:
+                  widget.supportedLocales ?? const <Locale>[Locale('en', 'US')],
+              localizationsDelegates: widget.localizationsDelegates,
               home: VenireHostShell(
                 title: widget.title,
                 modules: widget.modules,
