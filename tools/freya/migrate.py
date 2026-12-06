@@ -120,6 +120,37 @@ def verify_databases(stage):
                 raise Unsafe(f"SQLite WAL 无法封存: {path.name}")
 
 
+def rebase_rossi_downloads(stage, src, target):
+    """Repoint only downloads copied from this source; never adopt Breeze files."""
+    relative_root = Path("files/downloads")
+    old_root = src / relative_root
+    with contextlib.closing(sqlite3.connect(stage / ROSSI_DB)) as db, db:
+        tables = {name for name, in db.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
+        for table in sorted({"DownloadTask", "BikaComicDownload", "JmDownload"} & tables):
+            if db.execute(f'SELECT 1 FROM "{table}" LIMIT 1').fetchone() is not None:
+                raise Unsafe(f"{table} 有旧任务或下载记录，先对账，不自动激活")
+        if "UnifiedComicDownload" not in tables:
+            return
+        rebased = []
+        for record_id, stored in db.execute(
+            "SELECT id,storageRoot FROM UnifiedComicDownload WHERE NOT deleted"
+        ):
+            path = Path(stored)
+            if not path.is_absolute() or ".." in path.parts or not path.is_relative_to(old_root):
+                raise Unsafe("下载指向未确认的旧目录（可能为 Breeze 或外部路径），不自动激活")
+            suffix = path.relative_to(old_root)
+            # Require a per-comic directory, not a whole source's tree.
+            parts = suffix.parts
+            if not ((len(parts) == 2 and parts[1] != "original") or
+                    (len(parts) == 3 and parts[1] == "original")):
+                raise Unsafe("下载目录不是已知的单本漫画布局，不自动激活")
+            relative = relative_root / suffix
+            if not (stage / relative).is_dir():
+                raise Unsafe("下载记录对应目录缺失，未激活")
+            rebased.append((str(target / relative), record_id))
+        db.executemany("UPDATE UnifiedComicDownload SET storageRoot=? WHERE id=?", rebased)
+
+
 def copy_manifest(src, stage, files):
     for name, expected in files.items():
         target = stage / name
@@ -211,6 +242,9 @@ def migrate(home, domain, quiet=active_open_files, bridge=None):
             copy_manifest(src, sealed, files)
             copy_manifest(sealed, stage, files)
             verify_databases(stage)
+            if domain == "rossi":
+                rebase_rossi_downloads(stage, src, target)
+                verify_databases(stage)
             sealed.joinpath(".freya-manifest.json").write_text(
                 json.dumps({"source": str(src), "mode": mode, "sha256": files}, indent=2) + "\n",
                 encoding="utf-8",

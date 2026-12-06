@@ -2,6 +2,7 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 
 from migrate import Unsafe, active_open_files, migrate, rollback, roots, select
@@ -9,13 +10,13 @@ from migrate import Unsafe, active_open_files, migrate, rollback, roots, select
 
 def db_at(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(path) as db:
+    with closing(sqlite3.connect(path)) as db, db:
         db.execute("CREATE TABLE history (page INTEGER)")
         db.execute("INSERT INTO history VALUES (?)", (value,))
 
 
 def page(path):
-    with sqlite3.connect(path) as db:
+    with closing(sqlite3.connect(path)) as db, db:
         return db.execute("SELECT page FROM history").fetchone()[0]
 
 
@@ -44,13 +45,57 @@ class MigrationTest(unittest.TestCase):
         backup, = self.freya.glob("metadata/backups/*/db/breeze_db.sqlite3")
         self.assertEqual(page(backup), 30)
         self.assertIn("已经激活", migrate(self.home, "rossi", self.no_open_files))
-        with sqlite3.connect(target) as db:
+        with closing(sqlite3.connect(target)) as db, db:
             db.execute("UPDATE history SET page=35")
         rollback(self.home, "rossi", self.no_open_files)
         self.assertFalse(active.exists())
         self.assertEqual((page(old), page(backup), page(target)), (30, 30, 35))
         with self.assertRaisesRegex(Unsafe, "目标已存在"):
             migrate(self.home, "rossi", self.no_open_files)
+
+    def prepare_download(self, directory):
+        old = self.rossi / "db/breeze_db.sqlite3"
+        db_at(old, 1)
+        with closing(sqlite3.connect(old)) as db, db:
+            db.execute("CREATE TABLE UnifiedComicDownload "
+                       "(id INTEGER PRIMARY KEY, storageRoot TEXT, deleted INTEGER)")
+            db.execute("INSERT INTO UnifiedComicDownload VALUES (1, ?, 0)", (str(directory),))
+        return old
+
+    def test_rossi_rebases_only_a_verified_copied_download(self):
+        directory = self.rossi / "files/downloads/source/book"
+        directory.mkdir(parents=True)
+        image = directory / "01.webp"
+        image.write_bytes(b"original bytes")
+        old = self.prepare_download(directory)
+        migrate(self.home, "rossi", self.no_open_files)
+        target = self.freya / "data/rossi"
+        copy = target / "files/downloads/source/book"
+        with closing(sqlite3.connect(target / "db/breeze_db.sqlite3")) as db:
+            self.assertEqual(db.execute("SELECT storageRoot FROM UnifiedComicDownload").fetchone(), (str(copy),))
+        with closing(sqlite3.connect(old)) as db:
+            self.assertEqual(db.execute("SELECT storageRoot FROM UnifiedComicDownload").fetchone(), (str(directory),))
+        self.assertEqual((copy / "01.webp").read_bytes(), image.read_bytes())
+        rollback(self.home, "rossi", self.no_open_files)
+        self.assertTrue(image.is_file())
+        self.assertTrue((copy / "01.webp").is_file())
+
+    def test_rossi_does_not_publish_if_download_points_at_breeze(self):
+        breeze = self.support / "com.zephyr.breeze/files/downloads/source/book"
+        breeze.mkdir(parents=True)
+        picture = breeze / "01.webp"
+        picture.write_bytes(b"upstream")
+        self.prepare_download(breeze)
+        with self.assertRaisesRegex(Unsafe, "未确认的旧目录"):
+            migrate(self.home, "rossi", self.no_open_files)
+        self.assertFalse((self.freya / "metadata/rossi.active").exists())
+        self.assertEqual(picture.read_bytes(), b"upstream")
+
+    def test_rossi_does_not_publish_if_download_was_not_copied(self):
+        self.prepare_download(self.rossi / "files/downloads/source/book")
+        with self.assertRaisesRegex(Unsafe, "对应目录缺失"):
+            migrate(self.home, "rossi", self.no_open_files)
+        self.assertFalse((self.freya / "metadata/rossi.active").exists())
 
     def test_divergent_rossi_sources_are_not_chosen(self):
         db_at(self.rossi / "db/breeze_db.sqlite3", 30)
@@ -108,7 +153,7 @@ class MigrationTest(unittest.TestCase):
             nonlocal checks
             checks += 1
             if checks == 2:
-                with sqlite3.connect(old) as db:
+                with closing(sqlite3.connect(old)) as db, db:
                     db.execute("UPDATE history SET page=2")
 
         with self.assertRaisesRegex(Unsafe, "发生变化"):
