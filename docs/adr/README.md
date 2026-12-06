@@ -4,9 +4,9 @@
 
 | 编号 | 标题 | 核心结论 | 状态 |
 | :--- | :--- | :--- | :--- |
-| [ADR-0001](./0001-platform-distribution-license.md) | 平台矩阵、薄壳独立分发与许可证治理 | `unified`/`ptilo` 主打 macOS+Android（预留 iOS 扩展）；`rossi_standalone` 保留全平台；全仓 GPL-3.0，源码复用优先 | 已采纳 |
+| [ADR-0001](./0001-platform-distribution-license.md) | 平台矩阵、薄壳独立分发与许可证治理 | `unified` 主打 macOS+Android；独立 Rossi/Ptilo 由子模块分发；全仓 GPL-3.0，源码复用优先 | 已采纳（ADR-0021 修订） |
 | [ADR-0002](./0002-core-flutter-separation-and-rust-first.md) | Core 与 Flutter 物理分离、Rust-First 与缓存/存储策略 | `core/`（纯 Rust）与 `flutter/` 严格分离；Rust-First 迁移；共享 `/Volumes/BOX/rossi-target` 与 APFS `~/.gradle`；引擎分库 + `venire_library` 统一索引 | 已采纳 |
-| [ADR-0003](./0003-per-module-vendor-and-upstream-sync.md) | Vendor Git Submodule 治理、独立 `venire` 分支隔离与上游双向反补 | `vendor/rossi` 与 `vendor/ptilo` 均为真实 git submodule 且各自工作在 `venire` 分支，互不撞车并支持随时 merge/cherry-pick 反补原仓库 | 已采纳（2026-12-03 修订） |
+| [ADR-0003](./0003-per-module-vendor-and-upstream-sync.md) | Vendor Git Submodule 治理、独立 `venire` 分支隔离与上游双向反补 | `vendor/rossi` 与 `vendor/ptilo` 均为真实 git submodule 且各自工作在 `venire` 分支，互不撞车并支持随时 merge/cherry-pick 反补原仓库 | 已采纳（2026-12-06 修订） |
 | [ADR-0004](./0004-source-contracts-prisma-and-engines.md) | 统一图源协议、Prisma/Fushi 接入与权威引擎收敛 | 四路图源统一进 `venire_source_contracts`；图漫归 Rossi、小说/媒体/P2P 归 Fushi、Pawchive/Booru 复用 `RarDog/Prisma` | 已采纳 |
 | [ADR-0005](./0005-shared-ui-packages-and-fushi-md3e.md) | 独立公共 UI 包、复用 Fushi MD3E 主题形状与交互协同 | 复用 Fushi 的 MD3E 主题/颜色/形状系统（剔除 Liquid Glass）；泳道/气泡/便当/回顾/手势全部抽成独立包 | 已采纳 |
 | [ADR-0006](./0006-parity-and-verification-gates.md) | 四道功能对齐与截图/自动化验收门禁 | 拒绝画皮：覆盖 Rossi+Breeze、Prisma、Ptilo P0–P2（含 Golden/实机截图与比例门禁）、Fushi+同步闭环 | 已采纳 |
@@ -23,3 +23,5 @@
 | [ADR-0017](./0017-composable-rust-cli-architecture.md) | Venire Rust 可组合 CLI 架构（Composable CLI Host + CommandDescriptor 单一真源） | 独立 `cli/` Workspace；`CommandDescriptor` 统一驱动 Clap 4 / MCP / JSON-RPC；`venire` 宿主与 `rossi` 独立入口共享同一套 `CliModule`、能力接口与惰性 `RuntimeContext` | 已采纳 |
 | [ADR-0018](./0018-ptilo-rustification-and-dual-bindings.md) | Ptilo 后端渐进锈化、双绑定（FRB + Gobley/UniFFI）与 Room 原地接管架构 | 修订 ADR-0011/0017：以 `vendor/ptilo/rust/`（软链 `core/ptilo_rust`）为新单一真源，Flutter 走 FRB 2.12.0、CMP 走 Gobley+UniFFI，按 M0–M4 渐进切流并原地接管 Room 3 SQLite | 已采纳 |
 | [ADR-0019](./0019-freya-storage-and-breeze-compatibility.md) | Freya 公共数据根与 Breeze 只读兼容 | 独立版和内嵌版按业务域共用权威数据；Breeze 上游资源按权限原地共读；Android 公共目录候选须实机验收 | 已采纳，待落地 |
+| [ADR-0020](./0020-ptilo-native-source-and-rust-download-transport.md) | Ptilo 作为 Rossi 原生内嵌源、统一虚拟书模型与框架无关 Rust 下载传输架构 | 框架无关纯 Rust 契约（`venire_source_core`）；Ptilo 注册为 Rossi 原生源绕过 QuickJS；Transport 归 Ptilo、Sink/目录归 Rossi 单份落盘，支持 APFS `clonefile` 零拷贝模板导出 | 已采纳 |
+| [ADR-0021](./0021-retire-standalone-app-shells.md) | 移除 `rossi_standalone` / `ptilo_standalone` 并行壳，收敛至 `vendor/` 单一真源 | 安全删除两个 standalone 目录；Rossi 独立与内嵌统一以 `vendor/rossi`（`venire` 分支，加入根 Pub Workspace）为唯一真源；Ptilo 独立版直跑 `vendor/ptilo` CMP，Flutter 版留由 `unified` 装配 | 已采纳 |

@@ -63,4 +63,4 @@
 | **M1（纯计算域切流）** | 迁移 `core/contracts` + `core/domain`（Search V3、12 维榜单、二次筛选、路径模板）；接通 `Gobley/UniFFI` 与 `FRB 2.12.0` 双端绑定与 `PtiloBackendRouter` | 四象限纯计算域契约测试全绿；CMP 与 Flutter 运行时分别命中 Gobley / FRB，另测回退 |
 | **M2（网络与下载切流）** | 迁移 `pixiv-network`、`booru-network`、`core/application` 无 DB 用例；复用 `venire_network_direct`（ADR-0010）；Tokio 承载并发下载与 v1.1 节流事件推流 | 真实 API / 断点下载 / 取消与 `download.progress` 事件流通过双端集成测试 |
 | **M3（Room → Rust SQLite 原地接管）** | 导出 Room v14 权威 Schema，完成 `ptilo-storage` CRUD / 索引 / 5 表标签池 / 同步快照；执行备份 → 关 Room → 接管 → `integrity_check` 闭环 | 真实生产副本原地接管零丢数、`integrity_check == ok`、单写入权验证通过 |
-| **M4（运行时收口与退役）** | `MediaAI` 并入 Rossi `ort` 基座；插件系统评估迁至 `rquickjs`；`venire-cli-ptilo` 切进程内直连 `ptilo-core`；下线 Desktop JVM Daemon 与 Android Kotlin 后端 | `venire` / `ptilo_standalone` / CMP 全量回归绿灯，零 JVM Daemon 进程残留 |
+| **M4（运行时收口与退役）** | `MediaAI` 并入 Rossi `ort` 基座；插件系统评估迁至 `rquickjs`；`venire-cli-ptilo` 切进程内直连 `ptilo-core`；下线 Desktop JVM Daemon 与 Android Kotlin 后端 | Venire Flutter（`unified` 的 Ptilo 入口）与 `vendor/ptilo` CMP 全量回归绿灯，零 JVM Daemon 进程残留 |
