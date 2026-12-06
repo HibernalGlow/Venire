@@ -1,0 +1,85 @@
+import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:test/test.dart';
+
+final class _RecordingTransport implements PtiloCoreTransport {
+  _RecordingTransport(this.transportName, {this.failMethods = const {}});
+
+  @override
+  final String transportName;
+  final Set<String> failMethods;
+  final List<String> invokedMethods = [];
+  bool _connected = false;
+
+  @override
+  bool get isConnected => _connected;
+
+  @override
+  Future<void> connect() async => _connected = true;
+
+  @override
+  Future<void> disconnect() async => _connected = false;
+
+  @override
+  Future<PtiloBridgeResponse> invoke(
+    String method, [
+    Map<String, Object?> params = const {},
+  ]) async {
+    invokedMethods.add(method);
+    if (failMethods.contains(method)) {
+      return PtiloBridgeResponse(
+        id: 'err_$method',
+        ok: false,
+        error: PtiloBridgeError(code: 'RUST_UNIMPLEMENTED', message: method),
+      );
+    }
+    return PtiloBridgeResponse(
+      id: 'ok_$method',
+      ok: true,
+      result: {'engine': transportName, 'method': method},
+    );
+  }
+}
+
+void main() {
+  test('routes enabled capability prefixes to Rust and others to Kotlin', () async {
+    final kotlin = _RecordingTransport('kotlin');
+    final rust = _RecordingTransport('rust');
+    final router = PtiloBackendRouter(
+      kotlinTransport: kotlin,
+      rustTransport: rust,
+      config: const PtiloBackendRoutingConfig(
+        rustCapabilityPrefixes: {'gesture', 'keep'},
+      ),
+    );
+
+    final g = await router.invoke('gesture.recognize');
+    final k = await router.invoke('keep.toggle');
+    final p = await router.invoke('pool.list');
+
+    expect(g.ok, isTrue);
+    expect((g.result as Map)['engine'], 'rust');
+    expect((k.result as Map)['engine'], 'rust');
+    expect((p.result as Map)['engine'], 'kotlin');
+    expect(rust.invokedMethods, ['gesture.recognize', 'keep.toggle']);
+    expect(kotlin.invokedMethods, ['pool.list']);
+  });
+
+  test('falls back to Kotlin when Rust returns an error and fallback is enabled', () async {
+    final kotlin = _RecordingTransport('kotlin');
+    final rust = _RecordingTransport('rust', failMethods: {'download.illust'});
+    final router = PtiloBackendRouter(
+      kotlinTransport: kotlin,
+      rustTransport: rust,
+      config: const PtiloBackendRoutingConfig(
+        rustCapabilityPrefixes: {'download'},
+        fallbackToKotlinOnRustError: true,
+      ),
+    );
+
+    final resp = await router.invoke('download.illust');
+    expect(resp.ok, isTrue);
+    expect((resp.result as Map)['engine'], 'kotlin');
+    expect(rust.invokedMethods, ['download.illust']);
+    expect(kotlin.invokedMethods, ['download.illust']);
+  });
+}
