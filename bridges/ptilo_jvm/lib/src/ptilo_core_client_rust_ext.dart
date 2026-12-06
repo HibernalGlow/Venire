@@ -197,4 +197,66 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
 
   Future<Map<String, Object?>> importLocalSourceBookmarks(String json) =>
       _invokeDataMap('source_bookmark.import', {'json': json});
+
+  // ── Local Bookmark Mirror Bookshelf (2e39a27de) ──
+
+  Future<Map<String, Object?>> upsertBookmarkMirrorBatch({
+    required String shelfKey,
+    required List<Map<String, Object?>> items,
+  }) => _invokeDataMap('mirror.upsert_batch', {
+    'shelfKey': shelfKey,
+    'items': items,
+  });
+
+  Future<Map<String, Object?>> queryBookmarkMirror({
+    required Map<String, Object?> filter,
+    int limit = 60,
+    int offset = 0,
+  }) => _invokeDataMap('mirror.query', {
+    'filter': filter,
+    'limit': limit,
+    'offset': offset,
+  });
+
+  Future<Map<String, Object?>> getBookmarkMirrorFacets({
+    required Map<String, Object?> filter,
+    int limit = 30,
+  }) => _invokeDataMap('mirror.facets', {'filter': filter, 'limit': limit});
+
+  Future<Map<String, Object?>> getBookmarkMirrorState({
+    String shelfKey = 'illust_public',
+  }) => _invokeDataMap('mirror.state', {'shelfKey': shelfKey});
+
+  // ── BooruFlow 8 Presets, Query Planner & Workspaces (6605ab5cb + 5104007a9 + 23412a3f5) ──
+
+  Future<Map<String, Object?>> getBooruPresets() =>
+      _invokeDataMap('booru.presets');
+
+  Future<Map<String, Object?>> planQueryExecution({
+    required String query,
+    Map<String, Object?>? capabilities,
+  }) => _invokeDataMap('query.plan', {
+    'query': query,
+    if (capabilities != null) 'capabilities': capabilities,
+  });
+
+  Future<Map<String, Object?>> filterWorksByQueryExpression({
+    Map<String, Object?>? expression,
+    String? query,
+    required List<Map<String, Object?>> items,
+  }) => _invokeDataMap('query.filter_local', {
+    if (expression != null) 'expression': expression,
+    if (query != null) 'query': query,
+    'items': items,
+  });
+
+  Future<Map<String, Object?>> listWorkspaces() =>
+      _invokeDataMap('workspace.list');
+
+  Future<Map<String, Object?>> switchWorkspace(String workspaceId) =>
+      _invokeDataMap('workspace.switch', {'workspaceId': workspaceId});
+
+  Future<Map<String, Object?>> reduceWorkspaceBack(
+    Map<String, Object?> navState,
+  ) => _invokeDataMap('workspace.nav.back', {'state': navState});
 }

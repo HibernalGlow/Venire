@@ -43,6 +43,9 @@ final class PtiloBackendRoutingConfig {
           'reader',
           'source',
           'source_bookmark',
+          'mirror',
+          'query',
+          'workspace',
         },
         fallbackToKotlinOnRustError: true,
       );
