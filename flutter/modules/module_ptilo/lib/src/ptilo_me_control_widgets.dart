@@ -44,6 +44,7 @@ class MeCardStyleWidget extends StatelessWidget {
           : '${currentAspect.label} · ${currentInfo.label}',
       badgeText: scope.isWide ? currentInfo.label : null,
       accentRole: WidgetAccentRole.secondary,
+      iconShape: M3EShapeKind.clover4Leaf,
       onCardTap: scope.isCompact ? onOpenCardSettings : null,
       onOpenFullView: scope.isCompact ? null : onOpenCardSettings,
       editControls: editControls,
@@ -55,7 +56,12 @@ class MeCardStyleWidget extends StatelessWidget {
               for (final mode in PtiloCardAspectMode.values) ...[
                 Expanded(
                   child: MeSelectablePill(
-                    text: mode.label,
+                    text: switch (mode) {
+                      PtiloCardAspectMode.masonry => '瀑布流',
+                      PtiloCardAspectMode.square => '1:1',
+                      PtiloCardAspectMode.portrait => '3:4',
+                      PtiloCardAspectMode.landscape => '4:3',
+                    },
                     selected: currentAspect == mode,
                     onTap: () {
                       controller.setCardAspectMode(mode);
@@ -126,14 +132,24 @@ class MeAppearanceWidget extends StatelessWidget {
       true,
     );
 
+    final themePref = settingsStore.stringValue('ui.theme', 'system');
+    const presetDots = <Color>[
+      Color(0xFF7B61FF),
+      Color(0xFFEC7FA9),
+      Color(0xFF4F7A5A),
+      Color(0xFF2B7CE9),
+      Color(0xFFD9822B),
+      Color(0xFF6B72E0),
+    ];
     return PtiloMeWidgetCardShell(
       scope: scope,
       icon: Icons.palette_rounded,
       title: t.ptilo.appearance_theme,
       subtitle: scope.isCompact
           ? null
-          : '${isDark ? '深色' : t.ptilo.light} · ${activePreset.label}',
+          : '${themePref == 'system' ? '跟随系统' : (isDark ? '深色' : t.ptilo.light)} · ${activePreset.label}',
       accentRole: WidgetAccentRole.primary,
+      iconShape: M3EShapeKind.cookie9Sided,
       onCardTap: scope.isCompact ? onOpenThemeSettings : null,
       onOpenFullView: scope.isCompact ? null : onOpenThemeSettings,
       editControls: editControls,
@@ -145,19 +161,27 @@ class MeAppearanceWidget extends StatelessWidget {
             children: [
               Expanded(
                 child: MeSelectablePill(
+                  text: '自动',
+                  selected: themePref == 'system',
+                  onTap: () => settingsStore.setValue('ui.theme', 'system'),
+                ),
+              ),
+              const SizedBox(width: 5),
+              Expanded(
+                child: MeSelectablePill(
                   text: '浅色',
-                  selected: !isDark,
+                  selected: themePref == 'light',
                   onTap: () {
                     if (isDark) shell?.toggleThemeMode();
                     settingsStore.setValue('ui.theme', 'light');
                   },
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 5),
               Expanded(
                 child: MeSelectablePill(
                   text: t.ptilo.dark,
-                  selected: isDark,
+                  selected: themePref == 'dark',
                   onTap: () {
                     if (!isDark) shell?.toggleThemeMode();
                     settingsStore.setValue('ui.theme', 'dark');
@@ -186,10 +210,12 @@ class MeAppearanceWidget extends StatelessWidget {
                           Expanded(
                             child: Builder(
                               builder: (context) {
-                                final preset =
-                                    VenirePalettePreset.values[row * 3 + col];
+                                final idx = row * 3 + col;
+                                final preset = VenirePalettePreset.values[idx];
                                 return MeSelectablePill(
                                   text: preset.label,
+                                  leadingDotColor:
+                                      presetDots[idx % presetDots.length],
                                   selected: activePreset == preset,
                                   onTap: () {
                                     shell?.setPreset(preset);
@@ -282,7 +308,9 @@ class MeDockNavWidget extends StatelessWidget {
       subtitle: scope.isCompact
           ? null
           : '${sidebarStyle.label} · ${sidebarExpanded ? '展开标签' : t.ptilo.compact_icons}',
+      badgeText: scope.isWide ? (sidebarExpanded ? '始终显示' : '仅选中') : null,
       accentRole: WidgetAccentRole.tertiary,
+      iconShape: M3EShapeKind.sunny,
       onCardTap: scope.isCompact ? onOpenNavSettings : null,
       onOpenFullView: scope.isCompact ? null : onOpenNavSettings,
       editControls: editControls,
@@ -355,8 +383,9 @@ class MeSystemQuickWidget extends StatelessWidget {
       icon: Icons.public_rounded,
       title: t.ptilo.image_host_system,
       subtitle: scope.isCompact ? null : currentMode.label,
-      badgeText: scope.isWide ? t.ptilo.direct : null,
+      badgeText: scope.isWide ? (settingsStore.boolValue('network.direct_connect', false) ? '直连开' : '直连关') : null,
       accentRole: WidgetAccentRole.neutral,
+      iconShape: M3EShapeKind.circle,
       onCardTap: scope.isCompact ? onOpenNetworkSettings : null,
       onOpenFullView: scope.isCompact ? null : onOpenNetworkSettings,
       editControls: editControls,

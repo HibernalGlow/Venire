@@ -637,3 +637,327 @@ class _PtiloBentoTileSurfaceState extends State<PtiloBentoTileSurface> {
     );
   }
 }
+
+/// 原版设置详情页分段标题行（左侧主色加粗标题 + 可选副标题/右侧操作或状态胶囊）。
+class PtiloSettingsSectionHeading extends StatelessWidget {
+  const PtiloSettingsSectionHeading({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 6, 4, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+            ],
+          ),
+          if (subtitle != null && subtitle!.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              subtitle!,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 1:1 复刻原版 MD3E 连接式胶囊选项组（无边框纯色调，选中态 `primaryContainer` 胶囊，
+/// 未选中态 `surfaceContainerHigh`，支持等宽单行或自适应换行）。
+class PtiloConnectedPillGroup<T> extends StatelessWidget {
+  const PtiloConnectedPillGroup({
+    super.key,
+    required this.options,
+    required this.selectedValue,
+    required this.onSelected,
+    this.expand = true,
+    this.keyPrefix,
+  });
+
+  final List<({T value, String label, IconData? icon})> options;
+  final T selectedValue;
+  final ValueChanged<T> onSelected;
+  final bool expand;
+  final String? keyPrefix;
+
+  BorderRadius _itemRadius(int index, int count, bool selected) {
+    if (selected || count <= 1) return BorderRadius.circular(999);
+    if (index == 0) {
+      return const BorderRadius.horizontal(
+        left: Radius.circular(20),
+        right: Radius.circular(8),
+      );
+    }
+    if (index == count - 1) {
+      return const BorderRadius.horizontal(
+        left: Radius.circular(8),
+        right: Radius.circular(20),
+      );
+    }
+    return BorderRadius.circular(8);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    Widget buildItem(int i) {
+      final opt = options[i];
+      final selected = opt.value == selectedValue;
+      final card = M3ECard(
+        key: keyPrefix == null ? null : ValueKey('${keyPrefix}_${opt.value}'),
+        variant: M3ECardVariant.filled,
+        color: selected ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+        elevation: 0,
+        borderRadius: _itemRadius(i, options.length, selected),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        onPressed: () => onSelected(opt.value),
+        child: Row(
+          mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (opt.icon != null) ...[
+              Icon(
+                opt.icon,
+                size: 15,
+                color: selected
+                    ? scheme.onPrimaryContainer
+                    : scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 5),
+            ],
+            Flexible(
+              child: Text(
+                opt.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: selected
+                      ? scheme.onPrimaryContainer
+                      : scheme.onSurface,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+      return expand ? Expanded(child: card) : card;
+    }
+
+    if (!expand) {
+      return Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [for (var i = 0; i < options.length; i++) buildItem(i)],
+      );
+    }
+    return Row(
+      children: [
+        for (var i = 0; i < options.length; i++) ...[
+          if (i > 0) const SizedBox(width: 4),
+          buildItem(i),
+        ],
+      ],
+    );
+  }
+}
+
+/// 1:1 复刻原版 `SegmentedListItem` 开关行（可选左侧图标 + 标题/副标题 + `M3ESwitch`）。
+class PtiloSegmentedSwitchTile extends StatelessWidget {
+  const PtiloSegmentedSwitchTile({
+    super.key,
+    required this.index,
+    required this.count,
+    required this.title,
+    this.subtitle,
+    this.icon,
+    required this.value,
+    required this.onChanged,
+    this.tileKey,
+  });
+
+  final int index;
+  final int count;
+  final String title;
+  final String? subtitle;
+  final IconData? icon;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final Key? tileKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return PtiloSegmentedTile(
+      index: index,
+      count: count,
+      onTap: () => onChanged(!value),
+      child: Row(
+        key: tileKey,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+            const SizedBox(width: 14),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (subtitle != null && subtitle!.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle!,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          M3ESwitch(value: value, onChanged: onChanged, semanticLabel: title),
+        ],
+      ),
+    );
+  }
+}
+
+/// 1:1 复刻原版 `PtiloExpressiveDialog` 28dp 无边框纯色调弹窗外壳。
+class PtiloExpressiveDialogShell extends StatelessWidget {
+  const PtiloExpressiveDialogShell({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.badgeText,
+    this.maxWidth = 540,
+    required this.child,
+    this.footer,
+  });
+
+  final String title;
+  final String? subtitle;
+  final String? badgeText;
+  final double maxWidth;
+  final Widget child;
+  final Widget? footer;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return VenireExpressiveThemeBridge(
+      child: Dialog(
+        backgroundColor: scheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: 720),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                title,
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(fontWeight: FontWeight.w800),
+                              ),
+                              if (badgeText != null && badgeText!.isNotEmpty)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: scheme.surfaceContainerHighest,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    badgeText!,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          color: scheme.onSurfaceVariant,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          if (subtitle != null && subtitle!.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              subtitle!,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: scheme.onSurfaceVariant),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.filledTonal(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      tooltip: t.ptilo.close,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Flexible(child: SingleChildScrollView(child: child)),
+                if (footer != null) ...[const SizedBox(height: 14), footer!],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

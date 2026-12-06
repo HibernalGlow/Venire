@@ -19,6 +19,7 @@ class PtiloMeWidgetCardShell extends StatelessWidget {
     this.subtitle,
     this.badgeText,
     required this.accentRole,
+    this.iconShape = M3EShapeKind.cookie7Sided,
     this.onCardTap,
     this.onOpenFullView,
     this.editControls,
@@ -31,6 +32,7 @@ class PtiloMeWidgetCardShell extends StatelessWidget {
   final String? subtitle;
   final String? badgeText;
   final WidgetAccentRole accentRole;
+  final M3EShapeKind iconShape;
   final VoidCallback? onCardTap;
   final VoidCallback? onOpenFullView;
   final Widget? editControls;
@@ -80,15 +82,12 @@ class PtiloMeWidgetCardShell extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: accentBg,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    alignment: Alignment.center,
-                    child: Icon(icon, size: 16, color: accentFg),
+                  M3EShapeContainer(
+                    kind: iconShape,
+                    width: 32,
+                    height: 32,
+                    color: accentBg,
+                    child: Center(child: Icon(icon, size: 16, color: accentFg)),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -113,41 +112,43 @@ class PtiloMeWidgetCardShell extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (badgeText != null && !scope.isEditing)
+                  if (badgeText != null && !scope.isEditing) ...[
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
+                        horizontal: 9,
+                        vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: accentBg,
+                        color: scheme.surfaceContainerHigh,
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
                         badgeText!,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: accentFg,
+                          color: scheme.onSurfaceVariant,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
+                    const SizedBox(width: 6),
+                  ],
                   if (scope.isEditing && editControls != null)
                     editControls!
                   else if (onOpenFullView != null)
-                    IconButton(
+                    IconButton.filledTonal(
                       visualDensity: VisualDensity.compact,
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints.tightFor(
                         width: 28,
                         height: 28,
                       ),
+                      style: IconButton.styleFrom(
+                        backgroundColor: scheme.surfaceContainerHigh,
+                        foregroundColor: scheme.onSurfaceVariant,
+                      ),
                       tooltip: t.ptilo.expand_full_page,
                       onPressed: onOpenFullView,
-                      icon: Icon(
-                        Icons.open_in_new_rounded,
-                        size: 16,
-                        color: scheme.onSurfaceVariant,
-                      ),
+                      icon: const Icon(Icons.chevron_right_rounded, size: 18),
                     ),
                 ],
               ),
@@ -484,6 +485,7 @@ class MeDownloadsWidget extends StatelessWidget {
             ),
       badgeText: scope.isWide ? pct : null,
       accentRole: WidgetAccentRole.tertiary,
+      iconShape: M3EShapeKind.softBurst,
       onCardTap: scope.isCompact ? onOpenDownloads : null,
       onOpenFullView: scope.isCompact ? null : onOpenDownloads,
       editControls: editControls,
@@ -502,7 +504,7 @@ class MeDownloadsWidget extends StatelessWidget {
                 scheme.tertiaryContainer,
                 scheme.onTertiaryContainer,
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 5),
               if (active > 0)
                 MeTinyBadge(
                   t.ptilo.downloading_active(ph1: active),
@@ -516,13 +518,45 @@ class MeDownloadsWidget extends StatelessWidget {
                   scheme.onErrorContainer,
                 ),
               const Spacer(),
-              FilledButton.tonal(
+              if (!scope.isCompact) ...[
+                FilledButton.tonalIcon(
+                  onPressed: onOpenDownloads,
+                  style: FilledButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    backgroundColor: scheme.surfaceContainerHigh,
+                    foregroundColor: scheme.onSurface,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: const Size(0, 30),
+                  ),
+                  icon: const Icon(Icons.folder_rounded, size: 13),
+                  label: const Text('目录', style: TextStyle(fontSize: 11)),
+                ),
+                const SizedBox(width: 4),
+                FilledButton.tonalIcon(
+                  onPressed: controller.hydrateFromBackend,
+                  style: FilledButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    backgroundColor: scheme.surfaceContainerHigh,
+                    foregroundColor: scheme.onSurface,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: const Size(0, 30),
+                  ),
+                  icon: const Icon(Icons.refresh_rounded, size: 13),
+                  label: const Text('刷新', style: TextStyle(fontSize: 11)),
+                ),
+                const SizedBox(width: 4),
+              ],
+              FilledButton(
                 onPressed: onOpenDownloads,
                 style: FilledButton.styleFrom(
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 10),
+                  minimumSize: const Size(0, 30),
                 ),
-                child: Text(t.ptilo.queue),
+                child: Text(
+                  failed > 0 ? '重试' : t.ptilo.queue,
+                  style: const TextStyle(fontSize: 11),
+                ),
               ),
             ],
           ),
@@ -809,32 +843,67 @@ class MeSelectablePill extends StatelessWidget {
     required this.text,
     required this.selected,
     required this.onTap,
+    this.leadingDotColor,
   });
 
   final String text;
   final bool selected;
   final VoidCallback onTap;
+  final Color? leadingDotColor;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return M3EButton.tonal(
-      size: M3EButtonSize.xs,
-      isSelected: selected,
+    return FilledButton.tonal(
       onPressed: onTap,
-      decoration: M3EButtonDecoration(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        backgroundColor: WidgetStatePropertyAll(
-          selected ? scheme.primaryContainer : scheme.surfaceContainerHigh,
-        ),
-        foregroundColor: WidgetStatePropertyAll(
-          selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
-        ),
-        textStyle: Theme.of(context).textTheme.labelSmall?.copyWith(
-          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+      style: FilledButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        minimumSize: const Size(0, 32),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+        backgroundColor: selected
+            ? scheme.primaryContainer
+            : scheme.surfaceContainerHigh,
+        foregroundColor: selected
+            ? scheme.onPrimaryContainer
+            : scheme.onSurfaceVariant,
+        shape: StadiumBorder(
+          side: selected
+              ? BorderSide(color: scheme.primary, width: 1.0)
+              : BorderSide.none,
         ),
       ),
-      label: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
+      child: Row(
+        mainAxisAlignment: leadingDotColor != null
+            ? MainAxisAlignment.start
+            : MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (leadingDotColor != null) ...[
+            Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: leadingDotColor,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: selected
+                    ? scheme.onPrimaryContainer
+                    : scheme.onSurfaceVariant,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -350,7 +350,7 @@ void main() {
     expect(pawchiveSource.capturedQueries.last.page, 0);
 
     await tester.enterText(find.byKey(const ValueKey('ptilo_search_input')), 'bokaba');
-    await tester.tap(find.text(t.ptilo.search));
+    await tester.tap(find.byKey(const ValueKey('ptilo_search_submit_btn')));
     await tester.pumpAndSettle();
     expect(pawchiveSource.capturedQueries.last.query, 'bokaba');
     expect(pawchiveSource.capturedQueries.last.page, 0);

@@ -597,42 +597,44 @@ class _PtiloSearchViewState extends State<PtiloSearchView> {
                       isEditing: _isEditingBoard,
                     ),
                   ] else
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: PtiloSearchPresetWidgetCard(
-                            controller: c,
-                            isCompact: false,
-                            canOverwrite: canSavePreset,
-                            onApplyPreset: (preset) {
-                              c.applySearchPreset(preset);
-                              _queryController.text = preset.query;
-                              setState(() => _showSearchResults = true);
-                            },
-                            isEditing: _isEditingBoard,
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: PtiloSearchPresetWidgetCard(
+                              controller: c,
+                              isCompact: false,
+                              canOverwrite: canSavePreset,
+                              onApplyPreset: (preset) {
+                                c.applySearchPreset(preset);
+                                _queryController.text = preset.query;
+                                setState(() => _showSearchResults = true);
+                              },
+                              isEditing: _isEditingBoard,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: PtiloSearchHistoryWidgetCard(
-                            controller: c,
-                            isCompact: false,
-                            onSearchTerm: _searchWithTerm,
-                            onOpenVisibilitySettings: () =>
-                                _openVisibilityDialog(context, c),
-                            isEditing: _isEditingBoard,
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: PtiloSearchHistoryWidgetCard(
+                              controller: c,
+                              isCompact: false,
+                              onSearchTerm: _searchWithTerm,
+                              onOpenVisibilitySettings: () =>
+                                  _openVisibilityDialog(context, c),
+                              isEditing: _isEditingBoard,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   PtiloSearchFavoriteTagsWidgetCard(
                     tags: c.favoriteTags.toList(growable: false),
                     onSearchTag: _searchWithTerm,
                     isEditing: _isEditingBoard,
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   PtiloSearchTrendingTagsWidgetCard(
                     controller: c,
                     isCompact: isCompact,
