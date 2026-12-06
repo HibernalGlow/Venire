@@ -7,6 +7,7 @@ import 'package:venire_design_system/venire_design_system.dart';
 import 'package:flutter/services.dart';
 import 'package:venire_network_direct/venire_network_direct.dart';
 
+import 'ptilo_settings_l10n.dart';
 import 'ptilo_settings_store.dart';
 import 'ptilo_workspace_controller.dart';
 
@@ -274,9 +275,12 @@ class _PtiloDirectTestPaneState extends State<PtiloDirectTestPane> {
         ? 'DIRECT'
         : store.stringValue('network.desktopProxyType', 'SYSTEM');
 
-    return Column(
-      key: const ValueKey('ptilo_direct_test_pane'),
-      children: [
+    return VenireExpressiveThemeBridge(
+      child: Material(
+        color: ptiloSettingsPaneBackground(scheme),
+        child: Column(
+          key: const ValueKey('ptilo_direct_test_pane'),
+          children: [
         Expanded(
           child: Align(
             alignment: Alignment.topCenter,
@@ -591,6 +595,8 @@ class _PtiloDirectTestPaneState extends State<PtiloDirectTestPane> {
           ),
         ),
       ],
+        ),
+      ),
     );
   }
 }

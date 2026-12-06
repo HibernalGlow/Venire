@@ -130,27 +130,33 @@ final class PtiloAndroidChannelTransport implements PtiloCoreTransport {
     }
   }
 
-  /// 按当前运行平台自动选择传输层（单 Rust 优先，Kotlin 仅作遗留兜底）：
-  /// - Android 真机/模拟器（非 `flutter test`）：优先直连 `libptilo_vendor_pixiv.so` 单 Rust 引擎，
-  ///   仅当 `.so` 未随包打包时才回退进程内 `MethodChannel`；
-  /// - Desktop：默认优先直连 `libptilo_vendor_pixiv.dylib/.so/.dll` 单 Rust 引擎；
-  /// - `flutter test` 或无宿主环境：自动回退至 `LoopbackPtiloTransport`。
+  Future<String> _prepareFrbHost() async {
+    final path = await _channel
+        .invokeMethod<String>('prepareFrbHost')
+        .timeout(requestTimeout);
+    if (path == null || path.isEmpty) {
+      throw StateError('Ptilo Android host did not return an image cache path');
+    }
+    return path;
+  }
+
+  /// On Android the packaged shared library is resolved by the FRB loader;
+  /// the existing MethodChannel remains a separate Kotlin compatibility path.
   static PtiloCoreTransport resolvePlatformTransport() {
     if (!Platform.environment.containsKey('FLUTTER_TEST') &&
         Platform.isAndroid) {
-      if (Platform.environment['PTILO_DISABLE_RUST_ENGINE'] != '1') {
-        try {
-          final rust = PtiloSingleRustTransport(PtiloVendorPixivFfi.open());
-          return PtiloBackendRouter(
-            kotlinTransport: PtiloAndroidChannelTransport(),
-            rustTransport: rust,
-            config: PtiloBackendRoutingConfig.singleRustFirst,
-          );
-        } catch (_) {
-          // 未打包 libptilo_vendor_pixiv.so 时回退 Android MethodChannel
-        }
+      final kotlin = PtiloAndroidChannelTransport();
+      if (Platform.environment['PTILO_DISABLE_RUST_ENGINE'] == '1') {
+        return kotlin;
       }
-      return PtiloAndroidChannelTransport();
+      return PtiloBackendRouter(
+        kotlinTransport: kotlin,
+        rustTransport: PtiloRustFrbTransport(
+          libraryPath: 'libptilo_uniffi.so',
+          prepareImageCache: kotlin._prepareFrbHost,
+        ),
+        config: PtiloBackendRoutingConfig.singleRustFirst,
+      );
     }
     return PtiloDaemonLocator.createDefaultTransport();
   }

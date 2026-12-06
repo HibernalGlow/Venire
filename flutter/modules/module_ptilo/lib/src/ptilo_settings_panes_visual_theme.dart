@@ -1,0 +1,874 @@
+part of 'ptilo_settings_panes_visual.dart';
+
+extension _PtiloVisualSettingsThemeAppearancePanes
+    on _PtiloVisualSettingsDetailPaneState {
+  static const _themePresetSpecs = [
+    (
+      id: 'ptilo_sage',
+      nameZh: '白面鸮 · 苔青',
+      nameEn: 'Ptilo Sage',
+      styleZh: '标准 TonalSpot',
+      color: Color(0xFF5D7A44),
+      preset: VenirePalettePreset.ptiloSage,
+      dark: false,
+    ),
+    (
+      id: 'lavender',
+      nameZh: '薰衣草紫',
+      nameEn: 'Lavender',
+      styleZh: '标准 TonalSpot',
+      color: Color(0xFF6B5B95),
+      preset: VenirePalettePreset.indigoNight,
+      dark: false,
+    ),
+    (
+      id: 'sakura',
+      nameZh: '樱花粉',
+      nameEn: 'Sakura Pink',
+      styleZh: '表现力 Expressive',
+      color: Color(0xFFD65A7A),
+      preset: VenirePalettePreset.sakuraClay,
+      dark: false,
+    ),
+    (
+      id: 'matcha',
+      nameZh: '抹茶青',
+      nameEn: 'Matcha',
+      styleZh: '高饱和 Vibrant',
+      color: Color(0xFF2E7D32),
+      preset: VenirePalettePreset.emeraldMist,
+      dark: false,
+    ),
+    (
+      id: 'sky',
+      nameZh: '晴空蓝',
+      nameEn: 'Sky Blue',
+      styleZh: '忠实原色 Fidelity',
+      color: Color(0xFF1976D2),
+      preset: VenirePalettePreset.fuyunjian,
+      dark: false,
+    ),
+    (
+      id: 'amber',
+      nameZh: '琥珀暖金',
+      nameEn: 'Amber Gold',
+      styleZh: '表现力 Expressive',
+      color: Color(0xFFBF6D18),
+      preset: VenirePalettePreset.rossiCrimson,
+      dark: false,
+    ),
+    (
+      id: 'midnight',
+      nameZh: '午夜纯黑',
+      nameEn: 'Midnight Black',
+      styleZh: '高饱和 Vibrant · OLED',
+      color: Color(0xFF673AB7),
+      preset: VenirePalettePreset.indigoNight,
+      dark: true,
+    ),
+    (
+      id: 'graphite',
+      nameZh: '极简石墨',
+      nameEn: 'Graphite',
+      styleZh: '极简单色',
+      color: Color(0xFF455A64),
+      preset: VenirePalettePreset.fuyunjian,
+      dark: false,
+    ),
+  ];
+
+  List<Widget> _buildThemePane(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final shell = VenireShellScope.maybeOf(context);
+    final isDark =
+        shell?.isDarkMode ?? (Theme.of(context).brightness == Brightness.dark);
+    final amoled = settingsStore.boolValue('appearance.blackTheme', false);
+    final contrast = settingsStore.stringValue(
+      'appearance.themeContrastLevel',
+      'standard',
+    );
+    final activePresetId = settingsStore.stringValue(
+      'appearance.activeThemePresetId',
+      'ptilo_sage',
+    );
+    final paletteStyle = settingsStore.stringValue(
+      'appearance.themePaletteStyle',
+      'TonalSpot',
+    );
+
+    return [
+      // 0: 实时主题预览大卡（1:1 对齐 baseline_29）
+      KeyedSubtree(
+        key: _jumpKeys[0],
+        child: M3ECard(
+          variant: M3ECardVariant.filled,
+          color: ptiloSettingsCardBackground(scheme),
+          borderRadius: BorderRadius.circular(24),
+          elevation: 0,
+          padding: const EdgeInsets.all(16),
+          child: Material(
+            type: MaterialType.transparency,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.palette_rounded,
+                      size: 16,
+                      color: scheme.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        ptiloL10n(context, '实时主题预览', 'Live Theme Preview'),
+                        style: tt.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '${ptiloL10n(context, '标准', 'Standard')} $paletteStyle',
+                        style: tt.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 92,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 12,
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: scheme.primaryContainer,
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Primary Container',
+                                style: tt.labelMedium?.copyWith(
+                                  color: scheme.onPrimaryContainer,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: scheme.primary,
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      ptiloL10n(context, '推荐', 'Recommend'),
+                                      style: tt.labelSmall?.copyWith(
+                                        color: scheme.onPrimary,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: scheme.surface,
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      t.ptilo.bookmark,
+                                      style: tt.labelSmall?.copyWith(
+                                        color: scheme.onSurface,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        flex: 8,
+                        child: Column(
+                          children: [
+                            Expanded(
+                              child: Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: scheme.secondaryContainer,
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  'Secondary',
+                                  style: tt.labelMedium?.copyWith(
+                                    color: scheme.onSecondaryContainer,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Expanded(
+                              child: Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: scheme.tertiaryContainer,
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  'Tertiary',
+                                  style: tt.labelMedium?.copyWith(
+                                    color: scheme.onTertiaryContainer,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    FilledButton(
+                      onPressed: () {},
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 34),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                      ),
+                      child: Text(ptiloL10n(context, '主按钮', 'Primary')),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton.tonal(
+                      onPressed: () {},
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 34),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                      ),
+                      child: Text(ptiloL10n(context, '次级按钮', 'Secondary')),
+                    ),
+                    const Spacer(),
+                    Text(
+                      isDark
+                          ? ptiloSettingTranslations(context).ptilo.dark_mode
+                          : ptiloL10n(context, '浅色模式', 'Light Mode'),
+                      style: tt.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+
+      // 1: 主题预设（切换 / 修改）
+      KeyedSubtree(
+        key: _jumpKeys[1],
+        child: PtiloSettingsSectionHeading(
+          title: ptiloL10n(
+            context,
+            '主题预设（切换 / 修改）',
+            'Theme Presets (Switch / Edit)',
+          ),
+          trailing: FilledButton.tonalIcon(
+            key: const ValueKey('ptilo_theme_save_preset_btn'),
+            onPressed: () async {
+              await settingsStore.setValue(
+                'appearance.activeThemePresetId',
+                'custom_1',
+              );
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      ptiloL10n(
+                        context,
+                        '已保存当前配色至「自定义主题 1」',
+                        'Saved current palette to Custom Theme 1',
+                      ),
+                    ),
+                  ),
+                );
+              }
+            },
+            icon: const Icon(Icons.add_rounded, size: 16),
+            label: Text(ptiloL10n(context, '保存当前为预设', 'Save as Preset')),
+          ),
+        ),
+      ),
+      M3ECard(
+        variant: M3ECardVariant.filled,
+        color: ptiloSettingsCardBackground(scheme),
+        borderRadius: BorderRadius.circular(24),
+        elevation: 0,
+        padding: const EdgeInsets.all(14),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final spec in _themePresetSpecs)
+                _ThemePresetChipCard(
+                  key: ValueKey(
+                    'ptilo_settings_preset_${spec.preset.name}_${spec.id}',
+                  ),
+                  name: ptiloL10n(context, spec.nameZh, spec.nameEn),
+                  subtitle: spec.styleZh,
+                  swatch: spec.color,
+                  selected: activePresetId == spec.id,
+                  onTap: () {
+                    shell?.setPreset(spec.preset);
+                    if (shell != null && shell.isDarkMode != spec.dark) {
+                      shell.toggleThemeMode();
+                    }
+                    settingsStore.setValue(
+                      'appearance.activeThemePresetId',
+                      spec.id,
+                    );
+                    settingsStore.setValue('appearance.blackTheme', spec.dark);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+
+      // 2: 明暗与基础色彩
+      KeyedSubtree(
+        key: _jumpKeys[2],
+        child: PtiloSettingsSectionHeading(
+          title: t.ptilo.light_dark_mode_theme_palette_presets,
+          subtitle: t
+              .ptilo
+              .system_colors_apply_across_venire_moss_green_is_used_when_color_extraction_is_unsupported,
+        ),
+      ),
+      Column(
+        children: [
+          PtiloSegmentedSwitchTile(
+            tileKey: const ValueKey('ptilo_settings_dark_mode'),
+            index: 0,
+            count: 2,
+            icon: Icons.dark_mode_rounded,
+            title: t.ptilo.dark_mode,
+            subtitle: isDark ? t.ptilo.current_dark : t.ptilo.current_light,
+            value: isDark,
+            onChanged: (v) {
+              if (shell != null && shell.isDarkMode != v) {
+                shell.toggleThemeMode();
+              }
+              settingsStore.setValue('ui.theme', v ? 'dark' : 'light');
+            },
+          ),
+          PtiloSegmentedSwitchTile(
+            index: 1,
+            count: 2,
+            icon: Icons.contrast_rounded,
+            title: t.ptilo.amoled_pure_black_background,
+            subtitle: t.ptilo.enable_pure_black_base_surfaces_in_dark_mode,
+            value: amoled,
+            onChanged: (v) =>
+                settingsStore.setValue('appearance.blackTheme', v),
+          ),
+        ],
+      ),
+
+      // 3: 对比度 & Venire 色板直选
+      KeyedSubtree(
+        key: _jumpKeys[3],
+        child: PtiloSettingsGroupCard(
+          title: ptiloL10n(context, '色彩对比度与动态色板', 'Contrast & Dynamic Palette'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              PtiloConnectedPillGroup<String>(
+                keyPrefix: 'theme_contrast',
+                selectedValue: contrast,
+                onSelected: (v) =>
+                    settingsStore.setValue('appearance.themeContrastLevel', v),
+                options: [
+                  (
+                    value: 'standard',
+                    label: t.ptilo.standard_contrast,
+                    icon: null,
+                  ),
+                  (value: 'medium', label: t.ptilo.medium_contrast, icon: null),
+                  (value: 'high', label: t.ptilo.high_contrast, icon: null),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final preset in VenirePalettePreset.values)
+                    ChoiceChip(
+                      key: ValueKey('ptilo_settings_preset_${preset.name}'),
+                      label: Text(preset.label),
+                      selected:
+                          (shell?.preset ?? VenirePalettePreset.values.first) ==
+                          preset,
+                      onSelected: (_) {
+                        shell?.setPreset(preset);
+                        if (preset != VenirePalettePreset.system) {
+                          settingsStore.setValue(
+                            'appearance.activeThemePresetId',
+                            preset.name,
+                          );
+                        }
+                      },
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _buildAppearancePane(BuildContext context) {
+    final translations = ptiloSettingTranslations(context);
+    final lang = translations.$meta.locale;
+    final detailMode = settingsStore.stringValue(
+      'appearance.detailPresentation',
+      'docked_right',
+    );
+    final sidebarSide = settingsStore.stringValue(
+      'appearance.detailSidebarSide',
+      'right',
+    );
+    final sidebarWidth = settingsStore.intValue(
+      'appearance.detailSidebarWidthDp',
+      332,
+    );
+    final hideSingleTab = settingsStore.boolValue(
+      'appearance.hideSingleArtworkTab',
+      true,
+    );
+    final pinSidebar = settingsStore.boolValue(
+      'appearance.detailSidebarPinned',
+      true,
+    );
+    final showPlaceholder = settingsStore.boolValue(
+      'appearance.showDetailPlaceholder',
+      true,
+    );
+    final shapeMorph = settingsStore.boolValue(
+      'appearance.shapeMorphEnabled',
+      true,
+    );
+    final reducedMotion = settingsStore.boolValue(
+      'appearance.reducedMotion',
+      false,
+    );
+    final hideDetailTopClose = settingsStore.boolValue(
+      'appearance.detailHideTopCloseButton',
+      false,
+    );
+
+    return [
+      KeyedSubtree(
+        key: _jumpKeys[0],
+        child: PtiloSettingsGroupCard(
+          title: t.ptilo.interface_language_language,
+          subtitle: t.ptilo.writes_to_kotlin_ui_language_in_sync,
+          child: PtiloConnectedPillGroup<AppLocale>(
+            keyPrefix: 'appearance_lang',
+            selectedValue: lang,
+            onSelected: (locale) =>
+                ptiloApplySettingsLocale(settingsStore, locale),
+            options: [
+              (
+                value: AppLocale.zhCn,
+                label: translations.ptilo.simplified_chinese,
+                icon: null,
+              ),
+              (value: AppLocale.enUs, label: 'English', icon: null),
+            ],
+          ),
+        ),
+      ),
+      KeyedSubtree(
+        key: _jumpKeys[1],
+        child: PtiloSettingsGroupCard(
+          title: t.ptilo.artwork_detail_expansion_expressive_motion,
+          subtitle: t
+              .ptilo
+              .floating_center_by_default_on_mobile_desktop_supports_docked_sidebar_and_bento_wingspan,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              PtiloConnectedPillGroup<String>(
+                keyPrefix: 'appearance_detail_mode',
+                selectedValue: detailMode,
+                onSelected: (v) =>
+                    settingsStore.setValue('appearance.detailPresentation', v),
+                options: [
+                  (
+                    value: 'docked_right',
+                    label: t.ptilo.dock_right,
+                    icon: null,
+                  ),
+                  (
+                    value: 'floating_center',
+                    label: t.ptilo.floating_center,
+                    icon: null,
+                  ),
+                  (
+                    value: 'dome_expand',
+                    label: t.ptilo.dome_expand,
+                    icon: null,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              PtiloSegmentedSwitchTile(
+                index: 0,
+                count: 1,
+                title: ptiloL10n(
+                  context,
+                  '只有一个作品标签页时自动隐藏',
+                  'Auto-hide Tab Bar for Single Artwork',
+                ),
+                subtitle: ptiloL10n(
+                  context,
+                  '打开多个作品时，可在详情标题栏切换标签页',
+                  'Switch tabs in detail header when multiple artworks open',
+                ),
+                value: hideSingleTab,
+                onChanged: (v) => settingsStore.setValue(
+                  'appearance.hideSingleArtworkTab',
+                  v,
+                ),
+              ),
+              const SizedBox(height: 10),
+              PtiloConnectedPillGroup<String>(
+                keyPrefix: 'appearance_sidebar_side',
+                selectedValue: sidebarSide,
+                onSelected: (v) =>
+                    settingsStore.setValue('appearance.detailSidebarSide', v),
+                options: [
+                  (value: 'right', label: t.ptilo.dock_right, icon: null),
+                  (value: 'left', label: t.ptilo.dock_left, icon: null),
+                ],
+              ),
+              const SizedBox(height: 10),
+              PtiloSegmentedSwitchTile(
+                index: 0,
+                count: 2,
+                title: ptiloL10n(context, '固定侧栏 (Pin)', 'Pin Sidebar'),
+                subtitle: ptiloL10n(
+                  context,
+                  '开启时详情栏停靠在主内容旁；关闭后以悬浮侧栏覆盖显示',
+                  'Dock beside content when pinned; float over otherwise',
+                ),
+                value: pinSidebar,
+                onChanged: (v) =>
+                    settingsStore.setValue('appearance.detailSidebarPinned', v),
+              ),
+              PtiloSegmentedSwitchTile(
+                index: 1,
+                count: 2,
+                title: ptiloL10n(
+                  context,
+                  '未选中作品时显示占位面板',
+                  'Show Placeholder When Empty',
+                ),
+                subtitle: ptiloL10n(
+                  context,
+                  '点击作品前也保留侧栏区域，避免内容宽度跳动',
+                  'Keep sidebar region to prevent layout shift',
+                ),
+                value: showPlaceholder,
+                onChanged: (v) => settingsStore.setValue(
+                  'appearance.showDetailPlaceholder',
+                  v,
+                ),
+              ),
+              const SizedBox(height: 8),
+              PtiloLabeledSliderRow(
+                label: ptiloL10n(context, '侧栏宽度', 'Sidebar Width'),
+                valueText: '${sidebarWidth}dp',
+                value: sidebarWidth.toDouble(),
+                min: 280,
+                max: 520,
+                divisions: 12,
+                onChanged: (v) => settingsStore.setValue(
+                  'appearance.detailSidebarWidthDp',
+                  v.round(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      KeyedSubtree(
+        key: _jumpKeys[2],
+        child: PtiloSegmentedTile(
+          key: const ValueKey('settings_open_thumbnail_customize'),
+          index: 0,
+          count: 2,
+          onTap: () =>
+              showPtiloThumbnailBarCustomizeDialog(context, settingsStore),
+          child: Row(
+            children: [
+              const Icon(Icons.view_carousel_rounded, size: 20),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      ptiloL10n(
+                        context,
+                        '多图缩略图底栏外观与细节',
+                        'Thumbnail Strip Appearance & Details',
+                      ),
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      ptiloL10n(
+                        context,
+                        '自定义数字角标位置、缩略图尺寸与数量、容器与形状风格',
+                        'Customize indicator position, size, container and shape',
+                      ),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded),
+            ],
+          ),
+        ),
+      ),
+      PtiloSegmentedTile(
+        key: const ValueKey('settings_open_danmaku_sheet'),
+        index: 1,
+        count: 2,
+        onTap: () => showPtiloDanmakuControlSheet(context, controller),
+        child: Row(
+          children: [
+            const Icon(Icons.subtitles_rounded, size: 20),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                ptiloL10n(context, '打开弹幕控制抽屉', 'Open Danmaku Control Sheet'),
+                style: Theme.of(context).textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded),
+          ],
+        ),
+      ),
+      KeyedSubtree(
+        key: _jumpKeys[3],
+        child: PtiloSettingsGroupCard(
+          title: t.ptilo.artwork_comment_danmaku_sources_spam_filter,
+          subtitle: t
+              .ptilo
+              .control_detail_page_scrolling_danmaku_sources_and_shaft_spam_interception,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              PtiloSegmentedSwitchTile(
+                index: 0,
+                count: 1,
+                title: t.ptilo.enable_shaft_spam_non_text_comment_filter,
+                value: controller.danmakuSpamFilterEnabled,
+                onChanged: (v) {
+                  controller.toggleDanmakuSpamFilter(v);
+                  settingsStore.setValue('danmaku.spamFilterEnabled', v);
+                },
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final src in DanmakuSource.values)
+                    FilterChip(
+                      label: Text(src.label),
+                      selected: controller.danmakuSources.contains(src),
+                      onSelected: (v) {
+                        controller.toggleDanmakuSource(src, v);
+                        settingsStore.setValue('danmaku.source.${src.name}', v);
+                      },
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      KeyedSubtree(
+        key: _jumpKeys[4],
+        child: Column(
+          children: [
+            PtiloSegmentedSwitchTile(
+              index: 0,
+              count: 3,
+              title: t.ptilo.md3e_shape_morphing_motion,
+              value: shapeMorph,
+              onChanged: (v) =>
+                  settingsStore.setValue('appearance.shapeMorphEnabled', v),
+            ),
+            PtiloSegmentedSwitchTile(
+              index: 1,
+              count: 3,
+              title: t.ptilo.reduce_motion_reduced_motion,
+              value: reducedMotion,
+              onChanged: (v) =>
+                  settingsStore.setValue('appearance.reducedMotion', v),
+            ),
+            PtiloSegmentedSwitchTile(
+              tileKey: const ValueKey('settings_detail_hide_top_close_btn'),
+              index: 2,
+              count: 3,
+              title: ptiloL10n(
+                context,
+                '隐藏详情页顶部关闭按钮',
+                'Hide Detail Top Close Button',
+              ),
+              subtitle: ptiloL10n(
+                context,
+                '隐藏后可通过系统返回或详情右上角「更多 → 关闭作品详情」退出',
+                'Use system back or More -> Close Detail when hidden',
+              ),
+              value: hideDetailTopClose,
+              onChanged: (v) => settingsStore.setValue(
+                'appearance.detailHideTopCloseButton',
+                v,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+}
+
+class _ThemePresetChipCard extends StatelessWidget {
+  const _ThemePresetChipCard({
+    super.key,
+    required this.name,
+    required this.subtitle,
+    required this.swatch,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String name;
+  final String subtitle;
+  final Color swatch;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    return M3ECard(
+      variant: M3ECardVariant.filled,
+      color: selected ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(16),
+      border: selected ? BorderSide(color: scheme.primary, width: 1.5) : null,
+      elevation: 0,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      onPressed: onTap,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(color: swatch, shape: BoxShape.circle),
+              alignment: Alignment.center,
+              child: selected
+                  ? const Icon(
+                      Icons.check_rounded,
+                      size: 14,
+                      color: Colors.white,
+                    )
+                  : null,
+            ),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  name,
+                  style: tt.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: selected
+                        ? scheme.onPrimaryContainer
+                        : scheme.onSurface,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: tt.labelSmall?.copyWith(
+                    color: selected
+                        ? scheme.onPrimaryContainer.withValues(alpha: 0.78)
+                        : scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 
+import 'ptilo_settings_l10n.dart';
 import 'ptilo_settings_sections.dart';
 import 'ptilo_settings_store.dart';
 import 'ptilo_sync_actions_helper.dart';
@@ -287,10 +288,13 @@ class _PtiloSyncSettingsPaneState extends State<PtiloSyncSettingsPane> {
       ),
     ];
 
-    return ListView(
-      key: const ValueKey('settings_pane_backup'),
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 110),
-      children: [
+    return VenireExpressiveThemeBridge(
+      child: Material(
+        color: ptiloSettingsPaneBackground(scheme),
+        child: ListView(
+          key: const ValueKey('settings_pane_backup'),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 110),
+          children: [
         PtiloSettingsPaneHeader(
           section: PtiloSettingSection.backup,
           onBack: widget.onBack,
@@ -763,7 +767,9 @@ class _PtiloSyncSettingsPaneState extends State<PtiloSyncSettingsPane> {
           }),
           onImportWidgetsOnly: _handleImportWidgetsOnlyFromJson,
         ),
-      ],
+          ],
+        ),
+      ),
     );
   }
 }

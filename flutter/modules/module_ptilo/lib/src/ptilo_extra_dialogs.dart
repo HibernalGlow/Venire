@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
-import 'package:venire_design_system/venire_design_system.dart';
-
 import 'package:module_ptilo/i18n/strings.g.dart';
-
 import 'package:venire_bento_detail/venire_bento_detail.dart';
+import 'package:venire_design_system/venire_design_system.dart';
 
 import 'ptilo_masonry_grid.dart';
 import 'ptilo_navigation_shell.dart';
+import 'ptilo_settings_l10n.dart';
+import 'ptilo_settings_sections.dart';
 import 'ptilo_settings_store.dart';
 import 'ptilo_workspace_controller.dart';
 
-/// 1:1 对齐 `PtiloCardCustomizeDialog.kt`：卡片比例、信息叠层与元素开关弹窗。
+export 'ptilo_settings_extra_dialog_parts.dart' show showPtiloThumbnailBarCustomizeDialog;
+
+/// 1:1 对齐 `61_dialog_card_customize` (`PtiloCardCustomizeDialog.kt`)：
+/// 卡片信息样式、实时样张、叠层不透明度滑块、标题行数与元素开关。
 Future<void> showPtiloCardCustomizeDialog(
   BuildContext context,
   PtiloWorkspaceController controller,
@@ -18,181 +21,413 @@ Future<void> showPtiloCardCustomizeDialog(
 ) {
   return showDialog<void>(
     context: context,
-    builder: (context) => AlertDialog(
-      key: const ValueKey('ptilo_card_customize_dialog'),
-      title: Text(t.ptilo.illustration_cards_frame_customization),
-      content: ListenableBuilder(
-        listenable: Listenable.merge([controller, store]),
-        builder: (context, _) => SizedBox(
-          width: 440,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+    builder: (context) => ListenableBuilder(
+      listenable: Listenable.merge([controller, store]),
+      builder: (context, _) {
+        final scheme = Theme.of(context).colorScheme;
+        final tt = Theme.of(context).textTheme;
+        final isSocial = controller.layoutMode == PtiloFeedLayoutMode.stream;
+        final opacity = store.doubleValue('cards.cardOverlayOpacity', 0.62);
+        final showTitle = store.boolValue('cards.cardShowTitle', true);
+        final titleMaxLines = store.intValue('cards.cardTitleMaxLines', 2);
+        final showTags = store.boolValue('cards.cardShowTags', false);
+        final showAuthor = store.boolValue('cards.cardShowAuthor', true);
+        final showBadges = store.boolValue('cards.cardShowBadges', true);
+        final showBookmarks = store.boolValue('cards.cardShowBookmarks', true);
+        final cornerRadius = store.intValue('cards.cardCornerRadiusDp', 18);
+
+        return PtiloExpressiveDialogShell(
+          key: const ValueKey('ptilo_card_customize_dialog'),
+          title: ptiloL10n(
+            context,
+            '画框与插画卡片精细自定义',
+            'Frame & Card Customization',
+          ),
+          maxWidth: 520,
+          footer: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              Text(t.ptilo.card_ratio),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final m in PtiloCardAspectMode.values)
-                    ChoiceChip(
-                      label: Text(m.label),
-                      selected: controller.cardAspectMode == m,
-                      onSelected: (_) {
-                        controller.setCardAspectMode(m);
-                        store.setValue('cards.cardAspectMode', m.name);
-                      },
-                    ),
-                ],
+              TextButton(
+                onPressed: () {
+                  controller.setCardAspectMode(PtiloCardAspectMode.masonry);
+                  controller.setCardInfoStyle(PtiloCardInfoStyle.overlay);
+                  controller.setLayoutMode(PtiloFeedLayoutMode.masonry);
+                  store.setValue('cards.cardOverlayOpacity', 0.62);
+                  store.setValue('cards.cardShowTitle', true);
+                  store.setValue('cards.cardTitleMaxLines', 1);
+                  store.setValue('cards.cardShowTags', false);
+                  store.setValue('cards.cardShowAuthor', true);
+                  store.setValue('cards.cardShowBadges', true);
+                  store.setValue('cards.cardShowBookmarks', true);
+                  store.setValue('cards.cardCornerRadiusDp', 18);
+                },
+                child: Text(ptiloSettingTranslations(context).ptilo.restore_defaults),
               ),
-              const SizedBox(height: 12),
-              Text(t.ptilo.info_presentation),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final s in PtiloCardInfoStyle.values)
-                    ChoiceChip(
-                      label: Text(s.label),
-                      selected: controller.cardInfoStyle == s,
-                      onSelected: (_) {
-                        controller.setCardInfoStyle(s);
-                        store.setValue('cards.cardInfoStyle', s.name);
-                      },
-                    ),
-                ],
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(t.ptilo.done),
               ),
             ],
           ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(t.ptilo.done),
-        ),
-      ],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                ptiloL10n(context, '卡片信息样式', 'Card Info Style'),
+                style: tt.labelLarge?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                ptiloL10n(
+                  context,
+                  '两种布局使用同一样式，分别保存设置。',
+                  'Both layouts support the same styles, saved independently.',
+                ),
+                style: tt.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 8),
+              PtiloConnectedPillGroup<bool>(
+                keyPrefix: 'dlg_card_layout',
+                selectedValue: isSocial,
+                onSelected: (v) {
+                  final mode = v
+                      ? PtiloFeedLayoutMode.stream
+                      : PtiloFeedLayoutMode.masonry;
+                  controller.setLayoutMode(mode);
+                  store.setValue('cards.feedLayoutMode', mode.name);
+                },
+                options: [
+                  (value: false, label: t.ptilo.waterfall, icon: null),
+                  (
+                    value: true,
+                    label: ptiloL10n(context, '社交信息流', 'Social Feed'),
+                    icon: null,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              PtiloConnectedPillGroup<PtiloCardInfoStyle>(
+                keyPrefix: 'dlg_card_info_style',
+                selectedValue: controller.cardInfoStyle,
+                onSelected: (s) {
+                  controller.setCardInfoStyle(s);
+                  store.setValue('cards.cardInfoStyle', s.name);
+                },
+                options: [
+                  for (final s in PtiloCardInfoStyle.values)
+                    (value: s, label: s.label, icon: null),
+                ],
+              ),
+              const SizedBox(height: 12),
+              PtiloLiveArtworkPreviewCard(
+                infoStyle: controller.cardInfoStyle,
+                aspectMode: controller.cardAspectMode,
+                cornerRadius: cornerRadius.toDouble(),
+                overlayOpacity: opacity,
+                showTitle: showTitle,
+                titleMaxLines: titleMaxLines,
+                showTags: showTags,
+                showAuthor: showAuthor,
+                showBadges: showBadges,
+                showBookmarks: showBookmarks,
+                height: 154,
+              ),
+              const SizedBox(height: 12),
+              PtiloLabeledSliderRow(
+                label:
+                    '${ptiloL10n(context, '叠层不透明度', 'Overlay Opacity')} · ${(opacity * 100).round()}%',
+                valueText: '',
+                value: opacity,
+                min: 0.25,
+                max: 0.90,
+                divisions: 13,
+                onChanged: (v) => store.setValue('cards.cardOverlayOpacity', v),
+              ),
+              const SizedBox(height: 6),
+              PtiloSegmentedSwitchTile(
+                index: 0,
+                count: 5,
+                title: ptiloL10n(context, '作品标题', 'Artwork Title'),
+                value: showTitle,
+                onChanged: (v) => store.setValue('cards.cardShowTitle', v),
+              ),
+              PtiloSegmentedTile(
+                index: 1,
+                count: 5,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        ptiloL10n(context, '标题最大行数', 'Title Max Lines'),
+                        style: tt.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    for (final lines in const [1, 2, 3])
+                      Padding(
+                        padding: const EdgeInsets.only(left: 6),
+                        child: ChoiceChip(
+                          label: Text(
+                            '$lines${ptiloL10n(context, '行', 'L')}',
+                          ),
+                          selected: titleMaxLines == lines,
+                          onSelected: (_) =>
+                              store.setValue('cards.cardTitleMaxLines', lines),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              PtiloSegmentedSwitchTile(
+                index: 2,
+                count: 5,
+                title: ptiloL10n(context, '作品标签', 'Artwork Tags'),
+                value: showTags,
+                onChanged: (v) => store.setValue('cards.cardShowTags', v),
+              ),
+              PtiloSegmentedSwitchTile(
+                index: 3,
+                count: 5,
+                title: ptiloL10n(context, '画师名称', 'Artist Name'),
+                value: showAuthor,
+                onChanged: (v) => store.setValue('cards.cardShowAuthor', v),
+              ),
+              PtiloSegmentedSwitchTile(
+                index: 4,
+                count: 5,
+                title: ptiloL10n(context, '角标与收藏数', 'Badges & Bookmarks'),
+                value: showBadges && showBookmarks,
+                onChanged: (v) {
+                  store.setValue('cards.cardShowBadges', v);
+                  store.setValue('cards.cardShowBookmarks', v);
+                },
+              ),
+            ],
+          ),
+        );
+      },
     ),
   );
 }
 
-/// 1:1 对齐 `PtiloDockCustomizeDialog.kt`：Dock 形态与侧栏标签定制弹窗。
+/// 1:1 对齐 `62_dialog_dock_customize` (`PtiloDockCustomizeDialog.kt`)：
+/// 顶部 `Dock 与侧栏 / 页面内 Tab` 连通切换 + 目标平台 + Dock 形态 + 展开开关 + 标签文字策略。
 Future<void> showPtiloDockCustomizeDialog(
   BuildContext context, {
   required PtiloSidebarStyle currentStyle,
   required bool expanded,
   required ValueChanged<PtiloSidebarStyle> onSelectStyle,
   required VoidCallback onToggleExpanded,
+  PtiloSettingsStore? settingsStore,
 }) {
-  return showDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      key: const ValueKey('ptilo_dock_customize_dialog'),
-      title: Text(t.ptilo.dock_navigation_bar_customization),
-      content: SizedBox(
-        width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final st in PtiloSidebarStyle.values)
-                  ChoiceChip(
-                    label: Text(st.label),
-                    selected: currentStyle == st,
-                    onSelected: (_) {
-                      onSelectStyle(st);
-                      Navigator.of(context).pop();
-                    },
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            VenireSwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(t.ptilo.expand_desktop_sidebar_text_labels),
-              value: expanded,
-              onChanged: (_) => onToggleExpanded(),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(t.ptilo.close),
-        ),
-      ],
-    ),
-  );
-}
+  var showPageTabs = false;
+  var platform = 'desktop';
+  var labelMode =
+      settingsStore?.stringValue('navigation.labelDisplayMode', 'selected') ??
+      'selected';
+  var localStyle = currentStyle;
+  var localExpanded = expanded;
 
-/// 1:1 对齐 `PtiloThumbnailBarCustomizeDialog.kt`：详情页多图缩略图底栏定制。
-Future<void> showPtiloThumbnailBarCustomizeDialog(
-  BuildContext context,
-  PtiloSettingsStore store,
-) {
   return showDialog<void>(
     context: context,
-    builder: (context) => AlertDialog(
-      key: const ValueKey('ptilo_thumbnail_bar_customize_dialog'),
-      title: Text(t.ptilo.multi_image_thumbnail_bar_customization),
-      content: ListenableBuilder(
-        listenable: store,
-        builder: (context, _) {
-          final pos = store.stringValue(
-            'appearance.thumbnailCounterPos',
-            'right',
-          );
-          final visibleCount = store.intValue(
-            'appearance.thumbnailStripCount',
-            7,
-          );
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) {
+        final tt = Theme.of(context).textTheme;
+        final scheme = Theme.of(context).colorScheme;
+        return PtiloExpressiveDialogShell(
+          key: const ValueKey('ptilo_dock_customize_dialog'),
+          title: ptiloL10n(
+            context,
+            '自定义 Dock 与 Tab 顺序',
+            'Customize Dock & Tab Order',
+          ),
+          maxWidth: 520,
+          footer: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              Text(t.ptilo.page_number_button_position),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final p in [
-                    ('left', t.ptilo.left),
-                    ('right', t.ptilo.right),
-                  ])
-                    ChoiceChip(
-                      label: Text(p.$2),
-                      selected: pos == p.$1,
-                      onSelected: (_) => store.setValue(
-                        'appearance.thumbnailCounterPos',
-                        p.$1,
-                      ),
-                    ),
-                ],
+              TextButton(
+                onPressed: () {
+                  setState(() {
+                    localStyle = PtiloSidebarStyle.fushiExpressiveRail;
+                    labelMode = 'selected';
+                  });
+                  onSelectStyle(localStyle);
+                  settingsStore?.setValue(
+                    'navigation.labelDisplayMode',
+                    'selected',
+                  );
+                },
+                child: Text(
+                  showPageTabs
+                      ? ptiloL10n(context, '重置页面顺序', 'Reset Page Tabs')
+                      : (platform == 'mobile'
+                            ? ptiloL10n(context, '重置移动端', 'Reset Mobile')
+                            : ptiloL10n(context, '重置桌面端', 'Reset Desktop')),
+                ),
               ),
-              const SizedBox(height: 12),
-              Text(t.ptilo.thumbnails_shown_visiblecount(ph1: visibleCount)),
-              M3ESlider(
-                value: visibleCount.toDouble().clamp(3, 12),
-                min: 3,
-                max: 12,
-                divisions: 9,
-                onChanged: (v) =>
-                    store.setValue('appearance.thumbnailStripCount', v.round()),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(t.ptilo.done),
               ),
             ],
-          );
-        },
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(t.ptilo.close),
-        ),
-      ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              PtiloConnectedPillGroup<bool>(
+                keyPrefix: 'dlg_dock_tab',
+                selectedValue: showPageTabs,
+                onSelected: (v) => setState(() => showPageTabs = v),
+                options: [
+                  (
+                    value: false,
+                    label: ptiloL10n(context, 'Dock 与侧栏', 'Dock & Rail'),
+                    icon: null,
+                  ),
+                  (
+                    value: true,
+                    label: ptiloL10n(context, '页面内 Tab', 'In-Page Tabs'),
+                    icon: null,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              if (!showPageTabs) ...[
+                PtiloConnectedPillGroup<String>(
+                  keyPrefix: 'dlg_dock_platform',
+                  selectedValue: platform,
+                  onSelected: (v) => setState(() => platform = v),
+                  options: [
+                    (
+                      value: 'mobile',
+                      label: ptiloL10n(context, '移动端', 'Mobile'),
+                      icon: null,
+                    ),
+                    (
+                      value: 'desktop',
+                      label: ptiloL10n(context, '桌面端', 'Desktop'),
+                      icon: null,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  ptiloL10n(context, '启动页', 'Launch Page'),
+                  style: tt.labelLarge?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                Text(
+                  ptiloL10n(
+                    context,
+                    '下次打开应用时生效，不影响 Dock 的排列。',
+                    'Applies on next launch without affecting Dock order.',
+                  ),
+                  style: tt.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+                const SizedBox(height: 6),
+                Chip(
+                  label: Text(
+                    ptiloL10n(
+                      context,
+                      '跟随 Dock 首项 · 推荐',
+                      'Follow First Dock Item · Recommend',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  ptiloL10n(context, 'Dock 形态', 'Dock Morphology'),
+                  style: tt.labelLarge?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 6),
+                PtiloConnectedPillGroup<PtiloSidebarStyle>(
+                  keyPrefix: 'dlg_dock_style',
+                  selectedValue: localStyle,
+                  onSelected: (st) {
+                    setState(() => localStyle = st);
+                    onSelectStyle(st);
+                  },
+                  options: [
+                    for (final st in PtiloSidebarStyle.values)
+                      (value: st, label: st.label, icon: null),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                PtiloSegmentedSwitchTile(
+                  index: 0,
+                  count: 1,
+                  title: ptiloL10n(context, '展开导航岛', 'Expand Navigation Rail'),
+                  value: localExpanded,
+                  onChanged: (_) {
+                    setState(() => localExpanded = !localExpanded);
+                    onToggleExpanded();
+                  },
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  ptiloL10n(context, '标签文字', 'Label Text'),
+                  style: tt.labelLarge?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 6),
+                PtiloConnectedPillGroup<String>(
+                  keyPrefix: 'dlg_dock_labels',
+                  selectedValue: labelMode,
+                  onSelected: (v) {
+                    setState(() => labelMode = v);
+                    settingsStore?.setValue('navigation.labelDisplayMode', v);
+                  },
+                  options: [
+                    (
+                      value: 'selected',
+                      label: ptiloL10n(context, '仅选中', 'Selected Only'),
+                      icon: null,
+                    ),
+                    (
+                      value: 'always',
+                      label: ptiloL10n(context, '始终显示', 'Always Show'),
+                      icon: null,
+                    ),
+                    (
+                      value: 'none',
+                      label: ptiloL10n(context, '纯图标', 'Icons Only'),
+                      icon: null,
+                    ),
+                  ],
+                ),
+              ] else ...[
+                Text(
+                  ptiloL10n(
+                    context,
+                    '页面内顺序由两端共用。排在第一位的 Tab 将作为该页面的默认选项。',
+                    'In-page tab order is shared. First tab is default.',
+                  ),
+                  style: tt.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+                const SizedBox(height: 10),
+                for (var i = 0; i < 3; i++)
+                  PtiloSegmentedTile(
+                    index: i,
+                    count: 3,
+                    child: Row(
+                      children: [
+                        Icon(Icons.drag_indicator_rounded, size: 18, color: scheme.onSurfaceVariant),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            const ['推荐页 · 推荐 / 热门标签 / R-18', '排行榜 · 日榜 / 周榜 / 月榜', '屏蔽管理 · 标签 / 画师 / 作品'][i],
+                            style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        );
+      },
     ),
   );
 }
@@ -210,61 +445,52 @@ Future<void> showSearchProviderVisibilityDialog(
   ];
   return showDialog<void>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => PtiloExpressiveDialogShell(
       key: const ValueKey('search_provider_visibility_dialog'),
-      title: Text(t.ptilo.source_search_entry_history_visibility),
-      content: ListenableBuilder(
-        listenable: store,
-        builder: (context, _) => SizedBox(
-          width: 480,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final pid in providerIds)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          pid,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 4),
-                        Wrap(
-                          spacing: 6,
-                          children: [
-                            for (final st in states)
-                              ChoiceChip(
-                                label: Text(st.$2),
-                                selected:
-                                    store.stringValue(
-                                      'search.providerEntry.$pid',
-                                      'follow',
-                                    ) ==
-                                    st.$1,
-                                onSelected: (_) => store.setValue(
-                                  'search.providerEntry.$pid',
-                                  st.$1,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
+      title: t.ptilo.source_search_entry_history_visibility,
+      maxWidth: 480,
+      footer: Align(
+        alignment: Alignment.centerRight,
+        child: FilledButton(
           onPressed: () => Navigator.of(context).pop(),
           child: Text(t.ptilo.close),
         ),
-      ],
+      ),
+      child: ListenableBuilder(
+        listenable: store,
+        builder: (context, _) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final pid in providerIds)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      pid,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 6),
+                    PtiloConnectedPillGroup<String>(
+                      selectedValue: store.stringValue(
+                        'search.providerEntry.$pid',
+                        'follow',
+                      ),
+                      onSelected: (v) =>
+                          store.setValue('search.providerEntry.$pid', v),
+                      options: [
+                        for (final st in states)
+                          (value: st.$1, label: st.$2, icon: null),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
     ),
   );
 }
@@ -276,40 +502,47 @@ Future<void> showPtiloDanmakuControlSheet(
 ) {
   return showModalBottomSheet<void>(
     context: context,
-    builder: (context) => SafeArea(
-      child: Padding(
-        key: const ValueKey('ptilo_danmaku_control_sheet'),
-        padding: const EdgeInsets.all(20),
-        child: ListenableBuilder(
-          listenable: controller,
-          builder: (context, _) => Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                t.ptilo.danmaku_sources_filter_controls,
-                style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 10),
-              VenireSwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(t.ptilo.enable_shaft_spam_comment_filter),
-                value: controller.danmakuSpamFilterEnabled,
-                onChanged: controller.toggleDanmakuSpamFilter,
-              ),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final src in DanmakuSource.values)
-                    FilterChip(
-                      label: Text(src.label),
-                      selected: controller.danmakuSources.contains(src),
-                      onSelected: (v) => controller.toggleDanmakuSource(src, v),
-                    ),
-                ],
-              ),
-            ],
+    showDragHandle: true,
+    builder: (context) => VenireExpressiveThemeBridge(
+      child: SafeArea(
+        child: Padding(
+          key: const ValueKey('ptilo_danmaku_control_sheet'),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          child: ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t.ptilo.danmaku_sources_filter_controls,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                PtiloSegmentedSwitchTile(
+                  index: 0,
+                  count: 1,
+                  title: t.ptilo.enable_shaft_spam_comment_filter,
+                  value: controller.danmakuSpamFilterEnabled,
+                  onChanged: controller.toggleDanmakuSpamFilter,
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    for (final src in DanmakuSource.values)
+                      FilterChip(
+                        label: Text(src.label),
+                        selected: controller.danmakuSources.contains(src),
+                        onSelected: (v) => controller.toggleDanmakuSource(src, v),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -7,6 +7,7 @@ import 'package:venire_shell_ui/venire_shell_ui.dart';
 
 import 'ptilo_navigation_shell.dart';
 import 'ptilo_settings_bento_home.dart';
+import 'ptilo_settings_l10n.dart';
 import 'ptilo_settings_panes_system.dart';
 import 'ptilo_settings_panes_visual.dart';
 import 'ptilo_settings_sections.dart';
@@ -109,7 +110,10 @@ class _PtiloSettingsViewState extends State<PtiloSettingsView> {
       child: ListenableBuilder(
         listenable: Listenable.merge([widget.controller, _store]),
         builder: (context, _) {
-          final categoryPane = _buildCategoryPane(context, isCompact: isCompact);
+          final categoryPane = _buildCategoryPane(
+            context,
+            isCompact: isCompact,
+          );
           final detailPane = _buildDetailPane(
             context,
             onCompactBack: isCompact
@@ -120,7 +124,9 @@ class _PtiloSettingsViewState extends State<PtiloSettingsView> {
           if (isCompact) {
             return Material(
               key: const ValueKey('ptilo_settings_screen'),
-              color: scheme.surface,
+              color: _showDetailOnCompact
+                  ? ptiloSettingsPaneBackground(scheme)
+                  : scheme.surfaceContainerLow,
               child: _showDetailOnCompact ? detailPane : categoryPane,
             );
           }
@@ -139,11 +145,13 @@ class _PtiloSettingsViewState extends State<PtiloSettingsView> {
                 ),
                 Expanded(
                   child: Material(
-                    color: scheme.surface,
+                    color: ptiloSettingsPaneBackground(scheme),
                     child: Align(
                       alignment: Alignment.topCenter,
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 720),
+                        constraints: const BoxConstraints(
+                          maxWidth: ptiloSettingsPaneMaxWidth,
+                        ),
                         child: detailPane,
                       ),
                     ),

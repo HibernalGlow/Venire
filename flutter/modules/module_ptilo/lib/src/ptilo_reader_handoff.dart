@@ -45,14 +45,14 @@ ReaderSessionDelegate buildPtiloReaderSessionDelegate(
   );
 }
 
-/// 图片/漫画阅读器组件复用（ADR-0004）：
-/// 优先通过 `VenireImageReaderHost` 在 Ptilo 当前路由栈内原地直接嵌入 Rossi 的 `ComicReadPage`
-/// 组件（含超分、缩放、双页、OCR 翻译），不切换工作区；若当前为独立无宿主测试环境则回退至
-/// `CapabilityDispatcher.dispatch(OpenMediaRequest)`。
+/// 按宿主模式打开 Rossi 图片/漫画阅读器（ADR-0015）。
+/// [inSwimlane] 为 true 时始终经能力分发移交中央泳道；独立模式优先在当前路由栈复用
+/// [VenireImageReaderHost]，未装配组件时才回退到能力分发。
 Future<CapabilityResult?> handoffIllustToRossi({
   required BuildContext context,
   required CapabilityDispatcher dispatcher,
   required PtiloArtworkItem art,
+  bool inSwimlane = false,
   PtiloIllustDetail? detail,
   PtiloCoreClient? client,
   int page = 0,
@@ -113,13 +113,12 @@ Future<CapabilityResult?> handoffIllustToRossi({
   //    openReaderInLane，直接在旁边的中央阅读器泳道打开，不遮挡 Ptilo 面板；
   // 2. 独立全屏/手机模式：在 Ptilo 当前路由栈内原地直接渲染 VenireImageReaderHost
   //    （即 Rossi ComicReadPage 组件，携带完整操作绑定与阅读设置），不离开 Ptilo。
-  final inSwimlane = VenireViewportScope.inSwimlaneOf(context);
-  final shell = VenireShellScope.maybeOf(context);
+  final shell = inSwimlane ? null : VenireShellScope.maybeOf(context);
   final hasEmbeddedImageReader =
       shell != null &&
       shell.modules.any((m) => m is VenireEmbeddedImageReaderProvider);
 
-  if (!inSwimlane && hasEmbeddedImageReader && context.mounted) {
+  if (hasEmbeddedImageReader && context.mounted) {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (routeContext) {

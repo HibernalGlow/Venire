@@ -191,7 +191,7 @@ void main() {
 
       final tracked = {
         'feed_surface': find.text('热度标签'),
-        'bento_detail': find.textContaining('便当详情'),
+        'bento_detail': find.text('作品详情'),
       };
 
       recorder.captureCheckpoint(state: 'feed_idle', trackedNodes: tracked);
@@ -211,7 +211,7 @@ void main() {
       recorder.recordAction(
         const ParityAction(type: 'back', target: 'detail_back_button'),
       );
-      await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
+      await tester.binding.handlePopRoute();
       await recorder.advanceClock(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
       recorder.captureCheckpoint(state: 'returned_idle', trackedNodes: tracked);

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
 import 'ptilo_navigation_shell.dart';
+import 'ptilo_settings_l10n.dart';
 import 'ptilo_settings_sections.dart';
 import 'ptilo_settings_store.dart';
 import 'ptilo_workspace_controller.dart';
@@ -689,11 +690,10 @@ class PtiloAppearanceBentoTile extends StatelessWidget {
       'appearance.detailPresentation',
       'floating_center',
     );
-    final lang = settingsStore.stringValue('ui.language', 'zh');
-    final langTag = switch (lang.toLowerCase()) {
-      'en' => 'EN',
-      'ja' => t.ptilo.japanese,
-      _ => t.ptilo.chinese,
+    final translations = ptiloSettingTranslations(context);
+    final langTag = switch (translations.$meta.locale) {
+      AppLocale.enUs => 'EN',
+      AppLocale.zhCn => translations.ptilo.chinese,
     };
     final detailLabel = switch (detailMode) {
       'docked_right' => t.ptilo.dock_right,

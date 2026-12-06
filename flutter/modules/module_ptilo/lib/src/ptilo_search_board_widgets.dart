@@ -59,12 +59,12 @@ class PtiloSearchWidgetCardShell extends StatelessWidget {
       color: scheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
-        side: BorderSide(
-          color: isEditing
-              ? scheme.primary.withValues(alpha: 0.6)
-              : scheme.outlineVariant.withValues(alpha: 0.28),
-          width: isEditing ? 1.5 : 1.0,
-        ),
+        side: isEditing
+            ? BorderSide(
+                color: scheme.primary.withValues(alpha: 0.65),
+                width: 1.5,
+              )
+            : BorderSide.none,
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(

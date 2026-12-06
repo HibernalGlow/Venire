@@ -729,6 +729,14 @@ void main() {
         );
         await tester.tap(find.text(PtiloTab.search.label).first);
         await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey('ptilo_search_input')).first,
+          '白面鸮',
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('ptilo_search_submit_btn')).first,
+        );
+        await tester.pumpAndSettle();
         expect(
           find.descendant(
             of: find.byType(CustomScrollView).hitTestable(),

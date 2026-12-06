@@ -780,10 +780,36 @@
       ],
       "dart_files": [
         "flutter/modules/module_ptilo/lib/src/ptilo_interactive_workspace.dart",
+        "flutter/modules/module_ptilo/lib/src/ptilo_discover_view.dart",
+        "flutter/modules/module_ptilo/lib/src/ptilo_recommend_view.dart",
         "flutter/modules/module_ptilo/lib/src/ptilo_ranking_and_search_views.dart"
       ],
       "status": "PARTIAL",
-      "kind": "screen"
+      "kind": "screen",
+      "required_dart_symbols": [
+        "PtiloDiscoverView",
+        "PtiloRecommendView",
+        "PtiloRankingView"
+      ],
+      "required_bridge_calls": [
+        "loadRecommendFeed",
+        "loadRankingFeed"
+      ],
+      "test_files": [
+        "flutter/modules/module_ptilo/test/ptilo_discover_search_golden_test.dart",
+        "flutter/modules/module_ptilo/test/ptilo_ui_parity_test.dart"
+      ],
+      "required_test_anchors": [
+        "ptilo_discover_subchannel_page",
+        "ptilo_ranking_page"
+      ],
+      "parity_evidence": [
+        "docs/parity/reports/discover_search_slice_visual_parity.md"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/discover_search_slice/baseline_desktop_04_discover_channel.png",
+        "venire": "docs/parity/screenshots/discover_search_slice/venire_desktop_04_discover_channel.png"
+      }
     },
     {
       "id": "feeds.search_v3_and_pools",
@@ -795,10 +821,38 @@
         "vendor/ptilo/shared/src/androidJvmMain/kotlin/org/nsh07/pomodoro/ui/PtiloFavoriteTagsWidget.kt"
       ],
       "dart_files": [
-        "flutter/modules/module_ptilo/lib/src/ptilo_ranking_and_search_views.dart"
+        "flutter/modules/module_ptilo/lib/src/ptilo_search_view.dart",
+        "flutter/modules/module_ptilo/lib/src/ptilo_search_bar_and_controls.dart",
+        "flutter/modules/module_ptilo/lib/src/ptilo_search_board_widgets.dart",
+        "flutter/modules/module_ptilo/lib/src/ptilo_search_local_and_trending_widgets.dart",
+        "flutter/modules/module_ptilo/lib/src/ptilo_search_external_slivers.dart"
       ],
       "status": "PARTIAL",
-      "kind": "screen"
+      "kind": "screen",
+      "required_dart_symbols": [
+        "PtiloSearchView",
+        "PtiloSearchBar",
+        "PtiloSearchLocalTabContent"
+      ],
+      "required_bridge_calls": [
+        "executeRemoteSearch",
+        "createLocalPool"
+      ],
+      "test_files": [
+        "flutter/modules/module_ptilo/test/ptilo_discover_search_golden_test.dart",
+        "flutter/modules/module_ptilo/test/ptilo_prisma_inheritance_test.dart"
+      ],
+      "required_test_anchors": [
+        "ptilo_search_save_preset_chip",
+        "ptilo_booru_feed_modes"
+      ],
+      "parity_evidence": [
+        "docs/parity/reports/discover_search_slice_visual_parity.md"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/discover_search_slice/baseline_desktop_08_search_results.png",
+        "venire": "docs/parity/screenshots/discover_search_slice/venire_desktop_08_search_results.png"
+      }
     },
     {
       "id": "detail.bento_inspector_and_danmaku",
@@ -988,13 +1042,31 @@
         "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/PtiloDiscoverPage.kt"
       ],
       "dart_files": [
+        "flutter/modules/module_ptilo/lib/src/ptilo_discover_view.dart",
         "flutter/modules/module_ptilo/lib/src/ptilo_interactive_workspace.dart"
       ],
       "requires_backend": true,
       "status": "PARTIAL",
       "required_dart_symbols": [
+        "PtiloDiscoverView",
         "PtiloInteractiveWorkspace"
-      ]
+      ],
+      "required_bridge_calls": [
+        "hydrateFromBackend"
+      ],
+      "test_files": [
+        "flutter/modules/module_ptilo/test/ptilo_discover_search_golden_test.dart"
+      ],
+      "required_test_anchors": [
+        "ptilo_discover_subchannel_page"
+      ],
+      "parity_evidence": [
+        "docs/parity/reports/discover_search_slice_visual_parity.md"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/discover_search_slice/baseline_desktop_04_discover_channel.png",
+        "venire": "docs/parity/screenshots/discover_search_slice/venire_desktop_04_discover_channel.png"
+      }
     },
     {
       "id": "ui.screen.ptilo_discover_shelf_page",
@@ -1005,13 +1077,31 @@
         "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/PtiloDiscoverShelfPage.kt"
       ],
       "dart_files": [
+        "flutter/modules/module_ptilo/lib/src/ptilo_discover_view.dart",
         "flutter/modules/module_ptilo/lib/src/ptilo_interactive_workspace.dart"
       ],
       "requires_backend": true,
       "status": "PARTIAL",
       "required_dart_symbols": [
+        "PtiloDiscoverView",
         "PtiloInteractiveWorkspace"
-      ]
+      ],
+      "required_bridge_calls": [
+        "hydrateFromBackend"
+      ],
+      "test_files": [
+        "flutter/modules/module_ptilo/test/ptilo_discover_search_golden_test.dart"
+      ],
+      "required_test_anchors": [
+        "venire_desktop_01_shell_discover_light.png"
+      ],
+      "parity_evidence": [
+        "docs/parity/reports/discover_search_slice_visual_parity.md"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/discover_search_slice/baseline_desktop_01_shell_discover_light.png",
+        "venire": "docs/parity/screenshots/discover_search_slice/venire_desktop_01_shell_discover_light.png"
+      }
     },
     {
       "id": "ui.dialog.ptilo_dock_customize_dialog",
@@ -1249,7 +1339,23 @@
       "status": "PARTIAL",
       "required_dart_symbols": [
         "PtiloRankingView"
-      ]
+      ],
+      "required_bridge_calls": [
+        "loadRankingFeed"
+      ],
+      "test_files": [
+        "flutter/modules/module_ptilo/test/ptilo_discover_search_golden_test.dart"
+      ],
+      "required_test_anchors": [
+        "ptilo_ranking_page"
+      ],
+      "parity_evidence": [
+        "docs/parity/reports/discover_search_slice_visual_parity.md"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/discover_search_slice/baseline_desktop_06_ranking_with_date.png",
+        "venire": "docs/parity/screenshots/discover_search_slice/venire_desktop_06_ranking_with_date.png"
+      }
     },
     {
       "id": "ui.screen.ptilo_recommend_page",
@@ -1260,13 +1366,31 @@
         "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/PtiloRecommendPage.kt"
       ],
       "dart_files": [
+        "flutter/modules/module_ptilo/lib/src/ptilo_recommend_view.dart",
         "flutter/modules/module_ptilo/lib/src/ptilo_interactive_workspace.dart"
       ],
       "requires_backend": true,
       "status": "PARTIAL",
       "required_dart_symbols": [
+        "PtiloRecommendView",
         "PtiloInteractiveWorkspace"
-      ]
+      ],
+      "required_bridge_calls": [
+        "loadRecommendFeed"
+      ],
+      "test_files": [
+        "flutter/modules/module_ptilo/test/ptilo_discover_search_golden_test.dart"
+      ],
+      "required_test_anchors": [
+        "venire_desktop_05_recommend_works.png"
+      ],
+      "parity_evidence": [
+        "docs/parity/reports/discover_search_slice_visual_parity.md"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/discover_search_slice/baseline_desktop_05_recommend_works.png",
+        "venire": "docs/parity/screenshots/discover_search_slice/venire_desktop_05_recommend_works.png"
+      }
     },
     {
       "id": "ui.screen.ptilo_recommendation_history_page",
@@ -1498,8 +1622,25 @@
       "requires_backend": true,
       "status": "PARTIAL",
       "required_dart_symbols": [
-        "PtiloNovelRecommendationView"
-      ]
+        "PtiloNovelRecommendationView",
+        "PtiloNovelRecommendationCardStream"
+      ],
+      "required_bridge_calls": [
+        "loadRecommendFeed"
+      ],
+      "test_files": [
+        "flutter/modules/module_ptilo/test/ptilo_discover_search_golden_test.dart"
+      ],
+      "required_test_anchors": [
+        "venire_desktop_11_novel_recommendation.png"
+      ],
+      "parity_evidence": [
+        "docs/parity/reports/discover_search_slice_visual_parity.md"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/discover_search_slice/baseline_desktop_11_novel_recommendation.png",
+        "venire": "docs/parity/screenshots/discover_search_slice/venire_desktop_11_novel_recommendation.png"
+      }
     },
     {
       "id": "ui.screen.quick_review_page",
@@ -2047,13 +2188,30 @@
         "vendor/ptilo/shared/src/androidJvmMain/kotlin/org/nsh07/pomodoro/ui/PtiloSearchPage.kt"
       ],
       "dart_files": [
+        "flutter/modules/module_ptilo/lib/src/ptilo_search_view.dart",
         "flutter/modules/module_ptilo/lib/src/ptilo_ranking_and_search_views.dart"
       ],
       "requires_backend": true,
       "status": "PARTIAL",
       "required_dart_symbols": [
         "PtiloSearchView"
-      ]
+      ],
+      "required_bridge_calls": [
+        "executeRemoteSearch"
+      ],
+      "test_files": [
+        "flutter/modules/module_ptilo/test/ptilo_discover_search_golden_test.dart"
+      ],
+      "required_test_anchors": [
+        "venire_desktop_09_search_dashboard.png"
+      ],
+      "parity_evidence": [
+        "docs/parity/reports/discover_search_slice_visual_parity.md"
+      ],
+      "screenshot_evidence": {
+        "baseline": "docs/parity/screenshots/discover_search_slice/baseline_desktop_09_search_dashboard.png",
+        "venire": "docs/parity/screenshots/discover_search_slice/venire_desktop_09_search_dashboard.png"
+      }
     },
     {
       "id": "ui.screen.ptilo_settings_page",

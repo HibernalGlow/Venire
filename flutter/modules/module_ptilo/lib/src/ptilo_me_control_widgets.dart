@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart' hide WidgetSpan;
 
 import 'package:module_ptilo/i18n/strings.g.dart';
+import 'package:ptilo_jvm/ptilo_jvm.dart';
 
 import 'package:venire_design_system/venire_design_system.dart';
-import 'package:venire_network_direct/venire_network_direct.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 import 'package:venire_widget_board/venire_widget_board.dart';
 
 import 'ptilo_masonry_grid.dart';
-import 'ptilo_me_content_widgets.dart';
+import 'ptilo_me_widgets.dart';
 import 'ptilo_navigation_shell.dart';
 import 'ptilo_settings_store.dart';
 import 'ptilo_workspace_controller.dart';
@@ -358,7 +358,7 @@ class MeDockNavWidget extends StatelessWidget {
   }
 }
 
-/// 6. 图床与系统小组件（`me_system_quick`，2×1 默认，就地切免代理直连通道）。
+/// 6. 图床与系统小组件（`me_system_quick`，2×1 默认，1:1 对齐图床镜像 + 直连状态）。
 class MeSystemQuickWidget extends StatelessWidget {
   const MeSystemQuickWidget({
     super.key,
@@ -375,15 +375,31 @@ class MeSystemQuickWidget extends StatelessWidget {
   final VoidCallback onOpenNetworkSettings;
   final Widget? editControls;
 
+  static final _hostPresets = [
+    ('PIXIV', '原生', t.ptilo.official_native_i_pximg_net),
+    ('PIXIV_CAT', 'cat', t.ptilo.pixiv_cat_mirror),
+    ('PIXIV_RE', 're', t.ptilo.pixiv_re_mirror),
+    ('PIXIV_NL', 'nl', t.ptilo.pixiv_nl_mirror),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final currentMode = controller.directNetworkConfig.mode;
+    final activeHost = settingsStore.stringValue(
+      'network.image_host_mode',
+      'PIXIV',
+    );
+    final directOn = settingsStore.boolValue('network.direct_connect', false);
+    final subtitle = _hostPresets
+        .firstWhere((e) => e.$1 == activeHost, orElse: () => _hostPresets.first)
+        .$3;
     return PtiloMeWidgetCardShell(
       scope: scope,
       icon: Icons.public_rounded,
       title: t.ptilo.image_host_system,
-      subtitle: scope.isCompact ? null : currentMode.label,
-      badgeText: scope.isWide ? (settingsStore.boolValue('network.direct_connect', false) ? '直连开' : '直连关') : null,
+      subtitle: scope.isCompact ? null : subtitle,
+      badgeText: scope.isWide
+          ? (directOn ? t.ptilo.enabled : t.ptilo.direct_off)
+          : null,
       accentRole: WidgetAccentRole.neutral,
       iconShape: M3EShapeKind.circle,
       onCardTap: scope.isCompact ? onOpenNetworkSettings : null,
@@ -393,25 +409,465 @@ class MeSystemQuickWidget extends StatelessWidget {
         alignment: Alignment.bottomCenter,
         child: Row(
           children: [
-            for (final mode in DirectTransportMode.values) ...[
+            for (final preset in _hostPresets) ...[
               Expanded(
                 child: MeSelectablePill(
-                  text: mode.label.split(' ').first,
-                  selected: currentMode == mode,
-                  onTap: () {
-                    controller.setDirectNetworkConfig(
-                      DirectTransportConfig(
-                        mode: mode,
-                        dohPreset: controller.directNetworkConfig.dohPreset,
-                      ),
-                    );
-                    settingsStore.setValue('network.direct_connect', true);
-                  },
+                  text: preset.$2,
+                  selected: activeHost == preset.$1,
+                  onTap: () => settingsStore.setValue(
+                    'network.image_host_mode',
+                    preset.$1,
+                  ),
                 ),
               ),
-              if (mode != DirectTransportMode.values.last)
-                const SizedBox(width: 5),
+              if (preset != _hostPresets.last) const SizedBox(width: 5),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 1:1 对齐原版 `MotionShowcaseScreen.kt`（`24_motion_showcase.png`）：
+/// 6 大动效分类（形变 / 容器 / 手势 / 转场 / 自适应 / 微交互）+ 规范/档位控制条 + 交互演示区。
+class PtiloMotionShowcaseView extends StatefulWidget {
+  const PtiloMotionShowcaseView({super.key, this.onBack});
+
+  final VoidCallback? onBack;
+
+  @override
+  State<PtiloMotionShowcaseView> createState() =>
+      _PtiloMotionShowcaseViewState();
+}
+
+class _PtiloMotionShowcaseViewState extends State<PtiloMotionShowcaseView> {
+  static const _categories = [
+    ('形变', Icons.style_rounded),
+    ('容器', Icons.grid_view_rounded),
+    ('手势', Icons.air_rounded),
+    ('转场', Icons.arrow_forward_rounded),
+    ('自适应', Icons.brightness_auto_rounded),
+    ('微交互', Icons.query_stats_rounded),
+  ];
+
+  int _selected = 0;
+  bool _expressiveScheme = true;
+  String _speed = 'Default';
+  bool _pillMorphed = false;
+
+  Duration get _duration => switch (_speed) {
+    'Fast' => const Duration(milliseconds: 180),
+    'Slow' => const Duration(milliseconds: 520),
+    _ => const Duration(milliseconds: 320),
+  };
+
+  Curve get _curve =>
+      _expressiveScheme ? VenireMotion.standardSpatialCurve : Curves.easeInOut;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final width = VenireViewportScope.widthOf(context);
+    final isPhone = width < 600;
+
+    return Scaffold(
+      key: const ValueKey('ptilo_motion_showcase_page'),
+      appBar: AppBar(
+        leading: IconButton(
+          onPressed: widget.onBack ?? () => Navigator.of(context).maybePop(),
+          icon: const Icon(Icons.arrow_back_rounded),
+          tooltip: t.ptilo.back,
+        ),
+        title: const Text('Expressive Motion Showcase'),
+      ),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(isPhone ? 12 : 20, 8, isPhone ? 12 : 20, 32),
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: M3EButtonGroup(
+              type: M3EButtonGroupType.connected,
+              size: M3EButtonSize.xs,
+              style: M3EButtonStyle.tonal,
+              selectedIndex: _selected,
+              selectionRequired: true,
+              onSelectedIndexChanged: (idx) {
+                if (idx != null) setState(() => _selected = idx);
+              },
+              actions: [
+                for (final c in _categories)
+                  M3EButtonGroupAction(
+                    icon: Icon(c.$2, size: 16),
+                    label: Text(isPhone ? '' : c.$1),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Material(
+            color: scheme.surfaceContainerLow,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 40,
+                        child: Text(
+                          '规范',
+                          style: textTheme.labelLarge?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Expressive'),
+                        selected: _expressiveScheme,
+                        onSelected: (_) =>
+                            setState(() => _expressiveScheme = true),
+                      ),
+                      const SizedBox(width: 8),
+                      ChoiceChip(
+                        label: const Text('Standard'),
+                        selected: !_expressiveScheme,
+                        onSelected: (_) =>
+                            setState(() => _expressiveScheme = false),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 40,
+                        child: Text(
+                          '档位',
+                          style: textTheme.labelLarge?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      for (final sp in const ['Fast', 'Default', 'Slow']) ...[
+                        ChoiceChip(
+                          label: Text(sp),
+                          selected: _speed == sp,
+                          onSelected: (_) => setState(() => _speed = sp),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                    ],
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: FilledButton.tonal(
+                      onPressed: () =>
+                          setState(() => _pillMorphed = !_pillMorphed),
+                      style: FilledButton.styleFrom(
+                        shape: const StadiumBorder(),
+                      ),
+                      child: const Text('重播'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          _buildDemoBody(scheme, textTheme),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDemoBody(ColorScheme scheme, TextTheme textTheme) {
+    final title = switch (_selected) {
+      0 => '① Shape Morphing · 形状形变',
+      1 => '② Container Transform · 容器转场',
+      2 => '③ Gesture Motion · 手势驱动',
+      3 => '④ Spatial Transition · 空间过渡',
+      4 => '⑤ Adaptive Components · 自适应组件',
+      _ => '⑥ Micro Interactions · 微交互反馈',
+    };
+    final desc = switch (_selected) {
+      0 => '按下任意图形会从基础形状弹性形变到强调形状；整块区域在圆角矩形与胶囊之间过渡。',
+      1 => '共享容器边界在卡片摘要与完整视图间自然展开。',
+      2 => '物理阻尼与速度矢量连续响应单手拖拽阈值。',
+      3 => '基于空间坐标与层级方向执行 SharedAxis 转场。',
+      4 => '根据桌面/平板/手机断点和减少动态偏好自适应切换。',
+      _ => '开关、胶囊按钮组与选中状态遵循一致的弹簧时间曲线。',
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          title,
+          style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          desc,
+          style: textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 22),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            M3EShapeContainer(
+              kind: M3EShapeKind.clover4Leaf,
+              width: 88,
+              height: 88,
+              color: scheme.primaryContainer,
+              child: Icon(
+                Icons.person_rounded,
+                size: 32,
+                color: scheme.onPrimaryContainer,
+              ),
+            ),
+            M3EShapeContainer(
+              kind: M3EShapeKind.cookie7Sided,
+              width: 88,
+              height: 88,
+              color: scheme.primaryContainer,
+              child: Icon(
+                Icons.bolt_rounded,
+                size: 32,
+                color: scheme.onPrimaryContainer,
+              ),
+            ),
+            M3EShapeContainer(
+              kind: M3EShapeKind.sunny,
+              width: 88,
+              height: 88,
+              color: scheme.primaryContainer,
+              child: Icon(
+                Icons.favorite_rounded,
+                size: 32,
+                color: scheme.onPrimaryContainer,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 22),
+        AnimatedContainer(
+          duration: _duration,
+          curve: _curve,
+          height: 72,
+          decoration: BoxDecoration(
+            color: scheme.secondaryContainer,
+            borderRadius: BorderRadius.circular(_pillMorphed ? 36 : 16),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(_pillMorphed ? 36 : 16),
+            onTap: () => setState(() => _pillMorphed = !_pillMorphed),
+            child: Center(
+              child: Text(
+                _pillMorphed
+                    ? '胶囊 Pill（点击回到圆角矩形）'
+                    : '圆角矩形 Rounded（点击变胶囊）',
+                style: textTheme.bodyLarge?.copyWith(
+                  color: scheme.onSecondaryContainer,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(
+                color: scheme.primary,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'spatial · $_speed · ${_expressiveScheme ? "弹性形变（press = fastSpatialSpec）" : "标准缓动"}',
+                style: textTheme.labelMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class PtiloDownloadTaskCard extends StatelessWidget {
+  const PtiloDownloadTaskCard({
+    super.key,
+    required this.task,
+    required this.onTogglePause,
+    required this.onCancel,
+    required this.onRetry,
+  });
+
+  final PtiloDownloadTaskSummary task;
+  final VoidCallback onTogglePause;
+  final VoidCallback onCancel;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final isFailed = task.status == 'failed' || task.status == 'cancelled';
+    final isCompleted = task.status == 'completed';
+    final extLabel = task.outputPath.toLowerCase().endsWith('.txt') ? 'TXT' : 'PNG';
+    final statusText = switch (task.status) {
+      'completed' => '已完成',
+      'failed' || 'cancelled' => t.ptilo.failed,
+      'paused' => '已暂停',
+      _ => '下载中',
+    };
+    final statusBg = isFailed
+        ? scheme.errorContainer
+        : (isCompleted ? scheme.secondaryContainer : scheme.primaryContainer);
+    final statusFg = isFailed
+        ? scheme.onErrorContainer
+        : (isCompleted ? scheme.onSecondaryContainer : scheme.onPrimaryContainer);
+
+    return Material(
+      color: scheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Container(
+              width: 82,
+              height: 112,
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Stack(
+                children: [
+                  const Center(child: Icon(Icons.download_rounded, size: 26)),
+                  Positioned(
+                    right: 5,
+                    bottom: 5,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        extLabel,
+                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          task.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(color: statusBg, borderRadius: BorderRadius.circular(999)),
+                        child: Text(
+                          statusText,
+                          style: textTheme.labelSmall?.copyWith(color: statusFg, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    '#${task.workId} · ${(task.totalBytes / 1024).round()} KB',
+                    style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                  Text(
+                    task.outputPath.isEmpty ? 'ID ${task.workId}' : task.outputPath,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                  if (!isCompleted && !isFailed)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: M3EProgressIndicator.linear(value: task.progress),
+                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      if (!isCompleted && !isFailed) ...[
+                        OutlinedButton(
+                          onPressed: onTogglePause,
+                          style: OutlinedButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            shape: const StadiumBorder(),
+                            minimumSize: const Size(0, 28),
+                          ),
+                          child: Text(task.status == 'paused' ? '继续' : '暂停'),
+                        ),
+                        const SizedBox(width: 6),
+                        FilledButton.tonal(
+                          onPressed: onCancel,
+                          style: FilledButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            backgroundColor: scheme.errorContainer,
+                            foregroundColor: scheme.onErrorContainer,
+                            shape: const StadiumBorder(),
+                            minimumSize: const Size(0, 28),
+                          ),
+                          child: Text(t.ptilo.cancel),
+                        ),
+                      ] else if (isFailed)
+                        FilledButton.tonalIcon(
+                          onPressed: onRetry,
+                          style: FilledButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            shape: const StadiumBorder(),
+                            minimumSize: const Size(0, 28),
+                          ),
+                          icon: const Icon(Icons.restart_alt_rounded, size: 14),
+                          label: Text(t.ptilo.retry),
+                        )
+                      else
+                        TextButton(
+                          onPressed: () {},
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            minimumSize: const Size(0, 28),
+                          ),
+                          child: Text(t.ptilo.view_details),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),

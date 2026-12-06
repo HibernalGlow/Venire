@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:module_ptilo/module_ptilo.dart';
+import 'package:module_ptilo/src/ptilo_quick_review_page.dart';
+import 'package:module_ptilo/src/ptilo_detail_and_workspace_views.dart';
+import 'package:module_ptilo/src/ptilo_detail_live_host.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:module_ptilo/i18n/strings.g.dart';
@@ -60,7 +63,10 @@ Widget _wrapWorkspace({
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: themed,
-      home: PtiloInteractiveWorkspace(dispatcher: dispatcher),
+      home: DefaultTextStyle.merge(
+        style: const TextStyle(fontFamily: _goldenFontFamily),
+        child: PtiloInteractiveWorkspace(dispatcher: dispatcher),
+      ),
     ),
   );
 }
@@ -83,8 +89,8 @@ void main() {
   });
 
   for (final vp in const [
-    (tag: 'landscape', size: Size(1280, 800)),
-    (tag: 'portrait', size: Size(390, 844)),
+    (tag: 'landscape', size: Size(1280, 840)),
+    (tag: 'portrait', size: Size(400, 890)),
   ]) {
     group(
       '动态全深度截图矩阵 [${vp.tag} ${vp.size.width.toInt()}x${vp.size.height.toInt()}]',
@@ -95,6 +101,7 @@ void main() {
           tester.view.physicalSize = vp.size;
           tester.view.devicePixelRatio = 1.0;
           addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
 
           final dispatcher = _NoopDispatcher();
           await tester.pumpWidget(
@@ -132,11 +139,24 @@ void main() {
             ),
           );
 
-          // Depth 1a：从动态页右上角 ▶ 直达快速回顾（横屏 + 竖屏均覆盖！）
+          // Depth 1a: Following's recall entry opens a populated grid.
           await tester.tap(
             find.byKey(const ValueKey('following_open_recall_btn')),
           );
           await _settle(tester);
+          final review = tester
+              .widget<PtiloQuickReviewPage>(find.byType(PtiloQuickReviewPage))
+              .controller;
+          review.setUseStackMode(false);
+          await _settle(tester);
+          final stackFinder = find.byKey(
+            const ValueKey('ptilo_stack_review_engine'),
+          );
+          expect(
+            find.byKey(const ValueKey('quick_review_feed')),
+            findsOneWidget,
+          );
+          expect(stackFinder, findsNothing);
           await expectLater(
             find.byType(MaterialApp),
             matchesGoldenFile(
@@ -144,55 +164,64 @@ void main() {
             ),
           );
 
-          // Depth 1b：快速回顾卡片栈深拉展开态
-          final stackFinder = find.byKey(
-            const ValueKey('ptilo_stack_review_engine'),
+          // Depth 1b: drag the same review session into expanded stack mode.
+          final batchId = review.currentBatch!.id;
+          review.setUseStackMode(true);
+          await _settle(tester);
+          expect(stackFinder, findsOneWidget);
+          await tester.drag(stackFinder, const Offset(0, 380));
+          await _settle(tester);
+          expect(review.currentBatch!.id, batchId);
+          expect(find.text(t.ptilo.expand_space), findsOneWidget);
+          await expectLater(
+            find.byType(MaterialApp),
+            matchesGoldenFile(
+              '$goldenRoot/venire_${vp.tag}_21_quick_review_expanded.png',
+            ),
           );
-          if (stackFinder.evaluate().isNotEmpty) {
-            await tester.drag(stackFinder, const Offset(0, 380));
-            await _settle(tester);
-            await expectLater(
-              find.byType(MaterialApp),
-              matchesGoldenFile(
-                '$goldenRoot/venire_${vp.tag}_21_quick_review_expanded.png',
-              ),
-            );
-          }
 
-          // Depth 2a：画师气泡工作区（横屏直接点左侧气泡，竖屏先点悬浮气泡再选画师）
-          var artistBubble = find.text('白面鸮画师');
-          if (artistBubble.evaluate().isEmpty) {
-            // 竖屏下回动态页点顶部活跃画师胶囊进入画师气泡工作区
-            await tester.tap(find.bySemanticsLabel('动态').first);
-            await _settle(tester);
-            artistBubble = find.text('白面鸮画师');
-          }
-          if (artistBubble.evaluate().isNotEmpty) {
-            await tester.tap(artistBubble.first);
-            await _settle(tester);
-            await expectLater(
-              find.byType(MaterialApp),
-              matchesGoldenFile(
-                '$goldenRoot/venire_${vp.tag}_49_workspace_artist_bubble.png',
-              ),
-            );
-            // 使用结构化返回动作退出聚焦气泡，避免点击被悬浮台遮挡的内部工具栏。
-            await tester.binding.handlePopRoute();
-            await _settle(tester);
-          }
+          // Depth 2: return to Following before opening either overlay.
+          final following = find.byKey(const ValueKey('ptilo_following_page'));
+          await tester.tap(find.bySemanticsLabel('动态').first);
+          await _settle(tester);
+          expect(following, findsOneWidget);
 
-          // Depth 2b：作品便当详情（横屏停靠 / 竖屏悬浮）
-          final sampleWork = find.text('抚云间 · 晨雾中的白面鸮');
-          if (sampleWork.evaluate().isNotEmpty) {
-            await tester.tap(sampleWork.first);
-            await _settle(tester);
-            await expectLater(
-              find.byType(MaterialApp),
-              matchesGoldenFile(
-                '$goldenRoot/venire_${vp.tag}_46_detail_inspector.png',
-              ),
-            );
-          }
+          final artistBubble = find
+              .descendant(of: following, matching: find.text('白面鸮画师'))
+              .hitTestable()
+              .first;
+          expect(artistBubble, findsOneWidget);
+          await tester.tap(artistBubble);
+          await _settle(tester);
+          expect(find.byType(PtiloBubbleWorkspaceHost), findsOneWidget);
+          await expectLater(
+            find.byType(MaterialApp),
+            matchesGoldenFile(
+              '$goldenRoot/venire_${vp.tag}_49_workspace_artist_bubble.png',
+            ),
+          );
+          await tester.binding.handlePopRoute();
+          await _settle(tester);
+          expect(find.byType(PtiloBubbleWorkspaceHost), findsNothing);
+
+          const sampleTitle = '抚云间 · 晨雾中的白面鸮';
+          final sampleWork = find
+              .descendant(of: following, matching: find.text(sampleTitle))
+              .hitTestable()
+              .first;
+          expect(sampleWork, findsOneWidget);
+          await tester.tap(sampleWork);
+          await _settle(tester);
+          final detail = tester.widget<PtiloLiveDetailHost>(
+            find.byType(PtiloLiveDetailHost),
+          );
+          expect(detail.artwork.title, sampleTitle);
+          await expectLater(
+            find.byType(MaterialApp),
+            matchesGoldenFile(
+              '$goldenRoot/venire_${vp.tag}_46_detail_inspector.png',
+            ),
+          );
         }, tags: const ['golden']);
       },
     );

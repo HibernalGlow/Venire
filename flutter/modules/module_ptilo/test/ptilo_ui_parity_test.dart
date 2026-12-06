@@ -189,11 +189,29 @@ void main() {
 
       await tester.tap(find.text('抚云间 · 晨雾中的白面鸮').first);
       await tester.pumpAndSettle();
-      expect(find.textContaining('便当详情'), findsOneWidget);
+      expect(find.text('作品详情'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('ptilo_open_full_comments')),
         findsOneWidget,
       );
+
+      // 3. 验证实时多形态切换：右侧固定(46a) → 悬浮(46c) → 悬浮居中(47a) → 球冠空间(47e) → 切回经典
+      expect(find.text('已固定'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('ptilo_detail_pin_toggle')));
+      await tester.pumpAndSettle();
+      expect(find.text('悬浮'), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const ValueKey('ptilo_detail_content_layout_toggle')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('ptilo_spherical_cap_inspector')),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('经典'));
+      await tester.pumpAndSettle();
+      expect(find.text('作品详情'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('ptilo_detail_more_menu')));
       await tester.pumpAndSettle();
@@ -326,7 +344,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 验证移动端连接式双胶囊与今日排行榜渲染
+      // 默认打开移动端发现页，验证 发现 货架渲染；随后切换「推荐」验证连接式双胶囊与今日排行榜渲染
+      expect(find.text('热度标签'), findsOneWidget);
+      // ignore: invalid_use_of_protected_member
+      (tester.state(find.byType(PtiloInteractiveWorkspace)) as dynamic)
+          .selectTabForTest(PtiloTab.recommend);
+      await tester.pumpAndSettle();
+
       expect(find.text('推荐内容').hitTestable(), findsOneWidget);
       expect(find.text('热门标签').hitTestable(), findsOneWidget);
       expect(find.text('今日排行榜'), findsOneWidget);
@@ -509,7 +533,9 @@ void main() {
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/ptilo_desktop_bento_detail_dark.png'),
       );
-      await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
+      await tester.tap(find.byKey(const ValueKey('ptilo_detail_more_menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('关闭作品详情').first);
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('榜单').first);
@@ -553,6 +579,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      // ignore: invalid_use_of_protected_member
+      (tester.state(find.byType(PtiloInteractiveWorkspace)) as dynamic)
+          .selectTabForTest(PtiloTab.recommend);
+      await tester.pumpAndSettle();
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/ptilo_mobile_discover_light.png'),
@@ -566,6 +596,10 @@ void main() {
           brightness: Brightness.dark,
         ),
       );
+      await tester.pumpAndSettle();
+      // ignore: invalid_use_of_protected_member
+      (tester.state(find.byType(PtiloInteractiveWorkspace)) as dynamic)
+          .selectTabForTest(PtiloTab.recommend);
       await tester.pumpAndSettle();
       await expectLater(
         find.byType(MaterialApp),

@@ -420,6 +420,15 @@ class _QuickReviewExpressiveHeader extends StatelessWidget {
   final VoidCallback? onTogglePresentation;
   final Widget? topBarTrailingSlot;
 
+  // QuickReviewPage.kt specifies a 48 dp face, not just a 48 dp target.
+  static final _actionStyle = IconButton.styleFrom(
+    fixedSize: const Size.square(48),
+    padding: EdgeInsets.zero,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+    visualDensity: VisualDensity.standard,
+    tapTargetSize: MaterialTapTargetSize.padded,
+  );
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -487,7 +496,7 @@ class _QuickReviewExpressiveHeader extends StatelessWidget {
                                   (isPhone
                                           ? textTheme.titleMedium
                                           : textTheme.titleLarge)
-                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                      ?.copyWith(fontWeight: FontWeight.w900),
                             ),
                           ),
                         ),
@@ -521,6 +530,7 @@ class _QuickReviewExpressiveHeader extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.labelSmall?.copyWith(
                         color: scheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -537,14 +547,16 @@ class _QuickReviewExpressiveHeader extends StatelessWidget {
                 ),
               IconButton.filledTonal(
                 key: const ValueKey('quick_review_settings'),
+                style: _actionStyle,
                 tooltip: t.ptilo.review_settings,
                 onPressed: enabled ? onOpenSettings : null,
                 icon: const Icon(Icons.settings_rounded, size: 18),
               ),
               if (onTogglePresentation != null) ...[
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 IconButton.filledTonal(
                   key: const ValueKey('quick_review_presentation_toggle'),
+                  style: _actionStyle,
                   tooltip: isBubble
                       ? t.ptilo.open_review_in_place
                       : t.ptilo.open_review_in_bubble,
