@@ -29,7 +29,9 @@ import 'package:zephyr/page/comic_read/widgets/chrome/bottom_thumbnail_strip.dar
 import 'package:zephyr/page/comic_read/widgets/layout/read_layout.dart';
 import 'package:zephyr/page/comic_read/widgets/chrome/reader_hover_reveal_layer.dart';
 import 'package:zephyr/reader/page_source.dart';
+import 'package:zephyr/service/reader/external_reader_media.dart';
 import 'package:zephyr/service/reader/reader_session_coordinator.dart';
+import 'package:zephyr/page/comic_read/widgets/chrome/top/reader_external_source_actions.dart';
 import 'package:zephyr/icons/icons.dart';
 import 'package:zephyr/video/view/reader_video_controls_scope.dart';
 
@@ -230,6 +232,7 @@ class _BottomWidgetState extends State<BottomWidget> {
                             rightToLeft: rightToLeft,
                             isCompactLayout: isCompactLayout,
                             topMaxWidth: topMaxWidth,
+                            screenWidth: screenWidth,
                           )
                         : isCompactLayout
                         ? _buildCompactControls(
@@ -241,6 +244,7 @@ class _BottomWidgetState extends State<BottomWidget> {
                             docs: docs,
                             showThumbnailStrip: showThumbnailStrip,
                             rightToLeft: rightToLeft,
+                            screenWidth: screenWidth,
                           )
                         : _buildRegularControls(
                             topMaxWidth: topMaxWidth,
@@ -252,6 +256,7 @@ class _BottomWidgetState extends State<BottomWidget> {
                             docs: docs,
                             showThumbnailStrip: showThumbnailStrip,
                             rightToLeft: rightToLeft,
+                            screenWidth: screenWidth,
                           ),
                   ),
                 ),
@@ -266,25 +271,53 @@ class _BottomWidgetState extends State<BottomWidget> {
   Widget _buildControlButtons({
     required int totalSlots,
     required bool showThumbnailStrip,
-  }) => BlocSelector<GlobalSettingCubit, GlobalSettingState, bool>(
-    selector: (state) => state.readSetting.bottomBarPinned,
-    builder: (context, bottomPinned) => ReaderBottomToolbar(
-      previousChapter: jumpChapter.havePrev ? () => _jumpToChapter(true) : null,
-      nextChapter: jumpChapter.haveNext ? () => _jumpToChapter(false) : null,
-      selectChapter: chapterRefs.isNotEmpty ? _selectJumpChapter : null,
-      openSettings: _openSettingsPanel,
-      goHome: () => popToRoot(context),
-      toggleThumbnails: totalSlots > 1
-          ? () => _setThumbnailStripVisible(!showThumbnailStrip)
-          : null,
-      togglePinned: () => context.read<GlobalSettingCubit>().updateReadSetting(
-        (current) =>
-            current.copyWith(bottomBarPinned: !current.bottomBarPinned),
+    required double screenWidth,
+  }) {
+    final isExternalSource =
+        ExternalReaderMediaRegistry.instance.isExternalSource(widget.from) ||
+        ReaderExternalSourceActions.hasActionsFor(widget.from, widget.comicId);
+    final hasExternalActions = ReaderExternalSourceActions.hasActionsFor(
+      widget.from,
+      widget.comicId,
+    );
+    final hasMultiChapterNav =
+        jumpChapter.havePrev || jumpChapter.haveNext || chapterRefs.length > 1;
+    final hideChapterControls = isExternalSource && !hasMultiChapterNav;
+    final isNarrowMobile = screenWidth < 600;
+    final showExternalInBottomBar = hasExternalActions && isNarrowMobile;
+
+    return BlocSelector<GlobalSettingCubit, GlobalSettingState, bool>(
+      selector: (state) => state.readSetting.bottomBarPinned,
+      builder: (context, bottomPinned) => ReaderBottomToolbar(
+        previousChapter: jumpChapter.havePrev
+            ? () => _jumpToChapter(true)
+            : null,
+        nextChapter: jumpChapter.haveNext ? () => _jumpToChapter(false) : null,
+        selectChapter: chapterRefs.isNotEmpty ? _selectJumpChapter : null,
+        openSettings: _openSettingsPanel,
+        goHome: () => popToRoot(context),
+        toggleThumbnails: totalSlots > 1
+            ? () => _setThumbnailStripVisible(!showThumbnailStrip)
+            : null,
+        togglePinned: () =>
+            context.read<GlobalSettingCubit>().updateReadSetting(
+              (current) =>
+                  current.copyWith(bottomBarPinned: !current.bottomBarPinned),
+            ),
+        thumbnailsVisible: showThumbnailStrip && totalSlots > 1,
+        pinned: bottomPinned,
+        hideChapterControls: hideChapterControls,
+        compact: isNarrowMobile,
+        leadingActions: showExternalInBottomBar
+            ? ReaderExternalSourceActions(
+                source: widget.from,
+                comicId: widget.comicId,
+                buttonSize: 44,
+              )
+            : null,
       ),
-      thumbnailsVisible: showThumbnailStrip && totalSlots > 1,
-      pinned: bottomPinned,
-    ),
-  );
+    );
+  }
 
   void _openSettingsPanel() {
     final readerCubit = context.read<ReaderCubit>();

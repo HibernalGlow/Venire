@@ -141,6 +141,8 @@ final class RossiModule
         stringSelectCubit: target.stringSelectCubit,
       ),
       colorScheme: colorScheme,
+      isolateNavigator: true,
+      navigatorIdentityKey: target.identityKey,
     );
   }
 

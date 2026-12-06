@@ -19,6 +19,7 @@ import 'package:flutter/material.dart' as flutter show ColorScheme, ThemeMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:venire_design_system/venire_design_system.dart'
     show VenireColorScope, VenireSystemColorsBuilder, toMaterialUiColorScheme;
+import 'package:zephyr/service/reader/embedded_reader_navigator.dart';
 import 'package:zephyr/service/reader/embedded_reader_theme_cache.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:window_manager/window_manager.dart';
@@ -836,9 +837,14 @@ void cacheEmbeddedRossiReaderPalette({
 ///
 /// 配色解析走 [EmbeddedReaderThemeCache]：首次传入（或从 `VenireColorScope` 捕获）后
 /// 自动缓存已编译的 `ThemeData`，后续不传 [colorScheme] 也能直接复用并跳过重复主题构造。
+/// 同时补齐与 `MyApp` 对齐的 `MaterialUiCompatibilityBridge`、`MotionLevelScope`、
+/// `ThemeShapeScope` 与弹出锚点记录；当 [isolateNavigator] 为 true 时，阅读器及其弹层
+/// 全部隔离在局部 `Navigator` 内，避免 `CommonPopupRoute` 逃逸到 `VenireApp` 根路由栈。
 Widget? buildEmbeddedRossiReaderWidget(
   Widget readerChild, {
   flutter.ColorScheme? colorScheme,
+  bool isolateNavigator = false,
+  String? navigatorIdentityKey,
 }) {
   final globalSetting = _sharedGlobalSettingCubit;
   final pluginRegistry = _sharedPluginRegistryCubit;
@@ -850,6 +856,14 @@ Widget? buildEmbeddedRossiReaderWidget(
       comicReadPref == null) {
     return null;
   }
+  final content = isolateNavigator
+      ? EmbeddedRossiReaderNavigator(
+          key: navigatorIdentityKey == null
+              ? null
+              : ValueKey<String>('embedded-reader-nav:$navigatorIdentityKey'),
+          child: readerChild,
+        )
+      : readerChild;
   return MultiBlocProvider(
     providers: [
       BlocProvider.value(value: globalSetting),
@@ -860,13 +874,34 @@ Widget? buildEmbeddedRossiReaderWidget(
     child: TranslationProvider(
       child: Builder(
         builder: (context) {
+          final settingState = context.watch<GlobalSettingCubit>().state;
           final themeData = EmbeddedReaderThemeCache.instance.resolveThemeData(
             context,
             incomingColorScheme: colorScheme,
-            eInkEnabled: globalSetting.state.eInkSetting.enabled,
+            eInkEnabled: settingState.eInkSetting.enabled,
           );
-          if (themeData == null) return readerChild;
-          return Theme(data: themeData, child: readerChild);
+          final scopedChild = Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: (event) => PopupPointerOrigin.record(event.position),
+            child: MotionLevelScope(
+              level: settingState.eInkSetting.shouldRemoveRouteTransition
+                  ? MotionLevel.off
+                  : settingState.motionLevel,
+              child: ThemeShapeScope(
+                radius: kDefaultPanelRadius,
+                style: settingState.expressiveShapeStyle,
+                child: content,
+              ),
+            ),
+          );
+          if (themeData == null) return scopedChild;
+          return Theme(
+            data: themeData,
+            // 与 MyApp 对齐：确保嵌入式阅读器及局部弹层中的 legacy Material 控件
+            // 与 material_ui 主题保持同一明暗色板与本地化上下文。
+            // ignore: deprecated_member_use
+            child: MaterialUiCompatibilityBridge(child: scopedChild),
+          );
         },
       ),
     ),
