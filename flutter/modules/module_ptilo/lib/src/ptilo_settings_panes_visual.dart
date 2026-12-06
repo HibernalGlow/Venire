@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:venire_bento_detail/venire_bento_detail.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 
+import 'ptilo_extra_dialogs.dart';
+import 'ptilo_extra_pages_and_panes.dart';
 import 'ptilo_masonry_grid.dart';
 import 'ptilo_navigation_shell.dart';
 import 'ptilo_settings_schema_catalog.dart';
@@ -57,7 +62,7 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
         PtiloSettingsPaneHeader(section: section, onBack: onBack),
         for (final w in children) ...[w, const SizedBox(height: 14)],
         PtiloSchemaSettingsSection(
-          title: '${section.title}完整高级字段',
+          title: t.ptilo.section_title_full_advanced_fields(ph1: section.title),
           fields: ptiloSettingFieldsForSection(section.name),
           settingsStore: settingsStore,
         ),
@@ -73,9 +78,24 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
       true,
     );
     return [
+      Align(
+        alignment: Alignment.centerRight,
+        child: FilledButton.tonalIcon(
+          key: const ValueKey('settings_open_card_customize_dialog'),
+          onPressed: () => showPtiloCardCustomizeDialog(
+            context,
+            controller,
+            settingsStore,
+          ),
+          icon: const Icon(Icons.tune_rounded, size: 16),
+          label: const Text('打开卡片预览弹窗'),
+        ),
+      ),
       PtiloSettingsGroupCard(
-        title: '流式布局与卡片比例',
-        subtitle: '立即生效并同步持久化至 Kotlin PtiloSettings',
+        title: t.ptilo.flow_layout_card_ratio,
+        subtitle: t
+            .ptilo
+            .takes_effect_immediately_and_persists_to_kotlin_ptilosettings_in_sync,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -116,14 +136,13 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
             const SizedBox(height: 10),
             Row(
               children: [
-                const Text('瀑布流列密度偏移'),
+                Text(t.ptilo.waterfall_column_density_offset),
                 Expanded(
-                  child: Slider(
+                  child: M3ESlider(
                     value: controller.densityOffset.toDouble(),
                     min: -1,
                     max: 2,
                     divisions: 3,
-                    label: '${controller.densityOffset}',
                     onChanged: (v) {
                       final off = v.round();
                       controller.setDensityOffset(off);
@@ -138,8 +157,10 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
         ),
       ),
       PtiloSettingsGroupCard(
-        title: '卡片信息叠层与多图轮播',
-        subtitle: '对齐原版 PtiloCardsSettingsPane（叠层 / 下方栏 / 纯图）',
+        title: t.ptilo.card_info_overlay_multi_image_carousel,
+        subtitle: t
+            .ptilo
+            .aligned_with_original_ptilocardssettingspane_overlay_bottom_bar_pure_image,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -162,7 +183,8 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
             VenireSettingsToggleList(
               toggles: [
                 VenireSettingToggle(
-                  title: '瀑布流多图轮播（Espresso Carousel）',
+                  title:
+                      t.ptilo.waterfall_multi_image_carousel_espresso_carousel,
                   value: controller.masonryMultiImageCarousel,
                   onChanged: (v) {
                     controller.setMasonryMultiImageCarousel(v);
@@ -170,19 +192,19 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
                   },
                 ),
                 VenireSettingToggle(
-                  title: '显示作品标题',
+                  title: t.ptilo.show_artwork_title,
                   value: showTitle,
                   onChanged: (v) =>
                       settingsStore.setValue('cards.cardShowTitle', v),
                 ),
                 VenireSettingToggle(
-                  title: '显示画师名称',
+                  title: t.ptilo.show_artist_name,
                   value: showAuthor,
                   onChanged: (v) =>
                       settingsStore.setValue('cards.cardShowAuthor', v),
                 ),
                 VenireSettingToggle(
-                  title: '卡片右上角快捷下载按钮',
+                  title: t.ptilo.quick_download_button_at_the_card_s_top_right,
                   value: showQuickDl,
                   onChanged: (v) =>
                       settingsStore.setValue('cards.cardShowQuickDownload', v),
@@ -208,8 +230,9 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
 
     return [
       PtiloSettingsGroupCard(
-        title: '实时主题色阶预览',
-        subtitle: 'Primary / Secondary / Tertiary 语义色块实时联动',
+        title: t.ptilo.real_time_theme_scale_preview,
+        subtitle:
+            t.ptilo.primary_secondary_tertiary_semantic_swatches_update_live,
         child: Row(
           children: [
             Expanded(
@@ -239,8 +262,10 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
         ),
       ),
       PtiloSettingsGroupCard(
-        title: '明暗模式与主题色板预设',
-        subtitle: '系统配色应用到整个 Venire；不支持取色时使用苔青绿',
+        title: t.ptilo.light_dark_mode_theme_palette_presets,
+        subtitle: t
+            .ptilo
+            .system_colors_apply_across_venire_moss_green_is_used_when_color_extraction_is_unsupported,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -248,8 +273,10 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
               toggles: [
                 VenireSettingToggle(
                   key: const ValueKey('ptilo_settings_dark_mode'),
-                  title: '深色模式',
-                  description: isDark ? '当前：深色' : '当前：浅色',
+                  title: t.ptilo.dark_mode,
+                  description: isDark
+                      ? t.ptilo.current_dark
+                      : t.ptilo.current_light,
                   value: isDark,
                   onChanged: (v) {
                     if (shell != null && shell.isDarkMode != v) {
@@ -259,8 +286,9 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
                   },
                 ),
                 VenireSettingToggle(
-                  title: 'AMOLED 纯黑背景',
-                  description: '深色模式下启用纯黑底层表面',
+                  title: t.ptilo.amoled_pure_black_background,
+                  description:
+                      t.ptilo.enable_pure_black_base_surfaces_in_dark_mode,
                   value: amoled,
                   onChanged: (v) =>
                       settingsStore.setValue('appearance.blackTheme', v),
@@ -295,10 +323,10 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
             Wrap(
               spacing: 8,
               children: [
-                for (final lvl in const [
-                  ('standard', '标准对比度'),
-                  ('medium', '中等对比度'),
-                  ('high', '高对比度'),
+                for (final lvl in [
+                  ('standard', t.ptilo.standard_contrast),
+                  ('medium', t.ptilo.medium_contrast),
+                  ('high', t.ptilo.high_contrast),
                 ])
                   ChoiceChip(
                     label: Text(lvl.$2),
@@ -333,15 +361,15 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
 
     return [
       PtiloSettingsGroupCard(
-        title: '界面语言（Language）',
-        subtitle: '同步写入 Kotlin `ui.language`',
+        title: t.ptilo.interface_language_language,
+        subtitle: t.ptilo.writes_to_kotlin_ui_language_in_sync,
         child: Wrap(
           spacing: 8,
           children: [
-            for (final item in const [
-              ('zh', '简体中文'),
+            for (final item in [
+              ('zh', t.ptilo.simplified_chinese),
               ('en', 'English'),
-              ('ja', '日本語'),
+              ('ja', t.ptilo.japanese),
             ])
               ChoiceChip(
                 label: Text(item.$2),
@@ -353,8 +381,10 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
         ),
       ),
       PtiloSettingsGroupCard(
-        title: '作品详情展开方式与 Expressive 动效',
-        subtitle: '移动端默认悬浮居中，桌面支持停靠侧栏与 Bento 翼展',
+        title: t.ptilo.artwork_detail_expansion_expressive_motion,
+        subtitle: t
+            .ptilo
+            .floating_center_by_default_on_mobile_desktop_supports_docked_sidebar_and_bento_wingspan,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -362,11 +392,11 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final item in const [
-                  ('floating_center', '悬浮居中'),
-                  ('docked_right', '右侧停靠'),
-                  ('docked_left', '左侧停靠'),
-                  ('dome_expand', '圆顶展开'),
+                for (final item in [
+                  ('floating_center', t.ptilo.floating_center),
+                  ('docked_right', t.ptilo.dock_right),
+                  ('docked_left', t.ptilo.dock_left),
+                  ('dome_expand', t.ptilo.dome_expand),
                 ])
                   ChoiceChip(
                     label: Text(item.$2),
@@ -382,16 +412,39 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
             VenireSettingsToggleList(
               toggles: [
                 VenireSettingToggle(
-                  title: 'MD3E 形状形变动效',
+                  title: t.ptilo.md3e_shape_morphing_motion,
                   value: shapeMorph,
                   onChanged: (v) =>
                       settingsStore.setValue('appearance.shapeMorphEnabled', v),
                 ),
                 VenireSettingToggle(
-                  title: '减弱动态效果（Reduced Motion）',
+                  title: t.ptilo.reduce_motion_reduced_motion,
                   value: reducedMotion,
                   onChanged: (v) =>
                       settingsStore.setValue('appearance.reducedMotion', v),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonalIcon(
+                  key: const ValueKey('settings_open_thumbnail_customize'),
+                  onPressed: () => showPtiloThumbnailBarCustomizeDialog(
+                    context,
+                    settingsStore,
+                  ),
+                  icon: const Icon(Icons.view_carousel_rounded, size: 16),
+                  label: const Text('缩略图底栏定制'),
+                ),
+                FilledButton.tonalIcon(
+                  key: const ValueKey('settings_open_danmaku_sheet'),
+                  onPressed: () =>
+                      showPtiloDanmakuControlSheet(context, controller),
+                  icon: const Icon(Icons.subtitles_rounded, size: 16),
+                  label: const Text('弹幕控制抽屉'),
                 ),
               ],
             ),
@@ -399,14 +452,18 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
         ),
       ),
       PtiloSettingsGroupCard(
-        title: '作品评论弹幕数据源与垃圾过滤',
-        subtitle: '控制详情页滚动弹幕来源与 Shaft 垃圾评论拦截',
+        title: t.ptilo.artwork_comment_danmaku_sources_spam_filter,
+        subtitle: t
+            .ptilo
+            .control_detail_page_scrolling_danmaku_sources_and_shaft_spam_interception,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SwitchListTile(
+            VenireSwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('启用 Shaft 垃圾评论与非文字评论过滤'),
+              title: Text(
+                t.ptilo.enable_shaft_spam_non_text_comment_filter,
+              ),
               value: controller.danmakuSpamFilterEnabled,
               onChanged: (v) {
                 controller.toggleDanmakuSpamFilter(v);
@@ -449,8 +506,10 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
     );
     return [
       PtiloSettingsGroupCard(
-        title: '桌面/平板三形态侧栏（ADR-0009）',
-        subtitle: 'Fushi 分组侧栏 / 双悬浮岛 / 经典左侧轨实时切换',
+        title: t.ptilo.desktop_tablet_three_form_sidebar_adr_0009,
+        subtitle: t
+            .ptilo
+            .fushi_grouped_sidebar_dual_floating_islands_classic_left_rail_switchable_live,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -473,7 +532,7 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            SwitchListTile(
+            VenireSwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: sidebarExpanded,
               onChanged: (_) {
@@ -483,31 +542,60 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
                   !sidebarExpanded,
                 );
               },
-              title: const Text('展开桌面侧栏文字标签'),
-              subtitle: Text(sidebarExpanded ? '显示分组标签与文字标题' : '紧凑图标模式'),
+              title: Text(t.ptilo.expand_desktop_sidebar_text_labels),
+              subtitle: Text(
+                sidebarExpanded
+                    ? t.ptilo.show_group_labels_and_text_titles
+                    : t.ptilo.compact_icon_mode,
+              ),
+            ),
+            const SizedBox(height: 8),
+            FilledButton.tonalIcon(
+              key: const ValueKey('settings_open_dock_customize'),
+              onPressed: () => showPtiloDockCustomizeDialog(
+                context,
+                currentStyle: sidebarStyle,
+                expanded: sidebarExpanded,
+                onSelectStyle: (style) {
+                  onSelectSidebarStyle(style);
+                  settingsStore.setValue('navigation.dockStyle', style.name);
+                },
+                onToggleExpanded: () {
+                  onToggleSidebarExpanded();
+                  settingsStore.setValue(
+                    'navigation.sidebarExpanded',
+                    !sidebarExpanded,
+                  );
+                },
+              ),
+              icon: const Icon(Icons.dock_rounded, size: 16),
+              label: const Text('打开 Dock 定制弹窗'),
             ),
           ],
         ),
       ),
       PtiloSettingsGroupCard(
-        title: '第三种气泡（特殊界面）与返回手势',
-        subtitle: '控制搜索、快速回顾等特殊面板以单实例悬浮气泡打开',
+        title: t.ptilo.third_bubble_special_surface_back_gesture,
+        subtitle: t
+            .ptilo
+            .control_search_quick_review_and_other_special_panels_opening_as_single_instance_floating_bubbles,
         child: VenireSettingsToggleList(
           toggles: [
             VenireSettingToggle(
-              title: '快速回顾默认在悬浮气泡中打开',
+              title: t.ptilo.quick_review_opens_in_a_floating_bubble_by_default,
               value: quickReviewInBubble,
               onChanged: (v) =>
                   settingsStore.setValue('navigation.quickReviewInBubble', v),
             ),
             VenireSettingToggle(
-              title: '搜索面板允许以气泡工作区打开',
+              title:
+                  t.ptilo.allow_the_search_panel_to_open_as_a_bubble_workspace,
               value: searchInBubble,
               onChanged: (v) =>
                   settingsStore.setValue('navigation.searchInBubble', v),
             ),
             VenireSettingToggle(
-              title: '启用预测性返回手势（Predictive Back）',
+              title: t.ptilo.enable_predictive_back_gesture_predictive_back,
               value: predictiveBack,
               onChanged: (v) =>
                   settingsStore.setValue('navigation.predictiveBackEnabled', v),
@@ -530,20 +618,22 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
     );
     return [
       PtiloSettingsGroupCard(
-        title: '通知与脉搏中枢配置',
-        subtitle: '桌面侧栏中部通知、移动端顶栏微胶囊与自动轮播节奏',
+        title: t.ptilo.notifications_pulse_hub_config,
+        subtitle: t
+            .ptilo
+            .desktop_sidebar_middle_notifications_mobile_top_bar_micro_capsules_and_auto_carousel_rhythm,
         child: Column(
           children: [
             VenireSettingsToggleList(
               toggles: [
                 VenireSettingToggle(
-                  title: '启用脉搏中枢（Pulse Hub）',
+                  title: t.ptilo.enable_pulse_hub,
                   value: enabled,
                   onChanged: (v) =>
                       settingsStore.setValue('navigation.pulseHubEnabled', v),
                 ),
                 VenireSettingToggle(
-                  title: '自动轮播通知与快捷组件',
+                  title: t.ptilo.auto_carousel_notifications_quick_components,
                   value: autoCarousel,
                   onChanged: (v) => settingsStore.setValue(
                     'navigation.pulseHubAutoCarousel',
@@ -555,14 +645,13 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
             const SizedBox(height: 8),
             Row(
               children: [
-                const Text('轮播间隔'),
+                Text(t.ptilo.carousel_interval),
                 Expanded(
-                  child: Slider(
+                  child: M3ESlider(
                     value: interval.toDouble().clamp(3, 20),
                     min: 3,
                     max: 20,
                     divisions: 17,
-                    label: '${interval}s',
                     onChanged: (v) => settingsStore.setValue(
                       'navigation.pulseHubCarouselIntervalSeconds',
                       v.round(),
@@ -593,18 +682,20 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
     final readerMode = settingsStore.stringValue('reader.mode', 'paged');
     final rtl = settingsStore.boolValue('reader.rightToLeft', false);
     return PtiloSettingsGroupCard(
-      title: '多图与漫画阅读器引擎（独立回退）',
-      subtitle: '当前未装配 Rossi 模块时使用 Ptilo 本地回退配置',
+      title: t.ptilo.multi_image_manga_reader_engine_independent_fallback,
+      subtitle: t
+          .ptilo
+          .uses_the_ptilo_local_fallback_config_when_the_rossi_module_is_not_loaded,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Wrap(
             spacing: 8,
             children: [
-              for (final m in const [
-                ('paged', '分页浏览'),
-                ('adaptive', '自适应长条'),
-                ('v3_shaft', 'V3 阅读器'),
+              for (final m in [
+                ('paged', t.ptilo.paged_browsing),
+                ('adaptive', t.ptilo.adaptive_long_strip),
+                ('v3_shaft', t.ptilo.v3_reader),
               ])
                 ChoiceChip(
                   label: Text(m.$2),
@@ -615,9 +706,9 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          SwitchListTile(
+          VenireSwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('右开漫画阅读方向（RTL）'),
+            title: Text(t.ptilo.right_open_manga_reading_direction_rtl),
             value: rtl,
             onChanged: (v) => settingsStore.setValue('reader.rightToLeft', v),
           ),
@@ -633,20 +724,21 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
       true,
     );
     return PtiloSettingsGroupCard(
-      title: '小说阅读器排版（独立回退）',
-      subtitle: '当前未装配 Fushi 模块时使用 Ptilo 本地回退配置',
+      title: t.ptilo.novel_reader_typography_independent_fallback,
+      subtitle: t
+          .ptilo
+          .uses_the_ptilo_local_fallback_config_when_the_fushi_module_is_not_loaded,
       child: Column(
         children: [
           Row(
             children: [
-              const Text('正文字号'),
+              Text(t.ptilo.body_font_size),
               Expanded(
-                child: Slider(
+                child: M3ESlider(
                   value: novelFont.toDouble().clamp(13, 28),
                   min: 13,
                   max: 28,
                   divisions: 15,
-                  label: '${novelFont}sp',
                   onChanged: (v) => settingsStore.setValue(
                     'novelReader.fontSizeSp',
                     v.round(),
@@ -656,9 +748,11 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
               Text('${novelFont}sp'),
             ],
           ),
-          SwitchListTile(
+          VenireSwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('每次静默自动恢复上次阅读进度'),
+            title: Text(
+              t.ptilo.silently_restore_the_last_reading_progress_each_time,
+            ),
             value: autoRestore,
             onChanged: (v) =>
                 settingsStore.setValue('novelReader.autoRestoreProgress', v),
@@ -692,36 +786,41 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
 
     return [
       PtiloSettingsGroupCard(
-        title: '足迹历史、收藏与已收藏过滤',
-        subtitle: '对齐原版 PtiloBrowseSettingsPane 核心开关',
+        title: t.ptilo.footprint_history_bookmarks_bookmarked_filter,
+        subtitle: t
+            .ptilo
+            .aligned_with_the_original_ptilobrowsesettingspane_core_switches,
         child: VenireSettingsToggleList(
           toggles: [
             VenireSettingToggle(
-              title: '记录浏览足迹历史',
+              title: t.ptilo.record_browse_footprint_history,
               value: recordHistory,
               onChanged: (v) =>
                   settingsStore.setValue('browsing.recordHistory', v),
             ),
             VenireSettingToggle(
-              title: '默认以私密方式收藏作品',
+              title: t.ptilo.bookmark_artworks_privately_by_default,
               value: privateBookmark,
               onChanged: (v) =>
                   settingsStore.setValue('bookmark.privateByDefault', v),
             ),
             VenireSettingToggle(
-              title: '榜单中隐藏已收藏作品',
+              title: t.ptilo.hide_bookmarked_artworks_in_rankings,
               value: filterRankBookmarked,
               onChanged: (v) =>
                   settingsStore.setValue('browsing.filterRankBookmarked', v),
             ),
             VenireSettingToggle(
-              title: '推荐流中隐藏已收藏作品',
+              title:
+                  t.ptilo.hide_bookmarked_artworks_in_the_recommendation_feed,
               value: filterRecmdBookmarked,
               onChanged: (v) =>
                   settingsStore.setValue('browsing.filterRecmdBookmarked', v),
             ),
             VenireSettingToggle(
-              title: '记住瀑布流浏览进度与断点接力',
+              title: t
+                  .ptilo
+                  .remember_waterfall_browse_progress_and_checkpoint_relay,
               value: resumeFeed,
               onChanged: (v) =>
                   settingsStore.setValue('browsing.rememberFeedProgress', v),
@@ -740,32 +839,37 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
     );
     return [
       PtiloSettingsGroupCard(
-        title: '快速回顾批次与已读流控',
-        subtitle: '同步控制快速回顾页批次大小与自动前进策略',
+        title: t.ptilo.quick_review_batch_read_flow_control,
+        subtitle: t
+            .ptilo
+            .sync_controls_for_quick_review_batch_size_and_auto_advance_policy,
         child: Column(
           children: [
             Row(
               children: [
-                const Text('每批作品数量'),
+                Text(t.ptilo.artworks_per_batch),
                 Expanded(
-                  child: Slider(
+                  child: M3ESlider(
                     value: batchSize.toDouble().clamp(5, 60),
                     min: 5,
                     max: 60,
                     divisions: 11,
-                    label: '$batchSize 张',
                     onChanged: (v) => settingsStore.setValue(
                       'quickReview.batchSize',
                       v.round(),
                     ),
                   ),
                 ),
-                Text('$batchSize 张'),
+                Text(t.ptilo.batchsize_images(ph1: batchSize)),
               ],
             ),
-            SwitchListTile(
+            VenireSwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('完成当前批次后自动前进至下一批'),
+              title: Text(
+                t
+                    .ptilo
+                    .auto_advance_to_the_next_batch_after_the_current_one_completes,
+              ),
               value: autoAdvance,
               onChanged: (v) => settingsStore.setValue(
                 'ptiloExtensions.completeBatchAdvances',
@@ -793,13 +897,15 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
     );
     return [
       PtiloSettingsGroupCard(
-        title: '卡片栈空间回顾引擎（StackReviewEngine）',
-        subtitle: '临界阻尼弹簧（dampingRatio ≥ 1.0）与双阈值展开调节',
+        title: t.ptilo.card_stack_spatial_review_engine_stackreviewengine,
+        subtitle: t
+            .ptilo
+            .critically_damped_spring_dampingratio_1_0_and_dual_threshold_expand_tuning,
         child: Column(
           children: [
-            SwitchListTile(
+            VenireSwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('启用卡片栈空间回顾模式'),
+              title: Text(t.ptilo.enable_card_stack_spatial_review_mode),
               value: enabled,
               onChanged: (v) => settingsStore.setValue(
                 'ptiloExtensions.quickReviewUseStackMode',
@@ -808,14 +914,13 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
             ),
             Row(
               children: [
-                const Text('切卡阈值'),
+                Text(t.ptilo.card_switch_threshold),
                 Expanded(
-                  child: Slider(
+                  child: M3ESlider(
                     value: switchThreshold.clamp(0.10, 0.45),
                     min: 0.10,
                     max: 0.45,
                     divisions: 7,
-                    label: '${(switchThreshold * 100).round()}%',
                     onChanged: (v) => settingsStore.setValue(
                       'stackReview.switchThresholdFraction',
                       v,
@@ -827,14 +932,13 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
             ),
             Row(
               children: [
-                const Text('展开栈阈值'),
+                Text(t.ptilo.stack_expand_threshold),
                 Expanded(
-                  child: Slider(
+                  child: M3ESlider(
                     value: expandThreshold.clamp(0.25, 0.60),
                     min: 0.25,
                     max: 0.60,
                     divisions: 7,
-                    label: '${(expandThreshold * 100).round()}%',
                     onChanged: (v) => settingsStore.setValue(
                       'stackReview.expandThresholdFraction',
                       v,
@@ -847,6 +951,7 @@ class PtiloVisualSettingsDetailPane extends StatelessWidget {
           ],
         ),
       ),
+      const PtiloStackReviewPlaygroundPane(),
     ];
   }
 }

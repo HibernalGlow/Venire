@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:module_ptilo/i18n/strings.g.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
@@ -78,6 +79,21 @@ enum PtiloTab {
   final String label;
   final PtiloVectorIconData icon;
   final PtiloVectorIconData selectedIcon;
+
+  /// 本地化标签（运行时解析，供 UI 显示；enum 常量本身不能是翻译）。
+  String get labelT => switch (this) {
+    PtiloTab.recommend => t.ptilo.tab_recommend,
+    PtiloTab.discover => t.ptilo.tab_discover,
+    PtiloTab.ranking => t.ptilo.tab_ranking,
+    PtiloTab.following => t.ptilo.tab_following,
+    PtiloTab.search => t.ptilo.tab_search,
+    PtiloTab.library => t.ptilo.tab_library,
+    PtiloTab.quickReview => t.ptilo.tab_review,
+    PtiloTab.stats => t.ptilo.tab_data,
+    PtiloTab.me => t.ptilo.tab_me,
+    PtiloTab.downloads => t.ptilo.tab_downloads,
+    PtiloTab.settings => t.ptilo.tab_settings,
+  };
 
   bool get isPrimaryIsland =>
       this == recommend ||
@@ -309,7 +325,7 @@ class _FushiExpressiveSidebar extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 2),
               children: [
-                _FushiSectionHeader(title: '探索', expanded: expanded),
+                _FushiSectionHeader(title: t.ptilo.explore, expanded: expanded),
                 for (final tab in browseTabs)
                   _SidebarNavItem(
                     tab: tab,
@@ -319,7 +335,7 @@ class _FushiExpressiveSidebar extends StatelessWidget {
                     onTap: () => onTabSelect(tab),
                   ),
                 const SizedBox(height: 2),
-                _FushiSectionHeader(title: '个人资产', expanded: expanded),
+                _FushiSectionHeader(title: t.ptilo.personal_assets, expanded: expanded),
                 for (final tab in libraryTabs)
                   _SidebarNavItem(
                     tab: tab,
@@ -329,7 +345,7 @@ class _FushiExpressiveSidebar extends StatelessWidget {
                     onTap: () => onTabSelect(tab),
                   ),
                 const SizedBox(height: 2),
-                _FushiSectionHeader(title: '工具', expanded: expanded),
+                _FushiSectionHeader(title: t.ptilo.tools, expanded: expanded),
                 for (final tab in utilityTabs)
                   _SidebarNavItem(
                     tab: tab,
@@ -717,7 +733,7 @@ class _SidebarNavItem extends StatelessWidget {
               style: M3EButtonStyle.text,
               shape: M3EButtonShape.square,
               isSelected: selected,
-              semanticLabel: tab.label,
+              semanticLabel: tab.labelT,
               onPressed: onTap,
               size: fushiPillStyle ? M3EButtonSize.sm : _sidebarButtonSize,
               decoration: M3EButtonDecoration(
@@ -733,7 +749,7 @@ class _SidebarNavItem extends StatelessWidget {
               child: _SidebarButtonContent(
                 icon: selected ? tab.selectedIcon : tab.icon,
                 iconKey: ValueKey('${tab.name}:$selected'),
-                label: showLabel ? tab.label : null,
+                label: showLabel ? tab.labelT : null,
                 selected: selected,
               ),
             ),
@@ -744,7 +760,7 @@ class _SidebarNavItem extends StatelessWidget {
 
     if (expanded) return item;
     return Tooltip(
-      message: tab.label,
+      message: tab.labelT,
       child: Center(child: item),
     );
   }
@@ -767,7 +783,7 @@ class _SidebarToggleButton extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: expanded ? 10 : 0),
       child: Tooltip(
-        message: expanded ? '收起侧栏（长按/右键切换三形态）' : '展开侧栏（长按/右键切换三形态）',
+        message: expanded ? t.ptilo.collapse_sidebar_long_press_right_click_to_switch_forms : t.ptilo.expand_sidebar_long_press_right_click_to_switch_forms,
         child: LayoutBuilder(
           builder: (context, constraints) => SizedBox(
             width: expanded ? double.infinity : PtiloSidebarMetrics.iconTarget,
@@ -796,7 +812,7 @@ class _SidebarToggleButton extends StatelessWidget {
                 ),
                 child: _SidebarButtonContent(
                   icon: PtiloVectorIconData.menu,
-                  label: expanded && constraints.maxWidth >= 110 ? '收起' : null,
+                  label: expanded && constraints.maxWidth >= 110 ? t.ptilo.collapse : null,
                 ),
               ),
             ),
@@ -880,7 +896,7 @@ class _PtiloFloatingBottomDock extends StatelessWidget {
       destinations: [
         for (final tab in _mobileTabs)
           VenireFloatingDestination(
-            label: tab.label,
+            label: tab.labelT,
             icon: PtiloVectorIcon(tab.icon, size: 24),
             selectedIcon: PtiloVectorIcon(tab.selectedIcon, size: 24),
           ),

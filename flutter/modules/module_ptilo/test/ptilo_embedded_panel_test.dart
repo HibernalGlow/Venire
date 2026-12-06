@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:module_ptilo/module_ptilo.dart';
 import 'package:module_ptilo/src/ptilo_embedded_frame.dart';
-import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
+import 'package:module_ptilo/i18n/strings.g.dart';
 
 /// 门禁：Ptilo 必须能作为 Rossi 右泳道的嵌入式面板运行（ADR-0003 / ADR-0011）。
 ///
@@ -12,15 +12,6 @@ import 'package:venire_shell_ui/venire_shell_ui.dart';
 /// 1. `PtiloModule` 实现 `VenireEmbeddedPanelModule`；
 /// 2. 嵌入式形态不画原版侧栏，改用紧凑顶部标签条；
 /// 3. 泳道宽度（360pt 起）下标签条不溢出。
-final class _NoopDispatcher implements CapabilityDispatcher {
-  const _NoopDispatcher();
-
-  @override
-  Future<CapabilityResult> dispatch(CapabilityRequest request) async {
-    return const CapabilityResult.unhandled('test');
-  }
-}
-
 Widget _wrap(Widget child, {required Size viewport}) {
   final theme = VenireTheme.build(
     brightness: Brightness.dark,
@@ -37,6 +28,7 @@ Widget _wrap(Widget child, {required Size viewport}) {
 }
 
 void main() {
+  setUpAll(() => LocaleSettings.setLocale(AppLocale.zhCn));
   test('PtiloModule 声明自己可作为嵌入式面板运行', () {
     final module = PtiloModule();
     expect(module, isA<VenireEmbeddedPanelModule>());

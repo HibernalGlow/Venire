@@ -4,8 +4,10 @@ import 'package:module_ptilo/src/ptilo_action_controls.dart';
 import 'package:module_ptilo/src/ptilo_feed_cards.dart';
 import 'package:module_ptilo/src/ptilo_vector_icons.dart';
 import 'package:venire_design_system/venire_design_system.dart';
+import 'package:module_ptilo/i18n/strings.g.dart';
 
 void main() {
+  setUpAll(() => LocaleSettings.setLocale(AppLocale.zhCn));
   testWidgets('discover section header delegates tap to a standard tile', (
     tester,
   ) async {

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_bento_detail/venire_bento_detail.dart';
 import 'package:venire_design_system/venire_design_system.dart';
@@ -89,16 +92,20 @@ class _PtiloQuickReviewPageState extends State<PtiloQuickReviewPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('结束当前批次？'),
-        content: const Text('会退出当前批次视图，已读记录与历史批次仍会保留。'),
+        title: Text(t.ptilo.end_the_current_batch),
+        content: Text(
+          t
+              .ptilo
+              .this_exits_the_current_batch_view_read_records_and_history_batches_are_kept,
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
+            child: Text(t.ptilo.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('结束批次'),
+            child: Text(t.ptilo.end_batch),
           ),
         ],
       ),
@@ -143,8 +150,9 @@ class _PtiloQuickReviewPageState extends State<PtiloQuickReviewPage> {
         final isPhone = width < 600;
         final horizontalPad = isPhone ? 12.0 : (width < 1024 ? 18.0 : 24.0);
         final batch = ctrl.currentBatch;
-        final activeBatch =
-            (batch != null && batch.totalItemCount > 0) ? batch : null;
+        final activeBatch = (batch != null && batch.totalItemCount > 0)
+            ? batch
+            : null;
         final byId = {for (final a in widget.artworks) a.id: a};
         final batchWorks = activeBatch == null
             ? const <PtiloArtworkItem>[]
@@ -159,6 +167,28 @@ class _PtiloQuickReviewPageState extends State<PtiloQuickReviewPage> {
             widget.onMinimize != null ||
             widget.onClose != null ||
             widget.bottomBarTrailingSlot != null;
+        final dockSafeBottom = (isPhone && !widget.isBubble) ? 84.0 : 14.0;
+        final bottomBarWidget = QuickReviewBottomBar(
+          hasActiveBatch: activeBatch != null,
+          enabled: enabled,
+          canGoPreviousBatch: ctrl.canGoPreviousBatch,
+          canGoNextSavedBatch: ctrl.canGoNextSavedBatch,
+          onPreviousBatch: ctrl.previousBatch,
+          onNextBatch: () => ctrl.nextBatch(_candidateIds),
+          onCompleteBatch: () => ctrl.completeBatch(_candidateIds),
+          onEndBatch: _confirmEndBatch,
+          onMinimize: widget.onMinimize,
+          onClose: widget.onClose,
+          // 手机端气泡入口已放在顶栏时，底栏抑制重复气泡，避免同屏上下出现两颗相同芯片。
+          trailingBubbleSlot:
+              shouldShowQuickReviewBottomBarBubble(
+                hasWorkspaces: widget.bottomBarTrailingSlot != null,
+                isPhone: isPhone,
+                mobileBubbleInTopBar: widget.topBarTrailingSlot != null,
+              )
+              ? widget.bottomBarTrailingSlot
+              : null,
+        );
 
         return Stack(
           children: [
@@ -197,64 +227,60 @@ class _PtiloQuickReviewPageState extends State<PtiloQuickReviewPage> {
                             onSettings: _openOptions,
                           )
                         : useStackMode
-                            ? KeyedSubtree(
-                                key: const ValueKey('quick_review_feed'),
-                                child: PtiloSpringStackReviewStage(
-                                  artworks: batchWorks,
-                                  currentIndex: widget.currentIndex,
-                                  onAdvanceIndex: widget.onAdvanceIndex,
-                                  client: widget.client,
-                                  bookmarkedIds: widget.bookmarkedIds,
-                                  keptIds: widget.keptIds,
-                                  onOpenDetail: (art) {
-                                    ctrl.markWorkStatus(
-                                      art.id,
-                                      QuickReviewReadState.read,
-                                    );
-                                    if (ctrl.preferences.openDetailOnImageTap) {
-                                      widget.onOpenDetail?.call(art);
-                                    }
-                                  },
-                                  onToggleBookmark: widget.onToggleBookmark,
-                                  onToggleKeep: widget.onToggleKeep,
-                                  onOpenArtist: widget.onOpenArtist,
-                                ),
-                              )
-                            : NotificationListener<ScrollUpdateNotification>(
-                                onNotification: (notification) {
-                                  final delta = notification.scrollDelta ?? 0.0;
-                                  if (delta > 6 && _headerVisible) {
-                                    setState(() => _headerVisible = false);
-                                  } else if (delta < -6 && !_headerVisible) {
-                                    setState(() => _headerVisible = true);
-                                  }
-                                  // 滚动时无锁保存当前批次视口偏移，旁路 busy 与撤销栈且按 batchId 防串台。
-                                  ctrl.saveViewportForBatch(
-                                    targetBatchId: activeBatch.id,
-                                    scrollIndex: 0,
-                                    scrollOffset: notification.metrics.pixels
-                                        .round(),
-                                  );
-                                  return false;
-                                },
-                                child: SingleChildScrollView(
-                                  key: const ValueKey('quick_review_feed'),
+                        ? KeyedSubtree(
+                            key: const ValueKey('quick_review_feed'),
+                            child: PtiloSpringStackReviewStage(
+                              artworks: batchWorks,
+                              currentIndex: widget.currentIndex,
+                              onAdvanceIndex: widget.onAdvanceIndex,
+                              client: widget.client,
+                              bookmarkedIds: widget.bookmarkedIds,
+                              keptIds: widget.keptIds,
+                              onOpenDetail: (art) {
+                                ctrl.markWorkStatus(
+                                  art.id,
+                                  QuickReviewReadState.read,
+                                );
+                                if (ctrl.preferences.openDetailOnImageTap) {
+                                  widget.onOpenDetail?.call(art);
+                                }
+                              },
+                              onToggleBookmark: widget.onToggleBookmark,
+                              onToggleKeep: widget.onToggleKeep,
+                              onOpenArtist: widget.onOpenArtist,
+                            ),
+                          )
+                        : NotificationListener<ScrollUpdateNotification>(
+                            onNotification: (notification) {
+                              final delta = notification.scrollDelta ?? 0.0;
+                              if (delta > 6 && _headerVisible) {
+                                setState(() => _headerVisible = false);
+                              } else if (delta < -6 && !_headerVisible) {
+                                setState(() => _headerVisible = true);
+                              }
+                              // 滚动时无锁保存当前批次视口偏移，旁路 busy 与撤销栈且按 batchId 防串台。
+                              ctrl.saveViewportForBatch(
+                                targetBatchId: activeBatch.id,
+                                scrollIndex: 0,
+                                scrollOffset: notification.metrics.pixels
+                                    .round(),
+                              );
+                              return false;
+                            },
+                            child: CustomScrollView(
+                              key: const ValueKey('quick_review_feed'),
+                              slivers: [
+                                SliverPadding(
                                   padding: EdgeInsets.only(
                                     bottom: showBottomBar ? 96 : 24,
                                   ),
-                                  child: PtiloMasonryGrid<PtiloArtworkItem>(
+                                  sliver: PtiloSliverMasonryGrid<PtiloArtworkItem>(
                                     items: batchWorks,
                                     columnCount: isPhone
                                         ? 2
                                         : (width < 1024 ? 3 : 4),
                                     mainAxisSpacing: isPhone ? 8 : 12,
                                     crossAxisSpacing: isPhone ? 8 : 12,
-                                    aspectRatioOf: (art) =>
-                                        computePtiloAspectRatio(
-                                          width: art.width,
-                                          height: art.height,
-                                          mode: PtiloCardAspectMode.masonry,
-                                        ),
                                     itemBuilder: (context, art, index) {
                                       final readState =
                                           ctrl.statuses[art.id] ??
@@ -267,7 +293,7 @@ class _PtiloQuickReviewPageState extends State<PtiloQuickReviewPage> {
                                             sourcePrefix: 'quick_review',
                                             bookmarkCue:
                                                 widget.bookmarkCue ??
-                                                    BookmarkArtistCueStore(),
+                                                BookmarkArtistCueStore(),
                                             favoriteTags: widget.favoriteTags,
                                             blockedTags: widget.blockedTags,
                                             bookmarked: widget.bookmarkedIds
@@ -275,13 +301,11 @@ class _PtiloQuickReviewPageState extends State<PtiloQuickReviewPage> {
                                             isKept: widget.keptIds.contains(
                                               art.numericId,
                                             ),
-                                            aspectRatio:
-                                                computePtiloAspectRatio(
-                                                  width: art.width,
-                                                  height: art.height,
-                                                  mode: PtiloCardAspectMode
-                                                      .masonry,
-                                                ),
+                                            aspectRatio: computePtiloAspectRatio(
+                                              width: art.width,
+                                              height: art.height,
+                                              mode: PtiloCardAspectMode.masonry,
+                                            ),
                                             onOpenDetail: () {
                                               ctrl.markWorkStatus(
                                                 art.id,
@@ -296,8 +320,9 @@ class _PtiloQuickReviewPageState extends State<PtiloQuickReviewPage> {
                                             onToggleBookmark: () => widget
                                                 .onToggleBookmark
                                                 ?.call(art),
-                                            onOpenArtist: () =>
-                                                widget.onOpenArtist?.call(
+                                            onOpenArtist: () => widget
+                                                .onOpenArtist
+                                                ?.call(
                                                   art.artistId,
                                                   art.artistName,
                                                 ),
@@ -314,10 +339,13 @@ class _PtiloQuickReviewPageState extends State<PtiloQuickReviewPage> {
                                                       vertical: 2,
                                                     ),
                                                 decoration: BoxDecoration(
-                                                  color: scheme.secondaryContainer
+                                                  color: scheme
+                                                      .secondaryContainer
                                                       .withValues(alpha: 0.92),
                                                   borderRadius:
-                                                      BorderRadius.circular(999),
+                                                      BorderRadius.circular(
+                                                        999,
+                                                      ),
                                                 ),
                                                 child: Text(
                                                   readState.label,
@@ -338,38 +366,25 @@ class _PtiloQuickReviewPageState extends State<PtiloQuickReviewPage> {
                                     },
                                   ),
                                 ),
-                              ),
+                              ],
+                            ),
+                          ),
                   ),
+                  if (showBottomBar && useStackMode)
+                    Padding(
+                      padding: EdgeInsets.only(top: 4, bottom: dockSafeBottom),
+                      child: bottomBarWidget,
+                    ),
                 ],
               ),
             ),
-            if (showBottomBar)
+            if (showBottomBar && !useStackMode)
               Align(
                 alignment: Alignment.bottomCenter,
                 child: SafeArea(
                   child: Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: QuickReviewBottomBar(
-                      hasActiveBatch: activeBatch != null,
-                      enabled: enabled,
-                      canGoPreviousBatch: ctrl.canGoPreviousBatch,
-                      canGoNextSavedBatch: ctrl.canGoNextSavedBatch,
-                      onPreviousBatch: ctrl.previousBatch,
-                      onNextBatch: () => ctrl.nextBatch(_candidateIds),
-                      onCompleteBatch: () => ctrl.completeBatch(_candidateIds),
-                      onEndBatch: _confirmEndBatch,
-                      onMinimize: widget.onMinimize,
-                      onClose: widget.onClose,
-                      // 手机端气泡入口已放在顶栏时，底栏抑制重复气泡，避免同屏上下出现两颗相同芯片。
-                      trailingBubbleSlot: shouldShowQuickReviewBottomBarBubble(
-                            hasWorkspaces: widget.bottomBarTrailingSlot != null,
-                            isPhone: isPhone,
-                            mobileBubbleInTopBar:
-                                widget.topBarTrailingSlot != null,
-                          )
-                          ? widget.bottomBarTrailingSlot
-                          : null,
-                    ),
+                    padding: EdgeInsets.only(bottom: dockSafeBottom),
+                    child: bottomBarWidget,
                   ),
                 ),
               ),
@@ -415,10 +430,13 @@ class _QuickReviewExpressiveHeader extends StatelessWidget {
         : 0.0;
     final batchTag =
         (activeBatch != null &&
-                controller.batchHistoryCount > 1 &&
-                controller.batchIndex > 0)
-            ? '批次 ${controller.batchIndex}/${controller.batchHistoryCount}'
-            : null;
+            controller.batchHistoryCount > 1 &&
+            controller.batchIndex > 0)
+        ? t.ptilo.batch_controller_batchindex_controller_batchhistorycount(
+            ph1: controller.batchIndex,
+            ph2: controller.batchHistoryCount,
+          )
+        : null;
     final subtitle =
         sourceLabel ??
         (activeBatch != null
@@ -462,7 +480,7 @@ class _QuickReviewExpressiveHeader extends StatelessWidget {
                           child: Semantics(
                             header: true,
                             child: Text(
-                              '快速回顾',
+                              t.ptilo.quick_review,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style:
@@ -514,12 +532,12 @@ class _QuickReviewExpressiveHeader extends StatelessWidget {
                   child: SizedBox(
                     width: 18,
                     height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: FittedBox(child: M3EProgressIndicator.circular()),
                   ),
                 ),
               IconButton.filledTonal(
                 key: const ValueKey('quick_review_settings'),
-                tooltip: '回顾设置',
+                tooltip: t.ptilo.review_settings,
                 onPressed: enabled ? onOpenSettings : null,
                 icon: const Icon(Icons.settings_rounded, size: 18),
               ),
@@ -527,7 +545,9 @@ class _QuickReviewExpressiveHeader extends StatelessWidget {
                 const SizedBox(width: 6),
                 IconButton.filledTonal(
                   key: const ValueKey('quick_review_presentation_toggle'),
-                  tooltip: isBubble ? '原地打开回顾' : '在气泡打开回顾',
+                  tooltip: isBubble
+                      ? t.ptilo.open_review_in_place
+                      : t.ptilo.open_review_in_bubble,
                   onPressed: onTogglePresentation,
                   icon: Icon(
                     isBubble
@@ -547,7 +567,7 @@ class _QuickReviewExpressiveHeader extends StatelessWidget {
             const SizedBox(height: 6),
             ClipRRect(
               borderRadius: BorderRadius.circular(999),
-              child: LinearProgressIndicator(value: progress, minHeight: 4),
+              child: M3EProgressIndicator.linear(value: progress),
             ),
           ],
         ],
@@ -581,11 +601,14 @@ class _QuickReviewStartCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final source =
-        hasAccount ? controller.preferences.source : QuickReviewSource.history;
+    final source = hasAccount
+        ? controller.preferences.source
+        : QuickReviewSource.history;
     final limitLabel = controller.preferences.batchSize > 0
-        ? '最多 ${controller.preferences.batchSize} 件'
-        : '不限数量';
+        ? t.ptilo.up_to_controller_preferences_batchsize(
+            ph1: controller.preferences.batchSize,
+          )
+        : t.ptilo.unlimited;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.only(bottom: 96),
@@ -597,7 +620,10 @@ class _QuickReviewStartCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('开始一批快速回顾', style: textTheme.headlineSmall),
+              Text(
+                t.ptilo.start_a_quick_review_batch,
+                style: textTheme.headlineSmall,
+              ),
               const SizedBox(height: 12),
               Text(
                 '${controller.preferences.media.label} · ${sourceLabel ?? source.label} · $limitLabel',
@@ -606,8 +632,12 @@ class _QuickReviewStartCard extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 sourceLabel == null
-                    ? '点「回顾设置」可调整内容类型、来源与每批作品数。'
-                    : '此回顾沿用当前浏览来源；可在「回顾设置」调整每批数量和已读过滤。',
+                    ? t
+                          .ptilo
+                          .tap_review_settings_to_adjust_content_type_source_and_artworks_per_batch
+                    : t
+                          .ptilo
+                          .this_review_follows_the_current_browse_source_adjust_batch_size_and_read_filter_in_review_settings,
                 style: textTheme.bodyMedium?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
@@ -620,17 +650,21 @@ class _QuickReviewStartCard extends StatelessWidget {
                   children: [
                     FilledButton(
                       onPressed: onStart,
-                      child: Text(controller.error == null ? '开始回顾' : '重试'),
+                      child: Text(
+                        controller.error == null
+                            ? t.ptilo.start_review
+                            : t.ptilo.retry,
+                      ),
                     ),
                     FilledButton.tonalIcon(
                       onPressed: onSettings,
                       icon: const Icon(Icons.settings_rounded, size: 16),
-                      label: const Text('回顾设置'),
+                      label: Text(t.ptilo.review_settings),
                     ),
                     if (controller.canGoPreviousBatch)
                       OutlinedButton(
                         onPressed: onPreviousBatch,
-                        child: const Text('回到上一批'),
+                        child: Text(t.ptilo.back_to_previous_batch),
                       ),
                   ],
                 ),

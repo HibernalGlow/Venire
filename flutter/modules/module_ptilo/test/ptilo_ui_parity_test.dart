@@ -8,6 +8,7 @@ import 'package:module_ptilo/src/ptilo_artist_and_tag_badges.dart';
 import 'package:module_ptilo/src/ptilo_top_bar_policy.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_design_system/venire_design_system.dart';
+import 'package:module_ptilo/i18n/strings.g.dart';
 
 final class _RecordingDispatcher implements CapabilityDispatcher {
   final List<CapabilityRequest> requests = [];
@@ -71,6 +72,7 @@ Widget _wrapPtilo({
 }
 
 void main() {
+  setUpAll(() => LocaleSettings.setLocale(AppLocale.zhCn));
   setUpAll(() async {
     await _ensureGoldenFontsLoaded();
   });
@@ -88,8 +90,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 1. 桌面端默认 Fushi 风格展开侧栏（含语义分组 + 气泡）并渲染发现区
-      expect(find.text('Fushi 侧栏'), findsOneWidget);
+      // 1. 桌面端默认 Fushi 风格展开侧栏（含语义分组 + 气泡）并渲染发现区（侧栏切换收进更多菜单）
+      expect(find.text('Fushi 侧栏'), findsNothing);
+      expect(find.byKey(const ValueKey('ptilo_desktop_more_menu')), findsOneWidget);
       expect(find.text('探索'), findsOneWidget);
       expect(find.text('个人资产'), findsOneWidget);
       expect(find.text('收起'), findsOneWidget);
@@ -98,18 +101,51 @@ void main() {
       expect(find.text('本月收藏'), findsOneWidget);
       expect(find.text('抚云间 · 晨雾中的白面鸮'), findsWidgets);
 
-      // 2. 依次长按切换三形态：Fushi 侧栏 → 双悬浮岛 → 经典左侧轨 → Fushi 侧栏
+      // 2. 依次长按切换三形态：Fushi 侧栏 → 双悬浮岛 → 经典左侧轨 → Fushi 侧栏（通过更多菜单校验当前形态）
       await tester.longPress(find.byKey(const ValueKey('ptilo_sidebar_toggle')));
       await tester.pumpAndSettle();
-      expect(find.text('双悬浮岛'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('ptilo_desktop_more_menu')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          t.ptilo.switch_sidebar_style_current(
+            ph1: t.ptilo.sidebar_style_floating_islands,
+          ),
+        ),
+        findsOneWidget,
+      );
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
 
       await tester.longPress(find.byKey(const ValueKey('ptilo_sidebar_toggle')));
       await tester.pumpAndSettle();
-      expect(find.text('经典左侧轨'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('ptilo_desktop_more_menu')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          t.ptilo.switch_sidebar_style_current(
+            ph1: t.ptilo.sidebar_style_classic_rail,
+          ),
+        ),
+        findsOneWidget,
+      );
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
 
       await tester.longPress(find.byKey(const ValueKey('ptilo_sidebar_toggle')));
       await tester.pumpAndSettle();
-      expect(find.text('Fushi 侧栏'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('ptilo_desktop_more_menu')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          t.ptilo.switch_sidebar_style_current(
+            ph1: t.ptilo.sidebar_style_fushi_expressive,
+          ),
+        ),
+        findsOneWidget,
+      );
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
 
       // 4. 点击气泡进入画师工作区，点击返回逐级退回主界面（气泡仍保活）
       await tester.tap(find.text('白面鸮画师').first);
@@ -154,8 +190,13 @@ void main() {
       await tester.tap(find.text('抚云间 · 晨雾中的白面鸮').first);
       await tester.pumpAndSettle();
       expect(find.textContaining('便当详情'), findsOneWidget);
-      expect(find.text('弹幕·评论'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('ptilo_open_full_comments')),
+        findsOneWidget,
+      );
 
+      await tester.tap(find.byKey(const ValueKey('ptilo_detail_more_menu')));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('移交 Rossi 阅读器全屏无损看图').first);
       await tester.pumpAndSettle();
       // 离线目录里的卡没有原图 URL，移交必须被拦下，不能开一个空白阅读器。
@@ -427,7 +468,9 @@ void main() {
       );
 
       // 2. 切换为原版双悬浮岛折叠形态截图
-      await tester.tap(find.text('Fushi 侧栏'));
+      await tester.tap(find.byKey(const ValueKey('ptilo_desktop_more_menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('ptilo_more_menu_sidebar_style')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('ptilo_sidebar_toggle')));
       await tester.pumpAndSettle();

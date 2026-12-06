@@ -3,11 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:module_ptilo/src/ptilo_ranking_and_search_views.dart';
 import 'package:module_ptilo/src/ptilo_workspace_controller.dart';
 import 'package:venire_source_contracts/venire_source_contracts.dart';
+import 'package:module_ptilo/i18n/strings.g.dart';
 
-final class _MockPrismaSource implements ContentSource {
+final class _MockPrismaSource implements ContentSource, WorkCommentProvider {
   _MockPrismaSource({
     required this.descriptor,
     required this.works,
+    this.detailById = const {},
+    this.commentsById = const {},
   });
 
   static const String previewPrefix = 'venire://mock/api';
@@ -15,6 +18,9 @@ final class _MockPrismaSource implements ContentSource {
   @override
   final ContentSourceDescriptor descriptor;
   final List<MediaWork> works;
+  final Map<String, MediaWork> detailById;
+  final Map<String, List<SourceWorkComment>> commentsById;
+  final List<SourceSearchQuery> capturedQueries = [];
 
   @override
   Future<List<String>> autocompleteTags(String prefix, {int limit = 10}) async =>
@@ -22,13 +28,23 @@ final class _MockPrismaSource implements ContentSource {
 
   @override
   Future<MediaWork?> fetchWorkDetail(String workId) async =>
-      works.where((w) => w.id == workId).firstOrNull;
+      detailById[workId] ?? works.where((w) => w.id == workId).firstOrNull;
+
+  @override
+  Future<List<SourceWorkComment>> fetchWorkComments(
+    String workId, {
+    SourceSiteCredentials? credentials,
+  }) async => commentsById[workId] ?? const [];
 
   @override
   Future<SourceSearchResult> search(
     SourceSearchQuery query, {
     SourceSiteCredentials? credentials,
   }) async {
+    capturedQueries.add(query);
+    if (query.query.trim() == 'trigger_error') {
+      throw StateError('Simulated network error');
+    }
     final filtered = works.where((w) {
       if (query.creatorService != CreatorArchiveService.all &&
           w.creatorService != query.creatorService) {
@@ -41,6 +57,7 @@ final class _MockPrismaSource implements ContentSource {
       translated: translateQuery(query, credentials: credentials),
       works: filtered,
       totalEstimate: filtered.length,
+      hasNextPage: query.page == 0 && descriptor.zeroBasedPagination,
     );
   }
 
@@ -60,6 +77,7 @@ final class _MockPrismaSource implements ContentSource {
 }
 
 void main() {
+  setUpAll(() => LocaleSettings.setLocale(AppLocale.zhCn));
   testWidgets('PtiloSearchView 零耦合继承 Prisma 多站点适配、创作者平台筛选与一键入池', (tester) async {
     tester.view.physicalSize = const Size(1280, 1400);
     tester.view.devicePixelRatio = 1.0;
@@ -171,5 +189,188 @@ void main() {
     await tester.pumpAndSettle();
     expect(opened, isNotNull);
     expect(opened!.sourceId, 'pawchive');
+  });
+
+  test('PtiloExternalSourcesMixin 支持 Pawchive 0-based 分页、多图 URL、媒体请求头与详情/评论接线', () async {
+    final pawchiveSource = _MockPrismaSource(
+      descriptor: const ContentSourceDescriptor(
+        id: 'pawchive',
+        displayName: 'Pawchive',
+        category: ContentSourceCategory.creatorArchive,
+        baseUrl: 'https://pawchive.pw',
+        originProvider: 'prisma',
+        description: 'Pawchive',
+        capabilities: ProviderCapabilities(
+          creatorArchives: CapabilitySupport.native,
+          multiAttachments: CapabilitySupport.native,
+        ),
+        zeroBasedPagination: true,
+      ),
+      works: const [
+        MediaWork(
+          id: 'fanbox:123:999',
+          sourceId: 'pawchive',
+          sourceDisplayName: 'Pawchive',
+          category: ContentSourceCategory.creatorArchive,
+          kind: MediaWorkKind.imageGallery,
+          title: 'Multi Page Pawchive Work',
+          artistId: 'fanbox:123',
+          artistName: 'BOKABA',
+          tags: ['fanbox', 'BOKABA'],
+          pageCount: 2,
+          previewUrl: 'https://img.pawchive.pw/thumbnail/data/ab/cd/abcd1.png',
+          originalUrl: 'https://file.pawchive.pw/data/ab/cd/abcd1.png',
+          pageUrls: [
+            'https://file.pawchive.pw/data/ab/cd/abcd1.png',
+            'https://file.pawchive.pw/data/ef/12/ef122.png',
+          ],
+          artistAvatarUrl: 'https://pawchive.pw/icons/fanbox/123',
+          mediaHeaders: {
+            'Referer': 'https://pawchive.pw/',
+            'User-Agent': 'Prisma/4.2.4-beta.2 Flutter local booru browser',
+          },
+          creatorService: CreatorArchiveService.fanbox,
+        ),
+      ],
+      detailById: const {
+        'fanbox:123:999': MediaWork(
+          id: 'fanbox:123:999',
+          sourceId: 'pawchive',
+          sourceDisplayName: 'Pawchive',
+          category: ContentSourceCategory.creatorArchive,
+          kind: MediaWorkKind.imageGallery,
+          title: 'Multi Page Pawchive Work',
+          artistId: 'fanbox:123',
+          artistName: 'BOKABA',
+          tags: ['fanbox', 'BOKABA'],
+          pageCount: 2,
+          description: 'Full description from detail endpoint',
+          previewUrl: 'https://img.pawchive.pw/thumbnail/data/ab/cd/abcd1.png',
+          originalUrl: 'https://file.pawchive.pw/data/ab/cd/abcd1.png',
+          pageUrls: [
+            'https://file.pawchive.pw/data/ab/cd/abcd1.png',
+            'https://file.pawchive.pw/data/ef/12/ef122.png',
+          ],
+          artistAvatarUrl: 'https://pawchive.pw/icons/fanbox/123',
+          mediaHeaders: {
+            'Referer': 'https://pawchive.pw/',
+            'User-Agent': 'Prisma/4.2.4-beta.2 Flutter local booru browser',
+          },
+        ),
+      },
+      commentsById: const {
+        'fanbox:123:999': [
+          SourceWorkComment(
+            id: '42',
+            workId: '999',
+            sourceId: 'pawchive',
+            authorName: 'Viewer',
+            body: 'Nice set!',
+          ),
+        ],
+      },
+    );
+
+    final registry = ContentSourceRegistry()..register(pawchiveSource);
+    final controller = PtiloWorkspaceController(sourceRegistry: registry);
+    addTearDown(controller.dispose);
+
+    await controller.selectSearchSource('pawchive');
+    expect(pawchiveSource.capturedQueries.single.page, 0);
+    expect(controller.activeExternalWorks.length, 1);
+
+    final item = controller.externalWorkToArtworkItem(
+      controller.activeExternalWorks.single,
+    );
+    expect(item.pageUrls.length, 2);
+    expect(item.authorAvatarUrl, 'https://pawchive.pw/icons/fanbox/123');
+    expect(item.mediaHeaders['Referer'], 'https://pawchive.pw/');
+
+    await controller.loadArtworkDetailExtras(item);
+    expect(controller.detailCache[item.id]?.caption, 'Full description from detail endpoint');
+    expect(controller.detailCache[item.id]?.pageUrls.length, 2);
+    expect(controller.commentsCache[item.id]?.single.comment, 'Nice set!');
+  });
+
+  testWidgets('PtiloSearchView 支持 Pawchive 关键词搜索、0-based 加载更多与错误重试', (tester) async {
+    tester.view.physicalSize = const Size(1280, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final pawchiveSource = _MockPrismaSource(
+      descriptor: const ContentSourceDescriptor(
+        id: 'pawchive',
+        displayName: 'Pawchive',
+        category: ContentSourceCategory.creatorArchive,
+        baseUrl: 'https://pawchive.pw',
+        originProvider: 'prisma',
+        description: 'Pawchive',
+        capabilities: ProviderCapabilities(
+          creatorArchives: CapabilitySupport.native,
+          multiAttachments: CapabilitySupport.native,
+        ),
+        zeroBasedPagination: true,
+      ),
+      works: const [
+        MediaWork(
+          id: 'fanbox:123:999',
+          sourceId: 'pawchive',
+          sourceDisplayName: 'Pawchive',
+          category: ContentSourceCategory.creatorArchive,
+          kind: MediaWorkKind.imageGallery,
+          title: 'Pawchive Search Hit',
+          artistId: 'fanbox:123',
+          artistName: 'BOKABA',
+          tags: ['fanbox'],
+        ),
+      ],
+    );
+
+    final registry = ContentSourceRegistry()..register(pawchiveSource);
+    final controller = PtiloWorkspaceController(sourceRegistry: registry);
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AnimatedBuilder(
+            animation: controller,
+            builder: (context, _) => PtiloSearchView(
+              controller: controller,
+              onOpenDetail: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('ptilo_src_pawchive')));
+    await tester.pumpAndSettle();
+    expect(pawchiveSource.capturedQueries.last.page, 0);
+
+    await tester.enterText(find.byKey(const ValueKey('ptilo_search_input')), 'bokaba');
+    await tester.tap(find.text(t.ptilo.search));
+    await tester.pumpAndSettle();
+    expect(pawchiveSource.capturedQueries.last.query, 'bokaba');
+    expect(pawchiveSource.capturedQueries.last.page, 0);
+
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('ptilo_external_load_more_btn')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byKey(const ValueKey('ptilo_external_load_more_btn')));
+    await tester.pumpAndSettle();
+    expect(pawchiveSource.capturedQueries.last.page, 1);
+    expect(controller.activeExternalWorks.length, 2);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('ptilo_search_input')),
+      'trigger_error',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ptilo_external_retry_btn')), findsOneWidget);
   });
 }

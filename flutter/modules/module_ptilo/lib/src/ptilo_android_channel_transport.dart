@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -72,9 +75,9 @@ final class PtiloAndroidChannelTransport implements PtiloCoreTransport {
         return PtiloBridgeResponse(
           id: id,
           ok: false,
-          error: const PtiloBridgeError(
+          error: PtiloBridgeError(
             code: 'EMPTY_RESPONSE',
-            message: 'Android Kotlin 桥接返回空响应',
+            message: t.ptilo.android_kotlin_bridge_returned_an_empty_response,
             retryable: true,
           ),
         );
@@ -87,7 +90,9 @@ final class PtiloAndroidChannelTransport implements PtiloCoreTransport {
         ok: false,
         error: PtiloBridgeError(
           code: 'TIMEOUT',
-          message: 'Android Kotlin 桥接请求超时: $method',
+          message: t.ptilo.android_kotlin_bridge_request_timed_out_method(
+            ph1: method,
+          ),
           retryable: true,
         ),
       );
@@ -97,7 +102,7 @@ final class PtiloAndroidChannelTransport implements PtiloCoreTransport {
         ok: false,
         error: PtiloBridgeError(
           code: e.code,
-          message: e.message ?? 'Android Kotlin 桥接调用失败',
+          message: e.message ?? t.ptilo.android_kotlin_bridge_call_failed,
           retryable: true,
         ),
       );
@@ -105,9 +110,11 @@ final class PtiloAndroidChannelTransport implements PtiloCoreTransport {
       return PtiloBridgeResponse(
         id: id,
         ok: false,
-        error: const PtiloBridgeError(
+        error: PtiloBridgeError(
           code: 'MISSING_CHANNEL',
-          message: '当前 Android 宿主未注册 org.venire.ptilo/bridge 通道',
+          message: t
+              .ptilo
+              .the_current_android_host_has_not_registered_the_org_venire_ptilo_bridge_channel,
         ),
       );
     } catch (e) {

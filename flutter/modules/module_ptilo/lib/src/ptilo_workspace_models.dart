@@ -81,6 +81,7 @@ final class PtiloArtworkItem {
     this.isR18 = false,
     this.initialBookmarked = false,
     this.sourceId = 'pixiv',
+    this.mediaHeaders = const {},
   });
 
   factory PtiloArtworkItem.fromSummary(
@@ -189,6 +190,7 @@ final class PtiloArtworkItem {
   final bool isR18;
   final bool initialBookmarked;
   final String sourceId;
+  final Map<String, String> mediaHeaders;
 
   int get numericId => int.tryParse(id) ?? 0;
 
@@ -201,10 +203,37 @@ final class PtiloArtworkItem {
 
   double get aspectRatio => height > 0 ? width / height : 0.78;
 
+  /// 卡片缩略图 URL：优先使用轻量 `previewUrl`，缺失时再回退 `resolvedMediaUrls` 首图。
+  ///
+  /// 瀑布流/推荐卡片应优先走缩略图以减少网络与解码开销；多图详情页与阅读器继续使用
+  /// [resolvedMediaUrls]。
+  String get cardThumbnailUrl {
+    final preview = previewUrl.trim();
+    if (preview.isNotEmpty) return preview;
+    final media = resolvedMediaUrls;
+    return media.isNotEmpty ? media.first : '';
+  }
+
+  /// 卡片多图轮播用的 URL 列表：首张封面优先使用 [cardThumbnailUrl]，其余分页沿用 [resolvedMediaUrls]。
+  List<String> get cardCarouselUrls {
+    final media = resolvedMediaUrls;
+    final thumb = cardThumbnailUrl;
+    if (media.isEmpty) {
+      return thumb.isNotEmpty ? [thumb] : const [];
+    }
+    if (thumb.isEmpty || media.first == thumb) return media;
+    return [thumb, ...media.skip(1)];
+  }
+
+  /// 多图详情页与阅读器使用的完整媒体 URL 列表（优先 `pageUrls`，缺失时回退 `previewUrl`）。
   List<String> get resolvedMediaUrls {
-    final valid = pageUrls.where((u) => u.isNotEmpty).toList(growable: false);
+    final valid = pageUrls
+        .map((u) => u.trim())
+        .where((u) => u.isNotEmpty)
+        .toList(growable: false);
     if (valid.isNotEmpty) return valid;
-    if (previewUrl.isNotEmpty) return [previewUrl];
+    final preview = previewUrl.trim();
+    if (preview.isNotEmpty) return [preview];
     return const [];
   }
 

@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:venire_design_system/venire_design_system.dart';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:flutter/services.dart';
 
 import 'ptilo_settings_store.dart';
@@ -65,7 +69,9 @@ class _PtiloNovelReaderViewState extends State<PtiloNovelReaderView> {
   void _onScroll() {
     if (!_scrollController.hasClients) return;
     final max = _scrollController.position.maxScrollExtent;
-    final next = max <= 0 ? 0.0 : (_scrollController.offset / max).clamp(0.0, 1.0);
+    final next = max <= 0
+        ? 0.0
+        : (_scrollController.offset / max).clamp(0.0, 1.0);
     if ((next - _progress).abs() >= 0.02) {
       setState(() => _progress = next);
     }
@@ -107,10 +113,12 @@ class _PtiloNovelReaderViewState extends State<PtiloNovelReaderView> {
           children: [
             Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
             Text(
-              '${widget.authorName} · 进度 ${(_progress * 100).round()}%',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
+              t.ptilo.widget_authorname_progress_progress_100_round(
+                ph1: widget.authorName,
+                ph2: (_progress * 100).round(),
               ),
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -118,12 +126,12 @@ class _PtiloNovelReaderViewState extends State<PtiloNovelReaderView> {
           if (widget.onOpenMergeStudio != null)
             IconButton(
               key: const ValueKey('novel_reader_merge_btn'),
-              tooltip: '批量小说合并工作室',
+              tooltip: t.ptilo.batch_novel_merge_studio,
               onPressed: widget.onOpenMergeStudio,
               icon: const Icon(Icons.merge_type_rounded),
             ),
           IconButton(
-            tooltip: '减小字号',
+            tooltip: t.ptilo.decrease_font_size,
             onPressed: () => widget.settingsStore.setValue(
               'novelReader.fontSizeSp',
               (fontSize - 1).round().clamp(13, 28),
@@ -131,7 +139,7 @@ class _PtiloNovelReaderViewState extends State<PtiloNovelReaderView> {
             icon: const Icon(Icons.text_decrease_rounded),
           ),
           IconButton(
-            tooltip: '增大字号',
+            tooltip: t.ptilo.increase_font_size,
             onPressed: () => widget.settingsStore.setValue(
               'novelReader.fontSizeSp',
               (fontSize + 1).round().clamp(13, 28),
@@ -142,7 +150,7 @@ class _PtiloNovelReaderViewState extends State<PtiloNovelReaderView> {
       ),
       body: Column(
         children: [
-          LinearProgressIndicator(value: _progress, minHeight: 3),
+          M3EProgressIndicator.linear(value: _progress),
           Expanded(
             child: ListView(
               controller: _scrollController,
@@ -154,10 +162,10 @@ class _PtiloNovelReaderViewState extends State<PtiloNovelReaderView> {
                     spacing: 6,
                     runSpacing: 6,
                     children: [
-                      for (final t in widget.tags)
+                      for (final tag in widget.tags)
                         Chip(
                           visualDensity: VisualDensity.compact,
-                          label: Text('#$t'),
+                          label: Text('#$tag'),
                         ),
                     ],
                   ),
@@ -172,7 +180,9 @@ class _PtiloNovelReaderViewState extends State<PtiloNovelReaderView> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '精选评论（${widget.comments.length}）',
+                            t.ptilo.featured_comments_widget_comments_length(
+                              ph1: widget.comments.length,
+                            ),
                             style: Theme.of(context).textTheme.labelLarge
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
@@ -200,9 +210,8 @@ class _PtiloNovelReaderViewState extends State<PtiloNovelReaderView> {
                     ),
                     child: Text(
                       widget.description,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: scheme.onSurfaceVariant),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -212,9 +221,13 @@ class _PtiloNovelReaderViewState extends State<PtiloNovelReaderView> {
                   style: TextStyle(fontSize: fontSize, height: lineHeight),
                 ),
                 const SizedBox(height: 24),
-                SwitchListTile(
+                VenireSwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('每次静默自动恢复上次阅读进度'),
+                  title: Text(
+                    t
+                        .ptilo
+                        .silently_restore_the_last_reading_progress_each_time,
+                  ),
                   value: autoRestore,
                   onChanged: (v) => widget.settingsStore.setValue(
                     'novelReader.autoRestoreProgress',
@@ -266,9 +279,15 @@ class _PtiloNovelMergeStudioSheetState
     final buf = StringBuffer();
     for (var i = 0; i < _ordered.length; i++) {
       final item = _ordered[i];
-      buf.writeln('=== 第 ${i + 1} 章：${item.title}（${item.authorName}）===');
+      buf.writeln(
+        t.ptilo.chapter_i_1_item_title_item_authorname(
+          ph1: i + 1,
+          ph2: item.title,
+          ph3: item.authorName,
+        ),
+      );
       if (item.seriesTitle != null && item.seriesTitle!.isNotEmpty) {
-        buf.writeln('系列：${item.seriesTitle}');
+        buf.writeln(t.ptilo.series_item_seriestitle(ph1: item.seriesTitle ?? '',));
       }
       buf.writeln();
       buf.writeln(item.content);
@@ -293,10 +312,11 @@ class _PtiloNovelMergeStudioSheetState
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '批量小说合并工作室（${_ordered.length} 篇）',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
+                    t.ptilo.batch_novel_merge_studio_ordered_length_works(
+                      ph1: _ordered.length,
                     ),
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w800),
                   ),
                 ),
                 OutlinedButton(
@@ -305,7 +325,7 @@ class _PtiloNovelMergeStudioSheetState
                       _ordered.sort((a, b) => a.title.compareTo(b.title));
                     });
                   },
-                  child: const Text('智能排序'),
+                  child: Text(t.ptilo.smart_sort),
                 ),
               ],
             ),
@@ -345,7 +365,7 @@ class _PtiloNovelMergeStudioSheetState
               children: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('取消'),
+                  child: Text(t.ptilo.cancel),
                 ),
                 const SizedBox(width: 8),
                 FilledButton.icon(
@@ -356,7 +376,7 @@ class _PtiloNovelMergeStudioSheetState
                     Navigator.of(context).pop(merged);
                   },
                   icon: const Icon(Icons.done_all_rounded, size: 16),
-                  label: const Text('合并并复制'),
+                  label: Text(t.ptilo.merge_and_copy),
                 ),
               ],
             ),

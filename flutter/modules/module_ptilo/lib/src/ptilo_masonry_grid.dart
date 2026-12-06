@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 
 /// 1:1 复刻原版 Ptilo `CardAspectMode` 与瀑布流智能宽高比阻尼算法（`PtiloIllustMasonryCard.kt`）。
 enum PtiloCardAspectMode {
@@ -82,75 +83,80 @@ int computeAdaptiveColumnCount({
   return (base + densityOffset).clamp(1, 7);
 }
 
-/// 最短列优先的真瀑布流布局（无第三方依赖、支持任意动态高度卡片与下方信息栏）。
+/// Ptilo 的非滚动瀑布流适配器。
+///
+/// 用于外层已持有盒式滚动容器（如 `ListView` / `SingleChildScrollView`）的页面，
+/// 委托 `flutter_staggered_grid_view` 的 [MasonryGridView.count] 进行最短列排布。
+/// 若外层为 `CustomScrollView`，请使用 [PtiloSliverMasonryGrid]。
 class PtiloMasonryGrid<T> extends StatelessWidget {
   const PtiloMasonryGrid({
     super.key,
     required this.items,
     required this.columnCount,
-    required this.aspectRatioOf,
     required this.itemBuilder,
     this.mainAxisSpacing = 12,
     this.crossAxisSpacing = 12,
-    this.extraHeightWeight = 0.0,
-  });
+  }) : assert(mainAxisSpacing >= 0),
+       assert(crossAxisSpacing >= 0);
 
   final List<T> items;
   final int columnCount;
-  final double Function(T item) aspectRatioOf;
   final Widget Function(BuildContext context, T item, int index) itemBuilder;
   final double mainAxisSpacing;
   final double crossAxisSpacing;
-  final double extraHeightWeight;
 
   @override
   Widget build(BuildContext context) {
     if (items.isEmpty) return const SizedBox.shrink();
     final cols = columnCount.clamp(1, 7);
-    if (cols == 1) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < items.length; i++) ...[
-            if (i > 0) SizedBox(height: mainAxisSpacing),
-            itemBuilder(context, items[i], i),
-          ],
-        ],
-      );
+    return MasonryGridView.count(
+      primary: false,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: EdgeInsets.zero,
+      crossAxisCount: cols,
+      mainAxisSpacing: mainAxisSpacing,
+      crossAxisSpacing: crossAxisSpacing,
+      itemCount: items.length,
+      itemBuilder: (context, index) => itemBuilder(context, items[index], index),
+    );
+  }
+}
+
+/// Ptilo 的 Sliver 瀑布流适配器（直接用于 `CustomScrollView`）。
+///
+/// 委托 `flutter_staggered_grid_view` 的 [SliverMasonryGrid.count]，由外层
+/// `CustomScrollView` 按视口与 `cacheExtent` 增量构建和回收卡片，避免
+/// `SliverToBoxAdapter` 内嵌 `shrinkWrap` 网格一次布局整页。
+class PtiloSliverMasonryGrid<T> extends StatelessWidget {
+  const PtiloSliverMasonryGrid({
+    super.key,
+    required this.items,
+    required this.columnCount,
+    required this.itemBuilder,
+    this.mainAxisSpacing = 12,
+    this.crossAxisSpacing = 12,
+  }) : assert(mainAxisSpacing >= 0),
+       assert(crossAxisSpacing >= 0);
+
+  final List<T> items;
+  final int columnCount;
+  final Widget Function(BuildContext context, T item, int index) itemBuilder;
+  final double mainAxisSpacing;
+  final double crossAxisSpacing;
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) {
+      return const SliverToBoxAdapter(child: SizedBox.shrink());
     }
-
-    final buckets = List.generate(cols, (_) => <(T, int)>[]);
-    final heights = List<double>.filled(cols, 0.0);
-
-    for (var i = 0; i < items.length; i++) {
-      final item = items[i];
-      var shortestCol = 0;
-      for (var c = 1; c < cols; c++) {
-        if (heights[c] < heights[shortestCol]) shortestCol = c;
-      }
-      buckets[shortestCol].add((item, i));
-      final ratio = aspectRatioOf(item).clamp(0.45, 2.0);
-      heights[shortestCol] += (1.0 / ratio) + extraHeightWeight;
-    }
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var c = 0; c < cols; c++) ...[
-          if (c > 0) SizedBox(width: crossAxisSpacing),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var j = 0; j < buckets[c].length; j++) ...[
-                  if (j > 0) SizedBox(height: mainAxisSpacing),
-                  itemBuilder(context, buckets[c][j].$1, buckets[c][j].$2),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ],
+    final cols = columnCount.clamp(1, 7);
+    return SliverMasonryGrid.count(
+      crossAxisCount: cols,
+      mainAxisSpacing: mainAxisSpacing,
+      crossAxisSpacing: crossAxisSpacing,
+      childCount: items.length,
+      itemBuilder: (context, index) => itemBuilder(context, items[index], index),
     );
   }
 }

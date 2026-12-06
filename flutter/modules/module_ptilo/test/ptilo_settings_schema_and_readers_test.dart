@@ -8,8 +8,10 @@ import 'package:module_ptilo/src/ptilo_settings_schema_model.dart';
 import 'package:module_ptilo/src/ptilo_settings_store.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_bento_detail/venire_bento_detail.dart';
+import 'package:module_ptilo/i18n/strings.g.dart';
 
 void main() {
+  setUpAll(() => LocaleSettings.setLocale(AppLocale.zhCn));
   test('Schema 目录完整覆盖 376 项 Kotlin PtiloSettings 字段且按分区可检索', () {
     expect(kAllPtiloSettingFieldSpecs.length, greaterThanOrEqualTo(376));
     expect(ptiloSettingFieldsForSection('cards'), isNotEmpty);

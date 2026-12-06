@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
@@ -13,6 +16,7 @@ export 'package:ptilo_jvm/ptilo_jvm.dart'
         PtiloCoreTransport,
         PtiloDaemonLocator,
         PtiloNdjsonDaemonTransport;
+
 export 'src/ptilo_android_channel_transport.dart';
 export 'src/ptilo_interactive_workspace.dart';
 export 'src/ptilo_navigation_shell.dart';
@@ -27,7 +31,8 @@ final class PtiloModule implements VenireUiModule, VenireEmbeddedPanelModule {
   PtiloModule({PtiloCoreTransport? transport})
     : _client = PtiloCoreClient(
         transport:
-            transport ?? PtiloAndroidChannelTransport.resolvePlatformTransport(),
+            transport ??
+            PtiloAndroidChannelTransport.resolvePlatformTransport(),
       );
 
   final PtiloCoreClient _client;
@@ -35,10 +40,12 @@ final class PtiloModule implements VenireUiModule, VenireEmbeddedPanelModule {
   PtiloCoreClient get client => _client;
 
   @override
-  ModuleDescriptor get descriptor => const ModuleDescriptor(
+  ModuleDescriptor get descriptor => ModuleDescriptor(
     id: 'ptilo',
     displayName: 'Ptilo',
-    summary: 'Pixiv / Booru 发现 · 纯血 Kotlin 后端 · 三态侧栏与气泡工作区 · 便当详情 · 快速回顾',
+    summary: t
+        .ptilo
+        .pixiv_booru_discovery_pure_kotlin_backend_tri_form_sidebar_bubble_workspace_bento_detail_quick_review,
     capabilities: {
       ModuleCapability.illustDiscovery,
       ModuleCapability.novelReader,
@@ -70,15 +77,16 @@ final class PtiloModule implements VenireUiModule, VenireEmbeddedPanelModule {
         },
       );
     }
-    return CapabilityResult.unhandled('Ptilo 暂不处理 ${request.runtimeType}');
+    return CapabilityResult.unhandled(
+      t.ptilo.ptilo_does_not_handle_request_runtimetype_yet(
+        ph1: request.runtimeType,
+      ),
+    );
   }
 
   @override
   Widget buildWorkspace(BuildContext context, CapabilityDispatcher dispatcher) {
-    return PtiloInteractiveWorkspace(
-      dispatcher: dispatcher,
-      client: _client,
-    );
+    return PtiloInteractiveWorkspace(dispatcher: dispatcher, client: _client);
   }
 
   /// 作为 Rossi 右泳道嵌入式面板运行（ADR-0011 / ADR-0003）：

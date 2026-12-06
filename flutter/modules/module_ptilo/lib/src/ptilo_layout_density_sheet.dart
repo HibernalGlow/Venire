@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:venire_design_system/venire_design_system.dart';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
 
 import 'ptilo_masonry_grid.dart';
 import 'ptilo_workspace_controller.dart';
@@ -20,10 +23,11 @@ Future<void> showPtiloLayoutDensitySheet(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '瀑布流布局与卡片外观（1:1 复刻原版长按密度面板）',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              t
+                  .ptilo
+                  .waterfall_layout_card_appearance_1_1_replica_of_the_original_long_press_density_panel,
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 12),
             Wrap(
@@ -67,13 +71,13 @@ Future<void> showPtiloLayoutDensitySheet(
             const SizedBox(height: 10),
             Row(
               children: [
-                const Text('列密度：'),
+                Text(t.ptilo.column_density),
                 const SizedBox(width: 8),
                 for (final (label, val) in [
-                  ('宽松', -1),
-                  ('舒适', 0),
-                  ('紧凑', 1),
-                  ('超密', 2),
+                  (t.ptilo.loose, -1),
+                  (t.ptilo.comfortable, 0),
+                  (t.ptilo.compact, 1),
+                  (t.ptilo.ultra_dense, 2),
                 ])
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
@@ -85,9 +89,13 @@ Future<void> showPtiloLayoutDensitySheet(
                   ),
               ],
             ),
-            SwitchListTile(
+            VenireSwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('多图作品卡片内横向轮播（Espresso Carousel）'),
+              title: Text(
+                t
+                    .ptilo
+                    .horizontal_carousel_inside_multi_artwork_cards_espresso_carousel,
+              ),
               value: controller.masonryMultiImageCarousel,
               onChanged: controller.setMasonryMultiImageCarousel,
             ),

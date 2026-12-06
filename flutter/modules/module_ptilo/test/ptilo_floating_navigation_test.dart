@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:module_ptilo/src/ptilo_navigation_shell.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
+import 'package:module_ptilo/i18n/strings.g.dart';
 
 const _labels = ['推荐', '发现', '动态', '我的'];
 
@@ -68,6 +69,7 @@ Future<void> _mount(
 }
 
 void main() {
+  setUpAll(() => LocaleSettings.setLocale(AppLocale.zhCn));
   for (final width in [360.0, 390.0]) {
     testWidgets('dock hands off width mid-flight at ${width.toInt()}dp', (
       tester,
@@ -158,7 +160,8 @@ void main() {
         .widgetList<Material>(materials)
         .firstWhere(
           (material) =>
-              material.elevation == 3 && material.shape is StadiumBorder,
+              material.shape is StadiumBorder &&
+              material.shadowColor == Colors.transparent,
         );
     expect(island.color, system.primaryContainer);
   });

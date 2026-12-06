@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 
@@ -39,7 +42,7 @@ class PtiloSettingsBentoHome extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final shell = VenireShellScope.maybeOf(context);
-    final presetName = shell?.preset.label ?? '白面鸮';
+    final presetName = shell?.preset.label ?? t.ptilo.ptilopsis;
     final isDark = shell?.isDarkMode ?? false;
     final blackTheme = settingsStore.boolValue('appearance.blackTheme', false);
     final pulseEnabled = settingsStore.boolValue(
@@ -176,11 +179,15 @@ class PtiloSettingsBentoHome extends StatelessWidget {
           shape: M3EShapeKind.sunny,
           iconBg: scheme.secondaryContainer,
           iconFg: scheme.onSecondaryContainer,
-          title: '通知与脉搏中枢',
-          subtitle: '桌面侧栏中部通知 · 移动端顶栏微胶囊与按钮堆叠',
+          title: t.ptilo.notifications_pulse_hub,
+          subtitle: t
+              .ptilo
+              .desktop_sidebar_middle_notifications_mobile_top_bar_micro_capsules_and_button_stacks,
           badge: !pulseEnabled
-              ? '已关闭'
-              : (pulseAuto ? '轮播中 · ${pulseInterval}s' : '已开启'),
+              ? t.ptilo.closed
+              : (pulseAuto
+                    ? t.ptilo.carousel_pulseinterval_s(ph1: pulseInterval)
+                    : t.ptilo.enabled_2),
           badgeHighlight: pulseEnabled,
           selected: _isSelected(PtiloSettingSection.pulseHub),
           onTap: () => onSelectSection(PtiloSettingSection.pulseHub),
@@ -204,9 +211,11 @@ class PtiloSettingsBentoHome extends StatelessWidget {
           shape: M3EShapeKind.cookie7Sided,
           iconBg: scheme.tertiaryContainer,
           iconFg: scheme.onTertiaryContainer,
-          title: '卡片栈回顾',
-          subtitle: '空间堆叠浏览、双阈值展开与物理参数设置',
-          badge: stackEnabled ? '已启用' : '未启用',
+          title: t.ptilo.card_stack_review,
+          subtitle: t
+              .ptilo
+              .spatial_stacked_browsing_dual_threshold_expand_and_physics_parameters,
+          badge: stackEnabled ? t.ptilo.enabled : t.ptilo.not_enabled,
           badgeHighlight: stackEnabled,
           selected: _isSelected(PtiloSettingSection.stackReview),
           onTap: () => onSelectSection(PtiloSettingSection.stackReview),
@@ -219,9 +228,11 @@ class PtiloSettingsBentoHome extends StatelessWidget {
           shape: M3EShapeKind.softBurst,
           iconBg: scheme.primaryContainer,
           iconFg: scheme.onPrimaryContainer,
-          title: '手势命令',
-          subtitle: '○ 收藏 · > 回顶 · V 稍后再看 · ← 返回 · 测试与录制',
-          badge: '已绑 ${controller.gestureBindings.length} 项',
+          title: t.ptilo.gesture_commands,
+          subtitle: t.ptilo.bookmark_back_to_top_v_watch_later_back_test_record,
+          badge: t.ptilo.bound_controller_gesturebindings_length(
+            ph1: controller.gestureBindings.length,
+          ),
           badgeHighlight: true,
           selected: _isSelected(PtiloSettingSection.gestureCommands),
           onTap: () => onSelectSection(PtiloSettingSection.gestureCommands),
@@ -237,10 +248,12 @@ class PtiloSettingsBentoHome extends StatelessWidget {
                   key: const ValueKey('bento_tile_browse'),
                   icon: Icons.bookmark_rounded,
                   shape: M3EShapeKind.clover4Leaf,
-                  title: '浏览过滤',
+                  title: t.ptilo.browse_filter,
                   caption: activeFilterCount > 0
-                      ? '已开 $activeFilterCount 项'
-                      : '足迹与收藏',
+                      ? t.ptilo.activefiltercount_filters_on(
+                          ph1: activeFilterCount,
+                        )
+                      : t.ptilo.footprints_bookmarks,
                   bg: scheme.secondaryContainer,
                   fg: scheme.onSecondaryContainer,
                   selected: _isSelected(PtiloSettingSection.browse),
@@ -253,8 +266,10 @@ class PtiloSettingsBentoHome extends StatelessWidget {
                   key: const ValueKey('bento_tile_ai_translate'),
                   icon: Icons.bolt_rounded,
                   shape: M3EShapeKind.softBurst,
-                  title: '翻译与 AI',
-                  caption: controller.translationEnabled ? '端侧已开' : '识图与规则',
+                  title: t.ptilo.translation_ai,
+                  caption: controller.translationEnabled
+                      ? t.ptilo.on_device_on
+                      : t.ptilo.image_recognition_rules,
                   bg: scheme.tertiaryContainer,
                   fg: scheme.onTertiaryContainer,
                   selected: _isSelected(PtiloSettingSection.aiTranslate),
@@ -267,10 +282,12 @@ class PtiloSettingsBentoHome extends StatelessWidget {
                   key: const ValueKey('bento_tile_mute'),
                   icon: Icons.gavel_rounded,
                   shape: M3EShapeKind.cookie7Sided,
-                  title: '收藏与屏蔽',
+                  title: t.ptilo.bookmarks_mutes,
                   caption: controller.mutedTags.isNotEmpty
-                      ? '${controller.mutedTags.length} 条屏蔽'
-                      : '标签、画师与作品',
+                      ? t.ptilo.controller_mutedtags_length_mutes(
+                          ph1: controller.mutedTags.length,
+                        )
+                      : t.ptilo.tags_artists_artworks,
                   bg: scheme.errorContainer,
                   fg: scheme.onErrorContainer,
                   selected: _isSelected(PtiloSettingSection.mute),
@@ -284,11 +301,9 @@ class PtiloSettingsBentoHome extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(left: 8, bottom: 10),
           child: Text(
-            '连接、存储与系统',
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: scheme.primary,
-              fontWeight: FontWeight.w800,
-            ),
+            t.ptilo.connection_storage_system,
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800),
           ),
         ),
         // Row 6: 网络与直连 + 下载配置（110dp）
@@ -318,7 +333,7 @@ class PtiloSettingsBentoHome extends StatelessWidget {
                               size: 36,
                             ),
                             _MiniPill(
-                              '${directConnect ? '直连开' : '直连关'}${secureDns ? ' · DoH' : ''}',
+                              '${directConnect ? '直连开' : t.ptilo.direct_off}${secureDns ? ' · DoH' : ''}',
                               directConnect
                                   ? scheme.primary
                                   : scheme.surfaceContainerHighest,
@@ -374,7 +389,10 @@ class PtiloSettingsBentoHome extends StatelessWidget {
                               size: 36,
                             ),
                             _MiniPill(
-                              '$concurrent 线程 · $ugoiraFmt',
+                              t.ptilo.concurrent_threads_ugoirafmt(
+                                ph1: concurrent,
+                                ph2: ugoiraFmt,
+                              ),
                               scheme.secondaryContainer,
                               scheme.onSecondaryContainer,
                             ),
@@ -384,15 +402,15 @@ class PtiloSettingsBentoHome extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '下载配置',
+                              t.ptilo.download_config,
                               maxLines: 1,
                               style: Theme.of(context).textTheme.titleMedium
                                   ?.copyWith(fontWeight: FontWeight.w800),
                             ),
                             Text(
                               (r18Split || aiSplit)
-                                  ? '已开启分类分流保存'
-                                  : '目录、命名模板与动图',
+                                  ? t.ptilo.category_routing_save_enabled
+                                  : t.ptilo.directory_naming_templates_ugoira,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(context).textTheme.labelSmall
@@ -416,11 +434,15 @@ class PtiloSettingsBentoHome extends StatelessWidget {
           shape: M3EShapeKind.clover4Leaf,
           iconBg: scheme.primaryContainer,
           iconFg: scheme.onPrimaryContainer,
-          title: '多图源与 Booru',
-          subtitle: 'Danbooru / Gelbooru / Moebooru / e621 · 独立代理与黑名单',
+          title: t.ptilo.multi_source_booru,
+          subtitle: t
+              .ptilo
+              .danbooru_gelbooru_moebooru_e621_independent_proxies_blacklists,
           badge: enabledExternalCount > 0
-              ? '已启用 $enabledExternalCount 站'
-              : '未启用',
+              ? t.ptilo.enabledexternalcount_sites_enabled(
+                  ph1: enabledExternalCount,
+                )
+              : t.ptilo.not_enabled,
           badgeHighlight: enabledExternalCount > 0,
           selected: _isSelected(PtiloSettingSection.booruSources),
           onTap: () => onSelectSection(PtiloSettingSection.booruSources),
@@ -457,7 +479,7 @@ class PtiloSettingsBentoHome extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '同步与备份',
+                                t.ptilo.sync_backup,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: Theme.of(context).textTheme.titleSmall
@@ -505,14 +527,14 @@ class PtiloSettingsBentoHome extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '关于 Ptilo',
+                                t.ptilo.about_ptilo,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: Theme.of(context).textTheme.titleSmall
                                     ?.copyWith(fontWeight: FontWeight.w800),
                               ),
                               Text(
-                                '致谢与开源协议',
+                                t.ptilo.credits_open_source_license,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: Theme.of(context).textTheme.labelSmall
@@ -590,17 +612,15 @@ class _BannerBentoTile extends StatelessWidget {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     Text(
                       subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+                      style: Theme.of(context).textTheme.labelSmall
+                          ?.copyWith(color: scheme.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -665,19 +685,16 @@ class _CompactTrioTile extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
+              style: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(fontWeight: FontWeight.w800),
             ),
             Text(
               caption,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-                fontSize: 10,
-              ),
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: scheme.onSurfaceVariant, fontSize: 10),
             ),
           ],
         ),
@@ -708,7 +725,9 @@ class _BadgeIcon extends StatelessWidget {
       width: size,
       height: size,
       color: bg,
-      child: Center(child: Icon(icon, size: size * 0.48, color: fg)),
+      child: Center(
+        child: Icon(icon, size: size * 0.48, color: fg),
+      ),
     );
   }
 }
@@ -730,11 +749,8 @@ class _MiniPill extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: fg,
-          fontWeight: FontWeight.w700,
-          fontSize: 10,
-        ),
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: fg, fontWeight: FontWeight.w700, fontSize: 10),
       ),
     );
   }

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
@@ -52,15 +55,16 @@ class PtiloStandaloneIconSquare extends StatelessWidget {
   Widget build(BuildContext context) {
     final icon = PtiloVectorIcon(vectorIcon, size: 17);
     final label = switch (vectorIcon) {
-      PtiloVectorIconData.search => '搜索',
-      PtiloVectorIconData.settings => '设置',
-      PtiloVectorIconData.refresh => '刷新',
-      PtiloVectorIconData.listView => '信息流',
-      PtiloVectorIconData.gridView => '网格',
-      PtiloVectorIconData.label => '标签',
-      PtiloVectorIconData.leaderboard || PtiloVectorIconData.r18Badge => '排行榜',
-      PtiloVectorIconData.play => '快速回顾',
-      PtiloVectorIconData.backup => '云同步',
+      PtiloVectorIconData.search => t.ptilo.search,
+      PtiloVectorIconData.settings => t.ptilo.settings,
+      PtiloVectorIconData.refresh => t.ptilo.refresh,
+      PtiloVectorIconData.listView => t.ptilo.feed,
+      PtiloVectorIconData.gridView => t.ptilo.grid,
+      PtiloVectorIconData.label => t.ptilo.tags,
+      PtiloVectorIconData.leaderboard ||
+      PtiloVectorIconData.r18Badge => t.ptilo.ranking,
+      PtiloVectorIconData.play => t.ptilo.quick_review,
+      PtiloVectorIconData.backup => t.ptilo.cloud_sync,
       _ => vectorIcon.name,
     };
     if (onLongPress != null) {
@@ -111,14 +115,14 @@ class PtiloDiscoverSegments extends StatelessWidget {
     onSelectedIndexChanged: (value) {
       if (value != null) onChanged(value);
     },
-    actions: const [
+    actions: [
       M3EButtonGroupAction(
         icon: PtiloVectorIcon(PtiloVectorIconData.recommend, size: 16),
-        label: Text('推荐内容'),
+        label: Text(t.ptilo.recommended),
       ),
       M3EButtonGroupAction(
         icon: PtiloVectorIcon(PtiloVectorIconData.label, size: 16),
-        label: Text('热门标签'),
+        label: Text(t.ptilo.hot_tags),
       ),
     ],
   );
@@ -153,9 +157,10 @@ class PtiloMobileRankMiniCard extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           PtiloAsyncImage(
-            url: artwork.previewUrl,
+            url: artwork.cardThumbnailUrl,
             client: client,
             fit: BoxFit.cover,
+            headers: artwork.mediaHeaders.isEmpty ? null : artwork.mediaHeaders,
             fallbackTopColor: artwork.topColor.withValues(alpha: 0.65),
             fallbackBottomColor: artwork.bottomColor,
           ),

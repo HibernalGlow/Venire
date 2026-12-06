@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:flutter/physics.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_design_system/venire_design_system.dart';
@@ -89,7 +92,11 @@ class _PtiloSpringStackReviewStageState
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     if (widget.artworks.isEmpty) {
-      return const Center(child: Text('暂无可回顾作品，请先刷新推荐流'));
+      return Center(
+        child: Text(
+          t.ptilo.no_artworks_to_review_refresh_the_recommendation_feed_first,
+        ),
+      );
     }
     final safeIdx = widget.currentIndex % widget.artworks.length;
     final currentArt = widget.artworks[safeIdx];
@@ -123,7 +130,10 @@ class _PtiloSpringStackReviewStageState
                       // 状态 Chip，固定宽度会溢出（RenderFlex overflowed by 16px）。
                       Expanded(
                         child: Text(
-                          '快速回顾 · ${safeIdx + 1}/${widget.artworks.length}',
+                          t.ptilo.quick_review_safeidx_1_widget_artworks_length(
+                            ph1: safeIdx + 1,
+                            ph2: widget.artworks.length,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.titleMedium
@@ -141,22 +151,44 @@ class _PtiloSpringStackReviewStageState
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          '已回顾 ${_historyIndices.length}',
+                          t.ptilo.reviewed_historyindices_length(
+                            ph1: _historyIndices.length,
+                          ),
                           style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(color: scheme.onSecondaryContainer),
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Chip(label: Text('状态：${_phase.name}')),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          switch (_phase) {
+                            ReviewPhase.collapsed => t.ptilo.stack_state,
+                            ReviewPhase.dragging => t.ptilo.dragging,
+                            ReviewPhase.expanded => t.ptilo.expand_space,
+                            ReviewPhase.settlingReturn => t.ptilo.rebounding,
+                            _ => t.ptilo.switching,
+                          },
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 6),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(999),
-                    child: LinearProgressIndicator(
-                      value: progressValue,
-                      minHeight: 4,
-                    ),
+                    child: M3EProgressIndicator.linear(value: progressValue),
                   ),
                 ],
               ),
@@ -242,119 +274,148 @@ class _PtiloSpringStackReviewStageState
                                         rel >= 0;
                                         rel--
                                       )
-                              Builder(
-                                builder: (context) {
-                                  final art = widget.artworks[safeIdx + rel];
-                                  final geom =
-                                      StackGeometry.computeCardGeometry(
-                                        relativeIndex: rel,
-                                        dragDistancePx: dragPx,
-                                        progress: progress,
-                                        metrics: metrics,
-                                        phase: _phase,
-                                      );
-                                  return Transform.translate(
-                                    offset: Offset(0, geom.offsetY),
-                                    child: Transform.scale(
-                                      scale: geom.scale,
-                                      child: Opacity(
-                                        opacity: geom.alpha.clamp(0.0, 1.0),
-                                        child: GestureDetector(
-                                          onTap: rel == 0
-                                              ? () => widget.onOpenDetail?.call(
-                                                  art,
-                                                )
-                                              : null,
-                                          child: Container(
-                                            height: metrics.cardHeightPx,
-                                            clipBehavior: Clip.antiAlias,
-                                            decoration: BoxDecoration(
-                                              borderRadius:
-                                                  BorderRadius.circular(
-                                                    geom.cornerRadiusDp,
+                                        Builder(
+                                          builder: (context) {
+                                            final art =
+                                                widget.artworks[safeIdx + rel];
+                                            final geom =
+                                                StackGeometry.computeCardGeometry(
+                                                  relativeIndex: rel,
+                                                  dragDistancePx: dragPx,
+                                                  progress: progress,
+                                                  metrics: metrics,
+                                                  phase: _phase,
+                                                );
+                                            return Transform.translate(
+                                              offset: Offset(0, geom.offsetY),
+                                              child: Transform.scale(
+                                                scale: geom.scale,
+                                                child: Opacity(
+                                                  opacity: geom.alpha.clamp(
+                                                    0.0,
+                                                    1.0,
                                                   ),
-                                              boxShadow: [
-                                                BoxShadow(
-                                                  color: Colors.black
-                                                      .withValues(alpha: 0.28),
-                                                  blurRadius:
-                                                      geom.elevationDp * 2,
-                                                  offset: const Offset(0, 6),
-                                                ),
-                                              ],
-                                            ),
-                                            child: Stack(
-                                              fit: StackFit.expand,
-                                              children: [
-                                                PtiloAsyncImage(
-                                                  url: art.previewUrl,
-                                                  client: widget.client,
-                                                  fit: BoxFit.cover,
-                                                  fallbackTopColor:
-                                                      art.topColor,
-                                                  fallbackBottomColor:
-                                                      art.bottomColor,
-                                                ),
-                                                const DecoratedBox(
-                                                  decoration: BoxDecoration(
-                                                    gradient: LinearGradient(
-                                                      begin:
-                                                          Alignment.topCenter,
-                                                      end: Alignment
-                                                          .bottomCenter,
-                                                      stops: [0.5, 1.0],
-                                                      colors: [
-                                                        Colors.transparent,
-                                                        Color(0xD90A0D09),
-                                                      ],
+                                                  child: GestureDetector(
+                                                    onTap: rel == 0
+                                                        ? () => widget
+                                                              .onOpenDetail
+                                                              ?.call(art)
+                                                        : null,
+                                                    child: Container(
+                                                      height:
+                                                          metrics.cardHeightPx,
+                                                      clipBehavior:
+                                                          Clip.antiAlias,
+                                                      decoration: BoxDecoration(
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              geom.cornerRadiusDp,
+                                                            ),
+                                                        boxShadow: [
+                                                          BoxShadow(
+                                                            color: Colors.black
+                                                                .withValues(
+                                                                  alpha: 0.28,
+                                                                ),
+                                                            blurRadius:
+                                                                geom.elevationDp *
+                                                                2,
+                                                            offset:
+                                                                const Offset(
+                                                                  0,
+                                                                  6,
+                                                                ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                      child: Stack(
+                                                        fit: StackFit.expand,
+                                                        children: [
+                                                          PtiloAsyncImage(
+                                                            url: art
+                                                                .cardThumbnailUrl,
+                                                            client:
+                                                                widget.client,
+                                                            fit: BoxFit.cover,
+                                                            headers:
+                                                                art.mediaHeaders.isEmpty
+                                                                ? null
+                                                                : art.mediaHeaders,
+                                                            fallbackTopColor:
+                                                                art.topColor,
+                                                            fallbackBottomColor:
+                                                                art.bottomColor,
+                                                          ),
+                                                          const DecoratedBox(
+                                                            decoration: BoxDecoration(
+                                                              gradient: LinearGradient(
+                                                                begin: Alignment
+                                                                    .topCenter,
+                                                                end: Alignment
+                                                                    .bottomCenter,
+                                                                stops: [
+                                                                  0.5,
+                                                                  1.0,
+                                                                ],
+                                                                colors: [
+                                                                  Colors
+                                                                      .transparent,
+                                                                  Color(
+                                                                    0xD90A0D09,
+                                                                  ),
+                                                                ],
+                                                              ),
+                                                            ),
+                                                          ),
+                                                          Positioned(
+                                                            left: 16,
+                                                            right: 16,
+                                                            bottom: 16,
+                                                            child: Column(
+                                                              crossAxisAlignment:
+                                                                  CrossAxisAlignment
+                                                                      .start,
+                                                              children: [
+                                                                Text(
+                                                                  art.title,
+                                                                  maxLines: 2,
+                                                                  overflow:
+                                                                      TextOverflow
+                                                                          .ellipsis,
+                                                                  style:
+                                                                      Theme.of(
+                                                                        context,
+                                                                      ).textTheme.titleLarge?.copyWith(
+                                                                        color: Colors
+                                                                            .white,
+                                                                        fontWeight:
+                                                                            FontWeight.w700,
+                                                                      ),
+                                                                ),
+                                                                const SizedBox(
+                                                                  height: 4,
+                                                                ),
+                                                                Text(
+                                                                  '${art.artistName} · 下滑切换 / 深拉展开',
+                                                                  style: const TextStyle(
+                                                                    color: Colors
+                                                                        .white70,
+                                                                    fontSize:
+                                                                        12,
+                                                                  ),
+                                                                ),
+                                                              ],
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
                                                     ),
                                                   ),
                                                 ),
-                                                Positioned(
-                                                  left: 16,
-                                                  right: 16,
-                                                  bottom: 16,
-                                                  child: Column(
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment
-                                                            .start,
-                                                    children: [
-                                                      Text(
-                                                        art.title,
-                                                        maxLines: 2,
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
-                                                        style: Theme.of(context)
-                                                            .textTheme
-                                                            .titleLarge
-                                                            ?.copyWith(
-                                                              color:
-                                                                  Colors.white,
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w700,
-                                                            ),
-                                                      ),
-                                                      const SizedBox(height: 4),
-                                                      Text(
-                                                        '${art.artistName} · 下滑切换 / 深拉展开（${_phase.name}）',
-                                                        style: const TextStyle(
-                                                          color: Colors.white70,
-                                                          fontSize: 12,
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
+                                              ),
+                                            );
+                                          },
                                         ),
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
                                     ],
                                   ),
                                 ),
@@ -375,68 +436,116 @@ class _PtiloSpringStackReviewStageState
                     ),
             ),
             Padding(
-              padding: const EdgeInsets.only(bottom: 18),
+              padding: const EdgeInsets.only(bottom: 6),
               child: Material(
                 color: scheme.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(999),
-                elevation: 2,
+                elevation: 0,
+                shadowColor: Colors.transparent,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
+                    horizontal: 8,
+                    vertical: 4,
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        key: const ValueKey('ptilo_quick_review_undo_btn'),
-                        tooltip: '撤销上一次切卡',
-                        onPressed: _canUndo ? _undoLast : null,
-                        icon: const Icon(Icons.undo_rounded),
-                      ),
-                      IconButton(
-                        tooltip: isBookmarked ? '取消收藏' : '收藏',
-                        onPressed: () =>
-                            widget.onToggleBookmark?.call(currentArt),
-                        icon: Icon(
-                          isBookmarked
-                              ? Icons.favorite_rounded
-                              : Icons.favorite_border_rounded,
-                          color: isBookmarked ? scheme.error : null,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          key: const ValueKey('ptilo_quick_review_undo_btn'),
+                          tooltip: t.ptilo.undo_last_card_switch,
+                          constraints: const BoxConstraints.tightFor(
+                            width: 36,
+                            height: 36,
+                          ),
+                          padding: EdgeInsets.zero,
+                          iconSize: 18,
+                          onPressed: _canUndo ? _undoLast : null,
+                          icon: const Icon(Icons.undo_rounded),
                         ),
-                      ),
-                      IconButton(
-                        tooltip: isKept ? '取消留存 Keep' : '本地留存 Keep',
-                        onPressed: () => widget.onToggleKeep?.call(currentArt),
-                        icon: Icon(
-                          isKept
-                              ? Icons.bookmark_added_rounded
-                              : Icons.bookmark_add_outlined,
-                          color: isKept ? scheme.primary : null,
+                        IconButton(
+                          tooltip: isBookmarked
+                              ? t.ptilo.remove_bookmark
+                              : t.ptilo.bookmark,
+                          constraints: const BoxConstraints.tightFor(
+                            width: 36,
+                            height: 36,
+                          ),
+                          padding: EdgeInsets.zero,
+                          iconSize: 18,
+                          onPressed: () =>
+                              widget.onToggleBookmark?.call(currentArt),
+                          icon: Icon(
+                            isBookmarked
+                                ? Icons.favorite_rounded
+                                : Icons.favorite_border_rounded,
+                            color: isBookmarked ? scheme.error : null,
+                          ),
                         ),
-                      ),
-                      IconButton(
-                        tooltip: '画师工作区',
-                        onPressed: () => widget.onOpenArtist?.call(
-                          currentArt.artistId,
-                          currentArt.artistName,
+                        IconButton(
+                          tooltip: isKept
+                              ? t.ptilo.cancel_keep
+                              : t.ptilo.local_keep_2,
+                          constraints: const BoxConstraints.tightFor(
+                            width: 36,
+                            height: 36,
+                          ),
+                          padding: EdgeInsets.zero,
+                          iconSize: 18,
+                          onPressed: () =>
+                              widget.onToggleKeep?.call(currentArt),
+                          icon: Icon(
+                            isKept
+                                ? Icons.bookmark_added_rounded
+                                : Icons.bookmark_add_outlined,
+                            color: isKept ? scheme.primary : null,
+                          ),
                         ),
-                        icon: const Icon(Icons.person_outline_rounded),
-                      ),
-                      FilledButton.tonal(
-                        onPressed: () => widget.onOpenDetail?.call(currentArt),
-                        child: const Text('查看详情'),
-                      ),
-                      IconButton(
-                        key: const ValueKey('ptilo_quick_review_next_btn'),
-                        tooltip: '下一张',
-                        onPressed: () => _advanceWithHistory(
-                          safeIdx,
-                          (safeIdx + 1) % widget.artworks.length,
+                        IconButton(
+                          tooltip: t.ptilo.artist_workspace,
+                          constraints: const BoxConstraints.tightFor(
+                            width: 36,
+                            height: 36,
+                          ),
+                          padding: EdgeInsets.zero,
+                          iconSize: 18,
+                          onPressed: () => widget.onOpenArtist?.call(
+                            currentArt.artistId,
+                            currentArt.artistName,
+                          ),
+                          icon: const Icon(Icons.person_outline_rounded),
                         ),
-                        icon: const Icon(Icons.skip_next_rounded),
-                      ),
-                    ],
+                        const SizedBox(width: 4),
+                        FilledButton.tonal(
+                          style: FilledButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                          ),
+                          onPressed: () =>
+                              widget.onOpenDetail?.call(currentArt),
+                          child: Text(t.ptilo.view_details),
+                        ),
+                        IconButton(
+                          key: const ValueKey('ptilo_quick_review_next_btn'),
+                          tooltip: t.ptilo.next,
+                          constraints: const BoxConstraints.tightFor(
+                            width: 36,
+                            height: 36,
+                          ),
+                          padding: EdgeInsets.zero,
+                          iconSize: 18,
+                          onPressed: () => _advanceWithHistory(
+                            safeIdx,
+                            (safeIdx + 1) % widget.artworks.length,
+                          ),
+                          icon: const Icon(Icons.skip_next_rounded),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -467,17 +576,18 @@ class _PtiloSpringStackReviewStageState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '多卡展开视图 · 剩余 ${remaining.length} 张',
+                      t.ptilo.multi_card_expand_view_remaining_length_left(
+                        ph1: remaining.length,
+                      ),
                       style: Theme.of(context).textTheme.labelLarge?.copyWith(
                         fontWeight: FontWeight.w700,
                         color: scheme.primary,
                       ),
                     ),
                     Text(
-                      '点击任意卡片即可聚焦并回到堆叠',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+                      t.ptilo.click_any_card_to_focus_and_return_to_the_stack,
+                      style: Theme.of(context).textTheme.labelSmall
+                          ?.copyWith(color: scheme.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -488,7 +598,7 @@ class _PtiloSpringStackReviewStageState
                   setState(() => _phase = ReviewPhase.collapsed);
                   _springTo(0.0);
                 },
-                child: const Text('收起堆叠'),
+                child: Text(t.ptilo.collapse_stack),
               ),
             ],
           ),
@@ -525,9 +635,11 @@ class _PtiloSpringStackReviewStageState
                     fit: StackFit.expand,
                     children: [
                       PtiloAsyncImage(
-                        url: art.previewUrl,
+                        url: art.cardThumbnailUrl,
                         client: widget.client,
                         fit: BoxFit.cover,
+                        headers:
+                            art.mediaHeaders.isEmpty ? null : art.mediaHeaders,
                         fallbackTopColor: art.topColor,
                         fallbackBottomColor: art.bottomColor,
                       ),
@@ -583,12 +695,12 @@ class _DragThresholdIndicatorPill extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final pct = (progress * 100).round();
     final label = !hasNext
-        ? '已是最后一张 · 松手回弹'
+        ? t.ptilo.last_card_release_to_rebound
         : target == SettleTarget.expandStack
-        ? '松手展开多卡 ($pct%)'
+        ? t.ptilo.release_to_expand_multi_card_pct(ph1: pct)
         : target == SettleTarget.switchNext
-        ? '松手切换下一张 · 继续下拉展开'
-        : '下拉切卡 ($pct%)';
+        ? t.ptilo.release_to_switch_to_the_next_keep_pulling_to_expand
+        : t.ptilo.pull_down_to_switch_card_pct(ph1: pct);
     final bg = !hasNext
         ? scheme.surfaceContainerHighest
         : target == SettleTarget.expandStack
@@ -607,7 +719,8 @@ class _DragThresholdIndicatorPill extends StatelessWidget {
     return Material(
       color: bg.withValues(alpha: 0.95),
       borderRadius: BorderRadius.circular(999),
-      elevation: 4,
+      elevation: 0,
+      shadowColor: Colors.transparent,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: Row(
@@ -618,20 +731,14 @@ class _DragThresholdIndicatorPill extends StatelessWidget {
               height: 5,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(999),
-                child: LinearProgressIndicator(
-                  value: progress.clamp(0.06, 1.0),
-                  backgroundColor: fg.withValues(alpha: 0.18),
-                  valueColor: AlwaysStoppedAnimation<Color>(fg),
-                ),
+                child: M3EProgressIndicator.linear(value: progress.clamp(0.06, 1.0)),
               ),
             ),
             const SizedBox(width: 8),
             Text(
               label,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: fg,
-                fontWeight: FontWeight.w700,
-              ),
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: fg, fontWeight: FontWeight.w700),
             ),
           ],
         ),

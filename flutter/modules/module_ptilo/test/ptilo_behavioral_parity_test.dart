@@ -7,6 +7,7 @@ import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_ui_parity/venire_ui_parity.dart';
 import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
+import 'package:module_ptilo/i18n/strings.g.dart';
 
 const _traceOutDir = String.fromEnvironment(
   'VENIRE_PARITY_TRACE_DIR',
@@ -21,6 +22,7 @@ final class _NoopDispatcher implements CapabilityDispatcher {
 }
 
 void main() {
+  setUpAll(() => LocaleSettings.setLocale(AppLocale.zhCn));
   group('Venire Behavioral UI Parity (ADR-0012 · 虚拟时钟录制)', () {
     testWidgets('01_motion_spring_no_overshoot: 采样全局 Spatial 弹簧零过冲约束', (
       tester,

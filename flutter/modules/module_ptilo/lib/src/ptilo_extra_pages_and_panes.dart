@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:venire_design_system/venire_design_system.dart';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:venire_quick_review/venire_quick_review.dart';
 
 import 'ptilo_feed_cards.dart';
@@ -39,12 +43,14 @@ class PtiloR18View extends StatelessWidget {
               children: [
                 const Icon(Icons.visibility_off_rounded, size: 36),
                 const SizedBox(height: 10),
-                const Text('R-18 频道当前处于隐藏状态'),
+                Text(t.ptilo.the_r_18_channel_is_currently_hidden),
                 const SizedBox(height: 10),
                 FilledButton.tonal(
                   onPressed: () =>
                       settingsStore.setValue('browsing.showR18Tab', true),
-                  child: const Text('在发现页中显示 R-18 频道'),
+                  child: Text(
+                    t.ptilo.show_the_r_18_channel_on_the_discover_page,
+                  ),
                 ),
               ],
             ),
@@ -53,55 +59,62 @@ class PtiloR18View extends StatelessWidget {
       );
     }
 
-    return ListView(
+    return CustomScrollView(
       key: const ValueKey('ptilo_r18_page'),
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
-      children: [
-        Row(
-          children: [
-            const Icon(Icons.local_fire_department_rounded),
-            const SizedBox(width: 8),
-            Text(
-              'R-18 精选频道（${items.length}）',
-              style: Theme.of(
-                context,
-              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+          sliver: SliverToBoxAdapter(
+            child: Row(
+              children: [
+                const Icon(Icons.local_fire_department_rounded),
+                const SizedBox(width: 8),
+                Text(
+                  t.ptilo.r_18_featured_channel_items_length(ph1: items.length),
+                  style: Theme.of(context).textTheme.headlineSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const Spacer(),
+                TextButton(
+                  onPressed: () =>
+                      settingsStore.setValue('browsing.showR18Tab', false),
+                  child: Text(t.ptilo.hide_channel),
+                ),
+              ],
             ),
-            const Spacer(),
-            TextButton(
-              onPressed: () =>
-                  settingsStore.setValue('browsing.showR18Tab', false),
-              child: const Text('隐藏频道'),
-            ),
-          ],
+          ),
         ),
-        const SizedBox(height: 12),
-        LayoutBuilder(
-          builder: (context, constraints) => PtiloMasonryGrid<PtiloArtworkItem>(
-            items: items,
-            columnCount: computeAdaptiveColumnCount(
-              viewportWidth: constraints.maxWidth,
-              layoutMode: controller.layoutMode,
-              densityOffset: controller.densityOffset,
-            ),
-            aspectRatioOf: (art) => computePtiloAspectRatio(
-              width: art.width,
-              height: art.height,
-              mode: controller.cardAspectMode,
-            ),
-            itemBuilder: (context, art, _) => PtiloOverlayArtworkCard(
-              artwork: art,
-              client: controller.client,
-              sourcePrefix: 'r18',
-              bookmarkCue: controller.bookmarkCue,
-              bookmarked: controller.bookmarkedIds.contains(art.id),
-              isKept: controller.keptIds.contains(art.numericId),
-              favoriteTags: controller.favoriteTags,
-              blockedTags: controller.mutedTags.toSet(),
-              onOpenDetail: () => onOpenDetail(art),
-              onToggleBookmark: () => controller.toggleBookmark(art),
-              onOpenArtist: () => onOpenArtist(art.artistId, art.artistName),
-            ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 96),
+          sliver: SliverLayoutBuilder(
+            builder: (context, constraints) =>
+                PtiloSliverMasonryGrid<PtiloArtworkItem>(
+                  items: items,
+                  columnCount: computeAdaptiveColumnCount(
+                    viewportWidth: constraints.crossAxisExtent,
+                    layoutMode: controller.layoutMode,
+                    densityOffset: controller.densityOffset,
+                  ),
+                  itemBuilder: (context, art, _) => PtiloOverlayArtworkCard(
+                    artwork: art,
+                    client: controller.client,
+                    sourcePrefix: 'r18',
+                    bookmarkCue: controller.bookmarkCue,
+                    bookmarked: controller.bookmarkedIds.contains(art.id),
+                    isKept: controller.keptIds.contains(art.numericId),
+                    aspectRatio: computePtiloAspectRatio(
+                      width: art.width,
+                      height: art.height,
+                      mode: controller.cardAspectMode,
+                    ),
+                    favoriteTags: controller.favoriteTags,
+                    blockedTags: controller.mutedTags.toSet(),
+                    onOpenDetail: () => onOpenDetail(art),
+                    onToggleBookmark: () => controller.toggleBookmark(art),
+                    onOpenArtist: () =>
+                        onOpenArtist(art.artistId, art.artistName),
+                  ),
+                ),
           ),
         ),
       ],
@@ -130,17 +143,22 @@ class PtiloNovelRecommendationView extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
       children: [
         Text(
-          '小说推荐流（${novels.length}）',
-          style: Theme.of(
-            context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+          t.ptilo.novel_recommendation_feed_novels_length(ph1: novels.length),
+          style: Theme.of(context).textTheme.headlineSmall
+              ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 12),
         if (novels.isEmpty)
-          const Card(
+          Card(
             child: Padding(
               padding: EdgeInsets.all(24),
-              child: Center(child: Text('暂无小说推荐作品，可在推荐流切换「小说」透镜拉取')),
+              child: Center(
+                child: Text(
+                  t
+                      .ptilo
+                      .no_novel_recommendations_yet_switch_to_the_novel_lens_in_the_recommendation_feed,
+                ),
+              ),
             ),
           )
         else
@@ -180,10 +198,9 @@ class PtiloRecommendationHistoryView extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
       children: [
         Text(
-          '推荐批次历史（${items.length}）',
-          style: Theme.of(
-            context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+          t.ptilo.recommendation_batch_history_items_length(ph1: items.length),
+          style: Theme.of(context).textTheme.headlineSmall
+              ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 12),
         for (final art in items.take(30))
@@ -221,17 +238,17 @@ class PtiloOfficialFavoritesPane extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
       children: [
         Text(
-          '官方收藏标签与关注画师',
-          style: Theme.of(
-            context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+          t.ptilo.official_favorite_tags_followed_artists,
+          style: Theme.of(context).textTheme.headlineSmall
+              ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 12),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final tag in controller.favoriteTags) Chip(label: Text('#$tag')),
+            for (final tag in controller.favoriteTags)
+              Chip(label: Text('#$tag')),
           ],
         ),
         const SizedBox(height: 14),
@@ -243,7 +260,7 @@ class PtiloOfficialFavoritesPane extends StatelessWidget {
               subtitle: Text('UID ${e.key}'),
               trailing: FilledButton.tonal(
                 onPressed: () => onOpenArtist(e.key, e.value),
-                child: const Text('画师主页'),
+                child: Text(t.ptilo.artist_homepage),
               ),
             ),
           ),
@@ -277,10 +294,9 @@ class _PtiloStackReviewPlaygroundPaneState
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '卡片栈手感实时测试区',
-              style: Theme.of(
-                context,
-              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+              t.ptilo.card_stack_feel_live_test_area,
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
             GestureDetector(
@@ -310,7 +326,10 @@ class _PtiloStackReviewPlaygroundPaneState
                   ),
                   alignment: Alignment.center,
                   child: Text(
-                    '上下拖拽测试栈物理手感（上次落点：${_lastTarget.name}）',
+                    t.ptilo
+                        .drag_up_down_to_test_stack_physics_last_target_lasttarget_name(
+                          ph1: _lastTarget.name,
+                        ),
                     style: TextStyle(color: scheme.onPrimaryContainer),
                   ),
                 ),
@@ -333,10 +352,22 @@ class PtiloStatsSummaryWidgets extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final rows = [
-      ('推荐池', controller.recommendItems.length, scheme.primary),
-      ('云端收藏', controller.activeBookmarkList.length, scheme.secondary),
-      ('本地留存', controller.keptIds.length, scheme.tertiary),
-      ('浏览历史', controller.browseHistory.length, scheme.primaryContainer),
+      (
+        t.ptilo.recommendation_pool,
+        controller.recommendItems.length,
+        scheme.primary,
+      ),
+      (
+        t.ptilo.cloud_bookmark,
+        controller.activeBookmarkList.length,
+        scheme.secondary,
+      ),
+      (t.ptilo.local_keep, controller.keptIds.length, scheme.tertiary),
+      (
+        t.ptilo.browse_history,
+        controller.browseHistory.length,
+        scheme.primaryContainer,
+      ),
     ];
     final maxVal = rows.fold<int>(1, (a, b) => a > b.$2 ? a : b.$2);
 
@@ -348,10 +379,9 @@ class PtiloStatsSummaryWidgets extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '资产与行为分布',
-              style: Theme.of(
-                context,
-              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+              t.ptilo.assets_behavior_distribution,
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 10),
             for (final r in rows) ...[
@@ -359,9 +389,8 @@ class PtiloStatsSummaryWidgets extends StatelessWidget {
                 children: [
                   SizedBox(width: 68, child: Text(r.$1)),
                   Expanded(
-                    child: LinearProgressIndicator(
+                    child: M3EProgressIndicator.linear(
                       value: (r.$2 / maxVal).clamp(0.0, 1.0),
-                      color: r.$3,
                     ),
                   ),
                   const SizedBox(width: 8),

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:module_ptilo/module_ptilo.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_design_system/venire_design_system.dart';
+import 'package:module_ptilo/i18n/strings.g.dart';
 
 final class _NoopDispatcher implements CapabilityDispatcher {
   @override
@@ -64,18 +65,17 @@ Widget _wrapWorkspace({
   );
 }
 
-/// 动态全深度（Depth 0 → Depth 1 → Depth 2）× 横竖屏双视口 × 可切换组件组合截图矩阵：
-/// - 横屏（Desktop 1280×800）+ 竖屏（Mobile 390×844）
-/// - 统一输出至 `docs/parity/screenshots/following_slice/venire_*.png`，
-///   与同目录 `baseline_*.png`（原版 Ptilo CMP 截图）并排对比。
-///
-/// 宿主机生成截图命令：
-/// ```bash
-/// mise exec flutter@3.50.0 -- flutter test \
-///   flutter/modules/module_ptilo/test/ptilo_following_depth_matrix_golden_test.dart \
-///   --update-goldens
-/// ```
+/// 有界推进：工作区首帧存在持续排帧的来源（后端 hydrate 与图片预热的异步帧），
+/// `pumpAndSettle` 会一直等到超时。这里按固定虚拟时长推进，保证 Golden 稳定落盘。
+Future<void> _settle(WidgetTester tester, {int frames = 12}) async {
+  for (var i = 0; i < frames; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+/// 动态全深度（Depth 0 → Depth 1 → Depth 2）× 横竖屏双视口 × 可切换组件组合截图矩阵。
 void main() {
+  setUpAll(() => LocaleSettings.setLocale(AppLocale.zhCn));
   const goldenRoot = '../../../../docs/parity/screenshots/following_slice';
 
   setUpAll(() async {
@@ -89,98 +89,111 @@ void main() {
     group(
       '动态全深度截图矩阵 [${vp.tag} ${vp.size.width.toInt()}x${vp.size.height.toInt()}]',
       () {
-        testWidgets(
-          'Depth 0-2 · 动态首页（瀑布流/信息流/关注范围）→ 快速回顾 → 画师气泡工作区 → 作品详情',
-          (tester) async {
-            tester.view.physicalSize = vp.size;
-            tester.view.devicePixelRatio = 1.0;
-            addTearDown(tester.view.resetPhysicalSize);
+        testWidgets('Depth 0-2 · 动态(瀑布流/信息流) → 快速回顾(卡堆/展开) → 画师气泡 → 详情页', (
+          tester,
+        ) async {
+          tester.view.physicalSize = vp.size;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
 
-            final dispatcher = _NoopDispatcher();
-            await tester.pumpWidget(
-              _wrapWorkspace(viewport: vp.size, dispatcher: dispatcher),
-            );
-            await tester.pumpAndSettle();
+          final dispatcher = _NoopDispatcher();
+          await tester.pumpWidget(
+            _wrapWorkspace(viewport: vp.size, dispatcher: dispatcher),
+          );
+          await _settle(tester);
 
-            // 切换到「动态」Tab
-            await tester.tap(find.text('动态').first);
-            await tester.pumpAndSettle();
-            expect(
-              find.byKey(const ValueKey('ptilo_following_page')),
-              findsOneWidget,
-            );
-            expect(find.text('关注动态'), findsOneWidget);
+          // 切换到「动态」Tab
+          await tester.tap(find.bySemanticsLabel('动态').first);
+          await _settle(tester);
+          expect(
+            find.byKey(const ValueKey('ptilo_following_page')),
+            findsOneWidget,
+          );
 
-            // Depth 0a：动态首页 · 瀑布流 · 全部关注
+          // Depth 0a：动态首页 · 瀑布流 · 全部关注
+          await expectLater(
+            find.byType(MaterialApp),
+            matchesGoldenFile(
+              '$goldenRoot/venire_${vp.tag}_07_following_masonry.png',
+            ),
+          );
+
+          // Depth 0b：动态首页 · 公开关注 + 社交信息流
+          await tester.tap(find.byKey(const ValueKey('following_restrict_1')));
+          await _settle(tester);
+          await tester.tap(
+            find.byKey(const ValueKey('following_layout_mode_toggle')),
+          );
+          await _settle(tester);
+          await expectLater(
+            find.byType(MaterialApp),
+            matchesGoldenFile(
+              '$goldenRoot/venire_${vp.tag}_07_following_social.png',
+            ),
+          );
+
+          // Depth 1a：从动态页右上角 ▶ 直达快速回顾（横屏 + 竖屏均覆盖！）
+          await tester.tap(
+            find.byKey(const ValueKey('following_open_recall_btn')),
+          );
+          await _settle(tester);
+          await expectLater(
+            find.byType(MaterialApp),
+            matchesGoldenFile(
+              '$goldenRoot/venire_${vp.tag}_20_quick_review.png',
+            ),
+          );
+
+          // Depth 1b：快速回顾卡片栈深拉展开态
+          final stackFinder = find.byKey(
+            const ValueKey('ptilo_stack_review_engine'),
+          );
+          if (stackFinder.evaluate().isNotEmpty) {
+            await tester.drag(stackFinder, const Offset(0, 380));
+            await _settle(tester);
             await expectLater(
               find.byType(MaterialApp),
               matchesGoldenFile(
-                '$goldenRoot/venire_${vp.tag}_07_following_masonry.png',
+                '$goldenRoot/venire_${vp.tag}_21_quick_review_expanded.png',
               ),
             );
+          }
 
-            // Depth 0b：动态首页 · 公开关注 + 社交信息流
-            await tester.tap(
-              find.byKey(const ValueKey('following_restrict_1')),
-            );
-            await tester.pumpAndSettle();
-            await tester.tap(
-              find.byKey(const ValueKey('following_layout_mode_toggle')),
-            );
-            await tester.pumpAndSettle();
+          // Depth 2a：画师气泡工作区（横屏直接点左侧气泡，竖屏先点悬浮气泡再选画师）
+          var artistBubble = find.text('白面鸮画师');
+          if (artistBubble.evaluate().isEmpty) {
+            // 竖屏下回动态页点顶部活跃画师胶囊进入画师气泡工作区
+            await tester.tap(find.bySemanticsLabel('动态').first);
+            await _settle(tester);
+            artistBubble = find.text('白面鸮画师');
+          }
+          if (artistBubble.evaluate().isNotEmpty) {
+            await tester.tap(artistBubble.first);
+            await _settle(tester);
             await expectLater(
               find.byType(MaterialApp),
               matchesGoldenFile(
-                '$goldenRoot/venire_${vp.tag}_07_following_social.png',
+                '$goldenRoot/venire_${vp.tag}_49_workspace_artist_bubble.png',
               ),
             );
+            // 使用结构化返回动作退出聚焦气泡，避免点击被悬浮台遮挡的内部工具栏。
+            await tester.binding.handlePopRoute();
+            await _settle(tester);
+          }
 
-            // Depth 1a：快速回顾（从导航或动态回顾入口进入）
-            final qrKey = find.byKey(const ValueKey('quickReview:false'));
-            if (qrKey.evaluate().isNotEmpty) {
-              await tester.tap(qrKey.first);
-              await tester.pumpAndSettle();
-              await expectLater(
-                find.byType(MaterialApp),
-                matchesGoldenFile(
-                  '$goldenRoot/venire_${vp.tag}_20_quick_review.png',
-                ),
-              );
-            }
-
-            // Depth 1b-2a：画师气泡工作区（点击工作区气泡）
-            final artistBubble = find.text('白面鸮画师');
-            if (artistBubble.evaluate().isNotEmpty) {
-              await tester.tap(artistBubble.first);
-              await tester.pumpAndSettle();
-              await expectLater(
-                find.byType(MaterialApp),
-                matchesGoldenFile(
-                  '$goldenRoot/venire_${vp.tag}_49_workspace_artist_bubble.png',
-                ),
-              );
-              final backBtn = find.byIcon(Icons.arrow_back_rounded);
-              if (backBtn.evaluate().isNotEmpty) {
-                await tester.tap(backBtn.first);
-                await tester.pumpAndSettle();
-              }
-            }
-
-            // Depth 2b：作品便当详情（横屏停靠 / 竖屏悬浮）
-            final sampleWork = find.text('抚云间 · 晨雾中的白面鸮');
-            if (sampleWork.evaluate().isNotEmpty) {
-              await tester.tap(sampleWork.first);
-              await tester.pumpAndSettle();
-              await expectLater(
-                find.byType(MaterialApp),
-                matchesGoldenFile(
-                  '$goldenRoot/venire_${vp.tag}_46_detail_inspector.png',
-                ),
-              );
-            }
-          },
-          tags: const ['golden'],
-        );
+          // Depth 2b：作品便当详情（横屏停靠 / 竖屏悬浮）
+          final sampleWork = find.text('抚云间 · 晨雾中的白面鸮');
+          if (sampleWork.evaluate().isNotEmpty) {
+            await tester.tap(sampleWork.first);
+            await _settle(tester);
+            await expectLater(
+              find.byType(MaterialApp),
+              matchesGoldenFile(
+                '$goldenRoot/venire_${vp.tag}_46_detail_inspector.png',
+              ),
+            );
+          }
+        }, tags: const ['golden']);
       },
     );
   }

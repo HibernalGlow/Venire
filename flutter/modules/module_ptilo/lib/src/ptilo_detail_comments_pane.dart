@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:flutter/services.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 
@@ -53,17 +56,16 @@ class PtiloDetailFullCommentsPane extends StatelessWidget {
                   child: Semantics(
                     header: true,
                     child: Text(
-                      '全部评论（$total）',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      t.ptilo.all_comments_total(ph1: total),
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
                 const Divider(height: 1),
                 Expanded(
                   child: (comments.isEmpty && localComments.isEmpty)
-                      ? const Center(child: Text('暂无评论'))
+                      ? Center(child: Text(t.ptilo.no_comments_yet))
                       : ListView(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           children: [
@@ -72,7 +74,7 @@ class PtiloDetailFullCommentsPane extends StatelessWidget {
                                 dense: true,
                                 contentPadding: EdgeInsets.zero,
                                 title: Text(txt),
-                                subtitle: const Text('刚刚'),
+                                subtitle: Text(t.ptilo.just_now),
                               ),
                             for (final cm in comments)
                               ListTile(
@@ -97,15 +99,15 @@ class PtiloDetailFullCommentsPane extends StatelessWidget {
                       key: const ValueKey('ptilo_comments_bottom_back'),
                       onPressed: onBack,
                       icon: const Icon(Icons.arrow_back_rounded, size: 18),
-                      label: const Text('返回'),
+                      label: Text(t.ptilo.back),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: TextField(
                         controller: commentController,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           isDense: true,
-                          hintText: '发表评论…',
+                          hintText: t.ptilo.post_a_comment,
                           border: OutlineInputBorder(),
                         ),
                       ),
@@ -113,7 +115,7 @@ class PtiloDetailFullCommentsPane extends StatelessWidget {
                     const SizedBox(width: 8),
                     FilledButton.tonal(
                       onPressed: onSendComment,
-                      child: const Text('发送'),
+                      child: Text(t.ptilo.send),
                     ),
                   ],
                 ),

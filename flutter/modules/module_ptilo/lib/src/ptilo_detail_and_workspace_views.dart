@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:flutter/material.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_bento_detail/venire_bento_detail.dart';
@@ -9,13 +11,20 @@ import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 import 'ptilo_artist_and_tag_badges.dart';
 import 'ptilo_async_image.dart';
 import 'ptilo_detail_comments_pane.dart';
+import 'ptilo_extra_dialogs.dart';
+import 'ptilo_feature_dialogs.dart';
 import 'ptilo_feed_cards.dart';
 import 'ptilo_masonry_grid.dart';
 import 'ptilo_novel_workspace_view.dart';
 import 'ptilo_quick_review_page.dart';
+import 'ptilo_settings_store.dart';
 import 'ptilo_workspace_controller.dart';
 
 export 'ptilo_novel_workspace_view.dart' show PtiloNovelHandoffCallback;
+
+part 'ptilo_bubble_workspace_host.dart';
+
+
 
 /// 1:1 复刻原版 Ptilo `PtiloIllustInspectorPane`（便当详情页）：
 /// - 真实多图居中轮播 + `InteractiveViewer` 无极缩放 + 多图底部缩略图条 + Rossi 阅读器无损移交；
@@ -32,6 +41,7 @@ class PtiloBentoDetailView extends StatefulWidget {
     required this.onOpenArtwork,
     required this.onOpenTagSearch,
     required this.onHandoffToRossi,
+    this.settingsStore,
   });
 
   final PtiloArtworkItem artwork;
@@ -41,6 +51,7 @@ class PtiloBentoDetailView extends StatefulWidget {
   final void Function(PtiloArtworkItem art, {int page}) onOpenArtwork;
   final ValueChanged<String> onOpenTagSearch;
   final void Function(PtiloArtworkItem art, {int page}) onHandoffToRossi;
+  final PtiloSettingsStore? settingsStore;
 
   @override
   State<PtiloBentoDetailView> createState() => _PtiloBentoDetailViewState();
@@ -130,11 +141,14 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
         if (cm.comment.trim().isNotEmpty)
           DanmakuEntry(text: cm.comment, source: DanmakuSource.comments),
       if (comments.isEmpty && localComments.isEmpty)
-        const DanmakuEntry(text: '光影层次太绝了！', source: DanmakuSource.comments),
+        DanmakuEntry(
+          text: t.ptilo.the_lighting_is_stunning,
+          source: DanmakuSource.comments,
+        ),
       for (final tag in art.tags.take(3))
         DanmakuEntry(text: '#$tag', source: DanmakuSource.tags),
       DanmakuEntry(
-        text: '${art.artistName} 作品',
+        text: t.ptilo.art_artistname_artworks(ph1: art.artistName),
         source: DanmakuSource.artistWorks,
       ),
     ];
@@ -183,6 +197,9 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                                   url: url,
                                   client: c.client,
                                   fit: BoxFit.contain,
+                                  headers: art.mediaHeaders.isEmpty
+                                      ? null
+                                      : art.mediaHeaders,
                                   fallbackTopColor: art.topColor.withValues(
                                     alpha: active ? 0.85 : 0.45,
                                   ),
@@ -217,7 +234,7 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                                           ),
                                           const SizedBox(height: 4),
                                           Text(
-                                            '${plan.mode.name} · ${context.venireTokens.styleId}',
+                                            '${art.artistName} · ${totalPages}P',
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: Theme.of(context)
@@ -244,7 +261,6 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                           entries: danmakuEntries,
                         ),
                       ),
-
                   ],
                 ),
               ),
@@ -280,6 +296,9 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                             url: pageUrls[idx],
                             client: c.client,
                             fit: BoxFit.cover,
+                            headers: art.mediaHeaders.isEmpty
+                                ? null
+                                : art.mediaHeaders,
                             fallbackTopColor: art.topColor,
                             fallbackBottomColor: art.bottomColor,
                           ),
@@ -307,16 +326,14 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                         c.translationStyle,
                         c.translationEnabled,
                       ),
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'ID ${art.id} · ${art.width}×${art.height} · ${totalPages}P · 收藏 ${art.bookmarkCount}${art.totalViews > 0 ? ' · 浏览 ${art.totalViews}' : ''}',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+                      "ID ${art.id} · ${art.width}×${art.height} · ${totalPages}P · bookmarked ${art.bookmarkCount}${art.totalViews > 0 ? ' · views ${art.totalViews}' : ''}",
+                      style: Theme.of(context).textTheme.labelSmall
+                          ?.copyWith(color: scheme.onSurfaceVariant),
                     ),
                     if (caption.trim().isNotEmpty) ...[
                       const SizedBox(height: 8),
@@ -331,10 +348,11 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             // 2. 画师卡片
             Card(
               child: ListTile(
+                onTap: () => c.openArtistBubble(art.artistId, art.artistName),
                 leading: PtiloAvatarImage(
                   url: art.authorAvatarUrl,
                   name: art.artistName,
@@ -349,19 +367,22 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                   status: art.artistStatus,
                   onTap: () => c.openArtistBubble(art.artistId, art.artistName),
                 ),
-                subtitle: const Text(
-                  '画师主页与作品集',
+                subtitle: Text(
+                  t.ptilo.artist_homepage_portfolio,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 trailing: FilledButton.tonal(
-                  onPressed: () =>
-                      c.openArtistBubble(art.artistId, art.artistName),
-                  child: const Text('打开气泡'),
+                  onPressed: () => c.toggleFollowArtist(art.artistId),
+                  child: Text(
+                    c.followedArtistIds.contains(art.artistId)
+                        ? t.ptilo.following
+                        : t.ptilo.followed_artists,
+                  ),
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             // 3. 快捷操作胶囊组
             Card(
               child: Padding(
@@ -378,7 +399,9 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                             : Icons.favorite_border_rounded,
                         size: 16,
                       ),
-                      label: Text(isBookmarked ? '已收藏' : '收藏'),
+                      label: Text(
+                        isBookmarked ? t.ptilo.bookmarked : t.ptilo.bookmark,
+                      ),
                     ),
                     FilledButton.tonalIcon(
                       onPressed: () => c.toggleKeep(art),
@@ -388,7 +411,7 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                             : Icons.bookmark_add_outlined,
                         size: 16,
                       ),
-                      label: Text(isKept ? '已留存 Keep' : '留存 Keep'),
+                      label: Text(isKept ? t.ptilo.kept : t.ptilo.keep),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => c.toggleWatchLater(art),
@@ -398,18 +421,22 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                             : Icons.watch_later_outlined,
                         size: 16,
                       ),
-                      label: Text(isWatchLater ? '已加稍后再看' : '稍后再看'),
+                      label: Text(
+                        isWatchLater
+                            ? t.ptilo.added_to_watch_later
+                            : t.ptilo.watch_later,
+                      ),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => c.enqueueDownload(art),
                       icon: const Icon(Icons.download_rounded, size: 16),
-                      label: const Text('下载原图'),
+                      label: Text(t.ptilo.download_original),
                     ),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             // 4. 三态高亮标签（点击直达搜索）
             Card(
               child: Padding(
@@ -431,33 +458,7 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                 ),
               ),
             ),
-            const SizedBox(height: 8),
-            // 5. 弹幕源控制
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    FilterChip(
-                      label: const Text('弹幕开关'),
-                      selected: _showDanmaku,
-                      onSelected: (v) => setState(() => _showDanmaku = v),
-                    ),
-                    for (final src in DanmakuSource.values)
-                      FilterChip(
-                        label: Text('弹幕·${src.label}'),
-                        selected: c.danmakuSources.contains(src),
-                        selectedColor: scheme.secondaryContainer,
-                        onSelected: (selected) =>
-                            c.toggleDanmakuSource(src, selected),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             // 6. 评论区（实时读取 + 发表评论 + 展开全部评论子视图）
             Card(
               child: Padding(
@@ -469,7 +470,10 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                       children: [
                         Expanded(
                           child: Text(
-                            '评论（${comments.length + localComments.length}）',
+                            t.ptilo
+                                .comments_comments_length_localcomments_length(
+                                  ph1: comments.length + localComments.length,
+                                ),
                             style: Theme.of(context).textTheme.titleSmall
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
@@ -478,7 +482,7 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                           key: const ValueKey('ptilo_open_full_comments'),
                           onPressed: () =>
                               setState(() => _showFullComments = true),
-                          child: const Text('全部评论'),
+                          child: Text(t.ptilo.all_comments),
                         ),
                       ],
                     ),
@@ -488,9 +492,9 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                         Expanded(
                           child: TextField(
                             controller: _commentController,
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               isDense: true,
-                              hintText: '发表评论并同步弹幕...',
+                              hintText: t.ptilo.post_a_comment_and_sync_danmaku,
                               border: OutlineInputBorder(),
                             ),
                           ),
@@ -503,7 +507,7 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                             c.addComment(art.id, text);
                             _commentController.clear();
                           },
-                          child: const Text('发送'),
+                          child: Text(t.ptilo.send),
                         ),
                       ],
                     ),
@@ -513,7 +517,7 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                         dense: true,
                         contentPadding: EdgeInsets.zero,
                         title: Text(txt),
-                        subtitle: const Text('刚刚'),
+                        subtitle: Text(t.ptilo.just_now),
                       ),
                     for (final cm in comments.take(6))
                       ListTile(
@@ -542,10 +546,9 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '相关推荐（${related.length}）',
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                        t.ptilo.related_related_length(ph1: related.length),
+                        style: Theme.of(context).textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 8),
                       SizedBox(
@@ -624,20 +627,103 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      '便当详情（居中轮播 + 弹幕 + 零外滚求解）',
+                      t
+                          .ptilo
+                          .bento_detail_center_carousel_danmaku_zero_outer_scroll_solving,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  FilledButton.icon(
-                    onPressed: () =>
-                        widget.onHandoffToRossi(art, page: _currentPage),
-                    icon: const Icon(Icons.menu_book_rounded, size: 18),
-                    label: const Text('移交 Rossi 阅读器全屏无损看图'),
+                  const SizedBox(width: 8),
+                  IconButton.filledTonal(
+                    key: const ValueKey('ptilo_detail_danmaku_btn'),
+                    tooltip: '弹幕控制',
+                    onPressed: () => showPtiloDanmakuControlSheet(context, c),
+                    icon: Icon(
+                      _showDanmaku
+                          ? Icons.subtitles_rounded
+                          : Icons.subtitles_off_rounded,
+                      size: 18,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  PopupMenuButton<String>(
+                    key: const ValueKey('ptilo_detail_more_menu'),
+                    tooltip: '更多',
+                    icon: const Icon(Icons.more_vert_rounded),
+                    onSelected: (value) {
+                      if (value == 'handoff_rossi') {
+                        widget.onHandoffToRossi(art, page: _currentPage);
+                      } else if (value == 'danmaku_control') {
+                        showPtiloDanmakuControlSheet(context, c);
+                      } else if (value == 'toggle_danmaku') {
+                        setState(() => _showDanmaku = !_showDanmaku);
+                      } else if (value == 'thumbnail_bar_customize') {
+                        final store =
+                            widget.settingsStore ??
+                            PtiloSettingsStore(client: c.client);
+                        showPtiloThumbnailBarCustomizeDialog(context, store);
+                      } else if (value == 'reverse_search') {
+                        showPtiloReverseSearchDialog(
+                          context,
+                          artworkTitle: art.title,
+                          imageUrl: art.previewUrl,
+                        );
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem<String>(
+                        value: 'handoff_rossi',
+                        child: ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.menu_book_rounded, size: 18),
+                          title: Text(
+                            t
+                                .ptilo
+                                .hand_off_to_the_rossi_reader_for_lossless_full_screen_viewing,
+                          ),
+                        ),
+                      ),
+                      const PopupMenuItem<String>(
+                        value: 'toggle_danmaku',
+                        child: ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.visibility_rounded, size: 18),
+                          title: Text('显示 / 隐藏画布弹幕'),
+                        ),
+                      ),
+                      const PopupMenuItem<String>(
+                        value: 'danmaku_control',
+                        child: ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.subtitles_rounded, size: 18),
+                          title: Text('弹幕数据源与过滤抽屉'),
+                        ),
+                      ),
+                      const PopupMenuItem<String>(
+                        value: 'thumbnail_bar_customize',
+                        child: ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.view_carousel_rounded, size: 18),
+                          title: Text('定制多图缩略图底栏'),
+                        ),
+                      ),
+                      const PopupMenuItem<String>(
+                        value: 'reverse_search',
+                        child: ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.image_search_rounded, size: 18),
+                          title: Text('以图搜图 (SauceNAO / IQDB)'),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -656,6 +742,7 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                                 ? fullCommentsPane
                                 : SingleChildScrollView(
                                     controller: _sideScrollController,
+                                    padding: const EdgeInsets.only(bottom: 24),
                                     child: bentoInfo,
                                   ),
                           ),
@@ -679,307 +766,4 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
       },
     );
   }
-}
-
-/// 1:1 复刻原版 `PtiloArtistWorkspaceHost` 与 `PtiloNovelReader` 气泡工作区。
-class PtiloBubbleWorkspaceHost extends StatefulWidget {
-  const PtiloBubbleWorkspaceHost({
-    super.key,
-    required this.controller,
-    required this.onOpenDetail,
-    this.onHandoffNovelToFushi,
-  });
-
-  final PtiloWorkspaceController controller;
-  final ValueChanged<PtiloArtworkItem> onOpenDetail;
-  final PtiloNovelHandoffCallback? onHandoffNovelToFushi;
-
-  @override
-  State<PtiloBubbleWorkspaceHost> createState() =>
-      _PtiloBubbleWorkspaceHostState();
-}
-
-class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
-  int _artistTab = 0; // 0: 插画, 1: 漫画, 2: 收藏
-
-  @override
-  Widget build(BuildContext context) {
-    final c = widget.controller;
-    final scheme = Theme.of(context).colorScheme;
-    final activeId = c.bubbles.selectedWorkspaceId;
-    final current = c.bubbles.workspaces.firstWhere(
-      (w) => w.workspaceId == activeId,
-      orElse: () => c.bubbles.workspaces.first,
-    );
-
-    final localDetailId = current.activeLocalDetailId;
-    if (localDetailId != null) {
-      final detailArt = c.knownArtworksPool.firstWhere(
-        (a) => a.id == localDetailId,
-        orElse: () => PtiloWorkspaceController.catalog.first,
-      );
-      return PtiloBentoDetailView(
-        artwork: detailArt,
-        controller: c,
-        initialPage: 0,
-        onClose: c.bubbles.popOneLevel,
-        onOpenArtwork: (nextArt, {int page = 0}) =>
-            c.bubbles.openLocalDetail(current.workspaceId, nextArt.id),
-        onOpenTagSearch: (_) => c.bubbles.unfocusToMain(),
-        onHandoffToRossi: (art, {int page = 0}) => widget.onOpenDetail(art),
-      );
-    }
-
-    if (current.kind == WorkspaceBubbleKind.novel) {
-      return PtiloNovelWorkspaceView(
-        controller: c,
-        workspace: current,
-        onHandoffNovelToFushi: widget.onHandoffNovelToFushi,
-      );
-    }
-    if (current.kind == WorkspaceBubbleKind.specialPanel &&
-        current.specialPanelKind == SpecialPanelKind.quickReview) {
-      final reviewPool = c.knownArtworksPool.isNotEmpty
-          ? c.knownArtworksPool
-          : PtiloWorkspaceController.catalog;
-      return PtiloQuickReviewPage(
-        artworks: reviewPool,
-        controller: c.quickReview,
-        currentIndex: 0,
-        onAdvanceIndex: (_) {},
-        client: c.client,
-        bookmarkedIds: c.bookmarkedIds,
-        keptIds: c.keptIds,
-        hasAccount: c.authStatus?.authenticated ?? true,
-        isBubble: true,
-        onOpenDetail: (art) =>
-            c.bubbles.openLocalDetail(current.workspaceId, art.id),
-        onToggleBookmark: c.toggleBookmark,
-        onToggleKeep: c.toggleKeep,
-        onOpenArtist: c.openArtistBubble,
-        onMinimize: c.bubbles.collapseToFeed,
-        onClose: () => c.bubbles.dismissWorkspace(current.workspaceId),
-        onTogglePresentation: c.bubbles.toggleFloatingMode,
-      );
-    }
-
-    final profile = c.artistProfileCache[current.workspaceId];
-    final isFollowed = c.followedArtistIds.contains(current.workspaceId);
-    final List<PtiloArtworkItem> works = switch (_artistTab) {
-      0 =>
-        c.artistIllustsCache[current.workspaceId] ??
-            c.knownArtworksPool
-                .where((a) => a.artistId == current.workspaceId)
-                .toList(growable: false),
-      1 => c.artistMangaCache[current.workspaceId] ?? const [],
-      _ => c.artistBookmarksCache[current.workspaceId] ?? const [],
-    };
-
-    return Stack(
-      children: [
-        CustomScrollView(
-          slivers: [
-            // 画师顶栏（仅头像、昵称、简介/统计与关注按钮，操作下沉至底部悬浮胶囊）
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-              sliver: SliverToBoxAdapter(
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            IconButton.filledTonal(
-                              onPressed: c.bubbles.popOneLevel,
-                              tooltip: '逐级回退上一层气泡',
-                              icon: const Icon(Icons.arrow_back_rounded),
-                            ),
-                            const SizedBox(width: 12),
-                            PtiloAvatarImage(
-                              url: profile?.avatarUrl ?? '',
-                              name: profile?.name ?? current.displayTitle,
-                              client: c.client,
-                              size: 46,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    profile?.name ?? current.displayTitle,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleLarge
-                                        ?.copyWith(fontWeight: FontWeight.w800),
-                                  ),
-                                  Text(
-                                    profile != null
-                                        ? '插画 ${profile.totalIllusts} · 漫画 ${profile.totalManga} · 小说 ${profile.totalNovels} · 关注 ${profile.totalFollowUsers}'
-                                        : '气泡工作区「${current.displayTitle}」保活运行中 · 回退栈深度：${c.bubbles.focusStack.length}',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelSmall
-                                        ?.copyWith(
-                                          color: scheme.onSurfaceVariant,
-                                        ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            FilledButton.tonal(
-                              onPressed: () =>
-                                  c.toggleFollowArtist(current.workspaceId),
-                              child: Text(isFollowed ? '已关注' : '关注画师'),
-                            ),
-                          ],
-                        ),
-                        if (profile != null &&
-                            profile.comment.trim().isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          Text(
-                            profile.comment.trim(),
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          children: [
-                            ChoiceChip(
-                              label: const Text('插画作品'),
-                              selected: _artistTab == 0,
-                              onSelected: (_) => setState(() => _artistTab = 0),
-                            ),
-                            ChoiceChip(
-                              label: const Text('漫画'),
-                              selected: _artistTab == 1,
-                              onSelected: (_) => setState(() => _artistTab = 1),
-                            ),
-                            ChoiceChip(
-                              label: const Text('公开收藏'),
-                              selected: _artistTab == 2,
-                              onSelected: (_) => setState(() => _artistTab = 2),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 96),
-              sliver: SliverToBoxAdapter(
-                child: works.isEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(32),
-                          child: Text(
-                            '当前分类暂无作品（气泡工作区保活运行中）',
-                            style: TextStyle(color: scheme.onSurfaceVariant),
-                          ),
-                        ),
-                      )
-                    : LayoutBuilder(
-                        builder: (context, constraints) {
-                          final cols = computeAdaptiveColumnCount(
-                            viewportWidth: constraints.maxWidth,
-                            layoutMode: c.layoutMode,
-                            densityOffset: c.densityOffset,
-                          );
-                          return PtiloMasonryGrid<PtiloArtworkItem>(
-                            items: works,
-                            columnCount: cols,
-                            aspectRatioOf: (art) => computePtiloAspectRatio(
-                              width: art.width,
-                              height: art.height,
-                              mode: c.cardAspectMode,
-                            ),
-                            itemBuilder: (context, art, _) =>
-                                PtiloOverlayArtworkCard(
-                                  artwork: art,
-                                  client: c.client,
-                                  sourcePrefix: 'artist_ws',
-                                  bookmarkCue: c.bookmarkCue,
-                                  bookmarked: c.bookmarkedIds.contains(art.id),
-                                  isKept: c.keptIds.contains(art.numericId),
-                                  infoStyle: c.cardInfoStyle,
-                                  enableMultiCarousel:
-                                      c.masonryMultiImageCarousel,
-                                  aspectRatio: computePtiloAspectRatio(
-                                    width: art.width,
-                                    height: art.height,
-                                    mode: c.cardAspectMode,
-                                  ),
-                                  favoriteTags: c.favoriteTags,
-                                  blockedTags: c.mutedTags.toSet(),
-                                  onOpenDetail: () => c.bubbles.openLocalDetail(
-                                    current.workspaceId,
-                                    art.id,
-                                  ),
-                                  onToggleBookmark: () => c.toggleBookmark(art),
-                                  onOpenArtist: () => c.openArtistBubble(
-                                    art.artistId,
-                                    art.artistName,
-                                  ),
-                                ),
-                          );
-                        },
-                      ),
-              ),
-            ),
-          ],
-        ),
-        // 底部悬浮 MD3E 操作胶囊栏（直接复用 m3e_collection ToolbarM3E）
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 18,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 188),
-              child: Material(
-                elevation: 3,
-                borderRadius: BorderRadius.circular(999),
-                clipBehavior: Clip.antiAlias,
-                child: ToolbarM3E(
-                  variant: ToolbarM3EVariant.surface,
-                  size: ToolbarM3ESize.medium,
-                  density: ToolbarM3EDensity.compact,
-                  shapeFamily: ToolbarM3EShapeFamily.round,
-                  maxInlineActions: 2,
-                  leading: IconButton(
-                    tooltip: '返回上一层',
-                    icon: const Icon(Icons.arrow_back_rounded),
-                    onPressed: c.bubbles.popOneLevel,
-                  ),
-                  actions: [
-                    ToolbarActionM3E(
-                      icon: Icons.refresh_rounded,
-                      tooltip: '刷新画师作品',
-                      onPressed: () =>
-                          c.loadArtistWorkspace(current.workspaceId),
-                    ),
-                    ToolbarActionM3E(
-                      icon: Icons.close_rounded,
-                      tooltip: '关闭此气泡',
-                      onPressed: () =>
-                          c.bubbles.dismissWorkspace(current.workspaceId),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
 }

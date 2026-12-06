@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 
+import 'ptilo_booru_and_filter_dialogs.dart';
+import 'ptilo_feature_dialogs.dart';
 import 'ptilo_network_settings_pane.dart';
 import 'ptilo_settings_schema_catalog.dart';
 import 'ptilo_settings_schema_model.dart';
@@ -84,13 +89,12 @@ class _PtiloSystemSettingsDetailPaneState
       key: ValueKey('settings_pane_${widget.section.name}'),
       padding: const EdgeInsets.fromLTRB(22, 20, 22, 110),
       children: [
-        PtiloSettingsPaneHeader(
-          section: widget.section,
-          onBack: widget.onBack,
-        ),
+        PtiloSettingsPaneHeader(section: widget.section, onBack: widget.onBack),
         for (final w in children) ...[w, const SizedBox(height: 14)],
         PtiloSchemaSettingsSection(
-          title: '${widget.section.title}完整高级字段',
+          title: t.ptilo.widget_section_title_full_advanced_fields(
+            ph1: widget.section.titleT,
+          ),
           fields: ptiloSettingFieldsForSection(widget.section.name),
           settingsStore: widget.settingsStore,
         ),
@@ -102,32 +106,69 @@ class _PtiloSystemSettingsDetailPaneState
     final sources = widget.controller.inheritedExternalSources;
     return [
       PtiloSettingsGroupCard(
-        title: 'Prisma 扩展站点与多图源适配（已继承 ${sources.length} 站）',
-        subtitle: '通过 venire_source_contracts 零耦合继承，所有请求统一走免代理直连通道',
+        title: t.ptilo
+            .prisma_extension_sites_multi_source_adapters_sources_length_sites_inherited(
+              ph1: sources.length,
+            ),
+        subtitle: t
+            .ptilo
+            .zero_coupling_inheritance_via_venire_source_contracts_all_requests_go_through_the_proxy_free_direct_channel,
         child: sources.isEmpty
-            ? const Text('当前未装配外部扩展图源，可通过 Venire Unified 启动加载全部 Prisma 13 站。')
+            ? Text(
+                t
+                    .ptilo
+                    .no_external_extension_sources_loaded_launch_venire_unified_to_load_all_13_prisma_sites,
+              )
             : Column(
                 children: [
                   for (final src in sources)
-                    SwitchListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      value: widget.controller.sourceRegistry
-                          .credentialsFor(src.descriptor.id)
-                          .enabled,
-                      onChanged: (v) =>
-                          widget.controller.toggleExternalSiteEnabled(
-                            src.descriptor.id,
-                            v,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: VenireSwitchListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            value: widget.controller.sourceRegistry
+                                .credentialsFor(src.descriptor.id)
+                                .enabled,
+                            onChanged: (v) => widget.controller
+                                .toggleExternalSiteEnabled(
+                                  src.descriptor.id,
+                                  v,
+                                ),
+                            title: Text(
+                              '${src.descriptor.displayName}（${src.descriptor.category.label}）',
+                            ),
+                            subtitle: Text(
+                              src.descriptor.description,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                      title: Text(
-                        '${src.descriptor.displayName}（${src.descriptor.category.label}）',
-                      ),
-                      subtitle: Text(
-                        src.descriptor.description,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                        ),
+                        IconButton(
+                          key: ValueKey('booru_edit_${src.descriptor.id}'),
+                          tooltip: '编辑站点配置',
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          onPressed: () => showPtiloBooruSiteEditorDialog(
+                            context,
+                            siteId: src.descriptor.id,
+                            siteName: src.descriptor.displayName,
+                            store: widget.settingsStore,
+                          ),
+                        ),
+                        IconButton(
+                          key: ValueKey('booru_verify_${src.descriptor.id}'),
+                          tooltip: '导入过盾 Cookie',
+                          icon: const Icon(Icons.shield_outlined, size: 18),
+                          onPressed: () => showPtiloBooruWebVerifyDialog(
+                            context,
+                            siteId: src.descriptor.id,
+                            siteName: src.descriptor.displayName,
+                            store: widget.settingsStore,
+                          ),
+                        ),
+                      ],
                     ),
                 ],
               ),
@@ -140,14 +181,20 @@ class _PtiloSystemSettingsDetailPaneState
     final enabled = widget.settingsStore.boolValue('gesture.enabled', true);
     return [
       PtiloSettingsGroupCard(
-        title: '单笔手势命令（纯血 Kotlin `:gesture-engine:core`）',
-        subtitle: '桌面端右键拖动触发，短按透传右键菜单；移动端单指/双指可配',
+        title: t
+            .ptilo
+            .single_stroke_gesture_command_pure_kotlin_gesture_engine_core,
+        subtitle: t
+            .ptilo
+            .triggered_by_right_drag_on_desktop_short_press_passes_through_the_context_menu_single_double_finger_configurable_on_mobile,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SwitchListTile(
+            VenireSwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('启用全局单笔手势命令'),
+              title: Text(
+                t.ptilo.enable_global_single_stroke_gesture_command,
+              ),
               value: enabled,
               onChanged: (v) =>
                   widget.settingsStore.setValue('gesture.enabled', v),
@@ -161,6 +208,16 @@ class _PtiloSystemSettingsDetailPaneState
                   Chip(label: Text('${entry.key} → ${entry.value}')),
               ],
             ),
+            const SizedBox(height: 8),
+            for (final entry in widget.controller.gestureBindings.entries)
+              PtiloBindingRecordWidget(
+                actionLabel: entry.value,
+                currentBinding: entry.key,
+                onSaveBinding: (val) => widget.settingsStore.setValue(
+                  'gesture.binding.${entry.value}',
+                  val,
+                ),
+              ),
             const SizedBox(height: 12),
             Wrap(
               spacing: 12,
@@ -169,13 +226,20 @@ class _PtiloSystemSettingsDetailPaneState
                 FilledButton.tonal(
                   key: const ValueKey('ptilo_gesture_test_btn'),
                   onPressed: widget.controller.testSampleCircleGesture,
-                  child: const Text('测试 ○ 手势识别'),
+                  child: Text(t.ptilo.test_gesture_recognition),
                 ),
                 if (rec != null)
                   Text(
                     rec.matched
-                        ? '识别命中：${rec.symbol} (${rec.displayName}) · 置信度 ${(rec.score * 100).toStringAsFixed(0)}%'
-                        : '未命中：${rec.rejectionReason}',
+                        ? t.ptilo
+                              .recognized_rec_symbol_rec_displayname_confidence_rec_score_100_tostringasfixed_0(
+                                ph1: rec.symbol ?? '',
+                                ph2: rec.displayName ?? '',
+                                ph3: (rec.score * 100).toStringAsFixed(0),
+                              )
+                        : t.ptilo.not_recognized_rec_rejectionreason(
+                            ph1: rec.rejectionReason ?? '',
+                          ),
                   ),
               ],
             ),
@@ -192,14 +256,18 @@ class _PtiloSystemSettingsDetailPaneState
     );
     return [
       PtiloSettingsGroupCard(
-        title: '端侧翻译与双语对照样式',
-        subtitle: '针对作品标题、画师名、标签与评论，支持直接替换或双语对照',
+        title: t.ptilo.on_device_translation_bilingual_style,
+        subtitle: t
+            .ptilo
+            .for_artwork_titles_artist_names_tags_and_comments_supports_direct_replacement_or_bilingual_comparison,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SwitchListTile(
+            VenireSwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('启用端侧轻量翻译'),
+              title: Text(
+                t.ptilo.enable_lightweight_on_device_translation,
+              ),
               value: widget.controller.translationEnabled,
               onChanged: (v) {
                 widget.controller.toggleTranslationEnabled(v);
@@ -224,9 +292,9 @@ class _PtiloSystemSettingsDetailPaneState
               ],
             ),
             const Divider(height: 22),
-            SwitchListTile(
+            VenireSwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('列表就地过滤 AI 生成作品'),
+              title: Text(t.ptilo.filter_ai_generated_artworks_in_place),
               value: excludeAi,
               onChanged: (v) =>
                   widget.settingsStore.setValue('aiTranslate.hideAiWorks', v),
@@ -240,8 +308,10 @@ class _PtiloSystemSettingsDetailPaneState
   List<Widget> _buildMutePane(BuildContext context) {
     return [
       PtiloSettingsGroupCard(
-        title: '标签屏蔽规则（直连 Kotlin `mute.tag.add / remove`）',
-        subtitle: '添加或删除屏蔽标签将实时同步至 Kotlin 后端与所有信息流',
+        title: t.ptilo.tag_mute_rules_direct_kotlin_mute_tag_add_remove,
+        subtitle: t
+            .ptilo
+            .adding_or_removing_muted_tags_syncs_to_the_kotlin_backend_and_all_feeds_in_real_time,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -251,9 +321,9 @@ class _PtiloSystemSettingsDetailPaneState
                   child: TextField(
                     key: const ValueKey('ptilo_settings_mute_input'),
                     controller: _muteTagCtrl,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       isDense: true,
-                      hintText: '输入要屏蔽的标签名',
+                      hintText: t.ptilo.enter_the_tag_name_to_mute,
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -266,13 +336,13 @@ class _PtiloSystemSettingsDetailPaneState
                     await widget.controller.addMuteTag(tag);
                     _muteTagCtrl.clear();
                   },
-                  child: const Text('添加'),
+                  child: Text(t.ptilo.add),
                 ),
               ],
             ),
             const SizedBox(height: 10),
             if (widget.controller.mutedTags.isEmpty)
-              const Text('当前暂无已屏蔽标签')
+              Text(t.ptilo.no_muted_tags_yet)
             else
               Wrap(
                 spacing: 8,
@@ -291,7 +361,6 @@ class _PtiloSystemSettingsDetailPaneState
     ];
   }
 
-
   List<Widget> _buildDownloadPane(BuildContext context) {
     final store = widget.settingsStore;
     final concurrent = store.intValue('download.concurrent', 3);
@@ -301,8 +370,11 @@ class _PtiloSystemSettingsDetailPaneState
 
     return [
       PtiloSettingsGroupCard(
-        title: 'DownloadPathPlanner 命名模板与可逆迁移',
-        subtitle: '自定义路径模板，支持一键回滚至上一模板',
+        title:
+            t.ptilo.downloadpathplanner_naming_templates_reversible_migration,
+        subtitle: t
+            .ptilo
+            .custom_path_templates_with_one_click_rollback_to_the_previous_template,
         child: Row(
           children: [
             Expanded(
@@ -317,10 +389,12 @@ class _PtiloSystemSettingsDetailPaneState
             const SizedBox(width: 8),
             FilledButton.tonal(
               onPressed: () {
-                widget.controller.updateDownloadPathTemplate(_templateCtrl.text);
+                widget.controller.updateDownloadPathTemplate(
+                  _templateCtrl.text,
+                );
                 store.setValue('download.pathTemplate', _templateCtrl.text);
               },
-              child: const Text('应用'),
+              child: Text(t.ptilo.apply),
             ),
             if (widget.controller.previousPathTemplate != null) ...[
               const SizedBox(width: 6),
@@ -329,28 +403,29 @@ class _PtiloSystemSettingsDetailPaneState
                   widget.controller.rollbackDownloadPathTemplate();
                   _templateCtrl.text = widget.controller.downloadPathTemplate;
                 },
-                child: const Text('回滚'),
+                child: Text(t.ptilo.rollback),
               ),
             ],
           ],
         ),
       ),
       PtiloSettingsGroupCard(
-        title: '并发线程、动图格式与分类分流',
-        subtitle: '同步写入 Kotlin `download.concurrent` 与分类规则',
+        title: t.ptilo.concurrent_threads_animated_format_category_routing,
+        subtitle: t
+            .ptilo
+            .writes_to_kotlin_download_concurrent_and_routing_rules_in_sync,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                const Text('最大并发下载数'),
+                Text(t.ptilo.max_concurrent_downloads),
                 Expanded(
-                  child: Slider(
+                  child: M3ESlider(
                     value: concurrent.toDouble().clamp(1, 8),
                     min: 1,
                     max: 8,
                     divisions: 7,
-                    label: '$concurrent 线程',
                     onChanged: (v) =>
                         store.setValue('download.concurrent', v.round()),
                   ),
@@ -374,13 +449,12 @@ class _PtiloSystemSettingsDetailPaneState
             VenireSettingsToggleList(
               toggles: [
                 VenireSettingToggle(
-                  title: 'R-18 作品单独分目录保存',
+                  title: t.ptilo.save_r_18_artworks_in_a_separate_directory,
                   value: r18Split,
-                  onChanged: (v) =>
-                      store.setValue('download.r18DivideSave', v),
+                  onChanged: (v) => store.setValue('download.r18DivideSave', v),
                 ),
                 VenireSettingToggle(
-                  title: 'AI 作品单独分目录保存',
+                  title: t.ptilo.save_ai_artworks_in_a_separate_directory,
                   value: aiSplit,
                   onChanged: (v) => store.setValue('download.aiDivideSave', v),
                 ),
@@ -398,15 +472,19 @@ class _PtiloSystemSettingsDetailPaneState
     return [
       if (shell != null)
         PtiloSettingsGroupCard(
-          title: 'Venire 工作区切换',
-          subtitle: '在聚合壳内切换 Rossi / Ptilo（macOS 也支持 ⌘1 / ⌘2）',
+          title: t.ptilo.venire_workspace_switch,
+          subtitle: t
+              .ptilo
+              .switch_rossi_ptilo_inside_the_unified_shell_1_2_on_macos_too,
           child: Column(
             children: [
               for (final module in shell.modules)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: ListTile(
-                    key: ValueKey('ptilo_settings_switch_${module.descriptor.id}'),
+                    key: ValueKey(
+                      'ptilo_settings_switch_${module.descriptor.id}',
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
@@ -421,11 +499,11 @@ class _PtiloSystemSettingsDetailPaneState
                       overflow: TextOverflow.ellipsis,
                     ),
                     trailing: module.descriptor.id == shell.activeModuleId
-                        ? const Chip(label: Text('当前'))
+                        ? Chip(label: Text(t.ptilo.current))
                         : FilledButton.tonal(
                             onPressed: () =>
                                 shell.switchToModule(module.descriptor.id),
-                            child: const Text('切换'),
+                            child: Text(t.ptilo.s_switch),
                           ),
                   ),
                 ),
@@ -434,12 +512,30 @@ class _PtiloSystemSettingsDetailPaneState
         ),
       PtiloSettingsGroupCard(
         title: 'Ptilo on Venire · GPL-3.0',
-        subtitle: '纯血 Kotlin/CMP 核心引擎 + Flutter MD3E 跨平台前端',
-        child: Text(
-          '运行内核：${widget.controller.capabilities?.backendEngine ?? 'ptilo-pure-kotlin-cmp'}\n'
-          '传输通道：${widget.controller.client.transport.transportName}\n'
-          '致谢：Tomato · Pixiv-Shaft · PiPixiv · Rossi · Prisma',
-          style: Theme.of(context).textTheme.bodySmall,
+        subtitle: t
+            .ptilo
+            .pure_kotlin_cmp_core_engine_flutter_md3e_cross_platform_frontend,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              "Runtime engine: ${widget.controller.capabilities?.backendEngine ?? 'ptilo-pure-kotlin-cmp'}\n"
+              'Strangler Fig Rust FRB 2.12.0: gesture.recognize · ranking.secondary_filter · booru.plan_query · storage.inspect\n'
+              'Transport: ${widget.controller.client.transport.transportName}\n'
+              'Credits: Tomato · Pixiv-Shaft · PiPixiv · Rossi · Prisma',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 10),
+            FilledButton.tonalIcon(
+              key: const ValueKey('about_open_subscription_center'),
+              onPressed: () => showPtiloSubscriptionCenterDialog(
+                context,
+                widget.controller,
+              ),
+              icon: const Icon(Icons.subscriptions_rounded, size: 16),
+              label: const Text('订阅中心与关注画师导出'),
+            ),
+          ],
         ),
       ),
     ];

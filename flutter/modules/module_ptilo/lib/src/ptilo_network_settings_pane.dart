@@ -1,18 +1,20 @@
+import 'dart:convert';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:flutter/material.dart';
 import 'package:venire_design_system/venire_design_system.dart';
-import 'package:venire_network_direct/venire_network_direct.dart';
 
+import 'ptilo_direct_test_pane.dart';
+import 'ptilo_network_mode_settings.dart';
 import 'ptilo_settings_sections.dart';
 import 'ptilo_settings_store.dart';
 import 'ptilo_workspace_controller.dart';
 
-/// 1:1 复刻原版 `PtiloNetworkSettingsDetailPane.kt` 与 `PixivConnectionSettings` 全部 14 个字段：
-/// - 连接方式与直连策略（`pixivNetworkPolicy` + Venire Rust rhttp 免代理直连多通道）
-/// - 直连开关（`directConnect`）、安全 DNS（`useSecureDns`）、读图超时（`imageReadTimeout` / `imageReadTimeoutSeconds`）、
-///   卡顿重试（`imageLoadRetryOnStall`）、无 SNI 回退（`allowInsecureNoSniImageTls`）
-/// - 完整 5 档图床镜像（`imageHostMode` + `customImageHost`）
-/// - 反代与桌面代理（`appApiProxy`、`githubProxy`、`desktopProxyType`、`desktopProxyHost`、`desktopProxyPort`）
-/// - 真实 Kotlin 后端诊断（`system.diagnostics`）与多图源快捷入口
+export 'ptilo_network_mode_settings.dart'
+    show PtiloNetworkMode, PtiloNetworkModeSection, PtiloNetworkTarget;
+
+/// 1:1 复刻原版 `PtiloNetworkSettingsDetailPane.kt`（配套 `PtiloNetworkModeSettings.kt` 与 `PtiloDirectTestPane.kt`）。
 class PtiloNetworkSettingsPane extends StatefulWidget {
   const PtiloNetworkSettingsPane({
     super.key,
@@ -39,26 +41,27 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
   late final TextEditingController _proxyHostCtrl;
   late final TextEditingController _proxyPortCtrl;
 
-  static const _imageHostModes = [
-    ('PIXIV', '官方原生（i.pximg.net）', 0),
-    ('PIXIV_CAT', 'pixiv.cat 镜像', 1),
-    ('PIXIV_RE', 'pixiv.re 镜像', 2),
-    ('PIXIV_NL', 'pixiv.nl 镜像', 3),
-    ('CUSTOM', '自定义图床域名', 4),
+  bool _showDirectTest = false;
+  int _activeJumpSection = 0;
+
+  final GlobalKey _secTransportsKey = GlobalKey();
+  final GlobalKey _secDirectDohKey = GlobalKey();
+  final GlobalKey _secImageHostKey = GlobalKey();
+  final GlobalKey _secProxyDiagKey = GlobalKey();
+
+  static final _imageHostModes = [
+    ('PIXIV', t.ptilo.official_native_i_pximg_net, 0),
+    ('PIXIV_CAT', t.ptilo.pixiv_cat_mirror, 1),
+    ('PIXIV_RE', t.ptilo.pixiv_re_mirror, 2),
+    ('PIXIV_NL', t.ptilo.pixiv_nl_mirror, 3),
+    ('CUSTOM', t.ptilo.custom_reverse_proxy, 4),
   ];
 
-  static const _proxyTypes = [
-    ('SYSTEM', '跟随系统'),
-    ('DIRECT', '直连（无代理）'),
-    ('HTTP', 'HTTP 代理'),
-    ('SOCKS5', 'SOCKS5 代理'),
-  ];
-
-  static const _policyModes = [
-    ('AUTO', '自动协商'),
-    ('PIPIXIV_ECH', 'PiPixiv ECH'),
-    ('SHAFT_QUIC', 'Shaft QUIC'),
-    ('COMPAT_DIRECT', '兼容直连'),
+  static final _proxyTypes = [
+    ('DIRECT', t.ptilo.direct_no_proxy),
+    ('SYSTEM', t.ptilo.follow_system_proxy),
+    ('HTTP', t.ptilo.http_proxy),
+    ('SOCKS5', t.ptilo.socks5_proxy),
   ];
 
   @override
@@ -101,16 +104,41 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
     );
   }
 
+  void _jumpToSection(int index, List<PtiloSettingJumpSection> sections) {
+    setState(() => _activeJumpSection = index);
+    final ctx = sections[index].key.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        duration: VenireMotion.defaultEffects,
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_showDirectTest) {
+      return PtiloDirectTestPane(
+        controller: widget.controller,
+        settingsStore: widget.settingsStore,
+        onBack: () => setState(() => _showDirectTest = false),
+      );
+    }
+
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final store = widget.settingsStore;
+
     final directConnect = store.boolValue('network.direct_connect', false);
     final useSecureDns = store.boolValue('network.secure_dns', true);
     final imageHostMode = store.stringValue('network.image_host_mode', 'PIXIV');
-    final timeoutSec = store.intValue(
-      'network.imageReadTimeoutSeconds',
-      store.intValue('network.imageReadTimeout', 15),
-    );
+    final timeoutSec = store
+        .intValue(
+          'network.imageReadTimeoutSeconds',
+          store.intValue('network.imageReadTimeout', 15),
+        )
+        .clamp(5, 60);
     final retryOnStall = store.boolValue(
       'network.imageLoadRetryOnStall',
       false,
@@ -120,7 +148,6 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
       false,
     );
     final proxyType = store.stringValue('network.desktopProxyType', 'SYSTEM');
-    final policyMode = store.stringValue('network.pixivNetworkPolicy', 'AUTO');
     final enabledBooruCount = widget.controller.inheritedExternalSources
         .where(
           (s) => widget.controller.sourceRegistry
@@ -129,348 +156,706 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
         )
         .length;
 
+    final jumpSections = [
+      PtiloSettingJumpSection(
+        title: t.ptilo.connection_direct,
+        icon: Icons.bolt_rounded,
+        key: _secTransportsKey,
+      ),
+      PtiloSettingJumpSection(
+        title: t.ptilo.direct_doh_timeout,
+        icon: Icons.public_rounded,
+        key: _secDirectDohKey,
+      ),
+      PtiloSettingJumpSection(
+        title: t.ptilo.image_host_mirror,
+        icon: Icons.grid_view_rounded,
+        key: _secImageHostKey,
+      ),
+      PtiloSettingJumpSection(
+        title: t.ptilo.proxy_network_diagnostics,
+        icon: Icons.query_stats_rounded,
+        key: _secProxyDiagKey,
+      ),
+    ];
+
     return ListView(
       key: const ValueKey('settings_pane_network'),
-      padding: const EdgeInsets.fromLTRB(22, 20, 22, 110),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 110),
       children: [
-        PtiloSettingsPaneHeader(
-          section: PtiloSettingSection.network,
-          onBack: widget.onBack,
+        if (widget.onBack != null) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: IconButton.filledTonal(
+              key: const ValueKey('ptilo_settings_detail_back'),
+              onPressed: widget.onBack,
+              icon: const Icon(Icons.arrow_back_rounded, size: 20),
+              tooltip: t.ptilo.back_to_category,
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        Text(
+          t.ptilo.network_direct,
+          style: textTheme.headlineLarge?.copyWith(
+            fontWeight: FontWeight.w500,
+            color: scheme.onSurface,
+          ),
         ),
-        // 第 0 组：连接方式与直连策略（pixivNetworkPolicy + Venire Rust rhttp）
-        PtiloSettingsGroupCard(
-          title: '连接方式与直连策略（pixivNetworkPolicy）',
-          subtitle: '按请求切换 PiPixiv ECH、Shaft QUIC、兼容直连与 Venire Rust rhttp 通道',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        const SizedBox(height: 4),
+        Text(
+          t.ptilo.pixiv_transfer_policy_proxy_diagnostics,
+          style: textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 16),
+        PtiloSettingSectionJumpPill(
+          sections: jumpSections,
+          activeIndex: _activeJumpSection,
+          onSelect: (idx) => _jumpToSection(idx, jumpSections),
+        ),
+        const SizedBox(height: 14),
+
+        KeyedSubtree(
+          key: _secTransportsKey,
+          child: PtiloNetworkModeSection(
+            controller: widget.controller,
+            settingsStore: store,
+            directConnect: directConnect,
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        PtiloSegmentedTile(
+          key: const ValueKey('net_open_direct_test'),
+          index: 0,
+          count: 1,
+          onTap: () => setState(() => _showDirectTest = true),
+          child: Row(
             children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final item in _policyModes)
-                    ChoiceChip(
-                      key: ValueKey('net_pixiv_policy_${item.$1}'),
-                      label: Text(item.$2),
-                      selected: policyMode == item.$1,
-                      onSelected: (_) =>
-                          store.setValue('network.pixivNetworkPolicy', item.$1),
-                    ),
-                ],
+              Icon(
+                Icons.query_stats_rounded,
+                size: 22,
+                color: scheme.onSurfaceVariant,
               ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final mode in DirectTransportMode.values)
-                    ChoiceChip(
-                      key: ValueKey('net_transport_${mode.name}'),
-                      label: Text(mode.label),
-                      selected:
-                          widget.controller.directNetworkConfig.mode == mode,
-                      onSelected: (_) {
-                        widget.controller.setDirectNetworkConfig(
-                          DirectTransportConfig(
-                            mode: mode,
-                            dohPreset:
-                                widget.controller.directNetworkConfig.dohPreset,
-                          ),
-                        );
-                        store.setValue('network.direct_connect', true);
-                      },
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t.ptilo.shaft_full_direct_test,
+                      style: textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
-                ],
+                    const SizedBox(height: 2),
+                    Text(
+                      t
+                          .ptilo
+                          .dns_pollution_quic_tls_cdn_nodes_image_download_artwork_api,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
         ),
         const SizedBox(height: 14),
-        // 第 1 组：直连 / DoH / 读图超时 / 卡顿重试 / 无 SNI 兼容
-        PtiloSettingsGroupCard(
-          title: '直连、DoH 与图片传输策略',
-          subtitle: '对齐原版 PixivConnectionSettings 核心传输参数',
+
+        KeyedSubtree(
+          key: _secDirectDohKey,
           child: Column(
             children: [
-              VenireSettingsToggleList(
-                toggles: [
-                  VenireSettingToggle(
-                    key: const ValueKey('net_direct_connect'),
-                    title: '免代理直连（directConnect）',
-                    description: '绕过 SNI 干扰直接连接 Pixiv API 与图床',
-                    value: directConnect,
-                    onChanged: (v) async {
-                      await store.setValue('network.direct_connect', v);
-                      await _setImageTimeout(v ? 20 : 15);
-                    },
-                  ),
-                  VenireSettingToggle(
-                    key: const ValueKey('net_secure_dns'),
-                    title: '安全 DNS（DoH / useSecureDns）',
-                    description: '启用加密 DNS 解析防止域名污染',
-                    value: useSecureDns,
-                    onChanged: (v) => store.setValue('network.secure_dns', v),
-                  ),
-                ],
+              PtiloSegmentedTile(
+                key: const ValueKey('net_direct_connect'),
+                index: 0,
+                count: 3,
+                onTap: () async {
+                  final next = !directConnect;
+                  await store.setValue('network.direct_connect', next);
+                  await _setImageTimeout(next ? 20 : 15);
+                },
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.bolt_rounded,
+                      size: 22,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            t.ptilo.direct_mode_autofuckchina,
+                            style: textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            t
+                                .ptilo
+                                .direct_fallback_only_for_official_pixiv_domains_custom_proxies_unaffected,
+                            style: textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    M3ESwitch(
+                      value: directConnect,
+                      semanticLabel: t.ptilo.direct_mode_autofuckchina,
+                      onChanged: (v) async {
+                        await store.setValue('network.direct_connect', v);
+                        await _setImageTimeout(v ? 20 : 15);
+                      },
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const Text('图片读取超时'),
-                  Expanded(
-                    child: Slider(
+              PtiloSegmentedTile(
+                key: const ValueKey('net_secure_dns'),
+                index: 1,
+                count: 3,
+                onTap: () =>
+                    store.setValue('network.secure_dns', !useSecureDns),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.public_rounded,
+                      size: 22,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            t
+                                .ptilo
+                                .enable_doh_secure_dns_resolution_usesecuredns,
+                            style: textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            t
+                                .ptilo
+                                .resolve_official_domains_via_cloudflare_dns_sb_alidns_against_pollution,
+                            style: textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    M3ESwitch(
+                      value: useSecureDns,
+                      semanticLabel:
+                          t.ptilo.enable_doh_secure_dns_resolution_usesecuredns,
+                      onChanged: (v) => store.setValue('network.secure_dns', v),
+                    ),
+                  ],
+                ),
+              ),
+              PtiloSegmentedTile(
+                index: 2,
+                count: 3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            t.ptilo.image_read_timeout,
+                            style: textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          t.ptilo.timeoutsec_s(ph1: timeoutSec),
+                          style: textTheme.labelLarge?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        IconButton(
+                          key: const ValueKey('net_image_timeout_reset'),
+                          tooltip: t.ptilo.reset,
+                          onPressed: () =>
+                              _setImageTimeout(directConnect ? 20 : 15),
+                          icon: const Icon(Icons.refresh_rounded, size: 18),
+                        ),
+                      ],
+                    ),
+                    M3ESlider(
                       key: const ValueKey('net_image_timeout_slider'),
-                      value: timeoutSec.toDouble().clamp(5, 60),
+                      value: timeoutSec.toDouble(),
                       min: 5,
                       max: 60,
                       divisions: 11,
-                      label: '$timeoutSec 秒',
                       onChanged: (v) => _setImageTimeout(v.round()),
                     ),
-                  ),
-                  Text('$timeoutSec 秒'),
-                  IconButton(
-                    key: const ValueKey('net_image_timeout_reset'),
-                    tooltip: '重置默认超时',
-                    onPressed: () => _setImageTimeout(directConnect ? 20 : 15),
-                    icon: const Icon(Icons.refresh_rounded, size: 18),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              VenireSettingsToggleList(
-                toggles: [
-                  VenireSettingToggle(
-                    key: const ValueKey('net_image_retry_on_stall'),
-                    title: '图片加载卡顿时自动重试（imageLoadRetryOnStall）',
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        Column(
+          children: [
+            PtiloSegmentedTile(
+              key: const ValueKey('net_image_retry_on_stall'),
+              index: 0,
+              count: 2,
+              onTap: () => store.setValue(
+                'network.imageLoadRetryOnStall',
+                !retryOnStall,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      t.ptilo.auto_retry_when_image_loading_stalls,
+                      style: textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  M3ESwitch(
                     value: retryOnStall,
+                    semanticLabel: t.ptilo.auto_retry_when_image_loading_stalls,
                     onChanged: (v) =>
                         store.setValue('network.imageLoadRetryOnStall', v),
                   ),
-                  VenireSettingToggle(
-                    key: const ValueKey('net_allow_insecure_no_sni'),
-                    title: '允许无 SNI 图床 TLS 回退（allowInsecureNoSniImageTls）',
-                    description: '仅在部分直连节点握手失败时按需开启',
+                ],
+              ),
+            ),
+            PtiloSegmentedTile(
+              key: const ValueKey('net_allow_insecure_no_sni'),
+              index: 1,
+              count: 2,
+              onTap: () => store.setValue(
+                'network.allowInsecureNoSniImageTls',
+                !allowNoSni,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t
+                              .ptilo
+                              .isolation_compatibility_image_channel_allows_no_sni_tls_risky,
+                          style: textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          t
+                              .ptilo
+                              .off_by_default_fallback_only_when_direct_official_image_hosts_are_unreachable,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  M3ESwitch(
                     value: allowNoSni,
+                    semanticLabel: t
+                        .ptilo
+                        .isolation_compatibility_image_channel_allows_no_sni_tls_risky,
                     onChanged: (v) =>
                         store.setValue('network.allowInsecureNoSniImageTls', v),
                   ),
                 ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
         const SizedBox(height: 14),
-        // 第 2 组：完整 5 档 ImageHostMode
-        PtiloSettingsGroupCard(
-          title: '图床镜像节点（ImageHostMode 5 档）',
-          subtitle: '同步写入 Kotlin `network.image_host_mode` 与 `customImageHost`',
+
+        KeyedSubtree(
+          key: _secImageHostKey,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final host in _imageHostModes)
-                    ChoiceChip(
+              for (var i = 0; i < _imageHostModes.length; i++)
+                Builder(
+                  builder: (_) {
+                    final host = _imageHostModes[i];
+                    final selected = imageHostMode == host.$1;
+                    return PtiloSegmentedTile(
                       key: ValueKey('net_host_${host.$1}'),
-                      label: Text(host.$2),
-                      selected: imageHostMode == host.$1,
-                      onSelected: (_) =>
+                      index: i,
+                      count: _imageHostModes.length,
+                      onTap: () =>
                           store.setValue('network.image_host_mode', host.$1),
-                    ),
-                ],
-              ),
-              if (imageHostMode == 'CUSTOM') ...[
-                const SizedBox(height: 12),
-                TextField(
-                  key: const ValueKey('net_custom_image_host'),
-                  controller: _customHostCtrl,
-                  onSubmitted: (v) =>
-                      store.setValue('network.customImageHost', v.trim()),
-                  onChanged: (v) =>
-                      store.setValue('network.customImageHost', v.trim()),
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    labelText: '自定义图床主机（customImageHost）',
-                    hintText: '例如 i.pixiv.re',
-                    border: OutlineInputBorder(),
-                  ),
+                      child: Row(
+                        children: [
+                          M3ERadio<String>(
+                            value: host.$1,
+                            groupValue: imageHostMode,
+                            onChanged: (_) => store.setValue(
+                              'network.image_host_mode',
+                              host.$1,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  host.$2,
+                                  style: textTheme.bodyLarge?.copyWith(
+                                    fontWeight: selected
+                                        ? FontWeight.w600
+                                        : FontWeight.w400,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  i == 0
+                                      ? 'Shaft ImageHostManager · #${host.$3}'
+                                      : '#${host.$3}',
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
-              ],
             ],
           ),
         ),
         const SizedBox(height: 14),
-        // 第 3 组：反代前缀与桌面 HTTP / SOCKS5 代理
-        PtiloSettingsGroupCard(
-          title: '反代地址与桌面代理（ProxyType）',
-          subtitle: '支持 App API 反代、GitHub 代理及本地 HTTP / SOCKS5 代理',
+
+        KeyedSubtree(
+          key: _secProxyDiagKey,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TextField(
-                key: const ValueKey('net_app_api_proxy'),
-                controller: _appApiProxyCtrl,
-                onChanged: (v) =>
-                    store.setValue('network.appApiProxy', v.trim()),
-                decoration: const InputDecoration(
-                  isDense: true,
-                  labelText: 'App API 反向代理前缀（appApiProxy）',
-                  hintText: '留空走直连或系统代理',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                key: const ValueKey('net_github_proxy'),
-                controller: _githubProxyCtrl,
-                onChanged: (v) =>
-                    store.setValue('network.githubProxy', v.trim()),
-                decoration: const InputDecoration(
-                  isDense: true,
-                  labelText: 'GitHub 加速代理前缀（githubProxy）',
-                  hintText: '用于云同步与模型下载加速',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final pt in _proxyTypes)
-                    ChoiceChip(
-                      key: ValueKey('net_proxy_type_${pt.$1}'),
-                      label: Text(pt.$2),
-                      selected: proxyType == pt.$1,
-                      onSelected: (_) async {
-                        await store.setValue('network.desktopProxyType', pt.$1);
-                        if (pt.$1 == 'HTTP' || pt.$1 == 'SOCKS5') {
-                          final host = _proxyHostCtrl.text.trim();
-                          if (host.isNotEmpty) {
-                            await store.setValue(
-                              'network.desktopProxyHost',
-                              host,
-                            );
-                          }
-                          final port = int.tryParse(_proxyPortCtrl.text.trim());
-                          if (port != null) {
-                            await store.setValue(
-                              'network.desktopProxyPort',
-                              port.clamp(1, 65535),
-                            );
-                          }
-                        }
-                      },
-                    ),
-                ],
-              ),
-              if (proxyType == 'HTTP' || proxyType == 'SOCKS5') ...[
-                const SizedBox(height: 10),
-                Row(
+              PtiloSegmentedTile(
+                index: 0,
+                count: 2,
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      flex: 2,
-                      child: TextField(
-                        key: const ValueKey('net_proxy_host'),
-                        controller: _proxyHostCtrl,
-                        onSubmitted: (v) => store.setValue(
-                          'network.desktopProxyHost',
-                          v.trim(),
+                    if (imageHostMode == 'CUSTOM') ...[
+                      TextField(
+                        key: const ValueKey('net_custom_image_host'),
+                        controller: _customHostCtrl,
+                        onSubmitted: (v) =>
+                            store.setValue('network.customImageHost', v.trim()),
+                        onChanged: (v) =>
+                            store.setValue('network.customImageHost', v.trim()),
+                        decoration: InputDecoration(
+                          labelText: t
+                              .ptilo
+                              .custom_image_reverse_proxy_prefix_customimagehost,
+                          hintText: t.ptilo.e_g_i_pixiv_re,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
                         ),
-                        onChanged: (v) => store.setValue(
-                          'network.desktopProxyHost',
-                          v.trim(),
-                        ),
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          labelText: '代理主机（desktopProxyHost）',
-                          border: OutlineInputBorder(),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    TextField(
+                      key: const ValueKey('net_app_api_proxy'),
+                      controller: _appApiProxyCtrl,
+                      onChanged: (v) =>
+                          store.setValue('network.appApiProxy', v.trim()),
+                      decoration: InputDecoration(
+                        labelText:
+                            t.ptilo.app_api_custom_proxy_pxveapi_appapiproxy,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        key: const ValueKey('net_proxy_port'),
-                        controller: _proxyPortCtrl,
-                        keyboardType: TextInputType.number,
-                        onSubmitted: (raw) {
-                          final port = int.tryParse(raw.trim());
-                          if (port != null) {
-                            store.setValue(
-                              'network.desktopProxyPort',
-                              port.clamp(1, 65535),
-                            );
-                          }
-                        },
-                        onChanged: (raw) {
-                          final port = int.tryParse(raw.trim());
-                          if (port != null) {
-                            store.setValue(
-                              'network.desktopProxyPort',
-                              port.clamp(1, 65535),
-                            );
-                          }
-                        },
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          labelText: '端口（desktopProxyPort）',
-                          border: OutlineInputBorder(),
+                    const SizedBox(height: 10),
+                    TextField(
+                      key: const ValueKey('net_github_proxy'),
+                      controller: _githubProxyCtrl,
+                      onChanged: (v) =>
+                          store.setValue('network.githubProxy', v.trim()),
+                      decoration: InputDecoration(
+                        labelText:
+                            t.ptilo.github_asset_accelerator_prefix_githubproxy,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
                         ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final pt in _proxyTypes)
+                          FilterChip(
+                            key: ValueKey('net_proxy_type_${pt.$1}'),
+                            label: Text(pt.$2),
+                            selected: proxyType == pt.$1,
+                            shape: const StadiumBorder(),
+                            onSelected: (_) async {
+                              await store.setValue(
+                                'network.desktopProxyType',
+                                pt.$1,
+                              );
+                              if (pt.$1 == 'HTTP' || pt.$1 == 'SOCKS5') {
+                                final host = _proxyHostCtrl.text.trim();
+                                if (host.isNotEmpty) {
+                                  await store.setValue(
+                                    'network.desktopProxyHost',
+                                    host,
+                                  );
+                                }
+                                final port = int.tryParse(
+                                  _proxyPortCtrl.text.trim(),
+                                );
+                                if (port != null) {
+                                  await store.setValue(
+                                    'network.desktopProxyPort',
+                                    port.clamp(1, 65535),
+                                  );
+                                }
+                              }
+                            },
+                          ),
+                      ],
+                    ),
+                    if (proxyType == 'HTTP' || proxyType == 'SOCKS5') ...[
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            flex: 2,
+                            child: TextField(
+                              key: const ValueKey('net_proxy_host'),
+                              controller: _proxyHostCtrl,
+                              onSubmitted: (v) => store.setValue(
+                                'network.desktopProxyHost',
+                                v.trim(),
+                              ),
+                              onChanged: (v) => store.setValue(
+                                'network.desktopProxyHost',
+                                v.trim(),
+                              ),
+                              decoration: InputDecoration(
+                                labelText: t.ptilo.proxy_host_host,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextField(
+                              key: const ValueKey('net_proxy_port'),
+                              controller: _proxyPortCtrl,
+                              keyboardType: TextInputType.number,
+                              onSubmitted: (raw) {
+                                final port = int.tryParse(raw.trim());
+                                if (port != null) {
+                                  store.setValue(
+                                    'network.desktopProxyPort',
+                                    port.clamp(1, 65535),
+                                  );
+                                }
+                              },
+                              onChanged: (raw) {
+                                final port = int.tryParse(raw.trim());
+                                if (port != null) {
+                                  store.setValue(
+                                    'network.desktopProxyPort',
+                                    port.clamp(1, 65535),
+                                  );
+                                }
+                              },
+                              decoration: InputDecoration(
+                                labelText: t.ptilo.port_port,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              PtiloSegmentedTile(
+                key: const ValueKey('net_run_diagnostics'),
+                index: 1,
+                count: 2,
+                onTap: store.runningDiagnostics ? null : store.runDiagnostics,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Icon(
+                        Icons.refresh_rounded,
+                        size: 22,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            store.runningDiagnostics
+                                ? t
+                                      .ptilo
+                                      .running_four_dimensional_network_diagnostics
+                                : t
+                                      .ptilo
+                                      .run_four_dimensional_connectivity_speed_diagnostics,
+                            style: textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          if (store.lastDiagnosticsJson == null)
+                            Text(
+                              t
+                                  .ptilo
+                                  .probe_app_api_web_api_image_host_handshake_and_real_sample_download_throughput_in_order,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            )
+                          else
+                            _DiagnosticsOutputView(
+                              key: const ValueKey('net_diagnostics_output'),
+                              rawJson: store.lastDiagnosticsJson!,
+                            ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              ],
+              ),
             ],
           ),
         ),
-        const SizedBox(height: 14),
-        // 第 4 组：真实后端诊断 + 多图源快捷入口
-        PtiloSettingsGroupCard(
-          title: '直连连通性诊断（Kotlin `system.diagnostics`）',
-          subtitle: '调用纯血 Kotlin 后端检查直连、DNS、图床与账号会话状态',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Wrap(
-                spacing: 10,
-                runSpacing: 8,
-                children: [
-                  FilledButton.tonalIcon(
-                    key: const ValueKey('net_run_diagnostics'),
-                    onPressed: store.runningDiagnostics
-                        ? null
-                        : store.runDiagnostics,
-                    icon: const Icon(Icons.network_check_rounded, size: 16),
-                    label: Text(
-                      store.runningDiagnostics ? '诊断运行中...' : '立即运行后端诊断',
-                    ),
+
+        if (widget.onOpenBooruSources != null) ...[
+          const SizedBox(height: 14),
+          PtiloSegmentedTile(
+            key: const ValueKey('net_open_booru_shortcut'),
+            index: 0,
+            count: 1,
+            onTap: widget.onOpenBooruSources,
+            child: Row(
+              children: [
+                Icon(
+                  Icons.public_rounded,
+                  size: 22,
+                  color: scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t
+                            .ptilo
+                            .multi_source_site_accounts_independent_network_config,
+                        style: textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        t.ptilo
+                            .enabledboorucount_sites_enabled_independent_proxy_direct(
+                              ph1: enabledBooruCount,
+                            ),
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
-                  if (widget.onOpenBooruSources != null)
-                    OutlinedButton.icon(
-                      key: const ValueKey('net_open_booru_shortcut'),
-                      onPressed: widget.onOpenBooruSources,
-                      icon: const Icon(Icons.hub_rounded, size: 16),
-                      label: Text('多图源独立网络配置（已启 $enabledBooruCount 站）'),
-                    ),
-                ],
-              ),
-              if (store.lastDiagnosticsJson != null) ...[
-                const SizedBox(height: 10),
-                SelectableText(
-                  store.lastDiagnosticsJson!,
-                  key: const ValueKey('net_diagnostics_output'),
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(fontFamily: 'monospace'),
                 ),
               ],
-            ],
+            ),
           ),
-        ),
+        ],
       ],
+    );
+  }
+}
+
+class _DiagnosticsOutputView extends StatelessWidget {
+  const _DiagnosticsOutputView({super.key, required this.rawJson});
+
+  final String rawJson;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    try {
+      final decoded = jsonDecode(rawJson);
+      if (decoded is Map && decoded['items'] is List) {
+        final items = (decoded['items'] as List).whereType<Map>();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final item in items)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  '${(item['success'] == true) ? "✓" : "✗"} ${item['name'] ?? ""}: ${item['message'] ?? ""}',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: item['success'] == true
+                        ? scheme.primary
+                        : scheme.error,
+                  ),
+                ),
+              ),
+          ],
+        );
+      }
+    } catch (_) {}
+    return SelectableText(
+      rawJson,
+      style: textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
     );
   }
 }
