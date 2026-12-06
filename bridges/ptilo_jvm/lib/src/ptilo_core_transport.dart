@@ -4,6 +4,11 @@ import 'dart:io';
 
 import 'ptilo_bridge_models.dart';
 
+/// Async JSON dispatcher callback backed by `core/ptilo_vendor_pixiv`
+/// (`vendor/pixiv-api` + `vendor/freepiv` Ugoira pipeline).
+typedef PtiloVendorPixivDispatcher =
+    Future<String> Function(String method, String paramsJson);
+
 /// Ptilo 纯血 Kotlin 核心访问通道抽象（ADR-0002 / ADR-0011）：
 /// - Desktop：按需懒启动 `core_jvm/ptilo_bridge` NDJSON JSON-RPC 守护进程（休眠态 0 内存）；
 /// - Android：通过 Gradle `includeBuild` + Flutter JNIgen 同进程直调同一方法集合；
@@ -515,6 +520,8 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
       case 'feed.new_illusts':
       case 'ranking.feed':
       case 'feed.following':
+      case 'novel.following':
+      case 'novel.recommended':
       case 'bookmark.list':
       case 'search.illustrations':
       case 'illustration.related':

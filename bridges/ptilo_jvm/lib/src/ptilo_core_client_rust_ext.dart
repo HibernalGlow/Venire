@@ -1,0 +1,200 @@
+import 'ptilo_bridge_models.dart';
+import 'ptilo_core_client.dart';
+
+/// Thin framework-agnostic RPC extension methods on [PtiloCoreClient] backed
+/// directly by the Single-Rust engine (`core/ptilo_vendor_pixiv`).
+extension PtiloCoreClientRustExtensions on PtiloCoreClient {
+  Future<Map<String, Object?>> _invokeDataMap(
+    String method, [
+    Map<String, Object?> params = const {},
+  ]) async {
+    final resp = await transport.invoke(method, params);
+    if (!resp.ok) {
+      throw PtiloBridgeException(
+        code: resp.error?.code ?? 'RUST_RPC_ERROR',
+        message: resp.error?.message ?? 'Rust RPC failed: $method',
+      );
+    }
+    final result = resp.result;
+    if (result is Map<String, Object?>) {
+      final data = result['data'];
+      if (data is Map<String, Object?>) return data;
+      return result;
+    }
+    return const {};
+  }
+
+  // ── Reader Wheel Inertia State Machine (4bc8da324) ──
+
+  Future<Map<String, Object?>> stepReaderWheelInertia({
+    required double delta,
+    int? nowMs,
+    Map<String, Object?>? state,
+    Map<String, Object?>? config,
+  }) => _invokeDataMap('reader.wheel.step', {
+    'delta': delta,
+    if (nowMs != null) 'nowMs': nowMs,
+    if (state != null) 'state': state,
+    if (config != null) 'config': config,
+  });
+
+  // ── Browsing-Context Mute Filter (fa5096a28) ──
+
+  Future<Map<String, Object?>> getBrowsingMuteSettings() =>
+      _invokeDataMap('mute.context.get');
+
+  Future<Map<String, Object?>> setBrowsingMuteSettings({
+    bool? enabled,
+    String? context,
+    bool? contextEnabled,
+    Map<String, bool>? contexts,
+  }) => _invokeDataMap('mute.context.set', {
+    if (enabled != null) 'enabled': enabled,
+    if (context != null) 'context': context,
+    if (contextEnabled != null) 'contextEnabled': contextEnabled,
+    if (contexts != null) 'contexts': contexts,
+  });
+
+  Future<Map<String, Object?>> filterWorksByMuteContext({
+    required String context,
+    required List<Map<String, Object?>> items,
+  }) => _invokeDataMap('mute.filter_works', {
+    'context': context,
+    'items': items,
+  });
+
+  // ── Cross-Series Novel Smart Sort & Export (7ff4aa32f + c9a57783c) ──
+
+  Future<Map<String, Object?>> sortNovelsForMerge({
+    required List<Map<String, Object?>> items,
+    String sortMode = 'smart_auto',
+    List<String> customOrderIds = const [],
+  }) => _invokeDataMap('novel.merge.sort', {
+    'items': items,
+    'sortMode': sortMode,
+    if (customOrderIds.isNotEmpty) 'customOrderIds': customOrderIds,
+  });
+
+  // ── Per-Source Search History & Provider Visibility (d8bc2dcf5) ──
+
+  Future<Map<String, Object?>> getProviderSearchHistory({
+    String providerId = 'pixiv',
+  }) => _invokeDataMap('search.history.list', {'providerId': providerId});
+
+  Future<Map<String, Object?>> recordProviderSearchHistory({
+    required String term,
+    String providerId = 'pixiv',
+    int maxPerProvider = 20,
+  }) => _invokeDataMap('search.history.record', {
+    'providerId': providerId,
+    'term': term,
+    'maxPerProvider': maxPerProvider,
+  });
+
+  Future<Map<String, Object?>> removeProviderSearchHistory({
+    required String term,
+    String providerId = 'pixiv',
+  }) => _invokeDataMap('search.history.remove', {
+    'providerId': providerId,
+    'term': term,
+  });
+
+  Future<Map<String, Object?>> clearProviderSearchHistory({
+    String? providerId,
+  }) => _invokeDataMap('search.history.clear', {
+    if (providerId != null) 'providerId': providerId,
+  });
+
+  Future<Map<String, Object?>> toggleProviderPinnedSearch({
+    required String term,
+    String providerId = 'pixiv',
+    int maxPerProvider = 16,
+  }) => _invokeDataMap('search.history.pin_toggle', {
+    'providerId': providerId,
+    'term': term,
+    'maxPerProvider': maxPerProvider,
+  });
+
+  Future<Map<String, Object?>> getSearchProviderVisibility() =>
+      _invokeDataMap('search.visibility.get');
+
+  Future<Map<String, Object?>> setSearchProviderVisibility({
+    required String providerId,
+    String? entryMode,
+    String? historyMode,
+  }) => _invokeDataMap('search.visibility.set', {
+    'providerId': providerId,
+    if (entryMode != null) 'entryMode': entryMode,
+    if (historyMode != null) 'historyMode': historyMode,
+  });
+
+  Future<Map<String, Object?>> resolveSearchProviderVisibility({
+    required String providerId,
+    required bool inWorkspace,
+  }) => _invokeDataMap('search.visibility.resolve', {
+    'providerId': providerId,
+    'inWorkspace': inWorkspace,
+  });
+
+  // ── Cross-Source Media Filter & Translation (4d3f3d1fa) ──
+
+  Future<Map<String, Object?>> classifySourceMedia(
+    Map<String, Object?> artwork,
+  ) => _invokeDataMap('source.media.classify', {'artwork': artwork});
+
+  Future<Map<String, Object?>> filterSourceMedia({
+    required String filter,
+    required List<Map<String, Object?>> items,
+  }) => _invokeDataMap('source.media.filter', {
+    'filter': filter,
+    'items': items,
+  });
+
+  Future<Map<String, Object?>> translateSourceMediaQuery({
+    String? engine,
+    String siteDisplayName = 'Source',
+    required String filter,
+  }) => _invokeDataMap('source.media.translate_query', {
+    if (engine != null) 'engine': engine,
+    'siteDisplayName': siteDisplayName,
+    'filter': filter,
+  });
+
+  // ── Cross-Source Local Site Bookmarks (d2910f781) ──
+
+  Future<Map<String, Object?>> listLocalSourceBookmarks({
+    String? sourceId,
+    String? query,
+    String? mediaType,
+    String? rating,
+  }) => _invokeDataMap('source_bookmark.list', {
+    if (sourceId != null) 'sourceId': sourceId,
+    if (query != null) 'query': query,
+    if (mediaType != null) 'mediaType': mediaType,
+    if (rating != null) 'rating': rating,
+  });
+
+  Future<Map<String, Object?>> toggleLocalSourceBookmark(
+    Map<String, Object?> bookmark,
+  ) => _invokeDataMap('source_bookmark.toggle', bookmark);
+
+  Future<Map<String, Object?>> addLocalSourceBookmark(
+    Map<String, Object?> bookmark,
+  ) => _invokeDataMap('source_bookmark.add', bookmark);
+
+  Future<Map<String, Object?>> removeLocalSourceBookmark({
+    String? canonicalKey,
+    String? sourceId,
+    String? nativeId,
+  }) => _invokeDataMap('source_bookmark.remove', {
+    if (canonicalKey != null) 'canonicalKey': canonicalKey,
+    if (sourceId != null) 'sourceId': sourceId,
+    if (nativeId != null) 'nativeId': nativeId,
+  });
+
+  Future<Map<String, Object?>> exportLocalSourceBookmarks() =>
+      _invokeDataMap('source_bookmark.export');
+
+  Future<Map<String, Object?>> importLocalSourceBookmarks(String json) =>
+      _invokeDataMap('source_bookmark.import', {'json': json});
+}

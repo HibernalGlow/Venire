@@ -10,6 +10,46 @@ final class PtiloBackendRoutingConfig {
     this.fallbackToKotlinOnRustError = true,
   });
 
+  /// Single-Rust-First preset: routes all 18 Rust-implemented domains to the
+  /// unified `libptilo_vendor_pixiv` native engine and falls back to Kotlin
+  /// only for legacy domains (`sync.*`, `settings.*`) during final Kotlin phase-out.
+  static const PtiloBackendRoutingConfig singleRustFirst =
+      PtiloBackendRoutingConfig(
+        rustCapabilityPrefixes: {
+          'system',
+          'auth',
+          'feed',
+          'ranking',
+          'search',
+          'illustration',
+          'bookmark',
+          'user',
+          'novel',
+          'media',
+          'download',
+          'keep',
+          'watch_later',
+          'mute',
+          'pool',
+          'gesture',
+          'booru',
+          'storage',
+          'settings',
+          'history',
+          'sync',
+          'tasks',
+          'spotlight',
+          'network',
+          'reader',
+          'source',
+          'source_bookmark',
+        },
+        fallbackToKotlinOnRustError: true,
+      );
+
+  /// Alias preserved for compatibility with existing callers.
+  static const PtiloBackendRoutingConfig vendorPixivRustFirst = singleRustFirst;
+
   final Set<String> rustCapabilityPrefixes;
   final bool fallbackToKotlinOnRustError;
 

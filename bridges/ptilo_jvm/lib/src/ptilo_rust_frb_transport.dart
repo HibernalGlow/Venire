@@ -10,10 +10,45 @@ import 'rust/frb_generated.dart';
 /// FRB 2.12.0 Rust Core transport implementing [PtiloCoreTransport].
 /// Can be paired with [PtiloBackendRouter] to migrate capabilities off the
 /// Kotlin NDJSON Daemon / Android MethodChannel one domain at a time.
+/// When [vendorPixivDispatcher] is attached (backed by `core/ptilo_vendor_pixiv`
+/// wrapping `vendor/pixiv-api`), Pixiv App API methods execute directly in Rust.
 final class PtiloRustFrbTransport implements PtiloCoreTransport {
-  PtiloRustFrbTransport({this.externalLibrary});
+  PtiloRustFrbTransport({this.externalLibrary, this.vendorPixivDispatcher});
 
   final ExternalLibrary? externalLibrary;
+  final PtiloVendorPixivDispatcher? vendorPixivDispatcher;
+
+  static const Set<String> _vendorPixivMethods = {
+    'auth.status',
+    'auth.login_refresh_token',
+    'feed.home',
+    'feed.new_illusts',
+    'feed.following',
+    'ranking.feed',
+    'search.trending_tags',
+    'search.illustrations',
+    'illustration.detail',
+    'illustration.related',
+    'illustration.comments',
+    'illustration.ugoira_metadata',
+    'bookmark.list',
+    'bookmark.add',
+    'bookmark.remove',
+    'user.detail',
+    'user.illustrations',
+    'user.manga',
+    'user.novels',
+    'user.bookmarks',
+    'user.follow',
+    'user.unfollow',
+    'novel.recommended',
+    'novel.following',
+    'novel.read',
+    'media.fetch_image',
+    'download.illust',
+    'illustration.ugoira_to_gif',
+    'system.resolve_pixiv_ip',
+  };
 
   bool _connected = false;
   int _seq = 0;
@@ -90,6 +125,18 @@ final class PtiloRustFrbTransport implements PtiloCoreTransport {
           final raw = ptiloFrbInspectSqliteJson(dbPath: dbPath);
           return PtiloBridgeResponse(id: id, ok: true, result: jsonDecode(raw));
         default:
+          if (vendorPixivDispatcher != null &&
+              _vendorPixivMethods.contains(method)) {
+            final raw = await vendorPixivDispatcher!(
+              method,
+              jsonEncode(params),
+            );
+            return PtiloBridgeResponse(
+              id: id,
+              ok: true,
+              result: jsonDecode(raw),
+            );
+          }
           return PtiloBridgeResponse(
             id: id,
             ok: false,
