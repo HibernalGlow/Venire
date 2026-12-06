@@ -2,8 +2,7 @@ part of '../video_page_surface.dart';
 
 extension _VideoPageControlsPart on _VideoPageSurfaceState {
   void _togglePin() {
-    setState(() => _pinned = !_pinned);
-    // 取消固定、关弹层、恢复播放都必须重新计时，不能依赖下一次鼠标移动。
+    _updateState(() => _pinned = !_pinned);
     _revealControls();
     unawaited(_persistPinned(_pinned));
   }
@@ -66,21 +65,25 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
       framePreview: _preview,
       filter: _filter,
       subtitleStyle: _subtitleStyle,
+      reduceMotion: widget.reduceMotion || widget.settings.reduceMotion,
+      animateWave: widget.animateWave,
+      icons: widget.icons,
       onFilterChanged: (next) {
-        setState(() => _filter = next);
+        _updateState(() => _filter = next);
         transport.setFilter(next);
       },
       onSubtitleStyleChanged: (next) {
-        setState(() => _subtitleStyle = next);
+        _updateState(() => _subtitleStyle = next);
         transport.setSubtitleStyle(next);
-        // 字号/颜色/位置是「读下一本也想保持」的偏好，上游同样持久化。
         unawaited(_persistSubtitleStyle(next));
       },
       onTogglePin: _togglePin,
       onScreenshot: _screenshot,
       onFullscreen: widget.onFullscreen,
-      onTogglePip: () => setState(() => _pip = !_pip),
+      onTogglePip: () => _updateState(() => _pip = !_pip),
       onOpenInfo: _showInfo,
+      onOpenPlaylist: widget.onOpenPlaylist,
+      onOpenHistory: widget.onOpenHistory ?? _showHistorySheet,
       extraSubtitleTracks: _subtitleOptions,
       onSubtitleSelected: _chooseSubtitle,
       waveform: _waveform,
@@ -90,15 +93,24 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
   Widget _buildVideoPage(BuildContext context) {
     final controller = _controller;
     final transport = _transport;
+    final reduceMotion =
+        widget.reduceMotion ||
+        widget.settings.reduceMotion ||
+        MediaQuery.disableAnimationsOf(context);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     if (_error != null) {
       return ColoredBox(
-        color: Colors.black,
+        color: colors.surface,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Text(
               _error!,
-              style: const TextStyle(color: Colors.white70),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
               textAlign: TextAlign.center,
             ),
           ),
@@ -106,9 +118,16 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
       );
     }
     if (controller == null || transport == null) {
-      return const ColoredBox(
-        color: Colors.black,
-        child: Center(child: CircularProgressIndicator()),
+      return ColoredBox(
+        color: colors.surface,
+        child: Center(
+          child: VenireExpressiveThemeBridge(
+            child: M3ELoadingIndicator(
+              color: colors.primary,
+              semanticLabel: widget.labels.play,
+            ),
+          ),
+        ),
       );
     }
 
@@ -120,7 +139,6 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
           onHover: (_) => _revealControls(),
           child: ListenableBuilder(
             listenable: _controlsState,
-            // 位置更新不重建画面、按钮与菜单，只刷新控制条里的进度和时间。
             child: _videoBody(transport),
             builder: (context, videoBody) {
               final snapshot = controller.snapshot;
@@ -136,14 +154,23 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
                   if (!_pip) videoBody!,
                   if (snapshot.phase == VideoEnginePhase.prerolling &&
                       snapshot.duration <= Duration.zero)
-                    const Center(child: CircularProgressIndicator()),
+                    Center(
+                      child: VenireExpressiveThemeBridge(
+                        child: M3ELoadingIndicator(
+                          color: colors.primary,
+                          semanticLabel: widget.labels.play,
+                        ),
+                      ),
+                    ),
                   if (snapshot.phase == VideoEnginePhase.failed)
                     ColoredBox(
-                      color: Colors.black,
+                      color: colors.surface,
                       child: Center(
                         child: Text(
-                          snapshot.failureReason ?? t.video.cannotPlay,
-                          style: const TextStyle(color: Colors.white70),
+                          snapshot.failureReason ?? widget.labels.cannotPlay,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ),
@@ -159,7 +186,9 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
                           child: AnimatedOpacity(
                             key: const ValueKey('video-controls-visibility'),
                             opacity: showControls ? 1 : 0,
-                            duration: const Duration(milliseconds: 200),
+                            duration: reduceMotion
+                                ? Duration.zero
+                                : const Duration(milliseconds: 200),
                             curve: Curves.easeOutCubic,
                             child: Align(
                               alignment: Alignment.bottomCenter,
@@ -177,7 +206,6 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
                         ),
                       ),
                     ),
-
                   if (_pip) videoBody!,
                 ],
               );

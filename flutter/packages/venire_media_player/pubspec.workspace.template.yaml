@@ -1,0 +1,31 @@
+# Outer Pub Workspace template for local cross-repo development between Venire and external Rossi.
+# Copy to the parent directory (for example Freya/pubspec.yaml) when co-developing;
+# do NOT commit this at repo root or add local absolute paths to repo pubspecs.
+#
+# Caveats (verified on Dart 3.14 / Flutter 3.50.0):
+# 1. Each workspace member root listed here (`Venire/pubspec.yaml` and `rossi/pubspec.yaml`)
+#    must declare `resolution: workspace`.
+# 2. Running `flutter pub get` at the outer root deletes nested `Venire/pubspec.lock`,
+#    `Venire/.dart_tool/package_config.json`, `rossi/pubspec.lock`, and
+#    `rossi/.dart_tool/package_config.json`.
+# 3. For standalone CI without an outer workspace, `rossi/pubspec.yaml` uses
+#    `git: { url: ..., ref: ..., path: flutter/packages/venire_media_player }`
+#    plus root `dependency_overrides` for `dynamic_color: ^2.1.0` and `meta: ^1.19.0`.
+name: freya_dev_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+
+workspace:
+  - Venire
+  - rossi
+
+dependency_overrides:
+  dynamic_color: ^2.1.0
+  meta: ^1.19.0
+  permission_handler_windows:
+    git:
+      url: https://github.com/deretame/flutter-permission-handler.git
+      ref: 11aea60
+      path: permission_handler_windows
