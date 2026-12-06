@@ -76,6 +76,7 @@ fun main() {
         watchLaterRepository = storage.watchLaterRepository,
         muteRepository = storage.muteRepository,
         accountRepository = accountRepo,
+        presetCollectionRepository = storage.presetCollectionRepository as? org.ptilo.core.domain.PresetCollectionSyncRepository,
     )
 
     val dispatcher = PtiloBridgeDispatcher(

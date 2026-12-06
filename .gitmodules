@@ -22,3 +22,6 @@
 [submodule "vendor/Prisma"]
 	path = vendor/Prisma
 	url = https://github.com/RarDog/Prisma.git
+[submodule "vendor/FlClash"]
+	path = vendor/FlClash
+	url = https://github.com/chen08209/FlClash.git

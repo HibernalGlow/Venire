@@ -37,6 +37,27 @@ void main() {
       );
 
       test(
+        'Quick Review load hits generated FRB with no Kotlin call',
+        () async {
+          final fallback = _UnexpectedFallback();
+          final selected = PtiloBackendRouter(
+            kotlinTransport: fallback,
+            rustTransport: transport,
+            config: PtiloBackendRoutingConfig.singleRustFirst,
+          );
+          final response = await selected.invoke('quick_review.load', {
+            'accountId': 900719925474,
+          });
+          expect(response.backend, 'rust-frb-2.12.0');
+          expect(response.ok, isTrue, reason: response.error?.message);
+          final loaded = (response.result as Map)['data'] as Map;
+          expect(loaded['accountId'], 900719925474);
+          expect(loaded, contains('state'));
+          expect(fallback.invocations, 0);
+        },
+      );
+
+      test(
         'preserves response IDs, success and error shape across reconnect',
         () async {
           await transport.connect();

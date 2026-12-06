@@ -1,0 +1,22 @@
+[package]
+name = "venire_source_core"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Framework-agnostic Rust native source, virtual book, download transport/sink, and zero-copy export projector for Venire (ADR-0020)."
+
+[dependencies]
+async-trait = "0.1"
+ptilo-contracts = { path = "../ptilo_rust/crates/ptilo-contracts" }
+ptilo-network = { path = "../ptilo_rust/crates/ptilo-network" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+tokio = { version = "1.44", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "io-util"] }
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+tempfile = "3"
