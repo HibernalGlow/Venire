@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:salomon_bottom_bar/salomon_bottom_bar.dart';
 
 import 'expressive_motion.dart';
+import 'theme_pack.dart';
 
 /// Content supplied by a module; Salomon owns selection and width animation.
 @immutable
@@ -35,11 +36,28 @@ class VenireFloatingNavigation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (destinations.isEmpty) {
+      return const SizedBox.shrink();
+    }
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final tokens = context.venireTokens;
     final reduceMotion =
         this.reduceMotion || MediaQuery.disableAnimationsOf(context);
-    final labelStyle = theme.textTheme.labelLarge!.copyWith(fontSize: 13);
+    final morphDuration =
+        reduceMotion ? Duration.zero : VenireMotion.navMorphTransition;
+    final morphCurve = tokens.defaultSpatial == VenireMotion.defaultSpatial
+        ? VenireMotion.standardSpatialCurve
+        : VenireSpringCurve(tokens.defaultSpatial);
+    final labelStyle = (theme.textTheme.labelLarge ?? const TextStyle())
+        .copyWith(fontSize: 13);
+    final safeSelectedIndex =
+        selectedIndex != null &&
+            selectedIndex! >= 0 &&
+            selectedIndex! < destinations.length
+        ? selectedIndex
+        : null;
+
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.only(bottom: 10),
@@ -49,16 +67,18 @@ class VenireFloatingNavigation extends StatelessWidget {
           heightFactor: 1,
           child: Material(
             color: scheme.primaryContainer,
-            shadowColor: scheme.shadow,
-            elevation: 3,
+            shadowColor: Colors.transparent,
+            elevation: 0,
             shape: const StadiumBorder(),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 // The package reserves a fixed 20dp label slot and uses a Row
                 // without flex. Keep scaled labels readable via SDK navigation
-                // when the slot or viewport cannot accommodate the content.
+                // when the slot or viewport cannot accommodate up to two
+                // simultaneously transitioning labels.
                 final scaler = MediaQuery.textScalerOf(context);
-                var requiredWidth = 12.0;
+                var maxExtra1 = 0.0;
+                var maxExtra2 = 0.0;
                 var labelFits = true;
                 for (final destination in destinations) {
                   final painter = TextPainter(
@@ -67,53 +87,80 @@ class VenireFloatingNavigation extends StatelessWidget {
                     textDirection: Directionality.of(context),
                     maxLines: 1,
                   )..layout();
-                  requiredWidth += 48 + painter.width + 6;
+                  final extra = painter.width + 6;
+                  if (extra >= maxExtra1) {
+                    maxExtra2 = maxExtra1;
+                    maxExtra1 = extra;
+                  } else if (extra > maxExtra2) {
+                    maxExtra2 = extra;
+                  }
                   labelFits = labelFits && painter.height <= 20;
                   painter.dispose();
                 }
+                final requiredWidth =
+                    12.0 + destinations.length * 48.0 + maxExtra1 + maxExtra2;
                 if (!labelFits || constraints.maxWidth < requiredWidth) {
-                  final index = selectedIndex;
-                  if (index == null) {
+                  final index = safeSelectedIndex;
+                  if (index == null || destinations.length < 2) {
                     return OverflowBar(
                       alignment: MainAxisAlignment.center,
                       children: [
                         for (final (i, item) in destinations.indexed)
                           IconButton(
+                            isSelected: index == null ? false : index == i,
                             tooltip: item.label,
                             color: scheme.onPrimaryContainer,
                             onPressed: () => onDestinationSelected(i),
-                            icon: item.icon,
+                            icon: Semantics(
+                              label: item.label,
+                              child: ExcludeSemantics(
+                                child: index == i
+                                    ? item.selectedIcon ?? item.icon
+                                    : item.icon,
+                              ),
+                            ),
                           ),
                       ],
                     );
                   }
-                  return NavigationBar(
-                    selectedIndex: index,
-                    animationDuration: reduceMotion ? Duration.zero : null,
-                    labelBehavior:
-                        NavigationDestinationLabelBehavior.onlyShowSelected,
-                    backgroundColor: Colors.transparent,
-                    indicatorColor: scheme.secondaryContainer,
-                    onDestinationSelected: onDestinationSelected,
-                    destinations: [
-                      for (final item in destinations)
-                        NavigationDestination(
-                          label: item.label,
-                          icon: item.icon,
-                          selectedIcon: item.selectedIcon,
-                        ),
-                    ],
+                  return NavigationBarTheme(
+                    data: NavigationBarTheme.of(context).copyWith(
+                      iconTheme: WidgetStateProperty.resolveWith((states) {
+                        final color = states.contains(WidgetState.selected)
+                            ? scheme.onSecondaryContainer
+                            : scheme.onPrimaryContainer;
+                        return IconThemeData(color: color, size: 24);
+                      }),
+                      labelTextStyle: WidgetStatePropertyAll(
+                        labelStyle.copyWith(color: scheme.onPrimaryContainer),
+                      ),
+                    ),
+                    child: NavigationBar(
+                      selectedIndex: index,
+                      animationDuration: morphDuration,
+                      labelBehavior:
+                          NavigationDestinationLabelBehavior.onlyShowSelected,
+                      backgroundColor: Colors.transparent,
+                      indicatorColor: scheme.secondaryContainer,
+                      onDestinationSelected: onDestinationSelected,
+                      destinations: [
+                        for (final item in destinations)
+                          NavigationDestination(
+                            label: item.label,
+                            icon: item.icon,
+                            selectedIcon: item.selectedIcon,
+                          ),
+                      ],
+                    ),
                   );
                 }
                 return IntrinsicWidth(
                   child: SalomonBottomBar(
                     margin: const EdgeInsets.all(6),
                     itemPadding: const EdgeInsets.all(12),
-                    curve: Curves.easeOutCubic,
-                    duration: reduceMotion
-                        ? Duration.zero
-                        : VenireMotion.navMorphTransition,
-                    currentIndex: selectedIndex ?? -1,
+                    curve: morphCurve,
+                    duration: morphDuration,
+                    currentIndex: safeSelectedIndex ?? -1,
                     selectedItemColor: scheme.onPrimaryContainer,
                     unselectedItemColor: scheme.onPrimaryContainer,
                     selectedColorOpacity: .14,
@@ -123,9 +170,9 @@ class VenireFloatingNavigation extends StatelessWidget {
                         SalomonBottomBarItem(
                           icon: Semantics(
                             label: item.label,
-                            selected: selectedIndex == index,
+                            selected: safeSelectedIndex == index,
                             child: ExcludeSemantics(
-                              child: selectedIndex == index
+                              child: safeSelectedIndex == index
                                   ? item.selectedIcon ?? item.icon
                                   : item.icon,
                             ),

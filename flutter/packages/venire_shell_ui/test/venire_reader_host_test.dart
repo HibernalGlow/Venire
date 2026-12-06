@@ -40,7 +40,19 @@ final class _FakeReaderProviderModule
   ) => const Center(child: Text('Rossi Workspace'));
 
   @override
-  Widget? buildImageReader(BuildContext context, OpenMediaRequest request) {
+  void cacheImageReaderPalette({
+    ColorScheme? colorScheme,
+    ColorScheme? lightScheme,
+    ColorScheme? darkScheme,
+    ThemeMode? themeMode,
+  }) {}
+
+  @override
+  Widget? buildImageReader(
+    BuildContext context,
+    OpenMediaRequest request, {
+    ColorScheme? colorScheme,
+  }) {
     buildReaderCount += 1;
     return Scaffold(
       appBar: AppBar(title: Text('EmbeddedReader:${request.title}')),

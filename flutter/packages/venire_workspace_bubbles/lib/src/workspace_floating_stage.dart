@@ -206,8 +206,7 @@ class _FloatingWindowSurface extends StatelessWidget {
       onTap: () {},
       child: Material(
         color: scheme.surface,
-        elevation: 16,
-        shadowColor: Colors.black.withValues(alpha: 0.28),
+        elevation: 0, shadowColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(VenireShapes.extraLarge),
           side: BorderSide(color: scheme.outlineVariant),
@@ -354,7 +353,7 @@ class FloatingBubbleStrip extends StatelessWidget {
       onTap: () {},
       child: Material(
         color: scheme.surfaceContainerHigh,
-        elevation: 10,
+        elevation: 0, shadowColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(VenireShapes.full),
           side: BorderSide(color: scheme.outlineVariant),

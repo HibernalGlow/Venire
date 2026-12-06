@@ -66,7 +66,7 @@ class WorkspaceContextBottomBar extends StatelessWidget {
         child: Material(
           key: ValueKey(barTestTag),
           color: scheme.surfaceContainerHigh,
-          elevation: 10,
+          elevation: 0, shadowColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(VenireShapes.full),
             side: BorderSide(color: scheme.outlineVariant),
@@ -195,7 +195,7 @@ class WorkspaceContextBottomBar extends StatelessWidget {
         color: rhythmMode
             ? scheme.surfaceContainerLow.withValues(alpha: 0.92)
             : scheme.surfaceContainerHigh,
-        elevation: 10,
+        elevation: 0, shadowColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(VenireShapes.full),
           side: BorderSide(

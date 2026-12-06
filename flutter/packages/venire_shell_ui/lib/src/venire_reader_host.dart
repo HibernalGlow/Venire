@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:venire_contracts/venire_contracts.dart';
+import 'package:venire_design_system/venire_design_system.dart';
 
 import 'ui_module.dart';
 import 'venire_host_shell.dart';
@@ -25,11 +28,69 @@ class VenireImageReaderHost extends StatefulWidget {
   const VenireImageReaderHost({
     super.key,
     required this.request,
+    this.colorScheme,
     this.fallback,
   });
 
   final OpenMediaRequest request;
+
+  /// 可选的一次性配色覆盖：传入后会自动缓存到阅读器引擎，后续打开可省略此参数。
+  final ColorScheme? colorScheme;
   final WidgetBuilder? fallback;
+
+  static VenireEmbeddedImageReaderProvider? _resolveProviderFromShell(
+    VenireShellController? shell,
+  ) {
+    if (shell == null) return null;
+    for (final module in shell.modules) {
+      if (module is VenireEmbeddedImageReaderProvider) return module;
+    }
+    return null;
+  }
+
+  /// 将宿主或调用方当前配色同步并缓存到嵌入式图片阅读器中，后续打开无需重复传参。
+  static void syncPalette(
+    BuildContext context, {
+    ColorScheme? colorScheme,
+    ColorScheme? lightScheme,
+    ColorScheme? darkScheme,
+    ThemeMode? themeMode,
+  }) {
+    final provider = _resolveProviderFromShell(VenireShellScope.maybeOf(context));
+    if (provider == null) return;
+    if (colorScheme != null || lightScheme != null || darkScheme != null) {
+      provider.cacheImageReaderPalette(
+        colorScheme: colorScheme,
+        lightScheme: lightScheme,
+        darkScheme: darkScheme,
+        themeMode: themeMode,
+      );
+      return;
+    }
+    final colorScope = VenireColorScope.maybeOf(context);
+    if (colorScope != null) {
+      provider.cacheImageReaderPalette(
+        lightScheme: colorScope.colors.light,
+        darkScheme: colorScope.colors.dark,
+        themeMode: colorScope.themeMode,
+      );
+      return;
+    }
+    provider.cacheImageReaderPalette(colorScheme: Theme.of(context).colorScheme);
+  }
+
+  /// 后台静默预热嵌入式图片阅读器（Rossi Rust 引擎 + SQLite + BLoC + 配色缓存），
+  /// 避免首次点击看图时冷启动闪现加载圈。
+  static void prewarm(BuildContext context) {
+    final shell = VenireShellScope.maybeOf(context);
+    final provider = _resolveProviderFromShell(shell);
+    if (shell == null || provider == null) return;
+    syncPalette(context);
+    final id = provider.descriptor.id;
+    if (shell.statusOf(id) == ModuleStatus.dormant) {
+      unawaited(shell.ensureModuleInitialized(id));
+    }
+  }
 
   @override
   State<VenireImageReaderHost> createState() => _VenireImageReaderHostState();
@@ -39,18 +100,12 @@ class _VenireImageReaderHostState extends State<VenireImageReaderHost> {
   Future<void>? _initFuture;
   Widget? _cachedReader;
   OpenMediaRequest? _cachedRequest;
+  ColorScheme? _cachedColorScheme;
   VenireEmbeddedImageReaderProvider? _cachedProvider;
 
   VenireEmbeddedImageReaderProvider? _resolveProvider(
     VenireShellController shell,
-  ) {
-    for (final module in shell.modules) {
-      if (module is VenireEmbeddedImageReaderProvider) {
-        return module;
-      }
-    }
-    return null;
-  }
+  ) => VenireImageReaderHost._resolveProviderFromShell(shell);
 
   void _startInit(VenireShellController shell, String moduleId) {
     if (_initFuture != null) return;
@@ -65,7 +120,8 @@ class _VenireImageReaderHostState extends State<VenireImageReaderHost> {
 
   void _scheduleInit(VenireShellController shell, String moduleId) {
     if (_initFuture != null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    // 用 microtask 替代 postFrameCallback：若未提前预热，消除额外 1 帧空转延迟。
+    Future<void>.microtask(() {
       if (!mounted || _initFuture != null) return;
       _startInit(shell, moduleId);
     });
@@ -127,9 +183,15 @@ class _VenireImageReaderHostState extends State<VenireImageReaderHost> {
 
     if (_cachedReader == null ||
         !identical(_cachedRequest, widget.request) ||
+        _cachedColorScheme != widget.colorScheme ||
         !identical(_cachedProvider, provider)) {
-      _cachedReader = provider.buildImageReader(context, widget.request);
+      _cachedReader = provider.buildImageReader(
+        context,
+        widget.request,
+        colorScheme: widget.colorScheme,
+      );
       _cachedRequest = widget.request;
+      _cachedColorScheme = widget.colorScheme;
       _cachedProvider = provider;
     }
 

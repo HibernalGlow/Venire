@@ -10,6 +10,14 @@ final class VenireColorSchemes {
 
   final ColorScheme light;
   final ColorScheme dark;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is VenireColorSchemes && light == other.light && dark == other.dark;
+
+  @override
+  int get hashCode => Object.hash(light, dark);
 }
 
 /// Platform palette acquisition belongs at the app root, not in widgets or pages.
@@ -26,6 +34,10 @@ class VenireSystemColorsBuilder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!enabled) return builder(null);
+    // Pages, modules, and nested MaterialApps must reuse the host's resolved
+    // palette instead of querying the platform channel a second time.
+    final inherited = VenireColorScope.maybeOf(context);
+    if (inherited != null) return builder(inherited.colors);
     return DynamicColorBuilder(
       builder: (light, dark) => builder(
         light == null || dark == null

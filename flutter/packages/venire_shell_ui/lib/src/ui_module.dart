@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 
 /// 带 Flutter UI 渲染能力的隔离模块契约。
@@ -24,7 +24,20 @@ abstract interface class VenireEmbeddedPanelModule implements VenireUiModule {
 /// 调用方（如 Ptilo）直接渲染返回的 Widget，无需跨模块跳转或 import `module_rossi`。
 abstract interface class VenireEmbeddedImageReaderProvider
     implements VenireUiModule {
-  Widget? buildImageReader(BuildContext context, OpenMediaRequest request);
+  /// 缓存调用方传入的配色方案（支持单色板或亮/暗双色板），后续打开阅读器自动复用，
+  /// 调用方无需每次打开都重复传参。
+  void cacheImageReaderPalette({
+    ColorScheme? colorScheme,
+    ColorScheme? lightScheme,
+    ColorScheme? darkScheme,
+    ThemeMode? themeMode,
+  });
+
+  Widget? buildImageReader(
+    BuildContext context,
+    OpenMediaRequest request, {
+    ColorScheme? colorScheme,
+  });
 
   /// 提供原地内嵌的图片/漫画阅读器设置与操作绑定面板（直接读写 Rossi 配置源）。
   Widget? buildImageReaderSettings(BuildContext context);

@@ -61,7 +61,8 @@ class _FloatingWorkspaceBubbleButtonState
                 color: focused
                     ? scheme.primaryContainer
                     : scheme.surfaceContainerHighest,
-                elevation: 10,
+                elevation: 0,
+                shadowColor: Colors.transparent,
                 shape: CircleBorder(
                   side: BorderSide(
                     color: focused ? scheme.primary : scheme.outlineVariant,
@@ -236,7 +237,8 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
                         color: _dropHot
                             ? scheme.error
                             : scheme.errorContainer,
-                        elevation: 8,
+                        elevation: 0,
+                shadowColor: Colors.transparent,
                         shape: const StadiumBorder(),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
@@ -294,7 +296,8 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
                       ),
                       child: Material(
                         color: scheme.surfaceContainerLow,
-                        elevation: 12,
+                        elevation: 0,
+                shadowColor: Colors.transparent,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(
                             VenireShapes.extraLarge,
@@ -479,7 +482,7 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
         return Material(
           key: const ValueKey('bubble_bar_stashed'),
           color: scheme.inverseSurface.withValues(alpha: 0.9),
-          elevation: 6,
+          elevation: 0, shadowColor: Colors.transparent,
           shape: const StadiumBorder(),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -594,7 +597,8 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
         return Material(
           key: const ValueKey('bubble_bar_expanded'),
           color: scheme.surfaceContainer,
-          elevation: 12,
+          elevation: 0,
+                shadowColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(28),
             side: BorderSide(color: scheme.outlineVariant),
