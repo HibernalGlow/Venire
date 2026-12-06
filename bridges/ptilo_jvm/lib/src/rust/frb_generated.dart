@@ -71,7 +71,7 @@ class PtiloRustLib
   String get codegenVersion => '2.12.0';
 
   @override
-  int get rustContentHash => 216165179;
+  int get rustContentHash => -1584342965;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -85,6 +85,11 @@ class PtiloRustLib
 
 abstract class PtiloRustLibApi extends BaseApi {
   Future<void> crateApiInitPtiloFrb();
+
+  Future<String> crateApiPtiloFrbDispatchJson({
+    required String method,
+    required String paramsJson,
+  });
 
   String crateApiPtiloFrbInspectSqliteJson({required String dbPath});
 
@@ -144,13 +149,48 @@ class PtiloRustLibApiImpl extends PtiloRustLibApiImplPlatform
       const TaskConstMeta(debugName: "init_ptilo_frb", argNames: []);
 
   @override
+  Future<String> crateApiPtiloFrbDispatchJson({
+    required String method,
+    required String paramsJson,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(method, serializer);
+          sse_encode_String(paramsJson, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 2,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiPtiloFrbDispatchJsonConstMeta,
+        argValues: [method, paramsJson],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPtiloFrbDispatchJsonConstMeta =>
+      const TaskConstMeta(
+        debugName: "ptilo_frb_dispatch_json",
+        argNames: ["method", "paramsJson"],
+      );
+
+  @override
   String crateApiPtiloFrbInspectSqliteJson({required String dbPath}) {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(dbPath, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 2)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 3)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -175,7 +215,7 @@ class PtiloRustLibApiImpl extends PtiloRustLibApiImplPlatform
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 3)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 4)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -202,7 +242,7 @@ class PtiloRustLibApiImpl extends PtiloRustLibApiImplPlatform
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(engine, serializer);
           sse_encode_list_String(rawTags, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 4)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 5)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -232,7 +272,7 @@ class PtiloRustLibApiImpl extends PtiloRustLibApiImplPlatform
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(strokeJson, serializer);
           sse_encode_list_String(activeScopes, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 5)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -264,7 +304,7 @@ class PtiloRustLibApiImpl extends PtiloRustLibApiImplPlatform
           sse_encode_String(worksJson, serializer);
           sse_encode_String(filterJson, serializer);
           sse_encode_bool(aiTagAssist, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 7)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,

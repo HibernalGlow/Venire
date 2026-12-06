@@ -2,14 +2,10 @@ import 'dart:io';
 
 import 'ptilo_backend_router.dart';
 import 'ptilo_core_transport.dart';
-import 'vendor_reused/ptilo_single_rust_transport.dart';
-import 'vendor_reused/ptilo_vendor_pixiv_ffi.dart';
+import 'ptilo_rust_frb_transport.dart';
 
-/// 自动定位单 Rust 原生动态库 `libptilo_vendor_pixiv` 与（正在逐步淘汰的）
-/// Kotlin `ptilo-bridge-daemon` 兜底守护进程。
-/// - 默认优先启用单 Rust 引擎（`PtiloSingleRustTransport`），仅对尚未迁移的遗留域回退 Kotlin；
-/// - 若设置 `PTILO_DISABLE_RUST_ENGINE=1` 则强制回退纯 Kotlin；
-/// - 在 `flutter test` 环境或两者均未构建时回退 `LoopbackPtiloTransport`。
+/// Resolves the canonical Rust library for generated FRB bindings and the
+/// optional desktop Kotlin compatibility daemon.
 final class PtiloDaemonLocator {
   const PtiloDaemonLocator._();
 
@@ -28,7 +24,7 @@ final class PtiloDaemonLocator {
   }
 
   /// 自动探测与 Ptilo CMP 共用的唯一单 Rust 动态库 `libptilo_uniffi` 路径。
-  static String? locateVendorPixivLibrary() {
+  static String? locateRustLibrary() {
     if (Platform.environment.containsKey('FLUTTER_TEST')) return null;
 
     final envLib =
@@ -38,7 +34,14 @@ final class PtiloDaemonLocator {
       return envLib;
     }
 
-    final libName = PtiloVendorPixivFfi.defaultLibraryName();
+    final libName = Platform.isWindows
+        ? 'ptilo_uniffi.dll'
+        : Platform.isMacOS || Platform.isIOS
+        ? 'libptilo_uniffi.dylib'
+        : 'libptilo_uniffi.so';
+    final exeDir = File(Platform.resolvedExecutable).parent.path;
+    final bundleFrameworks = '$exeDir/../Frameworks/$libName';
+    if (File(bundleFrameworks).existsSync()) return bundleFrameworks;
     final relativePaths = [
       'core/ptilo_rust/target/release/$libName',
       'core/ptilo_rust/target/debug/$libName',
@@ -57,9 +60,6 @@ final class PtiloDaemonLocator {
     final tmpDebug = '/tmp/venire-ptilo-target/debug/$libName';
     if (File(tmpDebug).existsSync()) return tmpDebug;
 
-    final exeDir = File(Platform.resolvedExecutable).parent.path;
-    final bundleFrameworks = '$exeDir/../Frameworks/$libName';
-    if (File(bundleFrameworks).existsSync()) return bundleFrameworks;
     return null;
   }
 
@@ -71,33 +71,27 @@ final class PtiloDaemonLocator {
     return createSingleRustTransport();
   }
 
-  /// 装配单 Rust 原生传输层；若同时存在 Kotlin 守护进程则包裹进 `PtiloBackendRouter`
-  /// 仅对遗留方法（如 `sync.*` / `settings.*`）做最后兜底，否则纯单 Rust 独立运行。
+  /// 装配 FRB 传输层；若有 Kotlin 兼容后端则由 `PtiloBackendRouter` 管理回退，
+  /// 否则只运行 Rust 后端。
   static PtiloCoreTransport createSingleRustTransport({
     PtiloCoreTransport? legacyKotlinFallback,
     PtiloBackendRoutingConfig routingConfig =
         PtiloBackendRoutingConfig.singleRustFirst,
   }) {
-    final vendorLib = locateVendorPixivLibrary();
+    final vendorLib = locateRustLibrary();
     if (vendorLib == null) {
       return legacyKotlinFallback ?? _createKotlinOrLoopbackTransport();
     }
 
-    try {
-      final rustTransport = PtiloSingleRustTransport(
-        PtiloVendorPixivFfi.open(libraryPath: vendorLib),
-      );
-      final kotlin = legacyKotlinFallback ?? _createKotlinOnlyTransport();
-      if (kotlin == null) return rustTransport;
-
-      return PtiloBackendRouter(
-        kotlinTransport: kotlin,
-        rustTransport: rustTransport,
-        config: routingConfig,
-      );
-    } catch (_) {
-      return legacyKotlinFallback ?? _createKotlinOrLoopbackTransport();
-    }
+    final rust = PtiloRustFrbTransport(libraryPath: vendorLib);
+    final kotlin = legacyKotlinFallback ?? _createKotlinOnlyTransport();
+    return kotlin == null
+        ? rust
+        : PtiloBackendRouter(
+            kotlinTransport: kotlin,
+            rustTransport: rust,
+            config: routingConfig,
+          );
   }
 
   /// 兼容旧名。
@@ -117,7 +111,8 @@ final class PtiloDaemonLocator {
     final env = Map<String, String>.from(Platform.environment);
     const homebrewJdk21 =
         '/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home';
-    if (!env.containsKey('JAVA_HOME') && Directory(homebrewJdk21).existsSync()) {
+    if (!env.containsKey('JAVA_HOME') &&
+        Directory(homebrewJdk21).existsSync()) {
       env['JAVA_HOME'] = homebrewJdk21;
     }
     return PtiloNdjsonDaemonTransport(

@@ -1,0 +1,143 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:test/test.dart';
+
+void main() {
+  final library = PtiloDaemonLocator.locateRustLibrary();
+  group(
+    'Ptilo generated FRB runtime',
+    skip: library == null ? 'Build the Ptilo Rust library first' : false,
+    () {
+      late PtiloRustFrbTransport transport;
+
+      setUp(() {
+        transport = PtiloRustFrbTransport(libraryPath: library);
+      });
+      tearDown(() => transport.disconnect());
+
+      test(
+        'the default factory hits FRB rather than the Kotlin fallback',
+        () async {
+          final fallback = _UnexpectedFallback();
+          final selected = PtiloDaemonLocator.createSingleRustTransport(
+            legacyKotlinFallback: fallback,
+          );
+          addTearDown(selected.disconnect);
+          await selected.connect();
+          expect(fallback.isConnected, isFalse);
+          final response = await selected.invoke('search.parse_smart_route', {
+            'input': 'https://www.pixiv.net/artworks/42',
+          });
+          expect(response.ok, isTrue, reason: response.error?.message);
+          expect(response.backend, 'rust-frb-2.12.0');
+          expect(fallback.invocations, 0);
+        },
+      );
+
+      test(
+        'preserves response IDs, success and error shape across reconnect',
+        () async {
+          await transport.connect();
+          expect(transport.isConnected, isTrue);
+          final responses = await Future.wait([
+            transport.invoke('system.ping'),
+            transport.invoke('media.fetch_image'), // Missing required URL.
+            transport.invoke('system.capabilities'),
+          ]);
+          expect(responses.map((r) => r.id), ['frb_1', 'frb_2', 'frb_3']);
+          expect(responses.map((r) => r.ok), [true, false, true]);
+          expect(responses.map((r) => r.backend).toSet(), {'rust-frb-2.12.0'});
+          expect(responses[1].error?.code, 'VENDOR_PIXIV_ERROR');
+
+          await transport.disconnect();
+          expect(transport.isConnected, isFalse);
+          final afterReconnect = await transport.invoke('system.ping');
+          expect(afterReconnect.id, 'frb_4');
+          expect(afterReconnect.result, responses.first.result);
+          expect(transport.isConnected, isTrue);
+        },
+      );
+
+      test(
+        'slow native image fetch leaves caller and foreground RPC responsive',
+        () async {
+          final cache = await Directory.systemTemp.createTemp(
+            'ptilo-worker-test-',
+          );
+          final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+          final requestStarted = Completer<void>();
+          final allowResponse = Completer<void>();
+          server.listen((request) async {
+            requestStarted.complete();
+            // Leave the native call blocked until the caller tests responsiveness.
+            await allowResponse.future.timeout(
+              const Duration(seconds: 4),
+              onTimeout: () {},
+            );
+            try {
+              request.response.add([1, 2, 3, 4]);
+              await request.response.close();
+            } on SocketException {
+              // The server may be closed by the test's failure cleanup.
+            }
+          });
+          final pending = transport.invoke('media.fetch_image', {
+            'url': 'http://127.0.0.1:${server.port}/test.jpg',
+            'cacheDir': cache.path,
+          });
+          try {
+            await requestStarted.future.timeout(const Duration(seconds: 3));
+            // This request completes while Rust is still waiting on the image.
+            final ping = await transport
+                .invoke('system.ping')
+                .timeout(const Duration(seconds: 2));
+            expect(ping.ok, isTrue, reason: ping.error?.message);
+            expect(allowResponse.isCompleted, isFalse);
+
+            // Disconnect does not close the shared FRB engine mid-request.
+            final disconnected = transport.disconnect();
+            expect(transport.isConnected, isFalse);
+            allowResponse.complete();
+            final image = await pending.timeout(const Duration(seconds: 3));
+            expect(image.ok, isTrue, reason: image.error?.message);
+            final payload = image.result as Map<String, Object?>;
+            expect(await File(payload['path'] as String).readAsBytes(), [
+              1,
+              2,
+              3,
+              4,
+            ]);
+            await disconnected;
+          } finally {
+            if (!allowResponse.isCompleted) allowResponse.complete();
+            await server.close(force: true);
+            await transport.disconnect();
+            await cache.delete(recursive: true);
+          }
+        },
+      );
+    },
+  );
+}
+
+final class _UnexpectedFallback implements PtiloCoreTransport {
+  int invocations = 0;
+  @override
+  bool isConnected = false;
+  @override
+  String get transportName => 'unexpected-kotlin-fallback';
+  @override
+  Future<void> connect() async => isConnected = true;
+  @override
+  Future<void> disconnect() async => isConnected = false;
+  @override
+  Future<PtiloBridgeResponse> invoke(
+    String method, [
+    Map<String, Object?> params = const {},
+  ]) async {
+    invocations++;
+    throw StateError('Unexpected fallback for $method');
+  }
+}

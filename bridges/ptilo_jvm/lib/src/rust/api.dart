@@ -9,6 +9,16 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `facade`
 
+/// FRB schedules this normal (non-sync) binding on a worker thread. The
+/// engine owns its Tokio runtime and the same dispatch contract used by CMP.
+Future<String> ptiloFrbDispatchJson({
+  required String method,
+  required String paramsJson,
+}) => PtiloRustLib.instance.api.crateApiPtiloFrbDispatchJson(
+  method: method,
+  paramsJson: paramsJson,
+);
+
 String ptiloFrbPing() => PtiloRustLib.instance.api.crateApiPtiloFrbPing();
 
 String ptiloFrbRecognizeGestureJson({

@@ -1,3 +1,5 @@
+import 'dart:developer' as developer;
+
 import 'ptilo_bridge_models.dart';
 import 'ptilo_core_transport.dart';
 
@@ -10,9 +12,8 @@ final class PtiloBackendRoutingConfig {
     this.fallbackToKotlinOnRustError = true,
   });
 
-  /// Single-Rust-First preset: routes all 18 Rust-implemented domains to the
-  /// unified `libptilo_vendor_pixiv` native engine and falls back to Kotlin
-  /// only for legacy domains (`sync.*`, `settings.*`) during final Kotlin phase-out.
+  /// Send Rust-backed domains through the generated FRB binding first.
+  /// Kotlin remains a compatibility fallback during the migration.
   static const PtiloBackendRoutingConfig singleRustFirst =
       PtiloBackendRoutingConfig(
         rustCapabilityPrefixes: {
@@ -96,7 +97,19 @@ final class PtiloBackendRouter implements PtiloCoreTransport {
   @override
   Future<void> connect() async {
     if (config.rustCapabilityPrefixes.isNotEmpty) {
-      await rustTransport.connect();
+      try {
+        await rustTransport.connect();
+        // Pure Kotlin remains lazy unless this caller actually takes fallback.
+        return;
+      } catch (error, stack) {
+        if (!config.fallbackToKotlinOnRustError) rethrow;
+        developer.log(
+          'Rust transport initialization failed; trying Kotlin compatibility',
+          name: 'PtiloBackendRouter',
+          error: error,
+          stackTrace: stack,
+        );
+      }
     }
     await kotlinTransport.connect();
   }

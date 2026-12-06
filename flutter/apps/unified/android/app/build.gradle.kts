@@ -1,5 +1,9 @@
 import java.util.Properties
 import java.io.File
+import java.net.URI
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 
 plugins {
     id("com.android.application")
@@ -50,6 +54,7 @@ fun loadKeystoreProperties(): Pair<Properties, File?>? {
 }
 
 val keystore = loadKeystoreProperties()
+val ptiloRustJniLibsDir = layout.buildDirectory.dir("generated/ptiloRustJniLibs")
 
 android {
     namespace = "com.hibernalglow.venire"
@@ -122,6 +127,7 @@ android {
         getByName("profile").signingConfig = sharedSigning
         getByName("release") {
             signingConfig = sharedSigning
+            proguardFiles("proguard-ptilo-rust.pro")
         }
     }
 
@@ -130,7 +136,8 @@ android {
     sourceSets {
         getByName("main") {
             kotlin.srcDir("../../../../../core_jvm/ptilo_bridge/src/shared/kotlin")
-            jniLibs.srcDir(libcppJniLibsDir)
+            jniLibs.srcDir(libcppJniLibsDir.get().asFile)
+            jniLibs.srcDir(ptiloRustJniLibsDir.get().asFile)
         }
     }
 
@@ -144,6 +151,42 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
+    }
+}
+
+// The global Gradle mirror can skip the vendor's custom Maven repository.
+// Fetch the upstream AAR by immutable revision, verify it, then expose it as a file dependency.
+val ptiloVerifierVersion = "0.2.0"
+val ptiloVerifierRevision = "1aa691352a5e0c215210dfc9a3c2f2078639dc91"
+val ptiloVerifierSha = "aa021794230fbc2f0be355999e2cf67398dd563de066a2e17001ffbd0b69101b"
+val ptiloVerifierName = "rustls-platform-verifier-$ptiloVerifierVersion.aar"
+val ptiloVerifierUrl = "https://raw.githubusercontent.com/rustls/rustls-platform-verifier/" +
+    "$ptiloVerifierRevision/android-release-support/maven/org/rustls/rustls-platform-verifier/" +
+    "$ptiloVerifierVersion/$ptiloVerifierName"
+val ptiloVerifierAar = layout.buildDirectory.file("generated/ptiloVerifier/$ptiloVerifierName")
+val preparePtiloVerifier = tasks.register("preparePtiloVerifier") {
+    inputs.property("url", ptiloVerifierUrl)
+    inputs.property("sha256", ptiloVerifierSha)
+    outputs.file(ptiloVerifierAar)
+    doLast {
+        val destination = ptiloVerifierAar.get().asFile.toPath()
+        Files.createDirectories(destination.parent)
+        val download = Files.createTempFile(destination.parent, "verifier-", ".aar")
+        try {
+            val connection = URI.create(ptiloVerifierUrl).toURL().openConnection().apply {
+                connectTimeout = 15_000
+                readTimeout = 30_000
+            }
+            connection.getInputStream().use {
+                Files.copy(it, download, StandardCopyOption.REPLACE_EXISTING)
+            }
+            val sha = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(download))
+                .joinToString("") { "%02x".format(it) }
+            check(sha == ptiloVerifierSha) { "Unexpected SHA-256 for $ptiloVerifierName: $sha" }
+            Files.move(download, destination, StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            Files.deleteIfExists(download)
+        }
     }
 }
 
@@ -169,6 +212,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.0")
     implementation("com.squareup.okhttp3:okhttp:5.3.2")
+    implementation(files(ptiloVerifierAar).builtBy(preparePtiloVerifier))
 }
 
 flutter {
@@ -182,11 +226,11 @@ val prepareLibcppShared = tasks.register("prepareLibcppShared") {
     val outDir = layout.buildDirectory.dir("generated/libcppJniLibs")
     val appExt = project.extensions.getByType(com.android.build.api.dsl.ApplicationExtension::class.java)
     val configuredNdkVersion = appExt.ndkVersion
-    val configuredNdkDir = runCatching { appExt.ndkDirectory }.getOrNull()
+    val configuredNdkDir = androidComponents.sdkComponents.ndkDirectory
     outputs.dir(outDir)
     doLast {
         val ndkDir = sequenceOf(
-            configuredNdkDir,
+            configuredNdkDir.orNull?.asFile,
             System.getenv("ANDROID_NDK_HOME")?.let(::File),
             System.getenv("ANDROID_NDK_ROOT")?.let(::File),
             System.getenv("ANDROID_HOME")?.let { File(it, "ndk/$configuredNdkVersion") },
@@ -219,9 +263,36 @@ val prepareLibcppShared = tasks.register("prepareLibcppShared") {
     }
 }
 
+val ptiloRepo = rootProject.layout.projectDirectory.dir("../../../..")
+val ptiloPlatforms = providers.gradleProperty("target-platform")
+    .orElse("android-arm,android-arm64,android-x64")
+val androidApp = extensions.getByType(com.android.build.api.dsl.ApplicationExtension::class.java)
+val ptiloNdk = androidComponents.sdkComponents.ndkDirectory
+val ptiloMinSdk = checkNotNull(androidApp.defaultConfig.minSdk)
+val buildPtiloRust = tasks.register<Exec>("buildPtiloRust") {
+    val script = ptiloRepo.file("tools/ptilo_native/build_android.sh").asFile
+    inputs.file(script)
+    inputs.files(fileTree(ptiloRepo.dir("vendor/ptilo/rust")) {
+        include("**/*.rs", "**/Cargo.toml", "Cargo.lock", "**/*.sql")
+        exclude("target/**")
+    })
+    inputs.files(fileTree(ptiloRepo.dir("vendor/ptilo/upstream/pixiv-api")) {
+        include("Cargo.toml", "src/**")
+    })
+    inputs.property("targetPlatforms", ptiloPlatforms)
+    inputs.property("minSdk", ptiloMinSdk)
+    inputs.property("ndk", ptiloNdk.map { it.asFile.absolutePath })
+    outputs.dir(ptiloRustJniLibsDir)
+    val platforms = ptiloPlatforms.get().split(',').filter { it.isNotBlank() }
+    commandLine(
+        listOf("bash", script.absolutePath, ptiloNdk.get().asFile.absolutePath, ptiloMinSdk.toString(),
+            ptiloRustJniLibsDir.get().asFile.absolutePath) + platforms,
+    )
+}
+
 tasks.matching { it.name == "preBuild" || (it.name.startsWith("merge") && it.name.endsWith("JniLibFolders")) }
     .configureEach {
-        dependsOn(prepareLibcppShared)
+        dependsOn(prepareLibcppShared, buildPtiloRust)
     }
 
 // 门禁：debug / profile / release 必须共用同一个 applicationId。

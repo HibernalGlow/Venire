@@ -7,49 +7,18 @@ import 'ptilo_core_transport.dart';
 import 'rust/api.dart';
 import 'rust/frb_generated.dart';
 
-/// FRB 2.12.0 Rust Core transport implementing [PtiloCoreTransport].
-/// Can be paired with [PtiloBackendRouter] to migrate capabilities off the
-/// Kotlin NDJSON Daemon / Android MethodChannel one domain at a time.
-/// When [vendorPixivDispatcher] is attached (backed by `core/ptilo_vendor_pixiv`
-/// wrapping `vendor/pixiv-api`), Pixiv App API methods execute directly in Rust.
+/// The generated FRB 2.12 binding is the only Flutter entry to the Rust engine.
+/// All RPCs, including IO, dispatch on FRB workers rather than the UI isolate.
 final class PtiloRustFrbTransport implements PtiloCoreTransport {
-  PtiloRustFrbTransport({this.externalLibrary, this.vendorPixivDispatcher});
+  PtiloRustFrbTransport({this.libraryPath, this.prepareImageCache});
 
-  final ExternalLibrary? externalLibrary;
-  final PtiloVendorPixivDispatcher? vendorPixivDispatcher;
+  final String? libraryPath;
 
-  static const Set<String> _vendorPixivMethods = {
-    'auth.status',
-    'auth.login_refresh_token',
-    'feed.home',
-    'feed.new_illusts',
-    'feed.following',
-    'ranking.feed',
-    'search.trending_tags',
-    'search.illustrations',
-    'illustration.detail',
-    'illustration.related',
-    'illustration.comments',
-    'illustration.ugoira_metadata',
-    'bookmark.list',
-    'bookmark.add',
-    'bookmark.remove',
-    'user.detail',
-    'user.illustrations',
-    'user.manga',
-    'user.novels',
-    'user.bookmarks',
-    'user.follow',
-    'user.unfollow',
-    'novel.recommended',
-    'novel.following',
-    'novel.read',
-    'media.fetch_image',
-    'download.illust',
-    'illustration.ugoira_to_gif',
-    'system.resolve_pixiv_ip',
-  };
-
+  /// Android prepares the shared process storage and supplies its private
+  /// image cache directory before the first generated Rust call.
+  final Future<String> Function()? prepareImageCache;
+  static Future<String?>? _initializing;
+  String? _imageCacheDirectory;
   bool _connected = false;
   int _seq = 0;
 
@@ -62,14 +31,31 @@ final class PtiloRustFrbTransport implements PtiloCoreTransport {
   @override
   Future<void> connect() async {
     if (_connected) return;
-    if (!PtiloRustLib.instance.initialized) {
-      await PtiloRustLib.init(externalLibrary: externalLibrary);
+    final initialization = _initializing ??= Future.sync(() async {
+      final cacheDirectory = await prepareImageCache?.call();
+      if (PtiloRustLib.instance.initialized) return cacheDirectory;
+      final path = libraryPath;
+      // Opening the library is handled by the FRB runtime. No symbols are
+      // looked up or invoked here outside the generated bindings.
+      final library = path == null ? null : ExternalLibrary.open(path);
+      await PtiloRustLib.init(externalLibrary: library);
+      return cacheDirectory;
+    });
+    try {
+      _imageCacheDirectory = await initialization;
+      _connected = true;
+    } catch (_) {
+      if (!PtiloRustLib.instance.initialized &&
+          identical(_initializing, initialization)) {
+        _initializing = null;
+      }
+      rethrow;
     }
-    _connected = true;
   }
 
   @override
   Future<void> disconnect() async {
+    // FRB is process-scoped, shared by all Ptilo hosts in this isolate.
     _connected = false;
   }
 
@@ -78,79 +64,45 @@ final class PtiloRustFrbTransport implements PtiloCoreTransport {
     String method, [
     Map<String, Object?> params = const {},
   ]) async {
-    if (!_connected) {
-      await connect();
-    }
     final id = 'frb_${++_seq}';
     try {
-      switch (method) {
-        case 'system.ping':
-          return PtiloBridgeResponse(
-            id: id,
-            ok: true,
-            result: {'pong': 'true', 'engine': ptiloFrbPing()},
-          );
-        case 'gesture.recognize':
-          final strokeJson = jsonEncode({
-            'points': params['points'] ?? const <Object?>[],
-          });
-          final scopes =
-              (params['activeScopes'] as List<Object?>? ?? const ['global'])
-                  .map((e) => e.toString())
-                  .toList();
-          final raw = ptiloFrbRecognizeGestureJson(
-            strokeJson: strokeJson,
-            activeScopes: scopes,
-          );
-          return PtiloBridgeResponse(id: id, ok: true, result: jsonDecode(raw));
-        case 'ranking.secondary_filter':
-          final raw = ptiloFrbSecondaryFilterJson(
-            worksJson: jsonEncode(params['works'] ?? const <Object?>[]),
-            filterJson: jsonEncode(
-              params['filter'] ?? const <String, Object?>{},
-            ),
-            aiTagAssist: params['aiTagAssist'] as bool? ?? true,
-          );
-          return PtiloBridgeResponse(id: id, ok: true, result: jsonDecode(raw));
-        case 'booru.plan_query':
-          final raw = ptiloFrbPlanBooruQueryJson(
-            engine: (params['engine'] ?? 'danbooru').toString(),
-            rawTags: (params['tags'] as List<Object?>? ?? const <Object?>[])
-                .map((e) => e.toString())
-                .toList(),
-          );
-          return PtiloBridgeResponse(id: id, ok: true, result: jsonDecode(raw));
-        case 'storage.inspect':
-          final dbPath = (params['dbPath'] ?? '').toString();
-          final raw = ptiloFrbInspectSqliteJson(dbPath: dbPath);
-          return PtiloBridgeResponse(id: id, ok: true, result: jsonDecode(raw));
-        default:
-          if (vendorPixivDispatcher != null &&
-              _vendorPixivMethods.contains(method)) {
-            final raw = await vendorPixivDispatcher!(
-              method,
-              jsonEncode(params),
-            );
-            return PtiloBridgeResponse(
-              id: id,
-              ok: true,
-              result: jsonDecode(raw),
-            );
-          }
-          return PtiloBridgeResponse(
-            id: id,
-            ok: false,
-            error: PtiloBridgeError(
-              code: 'RUST_UNIMPLEMENTED',
-              message: '方法尚未迁入 Rust FRB，交由路由回退: $method',
-              retryable: false,
-            ),
-          );
+      await connect();
+      final imageCacheDirectory = _imageCacheDirectory;
+      final rpcParams =
+          method == 'media.fetch_image' &&
+              imageCacheDirectory != null &&
+              !params.containsKey('cacheDir')
+          ? {...params, 'cacheDir': imageCacheDirectory}
+          : params;
+      final raw = await ptiloFrbDispatchJson(
+        method: method,
+        paramsJson: jsonEncode(rpcParams),
+      );
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, Object?> && decoded['ok'] == false) {
+        final err = decoded['error'] as Map<String, Object?>?;
+        return PtiloBridgeResponse(
+          id: id,
+          ok: false,
+          backend: transportName,
+          error: PtiloBridgeError(
+            code: (err?['code'] as String?) ?? 'RUST_FRB_ERROR',
+            message: (err?['message'] as String?) ?? 'Rust dispatch failed',
+            retryable: (err?['retryable'] as bool?) ?? false,
+          ),
+        );
       }
+      return PtiloBridgeResponse(
+        id: id,
+        ok: true,
+        result: decoded,
+        backend: transportName,
+      );
     } catch (e) {
       return PtiloBridgeResponse(
         id: id,
         ok: false,
+        backend: transportName,
         error: PtiloBridgeError(
           code: 'RUST_FRB_ERROR',
           message: e.toString(),
