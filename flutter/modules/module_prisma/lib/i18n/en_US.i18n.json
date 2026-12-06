@@ -1,0 +1,31 @@
+{
+  "@@locale": "en_US",
+  "prisma": {
+    "moduleSummary": "Multi-source Booru, Pawchive/Kemono/Coomer creator archives & MangaDex/RanobeLib",
+    "capabilityUnhandled": "Prisma does not handle this capability request",
+    "workspaceTitle": "Prisma Multi-Source Gallery & Creator Archives (${count} inherited by Ptilo)",
+    "workspaceSubtitle": "Pawchive · Kemono · Coomer · 7 Boorus · MangaDex/MangaLib/RanobeLib",
+    "searchHint": "Enter tags, keywords, or exclusions (e.g. ptilopsis -monochrome)",
+    "searchButton": "Search",
+    "dialectPreview": "Dialect preview: ${preview}",
+    "attachmentsCountSuffix": " · ${count} attachments",
+    "chaptersCountSuffix": " · ${count} chapters",
+    "detailButton": "Details",
+    "detailTitle": "${sourceName} · Bento Detail",
+    "authorAndScore": "Artist: ${artist} · Score: ${score}",
+    "attachmentsHeading": "Creator Attachments (${count})",
+    "attachmentSizeMb": "${mb} MB · ${kind}",
+    "chaptersHeading": "Chapters (${count})",
+    "commentsHeading": "Comments (${count})",
+    "commentsEmpty": "No comments yet",
+    "loading": "Loading...",
+    "requestFailed": "Request failed: ${error}",
+    "retryButton": "Retry",
+    "emptyResults": "No results matched the current query",
+    "prevPage": "Previous",
+    "nextPage": "Next",
+    "pageIndicator": "Page ${page}",
+    "handoffRossiButton": "Open in Rossi Reader (Lossless Fullscreen)",
+    "sourceLinkLabel": "Source: ${url}"
+  }
+}
