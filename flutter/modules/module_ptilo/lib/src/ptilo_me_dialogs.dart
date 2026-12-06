@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:flutter/services.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 
@@ -78,7 +81,11 @@ class _PtiloAuthManageDialogState extends State<_PtiloAuthManageDialog> {
     if (!mounted) return;
     setState(() {
       _submitting = false;
-      _statusMessage = err == null ? 'Refresh Token 登录成功，已刷新全部实时数据流' : '登录失败：$err';
+      _statusMessage = err == null
+          ? t
+                .ptilo
+                .refresh_token_sign_in_succeeded_all_realtime_data_streams_refreshed
+          : t.ptilo.sign_in_failed_err(ph1: err);
     });
     if (err == null) _refreshTokenController.clear();
   }
@@ -89,8 +96,10 @@ class _PtiloAuthManageDialogState extends State<_PtiloAuthManageDialog> {
     setState(() {
       _pkceSession = session;
       _statusMessage = session == null
-          ? '无法生成 PKCE 登录链接'
-          : '已生成 Pixiv OAuth 链接，请在浏览器完成登录后粘贴回调 URL 或 code';
+          ? t.ptilo.unable_to_generate_the_pkce_sign_in_link
+          : t
+                .ptilo
+                .pixiv_oauth_link_generated_complete_sign_in_in_the_browser_and_paste_the_callback_url_or_code;
     });
   }
 
@@ -109,7 +118,9 @@ class _PtiloAuthManageDialogState extends State<_PtiloAuthManageDialog> {
     if (!mounted) return;
     setState(() {
       _submitting = false;
-      _statusMessage = err == null ? 'OAuth 登录成功，已激活账号' : '授权码交换失败：$err';
+      _statusMessage = err == null
+          ? t.ptilo.oauth_sign_in_succeeded_account_activated
+          : t.ptilo.authorization_code_exchange_failed_err(ph1: err);
     });
     if (err == null) {
       _pkceCodeController.clear();
@@ -130,9 +141,11 @@ class _PtiloAuthManageDialogState extends State<_PtiloAuthManageDialog> {
             children: [
               Icon(Icons.manage_accounts_rounded, color: scheme.primary),
               const SizedBox(width: 8),
-              const Expanded(child: Text('Pixiv 多账号与登录管理')),
+              Expanded(
+                child: Text(t.ptilo.pixiv_multi_account_sign_in_management),
+              ),
               IconButton(
-                tooltip: '云同步',
+                tooltip: t.ptilo.cloud_sync,
                 onPressed: c.triggerCloudSync,
                 icon: const Icon(Icons.cloud_sync_rounded),
               ),
@@ -147,10 +160,9 @@ class _PtiloAuthManageDialogState extends State<_PtiloAuthManageDialog> {
                 children: [
                   if (c.accounts.isNotEmpty) ...[
                     Text(
-                      '已保存账号（直连 Kotlin AccountRepository）',
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      t.ptilo.account_saved_direct_kotlin_accountrepository,
+                      style: Theme.of(context).textTheme.labelLarge
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 8),
                     for (final acc in c.accounts)
@@ -165,25 +177,26 @@ class _PtiloAuthManageDialogState extends State<_PtiloAuthManageDialog> {
                             size: 36,
                           ),
                           title: Text(acc.userName),
-                          subtitle: Text('@${acc.userAccount} · UID ${acc.userId}'),
+                          subtitle: Text(
+                            '@${acc.userAccount} · UID ${acc.userId}',
+                          ),
                           trailing: acc.isActive
                               ? Chip(
-                                  label: const Text('当前激活'),
+                                  label: Text(t.ptilo.currently_active),
                                   backgroundColor: scheme.primaryContainer,
                                 )
                               : FilledButton.tonal(
                                   onPressed: () => c.switchAccount(acc.userId),
-                                  child: const Text('切换'),
+                                  child: Text(t.ptilo.s_switch),
                                 ),
                         ),
                       ),
                     const Divider(height: 20),
                   ],
                   Text(
-                    '添加新账号（Refresh Token / PKCE OAuth）',
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                    t.ptilo.add_new_account_refresh_token_pkce_oauth,
+                    style: Theme.of(context).textTheme.labelLarge
+                        ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 10),
                   Row(
@@ -193,9 +206,11 @@ class _PtiloAuthManageDialogState extends State<_PtiloAuthManageDialog> {
                           key: const ValueKey('ptilo_auth_refresh_token_input'),
                           controller: _refreshTokenController,
                           obscureText: true,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             isDense: true,
-                            hintText: '粘贴 Pixiv Refresh Token 快速登录',
+                            hintText: t
+                                .ptilo
+                                .paste_a_pixiv_refresh_token_for_quick_sign_in,
                             border: OutlineInputBorder(),
                           ),
                         ),
@@ -203,7 +218,7 @@ class _PtiloAuthManageDialogState extends State<_PtiloAuthManageDialog> {
                       const SizedBox(width: 8),
                       FilledButton(
                         onPressed: _submitting ? null : _submitRefreshToken,
-                        child: const Text('Token 登录'),
+                        child: Text(t.ptilo.token_sign_in),
                       ),
                     ],
                   ),
@@ -215,7 +230,9 @@ class _PtiloAuthManageDialogState extends State<_PtiloAuthManageDialog> {
                       OutlinedButton.icon(
                         onPressed: _startPkce,
                         icon: const Icon(Icons.key_rounded, size: 16),
-                        label: const Text('生成 PKCE OAuth 登录链接'),
+                        label: Text(
+                          t.ptilo.generate_pkce_oauth_sign_in_link,
+                        ),
                       ),
                       if (_pkceSession != null)
                         OutlinedButton.icon(
@@ -223,7 +240,7 @@ class _PtiloAuthManageDialogState extends State<_PtiloAuthManageDialog> {
                             ClipboardData(text: _pkceSession!.loginUrl),
                           ),
                           icon: const Icon(Icons.copy_rounded, size: 16),
-                          label: const Text('复制登录链接'),
+                          label: Text(t.ptilo.copy_sign_in_link),
                         ),
                     ],
                   ),
@@ -231,9 +248,8 @@ class _PtiloAuthManageDialogState extends State<_PtiloAuthManageDialog> {
                     const SizedBox(height: 8),
                     SelectableText(
                       _pkceSession!.loginUrl,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: scheme.primary,
-                      ),
+                      style: Theme.of(context).textTheme.labelSmall
+                          ?.copyWith(color: scheme.primary),
                     ),
                     const SizedBox(height: 8),
                     Row(
@@ -241,9 +257,11 @@ class _PtiloAuthManageDialogState extends State<_PtiloAuthManageDialog> {
                         Expanded(
                           child: TextField(
                             controller: _pkceCodeController,
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               isDense: true,
-                              hintText: '粘贴浏览器回调 URL 或授权 code',
+                              hintText: t
+                                  .ptilo
+                                  .paste_the_browser_callback_url_or_authorization_code,
                               border: OutlineInputBorder(),
                             ),
                           ),
@@ -251,7 +269,7 @@ class _PtiloAuthManageDialogState extends State<_PtiloAuthManageDialog> {
                         const SizedBox(width: 8),
                         FilledButton.tonal(
                           onPressed: _submitting ? null : _completePkce,
-                          child: const Text('完成登录'),
+                          child: Text(t.ptilo.finish_sign_in),
                         ),
                       ],
                     ),
@@ -260,9 +278,8 @@ class _PtiloAuthManageDialogState extends State<_PtiloAuthManageDialog> {
                     const SizedBox(height: 10),
                     Text(
                       _statusMessage!,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: scheme.primary,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: scheme.primary),
                     ),
                   ],
                 ],
@@ -272,7 +289,7 @@ class _PtiloAuthManageDialogState extends State<_PtiloAuthManageDialog> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('关闭'),
+              child: Text(t.ptilo.close),
             ),
           ],
         );
@@ -302,7 +319,7 @@ class _PtiloPersonalProfileDialog extends StatelessWidget {
         children: [
           PtiloAvatarImage(
             url: auth?.activeAvatarUrl ?? '',
-            name: auth?.activeUserName ?? '访客',
+            name: auth?.activeUserName ?? t.ptilo.guest,
             client: controller.client,
             size: 40,
           ),
@@ -311,14 +328,13 @@ class _PtiloPersonalProfileDialog extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(auth?.activeUserName ?? '未登录访客'),
+                Text(auth?.activeUserName ?? t.ptilo.not_signed_in_guest),
                 Text(
                   auth?.authenticated == true
                       ? '@${auth!.activeUserAccount} · UID ${auth.activeUserId}'
-                      : '当前浏览公开导览流',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+                      : t.ptilo.browsing_the_public_tour_feed,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -334,28 +350,28 @@ class _PtiloPersonalProfileDialog extends StatelessWidget {
               children: [
                 Expanded(
                   child: _ProfileStatTile(
-                    label: '云端收藏',
+                    label: t.ptilo.cloud_bookmark,
                     value: '${controller.activeBookmarkList.length}',
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: _ProfileStatTile(
-                    label: '本地留存',
+                    label: t.ptilo.local_keep,
                     value: '${controller.keptIds.length}',
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: _ProfileStatTile(
-                    label: '稍后再看',
+                    label: t.ptilo.watch_later,
                     value: '${controller.watchLaterItems.length}',
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: _ProfileStatTile(
-                    label: '浏览历史',
+                    label: t.ptilo.browse_history,
                     value: '${controller.browseHistory.length}',
                   ),
                 ),
@@ -370,8 +386,11 @@ class _PtiloPersonalProfileDialog extends StatelessWidget {
                       Navigator.of(context).pop();
                       onOpenLibrary();
                     },
-                    icon: const Icon(Icons.collections_bookmark_rounded, size: 16),
-                    label: const Text('收藏与足迹'),
+                    icon: const Icon(
+                      Icons.collections_bookmark_rounded,
+                      size: 16,
+                    ),
+                    label: Text(t.ptilo.bookmarks_footprints),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -382,7 +401,7 @@ class _PtiloPersonalProfileDialog extends StatelessWidget {
                       onOpenFollowing();
                     },
                     icon: const Icon(Icons.people_alt_rounded, size: 16),
-                    label: const Text('关注动态'),
+                    label: Text(t.ptilo.following_feed),
                   ),
                 ),
               ],
@@ -393,7 +412,7 @@ class _PtiloPersonalProfileDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('关闭'),
+          child: Text(t.ptilo.close),
         ),
       ],
     );
@@ -419,17 +438,14 @@ class _ProfileStatTile extends StatelessWidget {
         children: [
           Text(
             value,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: scheme.primary,
-            ),
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w800, color: scheme.primary),
           ),
           const SizedBox(height: 2),
           Text(
             label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ],
       ),
@@ -464,11 +480,15 @@ class _PtiloFollowingUsersDialogState
         artists[art.artistId] = (prev.$1, prev.$2 + 1, prev.$3);
       }
     }
-    final filtered = artists.entries.where((e) {
-      if (_query.trim().isEmpty) return true;
-      return e.value.$1.toLowerCase().contains(_query.trim().toLowerCase()) ||
-          e.key.contains(_query.trim());
-    }).toList(growable: false);
+    final filtered = artists.entries
+        .where((e) {
+          if (_query.trim().isEmpty) return true;
+          return e.value.$1.toLowerCase().contains(
+                _query.trim().toLowerCase(),
+              ) ||
+              e.key.contains(_query.trim());
+        })
+        .toList(growable: false);
 
     return AlertDialog(
       key: const ValueKey('ptilo_following_users_dialog'),
@@ -476,7 +496,13 @@ class _PtiloFollowingUsersDialogState
         children: [
           Icon(Icons.people_alt_rounded, color: scheme.secondary),
           const SizedBox(width: 8),
-          Expanded(child: Text('关注画师管理（${filtered.length}）')),
+          Expanded(
+            child: Text(
+              t.ptilo.followed_artist_management_filtered_length(
+                ph1: filtered.length,
+              ),
+            ),
+          ),
         ],
       ),
       content: SizedBox(
@@ -486,10 +512,10 @@ class _PtiloFollowingUsersDialogState
           children: [
             TextField(
               onChanged: (v) => setState(() => _query = v),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 isDense: true,
                 prefixIcon: Icon(Icons.search_rounded, size: 18),
-                hintText: '搜索画师名或 UID',
+                hintText: t.ptilo.search_artist_name_or_uid,
                 border: OutlineInputBorder(),
               ),
             ),
@@ -498,7 +524,7 @@ class _PtiloFollowingUsersDialogState
               child: filtered.isEmpty
                   ? Center(
                       child: Text(
-                        '暂无关注画师记录',
+                        t.ptilo.no_followed_artists_yet,
                         style: TextStyle(color: scheme.onSurfaceVariant),
                       ),
                     )
@@ -521,14 +547,17 @@ class _PtiloFollowingUsersDialogState
                           ),
                           title: Text(entry.value.$1),
                           subtitle: Text(
-                            'UID ${entry.key} · 已载入 ${entry.value.$2} 件作品',
+                            t.ptilo.uid_entry_key_loaded_entry_value_2_artworks(
+                              ph1: entry.key,
+                              ph2: entry.value.$2,
+                            ),
                           ),
                           trailing: FilledButton.tonal(
                             onPressed: () {
                               Navigator.of(context).pop();
                               c.openArtistBubble(entry.key, entry.value.$1);
                             },
-                            child: const Text('打开主页'),
+                            child: Text(t.ptilo.open_homepage),
                           ),
                         );
                       },
@@ -540,7 +569,7 @@ class _PtiloFollowingUsersDialogState
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('关闭'),
+          child: Text(t.ptilo.close),
         ),
       ],
     );

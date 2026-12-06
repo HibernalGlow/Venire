@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 
+import 'ptilo_feature_dialogs.dart';
 import 'ptilo_novel_reader_view.dart';
 import 'ptilo_workspace_controller.dart';
 
@@ -60,35 +64,53 @@ class _PtiloNovelWorkspaceViewState extends State<PtiloNovelWorkspaceView> {
               Expanded(
                 child: Text(
                   novel?.title ?? current.displayTitle,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                  style: Theme.of(context).textTheme.titleLarge
+                      ?.copyWith(fontWeight: FontWeight.w800),
                 ),
               ),
               IconButton(
-                tooltip: '缩小字号',
+                tooltip: t.ptilo.decrease_font_size_2,
                 onPressed: () => setState(
                   () => _novelFontSize = (_novelFontSize - 1.5).clamp(12, 26),
                 ),
                 icon: const Icon(Icons.text_decrease_rounded),
               ),
               IconButton(
-                tooltip: '放大字号',
+                tooltip: t.ptilo.increase_font_size_2,
                 onPressed: () => setState(
                   () => _novelFontSize = (_novelFontSize + 1.5).clamp(12, 26),
                 ),
                 icon: const Icon(Icons.text_increase_rounded),
               ),
+              if (novel?.seriesTitle != null && novel!.seriesTitle!.isNotEmpty)
+                IconButton(
+                  key: const ValueKey('novel_workspace_series_btn'),
+                  tooltip: '查看系列目录',
+                  onPressed: () => showPtiloSeriesDialog(
+                    context,
+                    seriesTitle: novel.seriesTitle!,
+                    authorName: novel.authorName,
+                    chapters: [
+                      (
+                        id: novelId,
+                        title: novel.title,
+                        summary: '当前章节 · ${novel.text.length} 字',
+                      ),
+                    ],
+                    onOpenChapter: (_) {},
+                  ),
+                  icon: const Icon(Icons.collections_bookmark_outlined),
+                ),
               IconButton(
                 key: const ValueKey('novel_workspace_merge_btn'),
-                tooltip: '批量小说合并工作室',
+                tooltip: t.ptilo.batch_novel_merge_studio,
                 onPressed: () => showPtiloNovelMergeStudioSheet(
                   context,
                   items: [
                     PtiloNovelMergeItem(
                       id: novelId,
                       title: novel?.title ?? current.displayTitle,
-                      authorName: novel?.authorName ?? '未知作者',
+                      authorName: novel?.authorName ?? t.ptilo.unknown_author,
                       content: novel?.text ?? '',
                       seriesTitle: novel?.seriesTitle,
                     ),
@@ -97,19 +119,35 @@ class _PtiloNovelWorkspaceViewState extends State<PtiloNovelWorkspaceView> {
                 icon: const Icon(Icons.merge_type_rounded),
               ),
               if (widget.onHandoffNovelToFushi != null) ...[
-                const SizedBox(width: 8),
-                FilledButton.icon(
-                  key: const ValueKey('ptilo_handoff_fushi_novel_btn'),
-                  onPressed: () => widget.onHandoffNovelToFushi!(
-                    novelId: novelId,
-                    title: novel?.title ?? current.displayTitle,
-                    contentText: novel?.text ?? '',
-                    authorName: novel?.authorName,
-                    seriesId: novel?.seriesId?.toString(),
-                    seriesTitle: novel?.seriesTitle,
-                  ),
-                  icon: const Icon(Icons.auto_stories_rounded, size: 18),
-                  label: const Text('移交 Fushi 小说阅读器'),
+                const SizedBox(width: 4),
+                PopupMenuButton<String>(
+                  key: const ValueKey('ptilo_novel_more_menu'),
+                  tooltip: '更多',
+                  icon: const Icon(Icons.more_vert_rounded),
+                  onSelected: (value) {
+                    if (value == 'handoff_fushi') {
+                      widget.onHandoffNovelToFushi!(
+                        novelId: novelId,
+                        title: novel?.title ?? current.displayTitle,
+                        contentText: novel?.text ?? '',
+                        authorName: novel?.authorName,
+                        seriesId: novel?.seriesId?.toString(),
+                        seriesTitle: novel?.seriesTitle,
+                      );
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem<String>(
+                      key: const ValueKey('ptilo_handoff_fushi_novel_btn'),
+                      value: 'handoff_fushi',
+                      child: ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.auto_stories_rounded, size: 18),
+                        title: Text(t.ptilo.hand_off_to_fushi_novel_reader),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ],
@@ -147,7 +185,10 @@ class _PtiloNovelWorkspaceViewState extends State<PtiloNovelWorkspaceView> {
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.all(24),
                       child: SelectableText(
-                        '气泡工作区「${current.displayTitle}」保活运行中 · 点击小说条目后将自动经纯血 Kotlin 后端拉取完整正文。',
+                        t.ptilo
+                            .bubble_workspace_current_displaytitle_keep_alive_running_tapping_a_novel_entry_fetches_the_full_text_via_the_pure_kotlin_backend(
+                              ph1: current.displayTitle,
+                            ),
                         style: TextStyle(fontSize: _novelFontSize, height: 1.8),
                       ),
                     ),

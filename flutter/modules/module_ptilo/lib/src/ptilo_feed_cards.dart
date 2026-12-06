@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_bento_detail/venire_bento_detail.dart';
@@ -37,6 +40,7 @@ class PtiloOverlayArtworkCard extends StatefulWidget {
     this.rankBadge,
     this.onOpenPage,
     this.onQuickDownload,
+    this.showQuickDownload = false,
   });
 
   final PtiloArtworkItem artwork;
@@ -56,6 +60,7 @@ class PtiloOverlayArtworkCard extends StatefulWidget {
   final int? rankBadge;
   final ValueChanged<int>? onOpenPage;
   final VoidCallback? onQuickDownload;
+  final bool showQuickDownload;
 
   @override
   State<PtiloOverlayArtworkCard> createState() =>
@@ -85,7 +90,7 @@ class _PtiloOverlayArtworkCardState extends State<PtiloOverlayArtworkCard> {
     if (!_carouselController.hasClients) return;
     final pos = _carouselController.position;
     if (!pos.hasViewportDimension || pos.viewportDimension <= 0) return;
-    final total = widget.artwork.resolvedMediaUrls.length;
+    final total = widget.artwork.cardCarouselUrls.length;
     if (total <= 1) return;
     final next = (pos.pixels / pos.viewportDimension).round().clamp(
       0,
@@ -107,7 +112,8 @@ class _PtiloOverlayArtworkCardState extends State<PtiloOverlayArtworkCard> {
       blockedTags: widget.blockedTags,
     );
     final mediaUrls = art.resolvedMediaUrls;
-    final useCarousel = widget.enableMultiCarousel && mediaUrls.length > 1;
+    final cardUrls = art.cardCarouselUrls;
+    final useCarousel = widget.enableMultiCarousel && cardUrls.length > 1;
 
     Widget buildImageArea() {
       // 1:1 对齐 Ptilo `PtiloIllustMasonryCard.kt`（`fd5db35b5`）：
@@ -166,11 +172,12 @@ class _PtiloOverlayArtworkCardState extends State<PtiloOverlayArtworkCard> {
                     }
                   },
                   children: [
-                    for (final url in mediaUrls)
+                    for (final url in cardUrls)
                       PtiloAsyncImage(
                         url: url,
                         client: widget.client,
                         fit: BoxFit.cover,
+                        headers: art.mediaHeaders.isEmpty ? null : art.mediaHeaders,
                         fallbackTopColor: art.topColor,
                         fallbackBottomColor: art.bottomColor,
                       ),
@@ -178,9 +185,10 @@ class _PtiloOverlayArtworkCardState extends State<PtiloOverlayArtworkCard> {
                 )
               else
                 PtiloAsyncImage(
-                  url: mediaUrls.isNotEmpty ? mediaUrls.first : '',
+                  url: art.cardThumbnailUrl,
                   client: widget.client,
                   fit: BoxFit.cover,
+                  headers: art.mediaHeaders.isEmpty ? null : art.mediaHeaders,
                   fallbackTopColor: art.topColor,
                   fallbackBottomColor: art.bottomColor,
                 ),
@@ -225,7 +233,7 @@ class _PtiloOverlayArtworkCardState extends State<PtiloOverlayArtworkCard> {
                         ),
                       if (art.seriesId != null)
                         _CornerBadge(
-                          label: '系列',
+                          label: t.ptilo.series,
                           background: scheme.secondaryContainer,
                           foreground: scheme.onSecondaryContainer,
                         ),
@@ -328,6 +336,7 @@ class _PtiloOverlayArtworkCardState extends State<PtiloOverlayArtworkCard> {
                         classifiedTags,
                         onDarkOverlay: true,
                         compact: isTightCard,
+                        narrowCard: constraints.maxWidth < 210,
                       ),
                     ),
                   ),
@@ -396,6 +405,7 @@ class _PtiloOverlayArtworkCardState extends State<PtiloOverlayArtworkCard> {
     List<ClassifiedCardTag> classifiedTags, {
     required bool onDarkOverlay,
     bool compact = false,
+    bool narrowCard = false,
   }) {
     final scheme = Theme.of(context).colorScheme;
     final art = widget.artwork;
@@ -529,7 +539,7 @@ class _PtiloOverlayArtworkCardState extends State<PtiloOverlayArtworkCard> {
                 ],
               ),
             ),
-            if (widget.onQuickDownload != null)
+            if (widget.showQuickDownload && widget.onQuickDownload != null && !narrowCard)
               IconButton(
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints.tightFor(
@@ -537,7 +547,7 @@ class _PtiloOverlayArtworkCardState extends State<PtiloOverlayArtworkCard> {
                   height: 26,
                 ),
                 iconSize: 14,
-                tooltip: '快捷下载',
+                tooltip: t.ptilo.quick_download,
                 color: onDarkOverlay ? Colors.white70 : scheme.onSurfaceVariant,
                 onPressed: widget.onQuickDownload,
                 icon: const Icon(Icons.download_rounded),

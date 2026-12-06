@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart' hide WidgetSpan;
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 import 'package:venire_widget_board/venire_widget_board.dart';
 
 import 'ptilo_async_image.dart';
+import 'ptilo_feature_dialogs.dart';
 import 'ptilo_me_dialogs.dart';
 import 'ptilo_me_widgets.dart';
 import 'ptilo_navigation_shell.dart';
@@ -51,12 +55,14 @@ class _PtiloMePageState extends State<PtiloMePage> {
 
   void _cycleWidgetSpan(String id) {
     final current = widget.settingsStore.mePlacements;
-    final next = current.map((p) {
-      if (p.id != id) return p;
-      final idx = _cycleSpans.indexOf(p.span);
-      final nextSpan = _cycleSpans[(idx + 1) % _cycleSpans.length];
-      return p.copyWith(span: nextSpan);
-    }).toList(growable: false);
+    final next = current
+        .map((p) {
+          if (p.id != id) return p;
+          final idx = _cycleSpans.indexOf(p.span);
+          final nextSpan = _cycleSpans[(idx + 1) % _cycleSpans.length];
+          return p.copyWith(span: nextSpan);
+        })
+        .toList(growable: false);
     widget.settingsStore.updateMePlacements(next);
   }
 
@@ -89,9 +95,7 @@ class _PtiloMePageState extends State<PtiloMePage> {
             .where((p) => p.visible)
             .toList(growable: false);
         final packed = packWidgetSlots(
-          items: [
-            for (final p in placements) (id: p.id, span: p.span),
-          ],
+          items: [for (final p in placements) (id: p.id, span: p.span)],
           columns: columns,
         );
 
@@ -112,7 +116,8 @@ class _PtiloMePageState extends State<PtiloMePage> {
                   controller: widget.controller,
                   isPhone: isPhone,
                   isEditing: _isEditing,
-                  onToggleEditing: () => setState(() => _isEditing = !_isEditing),
+                  onToggleEditing: () =>
+                      setState(() => _isEditing = !_isEditing),
                   onResetBoard: widget.settingsStore.resetMePlacements,
                   onOpenAuth: () =>
                       showPtiloAuthManageDialog(context, widget.controller),
@@ -123,17 +128,21 @@ class _PtiloMePageState extends State<PtiloMePage> {
                     onOpenFollowing: () =>
                         widget.onNavigateTab(PtiloTab.following),
                   ),
+                  onOpenSubscriptionCenter: () =>
+                      showPtiloSubscriptionCenterDialog(
+                        context,
+                        widget.controller,
+                      ),
                 ),
                 SizedBox(height: isPhone ? 14 : 18),
                 LayoutBuilder(
                   builder: (context, constraints) {
                     final totalW = constraints.maxWidth;
-                    final cellW =
-                        (totalW - spacing * (columns - 1)) / columns;
+                    final cellW = (totalW - spacing * (columns - 1)) / columns;
                     final totalH = packed.totalRows == 0
                         ? 0.0
                         : packed.totalRows * cellHeight +
-                            (packed.totalRows - 1) * spacing;
+                              (packed.totalRows - 1) * spacing;
 
                     return SizedBox(
                       width: totalW,
@@ -197,7 +206,7 @@ class _PtiloMePageState extends State<PtiloMePage> {
           visualDensity: VisualDensity.compact,
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints.tightFor(width: 24, height: 24),
-          tooltip: '前移',
+          tooltip: t.ptilo.move_forward,
           onPressed: () => _moveWidget(rect.id, -1),
           icon: const Icon(Icons.arrow_upward_rounded, size: 14),
         ),
@@ -205,7 +214,7 @@ class _PtiloMePageState extends State<PtiloMePage> {
           visualDensity: VisualDensity.compact,
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints.tightFor(width: 24, height: 24),
-          tooltip: '后移',
+          tooltip: t.ptilo.move_back,
           onPressed: () => _moveWidget(rect.id, 1),
           icon: const Icon(Icons.arrow_downward_rounded, size: 14),
         ),
@@ -298,6 +307,7 @@ class _MeCompactAccountHeader extends StatelessWidget {
     required this.onResetBoard,
     required this.onOpenAuth,
     required this.onOpenProfile,
+    this.onOpenSubscriptionCenter,
   });
 
   final PtiloWorkspaceController controller;
@@ -307,6 +317,7 @@ class _MeCompactAccountHeader extends StatelessWidget {
   final VoidCallback onResetBoard;
   final VoidCallback onOpenAuth;
   final VoidCallback onOpenProfile;
+  final VoidCallback? onOpenSubscriptionCenter;
 
   @override
   Widget build(BuildContext context) {
@@ -349,7 +360,7 @@ class _MeCompactAccountHeader extends StatelessWidget {
                       onTap: isAuthenticated ? onOpenProfile : onOpenAuth,
                       child: PtiloAvatarImage(
                         url: auth?.activeAvatarUrl ?? '',
-                        name: auth?.activeUserName ?? '访客',
+                        name: auth?.activeUserName ?? t.ptilo.guest,
                         client: controller.client,
                         size: isPhone ? 50 : 58,
                       ),
@@ -364,18 +375,19 @@ class _MeCompactAccountHeader extends StatelessWidget {
                               Flexible(
                                 child: Text(
                                   isAuthenticated
-                                      ? (auth!.activeUserName ?? 'Pixiv 用户')
-                                      : '未登录 Pixiv 账号',
+                                      ? (auth!.activeUserName ??
+                                            t.ptilo.pixiv_user)
+                                      : t.ptilo.not_signed_in_to_pixiv,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style:
                                       (isPhone
-                                              ? Theme.of(
-                                                  context,
-                                                ).textTheme.titleMedium
-                                              : Theme.of(
-                                                  context,
-                                                ).textTheme.titleLarge)
+                                              ? Theme.of(context)
+                                                    .textTheme
+                                                    .titleMedium
+                                              : Theme.of(context)
+                                                    .textTheme
+                                                    .titleLarge)
                                           ?.copyWith(
                                             fontWeight: FontWeight.w800,
                                           ),
@@ -394,7 +406,9 @@ class _MeCompactAccountHeader extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                                 child: Text(
-                                  isAuthenticated ? '已登录' : '未登录',
+                                  isAuthenticated
+                                      ? t.ptilo.signed_in
+                                      : t.ptilo.not_signed_in,
                                   style: Theme.of(context).textTheme.labelSmall
                                       ?.copyWith(
                                         color: isAuthenticated
@@ -410,7 +424,13 @@ class _MeCompactAccountHeader extends StatelessWidget {
                           Text(
                             isAuthenticated
                                 ? '@${auth!.activeUserAccount} · UID ${auth.activeUserId}'
-                                : '与桌面端 / CLI 共用多账号登录态（${controller.client.transport.transportName}）',
+                                : t.ptilo
+                                      .shares_multi_account_sign_in_with_desktop_cli_controller_client_transport_transportname(
+                                        ph1: controller
+                                            .client
+                                            .transport
+                                            .transportName,
+                                      ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.bodySmall
@@ -424,7 +444,7 @@ class _MeCompactAccountHeader extends StatelessWidget {
                       if (isEditing)
                         OutlinedButton(
                           onPressed: onResetBoard,
-                          child: const Text('恢复默认'),
+                          child: Text(t.ptilo.restore_defaults),
                         ),
                       const SizedBox(width: 6),
                       OutlinedButton.icon(
@@ -436,21 +456,38 @@ class _MeCompactAccountHeader extends StatelessWidget {
                               : Icons.dashboard_customize_rounded,
                           size: 16,
                         ),
-                        label: Text(isEditing ? '完成布局' : '编辑小组件'),
+                        label: Text(
+                          isEditing
+                              ? t.ptilo.finish_layout
+                              : t.ptilo.edit_widgets,
+                        ),
                       ),
                       const SizedBox(width: 8),
+                      if (onOpenSubscriptionCenter != null) ...[
+                        IconButton.filledTonal(
+                          key: const ValueKey('me_header_subscription_btn'),
+                          tooltip: '订阅中心与关注画师导出',
+                          onPressed: onOpenSubscriptionCenter,
+                          icon: const Icon(Icons.subscriptions_rounded, size: 16),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
                       if (isAuthenticated) ...[
                         FilledButton.tonalIcon(
                           onPressed: onOpenProfile,
                           icon: const Icon(Icons.person_rounded, size: 16),
-                          label: const Text('主页'),
+                          label: Text(t.ptilo.homepage),
                         ),
                         const SizedBox(width: 8),
                       ],
                       FilledButton(
                         key: const ValueKey('me_header_auth_button'),
                         onPressed: onOpenAuth,
-                        child: Text(isAuthenticated ? '切换账号' : '立即登录'),
+                        child: Text(
+                          isAuthenticated
+                              ? t.ptilo.switch_account
+                              : t.ptilo.sign_in_now,
+                        ),
                       ),
                     ],
                   ],
@@ -463,7 +500,11 @@ class _MeCompactAccountHeader extends StatelessWidget {
                         child: OutlinedButton(
                           key: const ValueKey('me_board_edit_toggle'),
                           onPressed: onToggleEditing,
-                          child: Text(isEditing ? '完成布局' : '编辑小组件'),
+                          child: Text(
+                            isEditing
+                                ? t.ptilo.finish_layout
+                                : t.ptilo.edit_widgets,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -471,7 +512,11 @@ class _MeCompactAccountHeader extends StatelessWidget {
                         child: FilledButton(
                           key: const ValueKey('me_header_auth_button'),
                           onPressed: onOpenAuth,
-                          child: Text(isAuthenticated ? '切换账号' : '立即登录'),
+                          child: Text(
+                            isAuthenticated
+                                ? t.ptilo.switch_account
+                                : t.ptilo.sign_in_now,
+                          ),
                         ),
                       ),
                     ],

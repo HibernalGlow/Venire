@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart' hide WidgetSpan;
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_network_direct/venire_network_direct.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
@@ -35,8 +38,10 @@ class MeCardStyleWidget extends StatelessWidget {
     return PtiloMeWidgetCardShell(
       scope: scope,
       icon: Icons.grid_view_rounded,
-      title: '插画卡片',
-      subtitle: scope.isCompact ? null : '${currentAspect.label} · ${currentInfo.label}',
+      title: t.ptilo.illustration_card,
+      subtitle: scope.isCompact
+          ? null
+          : '${currentAspect.label} · ${currentInfo.label}',
       badgeText: scope.isWide ? currentInfo.label : null,
       accentRole: WidgetAccentRole.secondary,
       onCardTap: scope.isCompact ? onOpenCardSettings : null,
@@ -112,7 +117,8 @@ class MeAppearanceWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final shell = VenireShellScope.maybeOf(context);
-    final isDark = shell?.isDarkMode ?? (Theme.of(context).brightness == Brightness.dark);
+    final isDark =
+        shell?.isDarkMode ?? (Theme.of(context).brightness == Brightness.dark);
     final activePreset = shell?.preset ?? VenirePalettePreset.values.first;
     final amoled = settingsStore.boolValue('appearance.blackTheme', false);
     final shapeMorph = settingsStore.boolValue(
@@ -123,8 +129,10 @@ class MeAppearanceWidget extends StatelessWidget {
     return PtiloMeWidgetCardShell(
       scope: scope,
       icon: Icons.palette_rounded,
-      title: '外观与主题',
-      subtitle: scope.isCompact ? null : '${isDark ? '深色' : '浅色'} · ${activePreset.label}',
+      title: t.ptilo.appearance_theme,
+      subtitle: scope.isCompact
+          ? null
+          : '${isDark ? '深色' : t.ptilo.light} · ${activePreset.label}',
       accentRole: WidgetAccentRole.primary,
       onCardTap: scope.isCompact ? onOpenThemeSettings : null,
       onOpenFullView: scope.isCompact ? null : onOpenThemeSettings,
@@ -148,7 +156,7 @@ class MeAppearanceWidget extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: MeSelectablePill(
-                  text: '深色',
+                  text: t.ptilo.dark,
                   selected: isDark,
                   onTap: () {
                     if (!isDark) shell?.toggleThemeMode();
@@ -208,7 +216,7 @@ class MeAppearanceWidget extends StatelessWidget {
               children: [
                 Expanded(
                   child: MeMiniToggle(
-                    label: 'AMOLED 纯黑',
+                    label: t.ptilo.amoled_pure_black,
                     checked: amoled,
                     onToggle: (v) =>
                         settingsStore.setValue('appearance.blackTheme', v),
@@ -217,7 +225,7 @@ class MeAppearanceWidget extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(
                   child: MeMiniToggle(
-                    label: 'M3E 形变',
+                    label: t.ptilo.m3e_morph,
                     checked: shapeMorph,
                     onToggle: (v) => settingsStore.setValue(
                       'appearance.shapeMorphEnabled',
@@ -231,10 +239,9 @@ class MeAppearanceWidget extends StatelessWidget {
             Align(
               alignment: Alignment.centerRight,
               child: Text(
-                '在主题设置中可跟随系统配色',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+                t.ptilo.follow_system_colors_in_theme_settings,
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ),
         ],
@@ -271,8 +278,10 @@ class MeDockNavWidget extends StatelessWidget {
     return PtiloMeWidgetCardShell(
       scope: scope,
       icon: Icons.view_sidebar_rounded,
-      title: 'Dock 与导航',
-      subtitle: scope.isCompact ? null : '${sidebarStyle.label} · ${sidebarExpanded ? '展开标签' : '紧凑图标'}',
+      title: t.ptilo.dock_navigation,
+      subtitle: scope.isCompact
+          ? null
+          : '${sidebarStyle.label} · ${sidebarExpanded ? '展开标签' : t.ptilo.compact_icons}',
       accentRole: WidgetAccentRole.tertiary,
       onCardTap: scope.isCompact ? onOpenNavSettings : null,
       onOpenFullView: scope.isCompact ? null : onOpenNavSettings,
@@ -289,7 +298,10 @@ class MeDockNavWidget extends StatelessWidget {
                     selected: sidebarStyle == style,
                     onTap: () {
                       onSelectSidebarStyle(style);
-                      settingsStore.setValue('navigation.dockStyle', style.name);
+                      settingsStore.setValue(
+                        'navigation.dockStyle',
+                        style.name,
+                      );
                     },
                   ),
                 ),
@@ -301,7 +313,7 @@ class MeDockNavWidget extends StatelessWidget {
           if (scope.isMedium || scope.isExpanded) ...[
             const SizedBox(height: 8),
             MeMiniToggle(
-              label: '展开桌面侧栏文字标签',
+              label: t.ptilo.expand_desktop_sidebar_text_labels,
               checked: sidebarExpanded,
               onToggle: (_) {
                 onToggleSidebarExpanded();
@@ -341,9 +353,9 @@ class MeSystemQuickWidget extends StatelessWidget {
     return PtiloMeWidgetCardShell(
       scope: scope,
       icon: Icons.public_rounded,
-      title: '图床与系统',
+      title: t.ptilo.image_host_system,
       subtitle: scope.isCompact ? null : currentMode.label,
-      badgeText: scope.isWide ? '直连' : null,
+      badgeText: scope.isWide ? t.ptilo.direct : null,
       accentRole: WidgetAccentRole.neutral,
       onCardTap: scope.isCompact ? onOpenNetworkSettings : null,
       onOpenFullView: scope.isCompact ? null : onOpenNetworkSettings,
@@ -377,4 +389,3 @@ class MeSystemQuickWidget extends StatelessWidget {
     );
   }
 }
-

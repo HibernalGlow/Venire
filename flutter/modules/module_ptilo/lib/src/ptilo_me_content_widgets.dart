@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart' hide WidgetSpan;
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_widget_board/venire_widget_board.dart';
 
@@ -138,7 +141,7 @@ class PtiloMeWidgetCardShell extends StatelessWidget {
                         width: 28,
                         height: 28,
                       ),
-                      tooltip: '展开完整页面',
+                      tooltip: t.ptilo.expand_full_page,
                       onPressed: onOpenFullView,
                       icon: Icon(
                         Icons.open_in_new_rounded,
@@ -193,8 +196,10 @@ class _MeLibraryWidgetState extends State<MeLibraryWidget> {
     return PtiloMeWidgetCardShell(
       scope: widget.scope,
       icon: Icons.favorite_rounded,
-      title: '收藏与足迹',
-      subtitle: widget.scope.isCompact ? null : '收藏 · 稍后再看 · 浏览历史',
+      title: t.ptilo.bookmarks_footprints,
+      subtitle: widget.scope.isCompact
+          ? null
+          : t.ptilo.bookmarks_watch_later_browse_history,
       accentRole: WidgetAccentRole.primary,
       onCardTap: widget.scope.isCompact ? widget.onOpenLibrary : null,
       onOpenFullView: widget.scope.isCompact ? null : widget.onOpenLibrary,
@@ -217,7 +222,7 @@ class _MeLibraryWidgetState extends State<MeLibraryWidget> {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      '收藏',
+                      t.ptilo.bookmark,
                       style: Theme.of(context).textTheme.labelSmall
                           ?.copyWith(color: scheme.onSurfaceVariant),
                     ),
@@ -228,7 +233,7 @@ class _MeLibraryWidgetState extends State<MeLibraryWidget> {
                   children: [
                     Expanded(
                       child: MeTinyBadge(
-                        '稍后 ${watchLater.length}',
+                        t.ptilo.later_watchlater_length(ph1: watchLater.length),
                         scheme.secondaryContainer,
                         scheme.onSecondaryContainer,
                       ),
@@ -236,7 +241,7 @@ class _MeLibraryWidgetState extends State<MeLibraryWidget> {
                     const SizedBox(width: 4),
                     Expanded(
                       child: MeTinyBadge(
-                        '历史 ${history.length}',
+                        t.ptilo.history_history_length(ph1: history.length),
                         scheme.tertiaryContainer,
                         scheme.onTertiaryContainer,
                       ),
@@ -253,7 +258,7 @@ class _MeLibraryWidgetState extends State<MeLibraryWidget> {
                   Expanded(
                     child: MeCountPill(
                       icon: Icons.favorite_rounded,
-                      label: '收藏',
+                      label: t.ptilo.bookmark,
                       count: bookmarks.length,
                       bg: scheme.primaryContainer,
                       fg: scheme.onPrimaryContainer,
@@ -264,7 +269,7 @@ class _MeLibraryWidgetState extends State<MeLibraryWidget> {
                   Expanded(
                     child: MeCountPill(
                       icon: Icons.bookmark_rounded,
-                      label: '稍后再看',
+                      label: t.ptilo.watch_later,
                       count: watchLater.length,
                       bg: scheme.secondaryContainer,
                       fg: scheme.onSecondaryContainer,
@@ -275,7 +280,7 @@ class _MeLibraryWidgetState extends State<MeLibraryWidget> {
                   Expanded(
                     child: MeCountPill(
                       icon: Icons.history_rounded,
-                      label: '历史',
+                      label: t.ptilo.history,
                       count: history.length,
                       bg: scheme.tertiaryContainer,
                       fg: scheme.onTertiaryContainer,
@@ -291,7 +296,9 @@ class _MeLibraryWidgetState extends State<MeLibraryWidget> {
                   children: [
                     Expanded(
                       child: MeSelectablePill(
-                        text: '收藏 ${bookmarks.length}',
+                        text: t.ptilo.bookmarks_bookmarks_length(
+                          ph1: bookmarks.length,
+                        ),
                         selected: _previewTab == 0,
                         onTap: () => setState(() => _previewTab = 0),
                       ),
@@ -299,7 +306,9 @@ class _MeLibraryWidgetState extends State<MeLibraryWidget> {
                     const SizedBox(width: 6),
                     Expanded(
                       child: MeSelectablePill(
-                        text: '稍后 ${watchLater.length}',
+                        text: t.ptilo.later_watchlater_length(
+                          ph1: watchLater.length,
+                        ),
                         selected: _previewTab == 1,
                         onTap: () => setState(() => _previewTab = 1),
                       ),
@@ -307,7 +316,9 @@ class _MeLibraryWidgetState extends State<MeLibraryWidget> {
                     const SizedBox(width: 6),
                     Expanded(
                       child: MeSelectablePill(
-                        text: '历史 ${history.length}',
+                        text: t.ptilo.history_history_length(
+                          ph1: history.length,
+                        ),
                         selected: _previewTab == 2,
                         onTap: () => setState(() => _previewTab = 2),
                       ),
@@ -346,9 +357,12 @@ class _MeLibraryWidgetState extends State<MeLibraryWidget> {
                   fit: StackFit.expand,
                   children: [
                     PtiloAsyncImage(
-                      url: art.previewUrl,
+                      url: art.cardThumbnailUrl,
                       client: c.client,
                       fit: BoxFit.cover,
+                      headers: art.mediaHeaders.isEmpty ? null : art.mediaHeaders,
+                      fallbackTopColor: art.topColor,
+                      fallbackBottomColor: art.bottomColor,
                     ),
                     Align(
                       alignment: Alignment.bottomCenter,
@@ -390,9 +404,13 @@ class _MeLibraryWidgetState extends State<MeLibraryWidget> {
     }
 
     final emptyLabel = switch (_previewTab) {
-      0 => '收藏暂无本地缓存预览',
-      1 => '稍后再看共 ${c.watchLaterItems.length} 项',
-      _ => '浏览历史共 ${c.browseHistory.length} 项',
+      0 => t.ptilo.no_local_cache_preview_for_bookmarks_yet,
+      1 => t.ptilo.watch_later_c_watchlateritems_length_2(
+        ph1: c.watchLaterItems.length,
+      ),
+      _ => t.ptilo.browse_history_c_browsehistory_length_2(
+        ph1: c.browseHistory.length,
+      ),
     };
     return Container(
       width: double.infinity,
@@ -416,7 +434,7 @@ class _MeLibraryWidgetState extends State<MeLibraryWidget> {
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.symmetric(horizontal: 12),
             ),
-            child: const Text('打开收藏库'),
+            child: Text(t.ptilo.open_bookmark_library),
           ),
         ],
       ),
@@ -456,10 +474,14 @@ class MeDownloadsWidget extends StatelessWidget {
     return PtiloMeWidgetCardShell(
       scope: scope,
       icon: Icons.download_for_offline_rounded,
-      title: '下载队列',
+      title: t.ptilo.download_queue,
       subtitle: scope.isCompact
           ? null
-          : '完成 $completed · 进行中 $active · 失败 $failed',
+          : t.ptilo.done_completed_active_active_failed_failed(
+              ph1: completed,
+              ph2: active,
+              ph3: failed,
+            ),
       badgeText: scope.isWide ? pct : null,
       accentRole: WidgetAccentRole.tertiary,
       onCardTap: scope.isCompact ? onOpenDownloads : null,
@@ -471,30 +493,25 @@ class MeDownloadsWidget extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 6,
-              color: scheme.tertiary,
-              backgroundColor: scheme.surfaceContainerHighest,
-            ),
+            child: M3EProgressIndicator.linear(value: progress),
           ),
           Row(
             children: [
               MeTinyBadge(
-                '完成 $completed',
+                t.ptilo.done_completed(ph1: completed),
                 scheme.tertiaryContainer,
                 scheme.onTertiaryContainer,
               ),
               const SizedBox(width: 6),
               if (active > 0)
                 MeTinyBadge(
-                  '下载中 $active',
+                  t.ptilo.downloading_active(ph1: active),
                   scheme.primaryContainer,
                   scheme.onPrimaryContainer,
                 )
               else if (failed > 0)
                 MeTinyBadge(
-                  '失败 $failed',
+                  t.ptilo.failed_failed(ph1: failed),
                   scheme.errorContainer,
                   scheme.onErrorContainer,
                 ),
@@ -505,7 +522,7 @@ class MeDownloadsWidget extends StatelessWidget {
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                 ),
-                child: const Text('队列'),
+                child: Text(t.ptilo.queue),
               ),
             ],
           ),
@@ -539,8 +556,12 @@ class MeQuickReviewWidget extends StatelessWidget {
     return PtiloMeWidgetCardShell(
       scope: scope,
       icon: Icons.play_circle_fill_rounded,
-      title: '快速回顾',
-      subtitle: scope.isCompact ? null : '补看关注画师更新与历史收藏',
+      title: t.ptilo.quick_review,
+      subtitle: scope.isCompact
+          ? null
+          : t
+                .ptilo
+                .catch_up_on_followed_artist_updates_and_historical_bookmarks,
       accentRole: WidgetAccentRole.secondary,
       onCardTap: scope.isCompact ? onOpenQuickReview : null,
       onOpenFullView: scope.isCompact ? null : onOpenQuickReview,
@@ -551,7 +572,7 @@ class MeQuickReviewWidget extends StatelessWidget {
           children: [
             Expanded(
               child: MeSelectablePill(
-                text: '卡片栈',
+                text: t.ptilo.card_stack,
                 selected: useStack,
                 onTap: () => settingsStore.setValue(
                   'ptiloExtensions.quickReviewUseStackMode',
@@ -562,7 +583,7 @@ class MeQuickReviewWidget extends StatelessWidget {
             const SizedBox(width: 6),
             Expanded(
               child: MeSelectablePill(
-                text: '标准流',
+                text: t.ptilo.standard_feed,
                 selected: !useStack,
                 onTap: () => settingsStore.setValue(
                   'ptiloExtensions.quickReviewUseStackMode',
@@ -577,7 +598,7 @@ class MeQuickReviewWidget extends StatelessWidget {
                 visualDensity: VisualDensity.compact,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
               ),
-              child: const Text('开始'),
+              child: Text(t.ptilo.start),
             ),
           ],
         ),
@@ -607,8 +628,10 @@ class MeStatisticsWidget extends StatelessWidget {
     return PtiloMeWidgetCardShell(
       scope: scope,
       icon: Icons.query_stats_rounded,
-      title: '数据中心',
-      subtitle: scope.isCompact ? null : '浏览行为、标签偏好与内核状态',
+      title: t.ptilo.data_center,
+      subtitle: scope.isCompact
+          ? null
+          : t.ptilo.browse_behavior_tag_preferences_and_engine_status,
       accentRole: WidgetAccentRole.primary,
       onCardTap: onOpenStats,
       onOpenFullView: scope.isCompact ? null : onOpenStats,
@@ -621,7 +644,9 @@ class MeStatisticsWidget extends StatelessWidget {
             children: [
               Expanded(
                 child: MeTinyBadge(
-                  '藏 ${controller.activeBookmarkList.length}',
+                  t.ptilo.bookmarks_controller_activebookmarklist_length(
+                    ph1: controller.activeBookmarkList.length,
+                  ),
                   scheme.primaryContainer,
                   scheme.onPrimaryContainer,
                 ),
@@ -629,7 +654,9 @@ class MeStatisticsWidget extends StatelessWidget {
               const SizedBox(width: 4),
               Expanded(
                 child: MeTinyBadge(
-                  '下 ${controller.downloadTasks.length}',
+                  t.ptilo.downloads_controller_downloadtasks_length(
+                    ph1: controller.downloadTasks.length,
+                  ),
                   scheme.tertiaryContainer,
                   scheme.onTertiaryContainer,
                 ),
@@ -638,7 +665,11 @@ class MeStatisticsWidget extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            '留存 ${controller.keptIds.length} · 历史 ${controller.browseHistory.length}',
+            t.ptilo
+                .keep_controller_keptids_length_history_controller_browsehistory_length(
+                  ph1: controller.keptIds.length,
+                  ph2: controller.browseHistory.length,
+                ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.labelSmall
@@ -675,8 +706,10 @@ class MeFollowingArtistsWidget extends StatelessWidget {
     return PtiloMeWidgetCardShell(
       scope: scope,
       icon: Icons.people_alt_rounded,
-      title: '关注画师',
-      subtitle: scope.isCompact ? null : '公开与私密关注画师管理',
+      title: t.ptilo.followed_artists,
+      subtitle: scope.isCompact
+          ? null
+          : t.ptilo.public_private_followed_artist_management,
       accentRole: WidgetAccentRole.secondary,
       onCardTap: onOpenFollowingUsers,
       onOpenFullView: scope.isCompact ? null : onOpenFollowingUsers,
@@ -697,7 +730,7 @@ class MeFollowingArtistsWidget extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               Text(
-                '位活跃',
+                t.ptilo.positions_active,
                 style: Theme.of(context).textTheme.labelSmall
                     ?.copyWith(color: scheme.onSurfaceVariant),
               ),
@@ -705,7 +738,7 @@ class MeFollowingArtistsWidget extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           MeTinyBadge(
-            '公开 · 私密管理',
+            t.ptilo.public_private_management,
             scheme.secondaryContainer,
             scheme.onSecondaryContainer,
           ),

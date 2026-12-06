@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:module_ptilo/i18n/strings.g.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
 /// 1:1 对齐原版 `PtiloSettingsScreen.kt` 的全部 17 个设置一级分区。
@@ -42,6 +43,48 @@ enum PtiloSettingSection {
   final String title;
   final String subtitle;
   final IconData icon;
+
+  /// 本地化标题（运行时解析，供 UI 显示；enum 常量本身不能是翻译）。
+  String get titleT => switch (this) {
+    PtiloSettingSection.network => t.ptilo.network_direct_2,
+    PtiloSettingSection.booruSources => t.ptilo.multi_source_booru_2,
+    PtiloSettingSection.theme => t.ptilo.theme_colors_2,
+    PtiloSettingSection.appearance => t.ptilo.appearance_details_2,
+    PtiloSettingSection.navigation => t.ptilo.navigation_bubbles_2,
+    PtiloSettingSection.pulseHub => t.ptilo.notifications_pulse_hub_2,
+    PtiloSettingSection.cards => t.ptilo.frame_cards_2,
+    PtiloSettingSection.reader => t.ptilo.reader_controls,
+    PtiloSettingSection.browse => t.ptilo.browse_filter_2,
+    PtiloSettingSection.quickReview => t.ptilo.quick_review_2,
+    PtiloSettingSection.stackReview => t.ptilo.card_stack_review_2,
+    PtiloSettingSection.gestureCommands => t.ptilo.gesture_commands_2,
+    PtiloSettingSection.aiTranslate => t.ptilo.translation_ai_2,
+    PtiloSettingSection.mute => t.ptilo.bookmarks_mutes_2,
+    PtiloSettingSection.backup => t.ptilo.sync_backup_2,
+    PtiloSettingSection.download => t.ptilo.download_config_2,
+    PtiloSettingSection.about => t.ptilo.about_ptilo_2,
+  };
+
+  /// 本地化副标题（运行时解析）。
+  String get subtitleT => switch (this) {
+    PtiloSettingSection.network => t.ptilo.proxy_free_direct_ech_quic_doh_image_host_mirrors_and_network_diagnostics,
+    PtiloSettingSection.booruSources => t.ptilo.danbooru_gelbooru_moebooru_e621_prisma_site_adapters_and_blacklists,
+    PtiloSettingSection.theme => t.ptilo.real_time_theme_preview_6_palette_presets_amoled_pure_black_and_contrast,
+    PtiloSettingSection.appearance => t.ptilo.interface_language_artwork_detail_expansion_multi_image_thumbnail_bar_and_danmaku_style,
+    PtiloSettingSection.navigation => t.ptilo.three_form_sidebar_dock_layout_top_bar_policy_third_bubble_and_back_gesture,
+    PtiloSettingSection.pulseHub => t.ptilo.desktop_sidebar_middle_notifications_mobile_top_bar_micro_capsules_carousel_interval_and_enabled_components,
+    PtiloSettingSection.cards => t.ptilo.frame_ratio_info_overlay_density_multi_image_carousel_and_recommended_artist_config,
+    PtiloSettingSection.reader => t.ptilo.multi_image_viewer_engine_reading_direction_action_bindings_and_novel_reader_typography,
+    PtiloSettingSection.browse => t.ptilo.footprint_history_private_bookmarks_bookmarked_filter_waterfall_checkpoint_memory_and_novel_comment_filter,
+    PtiloSettingSection.quickReview => t.ptilo.browse_layout_artwork_source_unread_filter_batch_size_and_read_record_reset,
+    PtiloSettingSection.stackReview => t.ptilo.card_stack_spatial_review_switch_dual_threshold_expand_and_spring_damping_parameters,
+    PtiloSettingSection.gestureCommands => t.ptilo.pure_kotlin_single_stroke_trajectory_gestures_conflict_free_right_click_trigger_real_time_test_and_binding,
+    PtiloSettingSection.aiTranslate => t.ptilo.on_device_cloud_translation_engine_replace_compare_style_and_ai_tag_recognition_rules,
+    PtiloSettingSection.mute => t.ptilo.favorite_tags_followed_artists_muted_tag_artist_artwork_rule_management,
+    PtiloSettingSection.backup => t.ptilo.webdav_github_repo_cloud_sync_json_export_and_import_restore,
+    PtiloSettingSection.download => t.ptilo.download_directory_naming_template_reversible_migration_concurrent_threads_animated_format_and_category_routing,
+    PtiloSettingSection.about => t.ptilo.version_venire_workspace_switch_credits_and_gpl_3_0_license,
+  };
 }
 
 /// 1:1 对齐原版 `SettingSearchEntry` 的全局设置搜索条目。
@@ -64,7 +107,7 @@ class PtiloSettingSearchEntry {
     return title.toLowerCase().contains(q) ||
         description.toLowerCase().contains(q) ||
         keywords.toLowerCase().contains(q) ||
-        section.title.toLowerCase().contains(q);
+        section.titleT.toLowerCase().contains(q);
   }
 }
 
@@ -336,7 +379,8 @@ class PtiloSettingSectionJumpPill extends StatelessWidget {
   }
 }
 
-/// 1:1 复刻原版 Tomato/Ptilo `SegmentedListItem`（无边框 `surfaceContainerHigh`，首尾 24dp / 中间 6dp 圆角，2dp 间距）。
+/// 1:1 复刻原版 Tomato/Ptilo `SegmentedListItem`（容器色跟随原版 `listItemColors`：
+/// 昼间 `surfaceBright` / 夜间 `surfaceContainerHigh`，首尾 24dp / 中间 6dp 圆角，2dp 间距）。
 class PtiloSegmentedTile extends StatelessWidget {
   const PtiloSegmentedTile({
     super.key,
@@ -345,6 +389,7 @@ class PtiloSegmentedTile extends StatelessWidget {
     required this.child,
     this.onTap,
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    this.semanticLabel,
   });
 
   final int index;
@@ -352,6 +397,7 @@ class PtiloSegmentedTile extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;
   final EdgeInsetsGeometry padding;
+  final String? semanticLabel;
 
   BorderRadius _radius() {
     if (count <= 1) return BorderRadius.circular(24);
@@ -376,15 +422,19 @@ class PtiloSegmentedTile extends StatelessWidget {
     final radius = _radius();
     return Padding(
       padding: EdgeInsets.only(bottom: index < count - 1 ? 2 : 0),
-      child: Material(
-        color: scheme.surfaceContainerHigh,
+      child: M3ECard(
+        variant: M3ECardVariant.filled,
+        // 原版 `CustomColors.listItemColors`：非黑昼模式用 `surfaceBright`，
+        // 黑昼模式才回落 `surfaceContainerHigh`。
+        color: scheme.brightness == Brightness.dark
+            ? scheme.surfaceContainerHigh
+            : scheme.surfaceBright,
         borderRadius: radius,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: radius,
-          child: Padding(padding: padding, child: child),
-        ),
+        elevation: 0,
+        padding: padding,
+        onPressed: onTap,
+        semanticLabel: semanticLabel,
+        child: Material(type: MaterialType.transparency, child: child),
       ),
     );
   }
@@ -424,14 +474,14 @@ class PtiloSettingsPaneHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  section.title,
+                  section.titleT,
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  section.subtitle,
+                  section.subtitleT,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -464,12 +514,16 @@ class PtiloSettingsGroupCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.surfaceContainerHigh,
+    return M3ECard(
+      variant: M3ECardVariant.filled,
+      color: scheme.brightness == Brightness.dark
+          ? scheme.surfaceContainerHigh
+          : scheme.surfaceBright,
       borderRadius: BorderRadius.circular(24),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
+      elevation: 0,
+      padding: const EdgeInsets.all(16),
+      child: Material(
+        type: MaterialType.transparency,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -501,23 +555,31 @@ class PtiloSettingsGroupCard extends StatelessWidget {
 /// 1:1 复刻原版 `PtiloSettingsBentoHome.kt` 中的 `BentoTileSurface`：
 /// - 无边框纯色调层级（默认 `surfaceContainerHigh`），仅选中态显示 `2.5dp primary` 描边 + `primaryContainer`；
 /// - 按压态平滑形变圆角（如 `28dp -> 16dp`）+ `0.965` 弹簧缩放。
+///
+/// 由 `M3ECard` 承载卡片容器、点击/键盘焦点/悬停水波纹与圆角插值；
+/// 因 `material_3_expressive` 1.2.3 的 `M3ECard` 尚无原生 `selected` 语义与按压缩放/按压圆角参数，
+/// 此处仅通过 `onStateChanged` 做最小适配（`Semantics(selected:)` + `AnimatedScale`）。
 class PtiloBentoTileSurface extends StatefulWidget {
   const PtiloBentoTileSurface({
     super.key,
     required this.selected,
     required this.onTap,
     required this.child,
+    this.enabled = true,
     this.cornerRadius = 28,
     this.pressedCornerRadius = 16,
     this.containerColor,
+    this.semanticLabel,
   });
 
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final Widget child;
+  final bool enabled;
   final double cornerRadius;
   final double pressedCornerRadius;
   final Color? containerColor;
+  final String? semanticLabel;
 
   @override
   State<PtiloBentoTileSurface> createState() => _PtiloBentoTileSurfaceState();
@@ -529,34 +591,45 @@ class _PtiloBentoTileSurfaceState extends State<PtiloBentoTileSurface> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final radius = _pressed ? widget.pressedCornerRadius : widget.cornerRadius;
+    final actionable = widget.enabled && widget.onTap != null;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final radius = (actionable && _pressed)
+        ? widget.pressedCornerRadius
+        : widget.cornerRadius;
     final bg = widget.selected
         ? scheme.primaryContainer
         : (widget.containerColor ?? scheme.surfaceContainerHigh);
+    final duration = reduceMotion ? Duration.zero : VenireMotion.fastEffects;
 
-    return AnimatedScale(
-      scale: _pressed ? 0.965 : 1.0,
-      duration: VenireMotion.fastEffects,
-      curve: Curves.easeOutCubic,
-      child: AnimatedContainer(
-        duration: VenireMotion.fastEffects,
-        curve: Curves.easeOutCubic,
-        decoration: BoxDecoration(
+    return Semantics(
+      selected: widget.selected,
+      enabled: actionable,
+      child: AnimatedScale(
+        scale: (actionable && _pressed) ? 0.965 : 1.0,
+        duration: duration,
+        curve: VenireMotion.fastSpatialCurve,
+        child: M3ECard(
+          variant: M3ECardVariant.filled,
           color: bg,
+          elevation: 0,
+          padding: EdgeInsets.zero,
+          enabled: actionable,
           borderRadius: BorderRadius.circular(radius),
           border: widget.selected
-              ? Border.all(color: scheme.primary, width: 2.5)
+              ? BorderSide(color: scheme.primary, width: 2.5)
               : null,
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: widget.onTap,
-            onHighlightChanged: (v) {
-              if (_pressed != v) setState(() => _pressed = v);
-            },
-            borderRadius: BorderRadius.circular(radius),
+          animationDuration: duration,
+          animationCurve: VenireMotion.fastSpatialCurve,
+          semanticLabel: widget.semanticLabel,
+          onPressed: widget.onTap,
+          onStateChanged: (state) {
+            final nextPressed = actionable && state.pressed;
+            if (_pressed != nextPressed) {
+              setState(() => _pressed = nextPressed);
+            }
+          },
+          child: Semantics(
+            selected: widget.selected,
             child: widget.child,
           ),
         ),

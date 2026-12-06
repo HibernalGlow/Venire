@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -322,7 +325,7 @@ class PtiloSettingsStore extends ChangeNotifier {
         return (
           ok: false,
           accountRefreshToken: null,
-          error: 'JSON 根节点必须是对象（Map）',
+          error: t.ptilo.the_json_root_node_must_be_an_object_map,
         );
       }
       final map = decoded.cast<String, Object?>();
@@ -340,7 +343,8 @@ class PtiloSettingsStore extends ChangeNotifier {
       _rawSnapshot
         ..clear()
         ..addAll(
-          normalized ?? (Map<String, Object?>.from(map)..remove('ptiloAccount')),
+          normalized ??
+              (Map<String, Object?>.from(map)..remove('ptiloAccount')),
         );
       _restoreMePlacementsFromSnapshot();
       _lastError = null;
@@ -374,7 +378,7 @@ class PtiloSettingsStore extends ChangeNotifier {
         '  ',
       ).convert(resp.result ?? {'ok': resp.ok, 'error': resp.error?.message});
     } catch (e) {
-      _lastDiagnosticsJson = '诊断调用失败：$e';
+      _lastDiagnosticsJson = t.ptilo.diagnostic_call_failed_e(ph1: e);
     } finally {
       _runningDiagnostics = false;
       notifyListeners();

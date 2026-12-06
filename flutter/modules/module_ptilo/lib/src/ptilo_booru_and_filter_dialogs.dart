@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:venire_design_system/venire_design_system.dart';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
 
 import 'ptilo_settings_store.dart';
 import 'ptilo_workspace_controller.dart';
@@ -24,7 +27,7 @@ Future<void> showPtiloBooruSiteEditorDialog(
     context: context,
     builder: (context) => AlertDialog(
       key: const ValueKey('ptilo_booru_site_editor_dialog'),
-      title: Text('编辑图源站点 · $siteName'),
+      title: Text(t.ptilo.edit_source_site_sitename(ph1: siteName)),
       content: SizedBox(
         width: 440,
         child: Column(
@@ -32,18 +35,18 @@ Future<void> showPtiloBooruSiteEditorDialog(
           children: [
             TextField(
               controller: urlCtrl,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 isDense: true,
-                labelText: '站点 Base URL',
+                labelText: t.ptilo.site_base_url,
                 border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: userCtrl,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 isDense: true,
-                labelText: '用户名 / Login',
+                labelText: t.ptilo.username_login,
                 border: OutlineInputBorder(),
               ),
             ),
@@ -63,7 +66,7 @@ Future<void> showPtiloBooruSiteEditorDialog(
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('取消'),
+          child: Text(t.ptilo.cancel),
         ),
         FilledButton(
           onPressed: () async {
@@ -81,7 +84,7 @@ Future<void> showPtiloBooruSiteEditorDialog(
             );
             if (context.mounted) Navigator.of(context).pop();
           },
-          child: const Text('保存至 Kotlin 后端'),
+          child: Text(t.ptilo.save_to_the_kotlin_backend),
         ),
       ],
     ),
@@ -102,14 +105,16 @@ Future<void> showPtiloBooruWebVerifyDialog(
     context: context,
     builder: (context) => AlertDialog(
       key: const ValueKey('ptilo_booru_web_verify_dialog'),
-      title: Text('过盾 Cookie 同步 · $siteName'),
+      title: Text(t.ptilo.shield_passing_cookie_sync_sitename(ph1: siteName)),
       content: SizedBox(
         width: 440,
         child: TextField(
           controller: cookieCtrl,
           maxLines: 3,
-          decoration: const InputDecoration(
-            hintText: '粘贴浏览器通过 Cloudflare 验证后的 Cookie',
+          decoration: InputDecoration(
+            hintText: t
+                .ptilo
+                .paste_the_cookie_after_passing_cloudflare_verification_in_the_browser,
             border: OutlineInputBorder(),
           ),
         ),
@@ -117,7 +122,7 @@ Future<void> showPtiloBooruWebVerifyDialog(
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('取消'),
+          child: Text(t.ptilo.cancel),
         ),
         FilledButton(
           onPressed: () async {
@@ -127,7 +132,7 @@ Future<void> showPtiloBooruWebVerifyDialog(
             );
             if (context.mounted) Navigator.of(context).pop();
           },
-          child: const Text('保存 Cookie'),
+          child: Text(t.ptilo.save_cookie),
         ),
       ],
     ),
@@ -160,21 +165,20 @@ Future<void> showPtiloSearchFilterSheet(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Search V3 与本地镜像高级筛选',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
+                  t.ptilo.search_v3_local_mirror_advanced_filters,
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 12),
-                const Text('AI 作品过滤'),
+                Text(t.ptilo.ai_artwork_filter),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 8,
                   children: [
-                    for (final m in const [
-                      ('ALL', '全部'),
-                      ('EXCLUDE_AI', '隐藏 AI'),
-                      ('ONLY_AI', '仅看 AI'),
+                    for (final m in [
+                      ('ALL', t.ptilo.all),
+                      ('EXCLUDE_AI', t.ptilo.hide_ai),
+                      ('ONLY_AI', t.ptilo.ai_only),
                     ])
                       ChoiceChip(
                         label: Text(m.$2),
@@ -185,15 +189,15 @@ Future<void> showPtiloSearchFilterSheet(
                   ],
                 ),
                 const SizedBox(height: 10),
-                const Text('分级过滤'),
+                Text(t.ptilo.rating_filter),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 8,
                   children: [
-                    for (final r in const [
-                      ('ALL', '全部'),
-                      ('SAFE', '仅全年龄'),
-                      ('R18', '仅 R-18'),
+                    for (final r in [
+                      ('ALL', t.ptilo.all),
+                      ('SAFE', t.ptilo.all_ages_only),
+                      ('R18', t.ptilo.r_18_only),
                     ])
                       ChoiceChip(
                         label: Text(r.$2),
@@ -204,12 +208,11 @@ Future<void> showPtiloSearchFilterSheet(
                   ],
                 ),
                 const SizedBox(height: 8),
-                SwitchListTile(
+                VenireSwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('隐藏已收藏作品'),
+                  title: Text(t.ptilo.hide_bookmarked_artworks),
                   value: hideBookmarked,
-                  onChanged: (v) =>
-                      store.setValue('search.hideBookmarked', v),
+                  onChanged: (v) => store.setValue('search.hideBookmarked', v),
                 ),
                 const SizedBox(height: 8),
                 Align(
@@ -219,7 +222,7 @@ Future<void> showPtiloSearchFilterSheet(
                       Navigator.of(context).pop();
                       onApply?.call();
                     },
-                    child: const Text('应用筛选'),
+                    child: Text(t.ptilo.apply_filters),
                   ),
                 ),
               ],
@@ -247,14 +250,19 @@ Future<void> showSharedLocalCollectionPoolSheet(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '按需标签池小库（${controller.localPools.length}）',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+              t.ptilo.on_demand_tag_pool_library_controller_localpools_length(
+                ph1: controller.localPools.length,
+              ),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
             if (controller.localPools.isEmpty)
-              const Text('暂无本地标签池，可在搜索页输入种子标签创建')
+              Text(
+                t
+                    .ptilo
+                    .no_local_tag_pools_yet_enter_a_seed_tag_on_the_search_page_to_create_one,
+              )
             else
               for (final pool in controller.localPools.take(8))
                 ListTile(
@@ -297,7 +305,11 @@ class _PtiloBindingRecordWidgetState extends State<PtiloBindingRecordWidget> {
       key: ValueKey('binding_record_${widget.actionLabel}'),
       dense: true,
       title: Text(widget.actionLabel),
-      subtitle: Text(_recording ? '请绘制轨迹或按下快捷键...' : '当前：${widget.currentBinding}'),
+      subtitle: Text(
+        _recording
+            ? t.ptilo.draw_a_trajectory_or_press_a_shortcut_key
+            : t.ptilo.current_widget_currentbinding(ph1: widget.currentBinding),
+      ),
       trailing: FilledButton.tonal(
         onPressed: () {
           setState(() => _recording = !_recording);
@@ -305,7 +317,7 @@ class _PtiloBindingRecordWidgetState extends State<PtiloBindingRecordWidget> {
             widget.onSaveBinding(widget.currentBinding);
           }
         },
-        child: Text(_recording ? '完成录制' : '重新录制'),
+        child: Text(_recording ? t.ptilo.finish_recording : t.ptilo.re_record),
       ),
     );
   }

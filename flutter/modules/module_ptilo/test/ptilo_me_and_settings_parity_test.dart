@@ -7,8 +7,10 @@ import 'package:module_ptilo/src/ptilo_settings_store.dart';
 import 'package:module_ptilo/src/ptilo_settings_view.dart';
 import 'package:module_ptilo/src/ptilo_workspace_controller.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:module_ptilo/i18n/strings.g.dart';
 
 void main() {
+  setUpAll(() => LocaleSettings.setLocale(AppLocale.zhCn));
   testWidgets('PtiloMePage 渲染账号顶栏、全部 9 枚 Bento 小组件与编辑模式', (tester) async {
     tester.view.physicalSize = const Size(1440, 1000);
     tester.view.devicePixelRatio = 1.0;

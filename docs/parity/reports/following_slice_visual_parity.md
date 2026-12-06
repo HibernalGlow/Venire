@@ -31,3 +31,34 @@
 4. **关注范围筛选**：原 Venire 缺失 `全部` / `公开关注` / `悄悄关注` 连通胶囊组；已补全并接线刷新。
 5. **瀑布流 / 信息流一键切换**：原 Venire 缺失右侧布局切换按钮；已按横屏（图标+文字）与竖屏（紧凑纯图标方钮）1:1 复刻，支持就地切换瀑布流与社交信息流帖子卡片。
 6. **画师快捷胶囊条与加载更多按钮**：新增动态活跃画师异形头像胶囊横栏（点击直达画师气泡工作区）与底部居中 `加载更多插画` 胶囊按钮。
+
+## 3. 首轮真截图并排比对发现与已落地整改（2026-12-05）
+
+逐张检查 `venire_landscape_*.png` / `venire_portrait_*.png` 与原版 `baseline_*.png` 实测对照后，发现并已落地修复以下 4 项真视觉缺陷（均属于 Widget 测试绿灯但肉眼截图立即暴露的问题）：
+
+1. **竖屏 2 列动态卡片画师胶囊溢出（`venire_portrait_07_following_masonry.png`）**：窄列中底部行同时放画师胶囊 + 收藏数 + 快捷下载按钮 + 收藏按钮导致画师胶囊被挤压溢出。已在 `ptilo_feed_cards.dart` 对 `maxWidth < 210` 窄卡自动隐藏快捷下载微钮，对齐原版 `baseline_portrait_07_following.png`。
+2. **社交信息流卡片空白灰底与超高裁切（`venire_landscape_07_following_social.png`）**：离线示例作品未传 `fallbackTopColor`/`fallbackBottomColor` 导致图区全灰，且图区偏高把底部标题/收藏栏挤出首屏。已在 `ptilo_following_view.dart` 补齐渐变色回退并将图区比例收敛至 `1.15..1.5`。
+3. **画师气泡工作区退化为 950px 巨型单列卡（`venire_landscape_49_workspace_artist_bubble.png`）**：动态页切到单列信息流后，画师气泡工作区错误复用了全局 `c.layoutMode` 导致退化为 1 列巨卡。已在 `ptilo_detail_and_workspace_views.dart` 固定为自适应多列瀑布流。
+4. **快速回顾原始调试英文 Chip（`venire_landscape_20_quick_review.png`）**：顶栏出现 `状态：collapsed` 调试文案。已在 `ptilo_quick_review_stage.dart` 替换为原版风格中文无边框胶囊（`卡堆态` / `拖拽中` / `展开空间` / `回弹中`）。
+
+## 4. 第二轮真截图复查与新发现根因修复（2026-12-06）
+
+逐张检查第二轮宿主机重跑落盘的 `venire_*.png`：
+
+### 已实测通过（Verified Visually）
+- **悬浮底栏与悬浮操作胶囊黑色外环彻底消除**：`venire_portrait_07_following_masonry.png`、`venire_portrait_46_detail_inspector.png`、`venire_landscape_49_workspace_artist_bubble.png` 中悬浮底栏、工作区气泡与底部操作胶囊外环完全消失，色调干净贴合原版。
+- **竖屏 2 列动态卡片画师胶囊溢出已消除**：`venire_portrait_07_following_masonry.png` 中 3 张卡片底部画师胶囊、收藏数与收藏按钮完整展示、无溢出。
+- **社交信息流卡片渐变回退与首屏构图已恢复**：`venire_landscape_07_following_social.png` 中图区展示完整双色渐变，标题、收藏数与收藏按钮位于首屏内。
+- **画师气泡工作区多列瀑布流已恢复**：`venire_landscape_49_workspace_artist_bubble.png` 不再随动态页切至信息流而退化为 1 列巨卡。
+- **详情页顶栏调试文案已移除**：`venire_landscape_46_detail_inspector.png` 顶栏已去除 `${plan.mode.name} · ${styleId}` 原始英文。
+
+### 第二轮新捕获并已修复的真实 Bug（待下一轮重跑截图验收）
+1. **动态页右上角 `▶` 快速回顾按钮未接线（严重功能 + 截图缺陷）**：`venire_landscape_20_quick_review.png` 与 `venire_portrait_20_quick_review.png` 实测仍停留在「关注动态」信息流页，且 `21_quick_review_expanded` 未被触发。根因是 `ptilo_interactive_workspace.dart:269` 构造 `PtiloFollowingView` 时遗漏 `onOpenQuickReview` 回调（默认回落为空函数 `() {}`）。**已修复**：接入 `onOpenQuickReview: () => _onSelectTab(PtiloTab.quickReview)`。
+2. **横屏详情页右栏评论输入框仍靠近 800px 视口底缘**：可正常滚动查看；当前保留 `PARTIAL`，待下一轮快速回顾截图一同复验。
+
+## 5. 第三轮真截图验收与新捕获缺陷修复（2026-12-06）
+
+- **已实测通过**：动态页右上角 `▶` 现已真实跳转至快速回顾页面，且深拉卡片栈已正确生成 `venire_landscape_21_quick_review_expanded.png` 与 `venire_portrait_21_quick_review_expanded.png`。
+- **新捕获并已修复的 2 项真实 UI 缺陷（待重跑 `following` 截图矩阵复验）**：
+  1. **快速回顾三层底栏叠压与竖屏右下角溢出（`venire_*_20_quick_review.png` / `venire_portrait_21_quick_review_expanded.png`）**：`PtiloQuickReviewPage` 的 `QuickReviewBottomBar` 原先直接通过 `Stack` 叠在 `PtiloSpringStackReviewStage` 底部操作胶囊正上方（横屏互遮，竖屏再与 `_PtiloFloatingBottomDock` 三层叠压且产生黄黑溢出条纹）。已在 `ptilo_quick_review_page.dart` 改为分栏排布并加入 `84dp` 手机底栏安全避让，并在 `ptilo_quick_review_stage.dart` 收紧操作胶囊按钮尺寸（36×36dp）。
+  2. **卡堆卡片底部残留 `(collapsed)` 调试英文**：已在 `ptilo_quick_review_stage.dart` 移除 `_phase.name`，仅保留 `'${art.artistName} · 下滑切换 / 深拉展开'`。

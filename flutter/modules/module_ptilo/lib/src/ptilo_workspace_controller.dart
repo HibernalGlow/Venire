@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_bento_detail/venire_bento_detail.dart';
 import 'package:venire_network_direct/venire_network_direct.dart';
@@ -11,6 +14,8 @@ import 'ptilo_masonry_grid.dart';
 import 'ptilo_workspace_models.dart';
 
 export 'ptilo_workspace_models.dart';
+
+part 'ptilo_workspace_sync_actions.dart';
 
 final class PtiloWorkspaceController extends ChangeNotifier
     with PtiloExternalSourcesMixin {
@@ -26,17 +31,17 @@ final class PtiloWorkspaceController extends ChangeNotifier
           if (art.initialBookmarked) art.id,
       ]);
       bubbles.openOrFocus(
-        const WorkspaceBubbleItem(
+        WorkspaceBubbleItem(
           workspaceId: 'artist:ptilopsis',
-          displayTitle: '白面鸮画师',
+          displayTitle: t.ptilo.ptilopsis_artist,
           kind: WorkspaceBubbleKind.artist,
           itemCount: 18,
         ),
       );
       bubbles.openOrFocus(
-        const WorkspaceBubbleItem(
+        WorkspaceBubbleItem(
           workspaceId: 'novel:fuyunjian',
-          displayTitle: '抚云间设定集',
+          displayTitle: t.ptilo.fuyun_jian_artbook,
           kind: WorkspaceBubbleKind.novel,
           progress: 0.64,
         ),
@@ -46,6 +51,8 @@ final class PtiloWorkspaceController extends ChangeNotifier
   }
 
   final PtiloCoreClient client;
+
+  void _notifyWorkspaceListeners() => notifyListeners();
   @override
   final ContentSourceRegistry sourceRegistry;
   final WorkspaceBubbleController bubbles = WorkspaceBubbleController();
@@ -74,6 +81,7 @@ final class PtiloWorkspaceController extends ChangeNotifier
   List<PtiloSpotlightArticle> spotlightArticles = [];
 
   List<PtiloArtworkItem> rankingItems = [];
+  String? rankingDate;
   String? rankingNextCursor;
   bool loadingRanking = false;
 
@@ -120,7 +128,11 @@ final class PtiloWorkspaceController extends ChangeNotifier
     'artist:ink_leaf',
     'artist:maki',
   };
-  final Set<String> favoriteTags = {'白面鸮', '厚涂', '风景'};
+  final Set<String> favoriteTags = {
+    t.ptilo.ptilopsis,
+    t.ptilo.impasto,
+    t.ptilo.landscape_2,
+  };
 
   PtiloMediaLens mediaLens = PtiloMediaLens.all;
   PtiloRankingDimension activeRanking = PtiloRankingDimension.day;
@@ -139,8 +151,16 @@ final class PtiloWorkspaceController extends ChangeNotifier
       PtiloSearchProviderOverride.autoFollowWorkspace;
   PtiloSearchProviderOverride searchHistoryOverride =
       PtiloSearchProviderOverride.autoFollowWorkspace;
-  final List<String> pinnedKeywords = ['白面鸮', '厚涂', '雨夜'];
-  final List<String> searchHistory = ['明日方舟', '风景', '漫画'];
+  final List<String> pinnedKeywords = [
+    t.ptilo.ptilopsis,
+    t.ptilo.impasto,
+    t.ptilo.rainy_night,
+  ];
+  final List<String> searchHistory = [
+    t.ptilo.arknights,
+    t.ptilo.landscape_2,
+    t.ptilo.manga,
+  ];
 
   String downloadPathTemplate = '{source}/{artist}/{id}_{title}_p{page}.{ext}';
   String? previousPathTemplate;
@@ -159,11 +179,13 @@ final class PtiloWorkspaceController extends ChangeNotifier
   bool silentAutoRestoreProgress = true;
   String? lastSyncStatus;
   final Map<String, String> gestureBindings = {
-    '○': '收藏当前作品',
-    '>': '回到顶部',
-    'V': '加入稍后再看',
-    '←': '返回上一级',
+    '○': t.ptilo.bookmark_this_artwork,
+    '>': t.ptilo.back_to_top,
+    'V': t.ptilo.add_to_watch_later,
+    '←': t.ptilo.back_one_level_2,
   };
+
+  bool _cloudSyncing = false;
 
   bool get isLiveBackend => client.isLiveKotlinDaemon;
 
@@ -313,6 +335,7 @@ final class PtiloWorkspaceController extends ChangeNotifier
     try {
       final page = await client.getRankingFeed(
         mode: dim.apiMode,
+        date: rankingDate,
         limit: 30,
         cursor: refresh ? null : rankingNextCursor,
       );
@@ -352,6 +375,18 @@ final class PtiloWorkspaceController extends ChangeNotifier
   }
 
   Future<void> executeRemoteSearch({bool refresh = true}) async {
+    if (activeSearchSourceId != 'pixiv') {
+      if (loadingSearch) return;
+      loadingSearch = true;
+      notifyListeners();
+      try {
+        await refreshExternalSearch(loadMore: !refresh);
+      } finally {
+        loadingSearch = false;
+        notifyListeners();
+      }
+      return;
+    }
     final kw = searchQuery.trim();
     if (!isLiveBackend || kw.isEmpty || loadingSearch) return;
     loadingSearch = true;
@@ -378,6 +413,11 @@ final class PtiloWorkspaceController extends ChangeNotifier
   }
 
   Future<void> fetchAutocomplete(String word) async {
+    if (activeSearchSourceId != 'pixiv') {
+      autocompleteSuggestions = await autocompleteExternalTags(word);
+      notifyListeners();
+      return;
+    }
     if (!isLiveBackend || word.trim().isEmpty) {
       autocompleteSuggestions = [];
       notifyListeners();
@@ -398,6 +438,10 @@ final class PtiloWorkspaceController extends ChangeNotifier
   }
 
   Future<void> loadArtworkDetailExtras(PtiloArtworkItem art) async {
+    if (art.sourceId != 'pixiv') {
+      await loadExternalArtworkDetailExtras(art);
+      return;
+    }
     if (!isLiveBackend || art.numericId <= 0) return;
     final id = art.numericId;
     final results = await Future.wait([
@@ -479,42 +523,45 @@ final class PtiloWorkspaceController extends ChangeNotifier
       ? discoverMonthlyItems
       : catalog.reversed.toList(growable: false);
 
-  List<PtiloArtworkItem> get visibleFeedArtworks =>
-      activeRecommendList.where((art) {
+  List<PtiloArtworkItem> get visibleFeedArtworks => activeRecommendList
+      .where((art) {
         if (art.tags.any((t) => mutedTags.contains(t))) return false;
         if (mediaLens != PtiloMediaLens.all && art.mediaType != mediaLens) {
           return false;
         }
         return true;
-      }).toList(growable: false);
+      })
+      .toList(growable: false);
 
   List<PtiloArtworkItem> get filteredRankingArtworks {
     final base = rankingItems.isNotEmpty || isLiveBackend
         ? rankingItems
         : catalog;
-    return base.where((art) {
-      if (secondaryHideBookmarked && bookmarkedIds.contains(art.id)) {
-        return false;
-      }
-      if (secondaryHideAi && art.isAi) return false;
-      if (secondaryMediaType != PtiloMediaLens.all &&
-          art.mediaType != secondaryMediaType) {
-        return false;
-      }
-      if (secondaryMinBookmarks != null &&
-          art.bookmarkCount < secondaryMinBookmarks!) {
-        return false;
-      }
-      final kw = secondaryKeyword.trim().toLowerCase();
-      if (kw.isNotEmpty) {
-        final match =
-            art.title.toLowerCase().contains(kw) ||
-            art.artistName.toLowerCase().contains(kw) ||
-            art.tags.any((t) => t.toLowerCase().contains(kw));
-        if (!match) return false;
-      }
-      return true;
-    }).toList(growable: false);
+    return base
+        .where((art) {
+          if (secondaryHideBookmarked && bookmarkedIds.contains(art.id)) {
+            return false;
+          }
+          if (secondaryHideAi && art.isAi) return false;
+          if (secondaryMediaType != PtiloMediaLens.all &&
+              art.mediaType != secondaryMediaType) {
+            return false;
+          }
+          if (secondaryMinBookmarks != null &&
+              art.bookmarkCount < secondaryMinBookmarks!) {
+            return false;
+          }
+          final kw = secondaryKeyword.trim().toLowerCase();
+          if (kw.isNotEmpty) {
+            final match =
+                art.title.toLowerCase().contains(kw) ||
+                art.artistName.toLowerCase().contains(kw) ||
+                art.tags.any((t) => t.toLowerCase().contains(kw));
+            if (!match) return false;
+          }
+          return true;
+        })
+        .toList(growable: false);
   }
 
   List<PtiloArtworkItem> get searchResultArtworks {
@@ -774,6 +821,11 @@ final class PtiloWorkspaceController extends ChangeNotifier
     loadRankingFeed(dim, refresh: true);
   }
 
+  void setRankingDate(String? date) {
+    rankingDate = date;
+    loadRankingFeed(activeRanking, refresh: true);
+  }
+
   void updateSecondaryFilter({
     String? keyword,
     PtiloMediaLens? mediaType,
@@ -931,76 +983,6 @@ final class PtiloWorkspaceController extends ChangeNotifier
       danmakuSources.remove(src);
     }
     notifyListeners();
-  }
-
-  Future<void> addComment(String workId, String text) async {
-    final trimmed = text.trim();
-    if (trimmed.isEmpty) return;
-    customCommentsByWorkId.putIfAbsent(workId, () => []).insert(0, trimmed);
-    notifyListeners();
-    final iid = int.tryParse(workId);
-    if (isLiveBackend && iid != null && iid > 0) {
-      await _safeCall(() => client.postIllustComment(iid, trimmed));
-      final latest = await _safeCall(() => client.getIllustComments(iid));
-      if (latest != null) {
-        commentsCache[workId] = latest;
-        notifyListeners();
-      }
-    }
-  }
-
-  void setSilentAutoRestore(bool enabled) {
-    silentAutoRestoreProgress = enabled;
-    notifyListeners();
-  }
-
-  bool _cloudSyncing = false;
-
-  /// 触发真实云端同步（直连纯血 Kotlin `sync.now` / `PtiloSyncCoordinator`），
-  /// 同步完成后自动刷新后端状态与账号/收藏/历史数据。
-  Future<void> triggerCloudSync() async {
-    if (_cloudSyncing) return;
-    _cloudSyncing = true;
-    lastSyncStatus = '正在执行云端双向同步…';
-    notifyListeners();
-    try {
-      final res = await client.runCloudSyncNow();
-      lastSyncStatus = res.lastSummary.isNotEmpty
-          ? res.lastSummary
-          : res.message;
-      if (res.ok) {
-        await hydrateFromBackend();
-      }
-    } catch (e) {
-      lastSyncStatus = '云同步失败：$e';
-    } finally {
-      _cloudSyncing = false;
-      notifyListeners();
-    }
-  }
-
-  Future<void> testSampleCircleGesture() async {
-    lastGestureResult = await client.recognizeGesture(const [
-      (x: 60, y: 0),
-      (x: 120, y: 60),
-      (x: 60, y: 120),
-      (x: 0, y: 60),
-      (x: 60, y: 0),
-    ]);
-    notifyListeners();
-  }
-
-  void openArtistBubble(String artistId, String artistName) {
-    bookmarkCue.dismiss();
-    bubbles.openOrFocus(
-      WorkspaceBubbleItem(
-        workspaceId: artistId,
-        displayTitle: artistName,
-        kind: WorkspaceBubbleKind.artist,
-        itemCount: knownArtworksPool.where((a) => a.artistId == artistId).length,
-      ),
-    );
-    loadArtistWorkspace(artistId);
   }
 
   @override

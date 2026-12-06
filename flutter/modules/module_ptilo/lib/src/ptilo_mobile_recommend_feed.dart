@@ -103,7 +103,7 @@ extension _PtiloMobileRecommendFeed on _PtiloInteractiveWorkspaceState {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        '今日排行榜',
+                        t.ptilo.today_s_ranking,
                         style: Theme.of(context).textTheme.titleSmall
                             ?.copyWith(fontWeight: FontWeight.w700),
                       ),
@@ -111,7 +111,7 @@ extension _PtiloMobileRecommendFeed on _PtiloInteractiveWorkspaceState {
                       GestureDetector(
                         onTap: () => _onSelectTab(PtiloTab.ranking),
                         child: Text(
-                          '查看更多 >',
+                          t.ptilo.view_more,
                           style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(
                                 color: scheme.primary,
@@ -145,43 +145,35 @@ extension _PtiloMobileRecommendFeed on _PtiloInteractiveWorkspaceState {
           ),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(14, 6, 14, 88),
-            sliver: SliverToBoxAdapter(
-              child: PtiloMasonryGrid<PtiloArtworkItem>(
-                items: works,
-                columnCount:
-                    _controller.layoutMode == PtiloFeedLayoutMode.stream
-                    ? 1
-                    : 2,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                aspectRatioOf: (art) => computePtiloAspectRatio(
+            sliver: PtiloSliverMasonryGrid<PtiloArtworkItem>(
+              items: works,
+              columnCount: _controller.layoutMode == PtiloFeedLayoutMode.stream
+                  ? 1
+                  : 2,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              itemBuilder: (context, art, _) => PtiloOverlayArtworkCard(
+                artwork: art,
+                client: _controller.client,
+                sourcePrefix: 'mobile',
+                bookmarkCue: _controller.bookmarkCue,
+                bookmarked: _controller.bookmarkedIds.contains(art.id),
+                isKept: _controller.keptIds.contains(art.numericId),
+                infoStyle: _controller.cardInfoStyle,
+                enableMultiCarousel: _controller.masonryMultiImageCarousel,
+                aspectRatio: computePtiloAspectRatio(
                   width: art.width,
                   height: art.height,
                   mode: _controller.cardAspectMode,
                 ),
-                itemBuilder: (context, art, _) => PtiloOverlayArtworkCard(
-                  artwork: art,
-                  client: _controller.client,
-                  sourcePrefix: 'mobile',
-                  bookmarkCue: _controller.bookmarkCue,
-                  bookmarked: _controller.bookmarkedIds.contains(art.id),
-                  isKept: _controller.keptIds.contains(art.numericId),
-                  infoStyle: _controller.cardInfoStyle,
-                  enableMultiCarousel: _controller.masonryMultiImageCarousel,
-                  aspectRatio: computePtiloAspectRatio(
-                    width: art.width,
-                    height: art.height,
-                    mode: _controller.cardAspectMode,
-                  ),
-                  favoriteTags: _controller.favoriteTags,
-                  blockedTags: _controller.mutedTags.toSet(),
-                  onOpenDetail: () => _openDetail(art),
-                  onOpenPage: (idx) => _openDetail(art, page: idx),
-                  onToggleBookmark: () => _controller.toggleBookmark(art),
-                  onOpenArtist: () => _controller.openArtistBubble(
-                    art.artistId,
-                    art.artistName,
-                  ),
+                favoriteTags: _controller.favoriteTags,
+                blockedTags: _controller.mutedTags.toSet(),
+                onOpenDetail: () => _openDetail(art),
+                onOpenPage: (idx) => _openDetail(art, page: idx),
+                onToggleBookmark: () => _controller.toggleBookmark(art),
+                onOpenArtist: () => _controller.openArtistBubble(
+                  art.artistId,
+                  art.artistName,
                 ),
               ),
             ),

@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:venire_design_system/venire_design_system.dart';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:flutter/services.dart';
 
 import 'ptilo_settings_sections.dart';
@@ -25,10 +29,8 @@ class PtiloSyncSectionHeading extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             title,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: scheme.primary,
-              fontWeight: FontWeight.w800,
-            ),
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800),
           ),
         ],
       ),
@@ -72,17 +74,19 @@ class PtiloSyncExportSection extends StatelessWidget {
         PtiloSyncSectionHeading(
           key: sectionKey,
           icon: Icons.backup_rounded,
-          title: '导出',
+          title: t.ptilo.s_export,
         ),
         PtiloSegmentedTile(
           index: 0,
           count: 5,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: SwitchListTile(
+          child: VenireSwitchListTile(
             contentPadding: EdgeInsets.zero,
             secondary: const Icon(Icons.folder_rounded),
-            title: const Text('包含下载的作品文件'),
-            subtitle: const Text('导出时一并打包已下载的插画与漫画文件'),
+            title: Text(t.ptilo.include_downloaded_artwork_files),
+            subtitle: Text(
+              t.ptilo.package_downloaded_illustration_and_manga_files_on_export,
+            ),
             value: includeDownloads,
             onChanged: onIncludeDownloadsChanged,
           ),
@@ -91,11 +95,15 @@ class PtiloSyncExportSection extends StatelessWidget {
           index: 1,
           count: 5,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: SwitchListTile(
+          child: VenireSwitchListTile(
             contentPadding: EdgeInsets.zero,
             secondary: const Icon(Icons.account_circle_rounded),
-            title: const Text('包含当前 Pixiv 账号'),
-            subtitle: const Text('将当前账号 Token 写入备份，换设备导入后可免登录恢复'),
+            title: Text(t.ptilo.include_the_current_pixiv_account),
+            subtitle: Text(
+              t
+                  .ptilo
+                  .write_the_current_account_token_into_the_backup_so_it_can_be_restored_on_another_device_without_sign_in,
+            ),
             value: includeAccount,
             onChanged: onIncludeAccountChanged,
           ),
@@ -104,11 +112,15 @@ class PtiloSyncExportSection extends StatelessWidget {
           index: 2,
           count: 5,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: SwitchListTile(
+          child: VenireSwitchListTile(
             contentPadding: EdgeInsets.zero,
             secondary: const Icon(Icons.grid_view_rounded),
-            title: const Text('包含小组件布局'),
-            subtitle: const Text('同步与导出时包含「我的 / 发现 / 数据中心 / 推荐画师」小组件排布'),
+            title: Text(t.ptilo.include_widget_layout),
+            subtitle: Text(
+              t
+                  .ptilo
+                  .include_the_me_discover_data_center_recommended_artists_widget_arrangement_on_sync_and_export,
+            ),
             value: includeWidgets,
             onChanged: onIncludeWidgetsChanged,
           ),
@@ -121,16 +133,18 @@ class PtiloSyncExportSection extends StatelessWidget {
             children: [
               const Icon(Icons.archive_rounded),
               const SizedBox(width: 14),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '导出数据（ZIP）',
+                      t.ptilo.export_data_zip,
                       style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                     Text(
-                      '将设置、小组件布局、预设、历史与数据打包为 zip',
+                      t
+                          .ptilo
+                          .package_settings_widget_layout_presets_history_and_data_into_a_zip,
                       style: TextStyle(fontSize: 12),
                     ),
                   ],
@@ -148,16 +162,18 @@ class PtiloSyncExportSection extends StatelessWidget {
             children: [
               const Icon(Icons.dashboard_customize_rounded),
               const SizedBox(width: 14),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '单独导出小组件布局',
+                      t.ptilo.export_widget_layout_only,
                       style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                     Text(
-                      '仅导出我的 / 发现 / 数据中心 / 推荐画师的排布配置（JSON）',
+                      t
+                          .ptilo
+                          .export_only_the_me_discover_data_center_recommended_artists_arrangement_json,
                       style: TextStyle(fontSize: 12),
                     ),
                   ],
@@ -198,7 +214,7 @@ class PtiloSyncImportSection extends StatelessWidget {
         PtiloSyncSectionHeading(
           key: sectionKey,
           icon: Icons.restore_rounded,
-          title: '导入',
+          title: t.ptilo.s_import,
         ),
         PtiloSegmentedTile(
           index: 0,
@@ -209,16 +225,18 @@ class PtiloSyncImportSection extends StatelessWidget {
             children: [
               const Icon(Icons.unarchive_rounded),
               const SizedBox(width: 14),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '导入数据（ZIP）',
+                      t.ptilo.import_data_zip,
                       style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                     Text(
-                      '从原版 Ptilo 或 Venire 导出的 zip 备份文件恢复全部设置与数据',
+                      t
+                          .ptilo
+                          .restore_all_settings_and_data_from_a_zip_backup_exported_by_original_ptilo_or_venire,
                       style: TextStyle(fontSize: 12),
                     ),
                   ],
@@ -237,16 +255,18 @@ class PtiloSyncImportSection extends StatelessWidget {
             children: [
               const Icon(Icons.file_open_rounded),
               const SizedBox(width: 14),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '从本地 JSON 文件导入',
+                      t.ptilo.import_from_local_json_file,
                       style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                     Text(
-                      '直接读取本地 Ptilo / Shaft 设置 JSON 文件并写入 Kotlin 后端',
+                      t
+                          .ptilo
+                          .read_a_local_ptilo_shaft_settings_json_file_directly_and_write_it_to_the_kotlin_backend,
                       style: TextStyle(fontSize: 12),
                     ),
                   ],
@@ -265,16 +285,18 @@ class PtiloSyncImportSection extends StatelessWidget {
             children: [
               const Icon(Icons.grid_view_rounded),
               const SizedBox(width: 14),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '单独恢复小组件布局',
+                      t.ptilo.restore_widget_layout_only,
                       style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                     Text(
-                      '从独立小组件 JSON 或完整 Ptilo 设置 JSON 中提取并恢复排布',
+                      t
+                          .ptilo
+                          .extract_and_restore_the_arrangement_from_a_standalone_widget_json_or_a_full_ptilo_settings_json,
                       style: TextStyle(fontSize: 12),
                     ),
                   ],
@@ -321,7 +343,7 @@ class PtiloSyncJsonSection extends StatelessWidget {
         PtiloSyncSectionHeading(
           key: sectionKey,
           icon: Icons.data_object_rounded,
-          title: 'JSON 剪贴板互导（兼容 Ptilo / Shaft）',
+          title: t.ptilo.json_clipboard_interop_ptilo_shaft_compatible,
         ),
         PtiloSegmentedTile(
           index: 0,
@@ -330,10 +352,11 @@ class PtiloSyncJsonSection extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '支持与原版 Ptilo `ptilo_settings_v2` 及 Shaft JSON 完整双向互导。',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+                t
+                    .ptilo
+                    .supports_full_two_way_interop_with_original_ptilo_ptilo_settings_v2_and_shaft_json,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: scheme.onSurfaceVariant),
               ),
               const SizedBox(height: 10),
               TextField(
@@ -342,9 +365,11 @@ class PtiloSyncJsonSection extends StatelessWidget {
                 maxLines: 5,
                 onChanged: onChanged,
                 style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Ptilo / Shaft Settings JSON',
-                  hintText: '点击「导出 JSON」查看，或粘贴配置 JSON 后点击「导入恢复」',
+                  hintText: t
+                      .ptilo
+                      .click_export_json_to_view_or_paste_a_config_json_and_click_import_restore,
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -358,7 +383,7 @@ class PtiloSyncJsonSection extends StatelessWidget {
                     onPressed: busy || controller.text.trim().isEmpty
                         ? null
                         : onImportJson,
-                    child: const Text('导入恢复'),
+                    child: Text(t.ptilo.import_restore),
                   ),
                   FilledButton.tonalIcon(
                     key: const ValueKey('ptilo_settings_paste_json_btn'),
@@ -374,13 +399,13 @@ class PtiloSyncJsonSection extends StatelessWidget {
                             onChanged(text);
                           },
                     icon: const Icon(Icons.content_paste_rounded, size: 16),
-                    label: const Text('从剪贴板粘贴'),
+                    label: Text(t.ptilo.paste_from_clipboard),
                   ),
                   FilledButton.tonalIcon(
                     key: const ValueKey('ptilo_settings_export_json_btn'),
                     onPressed: busy ? null : onExportJson,
                     icon: const Icon(Icons.upload_file_rounded, size: 16),
-                    label: const Text('导出 JSON'),
+                    label: Text(t.ptilo.export_json),
                   ),
                   OutlinedButton.icon(
                     onPressed: controller.text.isEmpty
@@ -392,14 +417,16 @@ class PtiloSyncJsonSection extends StatelessWidget {
                             onCopied();
                           },
                     icon: const Icon(Icons.copy_rounded, size: 16),
-                    label: const Text('复制'),
+                    label: Text(t.ptilo.copy),
                   ),
                   OutlinedButton(
-                    key: const ValueKey('ptilo_settings_import_widgets_only_btn'),
+                    key: const ValueKey(
+                      'ptilo_settings_import_widgets_only_btn',
+                    ),
                     onPressed: busy || controller.text.trim().isEmpty
                         ? null
                         : onImportWidgetsOnly,
-                    child: const Text('仅恢复小组件'),
+                    child: Text(t.ptilo.restore_widgets_only),
                   ),
                 ],
               ),

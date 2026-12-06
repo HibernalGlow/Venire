@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
@@ -48,27 +51,46 @@ Future<CapabilityResult?> handoffIllustToRossi({
   if (pageUrls.isEmpty) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('该作品尚未取到原图地址，暂时无法打开阅读器')),
+        SnackBar(
+          content: Text(
+            t
+                .ptilo
+                .this_artwork_has_no_original_image_url_yet_the_reader_cannot_be_opened,
+          ),
+        ),
       );
     }
     return null;
   }
 
+  final customHeaders = art.mediaHeaders.isEmpty ? null : art.mediaHeaders;
+  final effectiveHeaders = PtiloAsyncImage.effectiveNetworkHeadersFor(
+    pageUrls.first,
+    headers: customHeaders,
+  );
   final request = OpenMediaRequest(
     sourceId: art.sourceId,
     uri: 'ptilo://illust/${art.id}',
     title: art.title,
     initialPage: page,
     pageUrls: pageUrls,
-    headers: const {'Referer': 'https://app-api.pixiv.net/'},
-    imageFileResolver: client == null
+    headers: effectiveHeaders,
+    imageFileResolver: client == null || !client.isLiveKotlinDaemon
         ? null
-        : (url) => PtiloImageCacheCoordinator.instance.resolveToLocalPath(
-            client,
-            url,
-          ),
+        : (url) {
+            if (!PtiloAsyncImage.shouldUseKotlinImageCache(
+              url,
+              headers: customHeaders,
+            )) {
+              return Future.value(null);
+            }
+            return PtiloImageCacheCoordinator.instance.resolveToLocalPath(
+              client,
+              url,
+            );
+          },
     artistName: art.artistName,
-    coverUrl: art.previewUrl,
+    coverUrl: art.cardThumbnailUrl,
     tags: art.tags,
     sessionDelegate: sessionDelegate ?? const ReaderSessionDelegate(),
   );
@@ -104,8 +126,15 @@ Future<CapabilityResult?> handoffIllustToRossi({
       SnackBar(
         content: Text(
           res.success
-              ? '已通过跨模块契约移交 ${res.handledByModuleId} 阅读器无损打开「${art.title}」第 ${page + 1} 页'
-              : '未装配阅读器模块：${res.errorMessage}',
+              ? t.ptilo
+                    .handed_off_to_res_handledbymoduleid_reader_opened_art_title_page_page_1_losslessly(
+                      ph1: res.handledByModuleId ?? '',
+                      ph2: art.title,
+                      ph3: page + 1,
+                    )
+              : t.ptilo.reader_module_not_loaded_res_errormessage(
+                  ph1: res.errorMessage ?? '',
+                ),
         ),
       ),
     );
@@ -130,7 +159,13 @@ Future<CapabilityResult?> handoffNovelToFushi({
   if (trimmed.isEmpty) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('该小说尚未加载正文，暂时无法移交小说阅读器')),
+        SnackBar(
+          content: Text(
+            t
+                .ptilo
+                .this_novel_has_not_loaded_its_body_text_the_novel_reader_cannot_be_handed_off_yet,
+          ),
+        ),
       );
     }
     return null;
@@ -153,8 +188,14 @@ Future<CapabilityResult?> handoffNovelToFushi({
       SnackBar(
         content: Text(
           res.success
-              ? '已通过跨模块契约移交 ${res.handledByModuleId} 小说阅读器打开「$title」'
-              : '未装配小说阅读器模块：${res.errorMessage}',
+              ? t.ptilo
+                    .handed_off_to_res_handledbymoduleid_novel_reader_opened_title(
+                      ph1: res.handledByModuleId ?? '',
+                      ph2: title,
+                    )
+              : t.ptilo.novel_reader_module_not_loaded_res_errormessage(
+                  ph1: res.errorMessage ?? '',
+                ),
         ),
       ),
     );

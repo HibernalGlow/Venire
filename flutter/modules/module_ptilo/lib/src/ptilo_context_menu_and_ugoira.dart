@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:venire_design_system/venire_design_system.dart';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
@@ -55,14 +59,28 @@ class _PtiloSceneContextMenuRegionState
         items: [
           PopupMenuItem(
             value: 'bookmark',
-            child: Text(widget.bookmarked ? '取消收藏' : '加入收藏'),
+            child: Text(
+              widget.bookmarked
+                  ? t.ptilo.remove_bookmark
+                  : t.ptilo.add_to_bookmarks,
+            ),
           ),
           PopupMenuItem(
             value: 'keep',
-            child: Text(widget.isKept ? '移出本地留存 Keep' : '加入本地留存 Keep'),
+            child: Text(
+              widget.isKept
+                  ? t.ptilo.remove_from_local_keep
+                  : t.ptilo.add_to_local_keep,
+            ),
           ),
-          const PopupMenuItem(value: 'artist', child: Text('打开画师工作区')),
-          const PopupMenuItem(value: 'download', child: Text('下载原图')),
+          PopupMenuItem(
+            value: 'artist',
+            child: Text(t.ptilo.open_artist_workspace),
+          ),
+          PopupMenuItem(
+            value: 'download',
+            child: Text(t.ptilo.download_original),
+          ),
         ],
       );
       switch (selected) {
@@ -96,7 +114,7 @@ class _PtiloSceneContextMenuRegionState
       },
       child: Semantics(
         customSemanticsActions: {
-          const CustomSemanticsAction(label: '打开上下文菜单'): () =>
+          CustomSemanticsAction(label: t.ptilo.open_context_menu): () =>
               _showMenuAtWidgetCenter(context),
         },
         child: GestureDetector(
@@ -161,7 +179,7 @@ class _PtiloUgoiraControlsOverlayState
           ),
           SizedBox(
             width: 110,
-            child: Slider(
+            child: M3ESlider(
               value: _frame.toDouble().clamp(0, (total - 1).toDouble()),
               min: 0,
               max: (total - 1).toDouble().clamp(1, 999),
@@ -173,9 +191,8 @@ class _PtiloUgoiraControlsOverlayState
             ),
           ),
           TextButton(
-            onPressed: () => setState(
-              () => _speed = _speed >= 2.0 ? 0.5 : (_speed + 0.5),
-            ),
+            onPressed: () =>
+                setState(() => _speed = _speed >= 2.0 ? 0.5 : (_speed + 0.5)),
             child: Text(
               '${_speed}x',
               style: const TextStyle(color: Colors.white, fontSize: 11),

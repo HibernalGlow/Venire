@@ -106,8 +106,9 @@ class PtiloArtistIdentityRow extends StatelessWidget {
     final bgColor = switch (status.state) {
       ArtistRelationshipState.blockedOrHasBlockedWorks =>
         scheme.errorContainer.withValues(alpha: 0.72),
-      ArtistRelationshipState.followed =>
-        scheme.primaryContainer.withValues(alpha: 0.86),
+      ArtistRelationshipState.followed => scheme.primaryContainer.withValues(
+        alpha: 0.86,
+      ),
       ArtistRelationshipState.hasBookmarkedWorks ||
       ArtistRelationshipState.neutral => Colors.transparent,
     };
@@ -125,94 +126,115 @@ class PtiloArtistIdentityRow extends StatelessWidget {
     final borderColor = switch (status.state) {
       ArtistRelationshipState.blockedOrHasBlockedWorks => scheme.error,
       ArtistRelationshipState.followed => scheme.primary,
-      ArtistRelationshipState.hasBookmarkedWorks =>
-        scheme.tertiary.withValues(alpha: 0.7),
-      ArtistRelationshipState.neutral =>
-        scheme.outlineVariant.withValues(alpha: 0.45),
+      ArtistRelationshipState.hasBookmarkedWorks => scheme.tertiary.withValues(
+        alpha: 0.7,
+      ),
+      ArtistRelationshipState.neutral => scheme.outlineVariant.withValues(
+        alpha: 0.45,
+      ),
     };
 
     final initial = authorName.isEmpty ? '?' : authorName.substring(0, 1);
-
-    return Material(
-      color: bgColor,
-      borderRadius: BorderRadius.circular(radius),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            hasTonalContainer ? (compact ? 2 : 3) : 0,
-            hasTonalContainer ? (compact ? 1.5 : 2.5) : 2,
-            hasTonalContainer ? (compact ? 6 : 8) : 4,
-            hasTonalContainer ? (compact ? 1.5 : 2.5) : 2,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: avatarSize,
-                height: avatarSize,
-                child: Stack(
-                  children: [
-                    Opacity(
-                      opacity: status.isArtistMuted ? 0.42 : 1.0,
-                      child: Container(
-                        width: avatarSize,
-                        height: avatarSize,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: scheme.secondaryContainer,
-                          border: Border.all(color: borderColor, width: 1.2),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          initial,
-                          style: TextStyle(
-                            fontSize: avatarSize * 0.46,
-                            fontWeight: FontWeight.w600,
-                            color: scheme.onSecondaryContainer,
-                          ),
+    final contentPadding = EdgeInsets.fromLTRB(
+      hasTonalContainer ? (compact ? 2 : 3) : 0,
+      hasTonalContainer ? (compact ? 1.5 : 2.5) : 2,
+      hasTonalContainer ? (compact ? 6 : 8) : 4,
+      hasTonalContainer ? (compact ? 1.5 : 2.5) : 2,
+    );
+    final rowContent = ClipRect(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: avatarSize,
+            height: avatarSize,
+            child: Stack(
+              children: [
+                Opacity(
+                  opacity: status.isArtistMuted ? 0.42 : 1.0,
+                  child: Container(
+                    width: avatarSize,
+                    height: avatarSize,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: scheme.secondaryContainer,
+                      border: Border.all(color: borderColor, width: 1.2),
+                    ),
+                    alignment: Alignment.center,
+                    child: ExcludeSemantics(
+                      child: Text(
+                        initial,
+                        style: TextStyle(
+                          fontSize: avatarSize * 0.46,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSecondaryContainer,
                         ),
                       ),
                     ),
-                    if (status.state != ArtistRelationshipState.neutral)
-                      Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: _ArtistStateMicroBadge(state: status.state),
-                      ),
-                  ],
-                ),
-              ),
-              SizedBox(width: compact ? 4 : 6),
-              Flexible(
-                child: Text(
-                  authorName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: fgColor,
-                    fontWeight:
-                        status.state == ArtistRelationshipState.followed ||
-                            status.state ==
-                                ArtistRelationshipState.hasBookmarkedWorks
-                        ? FontWeight.w600
-                        : FontWeight.normal,
-                    decoration: status.isArtistMuted
-                        ? TextDecoration.lineThrough
-                        : null,
                   ),
                 ),
-              ),
-              if (status.state ==
-                  ArtistRelationshipState.hasBookmarkedWorks) ...[
-                const SizedBox(width: 3),
-                Icon(Icons.favorite, size: 11, color: scheme.tertiary),
+                if (status.state != ArtistRelationshipState.neutral)
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: _ArtistStateMicroBadge(state: status.state),
+                  ),
               ],
-            ],
+            ),
           ),
-        ),
+          SizedBox(width: compact ? 4 : 6),
+          Flexible(
+            child: Text(
+              authorName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: fgColor,
+                fontWeight:
+                    status.state == ArtistRelationshipState.followed ||
+                        status.state ==
+                            ArtistRelationshipState.hasBookmarkedWorks
+                    ? FontWeight.w600
+                    : FontWeight.normal,
+                decoration: status.isArtistMuted
+                    ? TextDecoration.lineThrough
+                    : null,
+              ),
+            ),
+          ),
+          if (status.state ==
+              ArtistRelationshipState.hasBookmarkedWorks) ...[
+            const SizedBox(width: 3),
+            Icon(Icons.favorite, size: 11, color: scheme.tertiary),
+          ],
+        ],
       ),
+    );
+
+    if (onTap == null) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(radius),
+        ),
+        child: Padding(padding: contentPadding, child: rowContent),
+      );
+    }
+
+    return M3EButton(
+      style: M3EButtonStyle.text,
+      shape: M3EButtonShape.square,
+      onPressed: onTap,
+      decoration: M3EButtonDecoration(
+        backgroundColor: WidgetStatePropertyAll(bgColor),
+        foregroundColor: WidgetStatePropertyAll(fgColor),
+        padding: contentPadding,
+        minimumSize: Size.zero,
+        borderRadius: radius,
+        tapTargetSize: venireCompactM3ETapTarget,
+        alignment: Alignment.centerLeft,
+      ),
+      child: rowContent,
     );
   }
 }
@@ -271,11 +293,7 @@ class _ArtistStateMicroBadge extends StatelessWidget {
 /// - 屏蔽标签：5dp 锐角 + error 描边；
 /// - 普通标签：6dp 柔和底色。
 class PtiloTagPill extends StatelessWidget {
-  const PtiloTagPill({
-    super.key,
-    required this.tag,
-    this.onTap,
-  });
+  const PtiloTagPill({super.key, required this.tag, this.onTap});
 
   final ClassifiedCardTag tag;
   final VoidCallback? onTap;
@@ -290,8 +308,9 @@ class PtiloTagPill extends StatelessWidget {
     };
     final bg = switch (tag.kind) {
       TagHighlightKind.blocked => scheme.errorContainer.withValues(alpha: 0.88),
-      TagHighlightKind.favorite =>
-        scheme.tertiaryContainer.withValues(alpha: 0.92),
+      TagHighlightKind.favorite => scheme.tertiaryContainer.withValues(
+        alpha: 0.92,
+      ),
       TagHighlightKind.normal => scheme.surfaceContainerHighest,
     };
     final fg = switch (tag.kind) {
@@ -300,33 +319,50 @@ class PtiloTagPill extends StatelessWidget {
       TagHighlightKind.normal => scheme.onSurfaceVariant,
     };
 
-    return Material(
-      color: bg,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(radius),
-        side: tag.kind == TagHighlightKind.blocked
-            ? BorderSide(color: scheme.error)
-            : BorderSide.none,
+    final side = tag.kind == TagHighlightKind.blocked
+        ? BorderSide(color: scheme.error)
+        : BorderSide.none;
+    const tagPadding = EdgeInsets.symmetric(horizontal: 6, vertical: 2);
+    final tagText = Text(
+      '#${tag.name}',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+        fontSize: 10,
+        color: fg,
+        fontWeight: tag.kind == TagHighlightKind.normal
+            ? FontWeight.normal
+            : FontWeight.w600,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          child: Text(
-            '#${tag.name}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              fontSize: 10,
-              color: fg,
-              fontWeight: tag.kind == TagHighlightKind.normal
-                  ? FontWeight.normal
-                  : FontWeight.w600,
-            ),
+    );
+
+    if (onTap == null) {
+      return DecoratedBox(
+        decoration: ShapeDecoration(
+          color: bg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radius),
+            side: side,
           ),
         ),
+        child: Padding(padding: tagPadding, child: tagText),
+      );
+    }
+
+    return M3EButton(
+      style: M3EButtonStyle.tonal,
+      shape: M3EButtonShape.square,
+      onPressed: onTap,
+      decoration: M3EButtonDecoration(
+        backgroundColor: WidgetStatePropertyAll(bg),
+        foregroundColor: WidgetStatePropertyAll(fg),
+        side: WidgetStatePropertyAll(side),
+        padding: tagPadding,
+        minimumSize: Size.zero,
+        borderRadius: radius,
+        tapTargetSize: venireCompactM3ETapTarget,
       ),
+      child: tagText,
     );
   }
 }

@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:flutter/material.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
@@ -31,8 +33,11 @@ class PtiloCardsHeroBentoTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final cornerDp = settingsStore.intValue('cards.cardCornerRadiusDp', 16);
     final miniRadius = (cornerDp * 0.72).clamp(5.0, 18.0);
-    final miniGap = (settingsStore.intValue('cards.cardGridSpacingDp', 12) * 0.45)
-        .clamp(5.0, 10.0);
+    final miniGap =
+        (settingsStore.intValue('cards.cardGridSpacingDp', 12) * 0.45).clamp(
+          5.0,
+          10.0,
+        );
 
     return PtiloBentoTileSurface(
       selected: selected,
@@ -121,7 +126,7 @@ class PtiloCardsHeroBentoTile extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              '画框与卡片',
+              t.ptilo.frame_cards,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -130,7 +135,10 @@ class PtiloCardsHeroBentoTile extends StatelessWidget {
               ),
             ),
             Text(
-              '圆角 ${cornerDp}dp · ${controller.cardAspectMode.label}',
+              t.ptilo.corner_radius_cornerdp_dp_controller_cardaspectmode_label(
+                ph1: cornerDp,
+                ph2: controller.cardAspectMode.label,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -260,7 +268,7 @@ class PtiloThemeBentoTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final modeLabel = blackTheme
         ? 'OLED'
-        : (isDark ? '深色' : '浅色');
+        : (isDark ? t.ptilo.dark : t.ptilo.light);
 
     return PtiloBentoTileSurface(
       selected: selected,
@@ -332,7 +340,7 @@ class PtiloThemeBentoTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '主题配色',
+                  t.ptilo.theme_colors,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -377,9 +385,9 @@ class PtiloReaderBentoTile extends StatelessWidget {
     final rtl = settingsStore.boolValue('reader.rightToLeft', false);
     final rawMode = settingsStore.stringValue('reader.mode', 'paged');
     final modeLabel = switch (rawMode) {
-      'adaptive' => '自适应',
-      'v3_shaft' => '引擎',
-      _ => '分页',
+      'adaptive' => t.ptilo.adaptive,
+      'v3_shaft' => t.ptilo.engine,
+      _ => t.ptilo.paged,
     };
     final fontSize = settingsStore.intValue('novelReader.fontSizeSp', 17);
 
@@ -442,7 +450,9 @@ class PtiloReaderBentoTile extends StatelessWidget {
                           children: [
                             for (var col = 0; col < 3; col++)
                               Padding(
-                                padding: EdgeInsets.only(right: col < 2 ? 3 : 0),
+                                padding: EdgeInsets.only(
+                                  right: col < 2 ? 3 : 0,
+                                ),
                                 child: (row == 1 && col == 1)
                                     ? M3EShapeContainer(
                                         kind: M3EShapeKind.flower,
@@ -479,17 +489,15 @@ class PtiloReaderBentoTile extends StatelessWidget {
                   '阅读器与操作',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w800),
                 ),
                 Text(
-                  '${fontSize}sp · 九宫格与轮盘',
+                  t.ptilo.fontsize_sp_grid_wheel(ph1: fontSize),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -635,7 +643,7 @@ class PtiloNavigationBentoTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '导航与气泡',
+                  t.ptilo.navigation_bubbles,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -684,14 +692,14 @@ class PtiloAppearanceBentoTile extends StatelessWidget {
     final lang = settingsStore.stringValue('ui.language', 'zh');
     final langTag = switch (lang.toLowerCase()) {
       'en' => 'EN',
-      'ja' => '日本語',
-      _ => '中文',
+      'ja' => t.ptilo.japanese,
+      _ => t.ptilo.chinese,
     };
     final detailLabel = switch (detailMode) {
-      'docked_right' => '右侧停靠',
-      'docked_left' => '左侧停靠',
-      'dome_expand' => '圆顶展开',
-      _ => '悬浮居中',
+      'docked_right' => t.ptilo.dock_right,
+      'docked_left' => t.ptilo.dock_left,
+      'dome_expand' => t.ptilo.dome_expand,
+      _ => t.ptilo.floating_center,
     };
 
     return PtiloBentoTileSurface(
@@ -803,20 +811,18 @@ class PtiloAppearanceBentoTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '外观与详情',
+                  t.ptilo.appearance_details,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w800),
                 ),
                 Text(
-                  '$detailLabel · 形状动效',
+                  t.ptilo.detaillabel_shape_motion(ph1: detailLabel),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -844,7 +850,9 @@ class PtiloQuickReviewBannerBentoTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final autoText = autoAdvance ? '完成后自动下一批' : '手动切批';
+    final autoText = autoAdvance
+        ? t.ptilo.auto_next_batch_after_completion
+        : t.ptilo.manual_batch_switch;
 
     return PtiloBentoTileSurface(
       selected: selected,
@@ -862,7 +870,7 @@ class PtiloQuickReviewBannerBentoTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '快速回顾',
+                    t.ptilo.quick_review,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -872,11 +880,15 @@ class PtiloQuickReviewBannerBentoTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    '$autoText · 关注动态与未读积压清理',
+                    t.ptilo.autotext_following_feed_unread_backlog_cleanup(
+                      ph1: autoText,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: scheme.onSecondaryContainer.withValues(alpha: 0.78),
+                      color: scheme.onSecondaryContainer.withValues(
+                        alpha: 0.78,
+                      ),
                     ),
                   ),
                 ],

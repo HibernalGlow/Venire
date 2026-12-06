@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 
@@ -102,53 +105,55 @@ class _PtiloSettingsViewState extends State<PtiloSettingsView> {
     final isTablet = width >= 640 && width < 1080;
     final scheme = Theme.of(context).colorScheme;
 
-    return ListenableBuilder(
-      listenable: Listenable.merge([widget.controller, _store]),
-      builder: (context, _) {
-        final categoryPane = _buildCategoryPane(context, isCompact: isCompact);
-        final detailPane = _buildDetailPane(
-          context,
-          onCompactBack: isCompact
-              ? () => setState(() => _showDetailOnCompact = false)
-              : null,
-        );
+    return VenireExpressiveThemeBridge(
+      child: ListenableBuilder(
+        listenable: Listenable.merge([widget.controller, _store]),
+        builder: (context, _) {
+          final categoryPane = _buildCategoryPane(context, isCompact: isCompact);
+          final detailPane = _buildDetailPane(
+            context,
+            onCompactBack: isCompact
+                ? () => setState(() => _showDetailOnCompact = false)
+                : null,
+          );
 
-        if (isCompact) {
+          if (isCompact) {
+            return Material(
+              key: const ValueKey('ptilo_settings_screen'),
+              color: scheme.surface,
+              child: _showDetailOnCompact ? detailPane : categoryPane,
+            );
+          }
+
           return Material(
             key: const ValueKey('ptilo_settings_screen'),
-            color: scheme.surface,
-            child: _showDetailOnCompact ? detailPane : categoryPane,
-          );
-        }
-
-        return Material(
-          key: const ValueKey('ptilo_settings_screen'),
-          color: scheme.surfaceContainerLow,
-          child: Row(
-            children: [
-              SizedBox(
-                width: isTablet ? 316 : 372,
-                child: Material(
-                  color: scheme.surfaceContainerLow,
-                  child: categoryPane,
+            color: scheme.surfaceContainerLow,
+            child: Row(
+              children: [
+                SizedBox(
+                  width: isTablet ? 316 : 372,
+                  child: Material(
+                    color: scheme.surfaceContainerLow,
+                    child: categoryPane,
+                  ),
                 ),
-              ),
-              Expanded(
-                child: Material(
-                  color: scheme.surface,
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 720),
-                      child: detailPane,
+                Expanded(
+                  child: Material(
+                    color: scheme.surface,
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 720),
+                        child: detailPane,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
-        );
-      },
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -171,13 +176,13 @@ class _PtiloSettingsViewState extends State<PtiloSettingsView> {
                   key: const ValueKey('ptilo_settings_back'),
                   onPressed: widget.onBack,
                   icon: const Icon(Icons.arrow_back_rounded, size: 18),
-                  tooltip: '返回',
+                  tooltip: t.ptilo.back,
                 ),
                 const SizedBox(width: 8),
               ],
               Expanded(
                 child: Text(
-                  '设置',
+                  t.ptilo.settings,
                   style: Theme.of(context).textTheme.headlineMedium
                       ?.copyWith(fontWeight: FontWeight.w800),
                 ),
@@ -186,7 +191,7 @@ class _PtiloSettingsViewState extends State<PtiloSettingsView> {
                 const SizedBox(
                   width: 16,
                   height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: FittedBox(child: M3EProgressIndicator.circular()),
                 ),
             ],
           ),
@@ -198,7 +203,7 @@ class _PtiloSettingsViewState extends State<PtiloSettingsView> {
             key: const ValueKey('ptilo_settings_search_input'),
             controller: _searchController,
             onChanged: (v) => setState(() => _searchQuery = v),
-            hintText: '搜索设置（主题、画框、WebDAV、手势...）',
+            hintText: t.ptilo.search_settings_theme_frame_webdav_gestures,
             constraints: const BoxConstraints(minHeight: 42, maxHeight: 42),
             elevation: const WidgetStatePropertyAll(0),
             backgroundColor: WidgetStatePropertyAll(
@@ -215,7 +220,7 @@ class _PtiloSettingsViewState extends State<PtiloSettingsView> {
             trailing: [
               if (_searchQuery.isNotEmpty)
                 IconButton(
-                  tooltip: '清空设置搜索',
+                  tooltip: t.ptilo.clear_settings_search,
                   onPressed: () {
                     _searchController.clear();
                     setState(() => _searchQuery = '');
@@ -237,7 +242,9 @@ class _PtiloSettingsViewState extends State<PtiloSettingsView> {
                       horizontal: 24,
                     ),
                     child: Text(
-                      '未找到包含「$_searchQuery」的设置项',
+                      t.ptilo.no_settings_item_matching_searchquery_found(
+                        ph1: _searchQuery,
+                      ),
                       style: TextStyle(color: scheme.onSurfaceVariant),
                     ),
                   ),
@@ -294,6 +301,8 @@ class _PtiloSettingsViewState extends State<PtiloSettingsView> {
             controller: widget.controller,
             settingsStore: _store,
             onBack: onCompactBack,
+            onSelectSection: (sec) =>
+                _selectSection(sec, isCompact: onCompactBack != null),
           );
 
     return AnimatedSwitcher(

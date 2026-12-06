@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:venire_design_system/venire_design_system.dart';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:flutter/services.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 
 import 'ptilo_async_image.dart';
+import 'ptilo_extra_pages_and_panes.dart';
 import 'ptilo_workspace_controller.dart';
 
 /// 数据统计与性能监控中心（对齐原版 `StatsScreen` 与 `性能监控中心`）。
@@ -25,10 +30,9 @@ class PtiloStatsView extends StatelessWidget {
             Icon(Icons.query_stats_rounded, color: scheme.primary),
             const SizedBox(width: 8),
             Text(
-              '数据统计与性能监控中心',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+              t.ptilo.data_statistics_performance_monitoring_center,
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
           ],
         ),
@@ -38,33 +42,45 @@ class PtiloStatsView extends StatelessWidget {
           runSpacing: 12,
           children: [
             _MetricCard(
-              title: '运行内核',
-              value: isLive ? 'Kotlin 守护进程' : '协议回环',
+              title: t.ptilo.runtime_engine,
+              value: isLive ? t.ptilo.kotlin_daemon : t.ptilo.protocol_loopback,
               subtitle: cap?.backendEngine ?? 'ptilo-pure-kotlin-cmp',
             ),
             _MetricCard(
-              title: '已载入作品',
+              title: t.ptilo.artworks_loaded,
               value: '${controller.knownArtworksPool.length}',
-              subtitle: '推荐 ${controller.recommendItems.length} · 榜单 ${controller.rankingItems.length}',
+              subtitle: t.ptilo
+                  .recommended_controller_recommenditems_length_ranking_controller_rankingitems_length(
+                    ph1: controller.recommendItems.length,
+                    ph2: controller.rankingItems.length,
+                  ),
             ),
             _MetricCard(
-              title: '本地留存 Keep',
+              title: t.ptilo.local_keep,
               value: '${controller.keptIds.length}',
-              subtitle: '收藏 ${controller.bookmarkedIds.length} · 稍后再看 ${controller.watchLaterItems.length}',
+              subtitle: t.ptilo
+                  .bookmarked_controller_bookmarkedids_length_watch_later_controller_watchlateritems_length(
+                    ph1: controller.bookmarkedIds.length,
+                    ph2: controller.watchLaterItems.length,
+                  ),
             ),
             _MetricCard(
-              title: '按需标签池',
+              title: t.ptilo.on_demand_tag_pool,
               value: '${controller.localPools.length}',
-              subtitle: '纯血 Kotlin 5 表倒排索引',
+              subtitle: t.ptilo.pure_kotlin_5_table_inverted_index,
             ),
             _MetricCard(
-              title: 'MCP / 手势模板',
+              title: t.ptilo.mcp_gesture_templates,
               value:
                   '${cap?.mcpToolCount ?? 32} / ${cap?.gestureTemplateCount ?? 16}',
-              subtitle: '支持方法 ${cap?.supportedMethods.length ?? 0} 项',
+              subtitle: t.ptilo.supported_methods_cap_supportedmethods_length_0(
+                ph1: cap?.supportedMethods.length ?? 0,
+              ),
             ),
           ],
         ),
+        const SizedBox(height: 14),
+        PtiloStatsSummaryWidgets(controller: controller),
         const SizedBox(height: 14),
         Card(
           child: ListTile(
@@ -74,12 +90,14 @@ class PtiloStatsView extends StatelessWidget {
             ),
             title: Text(
               isLive
-                  ? '纯血 Kotlin 后端直连已就绪（ADR-0011）'
-                  : '当前处于协议回环模式（离线测试/无守护进程）',
+                  ? t.ptilo.pure_kotlin_backend_direct_connection_ready_adr_0011
+                  : t
+                        .ptilo
+                        .currently_in_protocol_loopback_mode_offline_test_no_daemon,
             ),
             subtitle: Text(
-              '传输通道：${controller.client.transport.transportName} · '
-              '已登录账号：${controller.authStatus?.activeUserName ?? '未登录（浏览导览流）'}',
+              'Transport: ${controller.client.transport.transportName} · '
+              "Signed-in account: ${controller.authStatus?.activeUserName ?? 'Not signed in (browsing tour feed)'}",
             ),
           ),
         ),
@@ -112,23 +130,20 @@ class _MetricCard extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+                style: Theme.of(context).textTheme.labelMedium
+                    ?.copyWith(color: scheme.onSurfaceVariant),
               ),
               const SizedBox(height: 6),
               Text(
                 value,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+                style: Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 4),
               Text(
                 subtitle,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ],
           ),
@@ -173,7 +188,11 @@ class _PtiloMeViewState extends State<PtiloMeView> {
     if (!mounted) return;
     setState(() {
       _submitting = false;
-      _loginMessage = err == null ? 'Refresh Token 登录成功，已刷新全部实时数据流' : '登录失败：$err';
+      _loginMessage = err == null
+          ? t
+                .ptilo
+                .refresh_token_sign_in_succeeded_all_realtime_data_streams_refreshed
+          : t.ptilo.sign_in_failed_err(ph1: err);
     });
     if (err == null) _refreshTokenController.clear();
   }
@@ -183,7 +202,11 @@ class _PtiloMeViewState extends State<PtiloMeView> {
     if (!mounted) return;
     setState(() {
       _pkceSession = session;
-      _loginMessage = session == null ? '无法生成 PKCE 登录链接' : '已生成 Pixiv OAuth 链接，请在浏览器登录并粘贴回调 code';
+      _loginMessage = session == null
+          ? t.ptilo.unable_to_generate_the_pkce_sign_in_link
+          : t
+                .ptilo
+                .pixiv_oauth_link_generated_sign_in_in_the_browser_and_paste_the_callback_code;
     });
   }
 
@@ -202,7 +225,9 @@ class _PtiloMeViewState extends State<PtiloMeView> {
     if (!mounted) return;
     setState(() {
       _submitting = false;
-      _loginMessage = err == null ? 'OAuth 登录成功，已激活账号' : '授权码交换失败：$err';
+      _loginMessage = err == null
+          ? t.ptilo.oauth_sign_in_succeeded_account_activated
+          : t.ptilo.authorization_code_exchange_failed_err(ph1: err);
     });
     if (err == null) {
       _pkceCodeController.clear();
@@ -224,10 +249,9 @@ class _PtiloMeViewState extends State<PtiloMeView> {
             Icon(Icons.account_circle_rounded, color: scheme.primary),
             const SizedBox(width: 8),
             Text(
-              '我的 · 多账号与云同步',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+              t.ptilo.me_multi_account_cloud_sync,
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
           ],
         ),
@@ -236,22 +260,28 @@ class _PtiloMeViewState extends State<PtiloMeView> {
           child: ListTile(
             leading: PtiloAvatarImage(
               url: auth?.activeAvatarUrl ?? '',
-              name: auth?.activeUserName ?? '访客',
+              name: auth?.activeUserName ?? t.ptilo.guest,
               client: c.client,
               size: 44,
             ),
             title: Text(
               auth?.authenticated == true
                   ? '${auth!.activeUserName} (@${auth.activeUserAccount})'
-                  : '未登录 Pixiv 账号（当前浏览公开导览流）',
+                  : t
+                        .ptilo
+                        .not_signed_in_to_pixiv_browsing_the_public_tour_feed,
             ),
             subtitle: Text(
-              '本地已存 ${c.accounts.length} 个账号 · 后端：${c.client.transport.transportName}',
+              t.ptilo
+                  .local_accounts_c_accounts_length_backend_c_client_transport_transportname(
+                    ph1: c.accounts.length,
+                    ph2: c.client.transport.transportName,
+                  ),
             ),
             trailing: FilledButton.tonalIcon(
               onPressed: c.triggerCloudSync,
               icon: const Icon(Icons.cloud_sync_rounded, size: 16),
-              label: const Text('云同步'),
+              label: Text(t.ptilo.cloud_sync),
             ),
           ),
         ),
@@ -270,10 +300,9 @@ class _PtiloMeViewState extends State<PtiloMeView> {
         // 多账号切换列表
         if (c.accounts.isNotEmpty) ...[
           Text(
-            '已保存账号（直连 Kotlin AccountRepository）',
-            style: Theme.of(
-              context,
-            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            t.ptilo.account_saved_direct_kotlin_accountrepository,
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           for (final acc in c.accounts)
@@ -290,12 +319,12 @@ class _PtiloMeViewState extends State<PtiloMeView> {
                 subtitle: Text('@${acc.userAccount} · UID ${acc.userId}'),
                 trailing: acc.isActive
                     ? Chip(
-                        label: const Text('当前激活'),
+                        label: Text(t.ptilo.currently_active),
                         backgroundColor: scheme.primaryContainer,
                       )
                     : FilledButton.tonal(
                         onPressed: () => c.switchAccount(acc.userId),
-                        child: const Text('切换'),
+                        child: Text(t.ptilo.s_switch),
                       ),
               ),
             ),
@@ -309,10 +338,11 @@ class _PtiloMeViewState extends State<PtiloMeView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '登录新 Pixiv 账号（纯血 Kotlin AuthUseCases）',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                  t
+                      .ptilo
+                      .sign_in_to_a_new_pixiv_account_pure_kotlin_authusecases,
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 10),
                 Row(
@@ -321,9 +351,11 @@ class _PtiloMeViewState extends State<PtiloMeView> {
                       child: TextField(
                         controller: _refreshTokenController,
                         obscureText: true,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           isDense: true,
-                          hintText: '粘贴 Pixiv Refresh Token 快速登录',
+                          hintText: t
+                              .ptilo
+                              .paste_a_pixiv_refresh_token_for_quick_sign_in,
                           border: OutlineInputBorder(),
                         ),
                       ),
@@ -331,7 +363,7 @@ class _PtiloMeViewState extends State<PtiloMeView> {
                     const SizedBox(width: 8),
                     FilledButton(
                       onPressed: _submitting ? null : _submitRefreshToken,
-                      child: const Text('Token 登录'),
+                      child: Text(t.ptilo.token_sign_in),
                     ),
                   ],
                 ),
@@ -343,7 +375,9 @@ class _PtiloMeViewState extends State<PtiloMeView> {
                     OutlinedButton.icon(
                       onPressed: _startPkce,
                       icon: const Icon(Icons.key_rounded, size: 16),
-                      label: const Text('生成 PKCE OAuth 登录链接'),
+                      label: Text(
+                        t.ptilo.generate_pkce_oauth_sign_in_link,
+                      ),
                     ),
                     if (_pkceSession != null)
                       OutlinedButton.icon(
@@ -351,7 +385,7 @@ class _PtiloMeViewState extends State<PtiloMeView> {
                           ClipboardData(text: _pkceSession!.loginUrl),
                         ),
                         icon: const Icon(Icons.copy_rounded, size: 16),
-                        label: const Text('复制登录链接'),
+                        label: Text(t.ptilo.copy_sign_in_link),
                       ),
                   ],
                 ),
@@ -359,9 +393,8 @@ class _PtiloMeViewState extends State<PtiloMeView> {
                   const SizedBox(height: 10),
                   SelectableText(
                     _pkceSession!.loginUrl,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: scheme.primary,
-                    ),
+                    style: Theme.of(context).textTheme.labelSmall
+                        ?.copyWith(color: scheme.primary),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -369,9 +402,11 @@ class _PtiloMeViewState extends State<PtiloMeView> {
                       Expanded(
                         child: TextField(
                           controller: _pkceCodeController,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             isDense: true,
-                            hintText: '粘贴浏览器回调 URL 或授权 code',
+                            hintText: t
+                                .ptilo
+                                .paste_the_browser_callback_url_or_authorization_code,
                             border: OutlineInputBorder(),
                           ),
                         ),
@@ -379,7 +414,7 @@ class _PtiloMeViewState extends State<PtiloMeView> {
                       const SizedBox(width: 8),
                       FilledButton.tonal(
                         onPressed: _submitting ? null : _completePkce,
-                        child: const Text('完成登录'),
+                        child: Text(t.ptilo.finish_sign_in),
                       ),
                     ],
                   ),
@@ -388,9 +423,8 @@ class _PtiloMeViewState extends State<PtiloMeView> {
                   const SizedBox(height: 10),
                   Text(
                     _loginMessage!,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: scheme.primary,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: scheme.primary),
                   ),
                 ],
               ],
@@ -442,10 +476,9 @@ class _PtiloDownloadsViewState extends State<PtiloDownloadsView> {
             Icon(Icons.download_for_offline_rounded, color: scheme.primary),
             const SizedBox(width: 8),
             Text(
-              '下载中心 · 可逆模板迁移',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+              t.ptilo.download_center_reversible_template_migration,
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
           ],
         ),
@@ -457,10 +490,9 @@ class _PtiloDownloadsViewState extends State<PtiloDownloadsView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'DownloadPathPlanner 路径模板',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  t.ptilo.downloadpathplanner_path_template,
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -479,7 +511,7 @@ class _PtiloDownloadsViewState extends State<PtiloDownloadsView> {
                       onPressed: () => c.updateDownloadPathTemplate(
                         _templateController.text,
                       ),
-                      child: const Text('应用模板'),
+                      child: Text(t.ptilo.apply_template),
                     ),
                     if (c.previousPathTemplate != null) ...[
                       const SizedBox(width: 6),
@@ -488,7 +520,7 @@ class _PtiloDownloadsViewState extends State<PtiloDownloadsView> {
                           c.rollbackDownloadPathTemplate();
                           _templateController.text = c.downloadPathTemplate;
                         },
-                        child: const Text('回滚'),
+                        child: Text(t.ptilo.rollback),
                       ),
                     ],
                   ],
@@ -499,10 +531,16 @@ class _PtiloDownloadsViewState extends State<PtiloDownloadsView> {
         ),
         const SizedBox(height: 12),
         if (c.downloadTasks.isEmpty)
-          const Card(
+          Card(
             child: Padding(
               padding: EdgeInsets.all(24),
-              child: Center(child: Text('暂无下载任务，可在作品卡片或详情页点击下载原图')),
+              child: Center(
+                child: Text(
+                  t
+                      .ptilo
+                      .no_download_tasks_yet_tap_download_original_on_an_artwork_card_or_detail_page,
+                ),
+              ),
             ),
           ),
         for (final task in c.downloadTasks)
@@ -517,7 +555,7 @@ class _PtiloDownloadsViewState extends State<PtiloDownloadsView> {
                     '${task.status} · ${task.outputPath.isEmpty ? 'ID ${task.workId}' : task.outputPath}',
                   ),
                   const SizedBox(height: 6),
-                  LinearProgressIndicator(value: task.progress),
+                  M3EProgressIndicator.linear(value: task.progress),
                 ],
               ),
               trailing: Wrap(

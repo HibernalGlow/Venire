@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:venire_design_system/venire_design_system.dart';
+import 'package:module_ptilo/i18n/strings.g.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 
 import 'ptilo_async_image.dart';
@@ -23,6 +25,7 @@ class PtiloMangaReaderView extends StatefulWidget {
     required this.client,
     required this.settingsStore,
     this.initialPage = 0,
+    this.headers,
     this.onClose,
     this.onHandoffToRossi,
   });
@@ -32,6 +35,7 @@ class PtiloMangaReaderView extends StatefulWidget {
   final PtiloCoreClient client;
   final PtiloSettingsStore settingsStore;
   final int initialPage;
+  final Map<String, String>? headers;
   final VoidCallback? onClose;
   final ValueChanged<int>? onHandoffToRossi;
 
@@ -90,7 +94,7 @@ class _PtiloMangaReaderViewState extends State<PtiloMangaReaderView> {
             child: total == 0
                 ? Center(
                     child: Text(
-                      '暂无可阅读图片页',
+                      t.ptilo.no_readable_image_pages_yet,
                       style: TextStyle(color: scheme.onSurfaceVariant),
                     ),
                   )
@@ -109,6 +113,7 @@ class _PtiloMangaReaderViewState extends State<PtiloMangaReaderView> {
                           url: widget.pageUrls[idx],
                           client: widget.client,
                           fit: BoxFit.contain,
+                          headers: widget.headers,
                         ),
                       ),
                     ),
@@ -120,6 +125,7 @@ class _PtiloMangaReaderViewState extends State<PtiloMangaReaderView> {
                       url: widget.pageUrls[idx],
                       client: widget.client,
                       fit: BoxFit.fitWidth,
+                      headers: widget.headers,
                     ),
                   ),
           ),
@@ -178,7 +184,7 @@ class _PtiloMangaReaderViewState extends State<PtiloMangaReaderView> {
                       const SizedBox(width: 6),
                       ActionChip(
                         key: const ValueKey('manga_reader_rtl_toggle'),
-                        label: Text(_rightToLeft ? '右开 RTL' : '左开 LTR'),
+                        label: Text(_rightToLeft ? t.ptilo.right_open_rtl : t.ptilo.left_open_ltr),
                         onPressed: () {
                           setState(() => _rightToLeft = !_rightToLeft);
                           widget.settingsStore.setValue(
@@ -188,11 +194,33 @@ class _PtiloMangaReaderViewState extends State<PtiloMangaReaderView> {
                         },
                       ),
                       if (widget.onHandoffToRossi != null) ...[
-                        const SizedBox(width: 6),
-                        FilledButton.tonal(
-                          onPressed: () =>
-                              widget.onHandoffToRossi!(_currentPage),
-                          child: const Text('Rossi 看图'),
+                        const SizedBox(width: 4),
+                        PopupMenuButton<String>(
+                          key: const ValueKey('manga_reader_more_menu'),
+                          tooltip: '更多',
+                          icon: const Icon(
+                            Icons.more_vert_rounded,
+                            color: Colors.white,
+                          ),
+                          onSelected: (value) {
+                            if (value == 'handoff_rossi') {
+                              widget.onHandoffToRossi!(_currentPage);
+                            }
+                          },
+                          itemBuilder: (context) => [
+                            PopupMenuItem<String>(
+                              value: 'handoff_rossi',
+                              child: ListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                leading: const Icon(
+                                  Icons.menu_book_rounded,
+                                  size: 18,
+                                ),
+                                title: Text(t.ptilo.rossi_viewer),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ],
@@ -224,7 +252,7 @@ class _PtiloMangaReaderViewState extends State<PtiloMangaReaderView> {
                           ),
                         ),
                         Expanded(
-                          child: Slider(
+                          child: M3ESlider(
                             value: _currentPage.toDouble(),
                             min: 0,
                             max: (total - 1).toDouble(),

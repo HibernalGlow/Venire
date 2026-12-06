@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:flutter/services.dart';
 
 import 'ptilo_workspace_controller.dart';
@@ -20,7 +23,10 @@ Future<void> showPtiloSeriesDialog(
         children: [
           Text(seriesTitle),
           Text(
-            '$authorName · 共 ${chapters.length} 话',
+            t.ptilo.authorname_chapters_length_chapters(
+              ph1: authorName,
+              ph2: chapters.length,
+            ),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
@@ -31,7 +37,7 @@ Future<void> showPtiloSeriesDialog(
         width: 460,
         height: 320,
         child: chapters.isEmpty
-            ? const Center(child: Text('暂无系列章节'))
+            ? Center(child: Text(t.ptilo.no_series_chapters_yet))
             : ListView.separated(
                 itemCount: chapters.length,
                 separatorBuilder: (_, _) => const SizedBox(height: 6),
@@ -42,7 +48,9 @@ Future<void> showPtiloSeriesDialog(
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    tileColor: Theme.of(context).colorScheme.surfaceContainerLow,
+                    tileColor: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerLow,
                     leading: CircleAvatar(
                       radius: 13,
                       child: Text('${idx + 1}'),
@@ -64,7 +72,7 @@ Future<void> showPtiloSeriesDialog(
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('关闭'),
+          child: Text(t.ptilo.close),
         ),
       ],
     ),
@@ -79,7 +87,10 @@ Future<void> showPtiloReverseSearchDialog(
 }) {
   final engines = [
     ('SauceNAO', Uri.https('saucenao.com', '/search.php', {'url': imageUrl})),
-    ('ASCII2D', Uri.https('ascii2d.net', '/search/url/${Uri.encodeComponent(imageUrl)}')),
+    (
+      'ASCII2D',
+      Uri.https('ascii2d.net', '/search/url/${Uri.encodeComponent(imageUrl)}'),
+    ),
     ('IQDB', Uri.https('iqdb.org', '/', {'url': imageUrl})),
     ('Trace.moe', Uri.https('trace.moe', '/', {'url': imageUrl})),
   ];
@@ -87,7 +98,7 @@ Future<void> showPtiloReverseSearchDialog(
     context: context,
     builder: (context) => AlertDialog(
       key: const ValueKey('ptilo_reverse_search_dialog'),
-      title: Text('以图搜图 · $artworkTitle'),
+      title: Text(t.ptilo.search_by_image_artworktitle(ph1: artworkTitle)),
       content: SizedBox(
         width: 440,
         child: Column(
@@ -104,12 +115,16 @@ Future<void> showPtiloReverseSearchDialog(
                   overflow: TextOverflow.ellipsis,
                 ),
                 trailing: IconButton(
-                  tooltip: '复制检索链接',
+                  tooltip: t.ptilo.copy_search_link,
                   icon: const Icon(Icons.copy_rounded, size: 18),
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: e.$2.toString()));
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('已复制 ${e.$1} 检索链接')),
+                      SnackBar(
+                        content: Text(
+                          t.ptilo.copied_e_1_search_link(ph1: e.$1),
+                        ),
+                      ),
                     );
                   },
                 ),
@@ -120,7 +135,7 @@ Future<void> showPtiloReverseSearchDialog(
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('关闭'),
+          child: Text(t.ptilo.close),
         ),
       ],
     ),
@@ -137,7 +152,7 @@ Future<void> showPtiloTagWorkspaceDialog(
     context: context,
     builder: (context) => AlertDialog(
       key: const ValueKey('ptilo_tag_workspace_dialog'),
-      title: const Text('标签工作台（收藏标签 / 屏蔽规则）'),
+      title: Text(t.ptilo.tag_workbench_favorite_tags_mute_rules),
       content: SizedBox(
         width: 480,
         child: SingleChildScrollView(
@@ -146,10 +161,11 @@ Future<void> showPtiloTagWorkspaceDialog(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                '收藏标签（${controller.favoriteTags.length}）',
-                style: Theme.of(
-                  context,
-                ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+                t.ptilo.favorite_tags_controller_favoritetags_length(
+                  ph1: controller.favoriteTags.length,
+                ),
+                style: Theme.of(context).textTheme.labelLarge
+                    ?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -168,14 +184,15 @@ Future<void> showPtiloTagWorkspaceDialog(
               ),
               const Divider(height: 22),
               Text(
-                '已屏蔽标签（${controller.mutedTags.length}）',
-                style: Theme.of(
-                  context,
-                ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+                t.ptilo.muted_tags_controller_mutedtags_length(
+                  ph1: controller.mutedTags.length,
+                ),
+                style: Theme.of(context).textTheme.labelLarge
+                    ?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
               if (controller.mutedTags.isEmpty)
-                const Text('暂无屏蔽标签')
+                Text(t.ptilo.no_muted_tags_yet)
               else
                 Wrap(
                   spacing: 8,
@@ -195,7 +212,7 @@ Future<void> showPtiloTagWorkspaceDialog(
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('关闭'),
+          child: Text(t.ptilo.close),
         ),
       ],
     ),
@@ -211,16 +228,26 @@ Future<void> showPtiloSubscriptionCenterDialog(
     context: context,
     builder: (context) => AlertDialog(
       key: const ValueKey('ptilo_subscription_center_dialog'),
-      title: const Text('订阅中心与关注画师导出'),
+      title: Text(t.ptilo.subscription_center_followed_artist_export),
       content: SizedBox(
         width: 460,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('按需标签池订阅：${controller.localPools.length} 个'),
+            Text(
+              t.ptilo
+                  .on_demand_tag_pool_subscriptions_controller_localpools_length(
+                    ph1: controller.localPools.length,
+                  ),
+            ),
             const SizedBox(height: 6),
-            Text('已载入关注流作品：${controller.activeFollowingList.length} 项'),
+            Text(
+              t.ptilo
+                  .following_feed_loaded_controller_activefollowinglist_length(
+                    ph1: controller.activeFollowingList.length,
+                  ),
+            ),
             const SizedBox(height: 12),
             FilledButton.tonalIcon(
               key: const ValueKey('ptilo_following_export_btn'),
@@ -231,11 +258,15 @@ Future<void> showPtiloSubscriptionCenterDialog(
                 }.join('\n');
                 Clipboard.setData(ClipboardData(text: ids));
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('已导出关注画师清单到剪贴板')),
+                  SnackBar(
+                    content: Text(
+                      t.ptilo.followed_artist_list_copied_to_clipboard,
+                    ),
+                  ),
                 );
               },
               icon: const Icon(Icons.download_rounded, size: 16),
-              label: const Text('导出关注画师清单'),
+              label: Text(t.ptilo.export_followed_artist_list),
             ),
           ],
         ),
@@ -243,7 +274,7 @@ Future<void> showPtiloSubscriptionCenterDialog(
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('关闭'),
+          child: Text(t.ptilo.close),
         ),
       ],
     ),

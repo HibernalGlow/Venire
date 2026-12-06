@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:venire_design_system/venire_design_system.dart';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
 
 import 'ptilo_settings_sections.dart';
 import 'ptilo_settings_store.dart';
@@ -87,26 +90,35 @@ class _PtiloSchemaSettingsSectionState
               .toList(growable: false);
 
     return PtiloSettingsGroupCard(
-      title: '${widget.title}（${widget.fields.length} 项全量字段）',
-      subtitle: '由 Kotlin 领域模型自动派生，所有改动实时回写 Kotlin 后端持久化',
+      title: t.ptilo.widget_title_widget_fields_length_full_fields(
+        ph1: widget.title,
+        ph2: widget.fields.length,
+      ),
+      subtitle: t
+          .ptilo
+          .derived_from_the_kotlin_domain_model_every_change_is_written_back_to_the_kotlin_backend_in_real_time,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               FilledButton.tonalIcon(
-                key: ValueKey('schema_toggle_${widget.fields.first.sectionName}'),
+                key: ValueKey(
+                  'schema_toggle_${widget.fields.first.sectionName}',
+                ),
                 onPressed: () => setState(() => _expanded = !_expanded),
                 icon: Icon(
-                  _expanded
-                      ? Icons.expand_less_rounded
-                      : Icons.tune_rounded,
+                  _expanded ? Icons.expand_less_rounded : Icons.tune_rounded,
                   size: 16,
                 ),
                 label: Text(
                   _expanded
-                      ? '收起全部 ${widget.fields.length} 项字段'
-                      : '展开全部 ${widget.fields.length} 项字段',
+                      ? t.ptilo.collapse_all_widget_fields_length_fields(
+                          ph1: widget.fields.length,
+                        )
+                      : t.ptilo.expand_all_widget_fields_length_fields(
+                          ph1: widget.fields.length,
+                        ),
                 ),
               ),
               if (_expanded) ...[
@@ -114,10 +126,10 @@ class _PtiloSchemaSettingsSectionState
                 Expanded(
                   child: TextField(
                     onChanged: (v) => setState(() => _filter = v),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       isDense: true,
                       prefixIcon: Icon(Icons.search_rounded, size: 16),
-                      hintText: '筛选字段名或类型...',
+                      hintText: t.ptilo.filter_field_name_or_type,
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -149,16 +161,15 @@ class _SchemaFieldRow extends StatelessWidget {
       case PtiloSettingFieldKind.toggle:
         final def = spec.defaultValue == 'true';
         final val = store.boolValue(spec.key, def);
-        return SwitchListTile(
+        return VenireSwitchListTile(
           key: ValueKey('schema_field_${spec.key}'),
           dense: true,
           contentPadding: EdgeInsets.zero,
           title: Text(spec.label),
           subtitle: Text(
             '${spec.key} · ${spec.ktType}',
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(color: scheme.onSurfaceVariant),
           ),
           value: val,
           onChanged: (v) => store.setValue(spec.key, v),

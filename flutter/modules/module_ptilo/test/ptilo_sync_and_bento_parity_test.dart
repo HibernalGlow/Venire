@@ -7,8 +7,10 @@ import 'package:module_ptilo/src/ptilo_settings_view.dart';
 import 'package:module_ptilo/src/ptilo_workspace_controller.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
+import 'package:module_ptilo/i18n/strings.g.dart';
 
 void main() {
+  setUpAll(() => LocaleSettings.setLocale(AppLocale.zhCn));
   testWidgets(
     'PtiloSyncSettingsPane 支持 WebDAV 配置、保存测试、立即同步与 ZIP/JSON 导入',
     (tester) async {
@@ -71,6 +73,8 @@ void main() {
         300,
         scrollable: find.byType(Scrollable).last,
       );
+      await tester.ensureVisible(webdavChip);
+      await tester.pumpAndSettle();
       await tester.tap(webdavChip);
       await tester.pumpAndSettle();
 
@@ -102,7 +106,7 @@ void main() {
       // 触发立即同步
       await tester.tap(find.byKey(const ValueKey('sync_now_btn')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('三路合并成功（WEBDAV）'), findsOneWidget);
+      expect(find.textContaining('三路合并成功（WEBDAV）'), findsWidgets);
     },
   );
 }

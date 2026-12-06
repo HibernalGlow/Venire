@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:venire_design_system/venire_design_system.dart';
+
+import 'package:module_ptilo/i18n/strings.g.dart';
+
 import 'package:venire_bento_detail/venire_bento_detail.dart';
 
-import 'ptilo_feed_cards.dart';
 import 'ptilo_masonry_grid.dart';
 import 'ptilo_navigation_shell.dart';
 import 'ptilo_settings_store.dart';
@@ -17,7 +20,7 @@ Future<void> showPtiloCardCustomizeDialog(
     context: context,
     builder: (context) => AlertDialog(
       key: const ValueKey('ptilo_card_customize_dialog'),
-      title: const Text('插画卡片与画框定制'),
+      title: Text(t.ptilo.illustration_cards_frame_customization),
       content: ListenableBuilder(
         listenable: Listenable.merge([controller, store]),
         builder: (context, _) => SizedBox(
@@ -26,7 +29,7 @@ Future<void> showPtiloCardCustomizeDialog(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('卡片比例'),
+              Text(t.ptilo.card_ratio),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 8,
@@ -43,7 +46,7 @@ Future<void> showPtiloCardCustomizeDialog(
                 ],
               ),
               const SizedBox(height: 12),
-              const Text('信息呈现方式'),
+              Text(t.ptilo.info_presentation),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 8,
@@ -66,7 +69,7 @@ Future<void> showPtiloCardCustomizeDialog(
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('完成'),
+          child: Text(t.ptilo.done),
         ),
       ],
     ),
@@ -85,7 +88,7 @@ Future<void> showPtiloDockCustomizeDialog(
     context: context,
     builder: (context) => AlertDialog(
       key: const ValueKey('ptilo_dock_customize_dialog'),
-      title: const Text('Dock 与导航栏定制'),
+      title: Text(t.ptilo.dock_navigation_bar_customization),
       content: SizedBox(
         width: 420,
         child: Column(
@@ -107,9 +110,9 @@ Future<void> showPtiloDockCustomizeDialog(
               ],
             ),
             const SizedBox(height: 12),
-            SwitchListTile(
+            VenireSwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('展开桌面侧栏文字标签'),
+              title: Text(t.ptilo.expand_desktop_sidebar_text_labels),
               value: expanded,
               onChanged: (_) => onToggleExpanded(),
             ),
@@ -119,7 +122,7 @@ Future<void> showPtiloDockCustomizeDialog(
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('关闭'),
+          child: Text(t.ptilo.close),
         ),
       ],
     ),
@@ -135,11 +138,14 @@ Future<void> showPtiloThumbnailBarCustomizeDialog(
     context: context,
     builder: (context) => AlertDialog(
       key: const ValueKey('ptilo_thumbnail_bar_customize_dialog'),
-      title: const Text('多图缩略图底栏定制'),
+      title: Text(t.ptilo.multi_image_thumbnail_bar_customization),
       content: ListenableBuilder(
         listenable: store,
         builder: (context, _) {
-          final pos = store.stringValue('appearance.thumbnailCounterPos', 'right');
+          final pos = store.stringValue(
+            'appearance.thumbnailCounterPos',
+            'right',
+          );
           final visibleCount = store.intValue(
             'appearance.thumbnailStripCount',
             7,
@@ -148,12 +154,15 @@ Future<void> showPtiloThumbnailBarCustomizeDialog(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('页码数字按钮位置'),
+              Text(t.ptilo.page_number_button_position),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 8,
                 children: [
-                  for (final p in const [('left', '居左'), ('right', '居右')])
+                  for (final p in [
+                    ('left', t.ptilo.left),
+                    ('right', t.ptilo.right),
+                  ])
                     ChoiceChip(
                       label: Text(p.$2),
                       selected: pos == p.$1,
@@ -165,16 +174,14 @@ Future<void> showPtiloThumbnailBarCustomizeDialog(
                 ],
               ),
               const SizedBox(height: 12),
-              Text('显示缩略图数量：$visibleCount'),
-              Slider(
+              Text(t.ptilo.thumbnails_shown_visiblecount(ph1: visibleCount)),
+              M3ESlider(
                 value: visibleCount.toDouble().clamp(3, 12),
                 min: 3,
                 max: 12,
                 divisions: 9,
-                onChanged: (v) => store.setValue(
-                  'appearance.thumbnailStripCount',
-                  v.round(),
-                ),
+                onChanged: (v) =>
+                    store.setValue('appearance.thumbnailStripCount', v.round()),
               ),
             ],
           );
@@ -183,7 +190,7 @@ Future<void> showPtiloThumbnailBarCustomizeDialog(
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('关闭'),
+          child: Text(t.ptilo.close),
         ),
       ],
     ),
@@ -196,16 +203,16 @@ Future<void> showSearchProviderVisibilityDialog(
   PtiloSettingsStore store,
   List<String> providerIds,
 ) {
-  const states = [
-    ('follow', '自动跟随工作空间'),
-    ('force_show', '强制显示'),
-    ('force_hide', '强制隐藏'),
+  final states = [
+    ('follow', t.ptilo.auto_follow_workspace),
+    ('force_show', t.ptilo.force_show),
+    ('force_hide', t.ptilo.force_hide),
   ];
   return showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
       key: const ValueKey('search_provider_visibility_dialog'),
-      title: const Text('图源搜索入口与历史可见性'),
+      title: Text(t.ptilo.source_search_entry_history_visibility),
       content: ListenableBuilder(
         listenable: store,
         builder: (context, _) => SizedBox(
@@ -255,7 +262,7 @@ Future<void> showSearchProviderVisibilityDialog(
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('关闭'),
+          child: Text(t.ptilo.close),
         ),
       ],
     ),
@@ -280,15 +287,14 @@ Future<void> showPtiloDanmakuControlSheet(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '弹幕数据源与过滤控制',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                t.ptilo.danmaku_sources_filter_controls,
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 10),
-              SwitchListTile(
+              VenireSwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('启用 Shaft 垃圾评论过滤'),
+                title: Text(t.ptilo.enable_shaft_spam_comment_filter),
                 value: controller.danmakuSpamFilterEnabled,
                 onChanged: controller.toggleDanmakuSpamFilter,
               ),
@@ -408,7 +414,8 @@ class PtiloGlobalHubOverlay extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  syncStatus ?? '队列任务 $activeTasks 项',
+                  syncStatus ??
+                      t.ptilo.queue_tasks_activetasks(ph1: activeTasks),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
