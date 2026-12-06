@@ -166,6 +166,7 @@ class _Translations$ptilo$en_US extends Translations$ptilo$zh_CN {
 	@override String chapter_i_1_item_title_item_authorname({required Object ph1, required Object ph2, required Object ph3}) => '=== Chapter ${ph1}: ${ph2} (${ph3}) ===';
 	@override String get chinese => 'Chinese';
 	@override String get choose_webdav_or_your_own_github_repo_data_never_passes_through_a_third_party => 'Choose WebDAV or your own GitHub repo; data never passes through a third party';
+	@override String get clear_search_text => 'Clear search text';
 	@override String get clear_settings_search => 'Clear settings search';
 	@override String get click_any_card_to_focus_and_return_to_the_stack => 'Click any card to focus and return to the stack';
 	@override String get click_export_json_to_view_or_paste_a_config_json_and_click_import_restore => 'Click "Export JSON" to view, or paste a config JSON and click "Import & Restore"';
@@ -663,6 +664,9 @@ class _Translations$ptilo$en_US extends Translations$ptilo$zh_CN {
 	@override String get saving_and_testing_connection => 'Saving and testing connection...';
 	@override String get search => 'Search';
 	@override String get search_artist_name_or_uid => 'Search artist name or UID';
+	@override String get search_go_to => 'Go';
+	@override String get search_media_illust => 'Illustrations';
+	@override String get search_media_ugoira => 'Animations';
 	@override String search_by_image_artworktitle({required Object ph1}) => 'Search by image · ${ph1}';
 	@override String search_results_results_length({required Object ph1}) => 'Search results (${ph1})';
 	@override String get search_settings_theme_frame_webdav_gestures => 'Search settings (theme, frame, WebDAV, gestures...)';
@@ -884,6 +888,67 @@ class _Translations$ptilo$en_US extends Translations$ptilo$zh_CN {
 	@override String get sidebar_style_fushi_expressive => 'Fushi rail';
 	@override String get sidebar_style_floating_islands => 'Floating islands';
 	@override String get sidebar_style_classic_rail => 'Classic rail';
+	@override String get stage_live_badge => 'Live';
+	@override String get stage_test_badge => 'Testable';
+	@override String get stage_tap_to_test => 'Tap the stage to test the current settings';
+	@override String get stage_reset => 'Reset';
+	@override String get stage_sample_artwork => 'Sample artwork';
+	@override String get reader_stage_title => 'Comic Reader Test Stage';
+	@override String get reader_stage_subtitle => 'Tap left or right half to flip; mode and direction apply instantly';
+	@override String reader_stage_page_of({required Object ph1, required Object ph2}) => 'Page ${ph1} / ${ph2}';
+	@override String get reader_stage_paged => 'Paged';
+	@override String get reader_stage_adaptive => 'Long strip';
+	@override String get reader_stage_tap_left => 'Tap left';
+	@override String get reader_stage_tap_right => 'Tap right';
+	@override String get reader_stage_next_page => 'Next page';
+	@override String get reader_stage_prev_page => 'Previous page';
+	@override String get reader_stage_viewer => 'Default viewer';
+	@override String get novel_stage_title => 'Novel Typography Live Preview';
+	@override String get novel_stage_subtitle => 'Font size and line height apply to the text below';
+	@override String get novel_stage_sample => 'The harbor wind was soft that summer night, the far lighthouse blinking on and off. She leaned her sketchboard on the rail and waited before the first stroke.';
+	@override String novel_stage_chars_per_line({required Object ph1}) => 'About ${ph1} chars per line';
+	@override String get browse_stage_title => 'Browse Behavior Sandbox';
+	@override String get browse_stage_subtitle => 'Tap a card to leave a footprint, tap the heart to test bookmark, privacy, follow and related insertion';
+	@override String get browse_stage_context => 'Current scene';
+	@override String get browse_stage_ctx_rank => 'Rankings';
+	@override String get browse_stage_ctx_recommend => 'Feed';
+	@override String get browse_stage_ctx_search => 'Search';
+	@override String get browse_stage_footprint => 'Recorded in history';
+	@override String get browse_stage_footprint_off => 'History off';
+	@override String get browse_stage_private => 'Private';
+	@override String get browse_stage_public => 'Public';
+	@override String get browse_stage_followed => 'Artist followed';
+	@override String get browse_stage_related_inserted => 'Related artworks inserted';
+	@override String get browse_stage_unbookmark_blocked => 'Unbookmark is disabled by current settings';
+	@override String browse_stage_filtered_out({required Object ph1}) => 'Hid ${ph1} bookmarked artworks per settings';
+	@override String get browse_stage_empty => 'No artworks to show in this scene';
+	@override String get browse_stage_bookmark_action => 'Bookmark';
+	@override String get browse_stage_unbookmark_action => 'Remove bookmark';
+	@override String get pulse_stage_title => 'Notification Test Stage';
+	@override String get pulse_stage_subtitle => 'Tap fire to pop a real notification at the current position and duration';
+	@override String get pulse_stage_fire => 'Fire test';
+	@override String get pulse_stage_message => 'Reading progress saved, resume with one tap';
+	@override String get pulse_stage_muted => 'Muted for this session, test will not pop';
+	@override String get pulse_stage_disabled => 'In-app notifications are off';
+	@override String get pulse_stage_sticky => 'Sticky until dismissed';
+	@override String pulse_stage_dismiss_in({required Object ph1}) => 'Auto dismiss in ${ph1}s';
+	@override String get qr_stage_title => 'Quick Review Batch Preview';
+	@override String get qr_stage_subtitle => 'Layout, batch size and read filter reflect in the batch below';
+	@override String qr_stage_batch_of({required Object ph1, required Object ph2}) => '${ph1} in batch · ${ph2} unread';
+	@override String get qr_stage_read => 'Read';
+	@override String get qr_stage_unread => 'Unread';
+	@override String get stage_viewer_native => 'Native viewer';
+	@override String get stage_viewer_comic_v3 => 'Comic V3';
+	@override String get stage_viewer_auto_v3 => 'Auto V3 multi';
+	@override String get stage_multi_image_mode => 'Multi-image mode';
+	@override String get stage_reading_direction => 'Reading direction';
+	@override String get stage_novel_font_size => 'Novel font size';
+	@override String get stage_novel_line_height => 'Line height multiplier';
+	@override String get stage_auto_restore => 'Auto restore';
+	@override String get stage_manual_restore => 'Manual restore';
+	@override String get stage_notif_pos_overlay => 'Overlay top bar';
+	@override String get stage_notif_pos_below => 'Below top bar';
+	@override String get stage_notif_pos_top_end => 'Top right';
 }
 
 /// The flat map containing all translations for locale <en-US>.
@@ -1011,6 +1076,7 @@ extension on TranslationsEnUs {
 			'ptilo.chapter_i_1_item_title_item_authorname' => ({required Object ph1, required Object ph2, required Object ph3}) => '=== Chapter ${ph1}: ${ph2} (${ph3}) ===',
 			'ptilo.chinese' => 'Chinese',
 			'ptilo.choose_webdav_or_your_own_github_repo_data_never_passes_through_a_third_party' => 'Choose WebDAV or your own GitHub repo; data never passes through a third party',
+			'ptilo.clear_search_text' => 'Clear search text',
 			'ptilo.clear_settings_search' => 'Clear settings search',
 			'ptilo.click_any_card_to_focus_and_return_to_the_stack' => 'Click any card to focus and return to the stack',
 			'ptilo.click_export_json_to_view_or_paste_a_config_json_and_click_import_restore' => 'Click "Export JSON" to view, or paste a config JSON and click "Import & Restore"',
@@ -1405,9 +1471,9 @@ extension on TranslationsEnUs {
 			'ptilo.prisma_extension_sites_multi_source_adapters_sources_length_sites_inherited' => ({required Object ph1}) => 'Prisma extension sites & multi-source adapters (${ph1} sites inherited)',
 			'ptilo.prisma_inherited_site_results_c_activeexternalworks_length' => ({required Object ph1}) => 'Prisma inherited site results (${ph1})',
 			'ptilo.private_follow' => 'Private follow',
-			'ptilo.private_repo_creation_failed_e' => ({required Object ph1}) => 'Private repo creation failed: ${ph1}',
 			_ => null,
 		} ?? switch (path) {
+			'ptilo.private_repo_creation_failed_e' => ({required Object ph1}) => 'Private repo creation failed: ${ph1}',
 			'ptilo.probe_app_api_web_api_image_host_handshake_and_real_sample_download_throughput_in_order' => 'Probe App API, Web API, image-host handshake and real-sample download throughput in order',
 			'ptilo.probe_failed' => 'Probe failed',
 			'ptilo.probing_the_link_via_the_venire_direct_engine_and_kotlin_backend' => 'Probing the link via the Venire direct engine and Kotlin backend',
@@ -1510,6 +1576,9 @@ extension on TranslationsEnUs {
 			'ptilo.saving_and_testing_connection' => 'Saving and testing connection...',
 			'ptilo.search' => 'Search',
 			'ptilo.search_artist_name_or_uid' => 'Search artist name or UID',
+			'ptilo.search_go_to' => 'Go',
+			'ptilo.search_media_illust' => 'Illustrations',
+			'ptilo.search_media_ugoira' => 'Animations',
 			'ptilo.search_by_image_artworktitle' => ({required Object ph1}) => 'Search by image · ${ph1}',
 			'ptilo.search_results_results_length' => ({required Object ph1}) => 'Search results (${ph1})',
 			'ptilo.search_settings_theme_frame_webdav_gestures' => 'Search settings (theme, frame, WebDAV, gestures...)',
@@ -1731,6 +1800,67 @@ extension on TranslationsEnUs {
 			'ptilo.sidebar_style_fushi_expressive' => 'Fushi rail',
 			'ptilo.sidebar_style_floating_islands' => 'Floating islands',
 			'ptilo.sidebar_style_classic_rail' => 'Classic rail',
+			'ptilo.stage_live_badge' => 'Live',
+			'ptilo.stage_test_badge' => 'Testable',
+			'ptilo.stage_tap_to_test' => 'Tap the stage to test the current settings',
+			'ptilo.stage_reset' => 'Reset',
+			'ptilo.stage_sample_artwork' => 'Sample artwork',
+			'ptilo.reader_stage_title' => 'Comic Reader Test Stage',
+			'ptilo.reader_stage_subtitle' => 'Tap left or right half to flip; mode and direction apply instantly',
+			'ptilo.reader_stage_page_of' => ({required Object ph1, required Object ph2}) => 'Page ${ph1} / ${ph2}',
+			'ptilo.reader_stage_paged' => 'Paged',
+			'ptilo.reader_stage_adaptive' => 'Long strip',
+			'ptilo.reader_stage_tap_left' => 'Tap left',
+			'ptilo.reader_stage_tap_right' => 'Tap right',
+			'ptilo.reader_stage_next_page' => 'Next page',
+			'ptilo.reader_stage_prev_page' => 'Previous page',
+			'ptilo.reader_stage_viewer' => 'Default viewer',
+			'ptilo.novel_stage_title' => 'Novel Typography Live Preview',
+			'ptilo.novel_stage_subtitle' => 'Font size and line height apply to the text below',
+			'ptilo.novel_stage_sample' => 'The harbor wind was soft that summer night, the far lighthouse blinking on and off. She leaned her sketchboard on the rail and waited before the first stroke.',
+			'ptilo.novel_stage_chars_per_line' => ({required Object ph1}) => 'About ${ph1} chars per line',
+			'ptilo.browse_stage_title' => 'Browse Behavior Sandbox',
+			'ptilo.browse_stage_subtitle' => 'Tap a card to leave a footprint, tap the heart to test bookmark, privacy, follow and related insertion',
+			'ptilo.browse_stage_context' => 'Current scene',
+			'ptilo.browse_stage_ctx_rank' => 'Rankings',
+			'ptilo.browse_stage_ctx_recommend' => 'Feed',
+			'ptilo.browse_stage_ctx_search' => 'Search',
+			'ptilo.browse_stage_footprint' => 'Recorded in history',
+			'ptilo.browse_stage_footprint_off' => 'History off',
+			'ptilo.browse_stage_private' => 'Private',
+			'ptilo.browse_stage_public' => 'Public',
+			'ptilo.browse_stage_followed' => 'Artist followed',
+			'ptilo.browse_stage_related_inserted' => 'Related artworks inserted',
+			'ptilo.browse_stage_unbookmark_blocked' => 'Unbookmark is disabled by current settings',
+			'ptilo.browse_stage_filtered_out' => ({required Object ph1}) => 'Hid ${ph1} bookmarked artworks per settings',
+			'ptilo.browse_stage_empty' => 'No artworks to show in this scene',
+			'ptilo.browse_stage_bookmark_action' => 'Bookmark',
+			'ptilo.browse_stage_unbookmark_action' => 'Remove bookmark',
+			'ptilo.pulse_stage_title' => 'Notification Test Stage',
+			'ptilo.pulse_stage_subtitle' => 'Tap fire to pop a real notification at the current position and duration',
+			'ptilo.pulse_stage_fire' => 'Fire test',
+			'ptilo.pulse_stage_message' => 'Reading progress saved, resume with one tap',
+			'ptilo.pulse_stage_muted' => 'Muted for this session, test will not pop',
+			'ptilo.pulse_stage_disabled' => 'In-app notifications are off',
+			'ptilo.pulse_stage_sticky' => 'Sticky until dismissed',
+			'ptilo.pulse_stage_dismiss_in' => ({required Object ph1}) => 'Auto dismiss in ${ph1}s',
+			'ptilo.qr_stage_title' => 'Quick Review Batch Preview',
+			'ptilo.qr_stage_subtitle' => 'Layout, batch size and read filter reflect in the batch below',
+			'ptilo.qr_stage_batch_of' => ({required Object ph1, required Object ph2}) => '${ph1} in batch · ${ph2} unread',
+			'ptilo.qr_stage_read' => 'Read',
+			'ptilo.qr_stage_unread' => 'Unread',
+			'ptilo.stage_viewer_native' => 'Native viewer',
+			'ptilo.stage_viewer_comic_v3' => 'Comic V3',
+			'ptilo.stage_viewer_auto_v3' => 'Auto V3 multi',
+			'ptilo.stage_multi_image_mode' => 'Multi-image mode',
+			'ptilo.stage_reading_direction' => 'Reading direction',
+			'ptilo.stage_novel_font_size' => 'Novel font size',
+			'ptilo.stage_novel_line_height' => 'Line height multiplier',
+			'ptilo.stage_auto_restore' => 'Auto restore',
+			'ptilo.stage_manual_restore' => 'Manual restore',
+			'ptilo.stage_notif_pos_overlay' => 'Overlay top bar',
+			'ptilo.stage_notif_pos_below' => 'Below top bar',
+			'ptilo.stage_notif_pos_top_end' => 'Top right',
 			_ => null,
 		};
 	}

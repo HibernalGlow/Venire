@@ -403,6 +403,9 @@ class Translations$ptilo$zh_CN {
 	/// zh-CN: '选择 WebDAV 或自有 GitHub 仓库，数据不经过第三方中转'
 	String get choose_webdav_or_your_own_github_repo_data_never_passes_through_a_third_party => '选择 WebDAV 或自有 GitHub 仓库，数据不经过第三方中转';
 
+	/// zh-CN: '清空搜索文字'
+	String get clear_search_text => '清空搜索文字';
+
 	/// zh-CN: '清空设置搜索'
 	String get clear_settings_search => '清空设置搜索';
 
@@ -1894,6 +1897,15 @@ class Translations$ptilo$zh_CN {
 	/// zh-CN: '搜索画师名或 UID'
 	String get search_artist_name_or_uid => '搜索画师名或 UID';
 
+	/// zh-CN: '前往'
+	String get search_go_to => '前往';
+
+	/// zh-CN: '插画'
+	String get search_media_illust => '插画';
+
+	/// zh-CN: '动图'
+	String get search_media_ugoira => '动图';
+
 	/// zh-CN: '以图搜图 · ${ph1}'
 	String search_by_image_artworktitle({required Object ph1}) => '以图搜图 · ${ph1}';
 
@@ -2556,6 +2568,189 @@ class Translations$ptilo$zh_CN {
 
 	/// zh-CN: '经典左侧轨'
 	String get sidebar_style_classic_rail => '经典左侧轨';
+
+	/// zh-CN: '实时'
+	String get stage_live_badge => '实时';
+
+	/// zh-CN: '可测试'
+	String get stage_test_badge => '可测试';
+
+	/// zh-CN: '点按舞台即可测试当前设置'
+	String get stage_tap_to_test => '点按舞台即可测试当前设置';
+
+	/// zh-CN: '重置'
+	String get stage_reset => '重置';
+
+	/// zh-CN: '示例作品'
+	String get stage_sample_artwork => '示例作品';
+
+	/// zh-CN: '多图阅读试读台'
+	String get reader_stage_title => '多图阅读试读台';
+
+	/// zh-CN: '点按左右半区翻页，阅读模式与方向即时生效'
+	String get reader_stage_subtitle => '点按左右半区翻页，阅读模式与方向即时生效';
+
+	/// zh-CN: '第 ${ph1} / ${ph2} 页'
+	String reader_stage_page_of({required Object ph1, required Object ph2}) => '第 ${ph1} / ${ph2} 页';
+
+	/// zh-CN: '分页翻阅'
+	String get reader_stage_paged => '分页翻阅';
+
+	/// zh-CN: '长条连读'
+	String get reader_stage_adaptive => '长条连读';
+
+	/// zh-CN: '点左侧'
+	String get reader_stage_tap_left => '点左侧';
+
+	/// zh-CN: '点右侧'
+	String get reader_stage_tap_right => '点右侧';
+
+	/// zh-CN: '下一页'
+	String get reader_stage_next_page => '下一页';
+
+	/// zh-CN: '上一页'
+	String get reader_stage_prev_page => '上一页';
+
+	/// zh-CN: '默认查看器'
+	String get reader_stage_viewer => '默认查看器';
+
+	/// zh-CN: '小说排版实时预览'
+	String get novel_stage_title => '小说排版实时预览';
+
+	/// zh-CN: '字号与行距改动直接作用于下方正文'
+	String get novel_stage_subtitle => '字号与行距改动直接作用于下方正文';
+
+	/// zh-CN: '夏夜的港口风很轻，远处灯塔一明一灭。她把画板靠在栏杆上，铅笔在纸面停了很久，才落下第一笔。'
+	String get novel_stage_sample => '夏夜的港口风很轻，远处灯塔一明一灭。她把画板靠在栏杆上，铅笔在纸面停了很久，才落下第一笔。';
+
+	/// zh-CN: '每行约 ${ph1} 字'
+	String novel_stage_chars_per_line({required Object ph1}) => '每行约 ${ph1} 字';
+
+	/// zh-CN: '浏览行为沙盒'
+	String get browse_stage_title => '浏览行为沙盒';
+
+	/// zh-CN: '点按卡片留下足迹，点按爱心测试收藏、私密、关注与相关推荐插入'
+	String get browse_stage_subtitle => '点按卡片留下足迹，点按爱心测试收藏、私密、关注与相关推荐插入';
+
+	/// zh-CN: '当前场景'
+	String get browse_stage_context => '当前场景';
+
+	/// zh-CN: '榜单'
+	String get browse_stage_ctx_rank => '榜单';
+
+	/// zh-CN: '推荐流'
+	String get browse_stage_ctx_recommend => '推荐流';
+
+	/// zh-CN: '搜索结果'
+	String get browse_stage_ctx_search => '搜索结果';
+
+	/// zh-CN: '已记入足迹'
+	String get browse_stage_footprint => '已记入足迹';
+
+	/// zh-CN: '未记录足迹'
+	String get browse_stage_footprint_off => '未记录足迹';
+
+	/// zh-CN: '私密'
+	String get browse_stage_private => '私密';
+
+	/// zh-CN: '公开'
+	String get browse_stage_public => '公开';
+
+	/// zh-CN: '已关注画师'
+	String get browse_stage_followed => '已关注画师';
+
+	/// zh-CN: '已插入相关推荐'
+	String get browse_stage_related_inserted => '已插入相关推荐';
+
+	/// zh-CN: '当前设置禁止取消收藏'
+	String get browse_stage_unbookmark_blocked => '当前设置禁止取消收藏';
+
+	/// zh-CN: '已按设置隐藏 ${ph1} 张已收藏作品'
+	String browse_stage_filtered_out({required Object ph1}) => '已按设置隐藏 ${ph1} 张已收藏作品';
+
+	/// zh-CN: '当前场景下没有可展示的作品'
+	String get browse_stage_empty => '当前场景下没有可展示的作品';
+
+	/// zh-CN: '收藏'
+	String get browse_stage_bookmark_action => '收藏';
+
+	/// zh-CN: '取消收藏'
+	String get browse_stage_unbookmark_action => '取消收藏';
+
+	/// zh-CN: '通知试弹舞台'
+	String get pulse_stage_title => '通知试弹舞台';
+
+	/// zh-CN: '点「试弹一条」按当前方位与停留时长真实弹出'
+	String get pulse_stage_subtitle => '点「试弹一条」按当前方位与停留时长真实弹出';
+
+	/// zh-CN: '试弹一条'
+	String get pulse_stage_fire => '试弹一条';
+
+	/// zh-CN: '阅读进度已保存，可一键恢复'
+	String get pulse_stage_message => '阅读进度已保存，可一键恢复';
+
+	/// zh-CN: '本次运行已静音，试弹不会弹出'
+	String get pulse_stage_muted => '本次运行已静音，试弹不会弹出';
+
+	/// zh-CN: '应用内通知已关闭'
+	String get pulse_stage_disabled => '应用内通知已关闭';
+
+	/// zh-CN: '常驻直到手动关闭'
+	String get pulse_stage_sticky => '常驻直到手动关闭';
+
+	/// zh-CN: '${ph1} 秒后自动收起'
+	String pulse_stage_dismiss_in({required Object ph1}) => '${ph1} 秒后自动收起';
+
+	/// zh-CN: '快速回顾批次预览'
+	String get qr_stage_title => '快速回顾批次预览';
+
+	/// zh-CN: '布局、批次数量与已读过滤即时反映在下方批次'
+	String get qr_stage_subtitle => '布局、批次数量与已读过滤即时反映在下方批次';
+
+	/// zh-CN: '本批 ${ph1} 张 · 未读 ${ph2} 张'
+	String qr_stage_batch_of({required Object ph1, required Object ph2}) => '本批 ${ph1} 张 · 未读 ${ph2} 张';
+
+	/// zh-CN: '已读'
+	String get qr_stage_read => '已读';
+
+	/// zh-CN: '未读'
+	String get qr_stage_unread => '未读';
+
+	/// zh-CN: '原生查看器'
+	String get stage_viewer_native => '原生查看器';
+
+	/// zh-CN: '漫画 V3'
+	String get stage_viewer_comic_v3 => '漫画 V3';
+
+	/// zh-CN: '多图自动 V3'
+	String get stage_viewer_auto_v3 => '多图自动 V3';
+
+	/// zh-CN: '多图查看方式'
+	String get stage_multi_image_mode => '多图查看方式';
+
+	/// zh-CN: '翻页阅读方向'
+	String get stage_reading_direction => '翻页阅读方向';
+
+	/// zh-CN: '小说正文字号'
+	String get stage_novel_font_size => '小说正文字号';
+
+	/// zh-CN: '小说行距倍数'
+	String get stage_novel_line_height => '小说行距倍数';
+
+	/// zh-CN: '自动恢复进度'
+	String get stage_auto_restore => '自动恢复进度';
+
+	/// zh-CN: '手动恢复进度'
+	String get stage_manual_restore => '手动恢复进度';
+
+	/// zh-CN: '覆盖顶栏'
+	String get stage_notif_pos_overlay => '覆盖顶栏';
+
+	/// zh-CN: '顶栏下方'
+	String get stage_notif_pos_below => '顶栏下方';
+
+	/// zh-CN: '右上角'
+	String get stage_notif_pos_top_end => '右上角';
 }
 
 /// The flat map containing all translations for locale <zh-CN>.
@@ -2683,6 +2878,7 @@ extension on Translations {
 			'ptilo.chapter_i_1_item_title_item_authorname' => ({required Object ph1, required Object ph2, required Object ph3}) => '=== 第 ${ph1} 章：${ph2}（${ph3}）===',
 			'ptilo.chinese' => '中文',
 			'ptilo.choose_webdav_or_your_own_github_repo_data_never_passes_through_a_third_party' => '选择 WebDAV 或自有 GitHub 仓库，数据不经过第三方中转',
+			'ptilo.clear_search_text' => '清空搜索文字',
 			'ptilo.clear_settings_search' => '清空设置搜索',
 			'ptilo.click_any_card_to_focus_and_return_to_the_stack' => '点击任意卡片即可聚焦并回到堆叠',
 			'ptilo.click_export_json_to_view_or_paste_a_config_json_and_click_import_restore' => '点击「导出 JSON」查看，或粘贴配置 JSON 后点击「导入恢复」',
@@ -3077,9 +3273,9 @@ extension on Translations {
 			'ptilo.prisma_extension_sites_multi_source_adapters_sources_length_sites_inherited' => ({required Object ph1}) => 'Prisma 扩展站点与多图源适配（已继承 ${ph1} 站）',
 			'ptilo.prisma_inherited_site_results_c_activeexternalworks_length' => ({required Object ph1}) => 'Prisma 继承站点结果（${ph1}）',
 			'ptilo.private_follow' => '悄悄关注',
-			'ptilo.private_repo_creation_failed_e' => ({required Object ph1}) => '创建私有仓库失败：${ph1}',
 			_ => null,
 		} ?? switch (path) {
+			'ptilo.private_repo_creation_failed_e' => ({required Object ph1}) => '创建私有仓库失败：${ph1}',
 			'ptilo.probe_app_api_web_api_image_host_handshake_and_real_sample_download_throughput_in_order' => '依次探测 App API、Web API、图床握手与真实样本下载吞吐',
 			'ptilo.probe_failed' => '探测失败',
 			'ptilo.probing_the_link_via_the_venire_direct_engine_and_kotlin_backend' => '正在通过 Venire 直连引擎与 Kotlin 后端探测链路',
@@ -3182,6 +3378,9 @@ extension on Translations {
 			'ptilo.saving_and_testing_connection' => '正在保存并测试连接...',
 			'ptilo.search' => '搜索',
 			'ptilo.search_artist_name_or_uid' => '搜索画师名或 UID',
+			'ptilo.search_go_to' => '前往',
+			'ptilo.search_media_illust' => '插画',
+			'ptilo.search_media_ugoira' => '动图',
 			'ptilo.search_by_image_artworktitle' => ({required Object ph1}) => '以图搜图 · ${ph1}',
 			'ptilo.search_results_results_length' => ({required Object ph1}) => '搜索结果（${ph1}）',
 			'ptilo.search_settings_theme_frame_webdav_gestures' => '搜索设置（主题、画框、WebDAV、手势...）',
@@ -3403,6 +3602,67 @@ extension on Translations {
 			'ptilo.sidebar_style_fushi_expressive' => 'Fushi 侧栏',
 			'ptilo.sidebar_style_floating_islands' => '双悬浮岛',
 			'ptilo.sidebar_style_classic_rail' => '经典左侧轨',
+			'ptilo.stage_live_badge' => '实时',
+			'ptilo.stage_test_badge' => '可测试',
+			'ptilo.stage_tap_to_test' => '点按舞台即可测试当前设置',
+			'ptilo.stage_reset' => '重置',
+			'ptilo.stage_sample_artwork' => '示例作品',
+			'ptilo.reader_stage_title' => '多图阅读试读台',
+			'ptilo.reader_stage_subtitle' => '点按左右半区翻页，阅读模式与方向即时生效',
+			'ptilo.reader_stage_page_of' => ({required Object ph1, required Object ph2}) => '第 ${ph1} / ${ph2} 页',
+			'ptilo.reader_stage_paged' => '分页翻阅',
+			'ptilo.reader_stage_adaptive' => '长条连读',
+			'ptilo.reader_stage_tap_left' => '点左侧',
+			'ptilo.reader_stage_tap_right' => '点右侧',
+			'ptilo.reader_stage_next_page' => '下一页',
+			'ptilo.reader_stage_prev_page' => '上一页',
+			'ptilo.reader_stage_viewer' => '默认查看器',
+			'ptilo.novel_stage_title' => '小说排版实时预览',
+			'ptilo.novel_stage_subtitle' => '字号与行距改动直接作用于下方正文',
+			'ptilo.novel_stage_sample' => '夏夜的港口风很轻，远处灯塔一明一灭。她把画板靠在栏杆上，铅笔在纸面停了很久，才落下第一笔。',
+			'ptilo.novel_stage_chars_per_line' => ({required Object ph1}) => '每行约 ${ph1} 字',
+			'ptilo.browse_stage_title' => '浏览行为沙盒',
+			'ptilo.browse_stage_subtitle' => '点按卡片留下足迹，点按爱心测试收藏、私密、关注与相关推荐插入',
+			'ptilo.browse_stage_context' => '当前场景',
+			'ptilo.browse_stage_ctx_rank' => '榜单',
+			'ptilo.browse_stage_ctx_recommend' => '推荐流',
+			'ptilo.browse_stage_ctx_search' => '搜索结果',
+			'ptilo.browse_stage_footprint' => '已记入足迹',
+			'ptilo.browse_stage_footprint_off' => '未记录足迹',
+			'ptilo.browse_stage_private' => '私密',
+			'ptilo.browse_stage_public' => '公开',
+			'ptilo.browse_stage_followed' => '已关注画师',
+			'ptilo.browse_stage_related_inserted' => '已插入相关推荐',
+			'ptilo.browse_stage_unbookmark_blocked' => '当前设置禁止取消收藏',
+			'ptilo.browse_stage_filtered_out' => ({required Object ph1}) => '已按设置隐藏 ${ph1} 张已收藏作品',
+			'ptilo.browse_stage_empty' => '当前场景下没有可展示的作品',
+			'ptilo.browse_stage_bookmark_action' => '收藏',
+			'ptilo.browse_stage_unbookmark_action' => '取消收藏',
+			'ptilo.pulse_stage_title' => '通知试弹舞台',
+			'ptilo.pulse_stage_subtitle' => '点「试弹一条」按当前方位与停留时长真实弹出',
+			'ptilo.pulse_stage_fire' => '试弹一条',
+			'ptilo.pulse_stage_message' => '阅读进度已保存，可一键恢复',
+			'ptilo.pulse_stage_muted' => '本次运行已静音，试弹不会弹出',
+			'ptilo.pulse_stage_disabled' => '应用内通知已关闭',
+			'ptilo.pulse_stage_sticky' => '常驻直到手动关闭',
+			'ptilo.pulse_stage_dismiss_in' => ({required Object ph1}) => '${ph1} 秒后自动收起',
+			'ptilo.qr_stage_title' => '快速回顾批次预览',
+			'ptilo.qr_stage_subtitle' => '布局、批次数量与已读过滤即时反映在下方批次',
+			'ptilo.qr_stage_batch_of' => ({required Object ph1, required Object ph2}) => '本批 ${ph1} 张 · 未读 ${ph2} 张',
+			'ptilo.qr_stage_read' => '已读',
+			'ptilo.qr_stage_unread' => '未读',
+			'ptilo.stage_viewer_native' => '原生查看器',
+			'ptilo.stage_viewer_comic_v3' => '漫画 V3',
+			'ptilo.stage_viewer_auto_v3' => '多图自动 V3',
+			'ptilo.stage_multi_image_mode' => '多图查看方式',
+			'ptilo.stage_reading_direction' => '翻页阅读方向',
+			'ptilo.stage_novel_font_size' => '小说正文字号',
+			'ptilo.stage_novel_line_height' => '小说行距倍数',
+			'ptilo.stage_auto_restore' => '自动恢复进度',
+			'ptilo.stage_manual_restore' => '手动恢复进度',
+			'ptilo.stage_notif_pos_overlay' => '覆盖顶栏',
+			'ptilo.stage_notif_pos_below' => '顶栏下方',
+			'ptilo.stage_notif_pos_top_end' => '右上角',
 			_ => null,
 		};
 	}
