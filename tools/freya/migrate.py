@@ -1,0 +1,286 @@
+#!/usr/bin/env python3
+"""Offline, guarded macOS Freya cutover. Defaults to a read-only assessment."""
+import argparse
+import contextlib
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import sqlite3
+import stat
+import subprocess
+import sys
+import tempfile
+import uuid
+
+
+class Unsafe(RuntimeError):
+    pass
+
+
+PTILO = {"ptilo_room.db": "room-v1", "ptilo_rust.db": "rust-v1"}
+ROSSI_DB = "db/breeze_db.sqlite3"
+ROSSI_ROOTS = ("com.hibernalglow.rossi", "com.hibernalglow.venire", "dev.venire.venireUnified")
+
+
+def lexical(path):
+    return path.exists() or path.is_symlink()
+
+
+def sha(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def inventory(src, domain):
+    if src.is_symlink() or not src.is_dir():
+        raise Unsafe(f"不是普通目录: {src}")
+    result = {}
+
+    def visit(path):
+        key = path.relative_to(src).as_posix()
+        if domain == "rossi" and key.split("/")[0] not in ("db", "files", "zephyr"):
+            return
+        if (path.name.endswith(("-shm", ".lck", ".lock")) or
+                key in {"db/breeze_db/lock.mdb", "files/mt_bench_models",
+                        "image_cache", "cache", "crash-reports"}):
+            return
+        mode = path.lstat().st_mode
+        if stat.S_ISDIR(mode):
+            for child in sorted(path.iterdir()):
+                visit(child)
+        elif stat.S_ISREG(mode):
+            result[key] = sha(path)
+        else:
+            raise Unsafe(f"不自动迁移链接或特殊文件: {path}")
+
+    for entry in sorted(src.iterdir()):
+        visit(entry)
+    return result
+
+
+def strategy(domain, files):
+    if domain == "rossi":
+        if ROSSI_DB not in files:
+            raise Unsafe("找不到 Rossi SQLite 主库；旧 ObjectBox 走显式导入")
+        return "rossi-v1"
+    candidates = set(files).intersection(PTILO)
+    if len(candidates) != 1 or ({"ptilo.db", "ptilo_desktop.db"} & files.keys()):
+        raise Unsafe("Ptilo 存在多库或无法辨别唯一权威库；不自动合并或换引擎")
+    mode = PTILO[candidates.pop()]
+    if mode != "room-v1":
+        raise Unsafe("当前 CMP 仍需要 Room；未通过 Rust 单库启动验证，不自动切换")
+    return mode
+
+
+def active_open_files(path):
+    result = subprocess.run(["/usr/sbin/lsof", "-nP", "-t", "+D", str(path)],
+                            capture_output=True, text=True, timeout=30)
+    if result.stdout.strip() or result.stderr.strip() or result.returncode != 1:
+        raise Unsafe(f"无法确认目录未被使用: {path} ({result.stdout.strip() or result.stderr.strip()})")
+
+
+def dirs(*paths):
+    for path in paths:
+        if path.is_symlink():
+            raise Unsafe(f"目录不能是符号链接: {path}")
+        path.mkdir(mode=0o700, parents=False, exist_ok=True)
+
+
+def fsync(path):
+    with contextlib.ExitStack() as stack:
+        fd = os.open(path, os.O_RDONLY)
+        stack.callback(os.close, fd)
+        os.fsync(fd)
+
+
+def sync_tree(path):
+    for root, _, files in os.walk(path, topdown=False):
+        for name in files:
+            fsync(Path(root) / name)
+        fsync(root)
+
+
+def verify_databases(stage):
+    for path in stage.rglob("*"):
+        if not path.is_file() or path.suffix not in {".db", ".sqlite", ".sqlite3"}:
+            continue
+        with path.open("rb") as stream:
+            if stream.read(16) != b"SQLite format 3\0":
+                raise Unsafe(f"未识别的 SQLite 文件: {path.name}")
+        with contextlib.closing(sqlite3.connect(path, timeout=0)) as db:
+            if db.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+                raise Unsafe(f"SQLite 完整性失败: {path.name}")
+            if db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0] != 0:
+                raise Unsafe(f"SQLite WAL 无法封存: {path.name}")
+
+
+def copy_manifest(src, stage, files):
+    for name, expected in files.items():
+        target = stage / name
+        target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        shutil.copyfile(src / name, target, follow_symlinks=False)
+        if target.is_symlink() or sha(target) != expected:
+            raise Unsafe(f"文件在复制期间发生变化: {name}")
+        target.chmod(0o600)
+
+
+def roots(home):
+    support = home / "Library/Application Support"
+    return support, support / "Freya"
+
+
+def select(home, domain, quiet=active_open_files):
+    support, _ = roots(home)
+    candidates = [support / name for name in ROSSI_ROOTS] if domain == "rossi" else [home / ".ptilo"]
+    choices = []
+    for src in candidates:
+        if lexical(src):
+            if src.is_symlink() or not src.is_dir():
+                raise Unsafe(f"不支持的来源: {src}")
+            quiet(src)
+            files = inventory(src, domain)
+            if files:
+                choices.append((src, files))
+    if not choices:
+        raise Unsafe("没有可迁移的旧数据；未创建空库")
+    src, files = choices[0]
+    if any(other != files for _, other in choices[1:]):
+        raise Unsafe("检测到独立版与内嵌版数据分叉；请先对账，不自动选边")
+    mode = strategy(domain, files)
+    if domain == "ptilo":
+        config = src / "rust_bridge_config.properties"
+        if "rust_bridge_config.properties" in files:
+            for line in config.read_text(encoding="iso-8859-1").splitlines():
+                key, _, value = line.partition("=")
+                if key.strip() == "strictRustNoFallback" and value.strip().lower() == "true":
+                    raise Unsafe("Ptilo 启用了 Rust 严格模式；Room 兼容桥不能接管")
+        if os.environ.get("PTILO_RUST_STRICT", "").strip().lower() in {"true", "1", "yes", "on"}:
+            raise Unsafe("PTILO_RUST_STRICT 已启用；Room 兼容桥不能接管")
+    return src, files, mode
+
+
+@contextlib.contextmanager
+def maintenance(home):
+    support, root = roots(home)
+    dirs(support, root, root / "metadata", root / "data")
+    lock_path = root / "metadata/.migration.lock"
+    with os.fdopen(os.open(lock_path, os.O_CREAT | os.O_NOFOLLOW | os.O_RDWR, 0o600), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        barrier = root / "metadata/maintenance"
+        try:
+            with barrier.open("x", encoding="utf-8") as handle:
+                handle.write(f"{os.getpid()}\n")
+        except FileExistsError as error:
+            raise Unsafe("已有维护标记；异常退出时须人工核对后解除") from error
+        try:
+            yield root
+        finally:
+            barrier.unlink()
+
+
+def migrate(home, domain, quiet=active_open_files, bridge=None):
+    with maintenance(home) as root:
+        target = root / "data" / domain
+        meta = root / "metadata"
+        gate = meta / f"{domain}.active"
+        if lexical(gate):
+            if gate.is_symlink() or not gate.is_file() or target.is_symlink() or not target.is_dir():
+                raise Unsafe("激活标记或目标目录异常；请检查，不自动重建")
+            return "已经激活；未重复迁移"
+        if lexical(target):
+            raise Unsafe(f"目标已存在，可能是未发布迁移或回退后的数据；不覆盖: {target}")
+        src, files, mode = select(home, domain, quiet)
+        disk_bytes = sum((src / name).stat().st_size for name in files)
+        if shutil.disk_usage(root).free < 3 * disk_bytes:
+            raise Unsafe("空间不足，不能同时保留备份与校验副本")
+        backups = meta / "backups"
+        dirs(backups)
+        token = f"{domain}-{uuid.uuid4().hex}"
+        backup = backups / token
+        with tempfile.TemporaryDirectory(prefix=".freya-", dir=root) as tmp:
+            work = Path(tmp)
+            sealed = work / "backup"
+            stage = work / "data"
+            dirs(sealed, stage)
+            copy_manifest(src, sealed, files)
+            copy_manifest(sealed, stage, files)
+            verify_databases(stage)
+            sealed.joinpath(".freya-manifest.json").write_text(
+                json.dumps({"source": str(src), "mode": mode, "sha256": files}, indent=2) + "\n",
+                encoding="utf-8",
+            )
+            sealed.joinpath(".freya-manifest.json").chmod(0o600)
+            sync_tree(sealed)
+            sync_tree(stage)
+            if select(home, domain, quiet) != (src, files, mode):
+                raise Unsafe("迁移期间候选或内容发生变化；未激活")
+            marker = work / "active"
+            marker.write_text(mode + "\n", encoding="utf-8")
+            fsync(marker)
+            if lexical(target) or lexical(gate):
+                raise Unsafe("目标在校验期间出现；未发布")
+            sealed.rename(backup)
+            fsync(backups)
+            stage.rename(target)
+            fsync(target.parent)
+            if domain == "ptilo" and bridge is not None:
+                bridge_marker = work / "bridge"
+                bridge_marker.write_text(str(bridge.resolve()) + "\n", encoding="utf-8")
+                fsync(bridge_marker)
+                bridge_marker.rename(meta / "ptilo.bridge")
+            marker.rename(gate)
+            fsync(meta)
+        return f"已激活 {target}；备份: {backup}；旧目录未改: {src}"
+
+
+def rollback(home, domain, quiet=active_open_files):
+    with maintenance(home) as root:
+        meta = root / "metadata"
+        gate = meta / f"{domain}.active"
+        target = root / "data" / domain
+        if not gate.is_file() or gate.is_symlink() or not target.is_dir() or target.is_symlink():
+            raise Unsafe("没有可回退的激活实例")
+        # Do not route back to a freshly created legacy store if its original was removed.
+        select(home, domain, quiet)
+        quiet(target)
+        archived = meta / f"{domain}.rolled-back"
+        gate.rename(archived)
+        fsync(meta)
+        return f"已停用 Freya 路由。切换后的数据仍在 {target}；不会反向覆盖旧库。"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("domain", choices=("rossi", "ptilo"))
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--apply", action="store_true", help="只在应用与后台任务均退出后执行")
+    action.add_argument("--rollback", action="store_true", help="应用均退出后切回保留的旧路径")
+    args = parser.parse_args()
+    if sys.platform != "darwin":
+        parser.exit(2, "当前只启用 macOS 数据切换。\n")
+    try:
+        if args.apply:
+            bridge = None
+            if args.domain == "ptilo":
+                bridge = (Path(__file__).resolve().parents[2] / "core_jvm/ptilo_bridge/build/install"
+                          / "ptilo-bridge-daemon-freya-v1/bin/ptilo-bridge-daemon-freya-v1")
+                if not bridge.is_file() or not os.access(bridge, os.X_OK):
+                    raise Unsafe("先构建 freya-v1 Ptilo Room 兼容桥，再激活 Ptilo")
+            print(migrate(Path.home(), args.domain, bridge=bridge))
+        elif args.rollback:
+            print(rollback(Path.home(), args.domain))
+        else:
+            src, files, mode = select(Path.home(), args.domain)
+            print(f"候选 {src}；{len(files)} 个文件；{mode}；未写入")
+    except (Unsafe, OSError, sqlite3.Error, subprocess.SubprocessError) as error:
+        parser.exit(1, f"停止: {error}\n")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,7 +1,7 @@
 """Unit-square (0..1) SVG path data for Material 3 Expressive shapes.
 
 Provenance: dumped from `MaterialShapes` in material_new_shapes 1.0.0
-(pub.dev, the same version flutter/apps/rossi_standalone pins), i.e. the
+(pub.dev, the same version vendor/rossi pins), i.e. the
 authoritative M3 shape library rather than hand-rolled approximations.
 Each entry is the polygon rendered through `RoundedPolygon.cubics`.
 

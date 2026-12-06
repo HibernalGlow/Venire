@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "flutter/apps/unified"
-# NOTE: unified/asset is a symlink to rossi_standalone/asset — never write there.
+# NOTE: unified/asset is a symlink to vendor/rossi/asset — never write there.
 SRC = APP / "branding/venire_icon.svg"
 
 MACOS_SET = APP / "macos/Runner/Assets.xcassets/AppIcon.appiconset"
