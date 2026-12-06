@@ -15,7 +15,6 @@ final class PtiloCoreClient {
   bool get isLiveKotlinDaemon =>
       transport.transportName == 'desktop-kotlin-ndjson-daemon' ||
       transport.transportName == 'android-kotlin-method-channel' ||
-      transport.transportName == 'single-rust-ffi' ||
       transport.transportName.startsWith('strangler-router(') ||
       transport.transportName.startsWith('rust-frb');
 

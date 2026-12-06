@@ -355,4 +355,78 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
   Future<Map<String, Object?>> verifyBooruAccount(
     Map<String, Object?> siteConfig,
   ) => _invokeDataMap('booru.verify_account', siteConfig);
+
+  // ── Me WidgetBoard, Downloads, Library & Statistics Core Sinking ──
+
+  Future<Map<String, Object?>> packWidgetSlotsRust({
+    required List<Map<String, Object?>> items,
+    int columns = 4,
+  }) => _invokeDataMap('workspace.pack_widget_slots', {
+    'items': items,
+    'columns': columns,
+  });
+
+  Future<Map<String, Object?>> resolveWidgetBoardRust({
+    required List<Map<String, Object?>> saved,
+    required List<Map<String, Object?>> defaults,
+  }) => _invokeDataMap('workspace.resolve_widget_board', {
+    'saved': saved,
+    'defaults': defaults,
+  });
+
+  Future<Map<String, Object?>> summarizeDownloadQueueRust({
+    required List<Map<String, Object?>> tasks,
+    String stateFilter = 'all',
+    String typeFilter = 'all',
+    String query = '',
+  }) => _invokeDataMap('download.summarize_queue', {
+    'tasks': tasks,
+    'stateFilter': stateFilter,
+    'typeFilter': typeFilter,
+    'query': query,
+  });
+
+  Future<Map<String, Object?>> filterLibraryItemsRust({
+    required List<Map<String, Object?>> items,
+    String section = 'all',
+    String query = '',
+    String? tag,
+    String mediaType = 'all',
+    String r18Mode = 'all',
+    String sort = 'recent',
+    List<String> mutedTags = const [],
+    List<int> keptIds = const [],
+    List<String> bookmarkedIds = const [],
+  }) => _invokeDataMap('mirror.filter_library', {
+    'items': items,
+    'section': section,
+    'query': query,
+    if (tag != null && tag.isNotEmpty) 'tag': tag,
+    'mediaType': mediaType,
+    'r18Mode': r18Mode,
+    'sort': sort,
+    if (mutedTags.isNotEmpty) 'mutedTags': mutedTags,
+    if (keptIds.isNotEmpty) 'keptIds': keptIds,
+    if (bookmarkedIds.isNotEmpty) 'bookmarkedIds': bookmarkedIds,
+  });
+
+  Future<Map<String, Object?>> computeStatsOverviewRust({
+    String range = '30d',
+    List<Map<String, Object?>> historyItems = const [],
+    List<Map<String, Object?>> bookmarks = const [],
+    List<Map<String, Object?>> downloads = const [],
+    int keptCount = 0,
+    int watchLaterCount = 0,
+    int followingArtistCount = 0,
+    List<Map<String, Object?>> knownPool = const [],
+  }) => _invokeDataMap('history.compute_stats', {
+    'range': range,
+    'historyItems': historyItems,
+    'bookmarks': bookmarks,
+    'downloads': downloads,
+    'keptCount': keptCount,
+    'watchLaterCount': watchLaterCount,
+    'followingArtistCount': followingArtistCount,
+    'knownPool': knownPool,
+  });
 }

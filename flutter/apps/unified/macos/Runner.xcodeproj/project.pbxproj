@@ -258,6 +258,7 @@
 				3399D490228B24CF009A79C7 /* ShellScript */,
 				1475D77BBF7EA4E455FAB984 /* [CP] Embed Pods Frameworks */,
 				A871049A93C14A429DEAB510 /* Build GPU Presenter */,
+				D19CEAA3F318454AA2D13257 /* Embed Ptilo FRB */,
 			);
 			buildRules = (
 			);
@@ -346,6 +347,18 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		D19CEAA3F318454AA2D13257 /* Embed Ptilo FRB */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = ();
+			name = "Embed Ptilo FRB";
+			outputPaths = ("$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/libptilo_uniffi.dylib",);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "/bin/bash \"$PROJECT_DIR/../../../../tools/ptilo_native/embed_macos.sh\"\n";
+		};
 		A871049A93C14A429DEAB510 /* Build GPU Presenter */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;

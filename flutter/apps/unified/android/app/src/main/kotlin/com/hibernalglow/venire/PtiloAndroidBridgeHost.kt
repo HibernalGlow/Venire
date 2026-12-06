@@ -12,6 +12,7 @@ import kotlinx.coroutines.withContext
 import org.nsh07.pomodoro.data.ptilo.PtiloRoomDatabase
 import org.nsh07.pomodoro.data.ptilo.RoomPtiloStorageProvider
 import org.nsh07.pomodoro.data.ptilo.buildPtiloRoomDatabase
+import org.nsh07.pomodoro.di.PtiloAndroidTls
 import org.ptilo.core.application.AuthUseCases
 import org.ptilo.core.application.DownloadAndTaskUseCases
 import org.ptilo.core.application.PixivUseCases
@@ -34,14 +35,24 @@ import org.venire.ptilo.bridge.PtiloBridgeJson
 import java.io.File
 
 /**
- * Venire Android 进程内纯血 Kotlin Ptilo 桥接宿主（ADR-0011）：
- * - 直接复用 `vendor/ptilo` KMP 核心 + Room 3 Android SQLite + `PtiloBridgeDispatcher` 全部 68 个业务方法；
- * - 通过 Flutter `MethodChannel("org.venire.ptilo/bridge")` 接收与桌面 NDJSON Daemon 同构的
- *   `BridgeRequest` / `BridgeResponse` JSON，实现零业务逻辑分叉。
+ * Venire Android Ptilo 宿主：MethodChannel 负责 FRB 启动与独立的 Kotlin 回退。
+ * 默认的 Rust 业务 RPC 走 Dart FRB，不通过此 channel。
  */
 class PtiloAndroidBridgeHost(private val appContext: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val json = PtiloBridgeJson.instance
+
+    // Separate lazy stages so a storage retry doesn't repeat successful TLS setup.
+    private val frbTls by lazy { PtiloAndroidTls.initialize(appContext) }
+
+    // The application owns one host even when multiple Flutter engines attach.
+    private val frbImageCachePath: String by lazy {
+        frbTls
+        val database = appContext.getDatabasePath("ptilo_rust.db")
+        database.parentFile?.mkdirs()
+        PtiloAndroidTls.initializeStorage(database)
+        File(appContext.cacheDir, "ptilo-frb-images").absolutePath
+    }
 
     private val dispatcher: PtiloBridgeDispatcher by lazy {
         AndroidPlatformPaths.init(appContext)
@@ -128,6 +139,15 @@ class PtiloAndroidBridgeHost(private val appContext: Context) {
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "ping" -> result.success(true)
+                "prepareFrbHost" -> scope.launch {
+                    val prepared = runCatching { frbImageCachePath }
+                    withContext(Dispatchers.Main) {
+                        prepared.fold(
+                            onSuccess = { result.success(it) },
+                            onFailure = { result.error("FRB_HOST_INIT", it.message, null) },
+                        )
+                    }
+                }
                 "invoke" -> {
                     val requestJson = call.argument<String>("requestJson")
                     if (requestJson.isNullOrBlank()) {
