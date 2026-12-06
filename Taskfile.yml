@@ -98,9 +98,10 @@ tasks:
       - '{{.FLUTTER}} test test/ptilo_ui_parity_test.dart test/ptilo_library_controls_test.dart test/ptilo_floating_navigation_test.dart --exclude-tags golden'
 
   verify:migration:
-    desc: 运行 Ptilo 迁移账本反虚报自动门禁（源码映射 + 真后端接线 + 行为/视觉对账三道硬校验）
+    desc: 运行 Ptilo 迁移账本 Dart 与 Python 严格门禁（含 UI 双端截图证据）
     cmds:
       - '{{.DART}} run tools/verify_migration_ledger.dart --strict'
+      - 'python3 tools/migration_ledger/verify_migration_ledger.py --strict-claims --report build/migration_ledger_python_report.md'
 
   sync:migration-ledger:
     desc: 从 vendor/ptilo 实时源码机器派生并补全 docs/PTILO_MIGRATION_LEDGER.json（保留已有状态）

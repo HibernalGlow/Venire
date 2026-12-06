@@ -1,6 +1,9 @@
 # Venire 架构细节设计文档与 ADR 合集（v1.0 定稿）
 
 > 状态：已通过 Grill-Me 逐项敲定（Q1–Q12）  
+>
+> Ptilo 后端以现行 [ADR-0018](adr/0018-ptilo-rustification-and-dual-bindings.md) 为准：Flutter → Rust 优先 FRB，Kotlin/CMP → Rust 优先 Gobley + UniFFI。下文的 Kotlin Core 方案是历史设计与过渡回退，不是新增能力的默认路径。
+>
 > 适用仓库：`/Users/glow/Base/Code/Freya/Venire`  
 > 上游源码复用：Rossi（Breeze + mImageViewer）、Ptilo（Pixiv-Shaft + PiPixiv）、Fushi（[`hajisensai/Fushi`](https://github.com/hajisensai/Fushi)）、Prisma（[`RarDog/Prisma`](https://github.com/RarDog/Prisma)）
 

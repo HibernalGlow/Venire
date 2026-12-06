@@ -59,6 +59,14 @@ key。文件末尾的 `afterEvaluate` 门禁会拦住任何 `applicationIdSuffix
 通过 `--dart-define=VENIRE_ENTRY=rossi|ptilo|prisma` 指定默认主入口，默认 `rossi`。
 Fushi 仅作底层能力与 MD3E 主题复用，不设独立顶级 UI 入口（ADR-0007）。
 
+## Ptilo Rust 绑定打包
+
+- macOS 的 Runner 构建阶段将 `libptilo_uniffi.dylib` 放进应用 `Contents/Frameworks`；Android Gradle 为 Flutter 请求的 ABI 构建 `libptilo_uniffi.so`，并校验 FRB 导出再打包。两端使用同一个 Rust crate，不在 Dart 层查找业务符号。
+- Android 需为目标 ABI 安装 Rust target：`aarch64-linux-android`（arm64）、`x86_64-linux-android`（x86_64 模拟器）、`armv7-linux-androideabi`（32 位 ARM）。构建 arm64 性能验收包可用 `flutter build apk --profile --target-platform android-arm64 --dart-define=VENIRE_ENTRY=ptilo`。
+- Unified 同时编译 Rossi 的 native assets。若 Android 构建报 `E0463: can't find crate for core`，核对 `PATH` 中的 `rustc` 是否与 `vendor/rossi/rust/rust-toolchain.toml` 一致，以及 Android target 是否装在该工具链下；已安装 target 的 Rustup 工具链不等于 Homebrew 的 `rustc` 也有该 target。
+- Android 用宿主 Context 初始化系统证书验证与应用私有 SQLite，随后所有 Ptilo Rust 业务 RPC 走异步 FRB；NDJSON / MethodChannel 的 Kotlin 业务回退仍单独保留。
+- Android Gradle 从 rustls 官方仓库的固定 commit 下载证书验证器 AAR，校验 SHA-256 后打包；不依赖自定义 Maven 镜像或 CMP 的 QA 构建产物。
+
 ## 当前平台
 
 已有 `android/` 与 `macos/`。ADR-0001 中列为二等平台的 Windows / Linux，以及预留的
