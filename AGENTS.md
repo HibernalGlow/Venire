@@ -14,6 +14,16 @@
   - `flutter/modules/module_ptilo` 1:1 复刻原版 Ptilo 的 UI 交互与信息密度，但必须复用 Venire 公共组件（`venire_design_system`、`venire_shell_ui`、`venire_workspace_bubbles`、`venire_bento_detail`、`venire_quick_review`、`venire_network_direct`、`venire_contracts`、`venire_widget_board`），不得重复造轮子。
   - **阅读器组件原地复用红线（[ADR-0004](docs/adr/0004-source-contracts-prisma-and-engines.md)）**：不是跨模块跳转移交，而是通过 `venire_shell_ui` 的 `VenireImageReaderHost` 原地直接内嵌 **Rossi** 的 `ComicReadPage` 组件、通过 `VenireNovelReaderHost` 原地直接内嵌 **Fushi** 的小说阅读器组件（保持 4 层隔离，不跨模块 import），严禁在 `module_ptilo` 重复重写 Ptilo CMP 的图片/漫画/小说阅读器界面。
 
+### Rossi/Fushi 播放器的共享包边界
+
+- Rossi 播放器属于 Venire 多应用共用能力，规范实现必须放在 `flutter/packages/` 的独立包中，例如 `flutter/packages/venire_media_player`，不得放入 `vendor/rossi`、`vendor/ptilo` 或任一业务模块。
+- Rossi 原仓库与 Venire 只保留宿主接入、兼容适配和上游能力基线。播放器包不得依赖整个 Venire 工程、`module_rossi`、`module_fushi`、`module_ptilo` 或具体 app。
+- 播放器包必须能通过自身 `pubspec.yaml` 独立解析和测试。Venire 应用通过 `path` 依赖接入，外部 Rossi 仓库通过 Git+path 接入。需要跨仓库实时联调时，使用工作区根的 Pub Workspace 组织本地仓库，不把本地绝对路径写进可发布依赖。
+- Fushi 播放能力只通过公开播放器契约或独立 Fushi 播放包接入。不得复制 Fushi 实现，也不得在 Rossi 或 Ptilo 中各维护一套播放器状态、文件列表、操作绑定和播放历史。
+- 播放器升级必须继承 Rossi 现有行为并补齐真实能力。操作绑定、文件列表、进度恢复、字幕、缩略帧、速度、全屏、手势、键盘和无障碍语义都属于共享能力验收范围。低频功能可以移动到次级菜单，不能通过删除功能完成迁移。
+- 接入其他播放器后，Rossi 原播放器仍须保留为可切换后端；未配置时默认 Rossi。验收需覆盖 Rossi → 新后端 → Rossi 双向切换，并确认活动播放面能重建对应 transport。
+- 播放器 UI 优先复用 `venire_design_system` 和仓库已采用的 Expressive 组件。媒体画布、拖拽、缩放和播放器专有手势只有在现成库没有等价能力时才允许在共享包中做最小适配。
+
 ### UI 组件必须复用，禁止手搓（[ADR-0016](docs/adr/0016-library-first-flutter-ui.md)）
 
 - 适用于所有自有 Flutter 壳、业务模块和公共包。先查 Venire 现有公共组件 → 仓库已采用且能满足交互的 UI 库 → Flutter SDK；都不满足才评估新依赖。不要把普通控件写成 `Material + InkWell`、`GestureDetector + Container` 或自建动画来模拟库组件。
@@ -44,3 +54,12 @@
   - 每次提交或汇报迁移进度，**必须运行 `task verify:migration` 并直接贴出命令行原始输出**；
   - **严禁再说“已完整迁移 / 1:1 完成”**，一切以 `VERIFIED / TOTAL` 实测数字为准；
   - 严格逐模块闭环推进：每完成一个子模块（代码 + Kotlin Bridge 接线 + 测试 + **原版/Venire 截图并排对比**）才将账本里对应条目升为 `VERIFIED`，不混着做、不跳步。
+
+## 5. Flutter i18n 规范
+
+- **框架统一为 slang（`slang` + `slang_flutter`，当前 ^4.6.0）**，与 `apps/rossi_standalone` 现有方案一致：`slang.yaml` 配置（base_locale `zh_CN`、`translate_var: t`、`enum_name: AppLocale`），输入 `lib/i18n/*.i18n.json`，`dart run slang` 生成 `strings.g.dart`。严禁引入 flutter_gen、intl arb 或其他第二套 i18n 体系。
+- **当前语言范围只做中英**：`zh_CN`（基线）+ `en_US` 两份 JSON。新增语言只允许补 JSON 与重新生成，不得改动业务代码。
+- **隔离模块自带翻译表**：`flutter/modules/*` 因四层隔离严禁横向 import 其他模块或 app 的生成物，各模块（如 `module_ptilo`）持有自己的 `slang.yaml` 与 `lib/i18n/*.i18n.json`，key 使用模块命名空间（如 `ptilo.*`）；跨模块复用的通用词在各自翻译表内各自维护，不做跨模块共享生成包。
+- **禁止 UI 层硬编码中文**：所有面向用户的字符串（含带插值的，如「稍后 N」）必须走 `context.t.xxx` 占位符语法，不得在 `lib/` 下写中文字面量；测试断言中的中文文本必须跟随 key，不得依赖语言环境假设。
+- **外壳接线**：各分发壳（`apps/ptilo_standalone` 等）`main.dart` 必须接 `LocaleSettings` 初始化与 `localizationsDelegates`（含 `flutter_localizations` 的 Material/Cupertino 委托），系统 locale 解析复用 rossi 的 ICU4X 方案（`system_locale_service.dart` 模式）。
+- **原版对照**：原版 Ptilo（`vendor/ptilo`）带多语言 strings.xml，Venire 侧不强制全量移植；1:1 视觉对账以 `zh_CN` 为基线语言进行。
