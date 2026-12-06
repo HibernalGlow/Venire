@@ -1,0 +1,39 @@
+name: venire_media_player
+description: Shared Material 3 Expressive media player package extracted from Rossi with open adapter contracts.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.41.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  crypto: ^3.0.6
+  fushi_video_player:
+    path: ../../../vendor/Fushi/packages/fushi_video_player
+  material_3_expressive: ^1.2.3
+  media_kit: ^1.2.0
+  media_kit_video: ^2.0.1
+  path: ^1.9.0
+  path_provider: ^2.1.5
+  shared_preferences: ^2.5.4
+  venire_design_system:
+    path: ../venire_design_system
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+
+# Only applied when resolving/testing venire_media_player standalone
+# (`m3e_collection` -> `m3e_design` constrains `dynamic_color ^1.8.1`, while
+# `venire_design_system` requires `^2.1.0`). Downstream root packages (Venire
+# or external Rossi) supply their own `dependency_overrides`.
+dependency_overrides:
+  dynamic_color: ^2.1.0
+  meta: ^1.19.0

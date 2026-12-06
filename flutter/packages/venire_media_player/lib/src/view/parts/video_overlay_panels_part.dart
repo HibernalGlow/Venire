@@ -1,7 +1,5 @@
 part of '../video_control_overlay.dart';
 
-// 弹层面板：倍速、音量、字幕、滤镜，以及配套的色点与带标签滑杆
-
 class _RatePanel extends StatelessWidget {
   const _RatePanel({
     required this.snapshot,
@@ -15,43 +13,67 @@ class _RatePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final selectedIndex = kPlaybackRatePresets.indexWhere(
+      (preset) => (preset - snapshot.playbackRate).abs() < 0.001,
+    );
     return Padding(
       padding: const EdgeInsets.all(12),
       child: SizedBox(
-        width: 240,
+        width: 260,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Slider(
-              min: snapshot.minimumPlaybackRate,
-              max: snapshot.maximumPlaybackRate,
-              divisions:
-                  ((snapshot.maximumPlaybackRate -
-                              snapshot.minimumPlaybackRate) /
-                          snapshot.playbackRateStep)
-                      .round()
-                      .clamp(1, 200),
-              value: snapshot.playbackRate.clamp(
-                snapshot.minimumPlaybackRate,
-                snapshot.maximumPlaybackRate,
-              ),
-              onChanged: (v) => controller.setPlaybackRate(v),
-            ),
-            Wrap(
-              spacing: 6,
-              children: <Widget>[
-                for (final preset in kPlaybackRatePresets)
-                  ChoiceChip(
-                    label: Text('${preset}x'),
-                    selected: snapshot.playbackRate == preset,
-                    onSelected: (_) => controller.setPlaybackRate(preset),
-                  ),
-                TextButton(
-                  onPressed: controller.toggleSpeed,
-                  child: const Text('1x ⇄'),
+            SizedBox(
+              width: 236,
+              height: 44,
+              child: M3ESlider(
+                min: snapshot.minimumPlaybackRate,
+                max: snapshot.maximumPlaybackRate,
+                divisions:
+                    ((snapshot.maximumPlaybackRate -
+                                snapshot.minimumPlaybackRate) /
+                            snapshot.playbackRateStep)
+                        .round()
+                        .clamp(1, 200),
+                value: snapshot.playbackRate.clamp(
+                  snapshot.minimumPlaybackRate,
+                  snapshot.maximumPlaybackRate,
                 ),
-              ],
+                semanticLabel: labels.speed,
+                label: '${_rateText(snapshot.playbackRate)}x',
+                size: M3ESliderSize.xs,
+                onChanged: (v) => controller.setPlaybackRate(v),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: 236,
+              height: 36,
+              child: M3EButtonGroup(
+                type: M3EButtonGroupType.connected,
+                size: M3EButtonSize.xs,
+                selectedIndex: selectedIndex >= 0 ? selectedIndex : null,
+                onSelectedIndexChanged: (index) {
+                  if (index != null) {
+                    controller.setPlaybackRate(kPlaybackRatePresets[index]);
+                  }
+                },
+                actions: <M3EButtonGroupAction>[
+                  for (final preset in kPlaybackRatePresets)
+                    M3EButtonGroupAction(label: Text('${preset}x')),
+                ],
+              ),
+            ),
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: M3EButton(
+                style: M3EButtonStyle.tonal,
+                size: M3EButtonSize.xs,
+                onPressed: controller.toggleSpeed,
+                child: const Text('1x ⇄'),
+              ),
             ),
           ],
         ),
@@ -61,9 +83,10 @@ class _RatePanel extends StatelessWidget {
 }
 
 class _VolumePanel extends StatelessWidget {
-  const _VolumePanel({required this.controller});
+  const _VolumePanel({required this.controller, required this.labels});
 
   final ReaderVideoController controller;
+  final VideoLabels labels;
 
   @override
   Widget build(BuildContext context) {
@@ -71,21 +94,36 @@ class _VolumePanel extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(12),
       child: SizedBox(
-        width: 200,
+        width: 220,
         child: Row(
           children: <Widget>[
-            IconButton(
-              key: const ValueKey('video-toggle-mute'),
-              icon: GlyphIcon(
-                snapshot.muted ? AppGlyphs.volumeOff : AppGlyphs.volume,
+            SizedBox(
+              width: 48,
+              height: 48,
+              child: Tooltip(
+                message: snapshot.muted ? labels.muted : labels.volume,
+                child: M3EIconButton(
+                  key: const ValueKey('video-toggle-mute'),
+                  semanticLabel: snapshot.muted ? labels.muted : labels.volume,
+                  variant: M3EIconButtonVariant.tonal,
+                  size: M3EIconButtonSize.sm,
+                  isSelected: snapshot.muted,
+                  icon: const Icon(Icons.volume_up),
+                  selectedIcon: const Icon(Icons.volume_off),
+                  onPressed: () => controller.toggleMute(),
+                ),
               ),
-              onPressed: () => controller.toggleMute(),
             ),
-            Expanded(
-              // 步长 5%：上游的 0.05，一格一个可感知的音量变化。
-              child: Slider(
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 144,
+              height: 44,
+              child: M3ESlider(
                 value: snapshot.volume,
                 divisions: 20,
+                size: M3ESliderSize.xs,
+                semanticLabel: labels.volume,
+                label: '${(snapshot.volume * 100).round()}%',
                 onChanged: (v) => controller.setVolume(v),
               ),
             ),
@@ -114,6 +152,7 @@ class _SubtitlePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final selectedId = tracks.where((t) => t.selected).firstOrNull?.id;
+    final items = <VideoMediaTrack?>[null, ...tracks];
     return Padding(
       padding: const EdgeInsets.all(12),
       child: SizedBox(
@@ -122,30 +161,28 @@ class _SubtitlePanel extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            ListTile(
-              dense: true,
-              title: Text(labels.subtitleOff),
-              leading: GlyphIcon(
-                selectedId == null ? AppGlyphs.radioChecked : AppGlyphs.ring,
-              ),
-              onTap: () => onSelected(null),
+            M3EList(
+              itemCount: items.length,
+              onTap: (index) => onSelected(items[index]?.id),
+              itemBuilder: (context, index) {
+                final track = items[index];
+                final isSelected = track?.id == selectedId;
+                return M3EListItem(
+                  headline: track?.title ?? labels.subtitleOff,
+                  supportingText: track?.language,
+                  selected: isSelected,
+                  leading: Icon(
+                    isSelected
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_unchecked,
+                  ),
+                );
+              },
             ),
-            for (final track in tracks)
-              ListTile(
-                dense: true,
-                title: Text(track.title),
-                subtitle: track.language == null ? null : Text(track.language!),
-                leading: GlyphIcon(
-                  track.id == selectedId
-                      ? AppGlyphs.radioChecked
-                      : AppGlyphs.ring,
-                ),
-                onTap: () => onSelected(track.id),
-              ),
             if (onStyleChanged != null) ...<Widget>[
               const Divider(height: 16),
               _LabeledSlider(
-                label: t.video.subSize,
+                label: labels.subSize,
                 value: style.sizeEm,
                 min: 0.5,
                 max: 3,
@@ -159,7 +196,7 @@ class _SubtitlePanel extends StatelessWidget {
                 ),
               ),
               _LabeledSlider(
-                label: t.video.subBg,
+                label: labels.subBg,
                 value: style.backgroundOpacityPercent.toDouble(),
                 min: 0,
                 max: 100,
@@ -173,7 +210,7 @@ class _SubtitlePanel extends StatelessWidget {
                 ),
               ),
               _LabeledSlider(
-                label: t.video.subBottom,
+                label: labels.subBottom,
                 value: style.bottomPercent.toDouble(),
                 min: 0,
                 max: 30,
@@ -186,8 +223,9 @@ class _SubtitlePanel extends StatelessWidget {
                   ),
                 ),
               ),
-              Wrap(
-                spacing: 6,
+              const SizedBox(height: 6),
+              Row(
+                mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   for (final color in const <String>[
                     'ffffff',
@@ -195,7 +233,7 @@ class _SubtitlePanel extends StatelessWidget {
                     '7cc4ff',
                     'ff8a8a',
                     'a6e3a1',
-                  ])
+                  ]) ...[
                     _ColorDot(
                       hex: color,
                       selected: style.colorHex == color,
@@ -209,23 +247,42 @@ class _SubtitlePanel extends StatelessWidget {
                         ),
                       ),
                     ),
-                  TextButton(
-                    // 「大号黄色」预设：上游把它作为一个一键项保留，因为
-                    // 白底黑框的老式字幕在浅色页面上几乎读不出来。
-                    onPressed: () => onStyleChanged!(
-                      const VideoSubtitleStyle(
-                        sizeEm: 1.6,
-                        colorHex: 'ffe066',
-                        backgroundOpacityPercent: 70,
-                        bottomPercent: 5,
+                    if (color != 'a6e3a1') const SizedBox(width: 6),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  SizedBox(
+                    width: 132,
+                    height: 36,
+                    child: M3EButton(
+                      style: M3EButtonStyle.tonal,
+                      size: M3EButtonSize.xs,
+                      onPressed: () => onStyleChanged!(
+                        const VideoSubtitleStyle(
+                          sizeEm: 1.6,
+                          colorHex: 'ffe066',
+                          backgroundOpacityPercent: 70,
+                          bottomPercent: 5,
+                        ),
                       ),
+                      child: Text(labels.subLargeYellow),
                     ),
-                    child: Text(t.video.subLargeYellow),
                   ),
-                  TextButton(
-                    onPressed: () =>
-                        onStyleChanged!(const VideoSubtitleStyle()),
-                    child: Text(t.video.reset),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 88,
+                    height: 36,
+                    child: M3EButton(
+                      style: M3EButtonStyle.text,
+                      size: M3EButtonSize.xs,
+                      onPressed: () =>
+                          onStyleChanged!(const VideoSubtitleStyle()),
+                      child: Text(labels.reset),
+                    ),
                   ),
                 ],
               ),
@@ -252,26 +309,33 @@ class _ColorDot extends StatelessWidget {
   Widget build(BuildContext context) {
     final parsed = int.tryParse(hex, radix: 16) ?? 0xFFFFFF;
     final color = Color(0xFF000000 | parsed);
-    final colors = Theme.of(context).colorScheme;
-    return IconButton(
-      tooltip: '#$hex',
-      isSelected: selected,
-      onPressed: onTap,
-      style: IconButton.styleFrom(
-        side: BorderSide(
-          color: selected ? colors.primary : colors.outlineVariant,
-        ),
-      ),
-      icon: CircleAvatar(radius: 12, backgroundColor: color),
-      selectedIcon: CircleAvatar(
-        radius: 12,
-        backgroundColor: color,
-        child: GlyphIcon(
-          AppGlyphs.check,
-          size: 18,
-          color: ThemeData.estimateBrightnessForColor(color) == Brightness.light
-              ? Colors.black
-              : Colors.white,
+    return SizedBox(
+      width: 40,
+      height: 40,
+      child: Tooltip(
+        message: '#$hex',
+        child: M3EIconButton(
+          semanticLabel: '#$hex',
+          variant: selected
+              ? M3EIconButtonVariant.tonal
+              : M3EIconButtonVariant.outlined,
+          size: M3EIconButtonSize.xs,
+          isSelected: selected,
+          onPressed: onTap,
+          icon: CircleAvatar(radius: 10, backgroundColor: color),
+          selectedIcon: CircleAvatar(
+            radius: 10,
+            backgroundColor: color,
+            child: Icon(
+              Icons.check,
+              size: 14,
+              color:
+                  ThemeData.estimateBrightnessForColor(color) ==
+                      Brightness.light
+                  ? Colors.black
+                  : Colors.white,
+            ),
+          ),
         ),
       ),
     );
@@ -291,8 +355,6 @@ class _FilterPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 0–200%：100 = 原样。上限 200 而不是 100 是 neo 的口径 ——
-    // 「增强」需要往上一半的空间，往下只需要一半。
     Widget row(String label, int value, void Function(int) set) =>
         _LabeledSlider(
           label: label,
@@ -310,23 +372,26 @@ class _FilterPanel extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             row(
-              t.video.brightness,
+              labels.brightness,
               filter.brightness,
               (v) => onChanged(filter.copyWith(brightness: v)),
             ),
             row(
-              t.video.contrast,
+              labels.contrast,
               filter.contrast,
               (v) => onChanged(filter.copyWith(contrast: v)),
             ),
             row(
-              t.video.saturation,
+              labels.saturation,
               filter.saturation,
               (v) => onChanged(filter.copyWith(saturation: v)),
             ),
+            const SizedBox(height: 6),
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton(
+              child: M3EButton(
+                style: M3EButtonStyle.text,
+                size: M3EButtonSize.xs,
                 onPressed: () => onChanged(VideoFilterState.neutral),
                 child: Text(labels.resetFilters),
               ),
@@ -355,6 +420,9 @@ class _LabeledSlider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textValue = value == value.roundToDouble()
+        ? '${value.round()}'
+        : value.toStringAsFixed(2);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -370,9 +438,7 @@ class _LabeledSlider extends StatelessWidget {
                 ),
               ),
               Text(
-                value == value.roundToDouble()
-                    ? '${value.round()}'
-                    : value.toStringAsFixed(2),
+                textValue,
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
@@ -380,11 +446,18 @@ class _LabeledSlider extends StatelessWidget {
             ],
           ),
         ),
-        Slider(
-          value: value.clamp(min, max),
-          min: min,
-          max: max,
-          onChanged: onChanged,
+        SizedBox(
+          width: 240,
+          height: 44,
+          child: M3ESlider(
+            value: value.clamp(min, max),
+            min: min,
+            max: max,
+            size: M3ESliderSize.xs,
+            semanticLabel: label,
+            label: textValue,
+            onChanged: onChanged,
+          ),
         ),
       ],
     );

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
+import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/config/router/router.gr.dart';
 import 'package:zephyr/icons/icons.dart';
 import 'package:zephyr/main.dart' as full_rossi;
@@ -87,15 +88,39 @@ final class RossiModule
       persistInHostHistory: delegate?.persistInHostHistory ?? false,
       initialBookmarked: delegate?.initialBookmarked ?? false,
       initialKept: delegate?.initialKept ?? false,
+      initialWatchLater: delegate?.initialWatchLater ?? false,
       onProgressChanged: delegate?.onProgressChanged,
       onToggleBookmark: delegate?.onToggleBookmark,
       onToggleKeep: delegate?.onToggleKeep,
+      onToggleWatchLater: delegate?.onToggleWatchLater,
+      onDownload: delegate?.onDownload,
       onOpenAuthor: delegate?.onOpenAuthor,
+      onOpenTag: delegate?.onOpenTag,
     );
   }
 
   @override
-  Widget? buildImageReader(BuildContext context, OpenMediaRequest request) {
+  void cacheImageReaderPalette({
+    ColorScheme? colorScheme,
+    ColorScheme? lightScheme,
+    ColorScheme? darkScheme,
+    ThemeMode? themeMode,
+  }) {
+    if (!embeddedFullRossi) return;
+    full_rossi.cacheEmbeddedRossiReaderPalette(
+      colorScheme: colorScheme,
+      lightScheme: lightScheme,
+      darkScheme: darkScheme,
+      themeMode: themeMode,
+    );
+  }
+
+  @override
+  Widget? buildImageReader(
+    BuildContext context,
+    OpenMediaRequest request, {
+    ColorScheme? colorScheme,
+  }) {
     if (!embeddedFullRossi) return null;
     final target = ExternalReaderMediaRegistry.instance.buildReaderTarget(
       _toExternalEntry(request),
@@ -115,6 +140,7 @@ final class RossiModule
         comicInfo: target.comicInfo,
         stringSelectCubit: target.stringSelectCubit,
       ),
+      colorScheme: colorScheme,
     );
   }
 
@@ -144,7 +170,7 @@ final class RossiModule
     try {
       // 直接读取 Rossi 全局设置中的 WebDAV 账户，仅在已配置服务器地址时对外暴露。
       // 若 Rossi 尚未初始化（冷启动懒加载阶段），捕获未初始化异常并静默返回 null。
-      final webdav = full_rossi.globalSetting.syncSetting.webdavSetting;
+      final webdav = GlobalSettingCubit().state.syncSetting.webdavSetting;
       final host = webdav.host.trim();
       if (host.isEmpty) return null;
       return VenireSharedWebDavCredentials(

@@ -30,10 +30,14 @@ final class ExternalReaderMediaEntry {
     this.persistInHostHistory = false,
     this.initialBookmarked = false,
     this.initialKept = false,
+    this.initialWatchLater = false,
     this.onProgressChanged,
     this.onToggleBookmark,
     this.onToggleKeep,
+    this.onToggleWatchLater,
+    this.onDownload,
     this.onOpenAuthor,
+    this.onOpenTag,
   });
 
   final String sourceId;
@@ -51,10 +55,14 @@ final class ExternalReaderMediaEntry {
   final bool persistInHostHistory;
   final bool initialBookmarked;
   final bool initialKept;
+  final bool initialWatchLater;
   final void Function(int pageIndex, int totalPages)? onProgressChanged;
   final Future<bool> Function()? onToggleBookmark;
   final Future<bool> Function()? onToggleKeep;
+  final Future<bool> Function()? onToggleWatchLater;
+  final Future<bool> Function()? onDownload;
   final void Function()? onOpenAuthor;
+  final void Function(String tag)? onOpenTag;
 
   normal.ComicInfo toNormalComicInfo() {
     final safeArtist = (artistName ?? '').trim();

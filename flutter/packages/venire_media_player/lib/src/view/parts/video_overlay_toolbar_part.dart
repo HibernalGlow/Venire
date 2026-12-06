@@ -1,20 +1,33 @@
 part of '../video_control_overlay.dart';
 
-/// 播放组始终居中，时间靠右；空间不足时设置成组换行。
+class _ToolbarItem {
+  const _ToolbarItem({required this.child, this.textLabel});
+
+  final Widget child;
+  final String? textLabel;
+}
+
 class _AdaptiveVideoToolbar extends StatelessWidget {
   const _AdaptiveVideoToolbar({
-    required this.children,
+    required this.transportItems,
+    required this.clockItem,
+    required this.settingItems,
+    required this.moreItem,
     required this.clockText,
   });
 
-  final List<Widget> children;
+  final List<_ToolbarItem> transportItems;
+  final _ToolbarItem clockItem;
+  final List<_ToolbarItem> settingItems;
+  final _ToolbarItem moreItem;
   final String clockText;
 
-  double _width(BuildContext context, Widget child) {
-    if (child is! _TextButton || child.icon != null) return 48;
+  double _itemWidth(BuildContext context, _ToolbarItem item) {
+    final label = item.textLabel;
+    if (label == null) return 48;
     final painter = TextPainter(
       text: TextSpan(
-        text: child.label,
+        text: label,
         style: Theme.of(context).textTheme.labelLarge,
       ),
       textDirection: Directionality.of(context),
@@ -25,14 +38,18 @@ class _AdaptiveVideoToolbar extends StatelessWidget {
     return width;
   }
 
-  Widget _group(BuildContext context, List<Widget> buttons) => Material(
-    color: Theme.of(context).colorScheme.surfaceContainerHighest
-        .withValues(alpha: 0.55),
-    borderRadius: BorderRadius.circular(28),
+  Widget _group(BuildContext context, List<Widget> buttons) => M3ECard(
+    variant: M3ECardVariant.filled,
+    color: Theme.of(
+      context,
+    ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+    borderRadius: const BorderRadius.all(Radius.circular(28)),
+    elevation: 0,
+    padding: EdgeInsets.zero,
     child: Row(
       mainAxisSize: MainAxisSize.min,
-      children: [
-        for (var index = 0; index < buttons.length; index++) ...[
+      children: <Widget>[
+        for (var index = 0; index < buttons.length; index++) ...<Widget>[
           if (index > 0) const SizedBox(width: 2),
           buttons[index],
         ],
@@ -43,13 +60,9 @@ class _AdaptiveVideoToolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final transport = [
-        for (final button in [children[1], children[0], children[2]])
-          SizedBox(width: 48, child: button),
+      final transport = <Widget>[
+        for (final item in transportItems) SizedBox(width: 48, child: item.child),
       ];
-      final clock = children[3];
-      final more = children.last;
-      final settings = children.sublist(4, children.length - 1);
       const transportWidth = 148.0;
       final clockPainter = TextPainter(
         text: TextSpan(
@@ -61,24 +74,25 @@ class _AdaptiveVideoToolbar extends StatelessWidget {
       )..layout();
       final clockWidth = clockPainter.width + 16;
       clockPainter.dispose();
-      final split = (settings.length / 2).ceil();
-      final leftSettings = settings.take(split).toList();
-      final rightSettings = [...settings.skip(split), more];
-      double groupWidth(List<Widget> buttons) => buttons.fold<double>(
+
+      final split = (settingItems.length / 2).ceil();
+      final leftSettings = settingItems.take(split).toList();
+      final rightSettings = <_ToolbarItem>[...settingItems.skip(split), moreItem];
+      double groupWidth(List<_ToolbarItem> items) => items.fold<double>(
         0,
-        (width, child) => width + _width(context, child) + 2,
+        (width, item) => width + _itemWidth(context, item) + 2,
       );
       final sideWidth = math.max(
         groupWidth(leftSettings),
         groupWidth(rightSettings) + clockWidth + 8,
       );
-      Widget sizedGroup(List<Widget> buttons) => _group(context, [
-        for (final button in buttons)
-          SizedBox(width: _width(context, button), child: button),
+      Widget sizedGroup(List<_ToolbarItem> items) => _group(context, <Widget>[
+        for (final item in items)
+          SizedBox(width: _itemWidth(context, item), child: item.child),
       ]);
       if (constraints.maxWidth >= sideWidth * 2 + transportWidth + 16) {
         return Row(
-          children: [
+          children: <Widget>[
             Expanded(
               child: Align(
                 alignment: Alignment.centerLeft,
@@ -91,27 +105,30 @@ class _AdaptiveVideoToolbar extends StatelessWidget {
             Expanded(
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
-                children: [
+                children: <Widget>[
                   sizedGroup(rightSettings),
                   const SizedBox(width: 8),
-                  SizedBox(width: clockWidth, child: clock),
+                  SizedBox(width: clockWidth, child: clockItem.child),
                 ],
               ),
             ),
           ],
         );
       }
-      // 每颗按钮按文字所需宽度排列，不让图标或短标签拉伸成一整块。
-      final groups = <List<Widget>>[[]];
+
+      final groups = <List<Widget>>[<Widget>[]];
       var usedWidth = 0.0;
-      for (final setting in settings) {
-        final width = math.min(constraints.maxWidth, _width(context, setting));
+      for (final setting in settingItems) {
+        final width = math.min(
+          constraints.maxWidth,
+          _itemWidth(context, setting),
+        );
         if (groups.last.isNotEmpty &&
             usedWidth + width + 2 > constraints.maxWidth) {
-          groups.add([]);
+          groups.add(<Widget>[]);
           usedWidth = 0;
         }
-        groups.last.add(SizedBox(width: width, child: setting));
+        groups.last.add(SizedBox(width: width, child: setting.child));
         usedWidth += width + 2;
       }
       if (groups.length > 1 &&
@@ -121,33 +138,40 @@ class _AdaptiveVideoToolbar extends StatelessWidget {
       }
       return Column(
         mainAxisSize: MainAxisSize.min,
-        children: [
+        children: <Widget>[
           Row(
-            children: [
+            children: <Widget>[
               Expanded(
-                child: Align(alignment: Alignment.centerLeft, child: more),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: moreItem.child,
+                ),
               ),
               const SizedBox(width: 8),
               _group(context, transport),
               const SizedBox(width: 8),
               Expanded(
-                child: Align(alignment: Alignment.centerRight, child: clock),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: clockItem.child,
+                ),
               ),
             ],
           ),
-          for (final group in groups) ...[
-            const SizedBox(height: 6),
-            Center(child: _group(context, group)),
-          ],
+          for (final group in groups)
+            if (group.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 6),
+              Center(child: _group(context, group)),
+            ],
         ],
       );
     },
   );
 }
 
-/// 狭窄的右侧区域把时间分成两行，保留正常字号与完整时长。
 class _VideoClock extends StatelessWidget {
   const _VideoClock({required this.current, required this.duration});
+
   final Duration current;
   final Duration duration;
 
@@ -156,7 +180,7 @@ class _VideoClock extends StatelessWidget {
     builder: (context, constraints) {
       final style = Theme.of(context).textTheme.labelLarge?.copyWith(
         color: Theme.of(context).colorScheme.onSurfaceVariant,
-        fontFeatures: const [FontFeature.tabularFigures()],
+        fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
       );
       final currentText = formatVideoTime(current);
       final durationText = formatVideoTime(duration);
@@ -168,14 +192,18 @@ class _VideoClock extends StatelessWidget {
       )..layout();
       final stacked = painter.width > constraints.maxWidth;
       painter.dispose();
-      return FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerRight,
-        child: Text(
-          stacked ? '$currentText\n/ $durationText' : fullText,
-          key: const ValueKey('video-progress-time'),
-          textAlign: TextAlign.right,
-          style: style,
+      return Semantics(
+        readOnly: true,
+        label: fullText,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerRight,
+          child: Text(
+            stacked ? '$currentText\n/ $durationText' : fullText,
+            key: const ValueKey('video-progress-time'),
+            textAlign: TextAlign.right,
+            style: style,
+          ),
         ),
       );
     },

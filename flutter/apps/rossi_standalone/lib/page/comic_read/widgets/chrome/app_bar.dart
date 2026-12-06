@@ -206,26 +206,31 @@ class _ComicReadAppBarState extends State<ComicReadAppBar> {
         !isLocalComicSource(widget.from, widget.comicId) &&
         !ExternalReaderMediaRegistry.instance.isExternalSource(widget.from);
 
-    Widget surface(Widget child) {
+    Widget buildIsland(Widget child, {bool circular = false}) {
+      // MD3E 悬浮岛规范：返回钮、标题胶囊、外部源操作岛与工具岛各自拥有独立底壳，
+      // 之间留 8dp 呼吸间隙，避免传统整条扁平顶栏的视觉堆砌感。
+      final radius = circular
+          ? BorderRadius.circular(ReaderToolbarMetrics.fullRadius)
+          : appBarShape;
       final content = ActionBubbleRegion(child: child);
       return topBarSpec.liquidGlass
           ? Material(
               color: Theme.of(context).colorScheme.surfaceContainerLow,
               elevation: 3,
-              borderRadius: appBarShape,
+              borderRadius: radius,
               clipBehavior: Clip.antiAlias,
               child: content,
             )
           : DecoratedBox(
               decoration: BoxDecoration(
                 color: topBarSpec.scrim,
-                borderRadius: appBarShape,
+                borderRadius: radius,
               ),
               child: content,
             );
     }
 
-    // 顶栏本体（两种材质共用同一份内容，只有外面那层材质不同）。
+    // 顶栏本体（两种材质共用同一份分离式悬浮岛布局，只有外面那层材质不同）。
     final barContent = LayoutBuilder(
       builder: (context, constraints) {
         // 只看可用宽度分档：桌面端能把窗口拖到 400 宽，平板能把阅读器
@@ -238,19 +243,18 @@ class _ComicReadAppBarState extends State<ComicReadAppBar> {
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            surface(
-              _buildPrimaryToolbar(
-                context: context,
-                readSetting: readSetting,
-                cubit: globalSettingCubit,
-                tier: tier,
-                secondaryRow: secondaryRow,
-                fitMode: fitMode,
-                bookTitle: bookTitle,
-                showDownloadEntry: showDownloadEntry,
-                // 芯片要按可用宽度决定写不写分辨率：窄屏硬塞会撑爆这一行。
-                availableWidth: constraints.maxWidth,
-              ),
+            _buildPrimaryToolbar(
+              context: context,
+              readSetting: readSetting,
+              cubit: globalSettingCubit,
+              tier: tier,
+              secondaryRow: secondaryRow,
+              fitMode: fitMode,
+              bookTitle: bookTitle,
+              showDownloadEntry: showDownloadEntry,
+              // 芯片要按可用宽度决定写不写分辨率：窄屏硬塞会撑爆这一行。
+              availableWidth: constraints.maxWidth,
+              buildIsland: buildIsland,
             ),
             if (secondaryRow)
               _buildSecondaryToolbar(
@@ -305,9 +309,21 @@ class _ComicReadAppBarState extends State<ComicReadAppBar> {
     );
   }
 
-  /// 标题两行：页面标题在上，书名在下（与上面对得上的那一份就不重复写）。
+  /// 标题两行：页面标题在上，书名或外部源画师名在下（与主标题重复时不重复写）。
   Widget _buildTitle(BuildContext context, {required String? bookTitle}) {
     final theme = Theme.of(context);
+    final externalArtist = ExternalReaderMediaRegistry.instance
+        .lookup(widget.from, widget.comicId)
+        ?.artistName
+        ?.trim();
+    final subtitle =
+        (bookTitle != null && bookTitle.isNotEmpty && bookTitle != widget.title)
+        ? bookTitle
+        : (externalArtist != null &&
+              externalArtist.isNotEmpty &&
+              externalArtist != widget.title)
+        ? externalArtist
+        : null;
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -321,12 +337,10 @@ class _ComicReadAppBarState extends State<ComicReadAppBar> {
             color: theme.colorScheme.onSurface,
           ),
         ),
-        if (bookTitle != null &&
-            bookTitle.isNotEmpty &&
-            bookTitle != widget.title) ...[
+        if (subtitle != null) ...[
           const SizedBox(height: 1),
           Text(
-            bookTitle,
+            subtitle,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.labelSmall?.copyWith(

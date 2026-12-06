@@ -15,10 +15,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:logger/logger.dart';
-import 'package:flutter/material.dart' as flutter show ThemeMode;
+import 'package:flutter/material.dart' as flutter show ColorScheme, ThemeMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:venire_design_system/venire_design_system.dart'
     show VenireColorScope, VenireSystemColorsBuilder, toMaterialUiColorScheme;
+import 'package:zephyr/service/reader/embedded_reader_theme_cache.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:worker_manager/worker_manager.dart';
@@ -815,8 +816,30 @@ Future<Widget> bootstrapEmbeddedRossiWidget() {
   }();
 }
 
+/// 缓存外部调用方（如 Ptilo 或宿主外壳）传入的阅读器配色，后续打开阅读器自动复用，
+/// 无需每次打开都重新传入整套 `ColorScheme` 或重复构造 `ThemeData`。
+void cacheEmbeddedRossiReaderPalette({
+  flutter.ColorScheme? colorScheme,
+  flutter.ColorScheme? lightScheme,
+  flutter.ColorScheme? darkScheme,
+  flutter.ThemeMode? themeMode,
+}) {
+  EmbeddedReaderThemeCache.instance.cachePalette(
+    colorScheme: colorScheme,
+    lightScheme: lightScheme,
+    darkScheme: darkScheme,
+    themeMode: themeMode,
+  );
+}
+
 /// 供 `module_rossi` 直接向 Ptilo 等模块提供可原地内嵌的 Rossi 阅读器组件（无需切换工作区）。
-Widget? buildEmbeddedRossiReaderWidget(Widget readerChild) {
+///
+/// 配色解析走 [EmbeddedReaderThemeCache]：首次传入（或从 `VenireColorScope` 捕获）后
+/// 自动缓存已编译的 `ThemeData`，后续不传 [colorScheme] 也能直接复用并跳过重复主题构造。
+Widget? buildEmbeddedRossiReaderWidget(
+  Widget readerChild, {
+  flutter.ColorScheme? colorScheme,
+}) {
   final globalSetting = _sharedGlobalSettingCubit;
   final pluginRegistry = _sharedPluginRegistryCubit;
   final comicFollow = _sharedComicFollowCubit;
@@ -837,27 +860,13 @@ Widget? buildEmbeddedRossiReaderWidget(Widget readerChild) {
     child: TranslationProvider(
       child: Builder(
         builder: (context) {
-          final host = VenireColorScope.maybeOf(context);
-          if (host == null) return readerChild;
-          final dark = switch (host.themeMode) {
-            flutter.ThemeMode.dark => true,
-            flutter.ThemeMode.light => false,
-            flutter.ThemeMode.system =>
-              MediaQuery.platformBrightnessOf(context) == Brightness.dark,
-          };
-          return Theme(
-            data: buildAppThemeData(
-              expressiveColorScheme: toMaterialUiColorScheme(
-                dark ? host.colors.dark : host.colors.light,
-              ),
-              calmSeedColor:
-                  (dark ? host.colors.dark : host.colors.light).primary,
-              textThemeTransform: (theme) => theme,
-              eInkEnabled: globalSetting.state.eInkSetting.enabled,
-              useResolvedColorScheme: true,
-            ),
-            child: readerChild,
+          final themeData = EmbeddedReaderThemeCache.instance.resolveThemeData(
+            context,
+            incomingColorScheme: colorScheme,
+            eInkEnabled: globalSetting.state.eInkSetting.enabled,
           );
+          if (themeData == null) return readerChild;
+          return Theme(data: themeData, child: readerChild);
         },
       ),
     ),
