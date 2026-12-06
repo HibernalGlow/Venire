@@ -116,6 +116,7 @@ class PtiloAndroidBridgeHost(private val appContext: Context) {
             watchLaterRepository = storage.watchLaterRepository,
             muteRepository = storage.muteRepository,
             accountRepository = accountRepo,
+            presetCollectionRepository = storage.presetCollectionRepository as? org.ptilo.core.domain.PresetCollectionSyncRepository,
         )
 
         PtiloBridgeDispatcher(

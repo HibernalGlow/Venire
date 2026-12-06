@@ -1,7 +1,7 @@
 # venire_unified（Venire 聚合壳）
 
 Venire 的全量聚合分发外壳。按 ADR-0001 与 ADR-0007，本目录只做入口装配与平台工程，
-不含业务逻辑，业务全部在 `flutter/modules/` 下。
+不含业务逻辑。Flutter 模块由 `flutter/modules/` 装配，Rossi 的应用与阅读器源码位于 `vendor/rossi`。
 
 ## 应用标识
 
@@ -10,7 +10,7 @@ Venire 的全量聚合分发外壳。按 ADR-0001 与 ADR-0007，本目录只做
 | Android `applicationId` / `namespace` | `com.hibernalglow.venire` |
 | macOS `PRODUCT_BUNDLE_IDENTIFIER` | `com.hibernalglow.venire` |
 
-与 `rossi_standalone`（`com.hibernalglow.rossi`）共用 `com.hibernalglow` 前缀。
+与 `vendor/rossi`（`com.hibernalglow.rossi`）共用 `com.hibernalglow` 前缀。
 包名一旦上架即永久不可改，新增平台时沿用同一串，不要再用 `flutter create` 的默认
 `org` 生成新值 —— 那会得到 `dev.venire.*` 这类并未持有的域名。
 
@@ -36,7 +36,7 @@ key。文件末尾的 `afterEvaluate` 门禁会拦住任何 `applicationIdSuffix
 
 - **导出产物**：macOS 7 个尺寸写入 `macos/Runner/Assets.xcassets/AppIcon.appiconset/`；
   Android 旧式 `ic_launcher.png` 5 档与自适应前景/背景层写入 `android/app/src/main/res/`。
-- **禁止写入 `asset/`**：`asset` 是指向 `rossi_standalone/asset` 的符号链接，导出脚本
+- **禁止写入 `asset/`**：`asset` 是指向 `vendor/rossi/asset` 的符号链接，导出脚本
   写进去会覆盖 Rossi 的图标。
 - **运行时**：Flutter 侧没有任何界面读取图标位图；`pubspec.yaml` 里的
   `asset/image/app-icon.png` 仍解析到 Rossi 的猫头，新增应用内品牌位图时须另建独立
@@ -44,19 +44,17 @@ key。文件末尾的 `afterEvaluate` 门禁会拦住任何 `applicationIdSuffix
 
 ## 数据目录
 
-数据根跟随 `applicationId` 走，因此与 `rossi_standalone` **互不相交**：
-
-- Android：`/data/user/0/com.hibernalglow.venire/app_flutter/`
-- macOS：`~/Library/Application Support/com.hibernalglow.venire/`
-
-`prepareAppIdentity()` 在移动端传入空的迁移候选列表，桌面端 `legacyDesktopData()`
-只认 `com.zephyr.breeze` / `breeze` / `zephyr` 等老 Breeze 目录，**不包含**
-`com.hibernalglow.rossi`。也就是说本壳不会自动接手 Rossi 的书库；需要接管时，得在
-迁移候选里显式补一条指向 Rossi 数据根的来源。
+macOS 可按 [Freya 迁移操作手册](../../../docs/FREYA_MIGRATION.md) 激活同一份 Rossi/Ptilo
+持久数据。激活后独立入口和本壳读取 `~/Library/Application Support/Freya/data/` 下对应业务域。
+未激活时保留原有路径，先对账而不是在首次启动时覆盖旧库。Android 仍按原有私有路径运行，
+共享目录门禁见 [ADR-0019](../../../docs/adr/0019-freya-storage-and-breeze-compatibility.md)。
 
 ## 主入口
 
-通过 `--dart-define=VENIRE_ENTRY=rossi|ptilo|prisma` 指定默认主入口，默认 `rossi`。
+独立 Rossi 与 Ptilo 分别运行 `task dev:rossi`（Flutter）和 `task dev:ptilo`（Compose Desktop）。
+运行本壳里的 Flutter Ptilo 用 `task dev ENTRY=ptilo`。
+
+通过 `--dart-define=VENIRE_ENTRY=rossi|ptilo` 指定默认主入口，默认 `rossi`。
 Fushi 仅作底层能力与 MD3E 主题复用，不设独立顶级 UI 入口（ADR-0007）。
 
 ## Ptilo Rust 绑定打包

@@ -4,15 +4,14 @@ name: Android 构建（Venire unified）
 #
 # unified 需要的两条子模块链（缺一条构建就红，别再以为它是纯 Dart 壳）：
 #   1. vendor/rossi —— unified → module_rossi → zephyr → hook/build.dart
-#      → RustBuilder 编 core/rossi_rust 的 windcore。rust/ 与 core/rossi_rust
-#      都是符号链，最终指向这个 submodule。
+#      → RustBuilder 编 vendor/rossi/rust 的 windcore，core/rossi_rust 也指向它。
 #   2. vendor/ptilo —— unified/android/settings.gradle.kts 用 includeBuild
 #      内嵌它的 KMP 核心（ADR-0011），把 org.ptilo:* 全部 substitution 到
 #      它的 :core:* / :infrastructure:* / :mcp 子项目。Ptilo 后端在 Android 上
 #      是进程内 Kotlin（MethodChannel），不走桌面端那种独立 JVM daemon。
 #      vendor/ptilo 现已公开，可匿名拉取。
 # unified 没有 third_party/ 下的 ncnn / waifu2x CLI / dav1d 交叉编译，
-# 也没有 rossi_standalone 那套 script/android 原生依赖脚本。
+# 也没有 vendor/rossi 那套 script/android 原生依赖脚本。
 #
 # 签名链路与 rossi 同源（docs/android-signing-infisical.md）：
 #   Infisical OIDC → 4 个环境变量 → prepare_signing_from_infisical.py
@@ -39,6 +38,12 @@ on:
       - "flutter/packages/**"
       - "flutter/modules/**"
       - "bridges/ptilo_jvm/**"
+      - "pubspec.yaml"
+      - ".gitmodules"
+      - "vendor/rossi"
+      - "vendor/ptilo"
+      - "vendor/Fushi"
+      - "vendor/FlClash"
       - ".github/workflows/android.yml"
 
 permissions:
@@ -71,7 +76,7 @@ jobs:
           submodules: false
 
       # unified 有两条必须落地的子模块链，缺一条构建就红：
-      #   1. vendor/rossi —— rust/ 与 core/rossi_rust 都是符号链，最终指向它。
+      #   1. vendor/rossi —— 提供 zephyr Flutter workspace 成员和 Rust core；core/rossi_rust 指向其 rust/。
       #      依赖链：unified → module_rossi → zephyr → hook/build.dart → RustBuilder。
       #   2. vendor/ptilo —— unified/android/settings.gradle.kts 用 includeBuild
       #      内嵌它的 KMP 核心（ADR-0011），dependencySubstitution 把
@@ -81,20 +86,20 @@ jobs:
       # ⚠️ 本步必须 working-directory: . —— 文件头的 defaults.run.working-directory
       # 是 flutter/apps/unified，在那里跑找不到仓库根的 .gitmodules，
       # 会报 "pathspec 'vendor/rossi' did not match any file(s) known to git"。
-      - name: 拉取 vendor/rossi 与 vendor/ptilo 子模块
+      - name: 拉取 unified 的构建子模块
         working-directory: .
         run: |
           set -euo pipefail
-          # checkout 用了 submodules: false，git 只把 gitlink 放进索引，
-          # .git/config 里没有 submodule.<name>.url。直接 update --init 会报
-          # pathspec 不认；先 submodule init 注册再 update。
-          git submodule init vendor/rossi vendor/ptilo
-          git submodule update --depth 1 vendor/rossi vendor/ptilo
+          # Fushi 视频后端和 FlClash 的 prism_ui 也是 Pub 路径依赖。
+          git submodule update --init --depth 1 vendor/rossi vendor/ptilo vendor/Fushi vendor/FlClash
+          test -f vendor/Fushi/packages/fushi_video_player/pubspec.yaml
+          test -f vendor/FlClash/plugins/prism_ui/pubspec.yaml
 
-          # 判据 1：rust 符号链必须真的能解析到 Cargo.toml。
-          test -f flutter/apps/rossi_standalone/rust/Cargo.toml \
+          # 判据 1：zephyr workspace 成员及 Rust 链都必须能解析。
+          test -f vendor/rossi/pubspec.yaml
+          test -f core/rossi_rust/Cargo.toml \
             || { echo "::error::rust 符号链未解析到 Cargo.toml，vendor/rossi 没拉下来"; exit 1; }
-          echo "✅ vendor/rossi 就位：$(readlink flutter/apps/rossi_standalone/rust)"
+          echo "✅ vendor/rossi 就位：$(git -C vendor/rossi rev-parse --short HEAD)"
 
           # rossi 自己还有嵌套子模块 vendor/mimageviewer，它是**构建期硬依赖**：
           # rust/local_core/build.rs:47 直接从 ../../vendor/mimageviewer 抽源码生成
@@ -157,12 +162,12 @@ jobs:
           env-slug: ${{ vars.INFISICAL_ENV_SLUG || 'prod' }}
           domain: "https://app.infisical.com"
 
-      # 写入脚本只有一份，在 rossi_standalone 下（CI 与本机共用，避免两套逻辑
+      # 写入脚本只有一份，在 vendor/rossi 下（CI 与本机共用，避免两套逻辑
       # 各自演化）。它的 ANDROID 基准是 parents[2]/android，即脚本所在 app 的
-      # android 目录 —— 所以必须从 rossi_standalone 目录里跑，不能从 unified 跑。
+      # android 目录 —— 所以必须从 vendor/rossi 目录里跑，不能从 unified 跑。
       - name: 写入 Android 签名材料
         if: ${{ github.event.inputs.flavor != 'debug' }}
-        working-directory: flutter/apps/rossi_standalone
+        working-directory: vendor/rossi
         run: |
           python3 script/android/prepare_signing_from_infisical.py
           if [ -f android/key.properties ] && grep -q '^keyAlias=' android/key.properties; then
@@ -173,7 +178,7 @@ jobs:
           fi
 
       # unified 的 build.gradle.kts 会先找自己的 android/key.properties，没有就
-      # 回退到 ../../rossi_standalone/android/key.properties（同一把 key）。
+      # 回退到 ../../../../vendor/rossi/android/key.properties（同一把 key）。
       # 所以这里**不复制**：签名材料只由上面那一步写一份，单一真源，
       # CI 与本地行为完全一致。
       - name: 确认 unified 能读到签名材料
@@ -181,11 +186,11 @@ jobs:
         working-directory: .
         run: |
           set -euo pipefail
-          test -f flutter/apps/rossi_standalone/android/key.properties \
-            || { echo "::error::rossi_standalone/android/key.properties 不存在"; exit 1; }
-          test -f flutter/apps/rossi_standalone/android/Breeze-key.keystore \
+          test -f vendor/rossi/android/key.properties \
+            || { echo "::error::vendor/rossi/android/key.properties 不存在"; exit 1; }
+          test -f vendor/rossi/android/Breeze-key.keystore \
             || { echo "::error::Breeze-key.keystore 不存在"; exit 1; }
-          echo "✅ unified 将通过回退路径读到 rossi_standalone 的签名材料"
+          echo "✅ unified 将通过回退路径读到 vendor/rossi 的签名材料"
 
       # ── 工具链 ──────────────────────────────────────────────────────────
       - name: 设置 Java 21
@@ -260,16 +265,13 @@ jobs:
       # libwindcore.so 依赖 NDK 的 libc++_shared.so，但 native-assets 不会自动打包它。
       # jniLibs/ 被 .gitignore 忽略，CI checkout 里没有，缺了就会启动闪退。
       - name: 补齐 libc++_shared.so
-        working-directory: flutter/apps/rossi_standalone
+        working-directory: vendor/rossi
         run: python3 script/android/prepare_android_libcpp_shared.py
 
       # libwindcore.so 链了 dav1d 与 -lpthread，两个都得先备好，否则 cargo 编到
       # windcore 才在 ld.lld 阶段报 "unable to find library -ldav1d / -lpthread"。
       #
-      # 配方来自 rossi 仓的 .github/actions/setup-dav1d-android/action.yml，但那份
-      # 是按 rossi 单仓布局写死的（相对路径 android/app/build.gradle.kts、third_party/），
-      # 跨仓库 uses 到 Venire 的 flutter/apps/rossi_standalone 布局下会失效，
-      # 所以在这里内联，并把 working-directory 指向 rossi_standalone。
+      # 配方与 Rossi 一致，明确在 vendor/rossi 运行，且 unified 只打 aarch64。
       #
       # 两个坑（都是踩过才写下的，别简化）：
       #  1. dav1d-sys 的兜底是 clone + meson setup（不带 cross file），会编出宿主
@@ -282,7 +284,7 @@ jobs:
       # 只编 aarch64：本 workflow 用 --target-platform=android-arm64 出货。
       # armv7/x86_64 在 ORT 的发行表里没有对应库，编不出来（见 rossi docs/android-build.md）。
       - name: 交叉编 dav1d 静态库（arm64）
-        working-directory: flutter/apps/rossi_standalone
+        working-directory: vendor/rossi
         run: |
           set -euo pipefail
           sudo apt-get update -qq
@@ -349,12 +351,12 @@ jobs:
         working-directory: .
         run: yes | flutter doctor --android-licenses || true
 
-      # pub workspace：必须在仓库根跑，app 目录里跑会解析不到 workspace 成员。
+      # 从 Venire 根解析整个 Pub Workspace（含 vendor/rossi）。
       - name: 拉取 Flutter 依赖
         working-directory: .
         run: flutter pub get
 
-      # zephyr(rossi_standalone) 的 pubspec.yaml 把 .env.proxy 声明为 asset，
+      # zephyr(vendor/rossi) 的 pubspec.yaml 把 .env.proxy 声明为 asset，
       # 但它是 gitignore 的开发期可选配置 —— 本机有、CI checkout 没有，
       # Flutter 打包时就会报 "No file or variants found for asset:
       # packages/zephyr/.env.proxy" → "Failed to bundle asset files"。
@@ -364,12 +366,12 @@ jobs:
         working-directory: .
         run: |
           set -euo pipefail
-          for app in rossi_standalone unified; do
-            if ! grep -q "\.env\.proxy" "flutter/apps/$app/pubspec.yaml" 2>/dev/null; then
+          for app in vendor/rossi flutter/apps/unified; do
+            if ! grep -q "\.env\.proxy" "$app/pubspec.yaml" 2>/dev/null; then
               continue
             fi
-            if [ ! -f "flutter/apps/$app/.env.proxy" ]; then
-              printf '# CI: no proxy configured\n' > "flutter/apps/$app/.env.proxy"
+            if [ ! -f "$app/.env.proxy" ]; then
+              printf '# CI: no proxy configured\n' > "$app/.env.proxy"
             fi
           done
 
