@@ -26,6 +26,7 @@ workspace:
   - flutter/apps/unified
   - flutter/apps/rossi_standalone
   - flutter/apps/ptilo_standalone
+  - flutter/apps/venire_studio
 
 dependency_overrides:
   meta: ^1.19.0
