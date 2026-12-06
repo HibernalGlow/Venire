@@ -369,7 +369,7 @@
 			outputPaths = ();
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/bash;
-			shellScript = "/bin/bash \"$PROJECT_DIR/../../rossi_standalone/script/build_macos_gpu_present.sh\"\n";
+			shellScript = "/bin/bash \"$PROJECT_DIR/../../../../vendor/rossi/script/build_macos_gpu_present.sh\"\n";
 		};
 		1475D77BBF7EA4E455FAB984 /* [CP] Embed Pods Frameworks */ = {
 			isa = PBXShellScriptBuildPhase;

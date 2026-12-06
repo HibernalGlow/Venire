@@ -1,9 +1,0 @@
-prefix=/Users/glow/Base/Code/Freya/rossi/third_party/android_sysroot/aarch64-linux-android
-includedir=${prefix}/include
-libdir=${prefix}/lib
-
-Name: libdav1d
-Description: AV1 decoding library
-Version: 1.5.0
-Libs: -L${libdir} -ldav1d -pthread
-Cflags: -I${includedir} -pthread

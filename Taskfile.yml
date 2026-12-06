@@ -8,8 +8,8 @@ version: '3'
 #   task test:swimlane       运行 venire_swimlane 全部纯 Dart 几何与驻留判据
 #   task dev                 默认启动全量聚合版 unified（默认 --profile，可用 ENTRY=rossi|ptilo MODE=profile|debug）
 #   task dev:unified         运行全量聚合版（可传 ENTRY=rossi|ptilo 动态指定主入口）
-#   task dev:rossi           运行独立 Rossi 分发版
-#   task dev:ptilo           运行独立 Ptilo 分发版
+#   task dev:rossi           从 vendor/rossi 启动独立 Rossi（macOS）
+#   task dev:ptilo           从 vendor/ptilo 启动独立 Ptilo（Compose Desktop）
 #   task hmr                 以 debug + --hot 启动 Ptilo 聚合壳，支持热重载
 
 vars:
@@ -183,16 +183,16 @@ tasks:
       - cargo test --offline --manifest-path vendor/ptilo/rust/Cargo.toml
 
   dev:rossi:
-    desc: 运行完整移植的独立 Rossi 分发壳（macOS；默认 --profile；native assets hook 复用 /Volumes/BOX/rossi-target/native-assets-hook）
-    dir: flutter/apps/rossi_standalone
+    desc: 从 vendor/rossi 运行独立 Rossi（macOS；默认 --profile）
+    dir: vendor/rossi
     cmds:
       - '{{.FLUTTER}} run --{{.MODE}} -d macos'
 
   dev:ptilo:
-    desc: 运行独立 Ptilo 分发壳（默认 --profile）
-    dir: flutter/apps/ptilo_standalone
+    desc: 从 vendor/ptilo 运行独立 Ptilo Compose Desktop（不安装到 /Applications；Flutter 版用 task dev ENTRY=ptilo）
+    dir: vendor/ptilo
     cmds:
-      - '{{.FLUTTER}} run --{{.MODE}} -d macos'
+      - ./gradlew --no-daemon :desktopApp:run
 
   cli:build:
     desc: 编译 Venire 统一 CLI（venire）与 Rossi 独立 CLI（rossi）（复用 /Volumes/BOX/rossi-target）

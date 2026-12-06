@@ -16,11 +16,11 @@ plugins {
 // 签名：debug / profile / release 共用 rossi 那把发布密钥（Breeze-key.keystore）。
 //
 // 同一把 key 签多个包名不同的应用没有功能冲突：Android 认的是 applicationId，
-// 签名只用来校验「同包名的更新」。所以这里与 rossi_standalone 共用一把 key，
+// 签名只用来校验「同包名的更新」。所以这里与 vendor/rossi 共用一把 key，
 // 好处是 CI 只需注入一份签名材料，两个 app 的发布签名天然同源。
 //
 // 查找顺序：本 app 自己的 android/key.properties 优先（允许单独换 key），
-// 没有就回退到 rossi_standalone/android/key.properties。
+// 没有就回退到 vendor/rossi/android/key.properties。
 //
 // 三个 buildType 的 applicationId 完全相同（文件末尾的 afterEvaluate 门禁
 // 会拦住任何加 applicationIdSuffix 的改动）。包名相同而签名不同就是「同名
@@ -32,7 +32,7 @@ fun loadKeystoreProperties(): Pair<Properties, File?>? {
     // android/app 写的，所以基准目录要按各自的约定分别处理。
     val candidates = listOf(
         rootProject.file("key.properties") to listOf("", "app"),
-        rootProject.file("../../rossi_standalone/android/key.properties") to listOf("", "app"),
+        rootProject.file("../../../../vendor/rossi/android/key.properties") to listOf("", "app"),
     )
     for ((propsFile, bases) in candidates) {
         if (!propsFile.isFile) continue
@@ -72,12 +72,12 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
-        // flutter_local_notifications 要求开启核心库脱糖（与 rossi_standalone 一致）。
+        // flutter_local_notifications 要求开启核心库脱糖（与 vendor/rossi 一致）。
         isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
-        // 与 rossi_standalone 共用 com.hibernalglow 前缀：这是实际控制的域名。
+        // 与 vendor/rossi 共用 com.hibernalglow 前缀：这是实际控制的域名。
         // 包名一旦上架即永久不可改，不要用脚手架默认的 dev.venire。
         applicationId = "com.hibernalglow.venire"
         // You can update the following values to match your application needs.
