@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:zephyr/page/comic_read/widgets/image/enhanced_online_page.dart';
+import 'package:zephyr/page/comic_read/widgets/image/reader_image_context_menu.dart';
 import 'package:zephyr/page/setting/real_sr/service/real_sr_book_scope.dart';
 import 'package:zephyr/reader/auto_trim_settings.dart';
 
@@ -586,15 +587,21 @@ class _ReadImageWidgetState extends State<ReadImageWidget> {
     ),
     builder: (context, displayed) {
       _reportImageInfoForPath(displayed, originalPath: path);
-      return _paintPage(context, displayed, backgroundColor);
+      return _paintPage(
+        context,
+        displayed,
+        backgroundColor,
+        originalPath: path,
+      );
     },
   );
 
   Widget _paintPage(
     BuildContext context,
     String imagePath,
-    Color backgroundColor,
-  ) {
+    Color backgroundColor, {
+    String? originalPath,
+  }) {
     if (context.readEffectiveReadSetting().readerAmbientEnabled) {
       unawaited(ReaderAmbientImageSampler.sampleFile(imagePath));
     }
@@ -607,8 +614,13 @@ class _ReadImageWidgetState extends State<ReadImageWidget> {
       _scheduleMagnifierReport();
     }
     return GestureDetector(
-      onLongPress: () =>
-          context.pushRoute(FullRouteImageRoute(imagePath: imagePath)),
+      onLongPress: () => showReaderImageContextMenu(
+        context,
+        imagePath: imagePath,
+        originalPath: originalPath,
+        source: widget.pictureInfo.from,
+        comicId: widget.pictureInfo.cartoonId,
+      ),
       child: Container(
         color: context.readEffectiveReadSetting().readerAmbientEnabled
             ? Colors.transparent

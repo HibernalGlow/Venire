@@ -236,10 +236,21 @@ class _ComicReadAppBarState extends State<ComicReadAppBar> {
         // 只看可用宽度分档：桌面端能把窗口拖到 400 宽，平板能把阅读器
         // 给到 900 宽，按设备类型判断在这两头都会骗人。
         final tier = resolveReaderToolbarTier(constraints.maxWidth);
-        final secondaryRow = resolveReaderSecondaryRow(
-          tier: tier,
-          maxHeight: MediaQuery.sizeOf(context).height,
-        );
+        final isExternalSource =
+            ExternalReaderMediaRegistry.instance.isExternalSource(widget.from) ||
+            ReaderExternalSourceActions.hasActionsFor(
+              widget.from,
+              widget.comicId,
+            );
+        // 外部源（如 Ptilo）在移动端窄屏（< 600dp）下不常驻第四行二级工具栏：
+        // 缩放/旋转/版式/全屏/钉住自动收进主行「更多」菜单，避免顶部叠出 4 层浮岛遮挡画面；
+        // 外部源高频动作（收藏/Keep/画师）同步下沉至底栏拇指热区。
+        final secondaryRow =
+            !(isExternalSource && constraints.maxWidth < 600) &&
+            resolveReaderSecondaryRow(
+              tier: tier,
+              maxHeight: MediaQuery.sizeOf(context).height,
+            );
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [

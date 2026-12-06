@@ -17,14 +17,23 @@ class ReaderExternalSourceActions extends StatefulWidget {
     required this.source,
     required this.comicId,
     this.floatingPill = false,
+    this.buttonSize = 44,
   });
 
   final String source;
   final String comicId;
 
   /// 为 true 时自带 MD3E 悬浮胶囊底壳（供窄屏次级行或独立岛使用）；
-  /// 为 false 时作为行内紧凑组嵌在顶栏工具岛内。
+  /// 为 false 时作为行内紧凑组嵌在顶栏或底栏工具岛内。
   final bool floatingPill;
+
+  /// 单个动作按钮的见方尺寸（默认 44dp，适配顶栏与移动端底栏触摸热区）。
+  final double buttonSize;
+
+  static final Map<String, _ExternalActionSnapshot> _sessionCache = {};
+
+  static String _cacheKey(String source, String comicId) =>
+      '${source.trim()}::${comicId.trim()}';
 
   static bool hasActionsFor(String source, String comicId) {
     final entry = ExternalReaderMediaRegistry.instance.lookup(source, comicId);
@@ -40,6 +49,20 @@ class ReaderExternalSourceActions extends StatefulWidget {
   @override
   State<ReaderExternalSourceActions> createState() =>
       _ReaderExternalSourceActionsState();
+}
+
+class _ExternalActionSnapshot {
+  const _ExternalActionSnapshot({
+    required this.bookmarked,
+    required this.kept,
+    required this.watchLater,
+    required this.downloaded,
+  });
+
+  final bool bookmarked;
+  final bool kept;
+  final bool watchLater;
+  final bool downloaded;
 }
 
 class _ReaderExternalSourceActionsState
@@ -75,11 +98,33 @@ class _ReaderExternalSourceActionsState
   }
 
   void _syncFromEntry() {
+    final cached = ReaderExternalSourceActions
+        ._sessionCache[ReaderExternalSourceActions._cacheKey(
+      widget.source,
+      widget.comicId,
+    )];
+    if (cached != null) {
+      _bookmarked = cached.bookmarked;
+      _kept = cached.kept;
+      _watchLater = cached.watchLater;
+      _downloaded = cached.downloaded;
+      return;
+    }
     final entry = _entry;
     _bookmarked = entry?.initialBookmarked ?? false;
     _kept = entry?.initialKept ?? false;
     _watchLater = entry?.initialWatchLater ?? false;
     _downloaded = false;
+  }
+
+  void _saveCache() {
+    ReaderExternalSourceActions._sessionCache[ReaderExternalSourceActions
+        ._cacheKey(widget.source, widget.comicId)] = _ExternalActionSnapshot(
+      bookmarked: _bookmarked,
+      kept: _kept,
+      watchLater: _watchLater,
+      downloaded: _downloaded,
+    );
   }
 
   Future<void> _handleBookmark() async {
@@ -88,7 +133,10 @@ class _ReaderExternalSourceActionsState
     setState(() => _busyBookmark = true);
     try {
       final next = await cb();
-      if (mounted) setState(() => _bookmarked = next);
+      if (mounted) {
+        setState(() => _bookmarked = next);
+        _saveCache();
+      }
     } finally {
       if (mounted) setState(() => _busyBookmark = false);
     }
@@ -100,7 +148,10 @@ class _ReaderExternalSourceActionsState
     setState(() => _busyKeep = true);
     try {
       final next = await cb();
-      if (mounted) setState(() => _kept = next);
+      if (mounted) {
+        setState(() => _kept = next);
+        _saveCache();
+      }
     } finally {
       if (mounted) setState(() => _busyKeep = false);
     }
@@ -112,7 +163,10 @@ class _ReaderExternalSourceActionsState
     setState(() => _busyWatchLater = true);
     try {
       final next = await cb();
-      if (mounted) setState(() => _watchLater = next);
+      if (mounted) {
+        setState(() => _watchLater = next);
+        _saveCache();
+      }
     } finally {
       if (mounted) setState(() => _busyWatchLater = false);
     }
@@ -126,6 +180,7 @@ class _ReaderExternalSourceActionsState
       final ok = await cb();
       if (mounted) {
         setState(() => _downloaded = ok);
+        _saveCache();
         if (ok) {
           showInfoToast('已加入 Ptilo 原图下载队列', context: context);
         }
@@ -157,6 +212,7 @@ class _ReaderExternalSourceActionsState
     }
 
     final scheme = Theme.of(context).colorScheme;
+    final size = widget.buttonSize;
     final buttons = <Widget>[
       if (hasBookmark)
         _ExpressiveSourceActionButton(
@@ -169,6 +225,7 @@ class _ReaderExternalSourceActionsState
           busy: _busyBookmark,
           activeBg: scheme.primaryContainer,
           activeFg: scheme.onPrimaryContainer,
+          size: size,
           onPressed: _handleBookmark,
         ),
       if (hasKeep)
@@ -182,6 +239,7 @@ class _ReaderExternalSourceActionsState
           busy: _busyKeep,
           activeBg: scheme.tertiaryContainer,
           activeFg: scheme.onTertiaryContainer,
+          size: size,
           onPressed: _handleKeep,
         ),
       if (hasWatchLater)
@@ -195,6 +253,7 @@ class _ReaderExternalSourceActionsState
           busy: _busyWatchLater,
           activeBg: scheme.secondaryContainer,
           activeFg: scheme.onSecondaryContainer,
+          size: size,
           onPressed: _handleWatchLater,
         ),
       if (hasDownload)
@@ -208,6 +267,7 @@ class _ReaderExternalSourceActionsState
           busy: _busyDownload,
           activeBg: scheme.secondaryContainer,
           activeFg: scheme.onSecondaryContainer,
+          size: size,
           onPressed: _handleDownload,
         ),
       if (hasAuthor)
@@ -221,12 +281,13 @@ class _ReaderExternalSourceActionsState
           busy: false,
           activeBg: scheme.secondaryContainer,
           activeFg: scheme.onSecondaryContainer,
+          size: size,
           onPressed: () {
             entry.onOpenAuthor?.call();
             Navigator.maybePop(context);
           },
         ),
-      if (hasTags) _ReaderExternalTagsButton(entry: entry),
+      if (hasTags) _ReaderExternalTagsButton(entry: entry, size: size),
     ];
 
     final row = Row(
@@ -265,6 +326,7 @@ class _ExpressiveSourceActionButton extends StatelessWidget {
     required this.busy,
     required this.activeBg,
     required this.activeFg,
+    required this.size,
     required this.onPressed,
   });
 
@@ -274,6 +336,7 @@ class _ExpressiveSourceActionButton extends StatelessWidget {
   final bool busy;
   final Color activeBg;
   final Color activeFg;
+  final double size;
   final VoidCallback onPressed;
 
   @override
@@ -293,8 +356,8 @@ class _ExpressiveSourceActionButton extends StatelessWidget {
       child: AnimatedContainer(
         duration: duration,
         curve: Curves.easeOut,
-        width: 44,
-        height: 44,
+        width: size,
+        height: size,
         decoration: BoxDecoration(color: bg, borderRadius: radius),
         child: Material(
           color: Colors.transparent,
@@ -323,9 +386,10 @@ class _ExpressiveSourceActionButton extends StatelessWidget {
 }
 
 class _ReaderExternalTagsButton extends StatelessWidget {
-  const _ReaderExternalTagsButton({required this.entry});
+  const _ReaderExternalTagsButton({required this.entry, required this.size});
 
   final ExternalReaderMediaEntry entry;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -335,8 +399,8 @@ class _ReaderExternalTagsButton extends StatelessWidget {
       targetBuilder: (open) => Tooltip(
         message: '作品标签（点击检索）',
         child: SizedBox(
-          width: 44,
-          height: 44,
+          width: size,
+          height: size,
           child: Material(
             color: scheme.surfaceContainerHigh,
             borderRadius: BorderRadius.circular(24),

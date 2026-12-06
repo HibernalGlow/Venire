@@ -48,8 +48,10 @@ extension _BottomControlsLayoutPart on _BottomWidgetState {
     required List<Doc> docs,
     required bool showThumbnailStrip,
     required bool rightToLeft,
+    required double screenWidth,
   }) {
     final showStrip = showThumbnailStrip && totalSlots > 1;
+    final isNarrowMobile = screenWidth < 600;
 
     return AnimatedSize(
       // 展开/收起时让面板「长出来」，而不是整块跳一下。
@@ -77,12 +79,13 @@ extension _BottomControlsLayoutPart on _BottomWidgetState {
                 child: _buildControlButtons(
                   totalSlots: totalSlots,
                   showThumbnailStrip: showThumbnailStrip,
+                  screenWidth: screenWidth,
                 ),
               ),
             ),
           ),
           if (totalSlots > 1) ...[
-            const SizedBox(height: 12),
+            SizedBox(height: isNarrowMobile ? 8 : 12),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Align(
@@ -144,6 +147,7 @@ extension _BottomControlsLayoutPart on _BottomWidgetState {
     required List<Doc> docs,
     required bool showThumbnailStrip,
     required bool rightToLeft,
+    required double screenWidth,
   }) {
     // 紧凑横屏（宽 ≥600 且高 ≤600）里按钮与进度条被迫同排，玻璃没法只包住
     // 进度条那一半 —— 强行合并会把按钮也糊进面板。这里让缩略图条保持
@@ -195,6 +199,7 @@ extension _BottomControlsLayoutPart on _BottomWidgetState {
                       child: _buildControlButtons(
                         totalSlots: totalSlots,
                         showThumbnailStrip: showThumbnailStrip,
+                        screenWidth: screenWidth,
                       ),
                     ),
                     if (totalSlots > 1) ...[
@@ -226,6 +231,7 @@ extension _BottomControlsLayoutPart on _BottomWidgetState {
     required bool rightToLeft,
     required bool isCompactLayout,
     required double topMaxWidth,
+    required double screenWidth,
   }) {
     if (!integrated) {
       return Column(
@@ -254,6 +260,7 @@ extension _BottomControlsLayoutPart on _BottomWidgetState {
                 docs: docs,
                 showThumbnailStrip: showThumbnailStrip,
                 rightToLeft: rightToLeft,
+                screenWidth: screenWidth,
               )
             else
               _buildRegularControls(
@@ -266,6 +273,7 @@ extension _BottomControlsLayoutPart on _BottomWidgetState {
                 docs: docs,
                 showThumbnailStrip: showThumbnailStrip,
                 rightToLeft: rightToLeft,
+                screenWidth: screenWidth,
               ),
           ],
         ],
@@ -295,6 +303,7 @@ extension _BottomControlsLayoutPart on _BottomWidgetState {
                   child: _buildControlButtons(
                     totalSlots: totalSlots,
                     showThumbnailStrip: showThumbnailStrip,
+                    screenWidth: screenWidth,
                   ),
                 ),
                 controls.builder(true, visible),
