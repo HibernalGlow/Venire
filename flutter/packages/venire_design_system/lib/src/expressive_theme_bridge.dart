@@ -3,8 +3,10 @@ import 'package:material_3_expressive/material_3_expressive.dart' as expressive;
 import 'package:material_ui/material_ui.dart' as material;
 
 import 'venire_color_scheme_adapter.dart';
+import 'venire_prism_bridge.dart';
 
-/// Maps a Flutter Material host's theme to the upstream Expressive widgets.
+/// Maps a Flutter Material host's theme to the upstream Expressive widgets
+/// and FlClash's `prism_ui` motion/overlay primitives.
 /// The upstream fallback reads `material_ui.Theme`, not Flutter's `Theme`.
 class VenireExpressiveThemeBridge extends flutter.StatelessWidget {
   const VenireExpressiveThemeBridge({super.key, required this.child});
@@ -16,7 +18,7 @@ class VenireExpressiveThemeBridge extends flutter.StatelessWidget {
     final theme = flutter.Theme.of(context);
     return expressive.M3ETheme(
       data: _mappedTheme[theme] ??= _adapt(theme),
-      child: child,
+      child: VenirePrismThemeBridge(child: child),
     );
   }
 

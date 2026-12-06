@@ -18,6 +18,8 @@ dependencies:
   meta: any
   vector_math: any
   material_new_shapes: any
+  prism_ui:
+    path: ../../../vendor/FlClash/plugins/prism_ui
 
 dev_dependencies:
   flutter_test:

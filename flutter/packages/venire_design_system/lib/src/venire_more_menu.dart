@@ -1,0 +1,399 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:prism_ui/context.dart' as prism_ctx;
+import 'package:prism_ui/divider.dart' as prism_divider;
+import 'package:prism_ui/l10n.dart' as prism_l10n;
+import 'package:prism_ui/liquid_glass.dart' as prism_glass;
+import 'package:prism_ui/navigation_dock.dart' as prism_dock;
+import 'package:prism_ui/popup.dart' as prism_popup;
+import 'package:prism_ui/press_region.dart' as prism_press;
+import 'package:prism_ui/shape.dart' as prism_shape;
+import 'package:prism_ui/sheet_navigator.dart' as prism_nav;
+import 'package:prism_ui/surface.dart' as prism_surface;
+import 'package:prism_ui/text_style.dart';
+import 'package:prism_ui/typography.dart' as prism_typo;
+
+import 'venire_prism_bridge.dart';
+
+export 'package:prism_ui/popup.dart' show PopupPlacement;
+
+const _kCardInset = 8.0;
+const _kItemRadius = prism_shape.AppCorner.md;
+const _kItemIconSize = 20.0;
+const _kCheckIconSize = 16.0;
+const _kDetailGap = 8.0;
+const _kDividerHeight = _kCardInset * 2 + 1;
+const _kItemPadding = EdgeInsets.symmetric(horizontal: 12, vertical: 12);
+const _kItemTrailingPadding = EdgeInsets.only(
+  left: 12,
+  top: 12,
+  bottom: 12,
+  right: 8,
+);
+
+/// 通用「更多菜单 / 上下文动作菜单」条目模型（供 Ptilo / Rossi 等所有子项目复用）。
+@immutable
+class VenireMoreMenuItem {
+  const VenireMoreMenuItem({
+    this.key,
+    required this.label,
+    this.icon,
+    this.leading,
+    this.subtitle,
+    this.detail,
+    this.onPressed,
+    this.danger = false,
+    this.checked,
+    this.dividerBefore = false,
+    this.sectionTitle,
+  });
+
+  final Key? key;
+  final String label;
+  final IconData? icon;
+  final Widget? leading;
+  final String? subtitle;
+  final String? detail;
+  final VoidCallback? onPressed;
+  final bool danger;
+  final bool? checked;
+  final bool dividerBefore;
+  final String? sectionTitle;
+}
+
+/// 弹出锚定式弹簧「更多菜单」：
+/// 底层直连 `vendor/FlClash/plugins/prism_ui` 的 [prism_popup.AnchoredPopupRoute]、
+/// [prism_popup.PopupMenuCard]、[prism_dock.ElasticPress] 与 `menuShadows`，
+/// 1:1 复刻 FlClash 的同心超椭圆卡片、浮层阴影与弹簧交互。
+Future<void> showVenireAnchoredMenu({
+  required BuildContext context,
+  required Rect? Function() anchorOf,
+  required List<VenireMoreMenuItem> items,
+  prism_popup.PopupPlacement placement =
+      prism_popup.PopupPlacement.overAnchorEnd,
+  double minWidth = 160,
+  double maxWidth = 280,
+}) {
+  final scheme = Theme.of(context).colorScheme;
+  final barrierLabel =
+      Localizations.of<prism_l10n.UiLocalizations>(
+        context,
+        prism_l10n.UiLocalizations,
+      )?.close ??
+      MaterialLocalizations.of(context).modalBarrierDismissLabel;
+
+  return prism_nav.sheetNavigatorOf(context).push<void>(
+    _VenireAnchoredPopupRoute<void>(
+      barrierLabel: barrierLabel,
+      anchorOf: anchorOf,
+      placement: placement,
+      sourceColor: scheme.brightness == Brightness.dark
+          ? scheme.surfaceContainerHigh
+          : scheme.surfaceBright,
+      builder: (popupContext) => VenirePrismThemeBridge(
+        child: _VenireMoreMenuSurface(
+          items: items,
+          minWidth: minWidth,
+          maxWidth: maxWidth,
+        ),
+      ),
+    ),
+  );
+}
+
+class _VenireAnchoredPopupRoute<T> extends prism_popup.AnchoredPopupRoute<T> {
+  _VenireAnchoredPopupRoute({
+    required super.builder,
+    required super.anchorOf,
+    required super.barrierLabel,
+    super.placement,
+    super.sourceColor,
+  });
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return VenirePrismThemeBridge(
+      child: Builder(
+        builder: (bridgedContext) => super.buildTransitions(
+          bridgedContext,
+          animation,
+          secondaryAnimation,
+          child,
+        ),
+      ),
+    );
+  }
+}
+
+/// 跨项目通用「更多菜单」按钮（1:1 直连 FlClash `prism_ui` 的 [prism_popup.PopupAnchor] +
+/// [prism_popup.PopupMenuCard] + [prism_dock.ElasticPress]）：
+/// - 点击按钮时实时截取按钮快照，菜单以 FlClash 液滴弹簧形变从按钮内生长展开，
+///   收回时平滑融回按钮本身；
+/// - 卡片采用 FlClash 同心超椭圆（外 20dp / 内 12dp）、无边框浮层色与 `menuShadows`。
+class VenireMoreMenuButton extends StatelessWidget {
+  const VenireMoreMenuButton({
+    super.key,
+    required this.itemsBuilder,
+    this.tooltip,
+    this.icon = Icons.more_vert_rounded,
+    this.iconSize = 20,
+    this.size = 38,
+    this.placement = prism_popup.PopupPlacement.overAnchorEnd,
+    this.minWidth = 160,
+    this.maxWidth = 280,
+    this.enabled = true,
+    this.child,
+  });
+
+  final List<VenireMoreMenuItem> Function(BuildContext context) itemsBuilder;
+  final String? tooltip;
+  final IconData icon;
+  final double iconSize;
+  final double size;
+  final prism_popup.PopupPlacement placement;
+  final double minWidth;
+  final double maxWidth;
+  final bool enabled;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final defaultFill = scheme.brightness == Brightness.dark
+        ? scheme.surfaceContainerHigh
+        : scheme.surfaceContainer;
+
+    final anchor = VenirePrismThemeBridge(
+      child: prism_popup.PopupAnchor(
+        placement: placement,
+        targetBuilder: (open) {
+          final trigger =
+              child ??
+              SizedBox(
+                width: size,
+                height: size,
+                child: Center(
+                  child: Icon(
+                    icon,
+                    size: iconSize,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              );
+
+          final pressable = prism_press.PressRegion(
+            onTap: enabled ? open : null,
+            fill: child == null ? defaultFill : null,
+            shape: prism_shape.AppShape.all(14),
+            overlay: prism_press.PressRegion.pressOverlay,
+            child: trigger,
+          );
+          return enabled ? pressable : Opacity(opacity: 0.38, child: pressable);
+        },
+        popupBuilder: (popupContext) {
+          final items = itemsBuilder(popupContext);
+          return VenirePrismThemeBridge(
+            child: _VenireMoreMenuSurface(
+              items: items,
+              minWidth: minWidth,
+              maxWidth: maxWidth,
+            ),
+          );
+        },
+      ),
+    );
+
+    if (tooltip == null || tooltip!.isEmpty) {
+      return anchor;
+    }
+    return Tooltip(message: tooltip!, child: anchor);
+  }
+}
+
+class _VenireMoreMenuSurface extends StatelessWidget {
+  const _VenireMoreMenuSurface({
+    required this.items,
+    required this.minWidth,
+    required this.maxWidth,
+  });
+
+  final List<VenireMoreMenuItem> items;
+  final double minWidth;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final prismScheme = context.colorScheme;
+    final fill = prism_surface.SurfaceLevel.floatingOf(
+      prismScheme,
+    ).colorOf(prismScheme);
+    final shadows = prism_glass.menuShadows(prismScheme);
+
+    return prism_dock.ElasticPress(
+      pullPastEdges: true,
+      child: prism_popup.PopupMenuCard(
+        grow: 1.0,
+        origin: null,
+        shadows: shadows,
+        fill: fill,
+        dim: Colors.transparent,
+        glass: null,
+        bare: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: minWidth,
+            maxWidth: maxWidth,
+            maxHeight: 420,
+          ),
+          child: prism_surface.Surface.transparent(
+            child: Padding(
+              padding: const EdgeInsets.all(_kCardInset),
+              child: SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                child: IntrinsicWidth(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < items.length; i++) ...[
+                        if (items[i].dividerBefore && i > 0)
+                          const prism_divider.Divider(
+                            height: _kDividerHeight,
+                            thickness: 1,
+                          ),
+                        if (items[i].sectionTitle != null)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 2),
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                items[i].sectionTitle!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: prism_typo.AppTextStyle.footnote
+                                    .of(context)
+                                    .copyWith(
+                                      color: prismScheme.onSurfaceVariant,
+                                    ),
+                              ),
+                            ),
+                          ),
+                        _VenireMoreMenuRow(item: items[i]),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _VenireMoreMenuRow extends StatelessWidget {
+  const _VenireMoreMenuRow({required this.item});
+
+  final VenireMoreMenuItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final prismScheme = context.colorScheme;
+    final enabled = item.onPressed != null;
+    final baseColor = item.danger ? prismScheme.error : prismScheme.onSurface;
+    final fg = enabled ? baseColor : baseColor.withValues(alpha: 0.30);
+    final secondary = enabled
+        ? prismScheme.onSurfaceVariant
+        : prismScheme.onSurfaceVariant.withValues(alpha: 0.30);
+    final labelStyle = prism_typo.AppTextStyle.subheadline.of(context);
+    final showCheck = item.checked == true;
+
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      checked: item.checked,
+      child: prism_press.PressRegion(
+        key: item.key,
+        shape: prism_shape.AppShape.all(_kItemRadius),
+        overlay: prism_press.PressRegion.pressOverlay,
+        hoverColor: item.danger
+            ? prismScheme.error.withValues(alpha: 0.10)
+            : null,
+        onTap: enabled
+            ? () {
+                HapticFeedback.selectionClick();
+                Navigator.of(context).pop();
+                item.onPressed?.call();
+              }
+            : null,
+        child: Padding(
+          padding: showCheck ? _kItemTrailingPadding : _kItemPadding,
+          child: Row(
+            children: [
+              if (item.leading != null) ...[
+                IconTheme.merge(
+                  data: IconThemeData(size: _kItemIconSize, color: fg),
+                  child: item.leading!,
+                ),
+                const SizedBox(width: 12),
+              ] else if (item.icon != null) ...[
+                Icon(item.icon, size: _kItemIconSize, color: fg),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            item.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: labelStyle.copyWith(color: fg),
+                          ),
+                        ),
+                        if (item.detail != null) ...[
+                          const SizedBox(width: _kDetailGap),
+                          Text(
+                            item.detail!,
+                            maxLines: 1,
+                            style: labelStyle.toTabular.copyWith(
+                              color: secondary,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (item.subtitle != null)
+                      Text(
+                        item.subtitle!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: prism_typo.AppTextStyle.footnote
+                            .of(context)
+                            .copyWith(color: secondary),
+                      ),
+                  ],
+                ),
+              ),
+              if (showCheck) ...[
+                const SizedBox(width: 8),
+                Icon(Icons.check_rounded, size: _kCheckIconSize, color: fg),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

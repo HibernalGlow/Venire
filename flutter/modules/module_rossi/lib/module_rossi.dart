@@ -352,7 +352,7 @@ final class RossiModule
       final wrapped = Stack(
         children: [
           Positioned.fill(child: fullApp),
-          // 若有来自 Ptilo 的跨模块移交任务，在右下角给出非侵入悬浮提示条
+          // 若有来自 Ptilo 的跨模块移交任务，在右下角给出统一 VenireStatusBanner 悬浮提示条
           Positioned(
             right: 16,
             bottom: 16,
@@ -361,41 +361,15 @@ final class RossiModule
               builder: (context, items, _) {
                 if (items.isEmpty) return const SizedBox.shrink();
                 final latest = items.first;
-                final scheme = Theme.of(context).colorScheme;
-                return Material(
-                  color: scheme.primaryContainer,
-                  elevation: 4,
-                  borderRadius: BorderRadius.circular(16),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.photo_library_outlined,
-                          size: 18,
-                          color: scheme.onPrimaryContainer,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
+                return VenireExpressiveThemeBridge(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: VenireStatusBanner(
+                      icon: Icons.photo_library_outlined,
+                      tone: VenireTone.primary,
+                      title:
                           '已从 Ptilo 移交：${latest.title ?? latest.uri}（第 ${latest.initialPage + 1} 页）',
-                          style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(color: scheme.onPrimaryContainer),
-                        ),
-                        const SizedBox(width: 6),
-                        IconButton(
-                          icon: const Icon(Icons.close, size: 16),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints.tightFor(
-                            width: 24,
-                            height: 24,
-                          ),
-                          onPressed: () => _handoffQueue.value = const [],
-                        ),
-                      ],
+                      onDismiss: () => _handoffQueue.value = const [],
                     ),
                   ),
                 );
@@ -412,82 +386,127 @@ final class RossiModule
     // 轻量测试模式占位（供无原生 FFI 的 widget_test 使用）
     final scheme = Theme.of(context).colorScheme;
     final shell = VenireShellScope.maybeOf(context);
-    final content = Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Rossi 漫画阅读与泳道工作区',
-                  style: Theme.of(context).textTheme.headlineSmall,
+    final content = VenireExpressiveThemeBridge(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Rossi 漫画阅读与泳道工作区',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
                 ),
-              ),
-              if (shell != null)
-                FilledButton.tonalIcon(
-                  key: const ValueKey('rossi_open_settings'),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (routeContext) => Scaffold(
-                        appBar: AppBar(title: const Text('Venire 工作区')),
-                        body: ListView(
-                          padding: const EdgeInsets.all(20),
-                          children: [
-                            for (final module in shell.modules)
-                              Card(
-                                child: ListTile(
-                                  title: Text(module.descriptor.displayName),
-                                  subtitle: Text(module.descriptor.summary),
-                                  trailing:
+                if (shell != null) ...[
+                  VenireMoreMenuButton(
+                    key: const ValueKey('rossi_workspace_more_menu'),
+                    tooltip: '工作区与主题',
+                    itemsBuilder: (_) => [
+                      for (final module in shell.modules)
+                        VenireMoreMenuItem(
+                          icon: module.icon,
+                          label: module.descriptor.displayName,
+                          checked: module.descriptor.id == shell.activeModuleId,
+                          onPressed: () =>
+                              shell.switchToModule(module.descriptor.id),
+                        ),
+                      VenireMoreMenuItem(
+                        dividerBefore: true,
+                        icon: shell.isDarkMode
+                            ? Icons.light_mode_outlined
+                            : Icons.dark_mode_outlined,
+                        label: shell.isDarkMode ? '切换浅色模式' : '切换深色模式',
+                        onPressed: shell.toggleThemeMode,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.tonalIcon(
+                    key: const ValueKey('rossi_open_settings'),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (routeContext) => Scaffold(
+                          appBar: AppBar(title: const Text('Venire 工作区')),
+                          body: ListView(
+                            padding: const EdgeInsets.all(20),
+                            children: [
+                              for (final module in shell.modules)
+                                VenireSurfaceCard(
+                                  margin: const EdgeInsets.only(bottom: 10),
+                                  padding: EdgeInsets.zero,
+                                  selected:
                                       module.descriptor.id ==
-                                          shell.activeModuleId
-                                      ? const Text('当前')
-                                      : const Text('切换'),
+                                      shell.activeModuleId,
                                   onTap: () {
                                     Navigator.of(routeContext).pop();
                                     shell.switchToModule(module.descriptor.id);
                                   },
+                                  child: ListTile(
+                                    title: Text(module.descriptor.displayName),
+                                    subtitle: Text(module.descriptor.summary),
+                                    trailing: VenireBadge(
+                                      label:
+                                          module.descriptor.id ==
+                                              shell.activeModuleId
+                                          ? '当前'
+                                          : '切换',
+                                      tone:
+                                          module.descriptor.id ==
+                                              shell.activeModuleId
+                                          ? VenireTone.primary
+                                          : VenireTone.neutral,
+                                      compact: true,
+                                    ),
+                                  ),
                                 ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  icon: const Icon(Icons.settings_outlined),
-                  label: const Text('设置与工作区'),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Expanded(
-            child: ValueListenableBuilder<List<OpenMediaRequest>>(
-              valueListenable: _handoffQueue,
-              builder: (context, items, _) {
-                if (items.isEmpty) {
-                  return const Center(child: Text('Rossi 测试桩就绪'));
-                }
-                return ListView(
-                  children: [
-                    for (final req in items)
-                      Card(
-                        child: ListTile(
-                          title: Text(req.title ?? req.uri),
-                          subtitle: Text('已无损承接 · ${req.uri}'),
-                          trailing: Icon(
-                            Icons.check_circle,
-                            color: scheme.primary,
+                            ],
                           ),
                         ),
                       ),
-                  ],
-                );
-              },
+                    ),
+                    icon: const Icon(Icons.settings_outlined),
+                    label: const Text('设置与工作区'),
+                  ),
+                ],
+              ],
             ),
-          ),
-        ],
+            const SizedBox(height: 12),
+            Expanded(
+              child: ValueListenableBuilder<List<OpenMediaRequest>>(
+                valueListenable: _handoffQueue,
+                builder: (context, items, _) {
+                  if (items.isEmpty) {
+                    return const VenireEmptyState(
+                      icon: Icons.menu_book_rounded,
+                      title: 'Rossi 测试桩就绪',
+                      compact: true,
+                    );
+                  }
+                  return ListView(
+                    children: [
+                      for (final req in items)
+                        VenireSurfaceCard(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: EdgeInsets.zero,
+                          child: ListTile(
+                            title: Text(req.title ?? req.uri),
+                            subtitle: Text('已无损承接 · ${req.uri}'),
+                            trailing: Icon(
+                              Icons.check_circle,
+                              color: scheme.primary,
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
     return bridge == null

@@ -29,7 +29,24 @@ final class DanmakuEntry {
   final bool isSpam;
 }
 
-/// 轻量化多源评论弹幕叠加层（内置垃圾过滤与按来源开关，不阻塞底层图片手势）。
+/// 同步镜像 Rust `ptilo_domain::is_danmaku_spam` 规则，用于首帧渲染时即时标记垃圾弹幕。
+bool isDanmakuSpamText(String text) {
+  final trimmed = text.trim();
+  if (trimmed.isEmpty) return false;
+  final hasMeaningful = RegExp(
+    r'[A-Za-z\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF]',
+  ).hasMatch(trimmed);
+  if (!hasMeaningful) return true;
+  final lower = trimmed.toLowerCase();
+  if (lower.contains('http://') ||
+      lower.contains('https://') ||
+      lower.contains('www.')) {
+    return true;
+  }
+  return RegExp(r'(.)\1{5,}').hasMatch(trimmed);
+}
+
+/// 轻量化多源评论弹幕叠加层（内置垃圾过滤与空文本独立开关，不阻塞底层图片手势）。
 class DanmakuOverlay extends StatelessWidget {
   const DanmakuOverlay({
     super.key,
@@ -37,12 +54,14 @@ class DanmakuOverlay extends StatelessWidget {
     required this.enabledSources,
     this.region = DanmakuRegion.topHalf,
     this.filterSpam = true,
+    this.filterEmpty = true,
   });
 
   final List<DanmakuEntry> entries;
   final Set<DanmakuSource> enabledSources;
   final DanmakuRegion region;
   final bool filterSpam;
+  final bool filterEmpty;
 
   @override
   Widget build(BuildContext context) {
@@ -50,8 +69,8 @@ class DanmakuOverlay extends StatelessWidget {
         .where(
           (e) =>
               enabledSources.contains(e.source) &&
-              (!filterSpam || !e.isSpam) &&
-              e.text.trim().isNotEmpty,
+              (!filterSpam || !(e.isSpam || isDanmakuSpamText(e.text))) &&
+              (!filterEmpty || e.text.trim().isNotEmpty),
         )
         .take(6)
         .toList(growable: false);
