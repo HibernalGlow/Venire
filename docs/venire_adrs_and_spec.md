@@ -24,12 +24,11 @@
 - **状态**：已采纳（Q1-A、Q2-B）
 - **决策**：
   1. **当前一等目标平台**：
-     - `apps/unified` 与 `apps/ptilo_standalone`：**macOS + Android**（一等），Windows / Linux（二等）。
-     - `apps/rossi_standalone`：完整保留 **macOS / Android / Windows / Linux / iOS / HarmonyOS NEXT**。
+     - `apps/unified`：**macOS + Android**（一等），Windows / Linux（二等）。
+     - 独立 Rossi（Flutter）与 Ptilo（CMP）由各自的 vendor 子模块分发。
   2. **未来 iOS 扩展预留**：所有跨语言边界（尤其是 `PtiloCoreTransport`）必须抽象在纯 Dart 接口之后，禁止在 UI 层硬编码 `dart:io` 子进程或 Android JNI 细节，确保未来若要给 `unified` 补齐 iOS（例如改为远端/局域网 Daemon 或纯 Rust/Dart 传输层）无需改动业务 UI。
   3. **薄壳独立分发**：
-     - `apps/rossi_standalone` 仅依赖 `venire_shell_ui`、公共交互包与 `module_rossi`，打包产物不含 Ptilo JVM/Daemon、Fushi 或 Prisma 依赖。
-     - `apps/ptilo_standalone` 仅依赖 `venire_shell_ui`、公共交互包与 `module_ptilo`（可按需挂载 `module_prisma`）。
+     - 独立入口直接运行 `vendor/rossi`、`vendor/ptilo`，不再保留两个 standalone 分发目录。
      - `apps/unified` 装配全部模块，支持 `--dart-define=VENIRE_ENTRY=rossi|ptilo|fushi|prisma` 与设置页动态指定默认主入口。
   4. **统一许可证治理**：Venire 根仓采用 **GPL-3.0**，允许无障碍直接复用 Ptilo、Fushi、Rossi/Breeze 与 Prisma 源码，不再为规避 GPL 进行 Clean-Room 重写。
 
@@ -122,7 +121,7 @@
 - [ ] 上游 Breeze `.js` / `.cjs` / `.br` 插件在 `rquickjs` 沙箱内完成：列表拉取、聚合搜索、标签排除、章节详情、图片反混淆解码与缓存落盘实测。
 - [ ] Rossi 6 种阅读模式、每本独立覆写、本地 CBZ/CBR/JXL/AVIF 直读、Apple M4 Metal 零拷贝呈现、成品页 OCR 翻译回归全绿。
 - [ ] `venire_swimlane` 继承 Rossi 原有 `strip_metrics_check`、`dwell_check`、`swimlane_runtime_test`、`lane_rebuild_budget_test` 全绿。
-- [ ] `apps/rossi_standalone` 独立出包启动正常，且产物不混入 Ptilo/Fushi/Prisma 原生依赖。
+- [ ] `vendor/rossi` 独立出包启动正常，且不混入 Ptilo/Prisma 应用模块。
 
 ### Gate 2：Prisma（Pawchive + Booru）接入与跨源打通
 - [ ] `upstreams/prisma` 的 Pawchive、Danbooru、Gelbooru、e621、Rule34、Realbooru、Kemono/Coomer 源适配器接入 `venire_source_contracts`。

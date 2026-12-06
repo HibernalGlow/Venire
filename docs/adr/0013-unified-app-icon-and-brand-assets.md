@@ -7,7 +7,7 @@
 
 `unified` 是 Venire 的正式分发入口，但此前沿用了 `rossi_standalone` 的猫头图标，与产品名和 Ptilo 色板都不对应。图标需要一套可复现的生成链，而不是散落在各平台工程里的位图；同时必须解释 Venire 这个名字（拉丁语 "to come"），不能依赖字母 V 或任何角色形象。
 
-第一次导出时，脚本直接写入了 `flutter/apps/unified/asset/`，而该目录是指向 `rossi_standalone/asset` 的符号链接，结果覆盖了 Rossi 的 `app-icon.png` 与 `app_icon.ico`。该事故决定了导出边界必须写进决策，而不仅是代码注释。
+第一次导出时，脚本直接写入了 `flutter/apps/unified/asset/`，而该目录是指向 `rossi_standalone/asset` 的符号链接，结果覆盖了 Rossi 的 `app-icon.png` 与 `app_icon.ico`。现该链接指向 `vendor/rossi/asset`，同样不可写入。该事故决定了导出边界必须写进决策，而不仅是代码注释。
 
 ## 架构决策
 

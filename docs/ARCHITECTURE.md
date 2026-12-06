@@ -20,12 +20,14 @@ Venire/
 ├── flutter/               # 【Flutter 专用层】全部与框架绑定的 UI、状态壳与分发入口
 │   ├── packages/          # 领域无关公共包（venire_contracts / runtime / shell_ui / swimlane / bubbles / bento / quick_review）
 │   ├── modules/           # 隔离业务模块（module_rossi / module_ptilo / module_fushi / module_prisma）
-│   └── apps/              # 薄分发外壳（unified / rossi_standalone / ptilo_standalone）
+│   └── apps/              # 薄分发外壳（unified / venire_studio）
 │
 └── vendor/                # 【真实 Git Submodule 层】自带独立 .git，各自在 venire 分支工作（ADR-0003）
     ├── rossi/             # HibernalGlow/rossi.git (branch: venire) + 嵌套 vendor/mimageviewer
     └── ptilo/             # HibernalGlow/Ptilo.git (branch: venire) + 嵌套 upstream/pipixiv & upstream/pixiv-shaft
 ```
+
+Rossi Flutter 代码以 `vendor/rossi` 为唯一维护点，既独立运行，也通过 `module_rossi` 接入聚合壳。Ptilo 独立版运行 `vendor/ptilo` 的 Compose 应用；Flutter 版保留在 `module_ptilo`，由聚合壳装配。开发入口分别为 `task dev:rossi`、`task dev:ptilo` 和 `task dev ENTRY=ptilo`。
 
 ## 2. Rust-First 迁移原则
 

@@ -13,7 +13,7 @@
   - `supportedSpans` 合法尺寸白名单 + `availableSpansForColumns`（手机 2 列 / 平板桌面 4 列自动过滤）；
   - `WidgetAccentRole`（`primary` / `secondary` / `tertiary` / `neutral`）映射 `venire_design_system`；
   - 单调阅读序派生排布（`packWidgetSlots`）与拖拽落点计算（`resolveWidgetDragTargetIndex`）。
-- **跨模块混排与独立分发**：聚合版支持在同一面板/泳道中混排 Rossi 与 Ptilo 的小组件；独立分发版（`rossi_standalone` / `ptilo_standalone`）仅注册各自模块的小组件。
+- **跨模块混排与独立分发**：聚合版支持在同一面板/泳道中混排 Rossi 与 Ptilo 的小组件；独立应用（`vendor/rossi` / `vendor/ptilo`）保留各自的小组件与宿主。
 
 ### 2. Fushi 当前复用边界修订（覆盖 ADR-0004 第 2 条）
 - **只复用、暂不改动**：当前阶段直接复用 Fushi 的独立底层能力包（小说/EPUB、音视频、P2P 同步）以及 MD3E 主题/颜色/形状参考，**不对 Fushi 自身源码做侵入式改造**。

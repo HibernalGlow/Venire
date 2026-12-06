@@ -10,7 +10,7 @@
 - [ ] 上游 Breeze `.js` / `.cjs` / `.br` 插件在 `rquickjs` 沙箱内实测跑通：列表拉取、聚合搜索、标签排除、章节详情、图片反混淆解码与缓存落盘。
 - [ ] Rossi 6 种阅读模式、每本独立覆写、本地 CBZ/CBR/JXL/AVIF 直读、Apple M4 Metal 零拷贝呈现与成品页 OCR 回归全绿。
 - [ ] `venire_swimlane` 继承并跑通 `strip_metrics_check`、`dwell_check`、`lane_focus_check`、`reveal_zones_check` 及 Widget 焦点/重建预算测试。
-- [ ] `flutter/apps/rossi_standalone` 独立出包启动正常，不混入其他模块原生库。
+- [ ] `vendor/rossi` 独立出包启动正常，不混入其他模块原生库。
 
 ### Gate 2：Prisma（Pawchive + Booru）接入与跨源打通
 - [ ] `vendor/prisma` 作为独立上游挂载至 `flutter/modules/module_prisma`，接入 `venire_source_contracts`（Pawchive、Danbooru、Gelbooru、e621、Rule34、Realbooru、Kemono/Coomer）。
