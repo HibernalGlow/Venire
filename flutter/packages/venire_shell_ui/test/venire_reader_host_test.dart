@@ -64,6 +64,56 @@ final class _FakeReaderProviderModule
   Widget? buildImageReaderSettings(BuildContext context) => null;
 }
 
+final class _FakeNovelProviderModule
+    implements VenireUiModule, VenireEmbeddedNovelReaderProvider {
+  int initCount = 0;
+  OpenNovelRequest? receivedRequest;
+
+  @override
+  ModuleDescriptor get descriptor => const ModuleDescriptor(
+    id: 'fushi',
+    displayName: 'Fushi',
+    summary: 'Novel reader contract fixture',
+    capabilities: {ModuleCapability.novelReader},
+  );
+
+  @override
+  IconData get icon => Icons.menu_book_rounded;
+
+  @override
+  Future<void> initialize(CapabilityDispatcher dispatcher) async {
+    initCount += 1;
+  }
+
+  @override
+  Future<void> dispose() async {}
+
+  @override
+  Future<CapabilityResult> handleCapability(CapabilityRequest request) async =>
+      const CapabilityResult.unhandled('Expected direct embedding');
+
+  @override
+  Widget buildWorkspace(
+    BuildContext context,
+    CapabilityDispatcher dispatcher,
+  ) => const SizedBox.shrink();
+
+  @override
+  Widget buildNovelReader(BuildContext context, OpenNovelRequest request) {
+    receivedRequest = request;
+    return Scaffold(
+      body: TextButton(
+        key: const ValueKey('fake_novel_report_progress'),
+        onPressed: () => request.sessionDelegate?.onProgressChanged?.call(3, 8),
+        child: Text(request.title),
+      ),
+    );
+  }
+
+  @override
+  Widget? buildNovelReaderSettings(BuildContext context) => null;
+}
+
 final class _FakeCallerModule implements VenireUiModule {
   @override
   ModuleDescriptor get descriptor => const ModuleDescriptor(
@@ -216,6 +266,58 @@ void main() {
       VenireShellScope.of(readerCtx).toggleThemeMode();
       await tester.pumpAndSettle();
       expect(rossi.buildReaderCount, 1);
+    },
+  );
+
+  testWidgets(
+    'Venire embeds the Fushi provider and preserves the source session',
+    (tester) async {
+      final fushi = _FakeNovelProviderModule();
+      final ptilo = _FakeCallerModule();
+      (int, int)? progress;
+      final request = OpenNovelRequest(
+        sourceId: 'pixiv',
+        uri: 'ptilo://novel/301',
+        title: 'External novel',
+        contentText: 'Text passed to the provider',
+        initialPage: 2,
+        sessionDelegate: ReaderSessionDelegate(
+          onProgressChanged: (page, total) => progress = (page, total),
+        ),
+      );
+      await tester.pumpWidget(
+        VenireApp(
+          title: 'Venire',
+          preferredEntryModuleId: 'ptilo',
+          enablePlatformMenuBar: false,
+          modules: [fushi, ptilo],
+        ),
+      );
+      await tester.pumpAndSettle();
+      final caller = find.byKey(const ValueKey('open_pushed_reader'));
+      final navigator = Navigator.of(tester.element(caller));
+      expect(fushi.initCount, 0);
+      final route = navigator.push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => VenireNovelReaderHost(request: request),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(fushi.initCount, 1);
+      expect(fushi.receivedRequest, same(request));
+      expect(
+        fushi.receivedRequest!.sessionDelegate!.persistInHostHistory,
+        isFalse,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('fake_novel_report_progress')),
+      );
+      expect(progress, (3, 8));
+      navigator.pop();
+      await tester.pumpAndSettle();
+      await route;
+      expect(caller, findsOneWidget);
+      expect(find.byType(VenireNovelReaderHost), findsNothing);
     },
   );
 
