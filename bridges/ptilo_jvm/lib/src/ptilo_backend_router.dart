@@ -10,6 +10,7 @@ final class PtiloBackendRoutingConfig {
   const PtiloBackendRoutingConfig({
     this.rustCapabilityPrefixes = const {},
     this.fallbackToKotlinOnRustError = true,
+    this.rustOnlyCapabilityPrefixes = const {},
   });
 
   /// Send Rust-backed domains through the generated FRB binding first.
@@ -52,7 +53,11 @@ final class PtiloBackendRoutingConfig {
           'tags',
           'subscription',
           'booru_download',
+          'local_ranking',
+          'quick_review',
+          'danmaku',
         },
+        rustOnlyCapabilityPrefixes: {'quick_review', 'feed_progress'},
         fallbackToKotlinOnRustError: true,
       );
 
@@ -62,14 +67,18 @@ final class PtiloBackendRoutingConfig {
   final Set<String> rustCapabilityPrefixes;
   final bool fallbackToKotlinOnRustError;
 
-  bool shouldRouteToRust(String method) {
-    for (final prefix in rustCapabilityPrefixes) {
-      if (method == prefix || method.startsWith('$prefix.')) {
-        return true;
-      }
-    }
-    return false;
-  }
+  /// Storage RPCs with no Kotlin implementation must not retry on another store.
+  final Set<String> rustOnlyCapabilityPrefixes;
+
+  bool _matches(Set<String> prefixes, String method) => prefixes.any(
+    (prefix) => method == prefix || method.startsWith('$prefix.'),
+  );
+
+  bool shouldRouteToRust(String method) =>
+      _matches(rustCapabilityPrefixes, method) || isRustOnly(method);
+
+  bool isRustOnly(String method) =>
+      _matches(rustOnlyCapabilityPrefixes, method);
 }
 
 /// Strangler Fig dual-core router implementing [PtiloCoreTransport].
@@ -96,7 +105,8 @@ final class PtiloBackendRouter implements PtiloCoreTransport {
 
   @override
   Future<void> connect() async {
-    if (config.rustCapabilityPrefixes.isNotEmpty) {
+    if (config.rustCapabilityPrefixes.isNotEmpty ||
+        config.rustOnlyCapabilityPrefixes.isNotEmpty) {
       try {
         await rustTransport.connect();
         // Pure Kotlin remains lazy unless this caller actually takes fallback.
@@ -132,7 +142,9 @@ final class PtiloBackendRouter implements PtiloCoreTransport {
     }
 
     final rustResp = await rustTransport.invoke(method, params);
-    if (rustResp.ok || !config.fallbackToKotlinOnRustError) {
+    if (rustResp.ok ||
+        config.isRustOnly(method) ||
+        !config.fallbackToKotlinOnRustError) {
       return rustResp;
     }
     return kotlinTransport.invoke(method, params);

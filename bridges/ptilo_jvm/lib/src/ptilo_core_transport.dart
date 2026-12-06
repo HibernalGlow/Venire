@@ -160,17 +160,33 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
   bool _connected = false;
   int _seq = 0;
 
-  final Set<int> _keptIds = {120002};
-  final List<Map<String, Object?>> _watchLater = [
-    {
-      'workId': 120003,
-      'workType': 'illust',
-      'title': '海岸物语 第4话 漫画特辑',
-      'authorName': '墨叶',
-      'coverUrl': '',
-      'addedAt': 1764700000000,
-    },
-  ];
+  final Map<int, Set<String>> _accountKeepKeys = {
+    0: {'pixiv:120002'},
+    9001001: {'pixiv:120002'},
+  };
+  final Map<int, List<Map<String, Object?>>> _accountWatchLater = {
+    0: [
+      {
+        'workId': 120003,
+        'workType': 'illust',
+        'title': '海岸物语 第4话 漫画特辑',
+        'authorName': '墨叶',
+        'coverUrl': '',
+        'addedAt': 1764700000000,
+      },
+    ],
+    9001001: [
+      {
+        'workId': 120003,
+        'workType': 'illust',
+        'title': '海岸物语 第4话 漫画特辑',
+        'authorName': '墨叶',
+        'coverUrl': '',
+        'addedAt': 1764700000000,
+      },
+    ],
+  };
+  final Map<String, String> _feedLayoutsByDest = {};
   final Set<String> _mutedTags = {'R-18G'};
   final Set<int> _mutedUsers = {};
   final Set<int> _mutedWorks = {};
@@ -336,6 +352,9 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
           result: {'ok': true, 'data': _accounts},
         );
       case 'keep.list':
+        final aid = (params['accountId'] as num?)?.toInt() ?? 0;
+        final srcFilter = params['sourceId'] as String?;
+        final keys = _accountKeepKeys[aid] ?? const <String>{};
         return PtiloBridgeResponse(
           id: id,
           ok: true,
@@ -343,38 +362,92 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
             'ok': true,
             'data': {
               'items': [
-                for (final aid in _keptIds)
-                  {'artworkId': aid, 'createdAt': 1764700000000},
+                for (final key in keys)
+                  if (srcFilter == null || key.startsWith('$srcFilter:'))
+                    {
+                      'accountId': aid,
+                      'sourceId': key.contains(':')
+                          ? key.split(':').first
+                          : 'pixiv',
+                      'nativeId': key.contains(':')
+                          ? key.substring(key.indexOf(':') + 1)
+                          : key,
+                      'canonicalKey': key,
+                      if (int.tryParse(
+                            key.contains(':')
+                                ? key.substring(key.indexOf(':') + 1)
+                                : key,
+                          ) !=
+                          null)
+                        'artworkId': int.parse(
+                          key.contains(':')
+                              ? key.substring(key.indexOf(':') + 1)
+                              : key,
+                        ),
+                      'createdAt': 1764700000000,
+                    },
               ],
             },
           },
         );
       case 'keep.toggle':
-        final aid = (params['artworkId'] as num).toInt();
-        final kept = !_keptIds.contains(aid);
+        final aid = (params['accountId'] as num?)?.toInt() ?? 0;
+        final sid = (params['sourceId'] as String?) ?? 'pixiv';
+        final nid =
+            (params['nativeId'] as String?) ??
+            ((params['artworkId'] as num?)?.toInt().toString() ?? '0');
+        final canonical = '$sid:$nid';
+        final set = _accountKeepKeys.putIfAbsent(aid, () => <String>{});
+        final kept = !set.contains(canonical);
         if (kept) {
-          _keptIds.add(aid);
+          set.add(canonical);
         } else {
-          _keptIds.remove(aid);
+          set.remove(canonical);
         }
         return PtiloBridgeResponse(
           id: id,
           ok: true,
           result: {
             'ok': true,
-            'data': {'artworkId': aid, 'kept': kept},
+            'data': {
+              'accountId': aid,
+              'sourceId': sid,
+              'nativeId': nid,
+              'artworkId': int.tryParse(nid) ?? 0,
+              'kept': kept,
+            },
           },
         );
-      case 'watch_later.list':
+      case 'keep.clear_account':
+        final aid = (params['accountId'] as num?)?.toInt() ?? 0;
+        final removed = _accountKeepKeys.remove(aid)?.length ?? 0;
         return PtiloBridgeResponse(
           id: id,
           ok: true,
-          result: {'ok': true, 'data': _watchLater},
+          result: {
+            'ok': true,
+            'data': {'accountId': aid, 'cleared': removed},
+          },
+        );
+      case 'watch_later.list':
+        final aid = (params['accountId'] as num?)?.toInt() ?? 0;
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'ok': true,
+            'data': List<Map<String, Object?>>.from(
+              _accountWatchLater[aid] ?? const [],
+            ),
+          },
         );
       case 'watch_later.add':
+        final aid = (params['accountId'] as num?)?.toInt() ?? 0;
         final workId = (params['workId'] as num).toInt();
-        _watchLater.removeWhere((e) => e['workId'] == workId);
-        _watchLater.insert(0, {
+        final list = _accountWatchLater.putIfAbsent(aid, () => []);
+        list.removeWhere((e) => e['workId'] == workId);
+        list.insert(0, {
+          'accountId': aid,
           'workId': workId,
           'workType': params['workType'] ?? 'illust',
           'title': params['title'] ?? '作品 #$workId',
@@ -388,12 +461,34 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
           result: {'ok': true, 'data': {'status': 'added'}},
         );
       case 'watch_later.remove':
+        final aid = (params['accountId'] as num?)?.toInt() ?? 0;
         final workId = (params['workId'] as num).toInt();
-        _watchLater.removeWhere((e) => e['workId'] == workId);
+        _accountWatchLater[aid]?.removeWhere((e) => e['workId'] == workId);
         return PtiloBridgeResponse(
           id: id,
           ok: true,
           result: {'ok': true, 'data': {'status': 'removed'}},
+        );
+      case 'watch_later.clear_account':
+        final aid = (params['accountId'] as num?)?.toInt() ?? 0;
+        final removed = _accountWatchLater.remove(aid)?.length ?? 0;
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'ok': true,
+            'data': {'accountId': aid, 'cleared': removed},
+          },
+        );
+      case 'bookmark_state.clear_account':
+        final aid = (params['accountId'] as num?)?.toInt() ?? 0;
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'ok': true,
+            'data': {'accountId': aid, 'cleared': 0},
+          },
         );
       case 'mute.list':
         return PtiloBridgeResponse(
@@ -424,6 +519,47 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
       case 'mute.tag.remove':
         _mutedTags.remove((params['tag'] as String).trim());
         return PtiloBridgeResponse(id: id, ok: true, result: {'ok': true});
+      case 'mute.user.add':
+        final uid = (params['userId'] as num?)?.toInt();
+        if (uid != null && uid > 0) _mutedUsers.add(uid);
+        return PtiloBridgeResponse(id: id, ok: true, result: {'ok': true});
+      case 'mute.user.remove':
+        final uid = (params['userId'] as num?)?.toInt();
+        if (uid != null) _mutedUsers.remove(uid);
+        return PtiloBridgeResponse(id: id, ok: true, result: {'ok': true});
+      case 'mute.work.add':
+        final wid = (params['workId'] as num?)?.toInt();
+        if (wid != null && wid > 0) _mutedWorks.add(wid);
+        return PtiloBridgeResponse(id: id, ok: true, result: {'ok': true});
+      case 'mute.work.remove':
+        final wid = (params['workId'] as num?)?.toInt();
+        if (wid != null) _mutedWorks.remove(wid);
+        return PtiloBridgeResponse(id: id, ok: true, result: {'ok': true});
+      case 'feed.layout.get':
+        final dest = (params['destination'] as String?) ?? 'discover';
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'ok': true,
+            'data': {
+              'destination': dest,
+              'layoutMode': _feedLayoutsByDest[dest] ?? 'masonry',
+            },
+          },
+        );
+      case 'feed.layout.set':
+        final dest = (params['destination'] as String?) ?? 'discover';
+        final mode = (params['layoutMode'] as String?) ?? 'masonry';
+        _feedLayoutsByDest[dest] = mode;
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'ok': true,
+            'data': {'destination': dest, 'layoutMode': mode},
+          },
+        );
       case 'pool.list':
         return PtiloBridgeResponse(
           id: id,

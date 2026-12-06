@@ -19,7 +19,7 @@ sourceSets {
 
 application {
     mainClass.set("org.venire.ptilo.bridge.PtiloDaemonMainKt")
-    applicationName = "ptilo-bridge-daemon"
+    applicationName = "ptilo-bridge-daemon-freya-v1"
 }
 
 tasks.withType<Sync>().configureEach {

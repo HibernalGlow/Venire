@@ -41,45 +41,82 @@ final class _RecordingTransport implements PtiloCoreTransport {
 }
 
 void main() {
-  test('routes enabled capability prefixes to Rust and others to Kotlin', () async {
+  test(
+    'routes enabled capability prefixes to Rust and others to Kotlin',
+    () async {
+      final kotlin = _RecordingTransport('kotlin');
+      final rust = _RecordingTransport('rust');
+      final router = PtiloBackendRouter(
+        kotlinTransport: kotlin,
+        rustTransport: rust,
+        config: const PtiloBackendRoutingConfig(
+          rustCapabilityPrefixes: {'gesture', 'keep'},
+        ),
+      );
+
+      final g = await router.invoke('gesture.recognize');
+      final k = await router.invoke('keep.toggle');
+      final p = await router.invoke('pool.list');
+
+      expect(g.ok, isTrue);
+      expect((g.result as Map)['engine'], 'rust');
+      expect((k.result as Map)['engine'], 'rust');
+      expect((p.result as Map)['engine'], 'kotlin');
+      expect(rust.invokedMethods, ['gesture.recognize', 'keep.toggle']);
+      expect(kotlin.invokedMethods, ['pool.list']);
+    },
+  );
+
+  test(
+    'falls back to Kotlin when Rust returns an error and fallback is enabled',
+    () async {
+      final kotlin = _RecordingTransport('kotlin');
+      final rust = _RecordingTransport(
+        'rust',
+        failMethods: {'download.illust'},
+      );
+      final router = PtiloBackendRouter(
+        kotlinTransport: kotlin,
+        rustTransport: rust,
+        config: const PtiloBackendRoutingConfig(
+          rustCapabilityPrefixes: {'download'},
+          fallbackToKotlinOnRustError: true,
+        ),
+      );
+
+      final resp = await router.invoke('download.illust');
+      expect(resp.ok, isTrue);
+      expect((resp.result as Map)['engine'], 'kotlin');
+      expect(rust.invokedMethods, ['download.illust']);
+      expect(kotlin.invokedMethods, ['download.illust']);
+    },
+  );
+  test('snapshot and feed progress RPCs never fall back to Kotlin', () async {
     final kotlin = _RecordingTransport('kotlin');
-    final rust = _RecordingTransport('rust');
+    const methods = [
+      'quick_review.load',
+      'quick_review.save',
+      'quick_review.reset',
+      'feed_progress.get',
+    ];
+    final rust = _RecordingTransport(
+      'rust',
+      failMethods: {'quick_review.save'},
+    );
     final router = PtiloBackendRouter(
       kotlinTransport: kotlin,
       rustTransport: rust,
-      config: const PtiloBackendRoutingConfig(
-        rustCapabilityPrefixes: {'gesture', 'keep'},
-      ),
+      config: PtiloBackendRoutingConfig.singleRustFirst,
     );
-
-    final g = await router.invoke('gesture.recognize');
-    final k = await router.invoke('keep.toggle');
-    final p = await router.invoke('pool.list');
-
-    expect(g.ok, isTrue);
-    expect((g.result as Map)['engine'], 'rust');
-    expect((k.result as Map)['engine'], 'rust');
-    expect((p.result as Map)['engine'], 'kotlin');
-    expect(rust.invokedMethods, ['gesture.recognize', 'keep.toggle']);
-    expect(kotlin.invokedMethods, ['pool.list']);
-  });
-
-  test('falls back to Kotlin when Rust returns an error and fallback is enabled', () async {
-    final kotlin = _RecordingTransport('kotlin');
-    final rust = _RecordingTransport('rust', failMethods: {'download.illust'});
-    final router = PtiloBackendRouter(
-      kotlinTransport: kotlin,
-      rustTransport: rust,
-      config: const PtiloBackendRoutingConfig(
-        rustCapabilityPrefixes: {'download'},
-        fallbackToKotlinOnRustError: true,
-      ),
-    );
-
-    final resp = await router.invoke('download.illust');
-    expect(resp.ok, isTrue);
-    expect((resp.result as Map)['engine'], 'kotlin');
-    expect(rust.invokedMethods, ['download.illust']);
-    expect(kotlin.invokedMethods, ['download.illust']);
+    for (final method in methods) {
+      final response = await router.invoke(method);
+      if (method == 'quick_review.save') {
+        expect(response.error?.code, 'RUST_UNIMPLEMENTED');
+      } else {
+        expect((response.result as Map)['engine'], 'rust');
+      }
+    }
+    expect(rust.invokedMethods, methods);
+    expect(kotlin.invokedMethods, isEmpty);
   });
 }

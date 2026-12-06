@@ -580,27 +580,73 @@ final class PtiloCoreClient {
 
   // ── Keep, Watch Later, Mute, Local Pools, Gestures ──
 
-  Future<Set<int>> listKeptIds() async {
-    final resp = await transport.invoke('keep.list');
+  Future<Set<int>> listKeptIds({int? accountId, String? sourceId}) async {
+    final resp = await transport.invoke('keep.list', {
+      if (accountId != null) 'accountId': accountId,
+      if (sourceId != null) 'sourceId': sourceId,
+    });
     _ensureOk(resp);
     final data = _unwrapDataMap(resp);
     final items = data['items'] as List<Object?>? ?? const [];
-    return {
-      for (final item in items.whereType<Map<String, Object?>>())
-        if (item['artworkId'] is num) (item['artworkId']! as num).toInt(),
-    };
+    final out = <int>{};
+    for (final item in items.whereType<Map<String, Object?>>()) {
+      if (item['artworkId'] is num) {
+        out.add((item['artworkId']! as num).toInt());
+      } else if (item['nativeId'] is String) {
+        final parsed = int.tryParse(item['nativeId']! as String);
+        if (parsed != null) out.add(parsed);
+      }
+    }
+    return out;
   }
 
-  Future<PtiloKeepStatus> toggleKeep(int artworkId) async {
+  Future<Set<String>> listKeptKeys({
+    int accountId = 0,
+    String? sourceId,
+  }) async {
+    final resp = await transport.invoke('keep.list', {
+      'accountId': accountId,
+      if (sourceId != null) 'sourceId': sourceId,
+    });
+    _ensureOk(resp);
+    final data = _unwrapDataMap(resp);
+    final items = data['items'] as List<Object?>? ?? const [];
+    final out = <String>{};
+    for (final item in items.whereType<Map<String, Object?>>()) {
+      final canonical = item['canonicalKey'] as String?;
+      if (canonical != null && canonical.isNotEmpty) {
+        out.add(canonical);
+        continue;
+      }
+      final sid = (item['sourceId'] as String?) ?? 'pixiv';
+      final nid = item['nativeId']?.toString() ?? item['artworkId']?.toString();
+      if (nid != null && nid.isNotEmpty) {
+        out.add('$sid:$nid');
+      }
+    }
+    return out;
+  }
+
+  Future<PtiloKeepStatus> toggleKeep(
+    int artworkId, {
+    int accountId = 0,
+    String sourceId = 'pixiv',
+    String? nativeId,
+  }) async {
     final resp = await transport.invoke('keep.toggle', {
+      'accountId': accountId,
+      'sourceId': sourceId,
+      if (nativeId != null && nativeId.isNotEmpty) 'nativeId': nativeId,
       'artworkId': artworkId,
     });
     _ensureOk(resp);
     return PtiloKeepStatus.fromJson(_unwrapDataMap(resp));
   }
 
-  Future<List<PtiloWatchLaterItem>> listWatchLater() async {
-    final resp = await transport.invoke('watch_later.list');
+  Future<List<PtiloWatchLaterItem>> listWatchLater({int accountId = 0}) async {
+    final resp = await transport.invoke('watch_later.list', {
+      'accountId': accountId,
+    });
     _ensureOk(resp);
     return _unwrapDataList(resp)
         .map(PtiloWatchLaterItem.fromJson)
@@ -613,8 +659,10 @@ final class PtiloCoreClient {
     required String authorName,
     String workType = 'illust',
     String coverUrl = '',
+    int accountId = 0,
   }) async {
     final resp = await transport.invoke('watch_later.add', {
+      'accountId': accountId,
       'workId': workId,
       'workType': workType,
       'title': title,
@@ -624,10 +672,36 @@ final class PtiloCoreClient {
     _ensureOk(resp);
   }
 
-  Future<void> removeWatchLater(int workId, {String workType = 'illust'}) async {
+  Future<void> removeWatchLater(
+    int workId, {
+    String workType = 'illust',
+    int accountId = 0,
+  }) async {
     final resp = await transport.invoke('watch_later.remove', {
+      'accountId': accountId,
       'workId': workId,
       'workType': workType,
+    });
+    _ensureOk(resp);
+  }
+
+  Future<void> clearAccountKeeps(int accountId) async {
+    final resp = await transport.invoke('keep.clear_account', {
+      'accountId': accountId,
+    });
+    _ensureOk(resp);
+  }
+
+  Future<void> clearAccountWatchLater(int accountId) async {
+    final resp = await transport.invoke('watch_later.clear_account', {
+      'accountId': accountId,
+    });
+    _ensureOk(resp);
+  }
+
+  Future<void> clearAccountBookmarkStates(int accountId) async {
+    final resp = await transport.invoke('bookmark_state.clear_account', {
+      'accountId': accountId,
     });
     _ensureOk(resp);
   }
@@ -668,6 +742,42 @@ final class PtiloCoreClient {
 
   Future<void> removeMuteTag(String tag) async {
     final resp = await transport.invoke('mute.tag.remove', {'tag': tag});
+    _ensureOk(resp);
+  }
+
+  Future<void> addMuteUser(int userId, {String userName = ''}) async {
+    final resp = await transport.invoke('mute.user.add', {
+      'userId': userId,
+      'userName': userName,
+    });
+    _ensureOk(resp);
+  }
+
+  Future<void> removeMuteUser(int userId) async {
+    final resp = await transport.invoke('mute.user.remove', {
+      'userId': userId,
+    });
+    _ensureOk(resp);
+  }
+
+  Future<void> addMuteWork(
+    int workId, {
+    String workType = 'illust',
+    String title = '',
+  }) async {
+    final resp = await transport.invoke('mute.work.add', {
+      'workId': workId,
+      'workType': workType,
+      'title': title,
+    });
+    _ensureOk(resp);
+  }
+
+  Future<void> removeMuteWork(int workId, {String workType = 'illust'}) async {
+    final resp = await transport.invoke('mute.work.remove', {
+      'workId': workId,
+      'workType': workType,
+    });
     _ensureOk(resp);
   }
 

@@ -395,6 +395,8 @@ final class PtiloBrowseHistoryItem {
     this.workType = 'illust',
     this.visitedAt = 0,
     this.pageCount = 1,
+    this.tags = const [],
+    this.sourceId = 'pixiv',
   });
 
   factory PtiloBrowseHistoryItem.fromJson(Map<String, Object?> json) =>
@@ -407,6 +409,12 @@ final class PtiloBrowseHistoryItem {
         workType: (json['workType'] as String?) ?? 'illust',
         visitedAt: (json['visitedAt'] as num?)?.toInt() ?? 0,
         pageCount: (json['pageCount'] as num?)?.toInt() ?? 1,
+        tags: (json['tags'] as List<Object?>? ?? const [])
+            .whereType<String>()
+            .toList(growable: false),
+        sourceId: ((json['sourceId'] as String?) ?? '').isEmpty
+            ? 'pixiv'
+            : (json['sourceId'] as String),
       );
 
   final int workId;
@@ -417,6 +425,8 @@ final class PtiloBrowseHistoryItem {
   final String workType;
   final int visitedAt;
   final int pageCount;
+  final List<String> tags;
+  final String sourceId;
 }
 
 final class PtiloSpotlightArticle {

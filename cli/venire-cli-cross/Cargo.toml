@@ -8,3 +8,4 @@ license.workspace = true
 async-trait.workspace = true
 serde_json.workspace = true
 venire-cli-core.workspace = true
+venire_source_core = { path = "../../core/venire_source_core" }

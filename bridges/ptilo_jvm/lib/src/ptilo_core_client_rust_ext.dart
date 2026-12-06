@@ -136,6 +136,65 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
     'inWorkspace': inWorkspace,
   });
 
+  // ── Search Presets, Favorite Tags & Local Popularity Ranking ──
+
+  Future<Map<String, Object?>> listSearchPresetsRust() =>
+      _invokeDataMap('search.presets.list');
+
+  Future<Map<String, Object?>> saveSearchPresetRust(
+    Map<String, Object?> preset,
+  ) => _invokeDataMap('search.presets.save', {'preset': preset});
+
+  Future<Map<String, Object?>> deleteSearchPresetRust(String id) =>
+      _invokeDataMap('search.presets.delete', {'id': id});
+
+  Future<Map<String, Object?>> reorderSearchPresetsRust(List<String> ids) =>
+      _invokeDataMap('search.presets.reorder', {'ids': ids});
+
+  Future<Map<String, Object?>> markSearchPresetReadRust(String id) =>
+      _invokeDataMap('search.presets.mark_read', {'id': id});
+
+  Future<Map<String, Object?>> listFavoriteTagsRust() =>
+      _invokeDataMap('tags.favorites.list');
+
+  Future<Map<String, Object?>> toggleFavoriteTagRust(String tag) =>
+      _invokeDataMap('tags.favorites.toggle', {'tag': tag});
+
+  Future<Map<String, Object?>> listLocalRankingWorksRust({
+    required String presetId,
+    String sort = 'bookmarks',
+    String keyword = '',
+    bool hideAi = false,
+    bool hideR18 = false,
+    int minBookmarks = 0,
+    String mediaType = 'all',
+    int limit = 60,
+    int offset = 0,
+  }) => _invokeDataMap('local_ranking.list', {
+    'presetId': presetId,
+    'sort': sort,
+    if (keyword.isNotEmpty) 'keyword': keyword,
+    'hideAi': hideAi,
+    'hideR18': hideR18,
+    if (minBookmarks > 0) 'minBookmarks': minBookmarks,
+    'mediaType': mediaType,
+    'limit': limit,
+    'offset': offset,
+  });
+
+  Future<Map<String, Object?>> collectLocalRankingPresetRust({
+    required String presetId,
+    String? query,
+    int maxPages = 3,
+  }) => _invokeDataMap('local_ranking.collect', {
+    'presetId': presetId,
+    if (query != null && query.isNotEmpty) 'query': query,
+    'maxPages': maxPages,
+  });
+
+  Future<Map<String, Object?>> clearLocalRankingPresetRust(String presetId) =>
+      _invokeDataMap('local_ranking.clear', {'presetId': presetId});
+
   // ── Cross-Source Media Filter & Translation (4d3f3d1fa) ──
 
   Future<Map<String, Object?>> classifySourceMedia(
@@ -421,12 +480,97 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
     List<Map<String, Object?>> knownPool = const [],
   }) => _invokeDataMap('history.compute_stats', {
     'range': range,
-    'historyItems': historyItems,
+    if (historyItems.isNotEmpty) 'historyItems': historyItems,
     'bookmarks': bookmarks,
     'downloads': downloads,
     'keptCount': keptCount,
     'watchLaterCount': watchLaterCount,
     'followingArtistCount': followingArtistCount,
     'knownPool': knownPool,
+  });
+
+  Future<Map<String, Object?>> planTagBatchActionsRust({
+    required List<String> selectedTags,
+    List<String> favoriteTags = const [],
+    List<String> mutedTags = const [],
+  }) => _invokeDataMap('tags.plan_batch_actions', {
+    'selectedTags': selectedTags,
+    'favoriteTags': favoriteTags,
+    'mutedTags': mutedTags,
+  });
+
+  // ── Network Diagnostics & Proxy Validation (GAP-NET-005 / GAP-NET-006) ──
+
+  Future<Map<String, Object?>> diagnoseNetworkRust({
+    String? proxyUrl,
+    List<String> hosts = const [],
+  }) => _invokeDataMap('network.diagnose', {
+    if (proxyUrl != null && proxyUrl.trim().isNotEmpty)
+      'proxyUrl': proxyUrl.trim(),
+    if (hosts.isNotEmpty) 'hosts': hosts,
+  });
+
+  Future<Map<String, Object?>> validateProxyRust(String proxyUrl) =>
+      _invokeDataMap('network.validate_proxy', {
+        'url': proxyUrl,
+        'proxyUrl': proxyUrl,
+      });
+
+  // ── Ranking 19-Dimension Catalog (GAP-SRCH-005) ──
+
+  Future<Map<String, Object?>> getRankingDimensionsRust({
+    String category = 'all',
+    bool includeR18 = true,
+  }) => _invokeDataMap('ranking.dimensions', {
+    'category': category,
+    'includeR18': includeR18,
+  });
+
+  // ── QuickReview Persistence, Account Isolation & Scoped Reset (GAP-REV-001/002/003) ──
+
+  Future<Map<String, Object?>> loadQuickReviewStateRust({int accountId = 0}) =>
+      _invokeDataMap('quick_review.load', {'accountId': accountId});
+
+  Future<Map<String, Object?>> saveQuickReviewStateRust({
+    required int accountId,
+    required Map<String, Object?> state,
+  }) => _invokeDataMap('quick_review.save', {
+    'accountId': accountId,
+    'state': state,
+  });
+
+  Future<Map<String, Object?>> resetQuickReviewRust({
+    required int accountId,
+    String scope = 'currentBatch',
+    List<String> targetWorkIds = const [],
+  }) => _invokeDataMap('quick_review.reset', {
+    'accountId': accountId,
+    'scope': scope,
+    if (targetWorkIds.isNotEmpty) 'targetWorkIds': targetWorkIds,
+  });
+
+  // ── Danmaku Spam & Empty Filter (GAP-DET-013) ──
+
+  Future<Map<String, Object?>> filterDanmakuRust({
+    required List<Map<String, Object?>> items,
+    bool filterSpam = true,
+    bool filterEmpty = true,
+  }) => _invokeDataMap('danmaku.filter', {
+    'items': items,
+    'filterSpam': filterSpam,
+    'filterEmpty': filterEmpty,
+  });
+
+  // ── Per-Destination Feed Layout Mode (GAP-DISC-003) ──
+
+  Future<Map<String, Object?>> getFeedLayoutModeRust(String destination) =>
+      _invokeDataMap('feed.layout.get', {'destination': destination});
+
+  Future<Map<String, Object?>> setFeedLayoutModeRust(
+    String destination,
+    String layoutMode,
+  ) => _invokeDataMap('feed.layout.set', {
+    'destination': destination,
+    'layoutMode': layoutMode,
   });
 }
