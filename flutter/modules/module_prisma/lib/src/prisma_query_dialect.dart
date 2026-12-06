@@ -140,25 +140,40 @@ final class PrismaQueryDialectTranslator {
 
       case PrismaApiDialect.creatorArchiveRest:
         final q = query.query.trim();
+        final isPawchive = descriptor.id == 'pawchive';
         final serviceSegment =
-            query.creatorService == CreatorArchiveService.all
+            isPawchive || query.creatorService == CreatorArchiveService.all
             ? ''
             : '&service=${query.creatorService.name}';
         if (query.creatorService != CreatorArchiveService.all) {
-          notes.add('已锁定创作者归档平台：${query.creatorService.label}');
+          notes.add(
+            isPawchive
+                ? '已按平台筛选：${query.creatorService.label}（/api/v1/posts 响应后按 service 过滤）'
+                : '已锁定创作者归档平台：${query.creatorService.label}',
+          );
         }
-        final offset = (query.page - 1) * query.limit;
+        final offset = descriptor.zeroBasedPagination
+            ? query.page.clamp(0, 999999) * query.limit
+            : (query.page - 1).clamp(0, 999999) * query.limit;
         final wire = [
           if (query.creatorService != CreatorArchiveService.all)
             'service:${query.creatorService.name}',
           if (q.isNotEmpty) q,
         ].join(' ');
+        final uri = Uri.parse('$effectiveBase/api/v1/posts').replace(
+          queryParameters: {
+            'o': '$offset',
+            if (q.isNotEmpty) 'q': q,
+          },
+        );
+        final preview = serviceSegment.isEmpty
+            ? uri.toString()
+            : '${uri.toString()}$serviceSegment';
         return TranslatedSiteQuery(
           sourceId: descriptor.id,
           effectiveBaseUrl: effectiveBase,
           wireQuery: wire,
-          requestPreview:
-              '$effectiveBase/api/v1/posts?o=$offset&q=${Uri.encodeQueryComponent(q)}$serviceSegment',
+          requestPreview: preview,
           notes: notes,
         );
 

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:module_prisma/module_prisma.dart';
@@ -14,13 +16,104 @@ final class _FakeDispatcher implements CapabilityDispatcher {
   }
 }
 
+final class _FakeWorkspaceTransport implements PrismaHttpTransport {
+  final List<Uri> requestedUris = [];
+
+  @override
+  Future<PrismaHttpResponse> get(
+    Uri uri, {
+    Map<String, String> headers = const {},
+    Duration timeout = const Duration(seconds: 20),
+  }) async {
+    requestedUris.add(uri);
+    if (uri.path == '/api/v1/posts') {
+      return PrismaHttpResponse(
+        statusCode: 200,
+        body: jsonEncode([
+          {
+            'id': '8801',
+            'user': 'creator_ptilopsis',
+            'username': '白面鸮画师',
+            'service': 'fanbox',
+            'title': 'Fanbox 月度差分合集 · 白面鸮冬日礼服',
+            'content': '<p>Winter dress variants + PSD archive.</p>',
+            'published': '2026-11-18T12:00:00Z',
+            'favorited': 980,
+            'file': {
+              'name': 'cover.png',
+              'path': '/c3/06/c3060ab6fa.png',
+              'server': 'https://file.pawchive.pw',
+            },
+            'attachments': [
+              {
+                'name': 'ptilopsis_winter_4k_pack.zip',
+                'path': '/ab/cd/ptilopsis_winter_4k_pack.zip',
+                'server': 'https://file.pawchive.pw',
+                'size': 42800000,
+              },
+            ],
+          },
+        ]),
+      );
+    }
+    if (uri.path == '/api/v1/fanbox/user/creator_ptilopsis/post/8801') {
+      return PrismaHttpResponse(
+        statusCode: 200,
+        body: jsonEncode({
+          'id': '8801',
+          'user': 'creator_ptilopsis',
+          'username': '白面鸮画师',
+          'service': 'fanbox',
+          'title': 'Fanbox 月度差分合集 · 白面鸮冬日礼服',
+          'content': '<p>Full detail commentary</p>',
+          'published': '2026-11-18T12:00:00Z',
+          'favorited': 980,
+          'file': {
+            'name': 'cover.png',
+            'path': '/c3/06/c3060ab6fa.png',
+            'server': 'https://file.pawchive.pw',
+          },
+          'attachments': [
+            {
+              'name': 'ptilopsis_winter_4k_pack.zip',
+              'path': '/ab/cd/ptilopsis_winter_4k_pack.zip',
+              'server': 'https://file.pawchive.pw',
+              'size': 42800000,
+            },
+          ],
+        }),
+      );
+    }
+    if (uri.path ==
+        '/api/v1/fanbox/user/creator_ptilopsis/post/8801/comments') {
+      return PrismaHttpResponse(
+        statusCode: 200,
+        body: jsonEncode([
+          {
+            'id': 'c1',
+            'commenter': 'Doctor',
+            'content': 'Amazing lighting!',
+            'published': '2026-11-19T08:00:00Z',
+          },
+        ]),
+      );
+    }
+    throw PrismaHttpException(
+      uri: uri,
+      statusCode: 404,
+      message: 'Not found in fake transport',
+    );
+  }
+}
+
 void main() {
   group('module_prisma 全 13 站点适配与方言转译测试', () {
-    test('PrismaSourceRegistrar 注册全部 13 个站点并覆盖三大分类', () {
+    test('PrismaSourceRegistrar 注册全部 13 个站点并覆盖三大分类，且生产默认 pawchive 走 PawchiveSourceAdapter', () {
       final registry = ContentSourceRegistry();
       final adapters = PrismaSourceRegistrar.registerAll(registry);
 
       expect(adapters.length, 13);
+      expect(registry.byId('pawchive'), isA<PawchiveSourceAdapter>());
       expect(
         registry.byCategory(ContentSourceCategory.creatorArchive).length,
         3,
@@ -52,14 +145,24 @@ void main() {
       expect(e6Query.wireQuery, contains('rating:s'));
       expect(e6Query.wireQuery, contains('order:favcount'));
 
-      final pwQuery = registry.byId('pawchive')!.translateQuery(
+      final pawchive = registry.byId('pawchive')!;
+      expect(pawchive.descriptor.baseUrl, 'https://pawchive.pw');
+      expect(pawchive.descriptor.zeroBasedPagination, isTrue);
+
+      final pwQuery = pawchive.translateQuery(
         const SourceSearchQuery(
           sourceId: 'pawchive',
           query: 'ptilopsis',
+          page: 0,
+          limit: 50,
           creatorService: CreatorArchiveService.fanbox,
         ),
       );
-      expect(pwQuery.requestPreview, contains('service=fanbox'));
+      expect(
+        pwQuery.requestPreview,
+        'https://pawchive.pw/api/v1/posts?q=ptilopsis&o=0',
+      );
+      expect(pwQuery.wireQuery, 'service:fanbox ptilopsis');
     });
 
     test('Danbooru + Gelbooru 跨站聚合搜索自动按 MD5 去重', () async {
@@ -71,14 +174,16 @@ void main() {
         sourceIds: const ['danbooru', 'gelbooru'],
         deduplicateByMd5: true,
       );
-      // Danbooru db_9012441 与 Gelbooru gb_114021 共享同一 MD5，应去重为 1 条
       expect(merged.length, 1);
       expect(merged.first.md5, 'shared_booru_md5_ptilopsis_01');
     });
 
-    testWidgets('PrismaWorkspaceView 站点切换、附件查看与移交 Rossi 阅读器', (tester) async {
+    testWidgets('PrismaWorkspaceView 站点切换、真实 Pawchive 附件与评论详情及移交 Rossi', (
+      tester,
+    ) async {
       final registry = ContentSourceRegistry();
-      PrismaSourceRegistrar.registerAll(registry);
+      final transport = _FakeWorkspaceTransport();
+      PrismaSourceRegistrar.registerAll(registry, transport);
       final dispatcher = _FakeDispatcher();
 
       await tester.pumpWidget(
@@ -93,15 +198,38 @@ void main() {
 
       expect(find.textContaining('13 站已继承给 Ptilo'), findsOneWidget);
       expect(find.textContaining('Fanbox 月度差分合集'), findsOneWidget);
+      expect(
+        transport.requestedUris.any(
+          (u) => u.toString() == 'https://pawchive.pw/api/v1/posts?o=0',
+        ),
+        isTrue,
+      );
 
       await tester.tap(find.text('详情').first);
       await tester.pumpAndSettle();
       expect(find.text('ptilopsis_winter_4k_pack.zip'), findsOneWidget);
+      expect(find.text('Full detail commentary'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Doctor'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Doctor'), findsOneWidget);
+      expect(find.text('Amazing lighting!'), findsOneWidget);
 
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('prisma_handoff_rossi_btn')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.byKey(const ValueKey('prisma_handoff_rossi_btn')));
       await tester.pumpAndSettle();
       expect(dispatcher.requests.length, 1);
-      expect(dispatcher.requests.first, isA<OpenMediaRequest>());
+      final req = dispatcher.requests.first as OpenMediaRequest;
+      expect(
+        req.uri,
+        'https://file.pawchive.pw/data/c3/06/c3060ab6fa.png?f=cover.png',
+      );
     });
   });
 }

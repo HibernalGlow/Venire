@@ -1,5 +1,7 @@
 import 'package:venire_source_contracts/venire_source_contracts.dart';
 
+import 'pawchive_source_adapter.dart';
+import 'prisma_http_transport.dart';
 import 'prisma_query_dialect.dart';
 import 'prisma_site_adapter.dart';
 
@@ -11,104 +13,18 @@ final class PrismaSourceRegistrar {
 
   static const String originId = 'prisma';
 
-  static List<PrismaSiteAdapter> buildAllAdapters() => [
-    ..._archiveAdapters(),
+  static List<ContentSource> buildAllAdapters({
+    PrismaHttpTransport? httpTransport,
+  }) => [
+    ..._archiveAdapters(httpTransport: httpTransport),
     ..._booruAdapters(),
     ..._mangaAndNovelAdapters(),
   ];
 
-  static List<PrismaSiteAdapter> _archiveAdapters() => [
-    PrismaSiteAdapter(
-      descriptor: ContentSourceDescriptor(
-        id: 'pawchive',
-        displayName: 'Pawchive',
-        category: ContentSourceCategory.creatorArchive,
-        baseUrl: _host('https', const ['pawchive', 'org']),
-        originProvider: originId,
-        description: '创作者聚合归档（Patreon / Fanbox / Fantia / Gumroad / Discord 多附件）',
-        capabilities: const ProviderCapabilities(
-          creatorArchives: CapabilitySupport.native,
-          multiAttachments: CapabilitySupport.native,
-          md5Deduplication: CapabilitySupport.emulated,
-        ),
-        supportedServices: const [
-          CreatorArchiveService.all,
-          CreatorArchiveService.patreon,
-          CreatorArchiveService.fanbox,
-          CreatorArchiveService.fantia,
-          CreatorArchiveService.gumroad,
-          CreatorArchiveService.subscribestar,
-          CreatorArchiveService.discord,
-        ],
-        accentColorHex: 0xFF6A5ACD,
-      ),
-      dialect: PrismaApiDialect.creatorArchiveRest,
-      tagVocabulary: const ['fanbox', 'patreon', 'fantia', 'psd', 'ptilopsis'],
-      seedWorks: const [
-        MediaWork(
-          id: 'pw_8801',
-          sourceId: 'pawchive',
-          sourceDisplayName: 'Pawchive',
-          category: ContentSourceCategory.creatorArchive,
-          kind: MediaWorkKind.imageGallery,
-          title: 'Fanbox 月度差分合集 · 白面鸮冬日礼服',
-          translatedTitle: 'Fanbox Monthly Variants · Ptilopsis Winter Dress',
-          artistId: 'creator:ptilopsis_fanbox',
-          artistName: '白面鸮画师 (Fanbox)',
-          tags: ['ptilopsis', 'fanbox', 'arknights', 'psd', '差分'],
-          aspectRatio: 0.74,
-          pageCount: 8,
-          score: 980,
-          bookmarkCount: 980,
-          md5: 'prisma_md5_pw_8801',
-          creatorService: CreatorArchiveService.fanbox,
-          accentTopHex: 0xFF5C4B99,
-          accentBottomHex: 0xFF231D42,
-          attachments: [
-            CreatorPostAttachment(
-              name: 'ptilopsis_winter_4k_pack.zip',
-              url: 'venire://pawchive/data/pw_8801/pack.zip',
-              kind: 'archive',
-              sizeBytes: 42800000,
-            ),
-            CreatorPostAttachment(
-              name: 'ptilopsis_layers.psd',
-              url: 'venire://pawchive/data/pw_8801/layers.psd',
-              kind: 'archive',
-              sizeBytes: 86400000,
-            ),
-          ],
-        ),
-        MediaWork(
-          id: 'pw_8802',
-          sourceId: 'pawchive',
-          sourceDisplayName: 'Pawchive',
-          category: ContentSourceCategory.creatorArchive,
-          kind: MediaWorkKind.imageGallery,
-          title: 'Patreon 赛博夜景笔刷与原图包',
-          translatedTitle: 'Patreon Cyber Night Brushes & Full-Res Pack',
-          artistId: 'creator:night_rail_patreon',
-          artistName: '夜轨 Atelier (Patreon)',
-          tags: ['cyberpunk', 'patreon', 'landscape', 'brushes'],
-          aspectRatio: 0.82,
-          pageCount: 5,
-          score: 760,
-          bookmarkCount: 760,
-          md5: 'prisma_md5_pw_8802',
-          creatorService: CreatorArchiveService.patreon,
-          accentTopHex: 0xFF3F51B5,
-          accentBottomHex: 0xFF1A2250,
-          attachments: [
-            CreatorPostAttachment(
-              name: 'neon_brushes_2026.abr',
-              url: 'venire://pawchive/data/pw_8802/brushes.abr',
-              kind: 'archive',
-              sizeBytes: 12400000,
-            ),
-          ],
-        ),
-      ],
-    ),
+  static List<ContentSource> _archiveAdapters({
+    PrismaHttpTransport? httpTransport,
+  }) => [
+    PawchiveSourceAdapter(transport: httpTransport),
     PrismaSiteAdapter(
       descriptor: ContentSourceDescriptor(
         id: 'kemono',
@@ -672,11 +588,12 @@ final class PrismaSourceRegistrar {
   ];
 
   /// 将全部 13 个 Prisma 站点适配器注册到共享内容源中心（幂等）。
-  static List<PrismaSiteAdapter> registerAll([
+  static List<ContentSource> registerAll([
     ContentSourceRegistry? registry,
+    PrismaHttpTransport? httpTransport,
   ]) {
     final target = registry ?? ContentSourceRegistry.instance;
-    final adapters = buildAllAdapters();
+    final adapters = buildAllAdapters(httpTransport: httpTransport);
     target.registerAll(adapters);
     return adapters;
   }

@@ -3,24 +3,30 @@ import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 import 'package:venire_source_contracts/venire_source_contracts.dart';
 
+import '../i18n/strings.g.dart';
+import 'prisma_http_transport.dart';
 import 'prisma_site_catalog.dart';
 
 /// Venire 隔离模块：Prisma 多源图站、创作者归档与漫画/轻小说客户端。
 final class PrismaModule implements VenireUiModule {
-  PrismaModule({ContentSourceRegistry? registry})
-    : _registry = registry ?? ContentSourceRegistry.instance;
+  PrismaModule({
+    ContentSourceRegistry? registry,
+    PrismaHttpTransport? httpTransport,
+  }) : _registry = registry ?? ContentSourceRegistry.instance,
+       _httpTransport = httpTransport;
 
   final ContentSourceRegistry _registry;
+  final PrismaHttpTransport? _httpTransport;
 
   @override
   IconData get icon => Icons.auto_awesome_mosaic_rounded;
 
   @override
-  ModuleDescriptor get descriptor => const ModuleDescriptor(
+  ModuleDescriptor get descriptor => ModuleDescriptor(
     id: 'prisma',
     displayName: 'Prisma',
-    summary: '多源 Booru、Pawchive/Kemono/Coomer 创作者归档与 MangaDex/RanobeLib',
-    capabilities: {
+    summary: t.prisma.moduleSummary,
+    capabilities: const {
       ModuleCapability.illustDiscovery,
       ModuleCapability.novelReader,
     },
@@ -28,7 +34,7 @@ final class PrismaModule implements VenireUiModule {
 
   @override
   Future<void> initialize(CapabilityDispatcher dispatcher) async {
-    PrismaSourceRegistrar.registerAll(_registry);
+    PrismaSourceRegistrar.registerAll(_registry, _httpTransport);
   }
 
   @override
@@ -37,14 +43,14 @@ final class PrismaModule implements VenireUiModule {
   @override
   Future<CapabilityResult> handleCapability(CapabilityRequest request) async {
     if (request is SearchQueryRequest) {
-      PrismaSourceRegistrar.registerAll(_registry);
+      PrismaSourceRegistrar.registerAll(_registry, _httpTransport);
       final works = await _registry.searchAcrossSources(query: request.query);
       return CapabilityResult.ok(
         handledByModuleId: descriptor.id,
         payload: {'count': works.length},
       );
     }
-    return const CapabilityResult.unhandled('Prisma 暂不处理该能力请求');
+    return CapabilityResult.unhandled(t.prisma.capabilityUnhandled);
   }
 
   @override
@@ -52,7 +58,7 @@ final class PrismaModule implements VenireUiModule {
     BuildContext context,
     CapabilityDispatcher dispatcher,
   ) {
-    PrismaSourceRegistrar.registerAll(_registry);
+    PrismaSourceRegistrar.registerAll(_registry, _httpTransport);
     return PrismaWorkspaceView(
       registry: _registry,
       dispatcher: dispatcher,
@@ -79,14 +85,19 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
   final TextEditingController _queryController = TextEditingController();
   String _selectedSourceId = 'pawchive';
   CreatorArchiveService _service = CreatorArchiveService.all;
-  bool _includeR18 = false;
-  bool _hideAi = false;
+  final bool _includeR18 = false;
+  final bool _hideAi = false;
+  int _page = 0;
+  bool _loading = false;
+  bool _loadingDetail = false;
+  String? _errorMessage;
   SourceSearchResult? _result;
   MediaWork? _openedWork;
 
   @override
   void initState() {
     super.initState();
+    _page = _initialPageFor(_selectedSourceId);
     _runSearch();
   }
 
@@ -96,21 +107,73 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
     super.dispose();
   }
 
-  Future<void> _runSearch() async {
+  int _initialPageFor(String sourceId) {
+    final source = widget.registry.byId(sourceId);
+    if (source != null && source.descriptor.zeroBasedPagination) {
+      return 0;
+    }
+    return 1;
+  }
+
+  Future<void> _runSearch({int? targetPage}) async {
     final source = widget.registry.byId(_selectedSourceId);
     if (source == null) return;
-    final res = await source.search(
-      SourceSearchQuery(
-        sourceId: _selectedSourceId,
-        query: _queryController.text,
-        includeR18: _includeR18,
-        hideAi: _hideAi,
-        creatorService: _service,
-      ),
-      credentials: widget.registry.credentialsFor(_selectedSourceId),
-    );
-    if (!mounted) return;
-    setState(() => _result = res);
+    final nextPage = targetPage ?? _page;
+    setState(() {
+      _page = nextPage;
+      _loading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final res = await source.search(
+        SourceSearchQuery(
+          sourceId: _selectedSourceId,
+          query: _queryController.text,
+          page: nextPage,
+          includeR18: _includeR18,
+          hideAi: _hideAi,
+          creatorService: _service,
+        ),
+        credentials: widget.registry.credentialsFor(_selectedSourceId),
+      );
+      if (!mounted) return;
+      setState(() {
+        _result = res;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _errorMessage = error.toString();
+      });
+    }
+  }
+
+  Future<void> _openWorkDetail(MediaWork work) async {
+    setState(() {
+      _openedWork = work;
+      _loadingDetail = true;
+    });
+    final source = widget.registry.byId(work.sourceId);
+    if (source == null) {
+      setState(() => _loadingDetail = false);
+      return;
+    }
+    try {
+      final detailed = await source.fetchWorkDetail(work.id);
+      if (!mounted) return;
+      setState(() {
+        if (detailed != null && _openedWork?.id == work.id) {
+          _openedWork = detailed;
+        }
+        _loadingDetail = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loadingDetail = false);
+    }
   }
 
   @override
@@ -122,6 +185,11 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
     if (_openedWork != null) {
       return _buildWorkDetail(_openedWork!, scheme);
     }
+
+    final minPage = activeSource?.descriptor.zeroBasedPagination == true ? 0 : 1;
+    final displayPage = activeSource?.descriptor.zeroBasedPagination == true
+        ? _page + 1
+        : _page;
 
     return Scaffold(
       body: ListView(
@@ -136,13 +204,13 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Prisma 多源图站与创作者归档（${sources.length} 站已继承给 Ptilo）',
+                      t.prisma.workspaceTitle(count: sources.length),
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                     Text(
-                      'Pawchive · Kemono · Coomer · 7 大 Booru · MangaDex/MangaLib/RanobeLib',
+                      t.prisma.workspaceSubtitle,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -163,11 +231,12 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
                   selected: src.descriptor.id == _selectedSourceId,
                   label: Text(src.descriptor.displayName),
                   onSelected: (_) {
+                    final nextId = src.descriptor.id;
                     setState(() {
-                      _selectedSourceId = src.descriptor.id;
+                      _selectedSourceId = nextId;
                       _service = CreatorArchiveService.all;
                     });
-                    _runSearch();
+                    _runSearch(targetPage: _initialPageFor(nextId));
                   },
                 ),
             ],
@@ -181,19 +250,21 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
                   controller: _queryController,
                   decoration: InputDecoration(
                     isDense: true,
-                    hintText: '输入标签/关键词/排除项（如 ptilopsis -monochrome）',
+                    hintText: t.prisma.searchHint,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                  onSubmitted: (_) => _runSearch(),
+                  onSubmitted: (_) =>
+                      _runSearch(targetPage: _initialPageFor(_selectedSourceId)),
                 ),
               ),
               const SizedBox(width: 8),
               FilledButton(
                 key: const ValueKey('prisma_search_btn'),
-                onPressed: _runSearch,
-                child: const Text('搜索'),
+                onPressed: () =>
+                    _runSearch(targetPage: _initialPageFor(_selectedSourceId)),
+                child: Text(t.prisma.searchButton),
               ),
             ],
           ),
@@ -210,10 +281,30 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
                     label: Text(svc.label),
                     onSelected: (_) {
                       setState(() => _service = svc);
-                      _runSearch();
+                      _runSearch(
+                        targetPage: _initialPageFor(_selectedSourceId),
+                      );
                     },
                   ),
               ],
+            ),
+          ],
+          if (_loading) ...[
+            const SizedBox(height: 12),
+            const LinearProgressIndicator(),
+          ],
+          if (_errorMessage != null) ...[
+            const SizedBox(height: 12),
+            Card(
+              color: scheme.errorContainer,
+              child: ListTile(
+                leading: Icon(Icons.error_outline_rounded, color: scheme.error),
+                title: Text(t.prisma.requestFailed(error: _errorMessage!)),
+                trailing: FilledButton.tonal(
+                  onPressed: () => _runSearch(),
+                  child: Text(t.prisma.retryButton),
+                ),
+              ),
             ),
           ],
           if (_result != null) ...[
@@ -228,7 +319,9 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '方言转译预览：${_result!.translated.requestPreview}',
+                    t.prisma.dialectPreview(
+                      preview: _result!.translated.requestPreview,
+                    ),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontFamily: 'monospace',
                       color: scheme.primary,
@@ -248,6 +341,16 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
               ),
             ),
             const SizedBox(height: 12),
+            if (_result!.works.isEmpty && !_loading && _errorMessage == null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Text(
+                  t.prisma.emptyResults,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
             for (final work in _result!.works)
               Card(
                 margin: const EdgeInsets.only(bottom: 10),
@@ -262,15 +365,41 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
                   title: Text(work.title),
                   subtitle: Text(
                     '${work.sourceDisplayName} · ${work.artistName} · ${work.kind.label}'
-                    '${work.attachments.isNotEmpty ? ' · ${work.attachments.length} 个附件' : ''}'
-                    '${work.chapters.isNotEmpty ? ' · ${work.chapters.length} 话' : ''}',
+                    '${work.attachments.isNotEmpty ? t.prisma.attachmentsCountSuffix(count: work.attachments.length) : ''}'
+                    '${work.chapters.isNotEmpty ? t.prisma.chaptersCountSuffix(count: work.chapters.length) : ''}',
                   ),
                   trailing: FilledButton.tonal(
-                    onPressed: () => setState(() => _openedWork = work),
-                    child: const Text('详情'),
+                    onPressed: () => _openWorkDetail(work),
+                    child: Text(t.prisma.detailButton),
                   ),
                 ),
               ),
+            if (_page > minPage || _result!.hasNextPage) ...[
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  FilledButton.tonal(
+                    key: const ValueKey('prisma_prev_page_btn'),
+                    onPressed: _page > minPage && !_loading
+                        ? () => _runSearch(targetPage: _page - 1)
+                        : null,
+                    child: Text(t.prisma.prevPage),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Text(t.prisma.pageIndicator(page: displayPage)),
+                  ),
+                  FilledButton.tonal(
+                    key: const ValueKey('prisma_next_page_btn'),
+                    onPressed: _result!.hasNextPage && !_loading
+                        ? () => _runSearch(targetPage: _page + 1)
+                        : null,
+                    child: Text(t.prisma.nextPage),
+                  ),
+                ],
+              ),
+            ],
           ],
         ],
       ),
@@ -284,11 +413,12 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => setState(() => _openedWork = null),
         ),
-        title: Text('${work.sourceDisplayName} · 便当详情'),
+        title: Text(t.prisma.detailTitle(sourceName: work.sourceDisplayName)),
       ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
+          if (_loadingDetail) const LinearProgressIndicator(),
           Container(
             height: 220,
             decoration: BoxDecoration(
@@ -310,9 +440,28 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
           ),
           const SizedBox(height: 14),
           Text(
-            '作者：${work.artistName} · 评分：${work.score}',
+            t.prisma.authorAndScore(
+              artist: work.artistName,
+              score: work.score,
+            ),
             style: Theme.of(context).textTheme.titleSmall,
           ),
+          if (work.sourceUrl.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              t.prisma.sourceLinkLabel(url: work.sourceUrl),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          if (work.description.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              work.description,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ],
           const SizedBox(height: 8),
           Wrap(
             spacing: 6,
@@ -324,7 +473,7 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
           if (work.attachments.isNotEmpty) ...[
             const SizedBox(height: 10),
             Text(
-              '创作者附件（${work.attachments.length}）',
+              t.prisma.attachmentsHeading(count: work.attachments.length),
               style: Theme.of(context).textTheme.titleSmall,
             ),
             for (final att in work.attachments)
@@ -334,14 +483,17 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
                 leading: const Icon(Icons.attach_file_rounded, size: 18),
                 title: Text(att.name),
                 subtitle: Text(
-                  '${(att.sizeBytes / (1024 * 1024)).toStringAsFixed(1)} MB · ${att.kind}',
+                  t.prisma.attachmentSizeMb(
+                    mb: (att.sizeBytes / (1024 * 1024)).toStringAsFixed(1),
+                    kind: att.kind,
+                  ),
                 ),
               ),
           ],
           if (work.chapters.isNotEmpty) ...[
             const SizedBox(height: 10),
             Text(
-              '章节目录（${work.chapters.length}）',
+              t.prisma.chaptersHeading(count: work.chapters.length),
               style: Theme.of(context).textTheme.titleSmall,
             ),
             for (final ch in work.chapters)
@@ -354,6 +506,30 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
                 ),
               ),
           ],
+          const SizedBox(height: 10),
+          Text(
+            t.prisma.commentsHeading(count: work.comments.length),
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          if (work.comments.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                t.prisma.commentsEmpty,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            )
+          else
+            for (final cm in work.comments)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.comment_outlined, size: 18),
+                title: Text(cm.authorName),
+                subtitle: Text(cm.body),
+              ),
           const SizedBox(height: 12),
           FilledButton.icon(
             key: const ValueKey('prisma_handoff_rossi_btn'),
@@ -361,13 +537,15 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
               widget.dispatcher.dispatch(
                 OpenMediaRequest(
                   sourceId: work.sourceId,
-                  uri: 'venire://${work.sourceId}/work/${work.id}',
+                  uri: work.originalUrl.isNotEmpty
+                      ? work.originalUrl
+                      : 'venire://${work.sourceId}/work/${work.id}',
                   title: work.title,
                 ),
               );
             },
             icon: const Icon(Icons.fullscreen_rounded),
-            label: const Text('移交 Rossi 阅读器全屏无损看图'),
+            label: Text(t.prisma.handoffRossiButton),
           ),
         ],
       ),
