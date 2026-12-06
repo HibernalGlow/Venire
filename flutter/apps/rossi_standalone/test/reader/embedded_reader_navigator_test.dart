@@ -12,7 +12,6 @@ import 'package:zephyr/cubit/comic_read_preference_cubit.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/comic_read/widgets/settings/reader_settings_sheet.dart';
 import 'package:zephyr/service/reader/embedded_reader_navigator.dart';
-import 'package:zephyr/src/rust/frb_generated.dart';
 import 'package:zephyr/util/theme/expressive_theme.dart';
 import 'package:zephyr/widgets/motion/expressive_motion.dart';
 
@@ -76,17 +75,24 @@ Widget _buildPtiloFullscreenHostHarness({
                       BlocProvider(create: (_) => ComicReadPreferenceCubit()),
                     ],
                     child: TranslationProvider(
-                      child: Theme(
-                        data: rossiDarkTheme,
-                        // ignore: deprecated_member_use
-                        child: MaterialUiCompatibilityBridge(
-                          child: MotionLevelScope(
-                            level: MotionLevel.standard,
-                            child: ThemeShapeScope(
-                              radius: kDefaultPanelRadius,
-                              style: ExpressiveShapeStyle.expressive,
-                              child: EmbeddedRossiReaderNavigator(
-                                child: Scaffold(
+                      child: Builder(
+                        builder: (scopedContext) => Theme(
+                          data: rossiDarkTheme,
+                          // ignore: deprecated_member_use
+                          child: MaterialUiCompatibilityBridge(
+                            child: Localizations.override(
+                              context: scopedContext,
+                              locale: TranslationProvider.of(
+                                scopedContext,
+                              ).flutterLocale,
+                              delegates: GlobalMaterialLocalizations.delegates,
+                              child: MotionLevelScope(
+                                level: MotionLevel.standard,
+                                child: ThemeShapeScope(
+                                  radius: kDefaultPanelRadius,
+                                  style: ExpressiveShapeStyle.expressive,
+                                  child: EmbeddedRossiReaderNavigator(
+                                    child: Scaffold(
                                   body: Builder(
                                     builder: (readerContext) => Center(
                                       child: Column(
@@ -136,6 +142,8 @@ Widget _buildPtiloFullscreenHostHarness({
                     ),
                   ),
                 ),
+                  ),
+                ),
               );
             },
             child: const flutter.Text('Ptilo 首页'),
@@ -150,10 +158,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const pathChannel = MethodChannel('plugins.flutter.io/path_provider');
   late Directory root;
-
-  setUpAll(() async {
-    await RustLib.init();
-  });
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});

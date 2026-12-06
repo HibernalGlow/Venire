@@ -880,17 +880,22 @@ Widget? buildEmbeddedRossiReaderWidget(
             incomingColorScheme: colorScheme,
             eInkEnabled: settingState.eInkSetting.enabled,
           );
-          final scopedChild = Listener(
-            behavior: HitTestBehavior.translucent,
-            onPointerDown: (event) => PopupPointerOrigin.record(event.position),
-            child: MotionLevelScope(
-              level: settingState.eInkSetting.shouldRemoveRouteTransition
-                  ? MotionLevel.off
-                  : settingState.motionLevel,
-              child: ThemeShapeScope(
-                radius: kDefaultPanelRadius,
-                style: settingState.expressiveShapeStyle,
-                child: content,
+          final scopedChild = Localizations.override(
+            context: context,
+            locale: TranslationProvider.of(context).flutterLocale,
+            delegates: GlobalMaterialLocalizations.delegates,
+            child: Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (event) => PopupPointerOrigin.record(event.position),
+              child: MotionLevelScope(
+                level: settingState.eInkSetting.shouldRemoveRouteTransition
+                    ? MotionLevel.off
+                    : settingState.motionLevel,
+                child: ThemeShapeScope(
+                  radius: kDefaultPanelRadius,
+                  style: settingState.expressiveShapeStyle,
+                  child: content,
+                ),
               ),
             ),
           );
