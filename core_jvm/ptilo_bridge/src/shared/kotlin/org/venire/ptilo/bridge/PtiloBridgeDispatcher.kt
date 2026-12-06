@@ -121,6 +121,7 @@ class PtiloBridgeDispatcher(
         "user.follow",
         "user.unfollow",
         "novel.recommended",
+        "novel.following",
         "novel.read",
         "history.list",
         "history.clear",
@@ -348,6 +349,13 @@ class PtiloBridgeDispatcher(
                 // ── Novels ──
                 "novel.recommended" -> encodePtiloResponse(
                     pixivUseCases.getRecommendedNovels(
+                        limit = request.params.optInt("limit") ?: 30,
+                        cursor = request.params.optString("cursor"),
+                    ),
+                )
+                "novel.following" -> encodePtiloResponse(
+                    pixivUseCases.getFollowingNovels(
+                        restrict = request.params.optString("restrict") ?: "all",
                         limit = request.params.optInt("limit") ?: 30,
                         cursor = request.params.optString("cursor"),
                     ),

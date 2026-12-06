@@ -14,7 +14,10 @@ final class PtiloCoreClient {
 
   bool get isLiveKotlinDaemon =>
       transport.transportName == 'desktop-kotlin-ndjson-daemon' ||
-      transport.transportName == 'android-kotlin-method-channel';
+      transport.transportName == 'android-kotlin-method-channel' ||
+      transport.transportName == 'single-rust-ffi' ||
+      transport.transportName.startsWith('strangler-router(') ||
+      transport.transportName.startsWith('rust-frb');
 
   Future<void> connect() => transport.connect();
   Future<void> disconnect() => transport.disconnect();
@@ -382,10 +385,138 @@ final class PtiloCoreClient {
     return _unwrapPagedNovels(resp);
   }
 
+  Future<PtiloPagedResult<PtiloNovelSummary>> getFollowingNovels({
+    String restrict = 'all',
+    int limit = 30,
+    String? cursor,
+  }) async {
+    final resp = await transport.invoke('novel.following', {
+      'restrict': restrict,
+      'limit': limit,
+      if (cursor != null) 'cursor': cursor,
+    });
+    _ensureOk(resp);
+    return _unwrapPagedNovels(resp);
+  }
+
   Future<PtiloNovelRead> readNovel(int novelId) async {
     final resp = await transport.invoke('novel.read', {'novelId': novelId});
     _ensureOk(resp);
     return PtiloNovelRead.fromJson(_unwrapDataMap(resp));
+  }
+
+  /// 调用 Rust 引擎执行智能搜索路由解析（URL / 前缀 ID / 纯数字）。
+  Future<({String kind, String id})?> parseSmartSearchRoute(
+    String input,
+  ) async {
+    final resp = await transport.invoke('search.parse_smart_route', {
+      'input': input,
+    });
+    if (!resp.ok) return null;
+    final data = _unwrapDataMap(resp);
+    if (data['matched'] != true) return null;
+    return (
+      kind: (data['kind'] as String?) ?? 'artwork',
+      id: (data['id'] as String?) ?? '',
+    );
+  }
+
+  /// 调用 Rust 引擎执行跨系列小说自然数字排序与 TXT/Markdown 合并导出。
+  Future<({int chapterCount, int charCount, String text})> mergeNovels({
+    required List<Map<String, Object?>> items,
+    bool smartSort = true,
+    String format = 'txt',
+    String? outputPath,
+  }) async {
+    final resp = await transport.invoke('novel.merge', {
+      'items': items,
+      'smartSort': smartSort,
+      'format': format,
+      if (outputPath != null) 'outputPath': outputPath,
+    });
+    _ensureOk(resp);
+    final data = _unwrapDataMap(resp);
+    return (
+      chapterCount: (data['chapterCount'] as num?)?.toInt() ?? items.length,
+      charCount: (data['charCount'] as num?)?.toInt() ?? 0,
+      text: (data['text'] as String?) ?? '',
+    );
+  }
+
+  /// 调用 Rust 引擎预览/规划带非法字符清洗的下载路径。
+  Future<String> planDownloadPath({
+    required String template,
+    required String source,
+    required String artist,
+    required String id,
+    required String title,
+    int page = 0,
+    String ext = 'png',
+  }) async {
+    final resp = await transport.invoke('download.plan_path', {
+      'template': template,
+      'source': source,
+      'artist': artist,
+      'id': id,
+      'title': title,
+      'page': page,
+      'ext': ext,
+    });
+    _ensureOk(resp);
+    return (_unwrapDataMap(resp)['path'] as String?) ?? '';
+  }
+
+  /// 调用 Rust 引擎执行多源 Booru HTTP 检索（自动按站点标签上限拆包并本地二次过滤）。
+  Future<Map<String, Object?>> searchBooru({
+    required String engine,
+    required String baseUrl,
+    required List<String> tags,
+    int page = 1,
+    int limit = 30,
+  }) async {
+    final resp = await transport.invoke('booru.search', {
+      'engine': engine,
+      'baseUrl': baseUrl,
+      'tags': tags,
+      'page': page,
+      'limit': limit,
+    });
+    _ensureOk(resp);
+    return _unwrapDataMap(resp);
+  }
+
+  /// 调用 Rust 引擎执行按需本地标签池采集（分页抓取 Booru 并落盘 SQLite 5 表）。
+  Future<Map<String, Object?>> collectLocalPool({
+    required String poolId,
+    required String engine,
+    required String baseUrl,
+    required List<String> tags,
+    int maxPages = 3,
+    int limitPerPage = 40,
+  }) async {
+    final resp = await transport.invoke('pool.collect', {
+      'poolId': poolId,
+      'engine': engine,
+      'baseUrl': baseUrl,
+      'tags': tags,
+      'maxPages': maxPages,
+      'limitPerPage': limitPerPage,
+    });
+    _ensureOk(resp);
+    return _unwrapDataMap(resp);
+  }
+
+  /// 调用 Rust 引擎执行原生 DoH IPv4 解析与延迟探测。
+  Future<Map<String, Object?>> dohResolve(
+    String host, {
+    String? endpoint,
+  }) async {
+    final resp = await transport.invoke('network.doh_resolve', {
+      'host': host,
+      if (endpoint != null) 'endpoint': endpoint,
+    });
+    _ensureOk(resp);
+    return _unwrapDataMap(resp);
   }
 
   // ── History & Downloads ──
