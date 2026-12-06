@@ -46,6 +46,11 @@ final class PtiloBackendRoutingConfig {
           'mirror',
           'query',
           'workspace',
+          'mcp',
+          'discovery',
+          'tags',
+          'subscription',
+          'booru_download',
         },
         fallbackToKotlinOnRustError: true,
       );

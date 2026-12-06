@@ -10,7 +10,7 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
   ]) async {
     final resp = await transport.invoke(method, params);
     if (!resp.ok) {
-      throw PtiloBridgeException(
+      throw PtiloBridgeError(
         code: resp.error?.code ?? 'RUST_RPC_ERROR',
         message: resp.error?.message ?? 'Rust RPC failed: $method',
       );
@@ -259,4 +259,100 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
   Future<Map<String, Object?>> reduceWorkspaceBack(
     Map<String, Object?> navState,
   ) => _invokeDataMap('workspace.nav.back', {'state': navState});
+
+  // ── Local Discovery Ranker, Tag Workspace & Subscriptions (6d4f67d09) ──
+
+  Future<Map<String, Object?>> recordDiscoveryFeedback({
+    required String action,
+    required Map<String, Object?> artwork,
+  }) => _invokeDataMap('discovery.feedback', {
+    'action': action,
+    'artwork': artwork,
+  });
+
+  Future<Map<String, Object?>> rankDiscoveryForYou({
+    required List<Map<String, Object?>> candidates,
+    List<String> favoriteTags = const [],
+    double diversityPenalty = 2.5,
+  }) => _invokeDataMap('discovery.rank', {
+    'candidates': candidates,
+    if (favoriteTags.isNotEmpty) 'favoriteTags': favoriteTags,
+    'diversityPenalty': diversityPenalty,
+  });
+
+  Future<Map<String, Object?>> mapCrossSourceTagQuery({
+    required String query,
+    required String sourceId,
+    String? engineType,
+  }) => _invokeDataMap('tags.map_query', {
+    'query': query,
+    'sourceId': sourceId,
+    if (engineType != null) 'engineType': engineType,
+  });
+
+  Future<Map<String, Object?>> analyzeTagHints({
+    required String query,
+    List<String> knownTags = const [],
+  }) => _invokeDataMap('tags.analyze_hints', {
+    'query': query,
+    if (knownTags.isNotEmpty) 'knownTags': knownTags,
+  });
+
+  Future<Map<String, Object?>> computeTagCooccurrence({
+    required String anchorTag,
+    required List<Map<String, Object?>> artworks,
+    int limit = 20,
+  }) => _invokeDataMap('tags.cooccurrence', {
+    'anchorTag': anchorTag,
+    'artworks': artworks,
+    'limit': limit,
+  });
+
+  Future<Map<String, Object?>> listSubscriptions() =>
+      _invokeDataMap('subscription.list');
+
+  Future<Map<String, Object?>> upsertSubscription(
+    Map<String, Object?> subscription,
+  ) => _invokeDataMap('subscription.upsert', subscription);
+
+  Future<Map<String, Object?>> recordSubscriptionCheck({
+    required String id,
+    required int newCount,
+    bool failed = false,
+  }) => _invokeDataMap('subscription.record_check', {
+    'id': id,
+    'newCount': newCount,
+    'failed': failed,
+  });
+
+  // ── Booru Download Queue Persistence, Range Resume & Diagnostics (51d5aa4a1) ──
+
+  Future<Map<String, Object?>> listBooruDownloads({
+    String? state,
+    String? sourceId,
+  }) => _invokeDataMap('booru_download.list', {
+    if (state != null) 'state': state,
+    if (sourceId != null) 'sourceId': sourceId,
+  });
+
+  Future<Map<String, Object?>> enqueueBooruDownload(
+    Map<String, Object?> task,
+  ) => _invokeDataMap('booru_download.enqueue', task);
+
+  Future<Map<String, Object?>> pauseBooruDownload(String canonicalKey) =>
+      _invokeDataMap('booru_download.pause', {'canonicalKey': canonicalKey});
+
+  Future<Map<String, Object?>> resumeBooruDownload(String canonicalKey) =>
+      _invokeDataMap('booru_download.resume', {'canonicalKey': canonicalKey});
+
+  Future<Map<String, Object?>> cancelBooruDownload(String canonicalKey) =>
+      _invokeDataMap('booru_download.cancel', {'canonicalKey': canonicalKey});
+
+  Future<Map<String, Object?>> diagnoseBooruSite(
+    Map<String, Object?> siteConfig,
+  ) => _invokeDataMap('booru.diagnose_site', siteConfig);
+
+  Future<Map<String, Object?>> verifyBooruAccount(
+    Map<String, Object?> siteConfig,
+  ) => _invokeDataMap('booru.verify_account', siteConfig);
 }
