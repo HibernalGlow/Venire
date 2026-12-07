@@ -63,17 +63,17 @@ magick "$root/baseline_mobile_22_statistics.png" "$root/venire_mobile_22_statist
 | `12_library_bookmarks` | `ui.screen.ptilo_library_page` | 同界面 | Venire 侧栏多「下载」项；Venire 筛选行有「云端收藏(3)/云端镜像/本地留存 Keep(5)/稍后再看(0)/浏览历史(0)/屏蔽管理(1)」，基线筛选集合不同。 | FIX（P1：筛选/导航） |
 | `57_dialog_personal_profile` | `ui.dialog.ptilo_personal_profile_dialog` | 同界面 | 基线头像徽章为无字母绿圆，Venire 为绿底「F」；基线统计为「6 我的收藏 / 128 我的作品 / 0 关注画师 / 0 稍后再看」，Venire 为「3 云端收藏 / 6 插画作品 / 3 关注画师 / 0 稍后再看」；弹窗尺寸与作品卡色板不同。 | FIX（P1：口径/徽章） |
 | `16_r18` | `ui.screen.ptilo_r18_page` | 同界面 | 作品卡浅青/浅绿 vs 深绿/青绿渐变；卡片顺序与收藏数不同；筛选胶囊选中态一致。 | FIX（P1：色板） |
-| `17_recommendation_history` | `ui.screen.ptilo_recommendation_history_page` | 同页不同状态 | 基线为单个批次卡（灰色缩略图 + `ILLUST · 0 件` + 「定位批次/保留策略/导入 Shaft/删除」），Venire 为 6 行作品列表（无「删除」）。同页标题但状态与信息结构不同，不能判 1:1。 | FIX（P1：fixture 状态） |
+| `17_recommendation_history` | `ui.screen.ptilo_recommendation_history_page` | 同页不同状态（C 类：结构/状态不一致，未对齐） | 基线为单个批次卡（灰色缩略图 + `ILLUST · 0 件` + 「定位批次/保留策略/导入 Shaft/删除」），Venire 为 6 行作品列表（无「删除」）。本轮诊断：原版 harness 的批次 seed 为 `itemCount = 6` 但 `items = emptyList()`，把 `items` 临时改为 `VisualAuditFixtures.illusts` 并重拍后得到 `build/ui-review/rebaseline/desktop/17_recommendation_history.png`（1280×840）——原版仍为**折叠的单个批次卡**（此时显示 `6 件` + 缩略图拼贴 + `删除`），而 Venire 实现（`ptilo_extra_pages_and_panes.dart:717-780`）始终渲染批次摘要 + 作品行列表、没有折叠/展开交互。差异不是单纯 fixture 数据量，而是状态/结构不同；仅改时序与 fixture 无法对齐，需改 UI 交互或 Flutter 实现，**未覆盖基线**。 | FIX（P1：折叠卡 vs 展开列表；非单纯 fixture 问题） |
 | `15_watch_later` | `ui.screen.ptilo_watch_later_page` | 同界面（空态） | 基线空态卡更宽且居中、青色花形徽章；Venire 空态卡更窄且偏左上、绿色 cookie 徽章。 | FIX（P1：徽章/几何） |
 | `22_statistics` | `ui.screen.ptilo_statistics_page` | 同界面 | Venire 侧栏多「下载」项；基线时间胶囊「30 天」为浅绿填充，Venire 带 `✓`；基线「总览」为浅绿，Venire 深绿；基线关闭态开关带 `✗`，Venire 为普通描边。 | FIX（P1：选中态） |
 | `56_dialog_auth_manage` | `ui.dialog.ptilo_auth_manage_dialog` | 同界面 | 基线标题「Pixiv 账号登录与切换」，Venire「Pixiv 多账号与登录管理」；基线弹窗约 850px 宽，Venire 约 690px 且更高；基线按钮「浏览器 PKCE 登录 / Refresh Token 登录」，Venire「生成 PKCE OAuth 登录链接 / Token 登录」；Venire 多出添加账号图标。 | FIX（P1：文案/几何） |
-| `58_dialog_following_users` | `ui.dialog.ptilo_following_users_dialog` | 同页不同状态 | 基线为空态（「立即同步」按钮），Venire 显示 1 位画师「チイ」；基线标题「关注的创作者」，Venire「关注画师管理 (1)」。 | FIX（P1：fixture 状态） |
+| `58_dialog_following_users` | `ui.dialog.ptilo_following_users_dialog` | 同页不同状态（C 类：不同弹窗变体，未对齐） | 基线为空态（「立即同步」按钮），Venire 显示 1 位画师「チイ」；基线标题「关注的创作者」，Venire「关注画师管理 (1)」。本轮诊断：原版 `PtiloFollowingUsersDialog.kt:106-108,262-291` 默认 `bookmarkMirrorEnabled = true`，进入「本地镜像」变体（标题恒为「关注的创作者」，副标题「本地镜像 · …」），列表走本地镜像库；空态是镜像尚未同步的真实状态（顶部还显示「正在后台补齐 · 已同步 0 位」）。给采集加 `settleRealIoMs = 500L` 重拍后仍为空态（网络拉取在审计环境挂起，且镜像库无数据）；Venire 则是「公开与私密关注画师管理」在线列表变体。差异来自**弹窗变体/实现不同**，不是 fixture 数据量，超出「只改时序与 fixture」范围，**未覆盖基线**。 | FIX（P1：镜像变体 vs 在线变体；非单纯 fixture 问题） |
 | `23_me` | `ui.screen.ptilo_me_page` | 同界面 | 基线头像为绿色花形徽章，Venire 为圆角方「F」；基线作品卡浅青/浅绿，Venire 深绿/青绿；基线「插画卡片」预览为 3 张迷你卡，Venire 为文字列表。 | FIX（P1：徽章/预览） |
 
 ### 剩余差异与整改记录
 
-- 本轮**未修改任何 `flutter/` 或 `vendor/` 代码**（任务约束），上述 FIX 均待修复与复拍，不是已闭环。
-- 高频 P1：①作品卡色板（浅青/浅绿 → 深绿/青绿）在 6 条中复现；②侧栏多出「下载」入口；③徽章由花形/cookie 退化为圆角方或字母；④两处 fixture 状态不一致（17、58）。
+- 本轮**未修改 `flutter/` 代码或任何 UI 组件**；`17`/`58` 仅在 `build/ui-review/rebaseline/` 做了验证性重拍，未覆盖基线。17/58 经诊断均不是单纯 fixture 数据量问题，而是状态/结构或弹窗变体不同，属 C 类，需代码侧修复，不能靠重拍基线消除。
+- 高频 P1：①作品卡色板（浅青/浅绿 → 深绿/青绿）在 6 条中复现；②侧栏多出「下载」入口；③徽章由花形/cookie 退化为圆角方或字母；④`17`（折叠批次卡 vs 展开作品列表）与 `58`（本地镜像变体 vs 在线列表变体）状态/结构不一致。
 - 第 6 维「双端视口与深浅主题」未核对：`12b` 深色手机图已归档但未打开，不得据此宣称深色一致。
 - 本轮**不将任何一条升为 `VERIFIED`**。
 

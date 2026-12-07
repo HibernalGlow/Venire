@@ -71,14 +71,14 @@
 | 场景 | 账本条目 | 界面是否同一 | 桌面实测发现（1–5 维） | 结论 |
 | :--- | :--- | :--- | :--- | :--- |
 | `19_quick_review_start` | `ui.screen.quick_review_page` | 同界面 | 两侧标题「快速回顾」、副标题「仅图片 · 关注动态」、起始卡文案与按钮一致；基线起始卡为近全宽卡且左对齐，Venire 为窄卡且位于右半区，留白节奏明显不同。 | FIX（P1：几何/对齐） |
-| `21_quick_review_stack_lab` | `ui.pane.stack_review_playground_pane` | 同页不同内容 | 基线为完整「卡片栈回顾原型」：返回钮、`1/3` 胶囊、交互试验区、深色堆叠作品卡、收藏数、进度、上一张/下一张/展开多卡/重置队列按钮与开关。Venire 仅剩「卡片栈手感实时测试区」浅绿横条与「上下拖拽测试线物理手感（上次落点: returnToCollapsed）」调试文本，无舞台与操作按钮。 | FIX（P1：主视觉缺失 + 调试文案） |
+| `21_quick_review_stack_lab` | `ui.pane.stack_review_playground_pane` | 同页不同内容（C 类：Venire 退化） | 基线为完整「卡片栈回顾原型」：返回钮、`1/3` 胶囊、交互试验区、深色堆叠作品卡、收藏数、进度、上一张/下一张/展开多卡/重置队列按钮与开关。Venire 仅剩「卡片栈手感实时测试区」浅绿横条与「上下拖拽测试线物理手感（上次落点: returnToCollapsed）」调试文本，无舞台与操作按钮。本轮用现网原版代码重拍 `21_quick_review_stack_lab` 得到 `build/ui-review/rebaseline/desktop/21_quick_review_stack_lab.png`（1280×840）：原版当前仍渲染完整卡片栈舞台（标题现为「卡片栈回顾」、`1/3` 胶囊、深色堆叠卡、进度 `当前 1/8`、切换下一张/展开多卡/重置队列按钮），确认不是基线采集参数问题，**未覆盖基线**。Venire 侧简化横条与调试文本是真实退化，属代码问题，不得靠重拍基线掩盖。 | FIX（P1：Venire 主视觉缺失 + 调试文案；非基线问题） |
 | `46_inspector_illust_side` | `ui.pane.ptilo_illust_inspector_pane` | 同界面 | 基线详情面板停靠在左（约 x=30–500），右侧为作品评论与相关作品推荐；Venire 详情面板停靠在右（约 x=970–1250），左侧为大面积空白画布，评论/推荐移到下方。两侧为同一界面但停靠侧镜像、列结构不同。 | FIX（P1：镜像布局） |
 | `48_inspector_novel` | `ui.pane.ptilo_novel_inspector_pane` | 同界面 | 两侧标题「小说详情」、小说名、系列、字数/收藏、标签与简介一致；基线「开始阅读」按钮较窄且另有次级横条，Venire 按钮近满宽；基线作品评论面板带有二级条形区，Venire 无；收藏/分享按钮位置不同。 | FIX（P1：按钮宽度/次级栏） |
 
 ### 剩余差异与整改记录
 
-- 本轮**未修改任何 `flutter/` 或 `vendor/` 代码**（任务约束），上述 FIX 均待修复与复拍。
-- `21` 的缺口与本切片原结论一致（实验室仅有手感测试卡，不能用实际回顾截图替代），且 Venire 截图仍带 `returnToCollapsed` 调试文本；`46` 的左右镜像是新的明确 P1。
+- 本轮**未修改 `flutter/` 代码或任何 UI 组件**；21 仅在 `build/ui-review/rebaseline/` 做了验证性重拍，未覆盖 `docs/parity/screenshots/` 基线。其余 FIX 仍待修复与复拍。
+- `21` 判定为 **C 类（Venire 侧退化）**：重拍证明原版当前确为完整卡片栈实验室，Venire 截图仅有手感测试横条且带 `returnToCollapsed` 调试文本；该缺口不能靠重拍基线消除，需修复 Venire 代码。`46` 的左右镜像仍是明确 P1。
 - 第 6 维未核对：`50–53` 阅读器本体按 ADR-0015 仍不纳入本切片，本轮也未打开移动端/深色截图。
 - 本轮**不将任何一条升为 `VERIFIED`**。
 

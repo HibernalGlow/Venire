@@ -129,12 +129,27 @@ class MigrationTest(unittest.TestCase):
         self.assertTrue(image.is_file())
         self.assertTrue((copy / "01.webp").is_file())
 
-    def test_rossi_does_not_publish_if_download_points_at_breeze(self):
+    def test_rossi_keeps_breeze_download_in_place(self):
         breeze = self.support / "com.zephyr.breeze/files/downloads/source/book"
         breeze.mkdir(parents=True)
         picture = breeze / "01.webp"
         picture.write_bytes(b"upstream")
         self.prepare_download(breeze)
+        migrate(self.home, "rossi", self.no_open_files)
+        target = self.freya / "data/rossi"
+        self.assertTrue((self.freya / "metadata/rossi.active").exists())
+        with closing(sqlite3.connect(target / "db/breeze_db.sqlite3")) as db:
+            self.assertEqual(db.execute("SELECT storageRoot FROM UnifiedComicDownload").fetchone(), (str(breeze),))
+        self.assertFalse((target / "files/downloads/source/book").exists())
+        self.assertEqual(list(target.rglob("*.webp")), [])
+        self.assertEqual(picture.read_bytes(), b"upstream")
+
+    def test_rossi_refuses_breeze_path_outside_downloads(self):
+        other = self.support / "com.zephyr.breeze/other/source/book"
+        other.mkdir(parents=True)
+        picture = other / "01.webp"
+        picture.write_bytes(b"upstream")
+        self.prepare_download(other)
         with self.assertRaisesRegex(Unsafe, "未确认的旧目录"):
             migrate(self.home, "rossi", self.no_open_files)
         self.assertFalse((self.freya / "metadata/rossi.active").exists())
@@ -176,14 +191,46 @@ class MigrationTest(unittest.TestCase):
         self.assertEqual(wal.read_bytes(), old_wal)
         self.assertEqual((self.freya / "metadata/ptilo.active").read_text().strip(), "room-v1")
 
-    def test_ptilo_parallel_engines_known_legacy_and_rust_only_are_refused(self):
+    def test_ptilo_rust_only_and_known_legacy_are_refused(self):
         db_at(self.home / ".ptilo/ptilo_rust.db", 2)
         with self.assertRaisesRegex(Unsafe, "仍需要 Room"):
             select(self.home, "ptilo", self.no_open_files)
         db_at(self.home / ".ptilo/ptilo_room.db", 1)
+        db_at(self.home / ".ptilo/ptilo_desktop.db", 3)
         with self.assertRaisesRegex(Unsafe, "多库"):
             migrate(self.home, "ptilo", self.no_open_files)
         self.assertFalse((self.freya / "data/ptilo").exists())
+
+    def dual_source(self, strict=False):
+        ptilo = self.home / ".ptilo"
+        db_at(ptilo / "ptilo_room.db", 1)
+        db_at(ptilo / "ptilo_rust.db", 2)
+        ptilo.joinpath("rust_bridge.log").write_text("started\n")
+        if strict:
+            ptilo.joinpath("rust_bridge_config.properties").write_text("strictRustNoFallback=true\n")
+        return ptilo
+
+    def test_ptilo_room_and_rust_select_dual_without_logs(self):
+        self.dual_source()
+        _, files, mode, _ = select(self.home, "ptilo", self.no_open_files)
+        self.assertEqual(mode, "dual-v1")
+        self.assertNotIn("rust_bridge.log", files)
+
+    def test_ptilo_dual_with_strict_native_mode_migrates_both(self):
+        self.dual_source(strict=True)
+        migrate(self.home, "ptilo", self.no_open_files)
+        data = self.freya / "data/ptilo"
+        self.assertEqual((self.freya / "metadata/ptilo.active").read_text().strip(), "dual-v1")
+        self.assertEqual((page(data / "ptilo_room.db"), page(data / "ptilo_rust.db")), (1, 2))
+        self.assertFalse((data / "rust_bridge.log").exists())
+
+    def test_ptilo_dual_rollback_keeps_freya_copy(self):
+        ptilo = self.dual_source()
+        migrate(self.home, "ptilo", self.no_open_files)
+        ptilo.joinpath("rust_bridge.log").write_text("restarted\n")
+        rollback(self.home, "ptilo", self.no_open_files)
+        self.assertFalse((self.freya / "metadata/ptilo.active").exists())
+        self.assertEqual(page(self.freya / "data/ptilo/ptilo_rust.db"), 2)
 
     def test_ptilo_room_with_strict_native_mode_is_refused(self):
         old = self.home / ".ptilo/ptilo_room.db"
