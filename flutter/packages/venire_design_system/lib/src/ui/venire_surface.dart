@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../expressive_motion.dart';
 import '../expressive_shapes.dart';
+import '../motion/venire_motion_theme.dart';
 import '../venire_motion_tier.dart';
 import '../venire_prism_motion_wrappers.dart';
 
@@ -46,6 +47,7 @@ class VenireSurfaceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isInteractive = onTap != null || onLongPress != null;
+    final duration = context.venireMotionDuration(VenireMotion.fastEffects);
 
     final Color bg = switch (variant) {
       VenireSurfaceVariant.tonal =>
@@ -74,24 +76,32 @@ class VenireSurfaceCard extends StatelessWidget {
                 : BorderSide.none,
         };
 
-    Widget body = Padding(padding: padding, child: child);
+    final shape = RoundedSuperellipseBorder(
+      borderRadius: borderRadius,
+      side: side,
+    );
+
+    Widget body = AnimatedContainer(
+      duration: duration,
+      curve: VenireMotion.standardSpatialCurve,
+      decoration: ShapeDecoration(color: bg, shape: shape),
+      padding: padding,
+      child: child,
+    );
     if (isInteractive) {
       body = InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
-        borderRadius: borderRadius,
+        customBorder: shape,
         child: body,
       );
     }
 
     Widget surface = Material(
-      color: bg,
+      type: MaterialType.transparency,
       elevation: variant == VenireSurfaceVariant.elevated ? 1.5 : 0,
       shadowColor: scheme.shadow.withValues(alpha: 0.16),
-      shape: RoundedSuperellipseBorder(
-        borderRadius: borderRadius,
-        side: side,
-      ),
+      shape: shape,
       clipBehavior: Clip.antiAlias,
       child: body,
     );
@@ -104,6 +114,91 @@ class VenireSurfaceCard extends StatelessWidget {
       surface = Padding(padding: margin!, child: surface);
     }
     return surface;
+  }
+}
+
+/// 默认带物理动效的通用交互表面基座（替代手写 `InkWell + Container`）：
+/// - 自动读取 [VenireMotionTheme] 时长与曲线；
+/// - 按压时在 `radius` ↔ `pressedRadius` 之间执行超椭圆形变；
+/// - 仅在 `rich` 档位且可交互时挂载 [VenireElasticPress]，低档位零控制器开销。
+class VenireInteractiveSurface extends StatefulWidget {
+  const VenireInteractiveSurface({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.onLongPress,
+    this.radius = VenireShapes.medium,
+    this.pressedRadius = VenireShapes.small,
+    this.color,
+    this.side = BorderSide.none,
+    this.padding,
+    this.constraints,
+    this.pressFeedback = true,
+  });
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final double radius;
+  final double pressedRadius;
+  final Color? color;
+  final BorderSide side;
+  final EdgeInsetsGeometry? padding;
+  final BoxConstraints? constraints;
+  final bool pressFeedback;
+
+  @override
+  State<VenireInteractiveSurface> createState() =>
+      _VenireInteractiveSurfaceState();
+}
+
+class _VenireInteractiveSurfaceState extends State<VenireInteractiveSurface> {
+  bool _pressed = false;
+
+  void _handleHighlightChanged(bool highlighted) {
+    if (_pressed == highlighted) return;
+    setState(() => _pressed = highlighted);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final motion = VenireMotionTheme.of(context);
+    final isInteractive = widget.onTap != null || widget.onLongPress != null;
+    final effectiveRadius =
+        (isInteractive && _pressed) ? widget.pressedRadius : widget.radius;
+    final shape = RoundedSuperellipseBorder(
+      borderRadius: BorderRadius.circular(effectiveRadius),
+      side: widget.side,
+    );
+
+    Widget content = AnimatedContainer(
+      duration: motion.effectiveSpatial(context),
+      curve: motion.effectiveSpatialCurve(context),
+      constraints: widget.constraints,
+      padding: widget.padding,
+      decoration: ShapeDecoration(color: widget.color, shape: shape),
+      child: widget.child,
+    );
+
+    content = Material(
+      type: MaterialType.transparency,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: isInteractive
+          ? InkWell(
+              onTap: widget.onTap,
+              onLongPress: widget.onLongPress,
+              onHighlightChanged: _handleHighlightChanged,
+              customBorder: shape,
+              child: content,
+            )
+          : content,
+    );
+
+    if (!motion.enableElasticPress || !isInteractive || !widget.pressFeedback) {
+      return content;
+    }
+    return VenireElasticPress(child: content);
   }
 }
 

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:prism_ui/fade_box.dart' as prism_fade;
 
 import '../expressive_shapes.dart';
-import '../venire_motion_tier.dart';
+import '../motion/venire_motion_theme.dart';
 import '../venire_prism_bridge.dart';
-import '../venire_prism_motion.dart';
+import '../venire_prism_motion_wrappers.dart';
 
 /// 统一 M3E 对话框壳体（融合 Rossi `showCalmDialog` 与 FlClash `FadeScaleEnterBox`）：
 /// - 28dp M3E 圆角 + `surfaceContainerHigh` 表面层级；
@@ -118,7 +119,8 @@ class VenireDialogShell extends StatelessWidget {
   }
 }
 
-/// 统一弹窗入口：自动套用 FlClash `FadeScaleEnterBox` 弹簧缩放淡入动效。
+/// 统一弹窗入口：自动复用 FlClash `showVenireFloatingDialog` 物理弹簧出入场动效，
+/// 并在 `reduced` / `off` 档位自动降级为轻淡入或零帧直出。
 Future<T?> showVenireDialog<T>({
   required BuildContext context,
   required String title,
@@ -130,41 +132,67 @@ Future<T?> showVenireDialog<T>({
   bool barrierDismissible = true,
   bool scrollable = true,
 }) {
-  final tier = VenireMotionScope.of(context);
-
-  Widget buildShell(BuildContext dialogContext) => VenireDialogShell(
-    title: title,
-    subtitle: subtitle,
-    icon: icon,
-    maxWidth: maxWidth,
-    scrollable: scrollable,
-    actions: actionsBuilder?.call(dialogContext) ?? const [],
-    child: builder(dialogContext),
+  return showVenireFloatingDialog<T>(
+    context: context,
+    dismissible: barrierDismissible,
+    child: Builder(
+      builder: (dialogContext) => VenireDialogShell(
+        title: title,
+        subtitle: subtitle,
+        icon: icon,
+        maxWidth: maxWidth,
+        scrollable: scrollable,
+        actions: actionsBuilder?.call(dialogContext) ?? const [],
+        child: builder(dialogContext),
+      ),
+    ),
   );
+}
 
-  if (tier.isOff) {
-    return showGeneralDialog<T>(
-      context: context,
-      barrierDismissible: barrierDismissible,
-      barrierLabel: barrierDismissible
-          ? MaterialLocalizations.of(context).modalBarrierDismissLabel
-          : null,
-      barrierColor: Colors.black54,
-      transitionDuration: Duration.zero,
-      pageBuilder: (dialogContext, _, _) => buildShell(dialogContext),
-    );
-  }
+/// 统一浮层入口（适用于自定义面板、快捷中枢、无固定标题壳的悬浮层）：
+/// - 自动包裹 `VenirePrismThemeBridge` 与 `FadeScaleEnterBox`（Ptilo CMP 风格缩放淡入）；
+/// - 自动遵循 [VenireMotionTheme] 与 `MediaQuery.disableAnimationsOf`，在 `off` 档位零帧直出。
+Future<T?> showVenireOverlay<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool barrierDismissible = true,
+  Color? barrierColor,
+  AlignmentGeometry alignment = Alignment.center,
+}) {
+  final motion = VenireMotionTheme.of(context);
+  final scheme = Theme.of(context).colorScheme;
+  final effectiveBarrierColor =
+      barrierColor ?? scheme.scrim.withValues(alpha: 0.36);
+  final barrierLabel = barrierDismissible
+      ? MaterialLocalizations.of(context).modalBarrierDismissLabel
+      : null;
+  final duration = motion.effectiveEffects(context);
 
-  return showDialog<T>(
+  return showGeneralDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
-    builder: (dialogContext) {
-      final shell = buildShell(dialogContext);
-      if (tier == VenireMotionTier.reduced ||
-          MediaQuery.disableAnimationsOf(dialogContext)) {
-        return shell;
+    barrierLabel: barrierLabel,
+    barrierColor: effectiveBarrierColor,
+    transitionDuration: duration,
+    pageBuilder: (overlayContext, _, _) => VenirePrismThemeBridge(
+      child: SafeArea(
+        child: Align(
+          alignment: alignment,
+          child: Builder(builder: builder),
+        ),
+      ),
+    ),
+    transitionBuilder: (overlayContext, animation, _, page) {
+      if (duration == Duration.zero) {
+        return page;
       }
-      return FadeScaleEnterBox(child: shell);
+      if (!motion.enableSpatial) {
+        return FadeTransition(opacity: animation, child: page);
+      }
+      return FadeTransition(
+        opacity: animation,
+        child: prism_fade.FadeScaleEnterBox(child: page),
+      );
     },
   );
 }

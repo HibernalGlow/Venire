@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../expressive_motion.dart';
 import '../expressive_shapes.dart';
+import '../motion/venire_motion_theme.dart';
 import '../venire_motion_tier.dart';
 import 'venire_feedback.dart';
+import 'venire_surface.dart';
 
 /// 紧凑胶囊徽标（参考 Rossi `CalmBadge` + M3E 全圆角语法）。
 class VenireBadge extends StatelessWidget {
@@ -181,5 +183,170 @@ class VenireSegmentedTabs<T> extends StatelessWidget {
     );
 
     return expand ? Expanded(child: child) : child;
+  }
+}
+
+/// 零样板可切换胶囊按钮（对齐 Ptilo CMP 选中态圆角形变 + 超椭圆边界）：
+/// 后续新增筛选条、标签页胶囊、二级维度按钮直接使用即可自动获得圆角形变与临界阻尼过渡。
+class VenireAnimatedPill extends StatelessWidget {
+  const VenireAnimatedPill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+    this.minHeight = 36,
+    this.unselectedRadius = VenireShapes.medium,
+    this.padding = const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+  final double minHeight;
+  final double unselectedRadius;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final duration = context.venireMotionDuration(VenireMotion.fastEffects);
+    final shape = VenireShapes.allShape(
+      selected ? minHeight / 2 : unselectedRadius,
+    );
+    final fg = selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant;
+
+    return Material(
+      type: MaterialType.transparency,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        customBorder: shape,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: duration,
+          curve: VenireMotion.standardSpatialCurve,
+          constraints: BoxConstraints(minHeight: minHeight),
+          decoration: ShapeDecoration(
+            color: selected
+                ? scheme.primaryContainer
+                : scheme.surfaceContainerHigh,
+            shape: shape,
+          ),
+          padding: padding,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 16, color: fg),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: fg,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 统一可选胶囊基座（复刻 Ptilo CMP `ToggleButtonShapes`）：
+/// 选中态自动在 `12dp <-> 24dp` 之间做超椭圆形变、按压收缩至 `8dp`、
+/// 前景色/背景色平滑插值，并按 [VenireMotionTheme] 自动挂载弹性按压与降级。
+class VenireSelectablePill extends StatelessWidget {
+  const VenireSelectablePill({
+    super.key,
+    required this.selected,
+    required this.label,
+    required this.onTap,
+    this.icon,
+    this.trailing,
+    this.selectedRadius = VenireShapes.extraLarge,
+    this.unselectedRadius = VenireShapes.medium,
+    this.pressedRadius = VenireShapes.small,
+    this.selectedColor,
+    this.unselectedColor,
+    this.selectedForegroundColor,
+    this.unselectedForegroundColor,
+    this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+    this.minHeight,
+  });
+
+  final bool selected;
+  final String label;
+  final VoidCallback onTap;
+  final IconData? icon;
+  final Widget? trailing;
+  final double selectedRadius;
+  final double unselectedRadius;
+  final double pressedRadius;
+  final Color? selectedColor;
+  final Color? unselectedColor;
+  final Color? selectedForegroundColor;
+  final Color? unselectedForegroundColor;
+  final EdgeInsetsGeometry padding;
+  final double? minHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final motion = VenireMotionTheme.of(context);
+    final fg = selected
+        ? (selectedForegroundColor ?? cs.onSecondaryContainer)
+        : (unselectedForegroundColor ?? cs.onSurfaceVariant);
+    final bg = selected
+        ? (selectedColor ?? cs.secondaryContainer)
+        : (unselectedColor ?? cs.surfaceContainerHigh);
+    final baseStyle =
+        Theme.of(context).textTheme.labelLarge ?? const TextStyle(fontSize: 13);
+
+    return VenireInteractiveSurface(
+      onTap: onTap,
+      radius: selected ? selectedRadius : unselectedRadius,
+      pressedRadius: pressedRadius,
+      color: bg,
+      padding: padding,
+      constraints: minHeight != null
+          ? BoxConstraints(minHeight: minHeight!)
+          : null,
+      child: AnimatedDefaultTextStyle(
+        duration: motion.effectiveSpatial(context),
+        curve: motion.effectiveSpatialCurve(context),
+        style: baseStyle.copyWith(
+          color: fg,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 16, color: fg),
+              const SizedBox(width: 6),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                softWrap: false,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (trailing != null) ...[
+              const SizedBox(width: 6),
+              trailing!,
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }

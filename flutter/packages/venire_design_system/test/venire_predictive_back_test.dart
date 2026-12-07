@@ -1,7 +1,26 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venire_design_system/venire_design_system.dart';
+
+Future<void> _sendBackGesture(
+  WidgetTester tester,
+  String method, [
+  Map<String, Object?>? arguments,
+]) async {
+  await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+    SystemChannels.backGesture.name,
+    const StandardMethodCodec().encodeMethodCall(MethodCall(method, arguments)),
+    (ByteData? _) {},
+  );
+}
+
+Map<String, Object?> _gestureEvent(double progress) => <String, Object?>{
+  'touchOffset': <Object?>[10.0, 100.0],
+  'progress': progress,
+  'swipeEdge': 0,
+};
 
 void main() {
   test('ExpressiveThemePack 为 Android 配置 VenirePredictiveBackPageTransitionsBuilder', () {
@@ -15,6 +34,7 @@ void main() {
   testWidgets(
     'VenirePredictiveBackPageTransitionsBuilder 对重复 start / 中途 pop / commit 后孤立 cancel 保持手势计数归零',
     (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
       final navKey = GlobalKey<NavigatorState>();
       var homeTapCount = 0;
 
@@ -50,24 +70,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      const startEvt = PredictiveBackEvent.fromMap(<String, dynamic>{
-        'touchOffset': <double>[10.0, 200.0],
-        'progress': 0.1,
-        'swipeEdge': 0,
-      });
-      const updateEvt = PredictiveBackEvent.fromMap(<String, dynamic>{
-        'touchOffset': <double>[60.0, 200.0],
-        'progress': 0.4,
-        'swipeEdge': 0,
-      });
-
-      final binding = tester.binding;
-      expect(binding.handleStartBackGesture(startEvt), isTrue);
-      // 模拟 OEM 重复派发 startBackGesture
-      expect(binding.handleStartBackGesture(updateEvt), isTrue);
-      binding.handleCommitBackGesture();
-      // 模拟平台在 commit 后重发 cancelBackGesture
-      binding.handleCancelBackGesture();
+      await _sendBackGesture(tester, 'startBackGesture', _gestureEvent(0.0));
+      await tester.pump();
+      await _sendBackGesture(tester, 'startBackGesture', _gestureEvent(0.15));
+      await tester.pump();
+      await _sendBackGesture(tester, 'commitBackGesture');
+      await _sendBackGesture(tester, 'cancelBackGesture');
       await tester.pumpAndSettle();
 
       expect(navKey.currentState!.userGestureInProgress, isFalse);
@@ -82,13 +90,18 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(binding.handleStartBackGesture(startEvt), isTrue);
+      await _sendBackGesture(tester, 'startBackGesture', _gestureEvent(0.0));
+      await tester.pump();
       navKey.currentState!.pop();
+      await tester.pumpAndSettle();
+      await _sendBackGesture(tester, 'commitBackGesture');
       await tester.pumpAndSettle();
 
       expect(navKey.currentState!.userGestureInProgress, isFalse);
       await tester.tap(find.byKey(const ValueKey('home_btn')));
       expect(homeTapCount, 2);
+
+      debugDefaultTargetPlatformOverride = null;
     },
   );
 
@@ -109,36 +122,28 @@ void main() {
       ),
     );
 
-    const startEvt = PredictiveBackEvent.fromMap(<String, dynamic>{
-      'touchOffset': <double>[12.0, 200.0],
-      'progress': 0.15,
-      'swipeEdge': 0,
-    });
-    const midEvt = PredictiveBackEvent.fromMap(<String, dynamic>{
-      'touchOffset': <double>[80.0, 200.0],
-      'progress': 0.5,
-      'swipeEdge': 0,
-    });
-
-    final binding = tester.binding;
-    expect(binding.handleStartBackGesture(startEvt), isTrue);
+    await _sendBackGesture(tester, 'startBackGesture', _gestureEvent(0.15));
     await tester.pump();
-    binding.handleUpdateBackGestureProgress(midEvt);
+    await _sendBackGesture(
+      tester,
+      'updateBackGestureProgress',
+      _gestureEvent(0.5),
+    );
     await tester.pump();
     expect(find.byType(ClipRRect), findsOneWidget);
     expect(backCount, 0);
 
     // 取消手势：不触发 onBack 且平滑归位
-    binding.handleCancelBackGesture();
+    await _sendBackGesture(tester, 'cancelBackGesture');
     await tester.pumpAndSettle();
     expect(backCount, 0);
     expect(find.byType(ClipRRect), findsNothing);
 
     // 再次发起并提交：触发一次 onBack，重复提交被忽略
-    expect(binding.handleStartBackGesture(startEvt), isTrue);
+    await _sendBackGesture(tester, 'startBackGesture', _gestureEvent(0.15));
     await tester.pump();
-    binding.handleCommitBackGesture();
-    binding.handleCommitBackGesture();
+    await _sendBackGesture(tester, 'commitBackGesture');
+    await _sendBackGesture(tester, 'commitBackGesture');
     await tester.pumpAndSettle();
     expect(backCount, 1);
   });
