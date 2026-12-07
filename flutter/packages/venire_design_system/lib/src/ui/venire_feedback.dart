@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../expressive_shapes.dart';
+import '../venire_motion_tier.dart';
 import '../venire_prism_bridge.dart';
 import '../venire_prism_motion.dart';
+import '../venire_ui_strings.dart';
 
 /// 语义色调（融合 Rossi CalmUI 语义反馈与 Material 3 Expressive ColorScheme）。
 enum VenireTone {
@@ -96,6 +98,59 @@ abstract final class VenireToast {
         final scheme = Theme.of(overlayContext).colorScheme;
         final colors = resolveVenireToneColors(scheme, tone);
         final resolvedIcon = icon ?? _defaultIconForTone(tone);
+        final toastCard = Material(
+          key: const ValueKey('venire_toast_surface'),
+          color: colors.container,
+          elevation: 6,
+          shadowColor: scheme.shadow.withValues(alpha: 0.22),
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(VenireShapes.full),
+            side: BorderSide(color: colors.accent.withValues(alpha: 0.2)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (resolvedIcon != null) ...[
+                  Icon(resolvedIcon, size: 18, color: colors.onContainer),
+                  const SizedBox(width: 8),
+                ],
+                Flexible(
+                  child: Text(
+                    message,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(overlayContext).textTheme.labelLarge
+                        ?.copyWith(
+                          color: colors.onContainer,
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
+                ),
+                if (actionLabel != null && onAction != null) ...[
+                  const SizedBox(width: 10),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: colors.accent,
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      minimumSize: Size.zero,
+                    ),
+                    onPressed: () {
+                      dismiss();
+                      onAction();
+                    },
+                    child: Text(actionLabel),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
         return IgnorePointer(
           ignoring: actionLabel == null,
           child: SafeArea(
@@ -109,72 +164,9 @@ abstract final class VenireToast {
                   alignment == Alignment.bottomCenter ? 24 + padding.bottom : 16,
                 ),
                 child: VenirePrismThemeBridge(
-                  child: FadeScaleEnterBox(
-                    child: Material(
-                      key: const ValueKey('venire_toast_surface'),
-                      color: colors.container,
-                      elevation: 6,
-                      shadowColor: scheme.shadow.withValues(alpha: 0.22),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(VenireShapes.full),
-                        side: BorderSide(
-                          color: colors.accent.withValues(alpha: 0.2),
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (resolvedIcon != null) ...[
-                              Icon(
-                                resolvedIcon,
-                                size: 18,
-                                color: colors.onContainer,
-                              ),
-                              const SizedBox(width: 8),
-                            ],
-                            Flexible(
-                              child: Text(
-                                message,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(overlayContext)
-                                    .textTheme
-                                    .labelLarge
-                                    ?.copyWith(
-                                      color: colors.onContainer,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                              ),
-                            ),
-                            if (actionLabel != null && onAction != null) ...[
-                              const SizedBox(width: 10),
-                              TextButton(
-                                style: TextButton.styleFrom(
-                                  foregroundColor: colors.accent,
-                                  visualDensity: VisualDensity.compact,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
-                                  ),
-                                  minimumSize: Size.zero,
-                                ),
-                                onPressed: () {
-                                  dismiss();
-                                  onAction();
-                                },
-                                child: Text(actionLabel),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                  child: VenireMotionScope.isOff(overlayContext)
+                      ? toastCard
+                      : FadeScaleEnterBox(child: toastCard),
                 ),
               ),
             ),
@@ -226,7 +218,7 @@ class VenireStatusBanner extends StatelessWidget {
 
     final card = Material(
       color: colors.container,
-      shape: RoundedRectangleBorder(
+      shape: RoundedSuperellipseBorder(
         borderRadius: BorderRadius.circular(20),
         side: BorderSide(color: colors.accent.withValues(alpha: 0.18)),
       ),
@@ -288,7 +280,7 @@ class VenireStatusBanner extends StatelessWidget {
       ),
     );
 
-    if (!animate || MediaQuery.disableAnimationsOf(context)) {
+    if (!animate || VenireMotionScope.isOff(context)) {
       return card;
     }
     return FadeScaleEnterBox(child: card);
@@ -375,14 +367,16 @@ class VenireErrorState extends StatelessWidget {
     required this.title,
     this.message,
     this.onRetry,
-    this.retryLabel = '重试',
+    this.retryLabel,
     this.icon = Icons.error_outline_rounded,
   });
 
   final String title;
   final String? message;
   final VoidCallback? onRetry;
-  final String retryLabel;
+
+  /// 为 null 时回退到 [VenireUiStringsScope] 注入的词条。
+  final String? retryLabel;
   final IconData icon;
 
   @override
@@ -431,7 +425,9 @@ class VenireErrorState extends StatelessWidget {
                 FilledButton.tonalIcon(
                   onPressed: onRetry,
                   icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: Text(retryLabel),
+                  label: Text(
+                    retryLabel ?? VenireUiStringsScope.of(context).retry,
+                  ),
                 ),
               ],
             ],
@@ -466,7 +462,7 @@ class _VenireSkeletonBoxState extends State<VenireSkeletonBox>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final disableAnimations = VenireMotionScope.isOff(context);
     if (disableAnimations) {
       _controller?.dispose();
       _controller = null;

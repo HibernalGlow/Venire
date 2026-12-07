@@ -115,6 +115,7 @@ void main() {
                 VenireErrorState(
                   title: '加载失败',
                   message: '网络超时',
+                  retryLabel: '重试',
                   onRetry: () => retried = true,
                 ),
                 const VenireSkeletonBox(width: 120, height: 18),

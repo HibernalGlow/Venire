@@ -41,9 +41,13 @@ export 'package:m3_expressive/material_shapes.dart' show MaterialShapeBorder;
 export 'package:m3e_collection/m3e_collection.dart';
 
 export 'src/expressive_motion.dart';
+export 'src/venire_motion_tier.dart';
 export 'src/expressive_shapes.dart';
 export 'src/theme_pack.dart';
 export 'src/venire_theme.dart';
+export 'src/venire_ui_strings.dart';
+
+export 'src/calm/calm.dart';
 
 export 'src/expressive_settings_list.dart';
 export 'src/expressive_control_tokens.dart';
@@ -52,10 +56,22 @@ export 'src/venire_color_scheme_adapter.dart' show toMaterialUiColorScheme;
 export 'src/venire_system_colors.dart';
 export 'src/venire_floating_navigation.dart';
 export 'src/venire_prism_bridge.dart';
+export 'src/venire_prism_controls.dart';
+export 'src/venire_prism_kit.dart';
 export 'src/venire_prism_motion.dart';
+export 'src/venire_prism_motion_wrappers.dart';
 export 'src/venire_more_menu.dart';
-export 'src/venire_navigation_kit.dart';
+export 'src/venire_navigation_kit.dart' hide VenireSidebarMode;
+export 'src/navigation/venire_action_group.dart';
+export 'src/navigation/venire_dock.dart';
+export 'src/navigation/venire_dock_renderers.dart';
+export 'src/navigation/venire_navigation_customization_dialog.dart';
+export 'src/navigation/venire_navigation_entries.dart';
+export 'src/navigation/venire_predictive_back.dart';
+export 'src/navigation/venire_sidebar.dart';
 export 'src/ui/venire_chips_and_badges.dart';
 export 'src/ui/venire_dialog.dart';
 export 'src/ui/venire_feedback.dart';
+export 'src/ui/venire_masonry_grid.dart';
+export 'src/ui/venire_preview_stage.dart';
 export 'src/ui/venire_surface.dart';

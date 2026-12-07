@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../expressive_motion.dart';
 import '../expressive_shapes.dart';
+import '../venire_motion_tier.dart';
 import 'venire_feedback.dart';
 
 /// 紧凑胶囊徽标（参考 Rossi `CalmBadge` + M3E 全圆角语法）。
@@ -97,8 +98,7 @@ class VenireSegmentedTabs<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final reduced = MediaQuery.disableAnimationsOf(context);
-    final duration = reduced ? Duration.zero : VenireMotion.fastEffects;
+    final duration = context.venireMotionDuration(VenireMotion.fastEffects);
 
     return Container(
       padding: const EdgeInsets.all(3),
