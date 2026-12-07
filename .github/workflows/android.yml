@@ -21,16 +21,10 @@ name: Android 构建（Venire unified）
 #   repo:{HibernalGlow@154863885,zplazmaz@292487168}/{rossi@*,Venire@*}:ref:refs/heads/main
 
 on:
+  # 只出货发布 key 签名包：不提供 debug 档，杜绝 runner 上临时生成的
+  # debug.keystore 被当成产物。debug/profile/release 共用发布 key 与包名，
+  # 由 build.gradle.kts 的 afterEvaluate 门禁保证（禁止 applicationIdSuffix）。
   workflow_dispatch:
-    inputs:
-      flavor:
-        description: "release（默认，发布 key 签名）或 debug（debug key，仅排查用）"
-        required: false
-        default: "release"
-        type: choice
-        options:
-          - release
-          - debug
   push:
     branches: [main]
     paths:
@@ -152,7 +146,6 @@ jobs:
       # 必须排在构建之前：gradle 在 configure 阶段就要读到 key.properties，
       # 晚一步写就等于整个包用 debug key 签了。
       - name: 从 Infisical 拉取签名密钥 (OIDC)
-        if: ${{ github.event.inputs.flavor != 'debug' }}
         uses: Infisical/secrets-action@v1.0.9
         with:
           method: "oidc"
@@ -166,7 +159,6 @@ jobs:
       # 各自演化）。它的 ANDROID 基准是 parents[2]/android，即脚本所在 app 的
       # android 目录 —— 所以必须从 vendor/rossi 目录里跑，不能从 unified 跑。
       - name: 写入 Android 签名材料
-        if: ${{ github.event.inputs.flavor != 'debug' }}
         working-directory: vendor/rossi
         run: |
           python3 script/android/prepare_signing_from_infisical.py
@@ -182,7 +174,6 @@ jobs:
       # 所以这里**不复制**：签名材料只由上面那一步写一份，单一真源，
       # CI 与本地行为完全一致。
       - name: 确认 unified 能读到签名材料
-        if: ${{ github.event.inputs.flavor != 'debug' }}
         working-directory: .
         run: |
           set -euo pipefail
@@ -414,11 +405,6 @@ jobs:
           BT=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -maxdepth 1 -mindepth 1 -type d | sort | tail -1)
           "$BT/apksigner" verify --print-certs "$APK" | tee /tmp/certs.txt
 
-          if [ "${{ github.event.inputs.flavor }}" = "debug" ]; then
-            echo "debug 档：跳过发布 key 校验"
-            exit 0
-          fi
-
           EXPECTED=d0e198f57caa454a7e9424cc7595bfb434513f96c93a035c7b5f6d21e47e6ba1
           # apksigner 的原始行形如：
           #   V3.0 Signer: certificate SHA-256 digest: d0e198f5...
@@ -450,6 +436,6 @@ jobs:
       - name: 上传 APK
         uses: actions/upload-artifact@v6
         with:
-          name: ${{ env.APK_NAME }}-${{ github.event.inputs.flavor || 'release' }}
+          name: ${{ env.APK_NAME }}-release
           path: ${{ steps.rename.outputs.apk_path }}
           if-no-files-found: error
