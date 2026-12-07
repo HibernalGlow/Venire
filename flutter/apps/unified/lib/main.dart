@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:module_fushi/module_fushi.dart';
 import 'package:module_prisma/module_prisma.dart';
@@ -17,6 +19,12 @@ const String _defaultEntry = String.fromEnvironment(
   'VENIRE_ENTRY',
   defaultValue: 'rossi',
 );
+
+const MethodChannel _freyaStoreChannel = MethodChannel(
+  'com.hibernalglow.freya/store',
+);
+final GlobalKey<NavigatorState> _unifiedNavigatorKey =
+    GlobalKey<NavigatorState>();
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -108,25 +116,146 @@ Widget buildUnifiedApp({
     _ => null,
   };
   return PtiloLocaleHost(
-    builder: (_, locale) => VenireApp(
-      title: 'Venire',
-      preferredEntryModuleId: taskModuleId ?? preferredEntryModuleId,
-      androidTaskModuleId: taskModuleId,
-      modules: modules,
-      embeddedModules: embeddedModules,
-      initialPreset: savedAppearance.preset,
-      initialThemeMode: savedAppearance.themeMode,
-      amoledBlack: savedAppearance.amoledBlack,
-      initialMotionTier: savedAppearance.motionTier,
-      onPresetChanged: ptiloModule.settingsStore.persistShellPreset,
-      onThemeModeChanged: ptiloModule.settingsStore.persistShellThemeMode,
-      onAmoledBlackChanged: ptiloModule.settingsStore.persistShellAmoledBlack,
-      onMotionTierChanged: ptiloModule.settingsStore.persistShellMotionTier,
-      locale: locale,
-      supportedLocales: PtiloLocaleHost.supportedLocales,
-      // 保留 SDK 委托，兼容现有 Flutter 分发工具链。
-      // ignore: deprecated_member_use
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    builder: (_, locale) => _FreyaAndroidPermissionPrompt(
+      navigatorKey: _unifiedNavigatorKey,
+      child: VenireApp(
+        navigatorKey: _unifiedNavigatorKey,
+        title: 'Venire',
+        preferredEntryModuleId: taskModuleId ?? preferredEntryModuleId,
+        androidTaskModuleId: taskModuleId,
+        modules: modules,
+        embeddedModules: embeddedModules,
+        initialPreset: savedAppearance.preset,
+        initialThemeMode: savedAppearance.themeMode,
+        amoledBlack: savedAppearance.amoledBlack,
+        initialMotionTier: savedAppearance.motionTier,
+        onPresetChanged: ptiloModule.settingsStore.persistShellPreset,
+        onThemeModeChanged: ptiloModule.settingsStore.persistShellThemeMode,
+        onAmoledBlackChanged: ptiloModule.settingsStore.persistShellAmoledBlack,
+        onMotionTierChanged: ptiloModule.settingsStore.persistShellMotionTier,
+        locale: locale,
+        supportedLocales: PtiloLocaleHost.supportedLocales,
+        // 保留 SDK 委托，兼容现有 Flutter 分发工具链。
+        // ignore: deprecated_member_use
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      ),
     ),
   );
+}
+
+class _FreyaAndroidPermissionPrompt extends StatefulWidget {
+  const _FreyaAndroidPermissionPrompt({
+    required this.navigatorKey,
+    required this.child,
+  });
+
+  final GlobalKey<NavigatorState> navigatorKey;
+  final Widget child;
+
+  @override
+  State<_FreyaAndroidPermissionPrompt> createState() =>
+      _FreyaAndroidPermissionPromptState();
+}
+
+class _FreyaAndroidPermissionPromptState
+    extends State<_FreyaAndroidPermissionPrompt>
+    with WidgetsBindingObserver {
+  bool _promptShown = false;
+  bool _awaitingPermission = false;
+  int _overlayRetries = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    if (Platform.isAndroid) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkPermission());
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        _awaitingPermission &&
+        Platform.isAndroid) {
+      _awaitingPermission = false;
+      _onPermissionReturned();
+    }
+  }
+
+  Future<void> _onPermissionReturned() async {
+    try {
+      final ctx = await _freyaStoreChannel.invokeMapMethod<String, dynamic>(
+        'getPlatformFreyaContext',
+      );
+      if (ctx?['hasStoragePermission'] == true) {
+        await installFreyaPreferencesBackendAsync(registerVenire: true)
+            .timeout(const Duration(seconds: 5), onTimeout: () {});
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Freya permission resume check failed: $error\n$stackTrace');
+    }
+  }
+
+  Future<void> _checkPermission() async {
+    if (!mounted || _promptShown || !Platform.isAndroid) return;
+    try {
+      final ctx = await _freyaStoreChannel.invokeMapMethod<String, dynamic>(
+        'getPlatformFreyaContext',
+      );
+      if (!mounted || ctx == null || ctx['hasStoragePermission'] == true) {
+        return;
+      }
+      final dialogContext = widget.navigatorKey.currentState?.overlay?.context;
+      if (dialogContext == null) {
+        if (_overlayRetries < 30) {
+          _overlayRetries++;
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => _checkPermission(),
+          );
+        }
+        return;
+      }
+      _promptShown = true;
+      final freyaRoot =
+          (ctx['freyaRoot'] as String?) ?? '/storage/emulated/0/.freya';
+      final shouldGrant = await showDialog<bool>(
+        context: dialogContext,
+        builder: (context) => AlertDialog(
+          title: const Text('需要「所有文件访问权限」'),
+          content: Text(
+            'Venire 需要所有文件访问权限以读写 $freyaRoot 共享目录，'
+            '从而与独立版 Rossi / Ptilo 互通书架、配置与数据库。',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('暂不授予'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('授予权限'),
+            ),
+          ],
+        ),
+      );
+      if (mounted && shouldGrant == true) {
+        _awaitingPermission = true;
+        await _freyaStoreChannel.invokeMethod<bool>(
+          'requestManageExternalStorage',
+        );
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Freya permission prompt failed: $error\n$stackTrace');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

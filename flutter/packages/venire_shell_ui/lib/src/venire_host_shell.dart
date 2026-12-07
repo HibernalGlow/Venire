@@ -40,6 +40,7 @@ class VenireApp extends StatefulWidget {
     this.locale,
     this.supportedLocales,
     this.localizationsDelegates,
+    this.navigatorKey,
   });
 
   final String title;
@@ -65,6 +66,7 @@ class VenireApp extends StatefulWidget {
   final Locale? locale;
   final List<Locale>? supportedLocales;
   final Iterable<LocalizationsDelegate<dynamic>>? localizationsDelegates;
+  final GlobalKey<NavigatorState>? navigatorKey;
 
   @override
   State<VenireApp> createState() => _VenireAppState();
@@ -241,6 +243,7 @@ class _VenireAppState extends State<VenireApp> {
           child: VenireShellScope(
             controller: _controller,
             child: MaterialApp(
+              navigatorKey: widget.navigatorKey,
               title: widget.title,
               debugShowCheckedModeBanner: false,
               themeMode: _themeMode,
