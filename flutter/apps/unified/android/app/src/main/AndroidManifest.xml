@@ -3,6 +3,7 @@
         android:label="Venire"
         android:name=".VenireApplication"
         android:icon="@mipmap/ic_launcher"
+        android:enableOnBackInvokedCallback="true"
         android:resizeableActivity="true"
         android:supportsRtl="true">
         <activity

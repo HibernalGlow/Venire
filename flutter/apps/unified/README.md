@@ -55,7 +55,7 @@ macOS 可按 [Freya 迁移操作手册](../../../docs/FREYA_MIGRATION.md) 激活
 运行本壳里的 Flutter Ptilo 用 `task dev ENTRY=ptilo`。
 
 通过 `--dart-define=VENIRE_ENTRY=rossi|ptilo` 指定默认主入口，默认 `rossi`。
-Fushi 仅作底层能力与 MD3E 主题复用，不设独立顶级 UI 入口（ADR-0007）。
+Ptilo 通过 `VenireNovelReaderHost` 原地打开 Fushi 小说阅读器。Fushi 仅注册为内嵌能力，不设独立顶级 UI 入口（ADR-0007）。
 
 ## Ptilo Rust 绑定打包
 

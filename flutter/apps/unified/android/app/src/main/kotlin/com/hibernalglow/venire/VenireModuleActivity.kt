@@ -11,7 +11,7 @@ import io.flutter.plugin.common.MethodChannel
 /**
  * Venire 独立模块 Task Activity 基类：
  * - 通过 [VenireApplication.createModuleEngine] 从共享 [io.flutter.embedding.engine.FlutterEngineGroup]
- *   按模块专属路由（`/window/rossi`、`/window/ptilo`）派生引擎；
+ *   通过 Dart 入口参数指定工作区，页面路由保留为 `/`；
  * - 设置独立的 Recents [ActivityManager.TaskDescription]（标题与图标），在系统最近任务与小窗里完全独立显示；
  * - 接入 `dev.venire/window_router` 通道支持跨窗口拉起、关闭、外观同步、媒体移交与固定桌面快捷方式。
  */
@@ -24,17 +24,17 @@ abstract class VenireModuleActivity : FlutterActivity() {
     private val venireApp: VenireApplication
         get() = application as VenireApplication
 
-    override fun getInitialRoute(): String = "/window/$moduleId"
+    protected open val entryModuleId: String? get() = moduleId
 
     override fun provideFlutterEngine(context: Context): FlutterEngine {
-        return venireApp.createModuleEngine(context, getInitialRoute())
+        return venireApp.createModuleEngine(context, entryModuleId)
     }
 
     override fun shouldDestroyEngineWithHost(): Boolean = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        applyRecentsTaskDescription()
+        super.setTaskDescription(venireTaskDescription)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -95,9 +95,15 @@ abstract class VenireModuleActivity : FlutterActivity() {
         super.onDestroy()
     }
 
+    // A nested Flutter MaterialApp can publish its own title after onCreate.
+    // The activity (not the module currently rendered) owns the Recents card.
+    override fun setTaskDescription(taskDescription: ActivityManager.TaskDescription) {
+        super.setTaskDescription(venireTaskDescription)
+    }
+
     @Suppress("DEPRECATION")
-    private fun applyRecentsTaskDescription() {
-        val description = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    private val venireTaskDescription by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ActivityManager.TaskDescription.Builder()
                 .setLabel(moduleTitle)
                 .setIcon(moduleIconRes)
@@ -108,6 +114,5 @@ abstract class VenireModuleActivity : FlutterActivity() {
         } else {
             ActivityManager.TaskDescription(moduleTitle)
         }
-        setTaskDescription(description)
     }
 }
