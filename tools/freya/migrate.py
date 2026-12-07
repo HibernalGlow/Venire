@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import sqlite3
 import stat
@@ -22,6 +23,8 @@ class Unsafe(RuntimeError):
 
 PTILO = {"ptilo_room.db": "room-v1", "ptilo_rust.db": "rust-v1"}
 ROSSI_DB = "db/breeze_db.sqlite3"
+BACKUP_MANIFEST = ".freya-manifest.json"
+ACTIVE_MODES = {"rossi": "rossi-v1", "ptilo": "room-v1"}
 ROSSI_ROOTS = ("com.hibernalglow.rossi", "com.hibernalglow.venire", "dev.venire.venireUnified")
 
 
@@ -166,22 +169,33 @@ def roots(home):
     return support, support / "Freya"
 
 
-def select(home, domain, quiet=active_open_files):
+def legacy_candidates(home, domain):
+    if domain == "ptilo":
+        return [home / ".ptilo"]
     support, _ = roots(home)
-    candidates = [support / name for name in ROSSI_ROOTS] if domain == "rossi" else [home / ".ptilo"]
-    choices = []
-    for src in candidates:
+    return [support / name for name in ROSSI_ROOTS]
+
+
+def legacy_inventory(home, domain, quiet):
+    choices = {}
+    for src in legacy_candidates(home, domain):
         if lexical(src):
             if src.is_symlink() or not src.is_dir():
                 raise Unsafe(f"不支持的来源: {src}")
             quiet(src)
             files = inventory(src, domain)
+            quiet(src)
             if files:
-                choices.append((src, files))
+                choices[src] = files
+    return choices
+
+
+def select(home, domain, quiet=active_open_files):
+    choices = legacy_inventory(home, domain, quiet)
     if not choices:
         raise Unsafe("没有可迁移的旧数据；未创建空库")
-    src, files = choices[0]
-    if any(other != files for _, other in choices[1:]):
+    src, files = next(iter(choices.items()))
+    if any(other != files for other in choices.values()):
         raise Unsafe("检测到独立版与内嵌版数据分叉；请先对账，不自动选边")
     mode = strategy(domain, files)
     if domain == "ptilo":
@@ -193,7 +207,7 @@ def select(home, domain, quiet=active_open_files):
                     raise Unsafe("Ptilo 启用了 Rust 严格模式；Room 兼容桥不能接管")
         if os.environ.get("PTILO_RUST_STRICT", "").strip().lower() in {"true", "1", "yes", "on"}:
             raise Unsafe("PTILO_RUST_STRICT 已启用；Room 兼容桥不能接管")
-    return src, files, mode
+    return src, files, mode, tuple(choices)
 
 
 @contextlib.contextmanager
@@ -220,13 +234,16 @@ def migrate(home, domain, quiet=active_open_files, bridge=None):
         target = root / "data" / domain
         meta = root / "metadata"
         gate = meta / f"{domain}.active"
+        receipt = meta / f"{domain}.cutover"
         if lexical(gate):
             if gate.is_symlink() or not gate.is_file() or target.is_symlink() or not target.is_dir():
                 raise Unsafe("激活标记或目标目录异常；请检查，不自动重建")
             return "已经激活；未重复迁移"
         if lexical(target):
             raise Unsafe(f"目标已存在，可能是未发布迁移或回退后的数据；不覆盖: {target}")
-        src, files, mode = select(home, domain, quiet)
+        if lexical(receipt):
+            raise Unsafe("切换回执已存在，请先核对备份；不覆盖")
+        src, files, mode, origins = select(home, domain, quiet)
         disk_bytes = sum((src / name).stat().st_size for name in files)
         if shutil.disk_usage(root).free < 3 * disk_bytes:
             raise Unsafe("空间不足，不能同时保留备份与校验副本")
@@ -245,19 +262,24 @@ def migrate(home, domain, quiet=active_open_files, bridge=None):
             if domain == "rossi":
                 rebase_rossi_downloads(stage, src, target)
                 verify_databases(stage)
-            sealed.joinpath(".freya-manifest.json").write_text(
-                json.dumps({"source": str(src), "mode": mode, "sha256": files}, indent=2) + "\n",
-                encoding="utf-8",
-            )
-            sealed.joinpath(".freya-manifest.json").chmod(0o600)
+            manifest = sealed / BACKUP_MANIFEST
+            with manifest.open("x", encoding="utf-8") as handle:
+                handle.write(json.dumps({"source": str(src), "mode": mode, "sha256": files,
+                                         "origins": [str(origin) for origin in origins]},
+                                        indent=2) + "\n")
+            manifest.chmod(0o600)
             sync_tree(sealed)
             sync_tree(stage)
-            if select(home, domain, quiet) != (src, files, mode):
+            if select(home, domain, quiet) != (src, files, mode, origins):
                 raise Unsafe("迁移期间候选或内容发生变化；未激活")
             marker = work / "active"
             marker.write_text(mode + "\n", encoding="utf-8")
             fsync(marker)
-            if lexical(target) or lexical(gate):
+            receipt_stage = work / "cutover"
+            receipt_stage.write_text(token + "\n", encoding="utf-8")
+            receipt_stage.chmod(0o600)
+            fsync(receipt_stage)
+            if any(map(lexical, (target, gate, receipt))):
                 raise Unsafe("目标在校验期间出现；未发布")
             sealed.rename(backup)
             fsync(backups)
@@ -268,9 +290,47 @@ def migrate(home, domain, quiet=active_open_files, bridge=None):
                 bridge_marker.write_text(str(bridge.resolve()) + "\n", encoding="utf-8")
                 fsync(bridge_marker)
                 bridge_marker.rename(meta / "ptilo.bridge")
+            receipt_stage.rename(receipt)
+            fsync(meta)
             marker.rename(gate)
             fsync(meta)
         return f"已激活 {target}；备份: {backup}；旧目录未改: {src}"
+
+
+def validate_rollback(home, meta, domain, gate, quiet):
+    receipt = meta / f"{domain}.cutover"
+    if receipt.is_symlink() or not receipt.is_file():
+        raise Unsafe("缺少原始切换回执；请人工核对备份和原目录，不自动回退")
+    token = receipt.read_text(encoding="utf-8").strip()
+    if not re.fullmatch(rf"{domain}-[0-9a-f]{{32}}", token):
+        raise Unsafe("切换回执无效；不自动回退")
+    backups = meta / "backups"
+    backup = backups / token
+    manifest = backup / BACKUP_MANIFEST
+    if (backups.is_symlink() or backup.is_symlink() or
+            manifest.is_symlink() or not manifest.is_file()):
+        raise Unsafe("找不到切换对应的独立备份；不自动回退")
+    quiet(backup)
+    try:
+        saved = json.loads(manifest.read_text(encoding="utf-8"))
+        mode, recorded, source, files = (saved[key] for key in ("mode", "origins", "source", "sha256"))
+    except (ValueError, KeyError, TypeError) as error:
+        raise Unsafe("备份清单缺失或无效；不自动回退") from error
+    allowed = {str(path) for path in legacy_candidates(home, domain)}
+    if (not isinstance(recorded, list) or not recorded or
+            any(not isinstance(path, str) or path not in allowed for path in recorded) or
+            len(recorded) != len(set(recorded)) or source not in recorded or
+            mode != ACTIVE_MODES[domain] or gate.read_text(encoding="utf-8").strip() != mode or
+            not isinstance(files, dict) or not files):
+        raise Unsafe("备份清单来源或布局不符；不自动回退")
+    backed_up = inventory(backup, domain)
+    backed_up.pop(BACKUP_MANIFEST, None)
+    quiet(backup)
+    if backed_up != files:
+        raise Unsafe("备份与切换清单不符；不自动回退")
+    current = legacy_inventory(home, domain, quiet)
+    if {str(path): entries for path, entries in current.items()} != dict.fromkeys(recorded, files):
+        raise Unsafe("原目录缺失、变化或出现新来源；不自动回退")
 
 
 def rollback(home, domain, quiet=active_open_files):
@@ -280,10 +340,12 @@ def rollback(home, domain, quiet=active_open_files):
         target = root / "data" / domain
         if not gate.is_file() or gate.is_symlink() or not target.is_dir() or target.is_symlink():
             raise Unsafe("没有可回退的激活实例")
-        # Do not route back to a freshly created legacy store if its original was removed.
-        select(home, domain, quiet)
-        quiet(target)
         archived = meta / f"{domain}.rolled-back"
+        if lexical(archived):
+            raise Unsafe("回退记录已存在；不覆盖")
+        quiet(target)
+        validate_rollback(home, meta, domain, gate, quiet)
+        quiet(target)
         gate.rename(archived)
         fsync(meta)
         return f"已停用 Freya 路由。切换后的数据仍在 {target}；不会反向覆盖旧库。"
@@ -310,7 +372,7 @@ def main():
         elif args.rollback:
             print(rollback(Path.home(), args.domain))
         else:
-            src, files, mode = select(Path.home(), args.domain)
+            src, files, mode, _ = select(Path.home(), args.domain)
             print(f"候选 {src}；{len(files)} 个文件；{mode}；未写入")
     except (Unsafe, OSError, sqlite3.Error, subprocess.SubprocessError) as error:
         parser.exit(1, f"停止: {error}\n")

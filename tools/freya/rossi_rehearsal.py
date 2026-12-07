@@ -9,7 +9,7 @@ import sqlite3
 import tempfile
 import time
 
-from migrate import ROSSI_DB, Unsafe, roots
+from migrate import ROSSI_DB, Unsafe, lexical, roots
 
 # Only tables reviewed for stable keys independent of their local integer IDs.
 KEYED = (
@@ -145,6 +145,39 @@ def download_paths(db, support):
     return dict(counts)
 
 
+def table_row_differences(left, right, tables):
+    differences = {}
+    for name in sorted(tables):
+        query = f"SELECT * FROM {ident(name)}"
+        a = Counter(map(tuple, left.execute(query)))
+        b = Counter(map(tuple, right.execute(query)))
+        if a != b:
+            differences[name] = {"venire_only": sum((a - b).values()),
+                                 "rossi_only": sum((b - a).values())}
+    return differences
+
+
+def audit_settings(support, scratch):
+    copies = {}
+    for app in ("venire", "rossi"):
+        source = support / f"com.hibernalglow.{app}/db/settings.db"
+        if lexical(source):
+            copy = scratch / f"{app}-settings.sqlite3"
+            snapshot(source, copy)
+            copies[app] = copy
+    if len(copies) != 2:
+        return {"present": list(copies), "comparison": "not_both_present"}
+    with closing(sqlite3.connect(copies["venire"])) as left:
+        with closing(sqlite3.connect(copies["rossi"])) as right:
+            before = schema(left)
+            if before != schema(right):
+                return {"comparison": "schema_mismatch"}
+            _, objects = before
+            counts = table_row_differences(left, right,
+                                           (name for kind, name, _ in objects if kind == "table"))
+            return {"comparison": "different" if counts else "identical_rows", "tables": counts}
+
+
 def rehearse(support, scratch):
     for app, name in (("rossi", "rossi.sqlite3"), ("venire", "venire.sqlite3")):
         snapshot(support / f"com.hibernalglow.{app}" / ROSSI_DB, scratch / name)
@@ -159,14 +192,7 @@ def rehearse(support, scratch):
             tables = {name for kind, name, _ in objects if kind == "table"}
             if not tables.issuperset(KEYED):
                 raise Unsafe("缺少已审查的业务表")
-            unchanged = {}
-            for name in sorted(tables - set(KEYED)):
-                query = f"SELECT * FROM {ident(name)}"
-                left = Counter(map(tuple, base.execute(query)))
-                other = Counter(map(tuple, right.execute(query)))
-                if left != other:
-                    unchanged[name] = {"venire_only": sum((left - other).values()),
-                                       "rossi_only": sum((other - left).values())}
+            unchanged = table_row_differences(base, right, tables - set(KEYED))
             preexisting = dangling_links(base) | dangling_links(right)
             base.execute("PRAGMA foreign_keys=ON")
             with base:
@@ -178,6 +204,7 @@ def rehearse(support, scratch):
                 return {
                     "mode": "disposable rehearsal; no activation",
                     "tables": results, "other_main_db_differences_not_merged": unchanged,
+                    "legacy_settings_db_not_merged": audit_settings(support, scratch),
                     "preexisting_dangling_links_in_union": len(dangling),
                     "downloads": download_paths(base, support),
                 }
