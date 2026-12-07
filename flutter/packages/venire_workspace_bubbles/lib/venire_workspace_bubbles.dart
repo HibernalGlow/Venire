@@ -1,6 +1,10 @@
+export 'src/bottom_bar_workspace_chip.dart';
 export 'src/bubble_controller.dart';
 export 'src/mobile_bubble_placement_policy.dart';
+export 'src/mobile_corner_tool_dock.dart';
+export 'src/rust_bubble_ffi.dart';
 export 'src/sidebar_workspace_bubbles.dart';
+export 'src/top_bar_workspace_bubble.dart';
 export 'src/workspace_bubble_avatar.dart';
 export 'src/workspace_bubble_bar_overlay.dart';
 export 'src/workspace_context_bottom_bar.dart';

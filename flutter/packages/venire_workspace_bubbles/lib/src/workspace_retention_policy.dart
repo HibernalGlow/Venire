@@ -1,8 +1,9 @@
 import 'dart:math' as math;
 
 import 'bubble_controller.dart';
+import 'rust_bubble_ffi.dart';
 
-/// 1:1 对齐 Ptilo `WorkspaceRetentionPolicy.kt` 的工作区内存快照与休眠回收策略。
+/// 1:1 对齐 Ptilo `WorkspaceRetentionPolicy.kt` 与 Rust `venire_bubbles_core::retention`。
 const int defaultWorkspaceBaseBytes = 2 * 1024 * 1024;
 const int defaultMaxRetainedCacheBytes = 64 * 1024 * 1024;
 const double defaultHighMemoryRatio = 0.80;
@@ -21,6 +22,11 @@ final class WorkspaceMemorySnapshot {
 
   double get usageRatio =>
       maxBytes > 0 ? (usedBytes / maxBytes).clamp(0.0, 1.0) : 0.0;
+
+  Map<String, Object?> toJson() => {
+    'usedBytes': usedBytes,
+    'maxBytes': maxBytes,
+  };
 }
 
 final class WorkspaceResourceUsage {
@@ -51,6 +57,15 @@ final class WorkspaceRetentionConfig {
   final int highMemoryTargetLiveCount;
   final double criticalMemoryUsageRatio;
   final int criticalMemoryTargetLiveCount;
+
+  Map<String, Object?> toJson() => {
+    'maxLiveWorkspaces': maxLiveWorkspaces,
+    'maxRetainedCacheBytes': maxRetainedCacheBytes,
+    'highMemoryUsageRatio': highMemoryUsageRatio,
+    'highMemoryTargetLiveCount': highMemoryTargetLiveCount,
+    'criticalMemoryUsageRatio': criticalMemoryUsageRatio,
+    'criticalMemoryTargetLiveCount': criticalMemoryTargetLiveCount,
+  };
 }
 
 int estimateArtistWorkspaceBytes({
@@ -58,6 +73,13 @@ int estimateArtistWorkspaceBytes({
   required int bookmarksCount,
   required int artworkTabsCount,
 }) {
+  final rustBytes = RustBubbleEngineHandle.estimateBytes({
+    'kind': 'artist',
+    'worksCount': worksCount,
+    'bookmarksCount': bookmarksCount,
+    'artworkTabsCount': artworkTabsCount,
+  });
+  if (rustBytes != null) return rustBytes;
   final safeWorks = math.max(0, worksCount);
   final safeBookmarks = math.max(0, bookmarksCount);
   final safeTabs = math.max(0, artworkTabsCount);
@@ -70,6 +92,12 @@ int estimateNovelWorkspaceBytes({
   required int textChars,
   required int imageCount,
 }) {
+  final rustBytes = RustBubbleEngineHandle.estimateBytes({
+    'kind': 'novel',
+    'textChars': textChars,
+    'imageCount': imageCount,
+  });
+  if (rustBytes != null) return rustBytes;
   final safeChars = math.max(0, textChars);
   final safeImages = math.max(0, imageCount);
   return defaultWorkspaceBaseBytes + safeChars * 6 + safeImages * 256 * 1024;
@@ -79,16 +107,18 @@ int estimateSpecialPanelBytes({
   required int itemCount,
   required bool hasDetailOpen,
 }) {
+  final rustBytes = RustBubbleEngineHandle.estimateBytes({
+    'kind': 'specialPanel',
+    'itemCount': itemCount,
+    'hasDetailOpen': hasDetailOpen,
+  });
+  if (rustBytes != null) return rustBytes;
   final safeItems = math.max(0, itemCount);
   final detailBytes = hasDetailOpen ? 512 * 1024 : 0;
   return defaultWorkspaceBaseBytes + safeItems * 48 * 1024 + detailBytes;
 }
 
-/// 1:1 移植自 `WorkspaceRetentionPolicy.kt` 的 `computeDormantWorkspaceIds`：
-/// 1. 仅在超出实时存活上限、估算缓存预算超限或堆内存压力较高时触发回收；
-/// 2. 当前受保护工作区永不被回收；
-/// 3. 非危急内存压力下优先回收空闲（未在后台加载）且最久未用的工作区；
-/// 4. 已休眠工作区保持休眠，直到显式切回唤醒。
+/// 纯 Dart 回退实现（供 Web 或离线无原生库场景使用；原生环境由 Rust 引擎内部直接执行）。
 Set<String> computeDormantWorkspaceIds({
   required List<WorkspaceBubbleItem> workspaces,
   required String? protectedWorkspaceId,

@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
 import 'bubble_controller.dart';
+import 'workspace_bubble_avatar.dart';
 
 /// 1:1 对齐 Ptilo `PtiloSidebarWorkspaceBubbles.kt`：
-/// - 桌面/平板左侧导航栏内嵌最多 3 个气泡（宽栏显示头像+昵称+副标题+关闭按钮，窄栏显示紧凑头像+角标）；
+/// - 桌面/平板左侧导航栏内嵌最多 3 个气泡（宽栏显示真实头像+昵称+副标题+关闭按钮，窄栏显示紧凑头像+角标）；
+/// - 复用 `WorkspaceBubbleAvatar` 完整支持真实头像图片、小说进度环、特殊界面叶片形、休眠透明度；
 /// - 超出数量或点击「+N 展开 / 悬浮栏」时在侧栏旁展开完整悬浮气泡栏。
 class SidebarWorkspaceBubbles extends StatelessWidget {
   const SidebarWorkspaceBubbles({
@@ -14,6 +16,7 @@ class SidebarWorkspaceBubbles extends StatelessWidget {
     required this.onSelectWorkspace,
     required this.onDismissWorkspace,
     this.maxInline = 3,
+    this.imageBuilder,
   });
 
   final WorkspaceBubbleController controller;
@@ -21,6 +24,7 @@ class SidebarWorkspaceBubbles extends StatelessWidget {
   final ValueChanged<String> onSelectWorkspace;
   final ValueChanged<String> onDismissWorkspace;
   final int maxInline;
+  final BubbleAvatarImageBuilder? imageBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +60,11 @@ class SidebarWorkspaceBubbles extends StatelessWidget {
                       return const SizedBox.shrink();
                     }
                     return Padding(
-                      padding: const EdgeInsets.only(left: 4, right: 4, bottom: 6),
+                      padding: const EdgeInsets.only(
+                        left: 4,
+                        right: 4,
+                        bottom: 6,
+                      ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -115,6 +123,7 @@ class SidebarWorkspaceBubbles extends StatelessWidget {
                   sidebarExpanded: sidebarExpanded,
                   onSelect: () => onSelectWorkspace(ws.workspaceId),
                   onDismiss: () => onDismissWorkspace(ws.workspaceId),
+                  imageBuilder: imageBuilder,
                 ),
                 const SizedBox(height: 6),
               ],
@@ -159,6 +168,7 @@ class _BubbleInlineEntry extends StatelessWidget {
     required this.sidebarExpanded,
     required this.onSelect,
     required this.onDismiss,
+    this.imageBuilder,
   });
 
   final WorkspaceBubbleItem item;
@@ -166,6 +176,7 @@ class _BubbleInlineEntry extends StatelessWidget {
   final bool sidebarExpanded;
   final VoidCallback onSelect;
   final VoidCallback onDismiss;
+  final BubbleAvatarImageBuilder? imageBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -185,7 +196,12 @@ class _BubbleInlineEntry extends StatelessWidget {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  _BubbleAvatar(item: item, selected: selected, size: 38),
+                  WorkspaceBubbleAvatar(
+                    workspace: item,
+                    selected: selected,
+                    size: 38,
+                    imageBuilder: imageBuilder,
+                  ),
                   if (item.itemCount > 0)
                     Positioned(
                       right: 0,
@@ -230,7 +246,12 @@ class _BubbleInlineEntry extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               child: Row(
                 children: [
-                  _BubbleAvatar(item: item, selected: selected, size: 30),
+                  WorkspaceBubbleAvatar(
+                    workspace: item,
+                    selected: selected,
+                    size: 30,
+                    imageBuilder: imageBuilder,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(
@@ -275,49 +296,6 @@ class _BubbleInlineEntry extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class _BubbleAvatar extends StatelessWidget {
-  const _BubbleAvatar({
-    required this.item,
-    required this.selected,
-    required this.size,
-  });
-
-  final WorkspaceBubbleItem item;
-  final bool selected;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final radius = BorderRadius.circular(item.isSquare ? 10 : 999);
-    final initial = item.displayTitle.isEmpty
-        ? '?'
-        : item.displayTitle.substring(0, 1).toUpperCase();
-
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: selected ? scheme.primary : scheme.secondaryContainer,
-        borderRadius: radius,
-        border: Border.all(
-          color: selected ? scheme.primary : scheme.outlineVariant,
-          width: selected ? 2 : 1,
-        ),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        initial,
-        style: TextStyle(
-          fontSize: size * 0.44,
-          fontWeight: FontWeight.w600,
-          color: selected ? scheme.onPrimary : scheme.onSecondaryContainer,
-        ),
-      ),
     );
   }
 }

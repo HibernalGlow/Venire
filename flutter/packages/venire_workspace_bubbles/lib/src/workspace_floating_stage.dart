@@ -41,6 +41,7 @@ class WorkspaceFloatingStage extends StatelessWidget {
     required this.isPhone,
     required this.child,
     this.stageStyle = FloatingStageStyle.floating,
+    this.predictiveBackEnabled = true,
     this.imageBuilder,
   });
 
@@ -48,6 +49,7 @@ class WorkspaceFloatingStage extends StatelessWidget {
   final bool isPhone;
   final Widget child;
   final FloatingStageStyle stageStyle;
+  final bool predictiveBackEnabled;
   final BubbleAvatarImageBuilder? imageBuilder;
 
   @override
@@ -56,11 +58,16 @@ class WorkspaceFloatingStage extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         if (controller.windowMode != WorkspaceWindowMode.floating) {
-          return WorkspaceStageScope(
-            windowMode: controller.windowMode,
-            hostsWindowActions: false,
-            onToggleFloating: controller.toggleFloatingMode,
-            child: child,
+          return VenirePredictiveBackContainer(
+            enabled: controller.isWorkspaceFocused,
+            predictiveEnabled: predictiveBackEnabled,
+            onBack: controller.navigateBackInWorkspace,
+            child: WorkspaceStageScope(
+              windowMode: controller.windowMode,
+              hostsWindowActions: false,
+              onToggleFloating: controller.toggleFloatingMode,
+              child: child,
+            ),
           );
         }
 
@@ -184,7 +191,16 @@ class WorkspaceFloatingStage extends StatelessWidget {
             child: ColoredBox(
               color: Colors.black.withValues(alpha: 0.36),
               child: SafeArea(
-                child: Padding(padding: outerPadding, child: stageBody),
+                child: Padding(
+                  padding: outerPadding,
+                  child: VenirePredictiveBackContainer(
+                    enabled: controller.isWorkspaceFocused,
+                    predictiveEnabled: predictiveBackEnabled,
+                    showDestinationScrim: false,
+                    onBack: controller.navigateBackInWorkspace,
+                    child: stageBody,
+                  ),
+                ),
               ),
             ),
           ),

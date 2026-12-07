@@ -177,6 +177,17 @@ tasks:
     cmds:
       - cargo build -p ptilo-uniffi --release
 
+  rust:bubbles:
+    desc: 编译领域无关共享气泡核心动态库 libvenire_bubbles_core（供 Ptilo / Rossi / 外部项目共用）
+    dir: core/venire_bubbles_core
+    cmds:
+      - cargo build --release
+
+  test:bubbles-rust:
+    desc: 运行 core/venire_bubbles_core 全部 Rust 单元测试
+    cmds:
+      - cargo test --offline --manifest-path core/venire_bubbles_core/Cargo.toml
+
   test:ptilo-rust:
     desc: 运行 vendor/ptilo/rust 统一工作区全部单元测试（含 ptilo-engine 与 ptilo-uniffi）
     cmds:
