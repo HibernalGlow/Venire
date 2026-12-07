@@ -254,6 +254,8 @@ class PtiloNavigationShell extends StatelessWidget {
     this.hideBottomDockOnScroll = false,
     this.showBottomDockBubble = false,
     this.bubbleImageBuilder,
+    this.brandLabel,
+    this.brandWrapper,
   });
 
   final PtiloTab activeTab;
@@ -289,6 +291,12 @@ class PtiloNavigationShell extends StatelessWidget {
 
   /// 侧栏与底栏气泡头像真实图片构建器。
   final BubbleAvatarImageBuilder? bubbleImageBuilder;
+
+  /// 顶部品牌名称（切换工作空间时实时显示当前 Workspace 名称，默认 `Ptilo`）。
+  final String? brandLabel;
+
+  /// 可选包装顶部品牌区域（用于挂载 CMP Arc 风格 `PtiloWorkspaceSwitcherAnchor`）。
+  final Widget Function(BuildContext context, Widget brand)? brandWrapper;
 
   VenireSidebarLabelMode get _labelMode => switch (labelDisplayMode) {
     'none' => VenireSidebarLabelMode.none,
@@ -447,13 +455,17 @@ class PtiloNavigationShell extends StatelessWidget {
         }
       },
       actions: actions,
-      headerBuilder: (_, progress) => _PtiloSidebarBrand(
-        progress: progress,
-        isTablet: isTablet,
-        expandedWidth: isTablet
-            ? PtiloSidebarMetrics.expandedTabletWidth
-            : PtiloSidebarMetrics.expandedDesktopWidth,
-      ),
+      headerBuilder: (ctx, progress) {
+        final brand = _PtiloSidebarBrand(
+          progress: progress,
+          isTablet: isTablet,
+          expandedWidth: isTablet
+              ? PtiloSidebarMetrics.expandedTabletWidth
+              : PtiloSidebarMetrics.expandedDesktopWidth,
+          label: brandLabel ?? 'Ptilo',
+        );
+        return brandWrapper?.call(ctx, brand) ?? brand;
+      },
       footerBuilder: (_, progress) => SidebarWorkspaceBubbles(
         controller: bubbleController,
         sidebarExpanded: progress >= 0.5,
@@ -485,11 +497,13 @@ class _PtiloSidebarBrand extends StatelessWidget {
     required this.progress,
     required this.isTablet,
     required this.expandedWidth,
+    this.label = 'Ptilo',
   });
 
   final double progress;
   final bool isTablet;
   final double expandedWidth;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -517,7 +531,7 @@ class _PtiloSidebarBrand extends StatelessWidget {
                     child: Opacity(
                       opacity: labelOpacity,
                       child: Text(
-                        'Ptilo',
+                        label,
                         maxLines: 1,
                         overflow: TextOverflow.fade,
                         softWrap: false,
