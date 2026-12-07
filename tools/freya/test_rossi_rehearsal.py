@@ -73,6 +73,30 @@ class RossiRehearsalTest(unittest.TestCase):
         self.assertEqual(right.execute("SELECT id FROM UnifiedComicDownload").fetchall(), [(1,)])
         self.assertFalse((self.support / "Freya").exists())
 
+    def test_settings_wal_differences_are_reported_without_values_or_changes(self):
+        sources = {}
+        for app in ("venire", "rossi"):
+            self.db(app, app, 10)
+            settings = self.support / f"com.hibernalglow.{app}/db/settings.db"
+            db = sqlite3.connect(settings)
+            self.addCleanup(db.close)
+            db.execute("PRAGMA journal_mode=WAL")
+            db.execute("PRAGMA wal_autocheckpoint=0")
+            db.execute("CREATE TABLE kv (secret TEXT)")
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            db.execute("INSERT INTO kv VALUES(?)", (f"private-{app}",))
+            db.commit()
+            wal = settings.with_suffix(".db-wal")
+            self.assertGreater(wal.stat().st_size, 0)
+            sources[wal] = wal.read_bytes()
+
+        report = rehearse(self.support, self.scratch)["legacy_settings_db_not_merged"]
+        self.assertEqual(report, {"comparison": "different",
+                                  "tables": {"kv": {"venire_only": 1, "rossi_only": 1}}})
+        self.assertNotIn("private-", str(report))
+        self.assertEqual({wal: wal.read_bytes() for wal in sources}, sources)
+        self.assertFalse((self.support / "Freya").exists())
+
     def test_schema_mismatch_refuses_union(self):
         self.db("venire", "first", 10)
         self.db("rossi", "second", 12, version=5)

@@ -1,3 +1,4 @@
+import shutil
 import sqlite3
 import sys
 import tempfile
@@ -52,6 +53,54 @@ class MigrationTest(unittest.TestCase):
         self.assertEqual((page(old), page(backup), page(target)), (30, 30, 35))
         with self.assertRaisesRegex(Unsafe, "目标已存在"):
             migrate(self.home, "rossi", self.no_open_files)
+
+    def test_rollback_requires_every_original_even_if_their_content_was_identical(self):
+        old = self.rossi / "db/breeze_db.sqlite3"
+        db_at(old, 30)
+        venire = self.support / "com.hibernalglow.venire"
+        shutil.copytree(self.rossi, venire)
+        migrate(self.home, "rossi", self.no_open_files)
+        moved = self.home / "renamed-venire"
+        venire.rename(moved)
+        active = self.freya / "metadata/rossi.active"
+        with self.assertRaisesRegex(Unsafe, "原目录缺失"):
+            rollback(self.home, "rossi", self.no_open_files)
+        self.assertTrue(active.is_file())
+        moved.rename(venire)
+        rollback(self.home, "rossi", self.no_open_files)
+        self.assertFalse(active.exists())
+
+    def test_ptilo_rollback_checks_original_and_backup_without_overwriting_freya(self):
+        old = self.home / ".ptilo/ptilo_room.db"
+        db_at(old, 30)
+        migrate(self.home, "ptilo", self.no_open_files)
+        active = self.freya / "metadata/ptilo.active"
+        backup, = self.freya.glob("metadata/backups/*/ptilo_room.db")
+        original = old.read_bytes()
+        self.assertEqual(backup.read_bytes(), original)
+        old.write_bytes(b"different")
+        with self.assertRaisesRegex(Unsafe, "原目录缺失、变化"):
+            rollback(self.home, "ptilo", self.no_open_files)
+        self.assertTrue(active.is_file())
+        old.write_bytes(original)
+        backup.write_bytes(b"different")
+        with self.assertRaisesRegex(Unsafe, "备份与切换清单不符"):
+            rollback(self.home, "ptilo", self.no_open_files)
+        self.assertTrue(active.is_file())
+        backup.write_bytes(original)
+        rollback(self.home, "ptilo", self.no_open_files)
+        self.assertFalse(active.exists())
+        self.assertEqual(page(self.freya / "data/ptilo/ptilo_room.db"), 30)
+
+    def test_rollback_refuses_outside_backup_reference(self):
+        old = self.rossi / "db/breeze_db.sqlite3"
+        db_at(old, 30)
+        migrate(self.home, "rossi", self.no_open_files)
+        meta = self.freya / "metadata"
+        (meta / "rossi.cutover").write_text("../../external-directory\n")
+        with self.assertRaisesRegex(Unsafe, "回执无效"):
+            rollback(self.home, "rossi", self.no_open_files)
+        self.assertTrue((meta / "rossi.active").is_file())
 
     def prepare_download(self, directory):
         old = self.rossi / "db/breeze_db.sqlite3"
@@ -108,7 +157,6 @@ class MigrationTest(unittest.TestCase):
         old = self.home / ".ptilo/ptilo_room.db"
         db_at(old, 1)
         # Copy a plausible crash image (main + complete WAL, no active handles).
-        import shutil
         with sqlite3.connect(old) as db:
             db.execute("PRAGMA journal_mode=WAL")
             db.execute("UPDATE history SET page=2")
