@@ -57,7 +57,15 @@ final class PtiloBackendRoutingConfig {
           'quick_review',
           'danmaku',
         },
-        rustOnlyCapabilityPrefixes: {'quick_review', 'feed_progress'},
+        rustOnlyCapabilityPrefixes: {
+          'quick_review',
+          'feed_progress',
+          'settings',
+          'sync',
+          'local_ranking',
+          'search.presets',
+          'search.history',
+        },
         fallbackToKotlinOnRustError: true,
       );
 
@@ -67,7 +75,8 @@ final class PtiloBackendRoutingConfig {
   final Set<String> rustCapabilityPrefixes;
   final bool fallbackToKotlinOnRustError;
 
-  /// Storage RPCs with no Kotlin implementation must not retry on another store.
+  /// Storage RPCs must not retry against a different database. Explicit
+  /// Kotlin-only hosts still use their own transport directly.
   final Set<String> rustOnlyCapabilityPrefixes;
 
   bool _matches(Set<String> prefixes, String method) => prefixes.any(

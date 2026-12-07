@@ -91,6 +91,20 @@ void main() {
       expect(kotlin.invokedMethods, ['download.illust']);
     },
   );
+  test('settings reads and writes never split across Rust and Room', () async {
+    final kotlin = _RecordingTransport('kotlin');
+    final rust = _RecordingTransport('rust', failMethods: {'settings.set'});
+    final router = PtiloBackendRouter(
+      kotlinTransport: kotlin,
+      rustTransport: rust,
+      config: PtiloBackendRoutingConfig.singleRustFirst,
+    );
+    expect((await router.invoke('settings.set')).ok, isFalse);
+    expect((await router.invoke('settings.get')).ok, isTrue);
+    expect(rust.invokedMethods, ['settings.set', 'settings.get']);
+    expect(kotlin.invokedMethods, isEmpty);
+  });
+
   test('snapshot and feed progress RPCs never fall back to Kotlin', () async {
     final kotlin = _RecordingTransport('kotlin');
     const methods = [
@@ -115,6 +129,33 @@ void main() {
       } else {
         expect((response.result as Map)['engine'], 'rust');
       }
+    }
+    expect(rust.invokedMethods, methods);
+    expect(kotlin.invokedMethods, isEmpty);
+  });
+
+  test('sync, local_ranking, search.presets, and search.history never fall back to Kotlin', () async {
+    final kotlin = _RecordingTransport('kotlin');
+    const methods = [
+      'sync.now',
+      'sync.import_zip',
+      'local_ranking.list',
+      'search.presets.list',
+      'search.history.list',
+    ];
+    final rust = _RecordingTransport(
+      'rust',
+      failMethods: methods.toSet(),
+    );
+    final router = PtiloBackendRouter(
+      kotlinTransport: kotlin,
+      rustTransport: rust,
+      config: PtiloBackendRoutingConfig.singleRustFirst,
+    );
+    for (final method in methods) {
+      final response = await router.invoke(method);
+      expect(response.ok, isFalse);
+      expect(response.error?.code, 'RUST_UNIMPLEMENTED');
     }
     expect(rust.invokedMethods, methods);
     expect(kotlin.invokedMethods, isEmpty);

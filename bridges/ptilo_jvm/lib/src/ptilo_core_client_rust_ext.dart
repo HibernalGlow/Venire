@@ -504,10 +504,29 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
   Future<Map<String, Object?>> diagnoseNetworkRust({
     String? proxyUrl,
     List<String> hosts = const [],
+    bool? bypassProxy,
+    bool? skipImage,
+    String? dohEndpoint,
+    String? imageHostMode,
+    String? imageHostUrl,
+    String? imageHostDisplayName,
+    String? bindInterface,
   }) => _invokeDataMap('network.diagnose', {
     if (proxyUrl != null && proxyUrl.trim().isNotEmpty)
       'proxyUrl': proxyUrl.trim(),
     if (hosts.isNotEmpty) 'hosts': hosts,
+    if (bypassProxy != null) 'bypassProxy': bypassProxy,
+    if (skipImage != null) 'skipImage': skipImage,
+    if (dohEndpoint != null && dohEndpoint.trim().isNotEmpty)
+      'dohEndpoint': dohEndpoint.trim(),
+    if (imageHostMode != null && imageHostMode.trim().isNotEmpty)
+      'imageHostMode': imageHostMode.trim(),
+    if (imageHostUrl != null && imageHostUrl.trim().isNotEmpty)
+      'imageHostUrl': imageHostUrl.trim(),
+    if (imageHostDisplayName != null && imageHostDisplayName.trim().isNotEmpty)
+      'imageHostDisplayName': imageHostDisplayName.trim(),
+    if (bindInterface != null && bindInterface.trim().isNotEmpty)
+      'bindInterface': bindInterface.trim(),
   });
 
   Future<Map<String, Object?>> validateProxyRust(String proxyUrl) =>
@@ -527,6 +546,111 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
   });
 
   // ── QuickReview Persistence, Account Isolation & Scoped Reset (GAP-REV-001/002/003) ──
+
+  // ── Quick Review 状态机与取数（Rust 单一真源）──
+  Future<Map<String, Object?>> quickReviewPageStateRust({int accountId = 0}) =>
+      _invokeDataMap('quick_review.page_state', {'accountId': accountId});
+
+  Future<Map<String, Object?>> quickReviewStartRust({
+    int accountId = 0,
+    bool refresh = false,
+  }) => _invokeDataMap('quick_review.start', {
+    'accountId': accountId,
+    'refresh': refresh,
+  });
+
+  Future<Map<String, Object?>> quickReviewAdvanceRust({int accountId = 0}) =>
+      _invokeDataMap('quick_review.advance', {'accountId': accountId});
+
+  Future<Map<String, Object?>> quickReviewStartBatchRust({
+    int accountId = 0,
+    required List<String> candidates,
+  }) => _invokeDataMap('quick_review.start_batch', {
+    'accountId': accountId,
+    'candidates': candidates,
+  });
+
+  Future<Map<String, Object?>> quickReviewPreviousBatchRust({
+    int accountId = 0,
+  }) => _invokeDataMap('quick_review.previous_batch', {'accountId': accountId});
+
+  Future<Map<String, Object?>> quickReviewNextSavedBatchRust({
+    int accountId = 0,
+  }) =>
+      _invokeDataMap('quick_review.next_saved_batch', {'accountId': accountId});
+
+  Future<Map<String, Object?>> quickReviewEndBatchRust({int accountId = 0}) =>
+      _invokeDataMap('quick_review.end_batch', {'accountId': accountId});
+
+  Future<Map<String, Object?>> quickReviewMarkRust({
+    int accountId = 0,
+    required String workId,
+    required String status,
+  }) => _invokeDataMap('quick_review.mark', {
+    'accountId': accountId,
+    'workId': workId,
+    'status': status,
+  });
+
+  Future<Map<String, Object?>> quickReviewMarkBatchReadRust({
+    int accountId = 0,
+  }) => _invokeDataMap('quick_review.mark_batch_read', {'accountId': accountId});
+
+  Future<Map<String, Object?>> quickReviewUndoRust({int accountId = 0}) =>
+      _invokeDataMap('quick_review.undo', {'accountId': accountId});
+
+  Future<Map<String, Object?>> quickReviewSaveViewportRust({
+    int accountId = 0,
+    required String batchId,
+    int? currentIndex,
+    int? scrollIndex,
+    int? scrollOffset,
+  }) => _invokeDataMap('quick_review.save_viewport', {
+    'accountId': accountId,
+    'batchId': batchId,
+    if (currentIndex != null) 'currentIndex': currentIndex,
+    if (scrollIndex != null) 'scrollIndex': scrollIndex,
+    if (scrollOffset != null) 'scrollOffset': scrollOffset,
+  });
+
+  Future<Map<String, Object?>> quickReviewSavePreferencesRust({
+    int accountId = 0,
+    required Map<String, Object?> preferences,
+  }) => _invokeDataMap('quick_review.save_preferences', {
+    'accountId': accountId,
+    'preferences': preferences,
+  });
+
+  Future<Map<String, Object?>> quickReviewMarkSeenRust({
+    int accountId = 0,
+    required String workId,
+    required int pageIndex,
+    required int pageCount,
+    String sourceId = 'pixiv',
+    String workType = 'illust',
+  }) => _invokeDataMap('quick_review.mark_seen', {
+    'accountId': accountId,
+    'workId': workId,
+    'pageIndex': pageIndex,
+    'pageCount': pageCount,
+    'sourceId': sourceId,
+    'workType': workType,
+  });
+
+  // ── 工作区气泡持久化（ADR-0002 workspace_bubbles_state）──
+  Future<Map<String, Object?>> loadBubblesStateRust({int accountId = 0}) =>
+      _invokeDataMap('bubbles.load', {'accountId': accountId});
+
+  Future<Map<String, Object?>> saveBubblesStateRust({
+    int accountId = 0,
+    required Map<String, Object?> state,
+  }) => _invokeDataMap('bubbles.save', {
+    'accountId': accountId,
+    'state': state,
+  });
+
+  Future<Map<String, Object?>> clearBubblesStateRust({int accountId = 0}) =>
+      _invokeDataMap('bubbles.clear', {'accountId': accountId});
 
   Future<Map<String, Object?>> loadQuickReviewStateRust({int accountId = 0}) =>
       _invokeDataMap('quick_review.load', {'accountId': accountId});
