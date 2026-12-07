@@ -608,6 +608,13 @@ final class QuickReviewController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 外部（如 Rust `quick_review.start` 返回的 `error`）设置的空状态/错误提示。
+  void setExternalError(String? message) {
+    if (_error == message) return;
+    _error = message;
+    notifyListeners();
+  }
+
   /// GAP-REV-007: 结构化错误捕获并在 finally 中强制清理 busy 状态。
   Future<void> runBusyAction(Future<void> Function() action) async {
     if (_busy) return;

@@ -15,6 +15,7 @@ workspace:
   - flutter/packages/venire_bento_detail
   - flutter/packages/venire_quick_review
   - flutter/packages/venire_widget_board
+  - flutter/packages/venire_widget_grid
   - flutter/packages/venire_network_direct
   - flutter/packages/venire_source_contracts
   - flutter/packages/venire_ui_parity

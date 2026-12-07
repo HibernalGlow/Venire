@@ -40,7 +40,9 @@ void runVenireApp({
   VenirePalettePreset initialPreset = VenirePalettePreset.system,
   Color? customSeedColor,
   bool amoledBlack = false,
+  VenireMotionTier initialMotionTier = VenireMotionTier.rich,
   ThemeMode initialThemeMode = ThemeMode.dark,
+  ValueChanged<VenireMotionTier>? onMotionTierChanged,
   bool openAllDesktopWindowsOnStart = false,
 }) {
   WidgetsFlutterBinding.ensureInitialized();
@@ -61,7 +63,9 @@ void runVenireApp({
         initialPreset: initialPreset,
         customSeedColor: customSeedColor,
         amoledBlack: amoledBlack,
+        initialMotionTier: initialMotionTier,
         initialThemeMode: initialThemeMode,
+        onMotionTierChanged: onMotionTierChanged,
         openAllModulesOnStart: openAllDesktopWindowsOnStart,
       ),
     );
@@ -76,7 +80,9 @@ void runVenireApp({
       initialPreset: initialPreset,
       customSeedColor: customSeedColor,
       amoledBlack: amoledBlack,
+      initialMotionTier: initialMotionTier,
       initialThemeMode: initialThemeMode,
+      onMotionTierChanged: onMotionTierChanged,
       androidTaskModuleId: routeEntry,
     ),
   );
@@ -155,7 +161,9 @@ class VenireDesktopMultiWindowApp extends StatefulWidget {
     this.initialPreset = VenirePalettePreset.system,
     this.customSeedColor,
     this.amoledBlack = false,
+    this.initialMotionTier = VenireMotionTier.rich,
     this.initialThemeMode = ThemeMode.dark,
+    this.onMotionTierChanged,
     this.openAllModulesOnStart = false,
   });
 
@@ -165,7 +173,9 @@ class VenireDesktopMultiWindowApp extends StatefulWidget {
   final VenirePalettePreset initialPreset;
   final Color? customSeedColor;
   final bool amoledBlack;
+  final VenireMotionTier initialMotionTier;
   final ThemeMode initialThemeMode;
+  final ValueChanged<VenireMotionTier>? onMotionTierChanged;
   final bool openAllModulesOnStart;
 
   @override
@@ -183,6 +193,7 @@ class _VenireDesktopMultiWindowAppState
 
   late VenirePalettePreset _preset;
   late ThemeMode _themeMode;
+  late VenireMotionTier _motionTier;
   late String _focusedModuleId;
 
   @override
@@ -190,6 +201,7 @@ class _VenireDesktopMultiWindowAppState
     super.initState();
     _preset = widget.initialPreset;
     _themeMode = widget.initialThemeMode;
+    _motionTier = widget.initialMotionTier;
     _registry = VenireModuleRegistry(
       widget.modules,
       preferredEntryModuleId: widget.preferredEntryModuleId,
@@ -262,8 +274,10 @@ class _VenireDesktopMultiWindowAppState
       switchToModule: openOrFocusModuleWindow,
       themeMode: _themeMode,
       preset: _preset,
+      motionTier: _motionTier,
       setThemeMode: _setThemeMode,
       setPreset: _setPreset,
+      setMotionTier: _setMotionTier,
       windowService: _windowService,
       ensureModuleInitialized: _ensureModuleInitialized,
       dispatcher: _registry,
@@ -347,6 +361,15 @@ class _VenireDesktopMultiWindowAppState
     });
   }
 
+  void _setMotionTier(VenireMotionTier tier) {
+    if (_motionTier == tier) return;
+    setState(() {
+      _motionTier = tier;
+      _syncAllShellControllers();
+    });
+    widget.onMotionTierChanged?.call(tier);
+  }
+
   void _syncAllShellControllers({bool forceNotify = false}) {
     for (final entry in _shellControllers.entries) {
       entry.value.syncState(
@@ -356,8 +379,10 @@ class _VenireDesktopMultiWindowAppState
         switchToModule: openOrFocusModuleWindow,
         themeMode: _themeMode,
         preset: _preset,
+        motionTier: _motionTier,
         setThemeMode: _setThemeMode,
         setPreset: _setPreset,
+        setMotionTier: _setMotionTier,
         ensureModuleInitialized: _ensureModuleInitialized,
         dispatcher: _registry,
         forceNotify: forceNotify,
@@ -427,6 +452,19 @@ class _VenireDesktopMultiWindowAppState
           themeMode: _themeMode,
           theme: themes.light,
           darkTheme: themes.dark,
+          themeAnimationDuration:
+              (_motionTier.isOff || _motionTier.enableThemeCrossFade)
+              ? Duration.zero
+              : VenireMotion.fastEffects,
+          localizationsDelegates: const [VenirePrismUiLocalizationsDelegate()],
+          builder: (_, child) => VenireMotionScope(
+            tier: _motionTier,
+            child: VenirePrismThemeBridge(
+              child: VenireThemeCrossFade(
+                child: child ?? const SizedBox.shrink(),
+              ),
+            ),
+          ),
           home: VenireWindowPane(
             title: widget.title,
             module: module,

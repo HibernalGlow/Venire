@@ -9,138 +9,10 @@ import 'package:venire_runtime/venire_runtime.dart';
 
 import 'ui_module.dart';
 import 'venire_host_themes.dart';
+import 'venire_shell_controller.dart';
 import 'venire_window_service.dart';
 
-/// Venire 统一宿主控制句柄：供子模块设置页、路由页与 macOS 系统菜单切换工作区与外观。
-class VenireShellController extends ChangeNotifier {
-  VenireShellController({
-    required List<VenireUiModule> modules,
-    required String activeModuleId,
-    required ModuleStatus Function(String moduleId) statusOf,
-    required Future<void> Function(String moduleId) switchToModule,
-    required ThemeMode themeMode,
-    required VenirePalettePreset preset,
-    required ValueChanged<ThemeMode> setThemeMode,
-    required ValueChanged<VenirePalettePreset> setPreset,
-    VenireWindowService? windowService,
-    Future<void> Function(String moduleId)? ensureModuleInitialized,
-    CapabilityDispatcher? dispatcher,
-  }) : _modules = modules,
-       _activeModuleId = activeModuleId,
-       _statusOf = statusOf,
-       _switchToModule = switchToModule,
-       _themeMode = themeMode,
-       _preset = preset,
-       _setThemeMode = setThemeMode,
-       _setPreset = setPreset,
-       _windowService = windowService,
-       _ensureModuleInitialized = ensureModuleInitialized,
-       _dispatcher = dispatcher;
-
-  List<VenireUiModule> _modules;
-  String _activeModuleId;
-  ModuleStatus Function(String moduleId) _statusOf;
-  Future<void> Function(String moduleId) _switchToModule;
-  ThemeMode _themeMode;
-  VenirePalettePreset _preset;
-  ValueChanged<ThemeMode> _setThemeMode;
-  ValueChanged<VenirePalettePreset> _setPreset;
-  final VenireWindowService? _windowService;
-  Future<void> Function(String moduleId)? _ensureModuleInitialized;
-  CapabilityDispatcher? _dispatcher;
-
-  List<VenireUiModule> get modules => List.unmodifiable(_modules);
-  String get activeModuleId => _activeModuleId;
-  ThemeMode get themeMode => _themeMode;
-  VenirePalettePreset get preset => _preset;
-  bool get isDarkMode => _themeMode == ThemeMode.dark;
-  VenireWindowService? get windowService => _windowService;
-  CapabilityDispatcher? get dispatcher => _dispatcher;
-
-  ModuleStatus statusOf(String moduleId) => _statusOf(moduleId);
-
-  Future<void> switchToModule(String moduleId) => _switchToModule(moduleId);
-
-  /// 确保指定模块已完成初始化（不切换顶级主模块，供泳道嵌入宿主按需唤醒）。
-  Future<void> ensureModuleInitialized(String moduleId) =>
-      _ensureModuleInitialized?.call(moduleId) ?? _switchToModule(moduleId);
-
-  Future<void> switchToNextModule() async {
-    if (_modules.length <= 1) return;
-    final idx = _modules.indexWhere((m) => m.descriptor.id == _activeModuleId);
-    final nextIdx = idx < 0 ? 0 : (idx + 1) % _modules.length;
-    await _switchToModule(_modules[nextIdx].descriptor.id);
-  }
-
-  void setThemeMode(ThemeMode mode) => _setThemeMode(mode);
-
-  void toggleThemeMode() => _setThemeMode(
-    _themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark,
-  );
-
-  void setPreset(VenirePalettePreset preset) => _setPreset(preset);
-
-  void cyclePreset() {
-    final values = VenirePalettePreset.values;
-    _setPreset(values[(_preset.index + 1) % values.length]);
-  }
-
-  void syncState({
-    required List<VenireUiModule> modules,
-    required String activeModuleId,
-    required ModuleStatus Function(String moduleId) statusOf,
-    required Future<void> Function(String moduleId) switchToModule,
-    required ThemeMode themeMode,
-    required VenirePalettePreset preset,
-    required ValueChanged<ThemeMode> setThemeMode,
-    required ValueChanged<VenirePalettePreset> setPreset,
-    Future<void> Function(String moduleId)? ensureModuleInitialized,
-    CapabilityDispatcher? dispatcher,
-    bool forceNotify = false,
-  }) {
-    final changed =
-        forceNotify ||
-        _activeModuleId != activeModuleId ||
-        _themeMode != themeMode ||
-        _preset != preset ||
-        _modules.length != modules.length;
-    _modules = modules;
-    _activeModuleId = activeModuleId;
-    _statusOf = statusOf;
-    _switchToModule = switchToModule;
-    _themeMode = themeMode;
-    _preset = preset;
-    _setThemeMode = setThemeMode;
-    _setPreset = setPreset;
-    if (ensureModuleInitialized != null) {
-      _ensureModuleInitialized = ensureModuleInitialized;
-    }
-    if (dispatcher != null) {
-      _dispatcher = dispatcher;
-    }
-    if (changed) {
-      notifyListeners();
-    }
-  }
-}
-
-/// 通过 InheritedNotifier 向任意深度的子模块设置/路由页暴露 [VenireShellController]。
-class VenireShellScope extends InheritedNotifier<VenireShellController> {
-  const VenireShellScope({
-    super.key,
-    required VenireShellController controller,
-    required super.child,
-  }) : super(notifier: controller);
-
-  static VenireShellController? maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<VenireShellScope>()?.notifier;
-
-  static VenireShellController of(BuildContext context) {
-    final controller = maybeOf(context);
-    assert(controller != null, 'VenireShellScope not found in widget tree.');
-    return controller!;
-  }
-}
+export 'venire_shell_controller.dart';
 
 /// Venire 统一应用外壳：
 /// - 接入可插拔 `VenireThemePack`（默认 MD3E + 系统配色，无法取色时回退苔青绿）；
@@ -152,11 +24,17 @@ class VenireApp extends StatefulWidget {
     super.key,
     required this.title,
     required this.modules,
+    this.embeddedModules = const [],
     this.preferredEntryModuleId,
     this.initialPreset = VenirePalettePreset.system,
     this.customSeedColor,
     this.amoledBlack = false,
+    this.initialMotionTier = VenireMotionTier.rich,
     this.initialThemeMode = ThemeMode.dark,
+    this.onPresetChanged,
+    this.onThemeModeChanged,
+    this.onAmoledBlackChanged,
+    this.onMotionTierChanged,
     this.enablePlatformMenuBar = true,
     this.androidTaskModuleId,
     this.locale,
@@ -166,11 +44,19 @@ class VenireApp extends StatefulWidget {
 
   final String title;
   final List<VenireUiModule> modules;
+
+  /// 与工作区一起注册、按需初始化，不出现在工作区导航中。
+  final List<VenireUiModule> embeddedModules;
   final String? preferredEntryModuleId;
   final VenirePalettePreset initialPreset;
   final Color? customSeedColor;
   final bool amoledBlack;
+  final VenireMotionTier initialMotionTier;
   final ThemeMode initialThemeMode;
+  final ValueChanged<VenirePalettePreset>? onPresetChanged;
+  final ValueChanged<ThemeMode>? onThemeModeChanged;
+  final ValueChanged<bool>? onAmoledBlackChanged;
+  final ValueChanged<VenireMotionTier>? onMotionTierChanged;
   final bool enablePlatformMenuBar;
   final String? androidTaskModuleId;
 
@@ -187,6 +73,8 @@ class VenireApp extends StatefulWidget {
 class _VenireAppState extends State<VenireApp> {
   late VenirePalettePreset _preset;
   late ThemeMode _themeMode;
+  late bool _amoledBlack;
+  late VenireMotionTier _motionTier;
   late final VenireModuleRegistry _registry;
   late final VenireShellController _controller;
   VenireWindowService? _windowService;
@@ -197,9 +85,15 @@ class _VenireAppState extends State<VenireApp> {
     super.initState();
     _preset = widget.initialPreset;
     _themeMode = widget.initialThemeMode;
+    _amoledBlack = widget.amoledBlack;
+    _motionTier = widget.initialMotionTier;
+    final preferredEntry = widget.preferredEntryModuleId;
     _registry = VenireModuleRegistry(
-      widget.modules,
-      preferredEntryModuleId: widget.preferredEntryModuleId,
+      [...widget.modules, ...widget.embeddedModules],
+      preferredEntryModuleId:
+          widget.modules.any((module) => module.descriptor.id == preferredEntry)
+          ? preferredEntry
+          : widget.modules.first.descriptor.id,
     );
     if (widget.androidTaskModuleId != null) {
       _windowService = VenireWindowService.android(
@@ -209,13 +103,18 @@ class _VenireAppState extends State<VenireApp> {
     }
     _controller = VenireShellController(
       modules: widget.modules,
+      embeddedModules: widget.embeddedModules,
       activeModuleId: _registry.activeModuleId,
       statusOf: _registry.statusOf,
       switchToModule: _activateAndMount,
       themeMode: _themeMode,
       preset: _preset,
+      amoledBlack: _amoledBlack,
+      motionTier: _motionTier,
       setThemeMode: _setThemeMode,
       setPreset: _setPreset,
+      setAmoledBlack: _setAmoledBlack,
+      setMotionTier: _setMotionTier,
       windowService: _windowService,
       ensureModuleInitialized: _ensureModuleInitialized,
       dispatcher: _registry,
@@ -224,6 +123,9 @@ class _VenireAppState extends State<VenireApp> {
   }
 
   Future<void> _activateAndMount(String moduleId) async {
+    if (!widget.modules.any((module) => module.descriptor.id == moduleId)) {
+      return;
+    }
     setState(() {
       _mountedModuleIds.add(moduleId);
     });
@@ -250,8 +152,12 @@ class _VenireAppState extends State<VenireApp> {
       switchToModule: _activateAndMount,
       themeMode: _themeMode,
       preset: _preset,
+      amoledBlack: _amoledBlack,
+      motionTier: _motionTier,
       setThemeMode: _setThemeMode,
       setPreset: _setPreset,
+      setAmoledBlack: _setAmoledBlack,
+      setMotionTier: _setMotionTier,
       ensureModuleInitialized: _ensureModuleInitialized,
       dispatcher: _registry,
       forceNotify: forceNotify,
@@ -264,6 +170,7 @@ class _VenireAppState extends State<VenireApp> {
       _preset = preset;
       _syncController();
     });
+    widget.onPresetChanged?.call(preset);
   }
 
   void _setThemeMode(ThemeMode mode) {
@@ -272,6 +179,25 @@ class _VenireAppState extends State<VenireApp> {
       _themeMode = mode;
       _syncController();
     });
+    widget.onThemeModeChanged?.call(mode);
+  }
+
+  void _setAmoledBlack(bool enabled) {
+    if (_amoledBlack == enabled) return;
+    setState(() {
+      _amoledBlack = enabled;
+      _syncController();
+    });
+    widget.onAmoledBlackChanged?.call(enabled);
+  }
+
+  void _setMotionTier(VenireMotionTier tier) {
+    if (_motionTier == tier) return;
+    setState(() {
+      _motionTier = tier;
+      _syncController();
+    });
+    widget.onMotionTierChanged?.call(tier);
   }
 
   @override
@@ -298,7 +224,7 @@ class _VenireAppState extends State<VenireApp> {
           preset: _preset,
           systemColors: systemColors,
           customSeedColor: widget.customSeedColor,
-          amoledBlack: widget.amoledBlack,
+          amoledBlack: _amoledBlack,
         );
         return VenireColorScope(
           colors: themes.colors,
@@ -311,6 +237,10 @@ class _VenireAppState extends State<VenireApp> {
               themeMode: _themeMode,
               theme: themes.light,
               darkTheme: themes.dark,
+              themeAnimationDuration:
+                  (_motionTier.isOff || _motionTier.enableThemeCrossFade)
+                  ? Duration.zero
+                  : VenireMotion.fastEffects,
               locale: widget.locale,
               supportedLocales:
                   widget.supportedLocales ?? const <Locale>[Locale('en', 'US')],
@@ -318,6 +248,14 @@ class _VenireAppState extends State<VenireApp> {
                 const VenirePrismUiLocalizationsDelegate(),
                 ...?widget.localizationsDelegates,
               ],
+              builder: (_, child) => VenireMotionScope(
+                tier: _motionTier,
+                child: VenirePrismThemeBridge(
+                  child: VenireThemeCrossFade(
+                    child: child ?? const SizedBox.shrink(),
+                  ),
+                ),
+              ),
               home: VenireHostShell(
                 title: widget.title,
                 modules: widget.modules,
@@ -583,12 +521,14 @@ class _VenireHostShellState extends State<VenireHostShell> {
                 onSelected: _controller.toggleThemeMode,
               ),
               PlatformMenu(
-                label: '主题色板（当前：${widget.preset.label}）',
+                label:
+                    '主题色板（当前：${widget.preset.label(VenireUiStringsScope.of(context))}）',
                 menus: [
                   for (final preset in VenirePalettePreset.values)
                     PlatformMenuItem(
                       label:
-                          '${preset == widget.preset ? '✓ ' : '  '}${preset.label}',
+                          '${preset == widget.preset ? '✓ ' : '  '}'
+                          '${preset.label(VenireUiStringsScope.of(context))}',
                       onSelected: () => _controller.setPreset(preset),
                     ),
                 ],

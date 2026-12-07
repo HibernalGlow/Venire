@@ -1,0 +1,17 @@
+name: venire_widget_grid
+description: Venire 统一小组件网格渲染与交互层（移植自 Rossi SuperGrid/MotionGrid/Grid + VenireWidgetCardShell）
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  venire_design_system: any
+  venire_widget_board: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

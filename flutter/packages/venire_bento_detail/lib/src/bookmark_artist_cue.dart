@@ -38,6 +38,7 @@ bool shouldTriggerBookmarkArtistCue({
 final class BookmarkArtistCueStore extends ChangeNotifier {
   int _nextToken = 1;
   ActiveBookmarkArtistCue? _activeCue;
+  bool _disposed = false;
 
   ActiveBookmarkArtistCue? get activeCue => _activeCue;
 
@@ -46,6 +47,7 @@ final class BookmarkArtistCueStore extends ChangeNotifier {
     required String workId,
     required String artistName,
   }) {
+    if (_disposed) return;
     _activeCue = ActiveBookmarkArtistCue(
       sourceKey: sourceKey,
       workId: workId,
@@ -56,6 +58,7 @@ final class BookmarkArtistCueStore extends ChangeNotifier {
   }
 
   void dismiss([String? sourceKey]) {
+    if (_disposed) return;
     final current = _activeCue;
     if (current == null) return;
     if (sourceKey == null || current.sourceKey == sourceKey) {
@@ -69,5 +72,13 @@ final class BookmarkArtistCueStore extends ChangeNotifier {
     return current != null &&
         current.sourceKey == sourceKey &&
         current.workId == workId;
+  }
+
+  @override
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _activeCue = null;
+    super.dispose();
   }
 }
