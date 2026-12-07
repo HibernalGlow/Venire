@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 
+import 'fushi_novel_reader_panels.dart';
 import 'fushi_novel_reader_preferences.dart';
 import 'fushi_novel_reader_settings_panel.dart';
 
@@ -168,6 +169,63 @@ class _FushiEmbeddedNovelReaderViewState
   }
 
   void _toggleIntroExpanded() => setState(() => _introExpanded = !_introExpanded);
+
+  void _openTranslatePopup(String text) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: FushiNovelTranslateCard(
+            sourceText: text,
+            onClose: () => Navigator.of(ctx).pop(),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showInNovelSearchSheet() {
+    final allParagraphs = <String>[];
+    final pageOfParagraph = <int>[];
+    for (var pIdx = 0; pIdx < _pages.length; pIdx++) {
+      for (final para in _pages[pIdx].paragraphs) {
+        allParagraphs.add(para);
+        pageOfParagraph.add(pIdx);
+      }
+    }
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            0,
+            16,
+            MediaQuery.viewInsetsOf(sheetCtx).bottom + 20,
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.65,
+            ),
+            child: FushiNovelSearchPanel(
+              paragraphs: allParagraphs,
+              initialQuery: '',
+              onQueryChanged: (_) {},
+              onJumpToParagraph: (idx) {
+                Navigator.of(sheetCtx).pop();
+                if (idx >= 0 && idx < pageOfParagraph.length) {
+                  _goToPage(pageOfParagraph[idx]);
+                }
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   void _toggleTtsBar() {
     if (_ttsActive) {
@@ -533,6 +591,12 @@ class _FushiEmbeddedNovelReaderViewState
                             : Icons.record_voice_over_outlined,
                         color: _ttsActive ? scheme.primary : null,
                       ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('fushi_novel_search_btn'),
+                      tooltip: '搜索正文',
+                      onPressed: _showInNovelSearchSheet,
+                      icon: const Icon(Icons.search_rounded),
                     ),
                     IconButton(
                       key: const ValueKey('fushi_novel_typography_btn'),

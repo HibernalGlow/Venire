@@ -344,16 +344,6 @@ const List<PtiloSettingFieldSpec> kPtiloSettingsSchemaPartA = [
     defaultValue: 'SIDE_PANEL',
   ),
   PtiloSettingFieldSpec(
-    key: 'cards.detailContentLayout',
-    groupKey: 'cards',
-    sectionName: 'cards',
-    fieldName: 'detailContentLayout',
-    label: 'Detail Content Layout',
-    ktType: 'DetailContentLayout',
-    kind: PtiloSettingFieldKind.choice,
-    defaultValue: 'CLASSIC',
-  ),
-  PtiloSettingFieldSpec(
     key: 'cards.detailSidebarSide',
     groupKey: 'cards',
     sectionName: 'cards',

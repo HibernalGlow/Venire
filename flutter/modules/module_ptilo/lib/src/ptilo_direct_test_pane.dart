@@ -517,22 +517,22 @@ class _PtiloDirectTestPaneState extends State<PtiloDirectTestPane> {
                             runSpacing: 4,
                             children: [
                               Text(
-                                t.ptilo.direct_effectivedirect_on_off(
-                                  ph1: effectiveDirect ? "on" : "off",
+                                '${ptiloL10n(context, '直连', 'Direct')} ${effectiveDirect ? ptiloL10n(context, '开', 'on') : ptiloL10n(context, '关', 'off')}',
+                                style: textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                               Text(
-                                t.ptilo.secure_dns_effectivesecuredns_on_off(
-                                  ph1: effectiveSecureDns ? "on" : "off",
+                                '${ptiloL10n(context, '安全 DNS', 'Secure DNS')} ${effectiveSecureDns ? ptiloL10n(context, '开', 'on') : ptiloL10n(context, '关', 'off')}',
+                                style: textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                               Text(
-                                t.ptilo
-                                    .pxveapi_effectiveappproxy_isempty_off_on(
-                                      ph1: effectiveAppProxy.isEmpty
-                                          ? "off"
-                                          : "on",
-                                    ),
+                                'PxveAPI ${effectiveAppProxy.isEmpty ? ptiloL10n(context, '关', 'off') : ptiloL10n(context, '开', 'on')}',
+                                style: textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ],
                           ),
@@ -720,60 +720,62 @@ class _PtiloDirectTestPaneState extends State<PtiloDirectTestPane> {
             alignment: Alignment.center,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    FilledButton(
-                      key: const ValueKey('direct_test_start_btn'),
-                      onPressed: !_running && !_invalidIllustId
-                          ? () => _startTest()
-                          : null,
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 44),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton(
+                        key: const ValueKey('direct_test_start_btn'),
+                        onPressed: !_running && !_invalidIllustId
+                            ? () => _startTest()
+                            : null,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 44),
+                        ),
+                        child: Text(
+                          _hasRunOnce ? t.ptilo.re_test : t.ptilo.start_test,
+                        ),
                       ),
-                      child: Text(
-                        _hasRunOnce ? t.ptilo.re_test : t.ptilo.start_test,
-                      ),
-                    ),
-                    FilledButton.tonal(
-                      key: const ValueKey('direct_test_layered_probe_btn'),
-                      onPressed: !_running && widget.controller.isLiveBackend
-                          ? _startLayeredProbe
-                          : null,
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 44),
-                      ),
-                      child: Text(t.ptilo.layered_probe_action),
-                    ),
-                    if (_running)
+                      if (widget.controller.isLiveBackend)
+                        FilledButton.tonal(
+                          key: const ValueKey('direct_test_layered_probe_btn'),
+                          onPressed: !_running ? _startLayeredProbe : null,
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                          ),
+                          child: Text(t.ptilo.layered_probe_action),
+                        ),
+                      if (_running)
+                        OutlinedButton(
+                          onPressed: () => setState(() => _running = false),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                          ),
+                          child: Text(t.ptilo.cancel),
+                        ),
                       OutlinedButton(
-                        onPressed: () => setState(() => _running = false),
+                        key: const ValueKey('direct_test_copy_log_btn'),
+                        onPressed: _rawLog.isNotEmpty
+                            ? () async {
+                                await Clipboard.setData(
+                                  ClipboardData(text: _rawLog),
+                                );
+                                if (mounted) setState(() => _logCopied = true);
+                              }
+                            : null,
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size(0, 44),
                         ),
-                        child: Text(t.ptilo.cancel),
+                        child: Text(
+                          _logCopied ? t.ptilo.logs_copied : t.ptilo.copy_logs,
+                        ),
                       ),
-                    OutlinedButton(
-                      key: const ValueKey('direct_test_copy_log_btn'),
-                      onPressed: _rawLog.isNotEmpty
-                          ? () async {
-                              await Clipboard.setData(
-                                ClipboardData(text: _rawLog),
-                              );
-                              if (mounted) setState(() => _logCopied = true);
-                            }
-                          : null,
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 44),
-                      ),
-                      child: Text(
-                        _logCopied ? t.ptilo.logs_copied : t.ptilo.copy_logs,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

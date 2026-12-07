@@ -139,6 +139,35 @@ List<Widget> buildPtiloSearchExternalSlivers({
                 context,
               ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
             ),
+            if (c.activeExternalBlacklistHiddenCount > 0 ||
+                c.activeFanoutStats.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  if (c.activeExternalBlacklistHiddenCount > 0)
+                    Chip(
+                      key: const ValueKey('ptilo_external_blacklist_chip'),
+                      visualDensity: VisualDensity.compact,
+                      avatar: const Icon(Icons.shield_outlined, size: 14),
+                      label: Text(
+                        '黑名单已过滤 ${c.activeExternalBlacklistHiddenCount} 项',
+                      ),
+                    ),
+                  for (final stat in c.activeFanoutStats.take(6))
+                    Chip(
+                      key: ValueKey('ptilo_fanout_stat_${stat.sourceId}'),
+                      visualDensity: VisualDensity.compact,
+                      label: Text(
+                        stat.error != null
+                            ? '${stat.sourceId}: 失败'
+                            : '${stat.sourceId}: ${stat.resultCount} (${stat.elapsedMs}ms${stat.retried ? '·重试' : ''})',
+                      ),
+                    ),
+                ],
+              ),
+            ],
           ],
         ),
       ),

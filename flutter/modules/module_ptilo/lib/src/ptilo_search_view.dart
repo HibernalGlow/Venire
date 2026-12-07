@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
+import 'ptilo_search_super_board.dart';
+
 import 'package:module_ptilo/i18n/strings.g.dart';
 
 import 'ptilo_artist_and_tag_badges.dart';
@@ -64,6 +66,8 @@ class _PtiloSearchViewState extends State<PtiloSearchView> {
   int _searchMode = 0; // 0: 插画, 1: 画师, 2: 小说
   int _booruFeedMode = 0; // 0: 最新, 1: 今日热门, 2: 本周热门, 3: 本月热门
   PtiloSearchType _searchType = PtiloSearchType.smart;
+
+
 
   @override
   void initState() {
@@ -622,44 +626,13 @@ class _PtiloSearchViewState extends State<PtiloSearchView> {
             SliverPadding(
               padding: EdgeInsets.fromLTRB(horizontalPad, 0, horizontalPad, 96),
               sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 4,
-                          height: 16,
-                          decoration: BoxDecoration(
-                            color: scheme.primary,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          '搜索小组件看板',
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w800),
-                        ),
-                        const Spacer(),
-                        M3EButton.tonal(
-                          key: const ValueKey('ptilo_search_board_edit_btn'),
-                          size: ptiloConnectedTabSize,
-                          decoration: ptiloConnectedTabDecoration(context),
-                          onPressed: () =>
-                              setState(() => _isEditingBoard = !_isEditingBoard),
-                          icon: Icon(
-                            _isEditingBoard
-                                ? Icons.check_rounded
-                                : Icons.dashboard_customize_outlined,
-                            size: 18,
-                          ),
-                          label: Text(_isEditingBoard ? '完成编辑' : '定制布局'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    PtiloSearchBarWidgetCard(
+                child: PtiloSearchSuperBoard(
+                  isCompact: isCompact,
+                  isEditing: _isEditingBoard,
+                  onToggleEditing: () =>
+                      setState(() => _isEditingBoard = !_isEditingBoard),
+                  buildCard: (widgetId) => switch (widgetId) {
+                    'search_bar' => PtiloSearchBarWidgetCard(
                       controller: c,
                       queryTextController: _queryController,
                       searchType: _searchType,
@@ -697,74 +670,37 @@ class _PtiloSearchViewState extends State<PtiloSearchView> {
                       onSavePreset: savePresetCallback(),
                       isEditing: _isEditingBoard,
                     ),
-                    const SizedBox(height: 12),
-                    if (isCompact) ...[
-                      PtiloSearchPresetWidgetCard(
-                        controller: c,
-                        isCompact: true,
-                        canOverwrite: canSavePreset,
-                        onApplyPreset: (preset) {
-                          c.applySearchPreset(preset);
-                          _queryController.text = preset.query;
-                          setState(() => _showSearchResults = true);
-                        },
-                        isEditing: _isEditingBoard,
-                      ),
-                      const SizedBox(height: 12),
-                      PtiloSearchHistoryWidgetCard(
-                        controller: c,
-                        isCompact: true,
-                        onSearchTerm: _searchWithTerm,
-                        onOpenVisibilitySettings: () =>
-                            _openVisibilityDialog(context, c),
-                        isEditing: _isEditingBoard,
-                      ),
-                    ] else
-                      IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              child: PtiloSearchPresetWidgetCard(
-                                controller: c,
-                                isCompact: false,
-                                canOverwrite: canSavePreset,
-                                onApplyPreset: (preset) {
-                                  c.applySearchPreset(preset);
-                                  _queryController.text = preset.query;
-                                  setState(() => _showSearchResults = true);
-                                },
-                                isEditing: _isEditingBoard,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: PtiloSearchHistoryWidgetCard(
-                                controller: c,
-                                isCompact: false,
-                                onSearchTerm: _searchWithTerm,
-                                onOpenVisibilitySettings: () =>
-                                    _openVisibilityDialog(context, c),
-                                isEditing: _isEditingBoard,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    const SizedBox(height: 10),
-                    PtiloSearchFavoriteTagsWidgetCard(
+                    'search_preset_bar' => PtiloSearchPresetWidgetCard(
+                      controller: c,
+                      isCompact: isCompact,
+                      canOverwrite: canSavePreset,
+                      onApplyPreset: (preset) {
+                        c.applySearchPreset(preset);
+                        _queryController.text = preset.query;
+                        setState(() => _showSearchResults = true);
+                      },
+                      isEditing: _isEditingBoard,
+                    ),
+                    'search_history_pinned' => PtiloSearchHistoryWidgetCard(
+                      controller: c,
+                      isCompact: isCompact,
+                      onSearchTerm: _searchWithTerm,
+                      onOpenVisibilitySettings: () =>
+                          _openVisibilityDialog(context, c),
+                      isEditing: _isEditingBoard,
+                    ),
+                    'search_favorite_tags' => PtiloSearchFavoriteTagsWidgetCard(
                       tags: c.favoriteTags.toList(growable: false),
                       onSearchTag: _searchWithTerm,
                       isEditing: _isEditingBoard,
                     ),
-                    const SizedBox(height: 10),
-                    PtiloSearchTrendingTagsWidgetCard(
+                    _ => PtiloSearchTrendingTagsWidgetCard(
                       controller: c,
                       isCompact: isCompact,
                       onSearchTag: _searchWithTerm,
                       isEditing: _isEditingBoard,
                     ),
-                  ],
+                  },
                 ),
               ),
             )
@@ -956,7 +892,7 @@ class _PtiloSearchViewState extends State<PtiloSearchView> {
               booruFeedMode: _booruFeedMode,
               onSelectBooruFeedMode: (m) {
                 setState(() => _booruFeedMode = m);
-                c.executeRemoteSearch(refresh: true);
+                c.setExternalFeedMode(m);
               },
               onOpenDetail: widget.onOpenDetail,
               onOpenArtist: widget.onOpenArtist,

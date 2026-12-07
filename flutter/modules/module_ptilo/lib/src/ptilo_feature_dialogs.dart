@@ -166,8 +166,21 @@ Future<void> showPtiloMuteDialog(
             workId > 0 && controller.mutedWorkIds.contains(workId);
         return PtiloExpressiveDialogShell(
           key: const ValueKey('ptilo_mute_dialog'),
+          leading: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: scheme.errorContainer,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.gavel_rounded,
+              size: 18,
+              color: scheme.onErrorContainer,
+            ),
+          ),
           title: ptiloL10n(ctx, '快捷屏蔽规则', 'Quick Mute Rules'),
-          maxWidth: 460,
+          maxWidth: 520,
           footer: SizedBox(
             width: double.infinity,
             child: FilledButton(
@@ -355,6 +368,13 @@ Future<void> showPtiloMuteDialog(
                 children: [
                   for (final tag in artwork.tags)
                     FilterChip(
+                      showCheckmark: false,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      side: BorderSide(color: scheme.outlineVariant),
+                      backgroundColor: Colors.transparent,
+                      selectedColor: scheme.errorContainer,
                       label: Text('#$tag'),
                       selected: controller.mutedTags.any(
                         (m) => m.trim().toLowerCase() ==
@@ -370,7 +390,7 @@ Future<void> showPtiloMuteDialog(
                     ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
@@ -378,13 +398,20 @@ Future<void> showPtiloMuteDialog(
                       controller: customTagCtrl,
                       decoration: InputDecoration(
                         isDense: true,
+                        filled: true,
+                        fillColor: scheme.surfaceContainerHigh,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
                         hintText: ptiloL10n(
                           ctx,
                           '输入自定义标签...',
                           'Custom tag...',
                         ),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(999),
+                          borderSide: BorderSide.none,
                         ),
                       ),
                     ),

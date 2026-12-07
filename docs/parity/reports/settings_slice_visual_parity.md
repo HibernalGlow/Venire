@@ -83,3 +83,31 @@
 - `27_settings_network`、`43_settings_backup_restore` 判为结构层 PASS，但色值/逐像素未量化，且第 6 维未核对，不据此宣称 1:1 或升 `VERIFIED`。
 - 本轮**不将任何一条升为 `VERIFIED`**。
 
+---
+
+## 追加：9 项核心设置详情页 P1 视觉对齐与复拍验证（2026-12-07）
+
+本轮针对上表 9 项高频 P1 设置详情页完成了代码对齐、双端黄金重拍与人工逐图复检（桌面 `1280×840` + 移动 `390×844` 零 RenderFlex 溢出）：
+
+| 场景 | 已落地的视觉与交互修复 | 复拍验证结论 |
+| :--- | :--- | :--- |
+| `29_settings_theme` | 主题预设区由整行堆叠改为响应式 3 列网格（窄屏 2 列），色块圆点移除多余 `✓`、选中态保留 `primaryContainer` 填充 + `primary` 描边，右上角按钮改为 `+ 保存当前为预设` | **已复检通过**（结构与布局 1:1 对齐） |
+| `30_settings_appearance` | 「界面语言 (Language)」补齐 `简体中文 / English / 日本語` 三等宽胶囊，副标题对齐三语即时生效说明 | **已复检通过** |
+| `31_settings_navigation` | 桌面实时线框预览补齐顶部通栏搜索条 + 左侧绿色悬浮导航岛 + 三列内容卡 + 右侧设置齿轮；`Dock 形态（左右滑动预览）` 桌面/移动均展示 3 态形态卡（`底部悬浮胶囊` / `底部通栏` / `悬浮导航岛`）；下方改为 `悬浮导航岛样式`（`悬浮导航岛` / `经典侧栏`）+ `默认展开导航文字` | **已复检通过** |
+| `32_settings_pulse_hub` | 卡片标题对齐为 `独立弹窗位置`，默认 `停留时长` 由 `8s` 对齐为 `0`（`常驻` / `常驻直到手动关闭`） | **已复检通过** |
+| `33_settings_cards` | 图片裁剪比例对齐 `瀑布流原比例 / 1:1 方形 / 3:4 竖图 / 4:3 横图`；卡片信息样式顺序与文案对齐 `图下信息栏 / 图片叠层 / 纯图` | **已复检通过** |
+| `36_settings_quick_review` | 首屏恢复 3 段式 `浏览布局`（带网格图标 + `瀑布流 / 信息流 / 卡片栈`）+ `点击图片进入详情页` + `完成后进入下一批`（默认关闭），紧接 `作品来源与已读过滤`（`作品类型` + 横向 4 胶囊 `关注动态 / 收藏 / 浏览历史 / 收藏与历史` + `过滤已读内容`），批次预览台移至下方 | **已复检通过** |
+| `38_settings_ai_translate` | `默认翻译引擎` 补齐地球图标与双列横排引擎胶囊（`Google 网页翻译（免密钥）` / `OpenAI 兼容 AI（文本/漫画识图）`）；模型体积改为圆角微标；`✓ 已就绪` 改用矢量 `Icons.check_rounded`，消除无头字体 `☒` 豆腐块 | **已复检通过** |
+| `40_settings_mutes` | 卡片标题改为 `添加标签黑名单`，输入框改为无边框填充胶囊 + tonal `+ 添加` 按钮，一键预设改为 10dp 圆角矩形芯片 | **已复检通过** |
+| `45_settings_about` | 移除多余的第 5 行底部按钮，保持 Hero 徽章卡 + 4 段式信息列表 | **已复检通过** |
+| `28_settings_direct_test` | 摘要卡开关状态由 `on/off` 对齐为中文 `开/关`（`直连 关  安全 DNS 开  PxveAPI 关`），底部操作栏左对齐（`开始测试` + `复制日志`，仅实机后端显示五层探测） | **已复检通过** |
+| `34_settings_reader` | 首屏恢复 3 段式 `点开图片默认阅读器 / 多图查看方式 / 翻页阅读方向` + `小说阅读器`（`小说正文字号` / `小说行距倍数`），试读台与排版舞台移至下方 | **已复检通过** |
+| `35_settings_browse` | 首屏恢复 `足迹、收藏与关注` 6 段式开关组 + `已收藏作品过滤`，推荐画师刷新开关与行为沙盒移至下方 | **已复检通过** |
+| `39_settings_favorites` | 二级栏改为 3 段胶囊（`标签 / 画师 / 作品`）+ 右侧 `筛选` 文字按钮 + `插画 · 公开` 副标；搜索栏改用 `surfaceContainerHigh` 填充底色；修复 `#` 重复拼接导致的 `##風景` | **已复检通过** |
+| `42_settings_download` | `下载基础配置` 改为 2 段式分段卡片（上卡 `并发下载任务数`、下卡目录与 `文件命名模板` 输入框），移除多余内部英文标题与右侧应用按钮 | **已复检通过** |
+
+### 复验命令与通过结果
+- **双端黄金更新**：`flutter test test/ptilo_settings_dialogs_golden_test.dart test/ptilo_settings_depth_matrix_golden_test.dart --update-goldens` → **7/7 通过**（含剩余 5 页 `ptilo_settings_dialogs_golden_test.dart` **5/5 通过**）。
+- **回归与严格黄金比对**：`flutter test test/ptilo_me_and_settings_parity_test.dart test/ptilo_appearance_persistence_test.dart test/ptilo_settings_dialogs_golden_test.dart` → **13/13 通过**。
+- **单文件行数门禁（`<= 1000` 行）**：将 `ptilo_settings_panes_visual_reading.dart` 拆分为 `ptilo_settings_panes_visual_reading.dart`（675 行）与 `ptilo_settings_panes_visual_quick_review.dart`（388 行）；本轮全部修改文件均严格 `<= 1000` 行。
+

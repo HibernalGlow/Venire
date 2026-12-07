@@ -39,6 +39,7 @@ enum PtiloSettingSection {
   mute('收藏与屏蔽', '收藏标签、关注画师、屏蔽标签/画师/作品规则管理', Icons.gavel_rounded),
   backup('同步与备份', 'WebDAV / GitHub 仓库云同步、JSON 导出与导入恢复', Icons.backup_rounded),
   download('下载配置', '下载目录、命名模板可逆迁移、并发线程、动图格式与分类分流', Icons.folder_rounded),
+  permissions('权限中心', '所有文件访问权限、存储、通知与系统权限状态检查及主动重新申请', Icons.verified_user_rounded),
   about('关于 Ptilo', '版本号、Venire 工作区切换、致谢与 GPL-3.0 开源协议', Icons.info_rounded);
 
   const PtiloSettingSection(this.title, this.subtitle, this.icon);
@@ -65,6 +66,10 @@ enum PtiloSettingSection {
     PtiloSettingSection.mute => t.ptilo.bookmarks_mutes_2,
     PtiloSettingSection.backup => t.ptilo.sync_backup_2,
     PtiloSettingSection.download => t.ptilo.download_config_2,
+    PtiloSettingSection.permissions =>
+      LocaleSettings.currentLocale == AppLocale.enUs
+          ? 'Permission Center'
+          : '权限中心',
     PtiloSettingSection.about => t.ptilo.about_ptilo_2,
   };
 
@@ -132,6 +137,10 @@ enum PtiloSettingSection {
       t
           .ptilo
           .download_directory_naming_template_reversible_migration_concurrent_threads_animated_format_and_category_routing,
+    PtiloSettingSection.permissions =>
+      LocaleSettings.currentLocale == AppLocale.enUs
+          ? 'All Files Access, storage, notifications, and system permission re-request'
+          : '所有文件访问权限、存储、通知与系统权限状态检查及主动重新申请',
     PtiloSettingSection.about =>
       t.ptilo.version_venire_workspace_switch_credits_and_gpl_3_0_license,
   };
@@ -275,6 +284,13 @@ const List<PtiloSettingSearchEntry> kPtiloSettingSearchIndex = [
     description: 'DownloadPathPlanner 模板应用与回滚、并发数、动图格式与 R18/AI 分流',
     keywords: 'download path template rollback ugoira 下载 目录 模板 回滚 并发 动图',
     section: PtiloSettingSection.download,
+  ),
+  PtiloSettingSearchEntry(
+    title: '权限中心与所有文件访问权限',
+    description: '检查并主动重新申请 All Files Access、存储、通知与电池优化等系统权限',
+    keywords:
+        'permission center all file access manage external storage notification battery 权限 权限中心 所有文件访问 存储 通知 电池优化',
+    section: PtiloSettingSection.permissions,
   ),
   PtiloSettingSearchEntry(
     title: '关于 Ptilo 与 Venire 工作区切换',

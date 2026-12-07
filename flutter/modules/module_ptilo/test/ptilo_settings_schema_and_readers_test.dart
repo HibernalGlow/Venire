@@ -12,17 +12,12 @@ import 'package:module_ptilo/i18n/strings.g.dart';
 
 void main() {
   setUpAll(() => LocaleSettings.setLocale(AppLocale.zhCn));
-  test('Schema 目录完整覆盖 376 项 Kotlin PtiloSettings 字段且按分区可检索', () {
-    expect(kAllPtiloSettingFieldSpecs.length, greaterThanOrEqualTo(376));
+  test('Schema 目录完整覆盖 Kotlin PtiloSettings 字段、移除废弃球冠字段且按分区可检索', () {
+    expect(kAllPtiloSettingFieldSpecs.length, greaterThanOrEqualTo(375));
     expect(
       kAllPtiloSettingFieldSpecs.any(
         (field) => field.key == 'cards.detailContentLayout',
       ),
-      isTrue,
-    );
-    expect(
-      ptiloSettingFieldsForSection('cards')
-          .any((field) => field.key == 'cards.detailContentLayout'),
       isFalse,
     );
     expect(ptiloSettingFieldsForSection('cards'), isNotEmpty);

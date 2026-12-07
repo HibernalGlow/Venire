@@ -144,7 +144,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(PtiloSettingSection.values, hasLength(17));
+    expect(PtiloSettingSection.values, hasLength(18));
     final field = find.descendant(
       of: find.byKey(const ValueKey('ptilo_settings_search_input')),
       matching: find.byType(TextField),

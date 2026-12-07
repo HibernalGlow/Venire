@@ -665,63 +665,66 @@ class _QuickReviewStartCard extends StatelessWidget {
 
     return SingleChildScrollView(
       padding: const EdgeInsets.only(bottom: 96),
-      child: Material(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(VenireShapes.extraLarge),
-        child: Padding(
-          padding: EdgeInsets.all(compact ? 20 : 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                t.ptilo.start_a_quick_review_batch,
-                style: textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                '${controller.preferences.media.label} · ${sourceLabel ?? source.label} · $limitLabel',
-                style: textTheme.bodyLarge,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                sourceLabel == null
-                    ? t
-                          .ptilo
-                          .tap_review_settings_to_adjust_content_type_source_and_artworks_per_batch
-                    : t
-                          .ptilo
-                          .this_review_follows_the_current_browse_source_adjust_batch_size_and_read_filter_in_review_settings,
-                style: textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
+      child: SizedBox(
+        width: double.infinity,
+        child: Material(
+          color: scheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(VenireShapes.extraLarge),
+          child: Padding(
+            padding: EdgeInsets.all(compact ? 20 : 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t.ptilo.start_a_quick_review_batch,
+                  style: textTheme.headlineSmall,
                 ),
-              ),
-              const SizedBox(height: 16),
-              if (enabled)
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  children: [
-                    FilledButton(
-                      onPressed: onStart,
-                      child: Text(
-                        controller.error == null
-                            ? t.ptilo.start_review
-                            : t.ptilo.retry,
-                      ),
-                    ),
-                    FilledButton.tonalIcon(
-                      onPressed: onSettings,
-                      icon: const Icon(Icons.settings_rounded, size: 16),
-                      label: Text(t.ptilo.review_settings),
-                    ),
-                    if (controller.canGoPreviousBatch)
-                      OutlinedButton(
-                        onPressed: onPreviousBatch,
-                        child: Text(t.ptilo.back_to_previous_batch),
-                      ),
-                  ],
+                const SizedBox(height: 12),
+                Text(
+                  '${controller.preferences.media.label} · ${sourceLabel ?? source.label} · $limitLabel',
+                  style: textTheme.bodyLarge,
                 ),
-            ],
+                const SizedBox(height: 8),
+                Text(
+                  sourceLabel == null
+                      ? t
+                            .ptilo
+                            .tap_review_settings_to_adjust_content_type_source_and_artworks_per_batch
+                      : t
+                            .ptilo
+                            .this_review_follows_the_current_browse_source_adjust_batch_size_and_read_filter_in_review_settings,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                if (enabled)
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton(
+                        onPressed: onStart,
+                        child: Text(
+                          controller.error == null
+                              ? t.ptilo.start_review
+                              : t.ptilo.retry,
+                        ),
+                      ),
+                      FilledButton.tonalIcon(
+                        onPressed: onSettings,
+                        icon: const Icon(Icons.settings_rounded, size: 16),
+                        label: Text(t.ptilo.review_settings),
+                      ),
+                      if (controller.canGoPreviousBatch)
+                        OutlinedButton(
+                          onPressed: onPreviousBatch,
+                          child: Text(t.ptilo.back_to_previous_batch),
+                        ),
+                    ],
+                  ),
+              ],
+            ),
           ),
         ),
       ),

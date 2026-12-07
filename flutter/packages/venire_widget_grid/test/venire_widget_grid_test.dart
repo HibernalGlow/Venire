@@ -190,4 +190,143 @@ void main() {
     await tester.tap(find.text('Tap'));
     expect(pressed, isTrue);
   });
+
+  testWidgets('SuperGrid 右下角拖拽手柄触发实时尺寸吸附预览并回调 onResizeCard', (
+    tester,
+  ) async {
+    Key? resizedKey;
+    int? resizedW;
+    int? resizedH;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: VenireTheme.build(brightness: Brightness.light),
+        home: Scaffold(
+          body: SizedBox(
+            width: 480,
+            child: SuperGrid(
+              editing: true,
+              crossAxisCount: 4,
+              mainAxisExtent: 100,
+              onResizeCard: (k, w, h) {
+                resizedKey = k;
+                resizedW = w;
+                resizedH = h;
+              },
+              children: const [
+                GridItem(
+                  key: ValueKey('card_resize'),
+                  crossAxisCellCount: 2,
+                  mainAxisCellCount: 1,
+                  logicalWidthSpan: 2,
+                  child: VenireWidgetCardShell(
+                    icon: Icons.widgets_rounded,
+                    title: 'Resizable',
+                    accentRole: WidgetAccentRole.primary,
+                    useCardLayoutScope: true,
+                    child: Text('Body'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final handle = find.byType(CardResizeHandle);
+    expect(handle, findsOneWidget);
+
+    final gesture = await tester.startGesture(tester.getCenter(handle));
+    await gesture.moveBy(const Offset(130, 110));
+    await tester.pump();
+
+    expect(
+      find.byKey(const ValueKey("super_grid_resize_badge_[<'card_resize'>]")),
+      findsOneWidget,
+    );
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(resizedKey, const ValueKey('card_resize'));
+    expect(resizedW, greaterThanOrEqualTo(3));
+    expect(resizedH, greaterThanOrEqualTo(2));
+  });
+
+  testWidgets('SuperGrid 标题拖拽移动展示实时落点预览并回调 onChanged 重排', (
+    tester,
+  ) async {
+    List<Key?>? reorderedKeys;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: VenireTheme.build(brightness: Brightness.light),
+        home: Scaffold(
+          body: SizedBox(
+            width: 480,
+            child: SuperGrid(
+              editing: true,
+              crossAxisCount: 4,
+              mainAxisExtent: 100,
+              onChanged: (items) {
+                reorderedKeys = [for (final i in items) i.key];
+              },
+              onResizeCard: (_, __, ___) {},
+              children: const [
+                GridItem(
+                  key: ValueKey('first'),
+                  crossAxisCellCount: 2,
+                  mainAxisCellCount: 1,
+                  logicalWidthSpan: 2,
+                  child: VenireWidgetCardShell(
+                    icon: Icons.looks_one_rounded,
+                    title: 'Card One',
+                    accentRole: WidgetAccentRole.primary,
+                    useCardLayoutScope: true,
+                    child: Text('1'),
+                  ),
+                ),
+                GridItem(
+                  key: ValueKey('second'),
+                  crossAxisCellCount: 2,
+                  mainAxisCellCount: 1,
+                  logicalWidthSpan: 2,
+                  child: VenireWidgetCardShell(
+                    icon: Icons.looks_two_rounded,
+                    title: 'Card Two',
+                    accentRole: WidgetAccentRole.secondary,
+                    useCardLayoutScope: true,
+                    child: Text('2'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final firstCenter = tester.getCenter(find.text('Card One'));
+    final secondCenter = tester.getCenter(find.text('Card Two'));
+    final gesture = await tester.startGesture(firstCenter);
+    await tester.pump(const Duration(milliseconds: 120));
+    await gesture.moveTo(secondCenter);
+    await tester.pump(const Duration(milliseconds: 150));
+
+    expect(
+      find.byKey(const ValueKey("super_grid_drop_preview_[<'first'>]")),
+      findsOneWidget,
+    );
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(
+      reorderedKeys,
+      equals(const [ValueKey('second'), ValueKey('first')]),
+    );
+  });
 }

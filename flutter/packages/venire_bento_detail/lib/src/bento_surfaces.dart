@@ -126,43 +126,52 @@ class DetailBentoSectionHeader extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Row(
       children: [
-        Container(
-          width: 4,
-          height: 14,
-          decoration: ShapeDecoration(
-            color: scheme.primary,
-            shape: VenireShapes.pillShape,
-          ),
-        ),
-        const SizedBox(width: 7),
-        Flexible(
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(
-              context,
-            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
-          ),
-        ),
-        if (countText != null) ...[
-          const SizedBox(width: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-            decoration: ShapeDecoration(
-              color: scheme.surfaceContainerHigh,
-              shape: VenireShapes.pillShape,
-            ),
-            child: Text(
-              countText!,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
+        Expanded(
+          child: Row(
+            children: [
+              Container(
+                width: 4,
+                height: 14,
+                decoration: ShapeDecoration(
+                  color: scheme.primary,
+                  shape: VenireShapes.pillShape,
+                ),
               ),
-            ),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ),
+              if (countText != null) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  decoration: ShapeDecoration(
+                    color: scheme.surfaceContainerHigh,
+                    shape: VenireShapes.pillShape,
+                  ),
+                  child: Text(
+                    countText!,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
-        ],
-        const Spacer(),
+        ),
+        if (trailing.isNotEmpty) const SizedBox(width: 6),
         for (var i = 0; i < trailing.length; i++) ...[
           if (i > 0) const SizedBox(width: 5),
           trailing[i],

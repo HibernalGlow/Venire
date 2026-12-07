@@ -44,7 +44,8 @@ Future<void> showPtiloCardCustomizeDialog(
             '画框与插画卡片精细自定义',
             'Frame & Card Customization',
           ),
-          maxWidth: 520,
+          showCloseButton: false,
+          maxWidth: 560,
           footer: Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
@@ -55,14 +56,16 @@ Future<void> showPtiloCardCustomizeDialog(
                   controller.setLayoutMode(PtiloFeedLayoutMode.masonry);
                   store.setValue('cards.cardOverlayOpacity', 0.62);
                   store.setValue('cards.cardShowTitle', true);
-                  store.setValue('cards.cardTitleMaxLines', 1);
+                  store.setValue('cards.cardTitleMaxLines', 2);
                   store.setValue('cards.cardShowTags', false);
                   store.setValue('cards.cardShowAuthor', true);
                   store.setValue('cards.cardShowBadges', true);
                   store.setValue('cards.cardShowBookmarks', true);
                   store.setValue('cards.cardCornerRadiusDp', 18);
                 },
-                child: Text(ptiloSettingTranslations(context).ptilo.restore_defaults),
+                child: Text(
+                  ptiloSettingTranslations(context).ptilo.restore_defaults,
+                ),
               ),
               const SizedBox(width: 8),
               FilledButton(
@@ -76,18 +79,21 @@ Future<void> showPtiloCardCustomizeDialog(
             children: [
               Text(
                 ptiloL10n(context, '卡片信息样式', 'Card Info Style'),
-                style: tt.labelLarge?.copyWith(fontWeight: FontWeight.w800),
+                style: tt.labelLarge?.copyWith(
+                  color: scheme.primary,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               const SizedBox(height: 2),
               Text(
                 ptiloL10n(
                   context,
-                  '两种布局使用同一样式，分别保存设置。',
+                  '两种布局使用同一套样式，分别保存设置。',
                   'Both layouts support the same styles, saved independently.',
                 ),
                 style: tt.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               PtiloConnectedPillGroup<bool>(
                 keyPrefix: 'dlg_card_layout',
                 selectedValue: isSocial,
@@ -116,25 +122,43 @@ Future<void> showPtiloCardCustomizeDialog(
                   store.setValue('cards.cardInfoStyle', s.name);
                 },
                 options: [
-                  for (final s in PtiloCardInfoStyle.values)
-                    (value: s, label: s.label, icon: null),
+                  (
+                    value: PtiloCardInfoStyle.below,
+                    label: ptiloL10n(context, '图下信息栏', 'Below Image'),
+                    icon: null,
+                  ),
+                  (
+                    value: PtiloCardInfoStyle.overlay,
+                    label: ptiloL10n(context, '图片叠层', 'Overlay'),
+                    icon: null,
+                  ),
+                  (
+                    value: PtiloCardInfoStyle.minimal,
+                    label: ptiloL10n(context, '纯图', 'Pure Image'),
+                    icon: null,
+                  ),
                 ],
               ),
-              const SizedBox(height: 12),
-              PtiloLiveArtworkPreviewCard(
-                infoStyle: controller.cardInfoStyle,
-                aspectMode: controller.cardAspectMode,
-                cornerRadius: cornerRadius.toDouble(),
-                overlayOpacity: opacity,
-                showTitle: showTitle,
-                titleMaxLines: titleMaxLines,
-                showTags: showTags,
-                showAuthor: showAuthor,
-                showBadges: showBadges,
-                showBookmarks: showBookmarks,
-                height: 154,
+              const SizedBox(height: 14),
+              Center(
+                child: SizedBox(
+                  width: 300,
+                  child: PtiloLiveArtworkPreviewCard(
+                    infoStyle: controller.cardInfoStyle,
+                    aspectMode: controller.cardAspectMode,
+                    cornerRadius: cornerRadius.toDouble(),
+                    overlayOpacity: opacity,
+                    showTitle: showTitle,
+                    titleMaxLines: titleMaxLines,
+                    showTags: showTags,
+                    showAuthor: showAuthor,
+                    showBadges: showBadges,
+                    showBookmarks: showBookmarks,
+                    height: 180,
+                  ),
+                ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               PtiloLabeledSliderRow(
                 label:
                     '${ptiloL10n(context, '叠层不透明度', 'Overlay Opacity')} · ${(opacity * 100).round()}%',
@@ -145,7 +169,7 @@ Future<void> showPtiloCardCustomizeDialog(
                 divisions: 13,
                 onChanged: (v) => store.setValue('cards.cardOverlayOpacity', v),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               PtiloSegmentedSwitchTile(
                 index: 0,
                 count: 5,
@@ -169,13 +193,33 @@ Future<void> showPtiloCardCustomizeDialog(
                     for (final lines in const [1, 2, 3])
                       Padding(
                         padding: const EdgeInsets.only(left: 6),
-                        child: ChoiceChip(
-                          label: Text(
-                            '$lines${ptiloL10n(context, '行', 'L')}',
-                          ),
-                          selected: titleMaxLines == lines,
-                          onSelected: (_) =>
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: () =>
                               store.setValue('cards.cardTitleMaxLines', lines),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: titleMaxLines == lines
+                                  ? scheme.primaryContainer
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              '$lines ${ptiloL10n(context, '行', 'L')}',
+                              style: tt.labelMedium?.copyWith(
+                                fontWeight: titleMaxLines == lines
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                                color: titleMaxLines == lines
+                                    ? scheme.onPrimaryContainer
+                                    : scheme.onSurface,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                   ],
@@ -238,6 +282,7 @@ Future<void> showPtiloDockCustomizeDialog(
       builder: (context, setState) {
         final tt = Theme.of(context).textTheme;
         final scheme = Theme.of(context).colorScheme;
+        var desktopRailStyle = 'floating_island';
         return PtiloExpressiveDialogShell(
           key: const ValueKey('ptilo_dock_customize_dialog'),
           title: ptiloL10n(
@@ -245,7 +290,8 @@ Future<void> showPtiloDockCustomizeDialog(
             '自定义 Dock 与 Tab 顺序',
             'Customize Dock & Tab Order',
           ),
-          maxWidth: 520,
+          showCloseButton: false,
+          maxWidth: 560,
           footer: Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
@@ -299,7 +345,7 @@ Future<void> showPtiloDockCustomizeDialog(
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               if (!showPageTabs) ...[
                 PtiloConnectedPillGroup<String>(
                   keyPrefix: 'dlg_dock_platform',
@@ -318,79 +364,143 @@ Future<void> showPtiloDockCustomizeDialog(
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  ptiloL10n(context, '启动页', 'Launch Page'),
-                  style: tt.labelLarge?.copyWith(fontWeight: FontWeight.w800),
-                ),
+                const SizedBox(height: 6),
                 Text(
                   ptiloL10n(
                     context,
-                    '下次打开应用时生效，不影响 Dock 的排列。',
-                    'Applies on next launch without affecting Dock order.',
+                    '两端独立保存。此设备使用桌面端配置。',
+                    'Saved independently per platform.',
                   ),
                   style: tt.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                 ),
-                const SizedBox(height: 6),
-                Chip(
-                  label: Text(
-                    ptiloL10n(
-                      context,
-                      '跟随 Dock 首项 · 推荐',
-                      'Follow First Dock Item · Recommend',
-                    ),
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceBright,
+                    borderRadius: BorderRadius.circular(18),
                   ),
-                ),
-                const SizedBox(height: 12),
-                if (platform == 'mobile') ...[
-                  Text(
-                    ptiloL10n(context, '移动端底栏样式', 'Mobile Dock Style'),
-                    style: tt.labelLarge?.copyWith(fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 6),
-                  PtiloConnectedPillGroup<PtiloDockStyle>(
-                    keyPrefix: 'dlg_dock_style',
-                    selectedValue: mobileDockStyle,
-                    onSelected: (st) {
-                      setState(() => mobileDockStyle = st);
-                      settingsStore?.setValue(
-                        'navigation.dock.style',
-                        st.storageValue,
-                      );
-                    },
-                    options: [
-                      (
-                        value: PtiloDockStyle.floatingBottom,
-                        label: ptiloL10n(context, '底部悬浮胶囊', 'Floating Pill'),
-                        icon: null,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        ptiloL10n(context, '启动页', 'Launch Page'),
+                        style: tt.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                      (
-                        value: PtiloDockStyle.dockedBottom,
-                        label: ptiloL10n(context, '底部通栏', 'Docked Bar'),
-                        icon: null,
+                      const SizedBox(height: 2),
+                      Text(
+                        ptiloL10n(
+                          context,
+                          '下次打开应用时生效，不影响 Dock 的排列。',
+                          'Applies on next launch without affecting Dock order.',
+                        ),
+                        style: tt.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton(
+                        onPressed: () {},
+                        style: OutlinedButton.styleFrom(
+                          shape: const StadiumBorder(),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        child: Text(
+                          ptiloL10n(
+                            context,
+                            '跟随 Dock 首项 · 推荐',
+                            'Follow First Dock Item · Recommend',
+                          ),
+                        ),
                       ),
                     ],
                   ),
-                ] else ...[
-                  PtiloSegmentedSwitchTile(
-                    index: 0,
-                    count: 1,
-                    title: ptiloL10n(
-                      context,
-                      '展开 Venire 侧栏',
-                      'Expand Venire Sidebar',
-                    ),
-                    value: localExpanded,
-                    onChanged: (_) {
-                      setState(() => localExpanded = !localExpanded);
-                      onToggleExpanded();
-                    },
-                  ),
-                ],
+                ),
                 const SizedBox(height: 12),
                 Text(
+                  ptiloL10n(context, 'Dock 形态', 'Dock Style'),
+                  style: tt.labelLarge?.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                PtiloConnectedPillGroup<PtiloDockStyle>(
+                  keyPrefix: 'dlg_dock_style',
+                  selectedValue: mobileDockStyle,
+                  onSelected: (st) {
+                    setState(() => mobileDockStyle = st);
+                    settingsStore?.setValue(
+                      'navigation.dock.style',
+                      st.storageValue,
+                    );
+                  },
+                  options: [
+                    (
+                      value: PtiloDockStyle.floatingBottom,
+                      label: ptiloL10n(context, '底部悬浮', 'Floating'),
+                      icon: null,
+                    ),
+                    (
+                      value: PtiloDockStyle.dockedBottom,
+                      label: ptiloL10n(context, '底部通栏', 'Docked'),
+                      icon: null,
+                    ),
+                    (
+                      value: PtiloDockStyle.sideRail,
+                      label: ptiloL10n(context, '悬浮导航岛', 'Floating Island'),
+                      icon: null,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                PtiloConnectedPillGroup<String>(
+                  keyPrefix: 'dlg_desktop_rail_style',
+                  selectedValue: desktopRailStyle,
+                  onSelected: (v) => setState(() => desktopRailStyle = v),
+                  options: [
+                    (
+                      value: 'floating_island',
+                      label: ptiloL10n(context, '悬浮导航岛', 'Floating Island'),
+                      icon: null,
+                    ),
+                    (
+                      value: 'classic_rail',
+                      label: ptiloL10n(context, '经典侧栏', 'Classic Rail'),
+                      icon: null,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        ptiloL10n(context, '展开导航岛', 'Expand Navigation Island'),
+                        style: tt.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    VenireSwitch(
+                      value: localExpanded,
+                      onChanged: (_) {
+                        setState(() => localExpanded = !localExpanded);
+                        onToggleExpanded();
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
                   ptiloL10n(context, '标签文字', 'Label Text'),
-                  style: tt.labelLarge?.copyWith(fontWeight: FontWeight.w800),
+                  style: tt.labelLarge?.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 PtiloConnectedPillGroup<String>(

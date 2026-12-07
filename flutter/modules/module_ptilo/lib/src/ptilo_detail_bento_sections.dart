@@ -6,8 +6,11 @@ import 'package:venire_design_system/venire_design_system.dart';
 
 import '../i18n/strings.g.dart';
 import 'ptilo_async_image.dart';
+import 'ptilo_external_detail_widgets.dart';
 import 'ptilo_tag_action_menu.dart';
 import 'ptilo_workspace_controller.dart';
+
+export 'ptilo_detail_preview_works_card.dart';
 
 /// CMP 基线「作品标签」Bento 卡：
 /// - 单击/长按/右键/Shift+F10/无障碍打开标签菜单；
@@ -248,15 +251,20 @@ class PtiloDetailStatsCaptionCard extends StatelessWidget {
     required this.artwork,
     required this.totalPages,
     required this.caption,
+    this.dtextMarkdown,
+    this.onTapLink,
   });
 
   final PtiloArtworkItem artwork;
   final int totalPages;
   final String caption;
+  final String? dtextMarkdown;
+  final ValueChanged<String>? onTapLink;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final hasDtext = dtextMarkdown != null && dtextMarkdown!.trim().isNotEmpty;
     return DetailBentoSurface(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -282,7 +290,15 @@ class PtiloDetailStatsCaptionCard extends StatelessWidget {
               DetailMiniPill(label: '#${artwork.id}'),
             ],
           ),
-          if (caption.trim().isNotEmpty) ...[
+          if (hasDtext) ...[
+            const SizedBox(height: 8),
+            PtiloDtextRichView(
+              key: const ValueKey('ptilo_detail_caption_dtext'),
+              markdown: dtextMarkdown!.trim(),
+              onTapLink: onTapLink,
+              maxLines: 6,
+            ),
+          ] else if (caption.trim().isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
               caption.trim(),
@@ -298,7 +314,7 @@ class PtiloDetailStatsCaptionCard extends StatelessWidget {
   }
 }
 
-/// CMP 基线「作品评论」Bento 卡（支持完整卡片 & 单行预告条两种密度）。
+/// 1:1 复刻 CMP `InspectorCommentStrip`（支持紧凑单行横向翻阅 & 空间充足时自动平滑长高为可内部滚动多条评论列表）。
 class PtiloDetailCommentsBentoCard extends StatefulWidget {
   const PtiloDetailCommentsBentoCard({
     super.key,
@@ -306,12 +322,14 @@ class PtiloDetailCommentsBentoCard extends StatefulWidget {
     required this.onOpenAll,
     this.client,
     this.compactTeaser = false,
+    this.maxListHeight = 220.0,
   });
 
   final List<PtiloIllustComment> comments;
   final VoidCallback onOpenAll;
   final PtiloCoreClient? client;
   final bool compactTeaser;
+  final double maxListHeight;
 
   @override
   State<PtiloDetailCommentsBentoCard> createState() =>
@@ -335,203 +353,260 @@ class _PtiloDetailCommentsBentoCardState
     final comments = widget.comments;
     final onOpenAll = widget.onOpenAll;
     final l10n = context.t.ptilo;
-    if (widget.compactTeaser) {
-      final previews = [
-        ...comments.where((item) => item.comment.trim().isNotEmpty),
-        ...comments.where((item) => item.comment.trim().isEmpty),
-      ];
-      return DetailBentoSurface(
-        key: const ValueKey('ptilo_detail_comment_teaser'),
-        padding: EdgeInsets.zero,
-        child: SizedBox(
-          height: 48,
-          child: previews.isEmpty
-              ? TextButton(
-                  key: const ValueKey('ptilo_open_full_comments'),
-                  onPressed: onOpenAll,
-                  child: Text(
-                    l10n.detail_comments_empty,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                )
-              : Row(
-                  children: [
-                    Expanded(
-                      child: PageView.builder(
-                        key: const ValueKey('ptilo_detail_comment_pager'),
-                        controller: _pager,
-                        itemCount: previews.length,
-                        onPageChanged: (page) => _page = page,
-                        itemBuilder: (context, index) {
-                          final comment = previews[index];
-                          return TextButton(
-                            key: ValueKey(
-                              'ptilo_comment_preview_${comment.id}',
-                            ),
-                            onPressed: onOpenAll,
-                            child: Row(
-                              children: [
-                                PtiloAvatarImage(
-                                  url: comment.userAvatarUrl,
-                                  name: comment.userName,
-                                  client: widget.client,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    comment.comment,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+    final ordered = [
+      ...comments.where((item) => item.comment.trim().isNotEmpty),
+      ...comments.where((item) => item.comment.trim().isEmpty),
+    ];
+
+    return AnimatedSize(
+      duration: VenireMotion.defaultEffects,
+      curve: VenireMotion.standardSpatialCurve,
+      alignment: Alignment.topCenter,
+      child: widget.compactTeaser
+          ? DetailBentoSurface(
+              key: const ValueKey('ptilo_detail_comment_teaser'),
+              padding: EdgeInsets.zero,
+              child: SizedBox(
+                height: 48,
+                child: ordered.isEmpty
+                    ? TextButton(
+                        key: const ValueKey('ptilo_open_full_comments'),
+                        onPressed: onOpenAll,
+                        child: Text(
+                          l10n.detail_comments_empty,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      )
+                    : Row(
+                        children: [
+                          Expanded(
+                            child: PageView.builder(
+                              key: const ValueKey('ptilo_detail_comment_pager'),
+                              controller: _pager,
+                              itemCount: ordered.length,
+                              onPageChanged: (page) => _page = page,
+                              itemBuilder: (context, index) {
+                                final comment = ordered[index];
+                                return TextButton(
+                                  key: ValueKey(
+                                    'ptilo_comment_preview_${comment.id}',
                                   ),
+                                  onPressed: onOpenAll,
+                                  child: Row(
+                                    children: [
+                                      PtiloAvatarImage(
+                                        url: comment.userAvatarUrl,
+                                        name: comment.userName,
+                                        client: widget.client,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          comment.comment.trim().isEmpty
+                                              ? '无文字内容 · 查看评论'
+                                              : comment.comment
+                                                    .replaceAll('\n', ' ')
+                                                    .trim(),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          if (ordered.length > 1)
+                            IconButton(
+                              tooltip: l10n.detail_comment_next,
+                              onPressed: () => _pager.animateToPage(
+                                (_page + 1) % ordered.length,
+                                duration: VenireMotion.fastEffects,
+                                curve: VenireMotion.standardSpatialCurve,
+                              ),
+                              icon: const Icon(Icons.navigate_next),
+                            ),
+                        ],
+                      ),
+              ),
+            )
+          : DetailBentoSurface(
+              key: const ValueKey('ptilo_detail_comment_expanded'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DetailBentoSectionHeader(
+                    title: l10n.detail_comments,
+                    countText: '${comments.length}',
+                    trailing: [
+                      InkWell(
+                        key: const ValueKey('ptilo_open_full_comments'),
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: onOpenAll,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 2,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                l10n.all,
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(
+                                      color: scheme.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                              ),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                size: 14,
+                                color: scheme.primary,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (ordered.isEmpty)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: onOpenAll,
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Text(
+                          l10n.detail_comments_empty,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                      ),
+                    )
+                  else
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: 64,
+                        maxHeight: widget.maxListHeight,
+                      ),
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: ordered.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 6),
+                        itemBuilder: (context, index) {
+                          final cm = ordered[index];
+                          return Material(
+                            color: scheme.surfaceContainerHigh.withValues(
+                              alpha: 0.78,
+                            ),
+                            borderRadius: BorderRadius.circular(14),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: onOpenAll,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 8,
                                 ),
-                              ],
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    PtiloAvatarImage(
+                                      url: cm.userAvatarUrl,
+                                      name: cm.userName,
+                                      client: widget.client,
+                                      size: 26,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  cm.userName.trim().isEmpty
+                                                      ? '用户 #${cm.userId}'
+                                                      : cm.userName,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .labelSmall
+                                                      ?.copyWith(
+                                                        color: scheme
+                                                            .onSurfaceVariant,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                      ),
+                                                ),
+                                              ),
+                                              if (cm.date.isNotEmpty)
+                                                Text(
+                                                  cm.date.length >= 10
+                                                      ? cm.date.substring(0, 10)
+                                                      : cm.date,
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .labelSmall
+                                                      ?.copyWith(
+                                                        color: scheme
+                                                            .onSurfaceVariant
+                                                            .withValues(
+                                                              alpha: 0.72,
+                                                            ),
+                                                        fontSize: 10,
+                                                      ),
+                                                ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            cm.comment.trim().isEmpty
+                                                ? '无文字内容 · 查看评论'
+                                                : cm.comment
+                                                      .replaceAll('\n', ' ')
+                                                      .trim(),
+                                            maxLines: 3,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: Theme.of(
+                                              context,
+                                            ).textTheme.bodySmall,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
                           );
                         },
                       ),
                     ),
-                    if (previews.length > 1)
-                      IconButton(
-                        tooltip: l10n.detail_comment_next,
-                        onPressed: () => _pager.animateToPage(
-                          (_page + 1) % previews.length,
-                          duration: VenireMotion.fastEffects,
-                          curve: VenireMotion.standardSpatialCurve,
-                        ),
-                        icon: const Icon(Icons.navigate_next),
-                      ),
-                  ],
-                ),
-        ),
-      );
-    }
-
-    return DetailBentoSurface(
-      key: const ValueKey('ptilo_detail_comment_expanded'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          DetailBentoSectionHeader(
-            title: context.t.ptilo.detail_comments,
-            countText: '${comments.length}',
-            trailing: [
-              InkWell(
-                key: const ValueKey('ptilo_open_full_comments'),
-                onTap: onOpenAll,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      context.t.ptilo.all,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: scheme.primary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: 14,
-                      color: scheme.primary,
-                    ),
-                  ],
-                ),
+                ],
               ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (comments.isEmpty)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Text(
-                context.t.ptilo.detail_comments_empty,
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-            )
-          else
-            for (final cm in comments.take(2)) ...[
-              Container(
-                margin: const EdgeInsets.only(bottom: 6),
-                padding: const EdgeInsets.all(9),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHigh.withValues(alpha: 0.72),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 24,
-                      height: 24,
-                      decoration: BoxDecoration(
-                        color: scheme.primaryContainer,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        cm.userName.isNotEmpty
-                            ? cm.userName.characters.first
-                            : '…',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: scheme.onPrimaryContainer,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  cm.userName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.labelSmall
-                                      ?.copyWith(fontWeight: FontWeight.w700),
-                                ),
-                              ),
-                              Text(
-                                cm.date,
-                                style: Theme.of(context).textTheme.labelSmall
-                                    ?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                      fontSize: 10,
-                                    ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            cm.comment,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-        ],
-      ),
+            ),
     );
   }
 }
 
-/// CMP 基线「画师更多作品 / 相关作品推荐」微型预览网格卡。
-class PtiloDetailPreviewWorksCard extends StatelessWidget {
+/// 1:1 复刻 CMP `InspectorRelatedPreview` / `SpatialArtistWorksStrip`：
+/// - 默认收起态采用等高变宽横向胶片带（按作品真实宽高比自适应尺寸）；
+/// - 展开态自动切换为多列微型瀑布流（列数与单图尺寸随剩余宽度自适应，支持手动 56..200dp 调节与专注舞台放大）。
+class PtiloDetailPreviewWorksCard extends StatefulWidget {
   const PtiloDetailPreviewWorksCard({
     super.key,
     required this.title,
@@ -539,8 +614,12 @@ class PtiloDetailPreviewWorksCard extends StatelessWidget {
     required this.client,
     required this.onSelectArtwork,
     this.trailingAction = '主页',
+    this.onOpenTrailing,
+    this.onOpenFocusStage,
     this.showExpandControls = false,
     this.horizontalStrip = false,
+    this.initialExpanded = true,
+    this.preferLargerTiles = false,
   });
 
   final String title;
@@ -548,96 +627,235 @@ class PtiloDetailPreviewWorksCard extends StatelessWidget {
   final PtiloCoreClient client;
   final ValueChanged<PtiloArtworkItem> onSelectArtwork;
   final String trailingAction;
+  final VoidCallback? onOpenTrailing;
+  final VoidCallback? onOpenFocusStage;
   final bool showExpandControls;
   final bool horizontalStrip;
+  final bool initialExpanded;
+  final bool preferLargerTiles;
 
+  @override
+  State<PtiloDetailPreviewWorksCard> createState() =>
+      _PtiloDetailPreviewWorksCardState();
+}
+
+class _PtiloDetailPreviewWorksCardState
+    extends State<PtiloDetailPreviewWorksCard> {
   static const _tileTints = [
     Color(0xFFCDE9A3),
     Color(0xFFDDE5D2),
     Color(0xFFBFE9EE),
     Color(0xFFD8E6C5),
   ];
+  static const _sizePresets = [(64, '小'), (96, '中'), (136, '大'), (176, '超大')];
+
+  late bool _expanded;
+  bool _showSizeControls = false;
+  double? _manualTileSizeDp;
+
+  @override
+  void initState() {
+    super.initState();
+    _expanded = !widget.horizontalStrip && widget.initialExpanded;
+  }
+
+  @override
+  void didUpdateWidget(covariant PtiloDetailPreviewWorksCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.horizontalStrip != widget.horizontalStrip) {
+      _expanded = !widget.horizontalStrip && widget.initialExpanded;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final items = widget.items;
     return DetailBentoSurface(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          DetailBentoSectionHeader(
-            title: title,
-            countText: '${items.length}',
-            trailing: showExpandControls
-                ? const [
-                    DetailMiniPill(label: '放大', highlighted: true),
-                    DetailMiniPill(label: '自动'),
+      child: AnimatedSize(
+        duration: VenireMotion.defaultEffects,
+        curve: VenireMotion.standardSpatialCurve,
+        alignment: Alignment.topCenter,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final availW = constraints.maxWidth.isFinite
+                ? constraints.maxWidth.clamp(120.0, 2000.0)
+                : 320.0;
+            final minColW =
+                _manualTileSizeDp ?? (widget.preferLargerTiles ? 132.0 : 112.0);
+            final cols = ((availW + 8) / (minColW + 8)).floor().clamp(2, 5);
+            final rowH =
+                _manualTileSizeDp ??
+                (availW >= 520
+                    ? 96.0
+                    : availW >= 360
+                    ? 88.0
+                    : 78.0);
+            final useGrid = _expanded && !widget.horizontalStrip;
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DetailBentoSectionHeader(
+                  title: widget.title,
+                  countText: '${items.length}',
+                  trailing: [
+                    if (widget.onOpenFocusStage != null && items.isNotEmpty)
+                      DetailMiniPill(
+                        key: const ValueKey('ptilo_detail_related_focus_btn'),
+                        label: '放大',
+                        onTap: widget.onOpenFocusStage,
+                      ),
                     DetailMiniPill(
-                      label: '收起',
-                      trailingIcon: Icons.keyboard_arrow_up_rounded,
-                      highlighted: true,
+                      label: _manualTileSizeDp == null
+                          ? '自动'
+                          : '${_manualTileSizeDp!.round()}dp',
+                      highlighted:
+                          _showSizeControls || _manualTileSizeDp != null,
+                      onTap: () => setState(
+                        () => _showSizeControls = !_showSizeControls,
+                      ),
                     ),
-                  ]
-                : [
-                    const DetailMiniPill(label: '自动'),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          trailingAction,
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: scheme.primary,
-                                fontWeight: FontWeight.w700,
+                    if (widget.showExpandControls)
+                      DetailMiniPill(
+                        label: _expanded ? '收起' : '展开',
+                        trailingIcon: _expanded
+                            ? Icons.keyboard_arrow_up_rounded
+                            : Icons.keyboard_arrow_down_rounded,
+                        highlighted: _expanded,
+                        onTap: () => setState(() => _expanded = !_expanded),
+                      )
+                    else
+                      InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: widget.onOpenTrailing,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 2,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                widget.trailingAction,
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(
+                                      color: scheme.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                               ),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                size: 14,
+                                color: scheme.primary,
+                              ),
+                            ],
+                          ),
                         ),
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          size: 14,
-                          color: scheme.primary,
+                      ),
+                  ],
+                ),
+                if (_showSizeControls) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            DetailMiniPill(
+                              label: '自动',
+                              highlighted: _manualTileSizeDp == null,
+                              onTap: () =>
+                                  setState(() => _manualTileSizeDp = null),
+                            ),
+                            for (final (dp, label) in _sizePresets)
+                              DetailMiniPill(
+                                label: '$label $dp',
+                                highlighted:
+                                    _manualTileSizeDp?.round() == dp,
+                                onTap: () => setState(
+                                  () => _manualTileSizeDp = dp.toDouble(),
+                                ),
+                              ),
+                          ],
+                        ),
+                        Slider(
+                          value: (_manualTileSizeDp ?? rowH).clamp(56.0, 200.0),
+                          min: 56,
+                          max: 200,
+                          divisions: 36,
+                          onChanged: (v) => setState(
+                            () => _manualTileSizeDp = (v / 4).round() * 4.0,
+                          ),
                         ),
                       ],
                     ),
-                  ],
-          ),
-          const SizedBox(height: 10),
-          if (horizontalStrip)
-            SizedBox(
-              height: 76,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: items.length.clamp(0, 6),
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, idx) => SizedBox(
-                  width: 68,
-                  child: _MiniWorkTile(
-                    item: items[idx],
-                    tint: _tileTints[idx % _tileTints.length],
-                    client: client,
-                    onTap: () => onSelectArtwork(items[idx]),
                   ),
-                ),
-              ),
-            )
-          else
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                childAspectRatio: 0.92,
-              ),
-              itemCount: items.length.clamp(0, 4),
-              itemBuilder: (context, idx) => _MiniWorkTile(
-                item: items[idx],
-                tint: _tileTints[idx % _tileTints.length],
-                client: client,
-                onTap: () => onSelectArtwork(items[idx]),
-              ),
-            ),
-        ],
+                ],
+                const SizedBox(height: 10),
+                if (items.isEmpty)
+                  Text(
+                    '暂无更多作品',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  )
+                else if (!useGrid)
+                  SizedBox(
+                    height: rowH,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: items.length.clamp(0, 12),
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      itemBuilder: (context, idx) {
+                        final item = items[idx];
+                        final ratio = item.aspectRatio.clamp(0.55, 1.85);
+                        return SizedBox(
+                          width: (rowH * ratio).clamp(56.0, 220.0),
+                          child: _MiniWorkTile(
+                            item: item,
+                            tint: _tileTints[idx % _tileTints.length],
+                            client: widget.client,
+                            onTap: () => widget.onSelectArtwork(item),
+                          ),
+                        );
+                      },
+                    ),
+                  )
+                else
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: cols,
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 8,
+                      childAspectRatio: 0.88,
+                    ),
+                    itemCount: items.length.clamp(0, cols * 4),
+                    itemBuilder: (context, idx) => _MiniWorkTile(
+                      item: items[idx],
+                      tint: _tileTints[idx % _tileTints.length],
+                      client: widget.client,
+                      onTap: () => widget.onSelectArtwork(items[idx]),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

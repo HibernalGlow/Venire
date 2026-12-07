@@ -5,8 +5,6 @@ import 'package:venire_shell_ui/venire_shell_ui.dart';
 
 import 'package:module_ptilo/i18n/strings.g.dart';
 
-import 'package:venire_quick_review/venire_quick_review.dart';
-
 import 'ptilo_feed_cards.dart';
 import 'ptilo_masonry_grid.dart';
 import 'ptilo_recommendation_paging.dart';
@@ -17,6 +15,8 @@ import 'ptilo_workspace_controller.dart';
 export 'ptilo_recommendation_history_page.dart'
     show PtiloRecommendationHistoryView;
 export 'ptilo_me_control_widgets.dart' show PtiloMotionShowcaseView;
+export 'ptilo_stack_review_playground_pane.dart'
+    show PtiloStackReviewPlaygroundPane;
 
 /// 1:1 对齐原版 `PtiloR18Page.kt`（`16_r18.png`）：
 /// 顶部 `R-18 专区` + `18+` 胶囊 + 5 档 R-18 模式连通胶囊组 + 信息流切换 + 瀑布流与加载更多。
@@ -465,18 +465,18 @@ class _PtiloNovelRecommendationCardStreamState
                   actions: [
                     M3EButtonGroupAction(
                       icon: Icon(Icons.menu_book_rounded, size: 18),
-                      label: Text(context.t.ptilo.recommend_novels),
+                      label: Text(t.ptilo.recommend_novels),
                     ),
                     M3EButtonGroupAction(
                       icon: Icon(Icons.label_outline_rounded, size: 18),
-                      label: Text(context.t.ptilo.hot_tags),
+                      label: Text(t.ptilo.hot_tags),
                     ),
                   ],
                 ),
               ),
               const Spacer(),
               IconButton(
-                tooltip: context.t.ptilo.recommend_history,
+                tooltip: t.ptilo.recommend_history,
                 icon: const Icon(Icons.history),
                 onPressed: () => openPtiloRecommendationHistory(
                   context,
@@ -486,7 +486,7 @@ class _PtiloNovelRecommendationCardStreamState
                 ),
               ),
               IconButton(
-                tooltip: context.t.ptilo.refresh,
+                tooltip: t.ptilo.refresh,
                 icon: const Icon(Icons.refresh),
                 onPressed: () => c.loadAuxiliaryRecommendations(
                   PtiloRecommendationType.novel,
@@ -695,7 +695,7 @@ class _PtiloNovelRecommendationCardStreamState
                         PtiloRecommendationType.novel,
                         more: true,
                       ),
-                child: Text(context.t.ptilo.load_more_recommended_artworks),
+                child: Text(t.ptilo.load_more_recommended_artworks),
               ),
             ),
         ],
@@ -755,78 +755,7 @@ class PtiloOfficialFavoritesPane extends StatelessWidget {
   }
 }
 
-/// 1:1 对齐原版 `StackReviewPlaygroundPane.kt`：卡片栈物理手感实时测试区。
-class PtiloStackReviewPlaygroundPane extends StatefulWidget {
-  const PtiloStackReviewPlaygroundPane({super.key});
 
-  @override
-  State<PtiloStackReviewPlaygroundPane> createState() =>
-      _PtiloStackReviewPlaygroundPaneState();
-}
-
-class _PtiloStackReviewPlaygroundPaneState
-    extends State<PtiloStackReviewPlaygroundPane> {
-  double _dragY = 0.0;
-  SettleTarget _lastTarget = SettleTarget.returnToCollapsed;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Card(
-      key: const ValueKey('stack_review_playground_pane'),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              t.ptilo.card_stack_feel_live_test_area,
-              style: Theme.of(context).textTheme.titleSmall
-                  ?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            GestureDetector(
-              onVerticalDragUpdate: (d) {
-                setState(() {
-                  _dragY = (_dragY + d.delta.dy).clamp(-160.0, 220.0);
-                });
-              },
-              onVerticalDragEnd: (_) {
-                setState(() {
-                  _lastTarget = _dragY > 120
-                      ? SettleTarget.expandStack
-                      : (_dragY > 56
-                            ? SettleTarget.switchNext
-                            : SettleTarget.returnToCollapsed);
-                  _dragY = 0;
-                });
-              },
-              child: Transform.translate(
-                offset: Offset(0, _dragY * 0.35),
-                child: Container(
-                  height: 92,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: scheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    t.ptilo
-                        .drag_up_down_to_test_stack_physics_last_target_lasttarget_name(
-                          ph1: _lastTarget.name,
-                        ),
-                    style: TextStyle(color: scheme.onPrimaryContainer),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 /// 1:1 对齐原版 `PtiloStatsWidgets.kt`：统计趋势条形摘要卡片。
 class PtiloStatsSummaryWidgets extends StatelessWidget {

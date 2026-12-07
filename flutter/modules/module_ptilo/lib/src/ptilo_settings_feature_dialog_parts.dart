@@ -29,39 +29,39 @@ Future<void> showPtiloArtistDialog(
         final scheme = Theme.of(ctx).colorScheme;
         final tt = Theme.of(ctx).textTheme;
         final isCompact = MediaQuery.sizeOf(ctx).width < 600;
-        final cols = isCompact ? 2 : 3;
-
+        const cols = 2;
         return VenireExpressiveThemeBridge(
           child: Dialog(
             key: const ValueKey('ptilo_artist_dialog'),
             backgroundColor: scheme.surfaceContainerLow,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(28),
-            ),
-            insetPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 20,
-            ),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+            insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760, maxHeight: 680),
+              constraints: BoxConstraints(
+                maxWidth: isCompact ? 540 : 1120,
+                minHeight: isCompact ? 420 : 680,
+                maxHeight: 740,
+              ),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
+                  mainAxisSize: MainAxisSize.max,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        CircleAvatar(
-                          radius: 22,
-                          backgroundColor: scheme.primaryContainer,
-                          child: Text(
-                            artistName.isEmpty
-                                ? 'A'
-                                : artistName.substring(0, 1),
-                            style: tt.titleMedium?.copyWith(
-                              color: scheme.onPrimaryContainer,
-                              fontWeight: FontWeight.w800,
+                        M3EShapeContainer(
+                          kind: M3EShapeKind.clover4Leaf,
+                          width: 48,
+                          height: 48,
+                          color: scheme.primaryContainer,
+                          child: Center(
+                            child: Text(
+                              artistName.isEmpty ? 'A' : artistName.substring(0, 1),
+                              style: tt.titleMedium?.copyWith(
+                                color: scheme.onPrimaryContainer,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
                         ),
@@ -70,42 +70,49 @@ Future<void> showPtiloArtistDialog(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                artistName,
-                                style: tt.titleLarge?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
+                              Text(artistName, style: tt.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
                               Text(
                                 'UID $artistId · $handle · ${ptiloL10n(ctx, '插画', 'Illust')} 128 · ${ptiloL10n(ctx, '关注', 'Following')} 0',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: tt.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
+                                style: tt.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                               ),
                             ],
                           ),
                         ),
                         if (!isCompact) ...[
                           FilledButton.tonal(
-                            onPressed: () =>
-                                setState(() => followed = !followed),
-                            child: Text(
-                              followed
-                                  ? '${ptiloSettingTranslations(ctx).ptilo.following} ✓'
-                                  : ptiloL10n(ctx, '关注', 'Follow'),
+                            onPressed: () => setState(() => followed = !followed),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: scheme.tertiaryContainer,
+                              foregroundColor: scheme.onTertiaryContainer,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  followed
+                                      ? ptiloSettingTranslations(ctx).ptilo.following
+                                      : ptiloL10n(ctx, '关注', 'Follow'),
+                                ),
+                                if (followed) ...[
+                                  const SizedBox(width: 4),
+                                  const Icon(Icons.check_rounded, size: 15),
+                                ],
+                              ],
                             ),
                           ),
-                          const SizedBox(width: 6),
-                          OutlinedButton.icon(
+                          const SizedBox(width: 8),
+                          FilledButton.tonalIcon(
                             onPressed: () {},
-                            icon: const Icon(Icons.download_rounded, size: 16),
-                            label: Text(
-                              ptiloL10n(ctx, '批量下载', 'Batch Download'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: scheme.surfaceContainerHigh,
+                              foregroundColor: scheme.onSurface,
                             ),
+                            icon: const Icon(Icons.download_rounded, size: 16),
+                            label: Text(ptiloL10n(ctx, '批量下载', 'Batch Download')),
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 8),
                         ],
                         IconButton.filledTonal(
                           onPressed: () => Navigator.of(ctx).pop(),
@@ -314,95 +321,66 @@ Future<void> showPtiloPrimeTagsDialog(
             '精选 ${defaultItems.length} 个离线策展主题标签',
             '${defaultItems.length} curated offline theme tags',
           ),
-          maxWidth: 660,
+          maxWidth: 540,
+          minHeight: isCompact ? 420 : 680,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               SearchBar(
                 controller: searchCtrl,
                 onChanged: (v) => setState(() => query = v),
-                hintText: ptiloL10n(
-                  ctx,
-                  '搜索标签或译名...',
-                  'Search tag or translation...',
-                ),
-                constraints: const BoxConstraints(minHeight: 42, maxHeight: 42),
+                hintText: ptiloL10n(ctx, '搜索标签或译名...', 'Search tag or translation...'),
+                constraints: const BoxConstraints(minHeight: 46, maxHeight: 46),
                 elevation: const WidgetStatePropertyAll(0),
-                backgroundColor: WidgetStatePropertyAll(
-                  scheme.surfaceContainerHigh,
-                ),
-                leading: Icon(
-                  Icons.search_rounded,
-                  size: 18,
-                  color: scheme.onSurfaceVariant,
-                ),
+                backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainerHigh),
+                leading: Icon(Icons.search_rounded, size: 18, color: scheme.onSurfaceVariant),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: isCompact ? 2 : 3,
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  childAspectRatio: 1.42,
+                  mainAxisSpacing: 16,
+                  crossAxisSpacing: 14,
+                  childAspectRatio: 1.35,
                 ),
                 itemCount: filtered.length,
                 itemBuilder: (ctx, i) {
                   final item = filtered[i];
-                  return M3ECard(
-                    variant: M3ECardVariant.filled,
-                    color: ptiloSettingsCardBackground(scheme),
-                    borderRadius: BorderRadius.circular(18),
-                    elevation: 0,
-                    padding: const EdgeInsets.all(8),
-                    onPressed: () {
+                  final primarySwatch = i == 1
+                      ? scheme.tertiaryContainer
+                      : (i == 2 ? scheme.primaryContainer : scheme.secondaryContainer);
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () {
                       Navigator.of(ctx).pop();
                       onSelectTag?.call(item.tag);
                     },
-                    child: Material(
-                      type: MaterialType.transparency,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Row(
-                              children: [
-                                for (var s = 0; s < 3; s++) ...[
-                                  if (s > 0) const SizedBox(width: 4),
-                                  Expanded(
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        color: item
-                                            .swatches[s % item.swatches.length],
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Row(
+                            children: [
+                              for (var s = 0; s < 3; s++) ...[
+                                if (s > 0) const SizedBox(width: 4),
+                                Expanded(
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      color: s == 0 ? primarySwatch : scheme.surfaceContainerHigh,
+                                      borderRadius: BorderRadius.circular(8),
                                     ),
                                   ),
-                                ],
+                                ),
                               ],
-                            ),
+                            ],
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            item.zhName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: tt.labelMedium?.copyWith(
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          Text(
-                            item.tag,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: tt.labelSmall?.copyWith(
-                              fontSize: 10,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(item.zhName, maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.labelMedium?.copyWith(fontWeight: FontWeight.w800)),
+                        Text(item.tag, maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.labelSmall?.copyWith(fontSize: 10, color: scheme.onSurfaceVariant)),
+                      ],
                     ),
                   );
                 },
@@ -756,36 +734,28 @@ Future<void> showPtiloRecommendedArtistsDialog(
 }) {
   final artists = [
     (name: '街子まき', handle: '@machiko', works: PtiloWorkspaceController.catalog),
-    (
-      name: 'sheep',
-      handle: '@sheep_art',
-      works: PtiloWorkspaceController.catalog.reversed.toList(),
-    ),
-    (
-      name: 'チャイ',
-      handle: '@chai_illust',
-      works: PtiloWorkspaceController.catalog,
-    ),
+    (name: 'sheep', handle: '@sheep_art', works: PtiloWorkspaceController.catalog.reversed.toList()),
+    (name: 'チャイ', handle: '@chai_illust', works: PtiloWorkspaceController.catalog),
+    (name: '汐月', handle: '@shizuki', works: PtiloWorkspaceController.catalog.reversed.toList()),
   ];
-
   return showVenireOverlay<void>(
     context: context,
     builder: (ctx) {
       final scheme = Theme.of(ctx).colorScheme;
       final tt = Theme.of(ctx).textTheme;
+      final isCompact = MediaQuery.sizeOf(ctx).width < 600;
       return VenireExpressiveThemeBridge(
         child: Dialog(
           key: const ValueKey('ptilo_recommended_artists_dialog'),
           backgroundColor: scheme.surfaceContainerLow,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
-          ),
-          insetPadding: const EdgeInsets.symmetric(
-            horizontal: 18,
-            vertical: 20,
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+          insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 960, maxHeight: 700),
+            constraints: BoxConstraints(
+              maxWidth: isCompact ? 540 : 1120,
+              minHeight: isCompact ? 420 : 680,
+              maxHeight: 740,
+            ),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
               child: Column(
@@ -797,34 +767,17 @@ Future<void> showPtiloRecommendedArtistsDialog(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            Text(ptiloL10n(ctx, '推荐画师', 'Recommended Artists'), style: tt.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
                             Text(
-                              ptiloL10n(ctx, '推荐画师', 'Recommended Artists'),
-                              style: tt.titleLarge?.copyWith(
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            Text(
-                              ptiloL10n(
-                                ctx,
-                                '每位画师展示 6 张作品 · 共 ${artists.length} 位',
-                                '6 artworks per artist · ${artists.length} artists',
-                              ),
-                              style: tt.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
+                              ptiloL10n(ctx, '每位画师展示 6 张作品 · 共 ${artists.length} 位', '6 artworks per artist · ${artists.length} artists'),
+                              style: tt.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                             ),
                           ],
                         ),
                       ),
-                      IconButton.filledTonal(
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        icon: const Icon(Icons.view_agenda_outlined, size: 18),
-                      ),
+                      IconButton.filledTonal(onPressed: () => Navigator.of(ctx).pop(), icon: const Icon(Icons.view_agenda_outlined, size: 18)),
                       const SizedBox(width: 6),
-                      IconButton.filledTonal(
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        icon: const Icon(Icons.close_rounded, size: 18),
-                      ),
+                      IconButton.filledTonal(onPressed: () => Navigator.of(ctx).pop(), icon: const Icon(Icons.close_rounded, size: 18)),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -837,54 +790,44 @@ Future<void> showPtiloRecommendedArtistsDialog(
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              children: [
-                                CircleAvatar(
-                                  radius: 17,
-                                  backgroundColor: scheme.primaryContainer,
-                                  child: Text(
-                                    artist.name.substring(0, 1),
-                                    style: tt.labelLarge?.copyWith(
-                                      color: scheme.onPrimaryContainer,
-                                      fontWeight: FontWeight.w800,
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(color: scheme.surfaceBright, borderRadius: BorderRadius.circular(18)),
+                              child: Row(
+                                children: [
+                                  M3EShapeContainer(
+                                    kind: M3EShapeKind.cookie9Sided,
+                                    width: 38,
+                                    height: 38,
+                                    color: scheme.primaryContainer,
+                                    child: Center(
+                                      child: Text(
+                                        artist.name.substring(0, 1),
+                                        style: tt.labelLarge?.copyWith(color: scheme.onPrimaryContainer, fontWeight: FontWeight.w800),
+                                      ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        artist.name,
-                                        style: tt.titleSmall?.copyWith(
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                      Text(
-                                        '${artist.handle} · ${artist.works.length}${ptiloL10n(ctx, ' 张作品', ' works')}',
-                                        style: tt.labelSmall?.copyWith(
-                                          color: scheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ],
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(artist.name, style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                                        Text('${artist.handle} · ${artist.works.length}${ptiloL10n(ctx, ' 张作品', ' works')}', style: tt.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                                Icon(
-                                  Icons.chevron_right_rounded,
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ],
+                                  Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
+                                ],
+                              ),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 10),
                             SizedBox(
-                              height: 190,
+                              height: 210,
                               child: ListView.separated(
                                 scrollDirection: Axis.horizontal,
                                 itemCount: artist.works.length,
-                                separatorBuilder: (_, _) =>
-                                    const SizedBox(width: 10),
+                                separatorBuilder: (_, _) => const SizedBox(width: 10),
                                 itemBuilder: (ctx, wIdx) {
                                   final w = artist.works[wIdx];
                                   return GestureDetector(
@@ -893,13 +836,17 @@ Future<void> showPtiloRecommendedArtistsDialog(
                                       onSelectArtwork?.call(w);
                                     },
                                     child: Container(
-                                      width: 148,
+                                      width: 158,
                                       decoration: BoxDecoration(
                                         borderRadius: BorderRadius.circular(18),
                                         gradient: LinearGradient(
-                                          begin: Alignment.topLeft,
-                                          end: Alignment.bottomRight,
-                                          colors: [w.topColor, w.bottomColor],
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [
+                                            wIdx.isEven ? scheme.primaryContainer : scheme.tertiaryContainer,
+                                            Colors.black.withValues(alpha: 0.72),
+                                          ],
+                                          stops: const [0.45, 1.0],
                                         ),
                                       ),
                                       padding: const EdgeInsets.all(10),
@@ -939,14 +886,25 @@ Future<void> showPtiloRecommendedArtistsDialog(
                                             ),
                                           ),
                                           const SizedBox(height: 2),
-                                          Text(
-                                            '♥ ${w.bookmarkCount}',
-                                            style: tt.labelSmall?.copyWith(
-                                              color: Colors.white.withValues(
-                                                alpha: 0.9,
+                                          Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                Icons.favorite_rounded,
+                                                size: 11,
+                                                color: Colors.redAccent.shade100,
                                               ),
-                                              fontSize: 10,
-                                            ),
+                                              const SizedBox(width: 3),
+                                              Text(
+                                                '${w.bookmarkCount}',
+                                                style: tt.labelSmall?.copyWith(
+                                                  color: Colors.white.withValues(
+                                                    alpha: 0.9,
+                                                  ),
+                                                  fontSize: 10,
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ],
                                       ),

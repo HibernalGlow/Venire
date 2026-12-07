@@ -33,7 +33,7 @@ Future<void> openPtiloRecommendationHistory(
 }) => Navigator.of(context).push<void>(
   MaterialPageRoute(
     builder: (context) => Scaffold(
-      appBar: AppBar(title: Text(context.t.ptilo.recommend_history)),
+      appBar: AppBar(title: Text(t.ptilo.recommend_history)),
       body: PtiloRecommendationHistoryView(
         controller: controller,
         settingsStore: settingsStore,
@@ -185,7 +185,7 @@ class _HistoryState extends State<PtiloRecommendationHistoryView> {
   }
 
   Future<void> _retention() async {
-    final texts = context.t.ptilo;
+    final texts = t.ptilo;
     final store = widget.settingsStore;
     var count =
         store?.intValue('browsing.recommendationHistoryMaxBatches', 100) ?? 100;
@@ -308,7 +308,7 @@ class _HistoryState extends State<PtiloRecommendationHistoryView> {
     final file = await openFile();
     if (file == null || !mounted || account != _account) return;
     if (await file.length() > 6100000) {
-      if (mounted) _message(context.t.ptilo.recommend_history_shaft_ignored);
+      if (mounted) _message(t.ptilo.recommend_history_shaft_ignored);
       return;
     }
     final result = await _controller.client.recommendationHistory(
@@ -318,9 +318,9 @@ class _HistoryState extends State<PtiloRecommendationHistoryView> {
     );
     if (!mounted) return;
     if (result['status'] == 'already_imported')
-      _message(context.t.ptilo.recommend_history_shaft_duplicate);
+      _message(t.ptilo.recommend_history_shaft_duplicate);
     if (result['status'] == 'ignored')
-      _message(context.t.ptilo.recommend_history_shaft_ignored);
+      _message(t.ptilo.recommend_history_shaft_ignored);
   });
 
   void _message(String text) =>
@@ -328,7 +328,7 @@ class _HistoryState extends State<PtiloRecommendationHistoryView> {
           ?.showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _remove([String? id]) async {
-    final texts = context.t.ptilo;
+    final texts = t.ptilo;
     final label = id == null
         ? texts.recommend_history_clear
         : texts.recommend_history_delete;
@@ -368,7 +368,7 @@ class _HistoryState extends State<PtiloRecommendationHistoryView> {
 
   @override
   Widget build(BuildContext context) {
-    final texts = context.t.ptilo;
+    final texts = t.ptilo;
     final selected = _selected;
     if (selected != null)
       return _PtiloRecommendationBatchDetail(

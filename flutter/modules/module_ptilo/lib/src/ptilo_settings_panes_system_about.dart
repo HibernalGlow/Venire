@@ -23,13 +23,13 @@ extension _PtiloSystemDownloadAboutPanes on _PtiloSystemSettingsDetailPaneState 
           title: ptiloL10n(context, '下载基础配置', 'Download Basics'),
         ),
       ),
-      PtiloSettingsGroupCard(
-        title: t.ptilo.downloadpathplanner_naming_templates_reversible_migration,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            PtiloLabeledSliderRow(
-              label: t.ptilo.max_concurrent_downloads,
+      Column(
+        children: [
+          PtiloSegmentedTile(
+            index: 0,
+            count: 2,
+            child: PtiloLabeledSliderRow(
+              label: ptiloL10n(context, '并发下载任务数', 'Concurrent Downloads'),
               valueText: ptiloL10n(
                 context,
                 '$concurrent 线程',
@@ -42,68 +42,65 @@ extension _PtiloSystemDownloadAboutPanes on _PtiloSystemSettingsDetailPaneState 
               trailingIcon: Icons.bolt_rounded,
               onChanged: (v) => store.setValue('download.concurrent', v.round()),
             ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _dirCtrl,
-              onChanged: (v) => store.setValue('download.dir', v.trim()),
-              decoration: InputDecoration(
-                isDense: true,
-                labelText: ptiloL10n(
-                  context,
-                  '保存基础目录（留空为默认）',
-                  'Save Base Directory (blank = default)',
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
+          ),
+          PtiloSegmentedTile(
+            index: 1,
+            count: 2,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: _templateCtrl,
-                    decoration: InputDecoration(
-                      isDense: true,
-                      labelText: ptiloL10n(
-                        context,
-                        '文件名命名模板 ({id} {title} {page})',
-                        'Filename Template ({id} {title} {page})',
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
+                TextField(
+                  controller: _dirCtrl,
+                  onChanged: (v) => store.setValue('download.dir', v.trim()),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    labelText: ptiloL10n(
+                      context,
+                      '保存基础目录（留空为默认）',
+                      'Save Base Directory (blank = default)',
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                FilledButton.tonal(
-                  onPressed: () {
-                    widget.controller.updateDownloadPathTemplate(
-                      _templateCtrl.text,
-                    );
-                    store.setValue('download.pathTemplate', _templateCtrl.text);
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _templateCtrl,
+                  onSubmitted: (v) {
+                    widget.controller.updateDownloadPathTemplate(v);
+                    store.setValue('download.pathTemplate', v);
                   },
-                  child: Text(t.ptilo.apply),
+                  onChanged: (v) => store.setValue('download.pathTemplate', v),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    labelText: ptiloL10n(
+                      context,
+                      '文件命名模板 ({id} {title} {page})',
+                      'Filename Template ({id} {title} {page})',
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${ptiloL10n(context, '预览', 'Preview')}: 123456_${ptiloL10n(context, '示例作品', 'Sample')}_p${pageFrom1 ? (padZero ? '01' : '1') : (padZero ? '00' : '0')}.jpg',
+                  style: tt.bodySmall?.copyWith(color: scheme.primary),
+                ),
+                Text(
+                  ptiloL10n(
+                    context,
+                    '变量: {id} {title} {page} {author} {ext} · 条件块 {?_p=1:_p{page}} · 补零 {page:000}',
+                    'Vars: {id} {title} {page} {author} {ext}',
+                  ),
+                  style: tt.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
-            Text(
-              '${ptiloL10n(context, '预览', 'Preview')}: 123456_${ptiloL10n(context, '示例作品', 'Sample')}_p${pageFrom1 ? (padZero ? '01' : '1') : (padZero ? '00' : '0')}.jpg',
-              style: tt.bodySmall?.copyWith(color: scheme.primary),
-            ),
-            Text(
-              ptiloL10n(
-                context,
-                '变量: {id} {title} {page} {author} {ext} · 条件块 {?_p=1:_p{page}} · 补零 {page:000}',
-                'Vars: {id} {title} {page} {author} {ext}',
-              ),
-              style: tt.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
       KeyedSubtree(
         key: _jumpKeys[1],
@@ -479,19 +476,6 @@ extension _PtiloSystemDownloadAboutPanes on _PtiloSystemSettingsDetailPaneState 
             ],
           ),
         ),
-      FilledButton.tonalIcon(
-        key: const ValueKey('about_open_subscription_center'),
-        onPressed: () =>
-            showPtiloSubscriptionCenterDialog(context, widget.controller),
-        icon: const Icon(Icons.subscriptions_rounded, size: 16),
-        label: Text(
-          ptiloL10n(
-            context,
-            '订阅中心与关注画师导出',
-            'Subscription Center & Following Export',
-          ),
-        ),
-      ),
     ];
   }
 }

@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-/// 1:1 移植自 Ptilo `DetailPresentationStyle` / `DetailSidebarSide` / `DetailContentLayout` / `PtiloDetailLayout`。
+/// 1:1 移植自 Ptilo `DetailPresentationStyle` / `DetailSidebarSide` / `PtiloDetailLayout`。
 enum DetailPresentationStyle {
   sidePanel,
   floatingCenter,
@@ -10,11 +10,6 @@ enum DetailPresentationStyle {
 enum DetailSidebarSide {
   left,
   right,
-}
-
-enum DetailContentLayout {
-  classic,
-  sphericalCap,
 }
 
 enum PtiloDetailLayout {
@@ -699,6 +694,18 @@ abstract final class SpatialAdaptiveEngine {
       thumbnailMergedIntoSidePanel: thumbnailMergedIntoSidePanel,
       bentoTopology: SpatialBentoTopology.stackedBottom,
     );
+  }
+
+  /// 滚动意图弹性借空间滞回判定（1:1 移植自 CMP `SpatialAdaptiveEngine.resolveScrollBorrowTarget`）。
+  static bool resolveScrollBorrowTarget({
+    required double scrollPx,
+    required bool currentlyBoosted,
+    double enterThresholdPx = 48.0,
+    double exitThresholdPx = 12.0,
+  }) {
+    if (!currentlyBoosted && scrollPx >= enterThresholdPx) return true;
+    if (currentlyBoosted && scrollPx <= exitThresholdPx) return false;
+    return currentlyBoosted;
   }
 
   static double _lerp(double a, double b, double t) => a + (b - a) * t;

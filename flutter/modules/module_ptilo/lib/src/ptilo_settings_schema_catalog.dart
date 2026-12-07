@@ -17,9 +17,5 @@ final List<PtiloSettingFieldSpec> kAllPtiloSettingFieldSpecs =
 
 List<PtiloSettingFieldSpec> ptiloSettingFieldsForSection(String sectionName) =>
     kAllPtiloSettingFieldSpecs
-        .where(
-          (e) =>
-              e.sectionName == sectionName &&
-              e.key != 'cards.detailContentLayout',
-        )
+        .where((e) => e.sectionName == sectionName)
         .toList(growable: false);
