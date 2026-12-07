@@ -86,6 +86,16 @@ jobs:
           set -euo pipefail
           # Fushi 视频后端和 FlClash 的 prism_ui 也是 Pub 路径依赖。
           git submodule update --init --depth 1 vendor/rossi vendor/ptilo vendor/Fushi vendor/FlClash
+
+          # FlClash 的 plugins/prism_ui 是嵌套 submodule，而且它的 URL 是 SSH
+          # (git@github.com:...)。CI 没有 deploy key，必须先改写成 https 再显式
+          # init/update：非递归 update 只会留下空目录，后面的 test -f 会静默失败
+          # （没有 ::error:: 输出，只有 exit code 1，排查成本极高）。
+          git -C vendor/FlClash config submodule.plugins/prism_ui.url \
+            https://github.com/chen08209/prism_ui.git
+          git -C vendor/FlClash submodule init plugins/prism_ui
+          git -C vendor/FlClash submodule update --depth 1 plugins/prism_ui
+
           test -f vendor/Fushi/packages/fushi_video_player/pubspec.yaml
           test -f vendor/FlClash/plugins/prism_ui/pubspec.yaml
 
