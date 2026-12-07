@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:prism_ui/fade_through.dart' as prism_ft;
 import 'package:prism_ui/l10n.dart' as prism_l10n;
 import 'package:prism_ui/sheet_navigator.dart' as prism_nav;
 import 'package:prism_ui/side_sheet.dart' as prism_side;
 import 'package:prism_ui/snap_sheet.dart' as prism_snap;
 
 import 'expressive_motion.dart';
+import 'motion/venire_motion_theme.dart';
 import 'venire_motion_tier.dart';
 import 'venire_prism_bridge.dart';
 
@@ -332,6 +334,201 @@ class _VenireSideSheetRoute<T> extends prism_side.ModalSideSheetRoute<T> {
   ) {
     return VenirePrismThemeBridge(
       child: super.buildPage(context, animation, secondaryAnimation),
+    );
+  }
+}
+
+/// 统一状态与视图切换基座（替代 `if-else` 硬切与手写 `PageTransitionSwitcher`）：
+/// - 默认走 `prism_ui` `PageTransitionSwitcher` + `FadeThroughTransition(fillColor: transparent)`；
+/// - 自动读取 [VenireMotionTheme]，在 `off` / 关闭动效时零开销直接返回 [child]；
+/// - `expand: true` 时撑满父约束（适合全屏/分栏容器），默认 `false` 适配非受限父级。
+class VenireStateSwitcher extends StatelessWidget {
+  const VenireStateSwitcher({
+    super.key,
+    required this.child,
+    this.reverse = false,
+    this.expand = false,
+    this.duration,
+  });
+
+  final Widget child;
+  final bool reverse;
+  final bool expand;
+  final Duration? duration;
+
+  @override
+  Widget build(BuildContext context) {
+    final motion = VenireMotionTheme.of(context);
+    final effectiveDuration = duration != null
+        ? motion.tier.resolveDuration(duration!)
+        : motion.effectiveSpatial(context);
+    if (effectiveDuration == Duration.zero) {
+      return child;
+    }
+
+    return prism_ft.PageTransitionSwitcher(
+      duration: effectiveDuration,
+      reverse: reverse,
+      layoutBuilder: expand
+          ? (entries) => Stack(fit: StackFit.expand, children: entries)
+          : prism_ft.PageTransitionSwitcher.defaultLayoutBuilder,
+      transitionBuilder: (child, primary, secondary) =>
+          prism_ft.FadeThroughTransition(
+            animation: primary,
+            secondaryAnimation: secondary,
+            child: child,
+          ),
+      child: child,
+    );
+  }
+}
+
+/// 零样板内容切换容器（`VenireStateSwitcher(expand: true)` 兼容封装）。
+class VenireMotionSwitcher extends StatelessWidget {
+  const VenireMotionSwitcher({
+    super.key,
+    required this.child,
+    this.reverse = false,
+    this.duration = VenireMotion.defaultEffects,
+  });
+
+  final Widget child;
+  final bool reverse;
+  final Duration duration;
+
+  @override
+  Widget build(BuildContext context) {
+    return VenireStateSwitcher(
+      reverse: reverse,
+      expand: true,
+      duration: duration,
+      child: child,
+    );
+  }
+}
+
+/// 零样板显隐容器（临界阻尼展开/收起 + 淡入淡出）：
+/// 自动遵循 [VenireMotionScope]，隐藏后卸载子节点，适合工具栏、筛选条、提示横幅等后续新组件直接复用。
+class VenireMotionVisibility extends StatelessWidget {
+  const VenireMotionVisibility({
+    super.key,
+    required this.visible,
+    required this.child,
+    this.alignment = Alignment.topCenter,
+    this.duration = VenireMotion.defaultEffects,
+  });
+
+  final bool visible;
+  final Widget child;
+  final AlignmentGeometry alignment;
+  final Duration duration;
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveDuration = context.venireMotionDuration(duration);
+    if (effectiveDuration == Duration.zero) {
+      return visible ? child : const SizedBox.shrink();
+    }
+    return ClipRect(
+      child: AnimatedSize(
+        duration: effectiveDuration,
+        curve: VenireMotion.standardSpatialCurve,
+        alignment: alignment,
+        child: AnimatedSwitcher(
+          duration: effectiveDuration,
+          switchInCurve: Curves.easeOut,
+          switchOutCurve: Curves.easeIn,
+          child: visible ? child : const SizedBox.shrink(),
+        ),
+      ),
+    );
+  }
+}
+
+/// 零样板交错入场微动效（1:1 对齐 Ptilo CMP `Modifier.expressiveStaggeredEntrance`）：
+/// 仅作用于图形层（`Opacity` + `Transform.translate` + `Transform.scale`），零布局重算，
+/// 在 `reduced` / `off` 档位直接透传子树、零 `AnimationController` 分配。
+class VenireStaggeredEntrance extends StatefulWidget {
+  const VenireStaggeredEntrance({
+    super.key,
+    required this.index,
+    required this.child,
+    this.initialOffsetY = 16.0,
+    this.stepDelay = const Duration(milliseconds: 36),
+    this.maxDelay = const Duration(milliseconds: 180),
+  });
+
+  final int index;
+  final Widget child;
+  final double initialOffsetY;
+  final Duration stepDelay;
+  final Duration maxDelay;
+
+  @override
+  State<VenireStaggeredEntrance> createState() =>
+      _VenireStaggeredEntranceState();
+}
+
+class _VenireStaggeredEntranceState extends State<VenireStaggeredEntrance>
+    with SingleTickerProviderStateMixin {
+  AnimationController? _controller;
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    final tier = VenireMotionScope.of(context);
+    if (!tier.enableSpringPhysics || MediaQuery.disableAnimationsOf(context)) {
+      return;
+    }
+    final controller = AnimationController(
+      vsync: this,
+      duration: VenireMotion.defaultEffects,
+    );
+    _controller = controller;
+    final delayMs = (widget.index * widget.stepDelay.inMilliseconds).clamp(
+      0,
+      widget.maxDelay.inMilliseconds,
+    );
+    if (delayMs == 0) {
+      controller.forward();
+    } else {
+      Future<void>.delayed(Duration(milliseconds: delayMs), () {
+        if (mounted) controller.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    if (controller == null) return widget.child;
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, child) {
+        final spatial = VenireMotion.standardSpatialCurve.transform(
+          controller.value,
+        );
+        final alpha = Curves.easeOut.transform(controller.value);
+        final scale = 0.975 + 0.025 * spatial;
+        final dy = (1.0 - spatial) * widget.initialOffsetY;
+        return Opacity(
+          opacity: alpha.clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, dy),
+            child: Transform.scale(scale: scale, child: child),
+          ),
+        );
+      },
+      child: widget.child,
     );
   }
 }

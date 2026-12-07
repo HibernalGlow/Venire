@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:m3e_collection/m3e_collection.dart';
 
+import 'expressive_motion.dart';
 import 'expressive_shapes.dart';
+import 'motion/venire_motion_theme.dart';
+import 'navigation/venire_page_transitions.dart';
 import 'navigation/venire_predictive_back.dart';
 import 'theme_pack.dart';
+import 'venire_motion_tier.dart';
 import 'venire_ui_strings.dart';
 
 /// 可选的系统动态色和手动色板预设。
@@ -68,6 +72,7 @@ final class ExpressiveThemePack implements VenireThemePack {
     Color? customSeedColor,
     bool amoledBlack = false,
     ColorScheme? systemScheme,
+    VenireMotionTier motionTier = VenireMotionTier.rich,
   }) {
     final seed = customSeedColor ?? preset.seedColor;
     var scheme =
@@ -95,16 +100,75 @@ final class ExpressiveThemePack implements VenireThemePack {
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: <TargetPlatform, PageTransitionsBuilder>{
           TargetPlatform.android: VenirePredictiveBackPageTransitionsBuilder(),
+          TargetPlatform.iOS: VenireSharedAxisPageTransitionsBuilder(),
+          TargetPlatform.macOS: VenireSharedAxisPageTransitionsBuilder(),
+          TargetPlatform.linux: VenireSharedAxisPageTransitionsBuilder(),
+          TargetPlatform.windows: VenireSharedAxisPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: VenireSharedAxisPageTransitionsBuilder(),
         },
       ),
       extensions: <ThemeExtension<dynamic>>[
         VenireDesignTokens.expressive,
+        VenireMotionTheme(tier: motionTier),
         M3ETheme.defaults(scheme),
       ],
       cardTheme: CardThemeData(
         elevation: 0,
         shape: VenireShapes.singleListItemShape,
         color: scheme.surfaceContainerLow,
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: ButtonStyle(
+          animationDuration: VenireMotion.fastEffects,
+          shape: WidgetStatePropertyAll(VenireShapes.pillShape),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: ButtonStyle(
+          animationDuration: VenireMotion.fastEffects,
+          shape: WidgetStatePropertyAll(VenireShapes.pillShape),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: ButtonStyle(
+          animationDuration: VenireMotion.fastEffects,
+          shape: WidgetStatePropertyAll(VenireShapes.pillShape),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ButtonStyle(
+          animationDuration: VenireMotion.fastEffects,
+          shape: WidgetStatePropertyAll(VenireShapes.pillShape),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: ButtonStyle(
+          animationDuration: VenireMotion.fastEffects,
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        shape: VenireShapes.pillShape,
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: scheme.surfaceContainerLow,
+        shape: const RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(VenireShapes.extraLargeIncreased),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        shape: VenireShapes.cardShape,
+        color: scheme.surfaceContainerHigh,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        shape: VenireShapes.cardShape,
+        behavior: SnackBarBehavior.floating,
+      ),
+      tooltipTheme: const TooltipThemeData(
+        waitDuration: Duration(milliseconds: 350),
+        showDuration: Duration(seconds: 2),
       ),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: scheme.surfaceContainer,
@@ -133,14 +197,23 @@ abstract final class VenireTheme {
     Color? customSeedColor,
     bool amoledBlack = false,
     ColorScheme? systemScheme,
+    VenireMotionTier motionTier = VenireMotionTier.rich,
   }) {
     final pack = VenireThemeRegistry.I.resolve(themePackId);
-    return pack.buildTheme(
+    final theme = pack.buildTheme(
       brightness: brightness,
       preset: preset,
       customSeedColor: customSeedColor,
       amoledBlack: amoledBlack,
       systemScheme: systemScheme,
     );
+    final existingMotion = theme.extension<VenireMotionTheme>();
+    if (existingMotion != null && existingMotion.tier == motionTier) {
+      return theme;
+    }
+    final nextExtensions = Map<Object, ThemeExtension<dynamic>>.of(
+      theme.extensions,
+    )..[VenireMotionTheme] = VenireMotionTheme(tier: motionTier);
+    return theme.copyWith(extensions: nextExtensions.values);
   }
 }

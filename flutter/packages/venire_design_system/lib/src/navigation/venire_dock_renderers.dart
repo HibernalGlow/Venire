@@ -1,4 +1,7 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation;
 import 'package:prism_ui/bar_item_presence.dart' as prism_presence;
 import 'package:prism_ui/foot_bar.dart' as prism_foot;
 import 'package:prism_ui/icons/glyph.dart' show Glyph;
@@ -7,6 +10,7 @@ import 'package:prism_ui/navigation_dock.dart' as prism_dock;
 import '../calm/calm_navigation.dart';
 import '../expressive_motion.dart';
 import '../expressive_shapes.dart';
+import '../venire_motion_tier.dart';
 import 'venire_dock.dart';
 
 /// 各风格底栏渲染器。
@@ -20,9 +24,11 @@ import 'venire_dock.dart';
 
 /// Ptilo 原版 `HorizontalFloatingToolbar` 饱满悬浮胶囊。
 ///
-/// 几何 1:1 对齐原版 `PtiloNavigationDock.kt` / `AppScreen.kt`：
-/// 64dp 外胶囊（`primaryContainer`）+ 48dp 全圆选中药丸（`primary`）+
-/// 选中项以临界阻尼弹簧展开文字。
+/// 几何与动效 1:1 对齐原版 `PtiloNavigationDock.kt` / `PtiloExpressiveMotion.kt`：
+/// - 64dp 外胶囊（`primaryContainer`）+ 48dp 选中药丸（`primary`）；
+/// - 选中文字以临界阻尼空间弹簧（`VenireMotion.defaultSpatial`，零过冲）水平展开/收起；
+/// - 形状随状态形变（未选中 `12dp` → 按下 `8dp` → 选中全圆 `24dp`）；
+/// - 图标与文字前景色、背景色同步插值，按压时 `0.96x` 物理微缩放反馈。
 Widget renderExpressiveFloating({
   required BuildContext context,
   required List<VenireDockDestination> destinations,
@@ -35,9 +41,11 @@ Widget renderExpressiveFloating({
 }) {
   final scheme = Theme.of(context).colorScheme;
   final textTheme = Theme.of(context).textTheme;
-  final reduce = reduceMotion || MediaQuery.disableAnimationsOf(context);
-  final duration = reduce ? Duration.zero : VenireMotion.navMorphTransition;
-  final curve = VenireMotion.standardSpatialCurve;
+  final tier = context.venireMotionTier;
+  final reduce =
+      reduceMotion || tier.isOff || MediaQuery.disableAnimationsOf(context);
+  final useSpring = !reduce && tier.enableSpringPhysics;
+  final reducedDuration = tier.resolveDuration(VenireMotion.navMorphTransition);
   final safeSelected = _safeIndex(selectedIndex, destinations.length);
   // 窄屏下 `always` 会让全部展开项溢出：按实测宽度降级为「仅选中展开」。
   final effectiveLabelMode = _fitsAlwaysLabels(context, destinations)
@@ -47,7 +55,7 @@ Widget renderExpressiveFloating({
           _ => labelMode,
         };
 
-  final bar = SafeArea(
+  return SafeArea(
     top: false,
     minimum: const EdgeInsets.only(bottom: 10),
     child: Padding(
@@ -72,8 +80,9 @@ Widget renderExpressiveFloating({
                         destination: destination,
                         selected: safeSelected == index,
                         labelMode: effectiveLabelMode,
-                        duration: duration,
-                        curve: curve,
+                        reduceMotion: reduce,
+                        useSpring: useSpring,
+                        reducedDuration: reducedDuration,
                         selectedColor: scheme.primary,
                         onSelectedColor: scheme.onPrimary,
                         unselectedColor: scheme.onPrimaryContainer,
@@ -94,20 +103,16 @@ Widget renderExpressiveFloating({
       ),
     ),
   );
-
-  if (hub != null && hubAnchor == VenireDockAnchor.floatingBeside) {
-    return bar;
-  }
-  return bar;
 }
 
-class _ExpressiveDockItem extends StatelessWidget {
+class _ExpressiveDockItem extends StatefulWidget {
   const _ExpressiveDockItem({
     required this.destination,
     required this.selected,
     required this.labelMode,
-    required this.duration,
-    required this.curve,
+    required this.reduceMotion,
+    required this.useSpring,
+    required this.reducedDuration,
     required this.selectedColor,
     required this.onSelectedColor,
     required this.unselectedColor,
@@ -118,8 +123,9 @@ class _ExpressiveDockItem extends StatelessWidget {
   final VenireDockDestination destination;
   final bool selected;
   final VenireDockLabelMode labelMode;
-  final Duration duration;
-  final Curve curve;
+  final bool reduceMotion;
+  final bool useSpring;
+  final Duration reducedDuration;
   final Color selectedColor;
   final Color onSelectedColor;
   final Color unselectedColor;
@@ -127,66 +133,261 @@ class _ExpressiveDockItem extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final showLabel = switch (labelMode) {
+  State<_ExpressiveDockItem> createState() => _ExpressiveDockItemState();
+}
+
+class _ExpressiveDockItemState extends State<_ExpressiveDockItem>
+    with TickerProviderStateMixin {
+  late final AnimationController _selectionController;
+  late final AnimationController _labelController;
+  late final AnimationController _pressController;
+
+  static const double _itemHeight = 48.0;
+  static const double _selectedRadius = _itemHeight / 2; // CircleShape
+  static const double _pressedScale = 0.96;
+
+  bool get _showLabel => switch (widget.labelMode) {
+    VenireDockLabelMode.iconOnly => false,
+    VenireDockLabelMode.always => true,
+    VenireDockLabelMode.selectedOnly => widget.selected,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _selectionController = AnimationController(
+      vsync: this,
+      value: widget.selected ? 1.0 : 0.0,
+    );
+    _labelController = AnimationController(
+      vsync: this,
+      value: _showLabel ? 1.0 : 0.0,
+    );
+    _pressController = AnimationController(vsync: this, value: 0.0);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ExpressiveDockItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final targetSelection = widget.selected ? 1.0 : 0.0;
+    final targetLabel = _showLabel ? 1.0 : 0.0;
+
+    if (oldWidget.selected != widget.selected) {
+      _animateTo(
+        _selectionController,
+        targetSelection,
+        spring: VenireMotion.defaultSpatial,
+      );
+    } else if (widget.reduceMotion &&
+        _selectionController.value != targetSelection) {
+      _selectionController.value = targetSelection;
+    }
+
+    final oldShowLabel = switch (oldWidget.labelMode) {
       VenireDockLabelMode.iconOnly => false,
       VenireDockLabelMode.always => true,
-      VenireDockLabelMode.selectedOnly => selected,
+      VenireDockLabelMode.selectedOnly => oldWidget.selected,
     };
-    final fg = selected ? onSelectedColor : unselectedColor;
+    if (oldShowLabel != _showLabel) {
+      _animateTo(
+        _labelController,
+        targetLabel,
+        spring: VenireMotion.defaultSpatial,
+      );
+    } else if (widget.reduceMotion && _labelController.value != targetLabel) {
+      _labelController.value = targetLabel;
+    }
 
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: destination.label,
-      child: ExcludeSemantics(
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onTap,
-            child: AnimatedContainer(
-              duration: duration,
-              curve: curve,
-              height: 48,
-              padding: EdgeInsets.symmetric(horizontal: showLabel ? 14 : 12),
-              decoration: ShapeDecoration(
-                color: selected ? selectedColor : Colors.transparent,
-                shape: VenireShapes.pillShape,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  destination.effectiveSelectedIcon.resolve(
-                    selected: selected,
-                    size: 23,
-                    color: fg,
-                  ),
-                  if (showLabel) ...[
-                    const SizedBox(width: 6),
-                    Text(
-                      destination.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: (labelStyle ?? const TextStyle()).copyWith(
-                        color: fg,
-                        fontSize: 13,
+    if (widget.reduceMotion && _pressController.value != 0.0) {
+      _pressController.value = 0.0;
+    }
+  }
+
+  void _animateTo(
+    AnimationController controller,
+    double target, {
+    required SpringDescription spring,
+  }) {
+    if (widget.reduceMotion) {
+      controller.value = target;
+      return;
+    }
+    if (widget.useSpring) {
+      controller.animateWith(
+        SpringSimulation(
+          spring,
+          controller.value,
+          target,
+          controller.velocity,
+          snapToEnd: true,
+        ),
+      );
+    } else {
+      controller.animateTo(
+        target,
+        duration: widget.reducedDuration,
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  void _handleHighlightChanged(bool highlighted) {
+    if (widget.reduceMotion || !widget.useSpring) {
+      return;
+    }
+    _animateTo(
+      _pressController,
+      highlighted ? 1.0 : 0.0,
+      spring: highlighted
+          ? VenireMotion.snappyPress
+          : VenireMotion.fastSpatial,
+    );
+  }
+
+  @override
+  void dispose() {
+    _selectionController.dispose();
+    _labelController.dispose();
+    _pressController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final badgeCount = widget.destination.badgeCount;
+    final hasBadge = badgeCount != null && badgeCount > 0;
+
+    return Tooltip(
+      message: widget.destination.label,
+      excludeFromSemantics: true,
+      child: Semantics(
+        button: true,
+        selected: widget.selected,
+        label: widget.destination.label,
+        child: AnimatedBuilder(
+          animation: Listenable.merge([
+            _selectionController,
+            _labelController,
+            _pressController,
+          ]),
+          builder: (context, _) {
+            final selectionT = _selectionController.value.clamp(0.0, 1.0);
+            final labelT = _labelController.value.clamp(0.0, 1.0);
+            final pressT = _pressController.value.clamp(0.0, 1.0);
+
+            final bg = Color.lerp(
+              Colors.transparent,
+              widget.selectedColor,
+              selectionT,
+            )!;
+            final fg = Color.lerp(
+              widget.unselectedColor,
+              widget.onSelectedColor,
+              selectionT,
+            )!;
+            // 对齐原版 ToggleButtonShapes(medium=12, pressed=small=8, checked=CircleShape)
+            final restRadius = lerpDouble(
+              VenireShapes.medium,
+              _selectedRadius,
+              selectionT,
+            )!;
+            final radius = lerpDouble(
+              restRadius,
+              VenireShapes.small,
+              pressT,
+            )!;
+            final shape = VenireShapes.allShape(radius);
+            final scale = lerpDouble(1.0, _pressedScale, pressT)!;
+            final renderLabel = _showLabel || labelT > 0.005;
+            final horizontalPadding = lerpDouble(
+              12.0,
+              14.0,
+              renderLabel ? labelT : 0.0,
+            )!;
+
+            Widget item = Material(
+              color: bg,
+              shape: shape,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                customBorder: shape,
+                onTap: widget.onTap,
+                onHighlightChanged: _handleHighlightChanged,
+                child: ExcludeSemantics(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: _itemHeight,
+                      minHeight: _itemHeight,
+                    ),
+                    child: SizedBox(
+                      height: _itemHeight,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: horizontalPadding,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            widget.destination.effectiveSelectedIcon.resolve(
+                              selected: widget.selected,
+                              size: 24,
+                              color: fg,
+                            ),
+                            if (renderLabel)
+                              ClipRect(
+                                child: Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  widthFactor: labelT,
+                                  child: Padding(
+                                    padding: const EdgeInsetsDirectional.only(
+                                      start: 6,
+                                    ),
+                                    child: Text(
+                                      widget.destination.label,
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      overflow: TextOverflow.clip,
+                                      style:
+                                          (widget.labelStyle ??
+                                                  const TextStyle())
+                                              .copyWith(
+                                                color: fg,
+                                                fontSize: 13,
+                                              ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            if (hasBadge) ...[
+                              const SizedBox(width: 4),
+                              _DockBadge(
+                                count: badgeCount,
+                                color: Color.lerp(
+                                  widget.selectedColor,
+                                  widget.onSelectedColor,
+                                  selectionT,
+                                )!,
+                                textColor: Color.lerp(
+                                  widget.onSelectedColor,
+                                  widget.selectedColor,
+                                  selectionT,
+                                )!,
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                     ),
-                  ],
-                  if (destination.badgeCount != null &&
-                      destination.badgeCount! > 0) ...[
-                    const SizedBox(width: 4),
-                    _DockBadge(
-                      count: destination.badgeCount!,
-                      color: selected ? onSelectedColor : selectedColor,
-                      textColor: selected ? selectedColor : onSelectedColor,
-                    ),
-                  ],
-                ],
+                  ),
+                ),
               ),
-            ),
-          ),
+            );
+
+            if (pressT > 0.001) {
+              item = Transform.scale(scale: scale, child: item);
+            }
+            return item;
+          },
         ),
       ),
     );
@@ -240,8 +441,11 @@ Widget renderExpressiveDocked({
 }) {
   final scheme = Theme.of(context).colorScheme;
   final textTheme = Theme.of(context).textTheme;
-  final reduce = reduceMotion || MediaQuery.disableAnimationsOf(context);
-  final duration = reduce ? Duration.zero : VenireMotion.navMorphTransition;
+  final tier = context.venireMotionTier;
+  final reduce =
+      reduceMotion || tier.isOff || MediaQuery.disableAnimationsOf(context);
+  final useSpring = !reduce && tier.enableSpringPhysics;
+  final reducedDuration = tier.resolveDuration(VenireMotion.navMorphTransition);
   final safeSelected = _safeIndex(selectedIndex, destinations.length);
 
   return Material(
@@ -264,7 +468,9 @@ Widget renderExpressiveDocked({
                   destination: destination,
                   selected: safeSelected == index,
                   labelMode: labelMode,
-                  duration: duration,
+                  reduceMotion: reduce,
+                  useSpring: useSpring,
+                  reducedDuration: reducedDuration,
                   selectedColor: scheme.secondaryContainer,
                   onSelectedColor: scheme.onSecondaryContainer,
                   unselectedColor: scheme.onSurfaceVariant,
@@ -283,12 +489,14 @@ Widget renderExpressiveDocked({
   );
 }
 
-class _DockedDockItem extends StatelessWidget {
+class _DockedDockItem extends StatefulWidget {
   const _DockedDockItem({
     required this.destination,
     required this.selected,
     required this.labelMode,
-    required this.duration,
+    required this.reduceMotion,
+    required this.useSpring,
+    required this.reducedDuration,
     required this.selectedColor,
     required this.onSelectedColor,
     required this.unselectedColor,
@@ -299,7 +507,9 @@ class _DockedDockItem extends StatelessWidget {
   final VenireDockDestination destination;
   final bool selected;
   final VenireDockLabelMode labelMode;
-  final Duration duration;
+  final bool reduceMotion;
+  final bool useSpring;
+  final Duration reducedDuration;
   final Color selectedColor;
   final Color onSelectedColor;
   final Color unselectedColor;
@@ -307,55 +517,198 @@ class _DockedDockItem extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final showLabel = labelMode != VenireDockLabelMode.iconOnly;
-    final fg = selected ? onSelectedColor : unselectedColor;
+  State<_DockedDockItem> createState() => _DockedDockItemState();
+}
 
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: destination.label,
-      child: ExcludeSemantics(
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onTap,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedContainer(
-                  duration: duration,
-                  curve: VenireMotion.standardSpatialCurve,
-                  width: 56,
-                  height: 32,
-                  decoration: ShapeDecoration(
-                    color: selected ? selectedColor : Colors.transparent,
-                    shape: VenireShapes.pillShape,
-                  ),
-                  alignment: Alignment.center,
-                  child: destination.effectiveSelectedIcon.resolve(
-                    selected: selected,
-                    size: 22,
-                    color: fg,
-                  ),
-                ),
-                if (showLabel) ...[
-                  const SizedBox(height: 3),
-                  Text(
-                    destination.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: (labelStyle ?? const TextStyle()).copyWith(
-                      color: fg,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+class _DockedDockItemState extends State<_DockedDockItem>
+    with TickerProviderStateMixin {
+  late final AnimationController _selectionController;
+  late final AnimationController _pressController;
+
+  static const double _pillHeight = 32.0;
+  static const double _pressedScale = 0.96;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectionController = AnimationController(
+      vsync: this,
+      value: widget.selected ? 1.0 : 0.0,
+    );
+    _pressController = AnimationController(vsync: this, value: 0.0);
+  }
+
+  @override
+  void didUpdateWidget(covariant _DockedDockItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final target = widget.selected ? 1.0 : 0.0;
+    if (oldWidget.selected != widget.selected) {
+      _animateTo(
+        _selectionController,
+        target,
+        spring: VenireMotion.defaultSpatial,
+      );
+    } else if (widget.reduceMotion && _selectionController.value != target) {
+      _selectionController.value = target;
+    }
+    if (widget.reduceMotion && _pressController.value != 0.0) {
+      _pressController.value = 0.0;
+    }
+  }
+
+  void _animateTo(
+    AnimationController controller,
+    double target, {
+    required SpringDescription spring,
+  }) {
+    if (widget.reduceMotion) {
+      controller.value = target;
+      return;
+    }
+    if (widget.useSpring) {
+      controller.animateWith(
+        SpringSimulation(
+          spring,
+          controller.value,
+          target,
+          controller.velocity,
+          snapToEnd: true,
+        ),
+      );
+    } else {
+      controller.animateTo(
+        target,
+        duration: widget.reducedDuration,
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  void _handleHighlightChanged(bool highlighted) {
+    if (widget.reduceMotion || !widget.useSpring) {
+      return;
+    }
+    _animateTo(
+      _pressController,
+      highlighted ? 1.0 : 0.0,
+      spring: highlighted
+          ? VenireMotion.snappyPress
+          : VenireMotion.fastSpatial,
+    );
+  }
+
+  @override
+  void dispose() {
+    _selectionController.dispose();
+    _pressController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final showLabel = widget.labelMode != VenireDockLabelMode.iconOnly;
+
+    return Tooltip(
+      message: widget.destination.label,
+      excludeFromSemantics: true,
+      child: Semantics(
+        button: true,
+        selected: widget.selected,
+        label: widget.destination.label,
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_selectionController, _pressController]),
+          builder: (context, _) {
+            final selectionT = _selectionController.value.clamp(0.0, 1.0);
+            final pressT = _pressController.value.clamp(0.0, 1.0);
+            final fg = Color.lerp(
+              widget.unselectedColor,
+              widget.onSelectedColor,
+              selectionT,
+            )!;
+            final pillColor = Color.lerp(
+              Colors.transparent,
+              widget.selectedColor,
+              selectionT,
+            )!;
+            final pillWidth = lerpDouble(32.0, 56.0, selectionT)!;
+            final restRadius = lerpDouble(
+              VenireShapes.medium,
+              _pillHeight / 2,
+              selectionT,
+            )!;
+            final pillRadius = lerpDouble(
+              restRadius,
+              VenireShapes.small,
+              pressT,
+            )!;
+            final pillShape = VenireShapes.allShape(pillRadius);
+            final scale = lerpDouble(1.0, _pressedScale, pressT)!;
+
+            Widget content = Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                customBorder: VenireShapes.allShape(VenireShapes.large),
+                onTap: widget.onTap,
+                onHighlightChanged: _handleHighlightChanged,
+                child: ExcludeSemantics(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 56,
+                          height: _pillHeight,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              Container(
+                                width: pillWidth,
+                                height: _pillHeight,
+                                decoration: ShapeDecoration(
+                                  color: pillColor,
+                                  shape: pillShape,
+                                ),
+                              ),
+                              widget.destination.effectiveSelectedIcon.resolve(
+                                selected: widget.selected,
+                                size: 22,
+                                color: fg,
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (showLabel) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            widget.destination.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: (widget.labelStyle ?? const TextStyle())
+                                .copyWith(
+                                  color: fg,
+                                  fontWeight: widget.selected
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                ],
-              ],
-            ),
-          ),
+                ),
+              ),
+            );
+
+            if (pressT > 0.001) {
+              content = Transform.scale(scale: scale, child: content);
+            }
+            return content;
+          },
         ),
       ),
     );

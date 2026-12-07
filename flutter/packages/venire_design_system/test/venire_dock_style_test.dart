@@ -200,6 +200,80 @@ void main() {
       expect(find.text('Me'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('tab 切换中段（45ms）平滑交接宽度、圆角形变且支持中途反切', (
+      tester,
+    ) async {
+      final selected = ValueNotifier<int?>(0);
+      addTearDown(selected.dispose);
+      final taps = <int>[];
+      await _mount(
+        tester,
+        selectedIndex: selected,
+        taps: taps,
+        style: VenireDockStyle.expressiveFloating,
+      );
+
+      final dock = find.byType(VenireFloatingNavigation);
+      Finder item(int index) =>
+          find.descendant(of: dock, matching: find.byType(InkWell)).at(index);
+      Material itemMaterial(int index) => tester.widget<Material>(
+        find
+            .ancestor(of: item(index), matching: find.byType(Material))
+            .first,
+      );
+
+      final initialWidths = [
+        for (var i = 0; i < 4; i++) tester.getSize(item(i)).width,
+      ];
+      expect(initialWidths[0], greaterThan(initialWidths[1]));
+      expect(initialWidths[1], greaterThanOrEqualTo(48));
+
+      final selectedShape =
+          itemMaterial(0).shape! as RoundedSuperellipseBorder;
+      final unselectedShape =
+          itemMaterial(1).shape! as RoundedSuperellipseBorder;
+      expect(
+        selectedShape.borderRadius.resolve(TextDirection.ltr).topLeft.x,
+        closeTo(24.0, 0.1),
+      );
+      expect(
+        unselectedShape.borderRadius.resolve(TextDirection.ltr).topLeft.x,
+        closeTo(VenireShapes.medium, 0.1),
+      );
+
+      await tester.tap(item(1));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 45));
+
+      final closingWidth = tester.getSize(item(0)).width;
+      final openingWidth = tester.getSize(item(1)).width;
+      expect(
+        closingWidth,
+        inExclusiveRange(initialWidths[1], initialWidths[0]),
+      );
+      expect(
+        openingWidth,
+        inExclusiveRange(initialWidths[1], initialWidths[0]),
+      );
+
+      final midRadius = (itemMaterial(1).shape! as RoundedSuperellipseBorder)
+          .borderRadius
+          .resolve(TextDirection.ltr)
+          .topLeft
+          .x;
+      expect(midRadius, inExclusiveRange(VenireShapes.medium, 24.0));
+
+      // 中途反切回第 0 项，无点击锁且平滑回弹收敛。
+      await tester.tap(item(0));
+      await tester.pumpAndSettle();
+      expect(taps, [1, 0]);
+      expect(tester.getSize(item(0)).width, closeTo(initialWidths[0], 0.5));
+      expect(tester.getSize(item(1)).width, closeTo(initialWidths[1], 0.5));
+      expect(find.text('Recommend'), findsOneWidget);
+      expect(find.text('Discover'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('VenireDockStyle.expressiveDocked（Ptilo 原版 DOCKED_BOTTOM）', () {

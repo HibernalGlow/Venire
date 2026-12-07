@@ -41,6 +41,7 @@ export 'package:m3_expressive/material_shapes.dart' show MaterialShapeBorder;
 export 'package:m3e_collection/m3e_collection.dart';
 
 export 'src/expressive_motion.dart';
+export 'src/motion/venire_motion_theme.dart';
 export 'src/venire_motion_tier.dart';
 export 'src/expressive_shapes.dart';
 export 'src/theme_pack.dart';
@@ -67,6 +68,7 @@ export 'src/navigation/venire_dock.dart';
 export 'src/navigation/venire_dock_renderers.dart';
 export 'src/navigation/venire_navigation_customization_dialog.dart';
 export 'src/navigation/venire_navigation_entries.dart';
+export 'src/navigation/venire_page_transitions.dart';
 export 'src/navigation/venire_predictive_back.dart';
 export 'src/navigation/venire_sidebar.dart';
 export 'src/ui/venire_chips_and_badges.dart';

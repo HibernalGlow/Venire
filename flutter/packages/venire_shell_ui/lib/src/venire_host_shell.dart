@@ -119,7 +119,16 @@ class _VenireAppState extends State<VenireApp> {
       ensureModuleInitialized: _ensureModuleInitialized,
       dispatcher: _registry,
     );
-    unawaited(_activateAndMount(_registry.activeModuleId));
+    _mountedModuleIds.add(_registry.activeModuleId);
+    unawaited(_activateInitialModule(_registry.activeModuleId));
+  }
+
+  Future<void> _activateInitialModule(String moduleId) async {
+    await _registry.activate(moduleId);
+    if (mounted) {
+      _syncController(forceNotify: true);
+      setState(() {});
+    }
   }
 
   Future<void> _activateAndMount(String moduleId) async {
@@ -351,11 +360,20 @@ class _VenireHostShellState extends State<VenireHostShell> {
         ensureModuleInitialized: _ensureModuleInitialized,
         dispatcher: _registry,
       );
-      unawaited(_activateAndMount(_registry.activeModuleId));
+      _mountedModuleIds.add(_registry.activeModuleId);
+      unawaited(_activateInitialModule(_registry.activeModuleId));
     } else {
       _registry = widget.registry!;
       _controller = widget.shellController!;
       _mountedModuleIds = widget.mountedModuleIds ?? {};
+    }
+  }
+
+  Future<void> _activateInitialModule(String moduleId) async {
+    await _registry.activate(moduleId);
+    if (mounted) {
+      _syncController(forceNotify: true);
+      setState(() {});
     }
   }
 
@@ -577,7 +595,7 @@ class _VenireHostShellState extends State<VenireHostShell> {
     final safeIndex = activeIndex < 0 ? 0 : activeIndex;
 
     final body = Scaffold(
-      body: IndexedStack(
+      body: VenireRetainedTabSwitcher(
         index: safeIndex,
         children: [
           for (final module in widget.modules) _buildModuleSlot(module),
@@ -608,7 +626,16 @@ class _VenireHostShellState extends State<VenireHostShell> {
 
     final status = _registry.statusOf(id);
     if (status == ModuleStatus.initializing) {
-      return const Center(child: CircularProgressIndicator());
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CircularProgressIndicator(),
+            const SizedBox(height: 12),
+            Text('正在初始化 ${module.descriptor.displayName}...'),
+          ],
+        ),
+      );
     }
     if (status == ModuleStatus.failed) {
       return Center(
