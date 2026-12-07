@@ -9,6 +9,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 import org.nsh07.pomodoro.data.ptilo.PtiloRoomDatabase
 import org.nsh07.pomodoro.data.ptilo.RoomPtiloStorageProvider
 import org.nsh07.pomodoro.data.ptilo.buildPtiloRoomDatabase
@@ -42,16 +44,49 @@ class PtiloAndroidBridgeHost(private val appContext: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val json = PtiloBridgeJson.instance
 
-    // Separate lazy stages so a storage retry doesn't repeat successful TLS setup.
-    private val frbTls by lazy { PtiloAndroidTls.initialize(appContext) }
+    private val frbInitLock = Any()
 
-    // The application owns one host even when multiple Flutter engines attach.
-    private val frbImageCachePath: String by lazy {
-        frbTls
-        val database = appContext.getDatabasePath("ptilo_rust.db")
-        database.parentFile?.mkdirs()
-        PtiloAndroidTls.initializeStorage(database)
-        File(appContext.cacheDir, "ptilo-frb-images").absolutePath
+    @Volatile
+    private var frbTlsInitialized = false
+
+    @Volatile
+    private var frbStorageInitialized = false
+
+    @Volatile
+    private var preparedFrbImageCachePath: String? = null
+
+    private fun ensureFrbHostPrepared(): String {
+        preparedFrbImageCachePath?.let { return it }
+        synchronized(frbInitLock) {
+            preparedFrbImageCachePath?.let { return it }
+            if (!frbTlsInitialized) {
+                PtiloAndroidTls.initialize(appContext)
+                frbTlsInitialized = true
+            }
+            if (!frbStorageInitialized) {
+                val database = appContext.getDatabasePath("ptilo_rust.db")
+                database.parentFile?.mkdirs()
+                val legacyRoom = appContext.getDatabasePath("ptilo_room.db")
+                val freyaRoot = FreyaStoreHost.resolveFreyaRoot()
+                val hasPerm = FreyaStoreHost.hasAllFilesAccess(appContext)
+                val appPrivate = appContext.filesDir.parentFile?.absolutePath ?: appContext.filesDir.absolutePath
+                val spec = JSONObject().apply {
+                    put("platformOverrideRoot", freyaRoot.absolutePath)
+                    put("appPrivateRoot", appPrivate)
+                    put("fallbackDbPath", database.absolutePath)
+                    put("legacyDbPaths", JSONArray().apply {
+                        put(database.absolutePath)
+                        put(legacyRoom.absolutePath)
+                    })
+                    put("hasStoragePermission", hasPerm)
+                    put("registerVenire", true)
+                }
+                PtiloAndroidTls.initializeStorageSpec("freya-init:$spec")
+                frbStorageInitialized = true
+            }
+            val cacheDir = File(appContext.cacheDir, "ptilo-frb-images").apply { mkdirs() }
+            return cacheDir.absolutePath.also { preparedFrbImageCachePath = it }
+        }
     }
 
     private val dispatcher: PtiloBridgeDispatcher by lazy {
@@ -141,11 +176,11 @@ class PtiloAndroidBridgeHost(private val appContext: Context) {
             when (call.method) {
                 "ping" -> result.success(true)
                 "prepareFrbHost" -> scope.launch {
-                    val prepared = runCatching { frbImageCachePath }
+                    val prepared = runCatching { ensureFrbHostPrepared() }
                     withContext(Dispatchers.Main) {
                         prepared.fold(
                             onSuccess = { result.success(it) },
-                            onFailure = { result.error("FRB_HOST_INIT", it.message, null) },
+                            onFailure = { result.error("FRB_HOST_INIT", it.message ?: it::class.simpleName, null) },
                         )
                     }
                 }
