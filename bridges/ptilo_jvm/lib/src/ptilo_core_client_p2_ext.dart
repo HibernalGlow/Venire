@@ -145,6 +145,19 @@ extension PtiloCoreClientP2Ext on PtiloCoreClient {
   Future<Map<String, Object?>> getUgoiraRifeStatus() =>
       _invokeP2Data('ugoira.rife_status');
 
+  /// Fetches Pixiv ugoira metadata (zipUrl + frames/delays).
+  Future<Map<String, Object?>> getUgoiraMetadata(int illustId) =>
+      _invokeP2Data('illustration.ugoira_metadata', {'illustId': illustId});
+
+  /// Downloads, unpacks, encodes and disk-caches a Pixiv ugoira as an animated GIF.
+  Future<Map<String, Object?>> resolveUgoiraGif(
+    int illustId, {
+    String? cacheDir,
+  }) => _invokeP2Data('illustration.ugoira_resolve_gif', {
+    'illustId': illustId,
+    if (cacheDir != null && cacheDir.isNotEmpty) 'cacheDir': cacheDir,
+  });
+
   /// GAP-DET-019 / GAP-READ-014: Export format & directory route resolver.
   Future<Map<String, Object?>> resolveExportRoute({
     required String kind,

@@ -187,6 +187,7 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
     ],
   };
   final Map<String, String> _feedLayoutsByDest = {};
+  final Map<String, String> _settingsKv = {};
   final Set<String> _mutedTags = {'R-18G'};
   final Set<int> _mutedUsers = {};
   final Set<int> _mutedWorks = {};
@@ -869,6 +870,54 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
             'ok': true,
             'data': {'widgetBoardCount': 1, 'message': '已恢复 1 个小组件面板布局'},
           },
+        );
+      case 'settings.get':
+        final key = (params['key'] as String?) ?? '';
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'ok': true,
+            'data': {'key': key, 'value': _settingsKv[key]},
+          },
+        );
+      case 'settings.set':
+        final key = (params['key'] as String?) ?? '';
+        final val = params['value']?.toString() ?? '';
+        if (key.isNotEmpty) _settingsKv[key] = val;
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'ok': true,
+            'data': {'key': key, 'value': val},
+          },
+        );
+      case 'settings.export':
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'ok': true,
+            'data': {'json': jsonEncode(_settingsKv), 'count': _settingsKv.length},
+          },
+        );
+      case 'settings.import':
+        final raw = (params['json'] as String?) ?? '{}';
+        try {
+          final decoded = jsonDecode(raw);
+          if (decoded is Map) {
+            for (final e in decoded.entries) {
+              if (e.value != null && e.value is! Map) {
+                _settingsKv['${e.key}'] = '${e.value}';
+              }
+            }
+          }
+        } catch (_) {}
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {'ok': true, 'data': {'importedCount': _settingsKv.length}},
         );
       default:
         return PtiloBridgeResponse(

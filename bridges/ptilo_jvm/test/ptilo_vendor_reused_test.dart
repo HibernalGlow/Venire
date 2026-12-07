@@ -73,7 +73,11 @@ void main() {
       expect(cfg.shouldRouteToRust('illustration.detail'), isTrue);
       expect(cfg.shouldRouteToRust('novel.read'), isTrue);
       expect(cfg.shouldRouteToRust('gesture.recognize'), isTrue);
-      expect(cfg.shouldRouteToRust('sync.now'), isFalse);
+      expect(cfg.shouldRouteToRust('sync.now'), isTrue);
+      expect(cfg.isRustOnly('sync.now'), isTrue);
+      expect(cfg.isRustOnly('local_ranking.list'), isTrue);
+      expect(cfg.isRustOnly('search.presets.list'), isTrue);
+      expect(cfg.isRustOnly('search.history.list'), isTrue);
     });
   });
 }
