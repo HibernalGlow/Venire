@@ -11,7 +11,6 @@ import 'package:module_ptilo/src/ptilo_detail_illust_modes.dart';
 import 'package:module_ptilo/src/ptilo_detail_live_host.dart';
 import 'package:module_ptilo/src/ptilo_detail_novel_inspector.dart';
 import 'package:module_ptilo/src/ptilo_detail_presentation.dart';
-import 'package:module_ptilo/src/ptilo_detail_spherical_cap.dart';
 import 'package:module_ptilo/src/ptilo_extra_pages_and_panes.dart'
     show PtiloStackReviewPlaygroundPane;
 import 'package:module_ptilo/src/ptilo_quick_review_page.dart';
@@ -253,22 +252,24 @@ Widget _wrapDetailTest({
       fontFamily: _goldenFontFamily,
     ),
   );
-  return MediaQuery(
-    data: MediaQueryData(size: viewport),
-    child: VenireViewportScope(
-      width: viewport.width,
-      viewportClass: viewport.width < 600
-          ? VenireViewportClass.compact
-          : VenireViewportClass.expanded,
-      inSwimlane: false,
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: themed,
-        home: Scaffold(
-          body: VenireExpressiveThemeBridge(
-            child: DefaultTextStyle.merge(
-              style: const TextStyle(fontFamily: _goldenFontFamily),
-              child: child,
+  return TranslationProvider(
+    child: MediaQuery(
+      data: MediaQueryData(size: viewport),
+      child: VenireViewportScope(
+        width: viewport.width,
+        viewportClass: viewport.width < 600
+            ? VenireViewportClass.compact
+            : VenireViewportClass.expanded,
+        inSwimlane: false,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: themed,
+          home: Scaffold(
+            body: VenireExpressiveThemeBridge(
+              child: DefaultTextStyle.merge(
+                style: const TextStyle(fontFamily: _goldenFontFamily),
+                child: child,
+              ),
             ),
           ),
         ),
@@ -284,6 +285,7 @@ void main() {
   });
 
   testWidgets('详情形态、回顾状态与画师工作区横竖屏截图矩阵', (tester) async {
+    const illustOnly = bool.fromEnvironment('PTILO_ILLUST_GOLDENS_ONLY');
     const sliceRoot =
         '../../../../docs/parity/screenshots/detail_readers_slice';
     const desktopSize = Size(1280, 840);
@@ -427,26 +429,7 @@ void main() {
       },
     );
 
-    Widget sphericalHost({required bool isPhone}) => PtiloSphericalCapInspector(
-      artwork: _portraitIllust,
-      controller: controller,
-      isPhone: isPhone,
-      activePage: 0,
-      totalPages: 3,
-      comments: _sampleComments,
-      related: PtiloWorkspaceController.catalog.take(5).toList(growable: false),
-      presentationStyle: PtiloDetailPresentationStyle.floatingCenter,
-      sidebarSide: PtiloDetailSidebarSide.right,
-      onChangeStyle: (_, _) {},
-      onSwitchToClassic: () {},
-      onSelectArtwork: (_) {},
-      onTapTag: (_) {},
-      onOpenArtist: () {},
-      onOpenReader: () {},
-      onClose: () {},
-    );
-
-    // ── 18 种详情全形态 + 基础态 46/47/48（同时写入 goldens/detail_modes 与 detail_readers_slice）──
+    // ── 详情形态 + 基础态 46/47/48（同时写入 goldens/detail_modes 与 detail_readers_slice）──
     final illustDesktopCases = [
       (
         name: '46a_inspector_illust_side_right_docked.png',
@@ -504,30 +487,27 @@ void main() {
       );
     }
 
-    await capturePaths(
-      size: desktopSize,
-      paths: [
-        'goldens/detail_modes/desktop/47e_inspector_illust_spherical_cap.png',
-        '$sliceRoot/venire_desktop_47e_inspector_illust_spherical_cap.png',
-      ],
-      child: sphericalHost(isPhone: false),
-    );
-    await capturePaths(
-      size: desktopSize,
-      paths: [
-        'goldens/detail_modes/desktop/48a_inspector_novel_floating.png',
-        '$sliceRoot/venire_desktop_48a_inspector_novel_floating.png',
-      ],
-      child: novelHost(placement: PtiloDetailPlacement.center, isPhone: false),
-    );
-    await capturePaths(
-      size: desktopSize,
-      paths: [
-        'goldens/detail_modes/desktop/48b_inspector_novel_dome.png',
-        '$sliceRoot/venire_desktop_48b_inspector_novel_dome.png',
-      ],
-      child: novelHost(placement: PtiloDetailPlacement.dome, isPhone: false),
-    );
+    if (!illustOnly) {
+      await capturePaths(
+        size: desktopSize,
+        paths: [
+          'goldens/detail_modes/desktop/48a_inspector_novel_floating.png',
+          '$sliceRoot/venire_desktop_48a_inspector_novel_floating.png',
+        ],
+        child: novelHost(
+          placement: PtiloDetailPlacement.center,
+          isPhone: false,
+        ),
+      );
+      await capturePaths(
+        size: desktopSize,
+        paths: [
+          'goldens/detail_modes/desktop/48b_inspector_novel_dome.png',
+          '$sliceRoot/venire_desktop_48b_inspector_novel_dome.png',
+        ],
+        child: novelHost(placement: PtiloDetailPlacement.dome, isPhone: false),
+      );
+    }
 
     final illustMobileCases = [
       (
@@ -566,30 +546,24 @@ void main() {
       );
     }
 
-    await capturePaths(
-      size: mobileSize,
-      paths: [
-        'goldens/detail_modes/mobile/47e_inspector_illust_spherical_cap.png',
-        '$sliceRoot/venire_mobile_47e_inspector_illust_spherical_cap.png',
-      ],
-      child: sphericalHost(isPhone: true),
-    );
-    await capturePaths(
-      size: mobileSize,
-      paths: [
-        'goldens/detail_modes/mobile/48a_inspector_novel_floating.png',
-        '$sliceRoot/venire_mobile_48a_inspector_novel_floating.png',
-      ],
-      child: novelHost(placement: PtiloDetailPlacement.center, isPhone: true),
-    );
-    await capturePaths(
-      size: mobileSize,
-      paths: [
-        'goldens/detail_modes/mobile/48b_inspector_novel_dome.png',
-        '$sliceRoot/venire_mobile_48b_inspector_novel_dome.png',
-      ],
-      child: novelHost(placement: PtiloDetailPlacement.dome, isPhone: true),
-    );
+    if (!illustOnly) {
+      await capturePaths(
+        size: mobileSize,
+        paths: [
+          'goldens/detail_modes/mobile/48a_inspector_novel_floating.png',
+          '$sliceRoot/venire_mobile_48a_inspector_novel_floating.png',
+        ],
+        child: novelHost(placement: PtiloDetailPlacement.center, isPhone: true),
+      );
+      await capturePaths(
+        size: mobileSize,
+        paths: [
+          'goldens/detail_modes/mobile/48b_inspector_novel_dome.png',
+          '$sliceRoot/venire_mobile_48b_inspector_novel_dome.png',
+        ],
+        child: novelHost(placement: PtiloDetailPlacement.dome, isPhone: true),
+      );
+    }
 
     // The CMP 46/47/48 base panes are standalone, not aliases for overlays.
     for (final vp in const [
@@ -624,6 +598,7 @@ void main() {
           },
         );
       }
+      if (illustOnly) continue;
       await capturePaths(
         size: vp.size,
         paths: ['$sliceRoot/venire_${vp.tag}_48_inspector_novel.png'],
@@ -638,6 +613,8 @@ void main() {
         },
       );
     }
+
+    if (illustOnly) return;
 
     // Check the live page states first. The CMP 21 capture is the lab pane.
     final stackEngine = find.byKey(const ValueKey('ptilo_stack_review_engine'));
