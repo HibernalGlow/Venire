@@ -27,10 +27,10 @@ abstract final class PixezNetworkConstants {
 
   /// PixEz-Flutter `Hoster._constMap` 默认直连回退 IP 映射。
   static const Map<String, String> defaultCompatHostMap = {
-    appApiHost: '210.140.139.155',
-    oauthHost: '210.140.139.155',
-    imageHost: '210.140.139.133',
-    imageStaticHost: '210.140.139.133',
+    appApiHost: '104.18.42.239',
+    oauthHost: '104.18.42.239',
+    imageHost: '210.140.139.134',
+    imageStaticHost: '210.140.139.134',
   };
 
   /// 需要通过 DoH 动态刷新的 Pixiv 核心主机列表。

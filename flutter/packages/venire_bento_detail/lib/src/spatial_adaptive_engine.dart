@@ -61,6 +61,21 @@ enum ImagePresentationStage {
   thumbnail,
 }
 
+enum ResidualRegion {
+  imageCore,
+  horizontalResidual,
+  verticalResidual,
+  intersection,
+}
+
+enum SpatialAxisLock {
+  none,
+  horizontalX,
+  verticalY,
+  flipFold,
+  openViewer,
+}
+
 enum SpatialBentoTopology {
   stackedBottom,
   flankingThreeColumn,
@@ -146,6 +161,149 @@ abstract final class SpatialAdaptiveEngine {
   static const double snapPeek = 0.34;
   static const double snapDock = 0.68;
   static const double snapThumbnail = 1.0;
+
+  static ResidualRegion hitTestResidualRegion({
+    required double x,
+    required double y,
+    required double canvasWidth,
+    required double bottomPanelTop,
+    double horizontalInset = 12,
+    double edgeTolerance = 16,
+  }) {
+    if (y >= bottomPanelTop - 4) return ResidualRegion.verticalResidual;
+    final imgLeft = horizontalInset;
+    final imgRight = (canvasWidth - horizontalInset).clamp(imgLeft, canvasWidth);
+    if (y < bottomPanelTop - 4 && x >= imgLeft && x <= imgRight) {
+      return ResidualRegion.imageCore;
+    }
+    final inHorizontalBand =
+        x < imgLeft + edgeTolerance || x > imgRight - edgeTolerance;
+    if (inHorizontalBand) return ResidualRegion.horizontalResidual;
+    return ResidualRegion.imageCore;
+  }
+
+  /// 方向锁定决策（底栏以上下拉→3D翻折，底栏左滑→进阅读器，底栏右滑→作者推荐侧栏，图片横滑→让位轮播）。
+  static SpatialAxisLock resolveDirectionLock({
+    required ResidualRegion startRegion,
+    required double dx,
+    required double dy,
+    required double expandX,
+    required double expandY,
+    required double flipProgress,
+    bool? startedAboveBottomPanel,
+    double slop = 9.0,
+  }) {
+    final absX = dx.abs();
+    final absY = dy.abs();
+    if (absX < slop && absY < slop) return SpatialAxisLock.none;
+
+    final aboveBottom =
+        startedAboveBottomPanel ??
+        (startRegion != ResidualRegion.verticalResidual);
+    final horizontalDominant = absX > absY * 1.15;
+    final verticalDominant = absY > absX * 1.15;
+
+    if (aboveBottom &&
+        verticalDominant &&
+        dy > 0 &&
+        expandY < 0.15 &&
+        flipProgress < 0.95) {
+      return SpatialAxisLock.flipFold;
+    }
+    if (verticalDominant && flipProgress > 0.12 && dy > 0 && !aboveBottom) {
+      return SpatialAxisLock.flipFold;
+    }
+    if (verticalDominant && flipProgress > 0.12 && dy < 0 && aboveBottom) {
+      return SpatialAxisLock.flipFold;
+    }
+
+    switch (startRegion) {
+      case ResidualRegion.verticalResidual:
+      case ResidualRegion.intersection:
+        if (horizontalDominant && dx < 0 && expandX < 0.04) {
+          return SpatialAxisLock.openViewer;
+        }
+        if (horizontalDominant && (dx > 0 || expandX >= 0.04)) {
+          return SpatialAxisLock.horizontalX;
+        }
+        if (verticalDominant) return SpatialAxisLock.verticalY;
+        return SpatialAxisLock.none;
+      case ResidualRegion.horizontalResidual:
+        if (horizontalDominant && (dx > 0 || expandX > 0.04)) {
+          return SpatialAxisLock.horizontalX;
+        }
+        if (verticalDominant) return SpatialAxisLock.verticalY;
+        return SpatialAxisLock.none;
+      case ResidualRegion.imageCore:
+        if (verticalDominant) return SpatialAxisLock.verticalY;
+        return SpatialAxisLock.none;
+    }
+  }
+
+  static double snapAxisProgress({
+    required double progress,
+    double velocityRatio = 0.0,
+    bool isCompactScreen = false,
+    bool wasExpanded = false,
+  }) {
+    if (isCompactScreen) {
+      final projected = (progress + velocityRatio * 0.24).clamp(0.0, 1.0);
+      return wasExpanded
+          ? (projected <= 0.86 ? 0.0 : 1.0)
+          : (projected >= 0.14 ? 1.0 : 0.0);
+    }
+    final projected = (progress + velocityRatio * 0.16).clamp(0.0, 1.0);
+    const stops = [snapFull, snapPeek, snapDock, snapThumbnail];
+    var best = snapFull;
+    var bestDist = double.infinity;
+    for (final stop in stops) {
+      final d = (projected - stop).abs();
+      if (d < bestDist) {
+        bestDist = d;
+        best = stop;
+      }
+    }
+    return best;
+  }
+
+  static double snapFlipProgress({
+    required double progress,
+    double velocityRatio = 0.0,
+    bool wasFlipped = false,
+  }) {
+    final projected = (progress + velocityRatio * 0.24).clamp(0.0, 1.0);
+    return wasFlipped
+        ? (projected <= 0.82 ? 0.0 : 1.0)
+        : (projected >= 0.18 ? 1.0 : 0.0);
+  }
+
+  static bool shouldTriggerOpenViewer(
+    double progress, {
+    double velocityRatio = 0.0,
+  }) => (progress + velocityRatio * 0.25) >= 0.42;
+
+  static double flipTiltDegrees(double flipProgress) {
+    final f = flipProgress.clamp(0.0, 1.0);
+    if (f <= 0.001) return 0.0;
+    if (f < 0.55) return (f / 0.55) * 26.0;
+    return ((1.0 - f) / 0.45) * 26.0;
+  }
+
+  static ImagePresentationStage stageFor({
+    required double expandX,
+    required double expandY,
+    required double flipProgress,
+    required bool isCompactScreen,
+  }) {
+    final dominant = isCompactScreen
+        ? math.max(expandX, math.max(expandY, flipProgress))
+        : math.max(expandY, flipProgress);
+    final combined = math.max(expandY, math.max(flipProgress, expandX * 0.9));
+    if (dominant >= 0.72) return ImagePresentationStage.thumbnail;
+    if (combined >= 0.48) return ImagePresentationStage.dock;
+    if (combined >= 0.14) return ImagePresentationStage.peek;
+    return ImagePresentationStage.full;
+  }
 
   static SpatialRect computeBaseImageRect({
     required double canvasWidth,

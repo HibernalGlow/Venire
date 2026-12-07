@@ -1,3 +1,4 @@
+export 'src/bento_surfaces.dart';
 export 'src/bookmark_artist_cue.dart';
 export 'src/bookmark_artist_cue_widget.dart';
 export 'src/centered_media_carousel.dart';

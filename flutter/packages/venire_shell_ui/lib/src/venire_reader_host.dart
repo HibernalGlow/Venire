@@ -42,7 +42,7 @@ class VenireImageReaderHost extends StatefulWidget {
     VenireShellController? shell,
   ) {
     if (shell == null) return null;
-    for (final module in shell.modules) {
+    for (final module in shell.registeredModules) {
       if (module is VenireEmbeddedImageReaderProvider) return module;
     }
     return null;
@@ -229,7 +229,7 @@ class _VenireNovelReaderHostState extends State<VenireNovelReaderHost> {
   VenireEmbeddedNovelReaderProvider? _resolveProvider(
     VenireShellController shell,
   ) {
-    for (final module in shell.modules) {
+    for (final module in shell.registeredModules) {
       if (module is VenireEmbeddedNovelReaderProvider) {
         return module;
       }
@@ -346,7 +346,7 @@ class _VenireImageReaderSettingsHostState
   VenireEmbeddedImageReaderProvider? _resolveProvider(
     VenireShellController shell,
   ) {
-    for (final module in shell.modules) {
+    for (final module in shell.registeredModules) {
       if (module is VenireEmbeddedImageReaderProvider) {
         return module;
       }
@@ -419,7 +419,7 @@ class _VenireNovelReaderSettingsHostState
   VenireEmbeddedNovelReaderProvider? _resolveProvider(
     VenireShellController shell,
   ) {
-    for (final module in shell.modules) {
+    for (final module in shell.registeredModules) {
       if (module is VenireEmbeddedNovelReaderProvider) {
         return module;
       }

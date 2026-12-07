@@ -288,15 +288,21 @@ void main() {
       await tester.pumpWidget(
         VenireApp(
           title: 'Venire',
-          preferredEntryModuleId: 'ptilo',
+          preferredEntryModuleId: 'fushi',
           enablePlatformMenuBar: false,
-          modules: [fushi, ptilo],
+          modules: [ptilo],
+          embeddedModules: [fushi],
         ),
       );
       await tester.pumpAndSettle();
       final caller = find.byKey(const ValueKey('open_pushed_reader'));
-      final navigator = Navigator.of(tester.element(caller));
+      final callerContext = tester.element(caller);
+      final shell = VenireShellScope.of(callerContext);
+      expect(shell.modules, [ptilo]);
+      await shell.switchToModule('fushi');
+      expect(shell.activeModuleId, 'ptilo');
       expect(fushi.initCount, 0);
+      final navigator = Navigator.of(callerContext);
       final route = navigator.push<void>(
         MaterialPageRoute<void>(
           builder: (_) => VenireNovelReaderHost(request: request),

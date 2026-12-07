@@ -178,4 +178,49 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'VenireApp defaults to VenireMotionTier.rich and switches ThemeCrossFade + disableAnimations live',
+    (tester) async {
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async => null);
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      final changedTiers = <VenireMotionTier>[];
+      await tester.pumpWidget(
+        VenireApp(
+          title: 'Venire',
+          enablePlatformMenuBar: false,
+          modules: [_FakeModule()],
+          onMotionTierChanged: changedTiers.add,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      BuildContext workspace() =>
+          tester.element(find.byKey(const ValueKey('workspace_probe')));
+      final shell = VenireShellScope.of(workspace());
+
+      expect(shell.motionTier, VenireMotionTier.rich);
+      expect(VenireMotionScope.of(workspace()), VenireMotionTier.rich);
+      expect(MediaQuery.disableAnimationsOf(workspace()), isFalse);
+      expect(find.byType(ThemeCrossFade), findsOneWidget);
+
+      shell.setMotionTier(VenireMotionTier.off);
+      await tester.pumpAndSettle();
+
+      expect(changedTiers, [VenireMotionTier.off]);
+      expect(VenireMotionScope.of(workspace()), VenireMotionTier.off);
+      expect(MediaQuery.disableAnimationsOf(workspace()), isTrue);
+      expect(find.byType(ThemeCrossFade), findsNothing);
+
+      shell.setMotionTier(VenireMotionTier.rich);
+      await tester.pumpAndSettle();
+
+      expect(changedTiers, [VenireMotionTier.off, VenireMotionTier.rich]);
+      expect(VenireMotionScope.of(workspace()), VenireMotionTier.rich);
+      expect(MediaQuery.disableAnimationsOf(workspace()), isFalse);
+      expect(find.byType(ThemeCrossFade), findsOneWidget);
+    },
+  );
 }

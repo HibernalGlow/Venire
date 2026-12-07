@@ -112,10 +112,11 @@ final class DirectRouteResolver {
 
   /// 默认静态直连回退 IP 池（可由远端/用户动态刷新覆盖）。
   static const Map<String, List<String>> defaultPixivFallbackPool = {
-    'app-api.pixiv.net': ['210.140.139.155', '210.140.139.156'],
-    'oauth.secure.pixiv.net': ['210.140.139.155'],
-    'i.pximg.net': ['210.140.92.142', '210.140.92.143'],
-    's.pximg.net': ['210.140.92.142'],
+    'app-api.pixiv.net': ['104.18.42.239', '172.64.145.17'],
+    'oauth.secure.pixiv.net': ['104.18.42.239', '172.64.145.17'],
+    'www.pixiv.net': ['104.18.42.239', '172.64.145.17'],
+    'i.pximg.net': ['210.140.139.134', '210.140.139.133', '210.140.139.131'],
+    's.pximg.net': ['210.140.139.134', '210.140.139.133'],
   };
 
   final Map<String, List<String>> staticFallbackPool;
