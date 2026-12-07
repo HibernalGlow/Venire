@@ -173,7 +173,7 @@ tasks:
 
   rust:ptilo:
     desc: 编译 Venire Flutter 与 Ptilo CMP 共用的唯一 Rust 动态库 libptilo_uniffi（复用 /Volumes/BOX/rossi-target）
-    dir: core/ptilo_rust
+    dir: vendor/ptilo/rust
     cmds:
       - cargo build -p ptilo-uniffi --release
 

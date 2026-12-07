@@ -28,3 +28,6 @@
 [submodule "vendor/Parfait"]
 	path = vendor/Parfait
 	url = https://github.com/Lopution/Parfait.git
+[submodule "vendor/BooruFlow"]
+	path = vendor/BooruFlow
+	url = https://github.com/normalllll/BooruFlow.git
