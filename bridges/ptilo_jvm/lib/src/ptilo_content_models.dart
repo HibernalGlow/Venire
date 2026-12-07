@@ -298,6 +298,36 @@ final class PtiloUserDetail {
   final bool isPremium;
 }
 
+final class PtiloUserSearchSummary {
+  const PtiloUserSearchSummary({
+    required this.id,
+    required this.name,
+    this.account = '',
+    this.avatarUrl = '',
+    this.isFollowed = false,
+    this.sampleIllustUrls = const [],
+  });
+
+  factory PtiloUserSearchSummary.fromJson(Map<String, Object?> json) =>
+      PtiloUserSearchSummary(
+        id: (json['id'] as num?)?.toInt() ?? 0,
+        name: (json['name'] as String?) ?? '',
+        account: (json['account'] as String?) ?? '',
+        avatarUrl: (json['avatarUrl'] as String?) ?? '',
+        isFollowed: (json['isFollowed'] as bool?) ?? false,
+        sampleIllustUrls: (json['sampleIllustUrls'] as List<Object?>? ?? const [])
+            .whereType<String>()
+            .toList(growable: false),
+      );
+
+  final int id;
+  final String name;
+  final String account;
+  final String avatarUrl;
+  final bool isFollowed;
+  final List<String> sampleIllustUrls;
+}
+
 final class PtiloNovelSummary {
   const PtiloNovelSummary({
     required this.id,

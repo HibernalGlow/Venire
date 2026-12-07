@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'ptilo_bridge_models.dart';
@@ -10,17 +12,33 @@ import 'rust/frb_generated.dart';
 /// The generated FRB 2.12 binding is the only Flutter entry to the Rust engine.
 /// All RPCs, including IO, dispatch on FRB workers rather than the UI isolate.
 final class PtiloRustFrbTransport implements PtiloCoreTransport {
-  PtiloRustFrbTransport({this.libraryPath, this.prepareImageCache});
+  PtiloRustFrbTransport({
+    this.libraryPath,
+    this.prepareImageCache,
+    this.connectTimeout = const Duration(seconds: 8),
+    this.connectFailureCooldown = const Duration(seconds: 5),
+  });
 
   final String? libraryPath;
 
   /// Android prepares the shared process storage and supplies its private
   /// image cache directory before the first generated Rust call.
   final Future<String> Function()? prepareImageCache;
+  final Duration connectTimeout;
+  final Duration connectFailureCooldown;
   static Future<String?>? _initializing;
+  static DateTime? _connectBlockedUntil;
+  static Object? _lastConnectError;
   String? _imageCacheDirectory;
   bool _connected = false;
   int _seq = 0;
+
+  @visibleForTesting
+  static void resetConnectStateForTest() {
+    _initializing = null;
+    _connectBlockedUntil = null;
+    _lastConnectError = null;
+  }
 
   @override
   String get transportName => 'rust-frb-2.12.0';
@@ -31,6 +49,12 @@ final class PtiloRustFrbTransport implements PtiloCoreTransport {
   @override
   Future<void> connect() async {
     if (_connected) return;
+    final blockedUntil = _connectBlockedUntil;
+    if (blockedUntil != null && DateTime.now().isBefore(blockedUntil)) {
+      throw StateError(
+        'Ptilo Rust transport connect cooldown active: $_lastConnectError',
+      );
+    }
     final initialization = _initializing ??= Future.sync(() async {
       final cacheDirectory = await prepareImageCache?.call();
       if (PtiloRustLib.instance.initialized) return cacheDirectory;
@@ -40,11 +64,15 @@ final class PtiloRustFrbTransport implements PtiloCoreTransport {
       final library = path == null ? null : ExternalLibrary.open(path);
       await PtiloRustLib.init(externalLibrary: library);
       return cacheDirectory;
-    });
+    }).timeout(connectTimeout);
     try {
       _imageCacheDirectory = await initialization;
+      _connectBlockedUntil = null;
+      _lastConnectError = null;
       _connected = true;
-    } catch (_) {
+    } catch (error) {
+      _lastConnectError = error;
+      _connectBlockedUntil = DateTime.now().add(connectFailureCooldown);
       if (!PtiloRustLib.instance.initialized &&
           identical(_initializing, initialization)) {
         _initializing = null;

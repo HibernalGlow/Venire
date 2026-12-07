@@ -199,6 +199,10 @@ final class PtiloCoreClient with _PtiloCoreClientSettings {
     String aiMode = 'all',
     String r18Mode = 'all',
     int? minBookmarks,
+    String? startDate,
+    String? endDate,
+    String? ratioPattern,
+    String? resolutionBucket,
     bool hideBookmarked = false,
     int limit = 30,
     int offset = 0,
@@ -212,6 +216,16 @@ final class PtiloCoreClient with _PtiloCoreClientSettings {
       'aiMode': aiMode,
       'r18Mode': r18Mode,
       if (minBookmarks != null) 'minBookmarks': minBookmarks,
+      if (startDate != null && startDate.isNotEmpty) 'startDate': startDate,
+      if (endDate != null && endDate.isNotEmpty) 'endDate': endDate,
+      if (ratioPattern != null &&
+          ratioPattern.isNotEmpty &&
+          ratioPattern != 'all')
+        'ratioPattern': ratioPattern,
+      if (resolutionBucket != null &&
+          resolutionBucket.isNotEmpty &&
+          resolutionBucket != 'all')
+        'resolutionBucket': resolutionBucket,
       'hideBookmarked': hideBookmarked,
       'limit': limit,
       'offset': offset,
@@ -219,6 +233,50 @@ final class PtiloCoreClient with _PtiloCoreClientSettings {
     });
     _ensureOk(resp);
     return _unwrapPagedIllusts(resp);
+  }
+
+  Future<PtiloPagedResult<PtiloUserSearchSummary>> searchUsers({
+    required String query,
+    int limit = 20,
+    int offset = 0,
+    String? cursor,
+  }) async {
+    final resp = await transport.invoke('search.users', {
+      'query': query,
+      'limit': limit,
+      'offset': offset,
+      if (cursor != null) 'cursor': cursor,
+    });
+    _ensureOk(resp);
+    final data = _unwrapDataMap(resp);
+    final raw = data['items'] as List<Object?>? ?? const [];
+    return PtiloPagedResult(
+      items: raw
+          .whereType<Map<String, Object?>>()
+          .map(PtiloUserSearchSummary.fromJson)
+          .toList(growable: false),
+      nextCursor: data['nextCursor'] as String?,
+    );
+  }
+
+  Future<PtiloPagedResult<PtiloNovelSummary>> searchNovels({
+    required String query,
+    String sort = 'date_desc',
+    String searchTarget = 'partial',
+    int limit = 20,
+    int offset = 0,
+    String? cursor,
+  }) async {
+    final resp = await transport.invoke('search.novels', {
+      'query': query,
+      'sort': sort,
+      'searchTarget': searchTarget,
+      'limit': limit,
+      'offset': offset,
+      if (cursor != null) 'cursor': cursor,
+    });
+    _ensureOk(resp);
+    return _unwrapPagedNovels(resp);
   }
 
   // ── Artwork Detail, Related, Comments, Bookmarks ──

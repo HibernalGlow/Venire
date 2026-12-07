@@ -11,3 +11,4 @@ export 'src/ptilo_rust_frb_transport.dart';
 export 'src/rust/frb_generated.dart' show PtiloRustLib;
 export 'src/vendor_reused/ptilo_image_header_probe.dart';
 export 'src/vendor_reused/ptilo_image_url_selector.dart';
+export 'src/ptilo_recommendation_history.dart';

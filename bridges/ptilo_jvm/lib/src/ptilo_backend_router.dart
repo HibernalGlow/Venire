@@ -56,8 +56,11 @@ final class PtiloBackendRoutingConfig {
           'local_ranking',
           'quick_review',
           'danmaku',
+          'offline_queue',
+          'cache',
         },
         rustOnlyCapabilityPrefixes: {
+          'recommendation_history',
           'quick_review',
           'feed_progress',
           'settings',
@@ -65,6 +68,9 @@ final class PtiloBackendRoutingConfig {
           'local_ranking',
           'search.presets',
           'search.history',
+          'offline_queue',
+          'cache',
+          'workspace',
         },
         fallbackToKotlinOnRustError: true,
       );
