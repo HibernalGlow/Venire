@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:module_ptilo/module_ptilo.dart';
 import 'package:module_ptilo/src/ptilo_search_bar_and_controls.dart';
 import 'package:module_ptilo/src/ptilo_search_view.dart';
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
 class _FakeLiveSearchTransport implements PtiloCoreTransport {

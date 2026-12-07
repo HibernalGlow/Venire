@@ -6,7 +6,7 @@ import 'package:module_ptilo/i18n/strings.g.dart';
 import 'package:module_ptilo/src/ptilo_recommend_history_controller.dart';
 import 'package:module_ptilo/src/ptilo_recommendation_history_page.dart';
 import 'package:module_ptilo/src/ptilo_workspace_controller.dart';
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 
 void main() {
   test('restores once, forwards local offset and projects in-place related entries', () async {

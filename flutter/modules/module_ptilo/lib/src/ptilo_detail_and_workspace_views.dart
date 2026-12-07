@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:module_ptilo/i18n/strings.g.dart';
 
 import 'package:flutter/material.dart';
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 import 'package:venire_bento_detail/venire_bento_detail.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
@@ -12,6 +12,7 @@ import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 import 'ptilo_ai_compare_viewer.dart';
 import 'ptilo_artist_and_tag_badges.dart';
 import 'ptilo_artist_related_sheet.dart';
+import 'ptilo_artist_selection_bar.dart';
 import 'ptilo_async_image.dart';
 import 'ptilo_context_menu_and_ugoira.dart';
 import 'ptilo_detail_comments_pane.dart';

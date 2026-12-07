@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart' hide WidgetSpan;
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_widget_board/venire_widget_board.dart';
 

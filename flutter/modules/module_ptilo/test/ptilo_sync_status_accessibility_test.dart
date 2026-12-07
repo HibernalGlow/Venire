@@ -7,7 +7,7 @@ import 'package:module_ptilo/i18n/strings.g.dart';
 import 'package:module_ptilo/src/ptilo_settings_store.dart';
 import 'package:module_ptilo/src/ptilo_sync_settings_pane.dart';
 import 'package:module_ptilo/src/ptilo_workspace_controller.dart';
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 
 void main() {
   testWidgets(

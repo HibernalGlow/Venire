@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:module_ptilo/i18n/strings.g.dart';
 
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
@@ -124,10 +124,11 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
         controller: _controller,
       );
     });
-    // 延迟优化：首帧后静默预热 Rossi 阅读器引擎与配色缓存，消除首次点开看图时的冷启动等待。
+    // 延迟优化：首帧后静默预热 Rossi 图片阅读器与 Fushi 小说阅读器引擎，消除首次打开冷启动等待。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         VenireImageReaderHost.prewarm(context);
+        VenireNovelReaderHost.prewarm(context);
       }
     });
   }
@@ -163,7 +164,7 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
         ),
       );
 
-  /// 测试入口：直接驱动小说打开 Fushi 小说阅读器组件。
+  /// 测试入口：直接驱动小说打开 Fushi 小说阅读器组件（自动挂载 Rust 缓存与会话委托）。
   @visibleForTesting
   Future<void> handoffNovelForTest({
     required String novelId,
@@ -181,6 +182,14 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
     authorName: authorName,
     seriesId: seriesId,
     seriesTitle: seriesTitle,
+    client: _controller.client,
+    sessionDelegate: buildPtiloNovelSessionDelegate(
+      _controller,
+      novelId: novelId,
+      title: title,
+      authorName: authorName ?? '',
+      onOpenTag: _openTagSearch,
+    ),
   );
 
   void _openDetail(PtiloArtworkItem art, {int page = 0}) {
@@ -256,6 +265,15 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
       _activeTab = tab;
       _selectedDetail = null;
     });
+    final activeWsId = _workspaceRegistry.activeWorkspaceId;
+    if (activeWsId.isNotEmpty) {
+      _workspaceRegistry.client
+          .saveWorkspaceSession(
+            workspaceId: activeWsId,
+            snapshot: {'activeTab': tab.name},
+          )
+          .catchError((_) => const <String, Object?>{});
+    }
     switch (tab) {
       case PtiloTab.following:
         _controller.loadAuxiliaryRecommendations(PtiloRecommendationType.artist, onEnter: true);
@@ -383,15 +401,58 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                   if (defaultSrc != null && defaultSrc.isNotEmpty) {
                     _controller.selectSearchSource(defaultSrc);
                   }
+                  PtiloTab? targetTab;
+                  try {
+                    final session = await _workspaceRegistry.client
+                        .getWorkspaceSession(active.id);
+                    final savedTab = session['activeTab']?.toString();
+                    if (savedTab != null && savedTab.isNotEmpty) {
+                      targetTab = PtiloTab.values
+                          .where(
+                            (t) =>
+                                t.name.toUpperCase() == savedTab.toUpperCase(),
+                          )
+                          .firstOrNull;
+                    }
+                  } catch (_) {}
+                  targetTab ??= PtiloTab.values
+                      .where(
+                        (t) =>
+                            t.name.toUpperCase() ==
+                            active.homeTabName.toUpperCase(),
+                      )
+                      .firstOrNull;
+                  if (targetTab != null && mounted && targetTab != _activeTab) {
+                    _onSelectTab(targetTab);
+                  }
                 },
                 child: brand,
               ),
-              visibleTabs: dockConfig.visibleTabs,
+              visibleTabs: [
+                for (final tab in dockConfig.visibleTabs)
+                  if (_workspaceRegistry.activeWorkspace?.allowsTabName(
+                        tab.name,
+                      ) ??
+                      true)
+                    tab,
+              ],
               hasCustomTabOrder: dockConfig.hasCustomOrder,
               labelDisplayMode: dockConfig.labelDisplayMode,
-              mainEntryIds: dockConfig.mainEntryIds,
+              mainEntryIds: [
+                for (final id in dockConfig.mainEntryIds)
+                  if (_workspaceRegistry.activeWorkspace?.allowsTabName(id) ??
+                      true)
+                    id,
+              ],
               bottomActionIds: dockConfig.desktopActionIds,
-              mobileVisibleTabs: dockConfig.mobileVisibleTabs,
+              mobileVisibleTabs: [
+                for (final tab in dockConfig.mobileVisibleTabs)
+                  if (_workspaceRegistry.activeWorkspace?.allowsTabName(
+                        tab.name,
+                      ) ??
+                      true)
+                    tab,
+              ],
               dockStyle: dockConfig.dockStyle,
               bottomDockVisible: bottomDockVisible,
               hideBottomDockOnScroll: _settingsStore.boolValue(

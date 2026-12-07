@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 
 /// Android 进程内纯血 Kotlin Ptilo 桥接传输层（ADR-0011）：
 /// - 经 Flutter `MethodChannel("org.venire.ptilo/bridge")` 直接调用宿主进程中的

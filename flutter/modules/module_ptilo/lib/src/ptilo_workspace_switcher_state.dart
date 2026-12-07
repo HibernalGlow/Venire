@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 
 /// Immutable Dart view model mirroring Rust `workspace_registry::WorkspaceDefinition`
 /// (1:1 with CMP `org.ptilo.core.domain.workspace.WorkspaceDefinition`).
@@ -12,6 +12,7 @@ final class PtiloWorkspaceDef {
     this.subtitle = '',
     this.providers = const [],
     this.features = const [],
+    this.visibleTabNames = const [],
     this.homeTabName = 'RECOMMEND',
     this.defaultGalleryScope = 'ALL_ENABLED',
     this.defaultSearchInstanceId,
@@ -26,12 +27,30 @@ final class PtiloWorkspaceDef {
   final String subtitle;
   final List<Map<String, Object?>> providers;
   final List<String> features;
+  final List<String> visibleTabNames;
   final String homeTabName;
   final String defaultGalleryScope;
   final String? defaultSearchInstanceId;
   final bool builtIn;
   final bool pinned;
   final int lastUsedAt;
+
+  /// 判断当前工作空间是否启用某导航 Tab（支持 `navigation.visibleTabNames` 显式白名单，
+  /// 以及当 `BooruFlow` 等纯外源工作空间未包含 Pixiv 社交/榜单能力时的自动门控）。
+  bool allowsTabName(String tabName) {
+    final upper = tabName.toUpperCase();
+    if (visibleTabNames.isNotEmpty) {
+      return visibleTabNames.any((t) => t.toUpperCase() == upper);
+    }
+    if (features.isEmpty) return true;
+    final hasPixivFeed = features.any(
+      (f) => f == 'PIXIV_FEED' || f == 'PIXIV_SOCIAL' || f == 'PIXIV_RANKING',
+    );
+    if (!hasPixivFeed && (upper == 'FOLLOWING' || upper == 'RANKING')) {
+      return false;
+    }
+    return true;
+  }
 
   List<String> get enabledInstanceIds {
     final out = <String>[];
@@ -60,6 +79,9 @@ final class PtiloWorkspaceDef {
     final rawFeatures = json['features'] is List
         ? (json['features'] as List).map((e) => e.toString()).toList()
         : const <String>[];
+    final rawVisibleTabs = nav['visibleTabNames'] is List
+        ? (nav['visibleTabNames'] as List).map((e) => e.toString()).toList()
+        : const <String>[];
     return PtiloWorkspaceDef(
       id: json['id']?.toString() ?? 'ptilo',
       name: json['name']?.toString() ?? 'Ptilo',
@@ -67,6 +89,7 @@ final class PtiloWorkspaceDef {
       subtitle: json['subtitle']?.toString() ?? '',
       providers: rawProviders,
       features: rawFeatures,
+      visibleTabNames: rawVisibleTabs,
       homeTabName: nav['homeTabName']?.toString() ?? 'RECOMMEND',
       defaultGalleryScope:
           prefs['defaultGalleryScope']?.toString() ?? 'ALL_ENABLED',
@@ -85,7 +108,7 @@ final class PtiloWorkspaceDef {
     'providers': providers,
     'features': features,
     'navigation': {
-      'visibleTabNames': const <String>[],
+      'visibleTabNames': visibleTabNames,
       'homeTabName': homeTabName,
     },
     'preferences': {

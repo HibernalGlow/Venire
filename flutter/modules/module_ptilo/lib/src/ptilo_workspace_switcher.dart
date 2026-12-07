@@ -360,7 +360,7 @@ class _WorkspaceManagerRow extends StatelessWidget {
               onPressed: onTogglePin,
               child: Text(ws.pinned ? t.ptilo.ws_unpin : t.ptilo.ws_pin),
             ),
-            TextButton(onPressed: onEdit, child: Text(t.ptilo.edit)),
+            TextButton(onPressed: onEdit, child: Text(t.ptilo.ws_edit)),
           ],
         ),
       ),
@@ -481,7 +481,7 @@ Future<void> showPtiloWorkspaceEditorDialog(
                     if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
                   },
                   child: Text(
-                    t.ptilo.delete,
+                    t.ptilo.ws_delete,
                     style: TextStyle(color: Theme.of(context).colorScheme.error),
                   ),
                 ),
@@ -526,7 +526,7 @@ Future<void> showPtiloWorkspaceEditorDialog(
                         await registry.upsert(saved);
                         if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
                       },
-                child: Text(t.ptilo.save),
+                child: Text(t.ptilo.ws_save),
               ),
             ],
           );

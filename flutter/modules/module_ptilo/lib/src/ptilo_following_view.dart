@@ -6,14 +6,16 @@ import 'package:venire_design_system/venire_design_system.dart';
 
 import 'ptilo_async_image.dart';
 import 'ptilo_feed_cards.dart';
+import 'ptilo_following_user_rail.dart';
 import 'ptilo_masonry_grid.dart';
+import 'ptilo_resume_progress_banner.dart';
 import 'ptilo_workspace_controller.dart';
 
 /// 1:1 复刻原版 `PtiloFollowingPage.kt`（严格对齐 `07_following.png` 横竖屏双基线）：
 /// - 顶栏：四叶草异形点 + `关注动态` 标题 + Connected 媒体透镜组（全部/插画·漫画/小说）+ 快速回顾 `▶` + 刷新 `↻`；
 ///   窄屏（`< 600dp`）自动将媒体透镜组换至第二行全宽铺排；
 /// - 筛选与布局切换栏：左侧 Connected 关注范围组（`全部` / `公开关注` / `悄悄关注`），右侧一键切换 `信息流` / `瀑布流`；
-/// - 关注画师快捷胶囊条（可直达画师气泡工作区或推荐画师页）；
+/// - 关注画师横向轨道（`PtiloFollowingUserRail`）与按画师分组社交信息流（`PtiloGroupedArtistSocialCard`）；
 /// - 双模式作品流（瀑布流 4 列/2 列 + 社交信息流双列/单列帖子卡）与底部居中 `加载更多插画` 胶囊按钮。
 class PtiloFollowingView extends StatefulWidget {
   const PtiloFollowingView({
@@ -37,6 +39,8 @@ class PtiloFollowingView extends StatefulWidget {
 
 class _PtiloFollowingViewState extends State<PtiloFollowingView> {
   String _restrict = 'all'; // all | public | private
+  String? _selectedArtistId;
+  bool _groupByArtist = false;
 
   static final _restrictTabs = [
     ('all', t.ptilo.all),
@@ -61,11 +65,16 @@ class _PtiloFollowingViewState extends State<PtiloFollowingView> {
     final novelItems = allItems
         .where((a) => a.mediaType == PtiloMediaLens.novel)
         .toList(growable: false);
-    final items = switch (c.mediaLens) {
+    final lensItems = switch (c.mediaLens) {
       PtiloMediaLens.all => allItems,
       PtiloMediaLens.novel => novelItems,
       _ => illustItems,
     };
+    final items = _selectedArtistId == null
+        ? lensItems
+        : lensItems
+              .where((a) => a.artistId == _selectedArtistId)
+              .toList(growable: false);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -130,6 +139,32 @@ class _PtiloFollowingViewState extends State<PtiloFollowingView> {
                         ),
                       ],
                     ),
+                    if (lensItems.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      PtiloFollowingUserRail(
+                        controller: c,
+                        items: lensItems,
+                        selectedArtistId: _selectedArtistId,
+                        groupByArtist: _groupByArtist,
+                        onSelectArtistFilter: (artistId) =>
+                            setState(() => _selectedArtistId = artistId),
+                        onToggleGroupByArtist: () =>
+                            setState(() => _groupByArtist = !_groupByArtist),
+                        onOpenArtistBubble: widget.onOpenArtist,
+                      ),
+                    ],
+                    PtiloResumeProgressBanner(
+                      controller: c,
+                      streamKey: 'following:$_restrict',
+                      onResumeWorkId: (wid) {
+                        final found = items
+                            .where((a) => a.id == wid)
+                            .firstOrNull;
+                        if (found != null) {
+                          widget.onOpenDetail(found);
+                        }
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -186,6 +221,15 @@ class _PtiloFollowingViewState extends State<PtiloFollowingView> {
                   ),
                 ),
               )
+            else if (_groupByArtist)
+              SliverPadding(
+                padding: EdgeInsets.symmetric(horizontal: hPad),
+                sliver: _buildGroupedArtistSliver(
+                  context,
+                  items: items,
+                  spacing: spacing,
+                ),
+              )
             else if (c.layoutModeFor('following') == PtiloFeedLayoutMode.stream)
               SliverPadding(
                 padding: EdgeInsets.symmetric(horizontal: hPad),
@@ -233,6 +277,41 @@ class _PtiloFollowingViewState extends State<PtiloFollowingView> {
                 ),
               ),
           ],
+        );
+      },
+    );
+  }
+
+  Widget _buildGroupedArtistSliver(
+    BuildContext context, {
+    required List<PtiloArtworkItem> items,
+    required double spacing,
+  }) {
+    final grouped = <String, List<PtiloArtworkItem>>{};
+    for (final art in items) {
+      grouped.putIfAbsent(art.artistId, () => []).add(art);
+    }
+    final entries = grouped.entries.toList(growable: false);
+    return SliverList.builder(
+      itemCount: entries.length,
+      itemBuilder: (context, idx) {
+        final works = entries[idx].value;
+        final first = works.first;
+        return Padding(
+          padding: EdgeInsets.only(
+            bottom: idx < entries.length - 1 ? spacing : 0,
+          ),
+          child: PtiloGroupedArtistSocialCard(
+            controller: widget.controller,
+            artistId: first.artistId,
+            artistName: first.artistName,
+            artistAvatarUrl:
+                widget.controller.artistProfileCache[first.artistId]?.avatarUrl ??
+                '',
+            works: works,
+            onOpenDetail: widget.onOpenDetail,
+            onOpenArtist: widget.onOpenArtist,
+          ),
         );
       },
     );

@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:module_ptilo/src/ptilo_p2_helpers.dart';
 import 'package:module_ptilo/src/ptilo_reader_handoff.dart';
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 
 class _FakeP2Transport implements PtiloCoreTransport {
   final Map<String, Object?> lastParams = {};

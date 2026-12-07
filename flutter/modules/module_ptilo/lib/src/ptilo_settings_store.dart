@@ -5,7 +5,7 @@ import 'package:module_ptilo/i18n/strings.g.dart';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 import 'package:venire_widget_board/venire_widget_board.dart';
 
 import 'ptilo_async_image.dart';

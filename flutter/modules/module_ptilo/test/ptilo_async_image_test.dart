@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:module_ptilo/src/ptilo_artist_and_tag_badges.dart';
 import 'package:module_ptilo/src/ptilo_async_image.dart';
 import 'package:module_ptilo/src/ptilo_workspace_models.dart';
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
 final Uint8List _onePixelPng = base64Decode(

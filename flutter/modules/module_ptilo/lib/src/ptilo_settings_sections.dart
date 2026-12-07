@@ -778,7 +778,12 @@ class PtiloExpressiveDialogShell extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.badgeText,
+    this.leading,
+    this.showCloseButton = true,
+    this.showHeaderDivider = false,
+    this.showFooterDivider = false,
     this.maxWidth = 540,
+    this.minHeight = 0,
     required this.child,
     this.footer,
   });
@@ -786,13 +791,21 @@ class PtiloExpressiveDialogShell extends StatelessWidget {
   final String title;
   final String? subtitle;
   final String? badgeText;
+  final Widget? leading;
+  final bool showCloseButton;
+  final bool showHeaderDivider;
+  final bool showFooterDivider;
   final double maxWidth;
+  final double minHeight;
   final Widget child;
   final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final viewport = MediaQuery.sizeOf(context);
+    final effectiveMinHeight =
+        minHeight > 0 ? minHeight.clamp(0.0, viewport.height - 96) : 0.0;
     return VenireExpressiveThemeBridge(
       child: Dialog(
         backgroundColor: scheme.surfaceContainerLow,
@@ -800,16 +813,26 @@ class PtiloExpressiveDialogShell extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: 720),
+          constraints: BoxConstraints(
+            maxWidth: maxWidth,
+            minHeight: effectiveMinHeight,
+            maxHeight: (viewport.height - 48).clamp(480.0, 780.0),
+          ),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
+              mainAxisSize: effectiveMinHeight > 0
+                  ? MainAxisSize.max
+                  : MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
+                    if (leading != null) ...[
+                      leading!,
+                      const SizedBox(width: 12),
+                    ],
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -858,17 +881,38 @@ class PtiloExpressiveDialogShell extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    IconButton.filledTonal(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close_rounded, size: 18),
-                      tooltip: t.ptilo.close,
-                    ),
+                    if (showCloseButton) ...[
+                      const SizedBox(width: 8),
+                      IconButton.filledTonal(
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        tooltip: t.ptilo.close,
+                      ),
+                    ],
                   ],
                 ),
+                if (showHeaderDivider) ...[
+                  const SizedBox(height: 12),
+                  Divider(
+                    height: 1,
+                    color: scheme.outlineVariant.withValues(alpha: 0.45),
+                  ),
+                ],
                 const SizedBox(height: 14),
-                Flexible(child: SingleChildScrollView(child: child)),
-                if (footer != null) ...[const SizedBox(height: 14), footer!],
+                effectiveMinHeight > 0
+                    ? Expanded(child: child)
+                    : Flexible(child: SingleChildScrollView(child: child)),
+                if (footer != null) ...[
+                  if (showFooterDivider) ...[
+                    const SizedBox(height: 12),
+                    Divider(
+                      height: 1,
+                      color: scheme.outlineVariant.withValues(alpha: 0.45),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  footer!,
+                ],
               ],
             ),
           ),

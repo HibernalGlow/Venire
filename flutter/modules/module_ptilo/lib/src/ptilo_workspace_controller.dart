@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'package:module_ptilo/i18n/strings.g.dart';
 
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 import 'package:venire_bento_detail/venire_bento_detail.dart';
 import 'package:venire_network_direct/venire_network_direct.dart';
 import 'package:venire_quick_review/venire_quick_review.dart';

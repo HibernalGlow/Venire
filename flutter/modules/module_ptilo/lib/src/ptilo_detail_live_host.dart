@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:module_ptilo/i18n/strings.g.dart';
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
 import 'ptilo_ai_compare_viewer.dart';

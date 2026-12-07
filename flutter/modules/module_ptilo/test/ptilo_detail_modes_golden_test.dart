@@ -15,7 +15,7 @@ import 'package:module_ptilo/src/ptilo_extra_pages_and_panes.dart'
     show PtiloStackReviewPlaygroundPane;
 import 'package:module_ptilo/src/ptilo_quick_review_page.dart';
 import 'package:module_ptilo/src/ptilo_workspace_controller.dart';
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_quick_review/venire_quick_review.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
