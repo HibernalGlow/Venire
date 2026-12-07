@@ -35,6 +35,7 @@ final class PtiloBackendRoutingConfig {
           'pool',
           'gesture',
           'booru',
+          'pawchive',
           'storage',
           'settings',
           'history',
@@ -71,6 +72,7 @@ final class PtiloBackendRoutingConfig {
           'offline_queue',
           'cache',
           'workspace',
+          'pawchive',
         },
         fallbackToKotlinOnRustError: true,
       );

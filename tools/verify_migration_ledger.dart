@@ -489,7 +489,7 @@ int _verifyLedger({
     errors.add('[OMISSION] 另有 ${omittedCount - 20} 项机器派生条目未同步到账本');
   }
 
-  // 读取 module_ptilo 与 bridges/ptilo_jvm 全量 Dart 代码用于后端接线核验
+  // 读取 module_ptilo 与 bridges/ptilo_bridge 全量 Dart 代码用于后端接线核验
   final modulePtiloDir = Directory('${root.path}/flutter/modules/module_ptilo/lib');
   final modulePtiloFiles = modulePtiloDir.existsSync()
       ? modulePtiloDir

@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 import 'package:test/test.dart';
 
 void main() {

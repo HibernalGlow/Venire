@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 
 Future<void> main(List<String> args) async {
   final transport = PtiloRustFrbTransport(libraryPath: args.first);

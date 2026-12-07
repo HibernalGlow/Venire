@@ -1,4 +1,4 @@
-name: ptilo_jvm
+name: ptilo_bridge
 description: Venire ↔ Ptilo 后端薄桥接层（支持 FRB 2.12.0 Rust Core 与 Kotlin NDJSON/Channel 双轨路由）
 version: 0.1.0
 publish_to: none
