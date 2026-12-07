@@ -186,7 +186,9 @@ def main() -> None:
         "List<PtiloSettingFieldSpec> ptiloSettingFieldsForSection(String sectionName) =>"
     )
     idx_lines.append(
-        "    kAllPtiloSettingFieldSpecs.where((e) => e.sectionName == sectionName).toList(growable: false);"
+        "    kAllPtiloSettingFieldSpecs\n"
+        "        .where((e) => e.sectionName == sectionName && e.key != 'cards.detailContentLayout')\n"
+        "        .toList(growable: false);"
     )
     (out_dir / "ptilo_settings_schema_catalog.dart").write_text(
         "\n".join(idx_lines) + "\n", encoding="utf-8"
