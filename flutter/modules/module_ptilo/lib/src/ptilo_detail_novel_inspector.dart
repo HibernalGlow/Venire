@@ -23,6 +23,7 @@ class PtiloNovelInspectorPane extends StatelessWidget {
     required this.onOpenArtist,
     required this.onTapTag,
     required this.onToggleBookmark,
+    this.onPinToBubble,
     required this.onClose,
     this.textLength = 12400,
     this.comments = const [],
@@ -39,6 +40,7 @@ class PtiloNovelInspectorPane extends StatelessWidget {
   final VoidCallback onOpenArtist;
   final ValueChanged<String> onTapTag;
   final VoidCallback onToggleBookmark;
+  final VoidCallback? onPinToBubble;
   final VoidCallback onClose;
   final int textLength;
   final List<PtiloIllustComment> comments;
@@ -309,8 +311,13 @@ class PtiloNovelInspectorPane extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               IconButton.filledTonal(
-                onPressed: onStartReading,
-                icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                key: const ValueKey('ptilo_novel_pin_bubble_btn'),
+                tooltip: '挂入阅读气泡栏',
+                onPressed: onPinToBubble ?? onStartReading,
+                icon: const Icon(
+                  Icons.picture_in_picture_alt_rounded,
+                  size: 18,
+                ),
               ),
             ],
           ),
@@ -356,6 +363,7 @@ class PtiloNovelInspectorPane extends StatelessWidget {
             sidebarSide: sidebarSide,
             sidebarPinned: false,
             onChangeStyle: onChangeStyle,
+            onPinToBubble: onPinToBubble,
             onClose: onClose,
             isNovel: true,
           )

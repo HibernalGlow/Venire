@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_bento_detail/venire_bento_detail.dart';
+import 'package:venire_design_system/venire_design_system.dart';
 
+import '../i18n/strings.g.dart';
 import 'ptilo_async_image.dart';
 import 'ptilo_tag_action_menu.dart';
 import 'ptilo_workspace_controller.dart';
@@ -264,11 +266,17 @@ class PtiloDetailStatsCaptionCard extends StatelessWidget {
             runSpacing: 6,
             children: [
               DetailMiniPill(
-                label: '收藏 ${artwork.bookmarkCount}',
+                label: context.t.ptilo.detail_bookmark_count(
+                  count: artwork.bookmarkCount,
+                ),
                 highlighted: true,
               ),
               if (artwork.totalViews > 0)
-                DetailMiniPill(label: '浏览 ${artwork.totalViews}'),
+                DetailMiniPill(
+                  label: context.t.ptilo.detail_view_count(
+                    count: artwork.totalViews,
+                  ),
+                ),
               DetailMiniPill(label: '${totalPages}P', highlighted: true),
               DetailMiniPill(label: '${artwork.width}×${artwork.height}'),
               DetailMiniPill(label: '#${artwork.id}'),
@@ -280,9 +288,8 @@ class PtiloDetailStatsCaptionCard extends StatelessWidget {
               caption.trim(),
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: scheme.onSurface),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: scheme.onSurface),
             ),
           ],
         ],
@@ -292,73 +299,121 @@ class PtiloDetailStatsCaptionCard extends StatelessWidget {
 }
 
 /// CMP 基线「作品评论」Bento 卡（支持完整卡片 & 单行预告条两种密度）。
-class PtiloDetailCommentsBentoCard extends StatelessWidget {
+class PtiloDetailCommentsBentoCard extends StatefulWidget {
   const PtiloDetailCommentsBentoCard({
     super.key,
     required this.comments,
     required this.onOpenAll,
+    this.client,
     this.compactTeaser = false,
   });
 
   final List<PtiloIllustComment> comments;
   final VoidCallback onOpenAll;
+  final PtiloCoreClient? client;
   final bool compactTeaser;
+
+  @override
+  State<PtiloDetailCommentsBentoCard> createState() =>
+      _PtiloDetailCommentsBentoCardState();
+}
+
+class _PtiloDetailCommentsBentoCardState
+    extends State<PtiloDetailCommentsBentoCard> {
+  final _pager = PageController();
+  int _page = 0;
+
+  @override
+  void dispose() {
+    _pager.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    if (compactTeaser) {
-      final first = comments.firstOrNull;
+    final comments = widget.comments;
+    final onOpenAll = widget.onOpenAll;
+    final l10n = context.t.ptilo;
+    if (widget.compactTeaser) {
+      final previews = [
+        ...comments.where((item) => item.comment.trim().isNotEmpty),
+        ...comments.where((item) => item.comment.trim().isEmpty),
+      ];
       return DetailBentoSurface(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: InkWell(
-          onTap: onOpenAll,
-          child: Row(
-            children: [
-              Container(
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  first != null && first.userName.isNotEmpty
-                      ? first.userName.characters.first
-                      : '评',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: scheme.onPrimaryContainer,
-                    fontWeight: FontWeight.w800,
+        key: const ValueKey('ptilo_detail_comment_teaser'),
+        padding: EdgeInsets.zero,
+        child: SizedBox(
+          height: 48,
+          child: previews.isEmpty
+              ? TextButton(
+                  key: const ValueKey('ptilo_open_full_comments'),
+                  onPressed: onOpenAll,
+                  child: Text(
+                    l10n.detail_comments_empty,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
+                )
+              : Row(
+                  children: [
+                    Expanded(
+                      child: PageView.builder(
+                        key: const ValueKey('ptilo_detail_comment_pager'),
+                        controller: _pager,
+                        itemCount: previews.length,
+                        onPageChanged: (page) => _page = page,
+                        itemBuilder: (context, index) {
+                          final comment = previews[index];
+                          return TextButton(
+                            key: ValueKey(
+                              'ptilo_comment_preview_${comment.id}',
+                            ),
+                            onPressed: onOpenAll,
+                            child: Row(
+                              children: [
+                                PtiloAvatarImage(
+                                  url: comment.userAvatarUrl,
+                                  name: comment.userName,
+                                  client: widget.client,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    comment.comment,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    if (previews.length > 1)
+                      IconButton(
+                        tooltip: l10n.detail_comment_next,
+                        onPressed: () => _pager.animateToPage(
+                          (_page + 1) % previews.length,
+                          duration: VenireMotion.fastEffects,
+                          curve: VenireMotion.standardSpatialCurve,
+                        ),
+                        icon: const Icon(Icons.navigate_next),
+                      ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  first?.comment ?? '暂无评论 · 点击发表第一条评论',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 16,
-                color: scheme.onSurfaceVariant,
-              ),
-            ],
-          ),
         ),
       );
     }
 
     return DetailBentoSurface(
+      key: const ValueKey('ptilo_detail_comment_expanded'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           DetailBentoSectionHeader(
-            title: '作品评论',
+            title: context.t.ptilo.detail_comments,
             countText: '${comments.length}',
             trailing: [
               InkWell(
@@ -368,7 +423,7 @@ class PtiloDetailCommentsBentoCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      '全部',
+                      context.t.ptilo.all,
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: scheme.primary,
                         fontWeight: FontWeight.w700,
@@ -394,10 +449,9 @@ class PtiloDetailCommentsBentoCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Text(
-                '暂无评论 · 点击发表第一条评论',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                context.t.ptilo.detail_comments_empty,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: scheme.onSurfaceVariant),
               ),
             )
           else
@@ -423,7 +477,7 @@ class PtiloDetailCommentsBentoCard extends StatelessWidget {
                       child: Text(
                         cm.userName.isNotEmpty
                             ? cm.userName.characters.first
-                            : '评',
+                            : '…',
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           color: scheme.onPrimaryContainer,
                           fontWeight: FontWeight.w700,
@@ -710,7 +764,8 @@ class PtiloBooruExtensionMeta {
   int? get resolvedPixivOriginId {
     if (pixivOriginIllustId != null) return pixivOriginIllustId;
     final src = sourceUrl ?? '';
-    final m = RegExp(r'pixiv\.net/(?:artworks/|.*?illust_id=)(\d+)').firstMatch(src);
+    final m = RegExp(r'pixiv\.net/(?:artworks/|.*?illust_id=)(\d+)')
+        .firstMatch(src);
     if (m != null) return int.tryParse(m.group(1)!);
     return null;
   }
@@ -734,16 +789,18 @@ class PtiloDetailExtensionSlotsCard extends StatelessWidget {
   final ValueChanged<String>? onOpenSourceUrl;
   final ValueChanged<String>? onSearchPoolTag;
 
-  static String _sourceDisplayFor(String sourceId) => switch (sourceId.toLowerCase()) {
-    'danbooru' => 'Danbooru',
-    'gelbooru' => 'Gelbooru',
-    'moebooru' || 'yandere' => 'Moebooru',
-    'e621' => 'e621',
-    'pawchive' => 'Pawchive',
-    _ => sourceId.isEmpty
-        ? 'External'
-        : '${sourceId[0].toUpperCase()}${sourceId.substring(1)}',
-  };
+  static String _sourceDisplayFor(String sourceId) =>
+      switch (sourceId.toLowerCase()) {
+        'danbooru' => 'Danbooru',
+        'gelbooru' => 'Gelbooru',
+        'moebooru' || 'yandere' => 'Moebooru',
+        'e621' => 'e621',
+        'pawchive' => 'Pawchive',
+        _ =>
+          sourceId.isEmpty
+              ? 'External'
+              : '${sourceId[0].toUpperCase()}${sourceId.substring(1)}',
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -787,7 +844,9 @@ class PtiloDetailExtensionSlotsCard extends StatelessWidget {
                 ),
                 _ExtensionInfoPill(text: '分级 ${meta.ratingLabel}'),
                 if (artwork.width > 0 && artwork.height > 0)
-                  _ExtensionInfoPill(text: '${artwork.width}×${artwork.height}'),
+                  _ExtensionInfoPill(
+                    text: '${artwork.width}×${artwork.height}',
+                  ),
                 if (meta.score != 0)
                   _ExtensionInfoPill(text: '评分 ${meta.score}'),
               ],
@@ -813,7 +872,8 @@ class PtiloDetailExtensionSlotsCard extends StatelessWidget {
                 children: [
                   if (meta.parentId != null && meta.parentId!.isNotEmpty)
                     _ExtensionInfoPill(text: '父作品 #${meta.parentId}'),
-                  if (meta.hasChildren) const _ExtensionInfoPill(text: '含差分/子作品'),
+                  if (meta.hasChildren)
+                    const _ExtensionInfoPill(text: '含差分/子作品'),
                 ],
               ),
             ],

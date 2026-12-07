@@ -1,16 +1,21 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_bento_detail/venire_bento_detail.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
+import '../i18n/strings.g.dart';
 import 'ptilo_async_image.dart';
 import 'ptilo_detail_bento_cards.dart';
 import 'ptilo_detail_presentation.dart';
 import 'ptilo_workspace_controller.dart';
 
-/// 1:1 复刻 CMP `IllustInspectorPane` + `SpatialAdaptiveInspector` 全形态拓扑与四向手势。
+part 'ptilo_detail_illust_layout.dart';
+
+/// CMP spatial inspector host: geometry and direction locks use the shared engine.
 class PtiloIllustInspectorPane extends StatefulWidget {
   const PtiloIllustInspectorPane({
     super.key,
@@ -22,6 +27,7 @@ class PtiloIllustInspectorPane extends StatefulWidget {
     required this.isPhone,
     required this.onChangeStyle,
     required this.onTogglePinned,
+    this.onPinToBubble,
     required this.onClose,
     required this.onOpenArtwork,
     required this.onOpenArtist,
@@ -29,7 +35,7 @@ class PtiloIllustInspectorPane extends StatefulWidget {
     required this.onOpenReader,
     this.onSearchTagFromMenu,
     this.initialPage = 0,
-    this.onSwitchSpherical,
+    this.onPageChanged,
     this.onOpenFullComments,
     this.moreMenuBuilder,
     this.moreMenuItemsBuilder,
@@ -49,6 +55,7 @@ class PtiloIllustInspectorPane extends StatefulWidget {
   final void Function(PtiloDetailPresentationStyle, PtiloDetailSidebarSide)
   onChangeStyle;
   final VoidCallback onTogglePinned;
+  final VoidCallback? onPinToBubble;
   final VoidCallback onClose;
   final ValueChanged<PtiloArtworkItem> onOpenArtwork;
   final VoidCallback onOpenArtist;
@@ -56,7 +63,7 @@ class PtiloIllustInspectorPane extends StatefulWidget {
   final ValueChanged<String>? onSearchTagFromMenu;
   final void Function(int page) onOpenReader;
   final int initialPage;
-  final VoidCallback? onSwitchSpherical;
+  final ValueChanged<int>? onPageChanged;
   final VoidCallback? onOpenFullComments;
   final PopupMenuItemBuilder<String>? moreMenuBuilder;
   final List<VenireMoreMenuItem> Function(BuildContext context)?
@@ -72,7 +79,8 @@ class PtiloIllustInspectorPane extends StatefulWidget {
       _PtiloIllustInspectorPaneState();
 }
 
-class _PtiloIllustInspectorPaneState extends State<PtiloIllustInspectorPane> {
+class _PtiloIllustInspectorPaneState extends State<PtiloIllustInspectorPane>
+    with SingleTickerProviderStateMixin {
   late int _activePage;
   late PageController _pageController;
 
@@ -83,33 +91,61 @@ class _PtiloIllustInspectorPaneState extends State<PtiloIllustInspectorPane> {
   double _dragStartExpandX = 0.0;
   double _dragStartExpandY = 0.0;
   double _dragStartFlip = 0.0;
-  double _canvasAccumDx = 0.0;
-  double _canvasAccumDy = 0.0;
-  bool _canvasVerticalLocked = false;
+  SpatialAxisLock _dragLock = SpatialAxisLock.none;
+  double _dragDelta = 0;
+  bool _dragFromCanvas = false;
+  bool _compact = true;
+  bool _sideFirst = false;
+  bool _relatedBoost = false;
+  double _viewportHeight = 820;
+  double _viewportWidth = 420;
+  late final AnimationController _settle;
+  void Function(double)? _applySettle;
 
   @override
   void initState() {
     super.initState();
-    _activePage = widget.initialPage;
-    _pageController = PageController(initialPage: widget.initialPage);
+    _settle =
+        AnimationController(
+          vsync: this,
+          duration: VenireMotion.defaultEffects,
+        )..addListener(
+          () => _applySettle?.call(
+            VenireMotion.standardSpatialCurve.transform(_settle.value),
+          ),
+        );
+    _activePage = widget.initialPage.clamp(
+      0,
+      math.max(0, widget.artwork.pageCount - 1),
+    );
+    _pageController = PageController(initialPage: _activePage);
   }
 
   @override
   void didUpdateWidget(covariant PtiloIllustInspectorPane oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.artwork.id != widget.artwork.id) {
-      _activePage = widget.initialPage;
+    if (oldWidget.artwork.id != widget.artwork.id ||
+        oldWidget.artwork.sourceId != widget.artwork.sourceId) {
+      _settle.stop();
+      _dragLock = SpatialAxisLock.none;
+      _relatedBoost = false;
+      _activePage = widget.initialPage.clamp(
+        0,
+        math.max(0, widget.artwork.pageCount - 1),
+      );
       _expandX = 0.0;
       _expandY = 0.0;
       _flipProgress = 0.0;
       _viewerSwipeProgress = 0.0;
-      _pageController.dispose();
-      _pageController = PageController(initialPage: widget.initialPage);
+      final previous = _pageController;
+      _pageController = PageController(initialPage: _activePage);
+      WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
     }
   }
 
   @override
   void dispose() {
+    _settle.dispose();
     _pageController.dispose();
     super.dispose();
   }
@@ -117,140 +153,193 @@ class _PtiloIllustInspectorPaneState extends State<PtiloIllustInspectorPane> {
   void _selectPage(int index) {
     if (index == _activePage) return;
     setState(() => _activePage = index);
+    widget.onPageChanged?.call(index);
     if (_pageController.hasClients) {
       _pageController.animateToPage(
         index,
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
+        duration: VenireMotion.defaultEffects,
+        curve: VenireMotion.standardSpatialCurve,
       );
     }
   }
 
-  void _collapseAllAxes() {
-    setState(() {
-      _expandX = 0.0;
-      _expandY = 0.0;
-      _flipProgress = 0.0;
-      _viewerSwipeProgress = 0.0;
+  void _animateAxes({double? x, double? y, double? flip}) {
+    _settle.stop();
+    final fromX = _expandX, fromY = _expandY, fromFlip = _flipProgress;
+    final toX = x ?? fromX, toY = y ?? fromY, toFlip = flip ?? fromFlip;
+    void apply(double t) => setState(() {
+      _expandX = fromX + (toX - fromX) * t;
+      _expandY = fromY + (toY - fromY) * t;
+      _flipProgress = fromFlip + (toFlip - fromFlip) * t;
+      _viewerSwipeProgress = 0;
     });
+    if (MediaQuery.disableAnimationsOf(context)) {
+      apply(1);
+      return;
+    }
+    _applySettle = apply;
+    _settle.forward(from: 0);
   }
+
+  void _collapseAllAxes() => _animateAxes(x: 0, y: 0, flip: 0);
 
   bool get _hasAnyExpandedAxis =>
       _expandX > 0.12 || _expandY > 0.12 || _flipProgress > 0.12;
 
-  void _handleCanvasVerticalDragUpdate(double dy, double span) {
-    final lock = SpatialAdaptiveEngine.resolveDirectionLock(
-      startRegion: ResidualRegion.imageCore,
-      dx: 0,
-      dy: dy,
-      expandX: _expandX,
-      expandY: _expandY,
-      flipProgress: _flipProgress,
-      startedAboveBottomPanel: true,
-      slop: 1.0,
-    );
-    setState(() {
-      if (lock == SpatialAxisLock.flipFold) {
-        _flipProgress = (_flipProgress + dy / span).clamp(0.0, 1.0);
-      } else if (lock == SpatialAxisLock.verticalY) {
-        _expandY = (_expandY - dy / span).clamp(0.0, 1.0);
-      }
-    });
-  }
-
-  void _captureDragStarts() {
+  void _beginDrag({required bool fromCanvas}) {
+    _settle.stop();
     _dragStartExpandX = _expandX;
     _dragStartExpandY = _expandY;
     _dragStartFlip = _flipProgress;
+    _dragLock = SpatialAxisLock.none;
+    _dragDelta = 0;
+    _dragFromCanvas = fromCanvas;
   }
 
-  void _handleCanvasVerticalDragEnd(double primaryVelocity) {
-    final velRatio = primaryVelocity / 900.0;
-    setState(() {
-      if (_flipProgress > 0.01) {
-        _flipProgress = SpatialAdaptiveEngine.snapFlipProgress(
-          progress: _flipProgress,
-          velocityRatio: velRatio,
-          wasFlipped: _dragStartFlip > 0.5,
-        );
-      } else if (_expandY > 0.01) {
-        _expandY = SpatialAdaptiveEngine.snapAxisProgress(
-          progress: _expandY,
-          velocityRatio: -velRatio,
-          isCompactScreen: widget.isPhone ||
-              widget.presentationStyle == PtiloDetailPresentationStyle.sidePanel,
-          wasExpanded: _dragStartExpandY > 0.5,
-        );
-      }
-    });
-  }
+  double get _verticalSpan =>
+      _compact ? 210 : math.max(220, _viewportHeight * 0.54);
+  double get _flipSpan => math.max(150, _viewportHeight * 0.30);
+  double get _horizontalSpan =>
+      _compact ? 165 : math.max(180, _viewportWidth * 0.42);
 
-  void _handleQuickStripVerticalDragUpdate(double dy, double span) {
-    setState(() {
-      if (_flipProgress > 0.12 && dy > 0) {
-        _flipProgress = (_flipProgress - dy / span).clamp(0.0, 1.0);
-      } else {
-        _expandY = (_expandY - dy / span).clamp(0.0, 1.0);
-      }
-    });
-  }
-
-  void _handleQuickStripVerticalDragEnd(double primaryVelocity) {
-    final velRatio = -primaryVelocity / 900.0;
-    setState(() {
-      if (_flipProgress > 0.01) {
-        _flipProgress = SpatialAdaptiveEngine.snapFlipProgress(
-          progress: _flipProgress,
-          velocityRatio: -velRatio,
-          wasFlipped: _dragStartFlip > 0.5,
-        );
-      } else {
-        _expandY = SpatialAdaptiveEngine.snapAxisProgress(
-          progress: _expandY,
-          velocityRatio: velRatio,
-          isCompactScreen: widget.isPhone ||
-              widget.presentationStyle == PtiloDetailPresentationStyle.sidePanel,
-          wasExpanded: _dragStartExpandY > 0.5,
-        );
-      }
-    });
-  }
-
-  void _handleQuickStripHorizontalDragUpdate(double dx, double span) {
-    setState(() {
-      if (_expandX < 0.04 && (dx < 0 || _viewerSwipeProgress > 0)) {
-        _viewerSwipeProgress = (_viewerSwipeProgress - dx / 135.0).clamp(
-          0.0,
-          1.0,
-        );
-      } else {
-        _expandX = (_expandX + dx / span).clamp(0.0, 1.0);
-      }
-    });
-  }
-
-  void _handleQuickStripHorizontalDragEnd(double primaryVelocity) {
-    final velRatio = primaryVelocity / 900.0;
-    if (_viewerSwipeProgress > 0.01) {
-      final shouldOpen = SpatialAdaptiveEngine.shouldTriggerOpenViewer(
-        _viewerSwipeProgress,
-        velocityRatio: -velRatio,
+  void _updateDrag(double delta, {required bool horizontal}) {
+    if (delta == 0) return;
+    if (_dragLock == SpatialAxisLock.none) {
+      _dragLock = SpatialAdaptiveEngine.resolveDirectionLock(
+        startRegion: _dragFromCanvas
+            ? ResidualRegion.imageCore
+            : ResidualRegion.verticalResidual,
+        dx: horizontal ? delta : 0,
+        dy: horizontal ? 0 : delta,
+        expandX: _dragStartExpandX,
+        expandY: _dragStartExpandY,
+        flipProgress: _dragStartFlip,
+        startedAboveBottomPanel: _dragFromCanvas,
+        slop: 0,
       );
-      setState(() => _viewerSwipeProgress = 0.0);
-      if (shouldOpen) {
-        widget.onOpenReader(_activePage);
-      }
-      return;
     }
+    _dragDelta += delta;
     setState(() {
-      _expandX = SpatialAdaptiveEngine.snapAxisProgress(
-        progress: _expandX,
-        velocityRatio: velRatio,
-        isCompactScreen: widget.isPhone ||
-            widget.presentationStyle == PtiloDetailPresentationStyle.sidePanel,
-        wasExpanded: _dragStartExpandX > 0.5,
-      );
+      switch (_dragLock) {
+        case SpatialAxisLock.flipFold:
+          final sign = _dragFromCanvas ? 1 : -1;
+          _flipProgress = (_dragStartFlip + sign * _dragDelta / _flipSpan)
+              .clamp(0.0, 1.0);
+        case SpatialAxisLock.verticalY:
+          _expandY = (_dragStartExpandY - _dragDelta / _verticalSpan).clamp(
+            0.0,
+            1.0,
+          );
+        case SpatialAxisLock.horizontalX:
+          _expandX = (_dragStartExpandX + _dragDelta / _horizontalSpan).clamp(
+            0.0,
+            1.0,
+          );
+        case SpatialAxisLock.openViewer:
+          _viewerSwipeProgress = (-_dragDelta / 135).clamp(0.0, 1.0);
+        case SpatialAxisLock.none:
+          break;
+      }
     });
+  }
+
+  void _endDrag(double velocity) {
+    final lock = _dragLock;
+    _dragLock = SpatialAxisLock.none;
+    final verticalVelocity = velocity / _verticalSpan;
+    final horizontalVelocity = velocity / _horizontalSpan;
+    switch (lock) {
+      case SpatialAxisLock.flipFold:
+        _animateAxes(
+          flip: SpatialAdaptiveEngine.snapFlipProgress(
+            progress: _flipProgress,
+            velocityRatio: (_dragFromCanvas ? velocity : -velocity) / _flipSpan,
+            wasFlipped: _dragStartFlip > 0.5,
+          ),
+        );
+      case SpatialAxisLock.verticalY:
+        _animateAxes(
+          y: SpatialAdaptiveEngine.snapAxisProgress(
+            progress: _expandY,
+            velocityRatio: -verticalVelocity,
+            isCompactScreen: _compact,
+            wasExpanded: _dragStartExpandY > 0.5,
+          ),
+        );
+      case SpatialAxisLock.horizontalX:
+        _animateAxes(
+          x: SpatialAdaptiveEngine.snapAxisProgress(
+            progress: _expandX,
+            velocityRatio: horizontalVelocity,
+            isCompactScreen: _compact,
+            wasExpanded: _dragStartExpandX > 0.5,
+          ),
+        );
+      case SpatialAxisLock.openViewer:
+        final open = SpatialAdaptiveEngine.shouldTriggerOpenViewer(
+          _viewerSwipeProgress,
+          velocityRatio: -horizontalVelocity,
+        );
+        setState(() => _viewerSwipeProgress = 0);
+        if (open) widget.onOpenReader(_activePage);
+      case SpatialAxisLock.none:
+        break;
+    }
+  }
+
+  void _cancelDrag() {
+    if (_dragLock == SpatialAxisLock.none) return;
+    _dragLock = SpatialAxisLock.none;
+    _animateAxes(
+      x: _dragStartExpandX,
+      y: _dragStartExpandY,
+      flip: _dragStartFlip,
+    );
+  }
+
+  void _onScrollSignal(PointerSignalEvent event, {required bool fromCanvas}) {
+    if (event is! PointerScrollEvent || _sideFirst) return;
+    final delta = event.scrollDelta;
+    if (fromCanvas && delta.dx.abs() > delta.dy.abs()) return;
+    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+      _settle.stop();
+      setState(() {
+        if (delta.dx.abs() > delta.dy.abs()) {
+          _expandX = (_expandX - delta.dx / _horizontalSpan).clamp(0.0, 1.0);
+        } else if (_flipProgress > 0.05 && delta.dy < 0) {
+          _flipProgress = (_flipProgress + delta.dy / _verticalSpan).clamp(
+            0.0,
+            1.0,
+          );
+        } else {
+          _expandY = (_expandY + delta.dy / _verticalSpan).clamp(0.0, 1.0);
+        }
+      });
+    });
+  }
+
+  KeyEventResult _handleDetailKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    if (event.logicalKey == LogicalKeyboardKey.escape &&
+        (_hasAnyExpandedAxis || _relatedBoost)) {
+      if (_relatedBoost) setState(() => _relatedBoost = false);
+      _collapseAllAxes();
+      return KeyEventResult.handled;
+    }
+    if (!_sideFirst &&
+        event.logicalKey == LogicalKeyboardKey.arrowDown &&
+        _expandY < .1 &&
+        _flipProgress < .5) {
+      _animateAxes(flip: 1);
+      return KeyEventResult.handled;
+    }
+    if (!_sideFirst &&
+        event.logicalKey == LogicalKeyboardKey.arrowUp &&
+        _flipProgress > .5) {
+      _animateAxes(flip: 0);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   @override
@@ -262,7 +351,7 @@ class _PtiloIllustInspectorPaneState extends State<PtiloIllustInspectorPane> {
     final pageUrls = (detail != null && detail.pageUrls.isNotEmpty)
         ? detail.pageUrls
         : art.resolvedMediaUrls;
-    final totalPages = pageUrls.isNotEmpty ? pageUrls.length : art.pageCount;
+    final totalPages = math.max(1, math.max(pageUrls.length, art.pageCount));
     final comments =
         widget.commentsOverride ??
         c.commentsCache[art.id] ??
@@ -270,9 +359,7 @@ class _PtiloIllustInspectorPaneState extends State<PtiloIllustInspectorPane> {
     final related =
         widget.relatedOverride ??
         c.relatedCache[art.id] ??
-        PtiloWorkspaceController.catalog
-            .where((e) => e.id != art.id)
-            .toList(growable: false);
+        const <PtiloArtworkItem>[];
     final caption = (widget.captionOverride ?? detail?.caption ?? art.caption)
         .replaceAll(RegExp(r'<[^>]+>'), '');
 
@@ -305,17 +392,27 @@ class _PtiloIllustInspectorPaneState extends State<PtiloIllustInspectorPane> {
         color: scheme.surfaceContainerHigh.withValues(alpha: 0.72),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
-          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.18)),
+          side: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: 0.18),
+          ),
         ),
         clipBehavior: Clip.antiAlias,
         child: totalPages > 1
             ? PageView.builder(
+                scrollBehavior: ScrollConfiguration.of(context).copyWith(
+                  dragDevices: {
+                    ...ScrollConfiguration.of(context).dragDevices,
+                    PointerDeviceKind.mouse,
+                    PointerDeviceKind.trackpad,
+                  },
+                ),
                 key: const ValueKey('ptilo_detail_media_pager'),
                 controller: _pageController,
                 itemCount: totalPages,
                 onPageChanged: (idx) {
                   if (idx != _activePage && mounted) {
                     setState(() => _activePage = idx);
+                    widget.onPageChanged?.call(idx);
                   }
                 },
                 itemBuilder: (context, idx) => pageTile(idx),
@@ -334,50 +431,41 @@ class _PtiloIllustInspectorPaneState extends State<PtiloIllustInspectorPane> {
           : mainStage;
 
       return Listener(
-        key: const ValueKey('ptilo_detail_canvas_gesture_zone'),
-        behavior: HitTestBehavior.translucent,
-        onPointerDown: (_) {
-          _captureDragStarts();
-          _canvasAccumDx = 0.0;
-          _canvasAccumDy = 0.0;
-          _canvasVerticalLocked = false;
-        },
-        onPointerMove: (e) {
-          _canvasAccumDx += e.delta.dx;
-          _canvasAccumDy += e.delta.dy;
-          if (!_canvasVerticalLocked &&
-              (_canvasAccumDx.abs() >= 9.0 || _canvasAccumDy.abs() >= 9.0)) {
-            if (_canvasAccumDy.abs() > _canvasAccumDx.abs() * 1.15) {
-              _canvasVerticalLocked = true;
-            }
-          }
-          if (_canvasVerticalLocked) {
-            _handleCanvasVerticalDragUpdate(e.delta.dy, 180.0);
-          }
-        },
-        onPointerUp: (_) {
-          if (_canvasVerticalLocked) {
-            _handleCanvasVerticalDragEnd(0.0);
-            _canvasVerticalLocked = false;
-          }
-        },
-        child: Row(
-          children: [
-            Expanded(child: transformedStage),
-            if (showNextPeek && totalPages > 1) ...[
-              const SizedBox(width: 8),
-              GestureDetector(
-                onTap: () => _selectPage((_activePage + 1) % totalPages),
-                child: Container(
-                  width: 22,
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHigh.withValues(alpha: 0.56),
-                    borderRadius: BorderRadius.circular(18),
+        onPointerSignal: (event) => _onScrollSignal(event, fromCanvas: true),
+        child: GestureDetector(
+          key: const ValueKey('ptilo_detail_canvas_gesture_zone'),
+          dragStartBehavior: DragStartBehavior.down,
+          behavior: HitTestBehavior.opaque,
+          onVerticalDragStart: _sideFirst
+              ? null
+              : (_) => _beginDrag(fromCanvas: true),
+          onVerticalDragUpdate: _sideFirst
+              ? null
+              : (d) => _updateDrag(d.delta.dy, horizontal: false),
+          onVerticalDragEnd: _sideFirst
+              ? null
+              : (d) => _endDrag(d.primaryVelocity ?? 0),
+          onVerticalDragCancel: _sideFirst ? null : _cancelDrag,
+          child: Row(
+            children: [
+              Expanded(child: transformedStage),
+              if (showNextPeek && totalPages > 1) ...[
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: () => _selectPage((_activePage + 1) % totalPages),
+                  child: Container(
+                    width: 22,
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHigh.withValues(
+                        alpha: 0.56,
+                      ),
+                      borderRadius: BorderRadius.circular(18),
+                    ),
                   ),
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       );
     }
@@ -394,6 +482,12 @@ class _PtiloIllustInspectorPaneState extends State<PtiloIllustInspectorPane> {
       onToggleBookmark: () => c.toggleBookmark(art),
       onToggleKeep: () => c.toggleKeep(art),
       onOpenReader: () => widget.onOpenReader(_activePage),
+      isWatchLater:
+          art.numericId > 0 &&
+          c.watchLaterItems.any((item) => item.workId == art.numericId),
+      onToggleWatchLater: art.numericId > 0
+          ? () => c.toggleWatchLater(art)
+          : null,
     );
 
     final tagsCard = PtiloDetailTagsBentoCard(
@@ -402,9 +496,8 @@ class _PtiloIllustInspectorPaneState extends State<PtiloIllustInspectorPane> {
       favoriteTags: c.favoriteTags,
       mutedTags: c.mutedTags.toSet(),
       onToggleFavoriteTag: c.toggleFavoriteTag,
-      onToggleMuteTag: (tag) => c.mutedTags.contains(tag)
-          ? c.removeMuteTag(tag)
-          : c.addMuteTag(tag),
+      onToggleMuteTag: (tag) =>
+          c.mutedTags.contains(tag) ? c.removeMuteTag(tag) : c.addMuteTag(tag),
       onSearchTagFromMenu: widget.onSearchTagFromMenu ?? widget.onOpenTagSearch,
       client: c.client,
     );
@@ -418,23 +511,32 @@ class _PtiloIllustInspectorPaneState extends State<PtiloIllustInspectorPane> {
     final commentsCard = PtiloDetailCommentsBentoCard(
       comments: comments,
       onOpenAll: widget.onOpenFullComments ?? () {},
+      client: c.client,
     );
 
     final commentsTeaser = PtiloDetailCommentsBentoCard(
       comments: comments,
       onOpenAll: widget.onOpenFullComments ?? () {},
+      client: c.client,
       compactTeaser: true,
     );
 
     final artistMoreCard = PtiloDetailPreviewWorksCard(
-      title: '${art.artistName} 的更多作品',
-      items: related,
+      title: context.t.ptilo.art_artistname_artworks(ph1: art.artistName),
+      horizontalStrip: true,
+      items:
+          (c.artistIllustsCache[art.artistId] ??
+                  related
+                      .where((item) => item.artistId == art.artistId)
+                      .toList())
+              .where((item) => item.id != art.id)
+              .toList(),
       client: c.client,
       onSelectArtwork: widget.onOpenArtwork,
     );
 
     final relatedCard = PtiloDetailPreviewWorksCard(
-      title: '相关作品推荐',
+      title: context.t.ptilo.detail_related,
       items: related,
       client: c.client,
       onSelectArtwork: widget.onOpenArtwork,
@@ -452,90 +554,120 @@ class _PtiloIllustInspectorPaneState extends State<PtiloIllustInspectorPane> {
           )
         : null;
 
-    Widget buildGestureQuickStrip() => GestureDetector(
-      key: const ValueKey('ptilo_detail_quick_strip_gesture'),
-      behavior: HitTestBehavior.opaque,
-      onVerticalDragStart: (_) => _captureDragStarts(),
-      onVerticalDragUpdate: (d) =>
-          _handleQuickStripVerticalDragUpdate(d.delta.dy, 210.0),
-      onVerticalDragEnd: (d) =>
-          _handleQuickStripVerticalDragEnd(d.primaryVelocity ?? 0.0),
-      onHorizontalDragStart: (_) => _captureDragStarts(),
-      onHorizontalDragUpdate: (d) =>
-          _handleQuickStripHorizontalDragUpdate(d.delta.dx, 170.0),
-      onHorizontalDragEnd: (d) =>
-          _handleQuickStripHorizontalDragEnd(d.primaryVelocity ?? 0.0),
-      child: PtiloDetailQuickStripRow(
-        onOpenArtist: () => setState(() => _expandX = _expandX > 0.5 ? 0.0 : 1.0),
-        onOpenReader: () => widget.onOpenReader(_activePage),
-        onMore: widget.onSwitchSpherical,
-        moreMenuBuilder: widget.moreMenuBuilder,
-        moreMenuItemsBuilder: widget.moreMenuItemsBuilder,
-        onSelectMoreAction: widget.onSelectMoreAction,
+    Widget buildGestureQuickStrip() => Listener(
+      onPointerSignal: (event) => _onScrollSignal(event, fromCanvas: false),
+      child: GestureDetector(
+        key: const ValueKey('ptilo_detail_quick_strip_gesture'),
+        dragStartBehavior: DragStartBehavior.down,
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragStart: (_) => _beginDrag(fromCanvas: false),
+        onVerticalDragUpdate: (d) => _updateDrag(d.delta.dy, horizontal: false),
+        onVerticalDragEnd: (d) => _endDrag(d.primaryVelocity ?? 0),
+        onVerticalDragCancel: () {
+          if (_dragLock == SpatialAxisLock.verticalY ||
+              _dragLock == SpatialAxisLock.flipFold)
+            _cancelDrag();
+        },
+        onHorizontalDragStart: (_) => _beginDrag(fromCanvas: false),
+        onHorizontalDragUpdate: (d) =>
+            _updateDrag(d.delta.dx, horizontal: true),
+        onHorizontalDragEnd: (d) => _endDrag(d.primaryVelocity ?? 0),
+        onHorizontalDragCancel: () {
+          if (_dragLock == SpatialAxisLock.horizontalX ||
+              _dragLock == SpatialAxisLock.openViewer)
+            _cancelDrag();
+        },
+        child: PtiloDetailQuickStripRow(
+          onOpenArtist: () => _animateAxes(
+            x: _expandX > 0.1
+                ? 0
+                : (_compact ? 1 : SpatialAdaptiveEngine.snapDock),
+          ),
+          onOpenReader: () => widget.onOpenReader(_activePage),
+          onToggleExpand: () =>
+              _hasAnyExpandedAxis ? _collapseAllAxes() : _animateAxes(y: 1),
+          moreMenuBuilder: widget.moreMenuBuilder,
+          moreMenuItemsBuilder: widget.moreMenuItemsBuilder,
+          onSelectMoreAction: widget.onSelectMoreAction,
+        ),
       ),
     );
 
     Widget wrapSpatialOverlays(Widget content) {
-      if (!_hasAnyExpandedAxis && _viewerSwipeProgress <= 0.02) return content;
       return Stack(
         fit: StackFit.expand,
         children: [
           content,
           // X 轴右滑展开的「作者·推荐」侧栏抽屉
-          if (_expandX > 0.04)
+          if (_expandX > 0.04 && !_sideFirst)
             Positioned.fill(
               child: GestureDetector(
+                dragStartBehavior: DragStartBehavior.down,
+                onHorizontalDragStart: (_) => _beginDrag(fromCanvas: false),
                 onHorizontalDragUpdate: (d) =>
-                    _handleQuickStripHorizontalDragUpdate(d.delta.dx, 170.0),
-                onHorizontalDragEnd: (d) =>
-                    _handleQuickStripHorizontalDragEnd(d.primaryVelocity ?? 0.0),
+                    _updateDrag(d.delta.dx, horizontal: true),
+                onHorizontalDragEnd: (d) => _endDrag(d.primaryVelocity ?? 0),
+                onHorizontalDragCancel: () {
+                  if (_dragLock == SpatialAxisLock.horizontalX ||
+                      _dragLock == SpatialAxisLock.openViewer)
+                    _cancelDrag();
+                },
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: FractionallySizedBox(
-                    widthFactor: (0.86 * _expandX).clamp(0.18, 0.92),
-                    child: Material(
-                      key: const ValueKey('ptilo_detail_x_axis_artist_drawer'),
-                      color: scheme.surfaceContainerLow,
-                      elevation: 6,
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: BorderRadius.horizontal(
-                          right: Radius.circular(24),
+                    widthFactor: _compact ? .86 : .42,
+                    child: FractionalTranslation(
+                      translation: Offset(_expandX - 1, 0),
+                      child: Material(
+                        key: const ValueKey(
+                          'ptilo_detail_x_axis_artist_drawer',
                         ),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(12, 14, 12, 64),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.person_rounded,
-                                  size: 16,
-                                  color: scheme.primary,
-                                ),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: Text(
-                                    '作者·推荐',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleSmall
-                                        ?.copyWith(fontWeight: FontWeight.w800),
+                        color: scheme.surfaceContainerLow,
+                        elevation: 6,
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.horizontal(
+                            right: Radius.circular(24),
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(12, 14, 12, 64),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.person_rounded,
+                                    size: 16,
+                                    color: scheme.primary,
                                   ),
-                                ),
-                                TextButton(
-                                  onPressed: widget.onOpenArtist,
-                                  child: const Text('画师主页'),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            artistMoreCard,
-                            const SizedBox(height: 8),
-                            relatedCard,
-                          ],
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      context.t.ptilo.detail_artist_related,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: widget.onOpenArtist,
+                                    child: Text(
+                                      context.t.ptilo.artist_homepage,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              artistMoreCard,
+                              const SizedBox(height: 8),
+                              relatedCard,
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -573,11 +705,10 @@ class _PtiloIllustInspectorPaneState extends State<PtiloIllustInspectorPane> {
                       const SizedBox(width: 6),
                       Text(
                         _viewerSwipeProgress >= 0.42
-                            ? '松手进入全屏阅读器'
-                            : '继续左滑进入阅读器',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                            ? context.t.ptilo.detail_reader_release
+                            : context.t.ptilo.detail_reader_swipe,
+                        style: Theme.of(context).textTheme.labelSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ],
                   ),
@@ -614,7 +745,9 @@ class _PtiloIllustInspectorPaneState extends State<PtiloIllustInspectorPane> {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            _flipProgress > 0.12 ? '展开主图' : '收起',
+                            _flipProgress > 0.12
+                                ? context.t.ptilo.detail_restore_image
+                                : context.t.ptilo.collapse,
                             style: Theme.of(context).textTheme.labelMedium
                                 ?.copyWith(
                                   color: scheme.onPrimaryContainer,
@@ -632,370 +765,26 @@ class _PtiloIllustInspectorPaneState extends State<PtiloIllustInspectorPane> {
       );
     }
 
-    final isSidePanel =
-        widget.presentationStyle == PtiloDetailPresentationStyle.sidePanel;
-    final isDome =
-        widget.presentationStyle == PtiloDetailPresentationStyle.domeSheet;
-    final ratio = art.aspectRatio;
-    final isUltrawide = ratio >= 1.85;
-    final isLandscape = ratio >= 1.15 && !isUltrawide;
-    final verticalCollapse = math.max(_expandY, _flipProgress);
-
-    // 1. 侧栏形态（46a-46d）或 手机端（47a-47d）
-    if (isSidePanel || widget.isPhone) {
-      return wrapSpatialOverlays(
-        Column(
-          children: [
-            if (isSidePanel)
-              PtiloDetailPaneHeaderBar(
-                title: '作品详情',
-                presentationStyle: widget.presentationStyle,
-                sidebarSide: widget.sidebarSide,
-                sidebarPinned: widget.sidebarPinned,
-                onChangeStyle: widget.onChangeStyle,
-                onTogglePinned: widget.onTogglePinned,
-                onSwitchSpherical: widget.onSwitchSpherical,
-              ),
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, box) {
-                  final baseCanvasH = isUltrawide
-                      ? (box.maxHeight * 0.34).clamp(160.0, 260.0)
-                      : isLandscape
-                      ? (box.maxHeight * 0.44).clamp(210.0, 340.0)
-                      : (box.maxHeight * 0.62).clamp(320.0, 540.0);
-                  final canvasH =
-                      baseCanvasH + (66.0 - baseCanvasH) * verticalCollapse;
-                  return SingleChildScrollView(
-                    padding: EdgeInsets.fromLTRB(
-                      isSidePanel ? 12 : 14,
-                      isSidePanel ? 4 : 12,
-                      isSidePanel ? 12 : 14,
-                      20,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          curve: Curves.easeOutCubic,
-                          height: canvasH,
-                          child: buildCanvas(),
-                        ),
-                        const SizedBox(height: 10),
-                        buildGestureQuickStrip(),
-                        if (thumbDock != null) ...[
-                          const SizedBox(height: 10),
-                          Center(child: thumbDock),
-                        ],
-                        const SizedBox(height: 10),
-                        identityCard,
-                        const SizedBox(height: 8),
-                        tagsCard,
-                        const SizedBox(height: 8),
-                        statsCard,
-                        if (widget.booruMetaOverride != null) ...[
-                          const SizedBox(height: 8),
-                          PtiloDetailExtensionSlotsCard(
-                            artwork: art,
-                            booruMeta: widget.booruMetaOverride!,
-                            onOpenPixivOrigin: (_) =>
-                                widget.onOpenReader(_activePage),
-                            onSearchPoolTag: widget.onOpenTagSearch,
-                          ),
-                        ],
-                        const SizedBox(height: 8),
-                        commentsCard,
-                        const SizedBox(height: 8),
-                        relatedCard,
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    // 2. 桌面超宽图（47c）：上全宽画布 + 中快捷条与缩略图胶囊 + 下双列 Bento
-    if (isUltrawide) {
-      final topFlex = (55 - (38 * verticalCollapse).round()).clamp(15, 55);
-      final bottomFlex = (40 + (38 * verticalCollapse).round()).clamp(40, 80);
-      return wrapSpatialOverlays(
-        Column(
-          children: [
-            if (isDome)
-              PtiloDetailPaneHeaderBar(
-                title: '作品详情',
-                presentationStyle: widget.presentationStyle,
-                sidebarSide: widget.sidebarSide,
-                sidebarPinned: widget.sidebarPinned,
-                onChangeStyle: widget.onChangeStyle,
-                onSwitchSpherical: widget.onSwitchSpherical,
-              ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      flex: topFlex,
-                      child: Stack(
-                        children: [
-                          Positioned.fill(child: buildCanvas()),
-                          if (!isDome)
-                            Positioned(
-                              top: 8,
-                              right: 8,
-                              child: PtiloDetailStyleSwitcher(
-                                presentationStyle: widget.presentationStyle,
-                                sidebarSide: widget.sidebarSide,
-                                onChangeStyle: widget.onChangeStyle,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    buildGestureQuickStrip(),
-                    if (thumbDock != null) ...[
-                      const SizedBox(height: 8),
-                      Center(child: thumbDock),
-                    ],
-                    const SizedBox(height: 10),
-                    Expanded(
-                      flex: bottomFlex,
-                      child: SingleChildScrollView(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  PtiloDetailIdentityActionCard(
-                                    artwork: art,
-                                    controller: c,
-                                    isBookmarked: isBookmarked,
-                                    isKept: isKept,
-                                    isFollowed: isFollowed,
-                                    onOpenArtist: widget.onOpenArtist,
-                                    onToggleFollow: () =>
-                                        c.toggleFollowArtist(art.artistId),
-                                    onDownload: () => c.enqueueDownload(art),
-                                    onToggleBookmark: () =>
-                                        c.toggleBookmark(art),
-                                    onToggleKeep: () => c.toggleKeep(art),
-                                    onOpenReader: () =>
-                                        widget.onOpenReader(_activePage),
-                                    inlineAuthor: true,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  statsCard,
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  tagsCard,
-                                  const SizedBox(height: 8),
-                                  commentsTeaser,
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    // 3. 桌面横图（47b）：左 64% 画布 + 右 36% 单列 Bento
-    if (isLandscape) {
-      return wrapSpatialOverlays(
-        Column(
-          children: [
-            if (isDome)
-              PtiloDetailPaneHeaderBar(
-                title: '作品详情',
-                presentationStyle: widget.presentationStyle,
-                sidebarSide: widget.sidebarSide,
-                sidebarPinned: widget.sidebarPinned,
-                onChangeStyle: widget.onChangeStyle,
-                onSwitchSpherical: widget.onSwitchSpherical,
-              ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Row(
-                  children: [
-                    Expanded(
-                      flex: 64,
-                      child: buildCanvas(showNextPeek: totalPages > 1),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      flex: 36,
-                      child: SingleChildScrollView(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (!isDome) ...[
-                              PtiloDetailFloatingTopMiniHeader(
-                                presentationStyle: widget.presentationStyle,
-                                sidebarSide: widget.sidebarSide,
-                                onChangeStyle: widget.onChangeStyle,
-                                onClose: widget.onClose,
-                              ),
-                              const SizedBox(height: 10),
-                            ],
-                            PtiloDetailIdentityActionCard(
-                              artwork: art,
-                              controller: c,
-                              isBookmarked: isBookmarked,
-                              isKept: isKept,
-                              isFollowed: isFollowed,
-                              onOpenArtist: widget.onOpenArtist,
-                              onToggleFollow: () =>
-                                  c.toggleFollowArtist(art.artistId),
-                              onDownload: () => c.enqueueDownload(art),
-                              onToggleBookmark: () => c.toggleBookmark(art),
-                              onToggleKeep: () => c.toggleKeep(art),
-                              onOpenReader: () =>
-                                  widget.onOpenReader(_activePage),
-                              inlineAuthor: true,
-                            ),
-                            const SizedBox(height: 8),
-                            tagsCard,
-                            const SizedBox(height: 8),
-                            commentsTeaser,
-                            const SizedBox(height: 8),
-                            PtiloDetailPreviewWorksCard(
-                              title: '${art.artistName} 的更多作品',
-                              items: related,
-                              client: c.client,
-                              onSelectArtwork: widget.onOpenArtwork,
-                              horizontalStrip: true,
-                            ),
-                            const SizedBox(height: 8),
-                            relatedCard,
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    // 4. 桌面竖图（47a 悬浮居中 / 47d 圆顶展开）：左 48% 竖图画布 + 右 52% 双子列翼式 Bento
-    return wrapSpatialOverlays(
-      Column(
-        children: [
-          if (isDome)
-            PtiloDetailPaneHeaderBar(
-              title: '作品详情',
-              presentationStyle: widget.presentationStyle,
-              sidebarSide: widget.sidebarSide,
-              sidebarPinned: widget.sidebarPinned,
-              onChangeStyle: widget.onChangeStyle,
-              onSwitchSpherical: widget.onSwitchSpherical,
-            ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                  Expanded(flex: 48, child: buildCanvas()),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    flex: 52,
-                    child: SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (!isDome) ...[
-                            PtiloDetailFloatingTopMiniHeader(
-                              presentationStyle: widget.presentationStyle,
-                              sidebarSide: widget.sidebarSide,
-                              onChangeStyle: widget.onChangeStyle,
-                              onClose: widget.onClose,
-                            ),
-                            const SizedBox(height: 10),
-                          ],
-                          if (thumbDock != null) ...[
-                            DetailBentoSurface(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 8,
-                              ),
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: thumbDock,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                          ],
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    identityCard,
-                                    const SizedBox(height: 8),
-                                    tagsCard,
-                                    const SizedBox(height: 8),
-                                    statsCard,
-                                    const SizedBox(height: 8),
-                                    artistMoreCard,
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    commentsCard,
-                                    const SizedBox(height: 8),
-                                    relatedCard,
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
+    return Focus(
+      autofocus: !widget.isPhone,
+      onKeyEvent: _handleDetailKey,
+      child: _buildDetailLayout(
+        context,
+        art: art,
+        totalPages: totalPages,
+        related: related,
+        buildCanvas: buildCanvas,
+        buildGestureQuickStrip: buildGestureQuickStrip,
+        wrapSpatialOverlays: wrapSpatialOverlays,
+        thumbDock: thumbDock,
+        identityCard: identityCard,
+        tagsCard: tagsCard,
+        statsCard: statsCard,
+        artistMoreCard: artistMoreCard,
+        relatedCard: relatedCard,
+        commentsCard: commentsCard,
+        commentsTeaser: commentsTeaser,
       ),
     );
   }
 }
-
-

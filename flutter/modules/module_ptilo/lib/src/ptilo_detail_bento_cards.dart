@@ -3,6 +3,7 @@ import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_bento_detail/venire_bento_detail.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
+import '../i18n/strings.g.dart';
 import 'ptilo_async_image.dart';
 import 'ptilo_detail_presentation.dart';
 import 'ptilo_workspace_controller.dart';
@@ -19,7 +20,7 @@ class PtiloDetailPaneHeaderBar extends StatelessWidget {
     required this.sidebarPinned,
     required this.onChangeStyle,
     this.onTogglePinned,
-    this.onSwitchSpherical,
+    this.onPinToBubble,
     this.onClose,
     this.isNovel = false,
   });
@@ -31,7 +32,7 @@ class PtiloDetailPaneHeaderBar extends StatelessWidget {
   final void Function(PtiloDetailPresentationStyle, PtiloDetailSidebarSide)
   onChangeStyle;
   final VoidCallback? onTogglePinned;
-  final VoidCallback? onSwitchSpherical;
+  final VoidCallback? onPinToBubble;
   final VoidCallback? onClose;
   final bool isNovel;
 
@@ -64,9 +65,8 @@ class PtiloDetailPaneHeaderBar extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             title,
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w700),
           ),
           const Spacer(),
           if (presentationStyle == PtiloDetailPresentationStyle.sidePanel &&
@@ -115,10 +115,14 @@ class PtiloDetailPaneHeaderBar extends StatelessWidget {
             ),
             const SizedBox(width: 6),
           ],
-          if (onSwitchSpherical != null) ...[
-            PtiloDetailContentLayoutToggle(
-              layout: PtiloDetailContentLayout.classic,
-              onChanged: (_) => onSwitchSpherical!(),
+          if (onPinToBubble != null) ...[
+            IconButton.filledTonal(
+              key: const ValueKey('ptilo_detail_pop_out_bubble_btn'),
+              tooltip: isNovel ? '挂入阅读气泡栏' : '转为悬浮气泡',
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+              onPressed: onPinToBubble,
+              icon: const Icon(Icons.picture_in_picture_alt_rounded, size: 17),
             ),
             const SizedBox(width: 6),
           ],
@@ -187,7 +191,8 @@ class PtiloDetailThumbnailDockPill extends StatelessWidget {
               GestureDetector(
                 onTap: () => onSelectPage(i),
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
+                  duration: VenireMotion.fastEffects,
+                  curve: VenireMotion.standardSpatialCurve,
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
@@ -232,11 +237,7 @@ class PtiloDetailThumbnailDockPill extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Icon(
-              Icons.style_rounded,
-              size: 16,
-              color: scheme.onSurfaceVariant,
-            ),
+            Icon(Icons.style_rounded, size: 16, color: scheme.onSurfaceVariant),
           ],
         ),
       ),
@@ -251,6 +252,7 @@ class PtiloDetailQuickStripRow extends StatelessWidget {
     required this.onOpenArtist,
     required this.onOpenReader,
     this.onMore,
+    this.onToggleExpand,
     this.moreMenuBuilder,
     this.moreMenuItemsBuilder,
     this.onSelectMoreAction,
@@ -260,6 +262,7 @@ class PtiloDetailQuickStripRow extends StatelessWidget {
   final VoidCallback onOpenArtist;
   final VoidCallback onOpenReader;
   final VoidCallback? onMore;
+  final VoidCallback? onToggleExpand;
   final PopupMenuItemBuilder<String>? moreMenuBuilder;
   final List<VenireMoreMenuItem> Function(BuildContext context)?
   moreMenuItemsBuilder;
@@ -268,144 +271,93 @@ class PtiloDetailQuickStripRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.t.ptilo;
     final scheme = Theme.of(context).colorScheme;
-    final morePillContent = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            '更多',
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: scheme.onSurface,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(width: 2),
-          Icon(
-            Icons.keyboard_arrow_up_rounded,
-            size: 15,
-            color: scheme.onSurfaceVariant,
-          ),
-        ],
+    final more = moreMenuItemsBuilder != null
+        ? VenireMoreMenuButton(
+            key: const ValueKey('ptilo_detail_more_menu'),
+            tooltip: l10n.more_actions,
+            itemsBuilder: moreMenuItemsBuilder!,
+            size: 34,
+          )
+        : moreMenuBuilder != null
+        ? PopupMenuButton<String>(
+            key: const ValueKey('ptilo_detail_more_menu'),
+            tooltip: l10n.more_actions,
+            onSelected: onSelectMoreAction,
+            itemBuilder: moreMenuBuilder!,
+          )
+        : onMore != null
+        ? IconButton.filledTonal(
+            onPressed: onMore,
+            tooltip: l10n.more_actions,
+            icon: const Icon(Icons.more_horiz),
+          )
+        : null;
+    Widget action({
+      required IconData icon,
+      required String label,
+      required VoidCallback onPressed,
+    }) => FilledButton.tonalIcon(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(0, 34),
+        padding: const EdgeInsets.symmetric(horizontal: 9),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      icon: Icon(icon, size: 16),
+      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+    );
+    Widget handle = Container(
+      width: 34,
+      height: 4,
+      decoration: BoxDecoration(
+        color: scheme.outlineVariant,
+        borderRadius: BorderRadius.circular(99),
       ),
     );
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (showDragHandle)
-          Container(
-            width: 34,
-            height: 4,
-            margin: const EdgeInsets.only(bottom: 8),
-            decoration: BoxDecoration(
-              color: scheme.outlineVariant.withValues(alpha: 0.6),
-              borderRadius: BorderRadius.circular(999),
-            ),
+          SizedBox(
+            height: 22,
+            child: onToggleExpand == null
+                ? Center(child: handle)
+                : Tooltip(
+                    message: l10n.detail_toggle_panels,
+                    child: TextButton(
+                      onPressed: onToggleExpand,
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(56, 22),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: handle,
+                    ),
+                  ),
           ),
         Row(
           children: [
-            Material(
-              color: scheme.secondaryContainer.withValues(alpha: 0.8),
-              shape: const StadiumBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onOpenArtist,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 7,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.person_rounded,
-                        size: 14,
-                        color: scheme.onSecondaryContainer,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        '作者·推荐',
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(
-                              color: scheme.onSecondaryContainer,
-                              fontWeight: FontWeight.w600,
-                            ),
-                      ),
-                      const SizedBox(width: 2),
-                      Icon(
-                        Icons.chevron_right_rounded,
-                        size: 15,
-                        color: scheme.onSecondaryContainer,
-                      ),
-                    ],
-                  ),
-                ),
+            Flexible(
+              flex: 3,
+              child: action(
+                icon: Icons.person_rounded,
+                label: l10n.detail_artist_related,
+                onPressed: onOpenArtist,
               ),
             ),
+            const SizedBox(width: 5),
             const Spacer(),
-            Material(
-              color: scheme.primaryContainer,
-              borderRadius: const BorderRadius.horizontal(
-                left: Radius.circular(14),
-                right: Radius.circular(6),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onOpenReader,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 7,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.view_agenda_rounded,
-                        size: 14,
-                        color: scheme.onPrimaryContainer,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        '阅读',
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(
-                              color: scheme.onPrimaryContainer,
-                              fontWeight: FontWeight.w700,
-                            ),
-                      ),
-                    ],
-                  ),
-                ),
+            Flexible(
+              flex: 2,
+              child: action(
+                icon: Icons.menu_book_rounded,
+                label: l10n.detail_read,
+                onPressed: onOpenReader,
               ),
             ),
-            const SizedBox(width: 3),
-            Material(
-              color: scheme.surfaceContainerHigh,
-              borderRadius: const BorderRadius.horizontal(
-                left: Radius.circular(6),
-                right: Radius.circular(14),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: moreMenuItemsBuilder != null
-                  ? VenireMoreMenuButton(
-                      key: const ValueKey('ptilo_detail_more_menu'),
-                      tooltip: '更多',
-                      itemsBuilder: moreMenuItemsBuilder!,
-                      child: morePillContent,
-                    )
-                  : moreMenuBuilder != null
-                  ? PopupMenuButton<String>(
-                      key: const ValueKey('ptilo_detail_more_menu'),
-                      tooltip: '更多',
-                      onSelected: onSelectMoreAction,
-                      itemBuilder: moreMenuBuilder!,
-                      child: morePillContent,
-                    )
-                  : InkWell(onTap: onMore, child: morePillContent),
-            ),
+            if (more != null) ...[const SizedBox(width: 4), more],
           ],
         ),
       ],
@@ -413,7 +365,7 @@ class PtiloDetailQuickStripRow extends StatelessWidget {
   }
 }
 
-/// CMP 基线核心身份与 5 圆形操作卡（标题 + 画师 + 已关注胶囊 + 下载/收藏/留存/网页/分享 5 圆钮）。
+/// Title takes its natural width (up to two lines); the author pill flows after it.
 class PtiloDetailIdentityActionCard extends StatelessWidget {
   const PtiloDetailIdentityActionCard({
     super.key,
@@ -428,236 +380,170 @@ class PtiloDetailIdentityActionCard extends StatelessWidget {
     required this.onToggleBookmark,
     required this.onToggleKeep,
     required this.onOpenReader,
-    this.inlineAuthor = false,
+    this.isWatchLater = false,
+    this.onToggleWatchLater,
   });
 
   final PtiloArtworkItem artwork;
   final PtiloWorkspaceController controller;
-  final bool isBookmarked;
-  final bool isKept;
-  final bool isFollowed;
-  final VoidCallback onOpenArtist;
-  final VoidCallback onToggleFollow;
-  final VoidCallback onDownload;
-  final VoidCallback onToggleBookmark;
-  final VoidCallback onToggleKeep;
-  final VoidCallback onOpenReader;
-  final bool inlineAuthor;
+  final bool isBookmarked, isKept, isFollowed, isWatchLater;
+  final VoidCallback onOpenArtist,
+      onToggleFollow,
+      onDownload,
+      onToggleBookmark,
+      onToggleKeep,
+      onOpenReader;
+  final VoidCallback? onToggleWatchLater;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final titleText = artwork.displayTitle(
+    final l10n = context.t.ptilo;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final title = artwork.displayTitle(
       controller.translationStyle,
       controller.translationEnabled,
     );
-
-    final authorRow = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        GestureDetector(
-          onTap: onOpenArtist,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  artwork.artistName.isNotEmpty
-                      ? artwork.artistName.characters.first
-                      : '画',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: scheme.onPrimaryContainer,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                artwork.artistName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: scheme.primary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 16,
-                color: scheme.onSurfaceVariant,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        Material(
-          color: isFollowed
-              ? scheme.tertiaryContainer
-              : scheme.surfaceContainerHigh,
-          shape: const StadiumBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onToggleFollow,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    isFollowed ? '已关注' : '+ 关注',
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: isFollowed
-                          ? scheme.onTertiaryContainer
-                          : scheme.onSurface,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (isFollowed) ...[
-                    const SizedBox(width: 3),
-                    Icon(
-                      Icons.check_rounded,
-                      size: 13,
-                      color: scheme.onTertiaryContainer,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
+    final author = artwork.artistName.trim();
+    const target = MaterialTapTargetSize.shrinkWrap;
+    Widget action(
+      IconData icon,
+      String label,
+      VoidCallback onPressed, {
+      bool? selected,
+      required double size,
+    }) => IconButton.filledTonal(
+      tooltip: label,
+      isSelected: selected,
+      onPressed: onPressed,
+      style: IconButton.styleFrom(
+        backgroundColor: selected == true
+            ? scheme.tertiaryContainer
+            : scheme.secondaryContainer,
+        foregroundColor: selected == true
+            ? scheme.onTertiaryContainer
+            : scheme.onSecondaryContainer,
+        minimumSize: Size.square(size),
+        fixedSize: Size.square(size),
+        tapTargetSize: target,
+        padding: EdgeInsets.zero,
+      ),
+      icon: Icon(icon, size: 18),
     );
-
     return DetailBentoSurface(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (inlineAuthor)
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  titleText,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                authorRow,
-              ],
-            )
-          else ...[
-            Text(
-              titleText,
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 8),
-            authorRow,
-          ],
-          const SizedBox(height: 12),
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              _CircleActionBtn(
-                icon: Icons.download_rounded,
-                bg: scheme.primaryContainer,
-                fg: scheme.onPrimaryContainer,
-                tooltip: '下载原图',
-                onTap: onDownload,
+              Text(
+                title.trim().isEmpty ? l10n.detail_untitled : title,
+                key: const ValueKey('ptilo_detail_artwork_title'),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-              const SizedBox(width: 8),
-              _CircleActionBtn(
-                icon: isBookmarked
-                    ? Icons.favorite_rounded
-                    : Icons.favorite_border_rounded,
-                bg: isBookmarked
-                    ? scheme.primaryContainer
-                    : scheme.secondaryContainer.withValues(alpha: 0.72),
-                fg: isBookmarked
-                    ? scheme.onPrimaryContainer
-                    : scheme.onSecondaryContainer,
-                tooltip: '收藏',
-                onTap: onToggleBookmark,
+              FilledButton.tonal(
+                key: const ValueKey('ptilo_detail_author_pill'),
+                onPressed: onOpenArtist,
+                style: FilledButton.styleFrom(
+                  backgroundColor: scheme.surfaceContainer,
+                  foregroundColor: scheme.primary,
+                  minimumSize: const Size(0, 34),
+                  tapTargetSize: target,
+                  padding: const EdgeInsets.fromLTRB(5, 4, 8, 4),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    PtiloAvatarImage(
+                      url: artwork.authorAvatarUrl,
+                      name: author,
+                      client: controller.client,
+                      size: 26,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        author.isEmpty ? l10n.artist_homepage : author,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right_rounded, size: 16),
+                  ],
+                ),
               ),
-              const SizedBox(width: 8),
-              _CircleActionBtn(
-                icon: isKept
-                    ? Icons.bookmark_rounded
-                    : Icons.bookmark_border_rounded,
-                bg: isKept
-                    ? scheme.tertiaryContainer
-                    : scheme.surfaceContainerHigh,
-                fg: isKept
-                    ? scheme.onTertiaryContainer
-                    : scheme.onSurfaceVariant,
-                tooltip: '本地留存 Keep',
-                onTap: onToggleKeep,
-              ),
-              const SizedBox(width: 8),
-              _CircleActionBtn(
-                icon: Icons.public_rounded,
-                bg: scheme.surfaceContainerHigh,
-                fg: scheme.onSurfaceVariant,
-                tooltip: '直达网页',
-                onTap: onOpenReader,
-              ),
-              const SizedBox(width: 8),
-              _CircleActionBtn(
-                icon: Icons.open_in_new_rounded,
-                bg: scheme.surfaceContainerHigh,
-                fg: scheme.onSurfaceVariant,
-                tooltip: '移交阅读器',
-                onTap: onOpenReader,
+              FilledButton.tonal(
+                onPressed: onToggleFollow,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: target,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
+                child: Text(isFollowed ? l10n.following : l10n.detail_follow),
               ),
             ],
+          ),
+          const SizedBox(height: 10),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final size = constraints.maxWidth >= 320 ? 48.0 : 40.0;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  action(
+                    Icons.download_rounded,
+                    l10n.download_original,
+                    onDownload,
+                    size: size,
+                  ),
+                  action(
+                    isBookmarked
+                        ? Icons.favorite_rounded
+                        : Icons.favorite_border_rounded,
+                    isBookmarked ? l10n.remove_bookmark : l10n.bookmark,
+                    onToggleBookmark,
+                    size: size,
+                    selected: isBookmarked,
+                  ),
+                  if (onToggleWatchLater != null)
+                    action(
+                      Icons.schedule_rounded,
+                      l10n.watch_later,
+                      onToggleWatchLater!,
+                      size: size,
+                      selected: isWatchLater,
+                    ),
+                  action(
+                    isKept
+                        ? Icons.bookmark_rounded
+                        : Icons.bookmark_border_rounded,
+                    l10n.keep,
+                    onToggleKeep,
+                    size: size,
+                    selected: isKept,
+                  ),
+                  action(
+                    Icons.menu_book_rounded,
+                    l10n.detail_read,
+                    onOpenReader,
+                    size: size,
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),
     );
   }
-}
-
-class _CircleActionBtn extends StatelessWidget {
-  const _CircleActionBtn({
-    required this.icon,
-    required this.bg,
-    required this.fg,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final Color bg;
-  final Color fg;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Tooltip(
-    message: tooltip,
-    child: Material(
-      color: bg,
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          width: 40,
-          height: 40,
-          child: Icon(icon, size: 19, color: fg),
-        ),
-      ),
-    ),
-  );
 }
 
 /// 居中悬浮详情页（47a / 47b）右侧顶栏迷你标题条。
@@ -667,6 +553,7 @@ class PtiloDetailFloatingTopMiniHeader extends StatelessWidget {
     required this.presentationStyle,
     required this.sidebarSide,
     required this.onChangeStyle,
+    this.onPinToBubble,
     required this.onClose,
   });
 
@@ -674,6 +561,7 @@ class PtiloDetailFloatingTopMiniHeader extends StatelessWidget {
   final PtiloDetailSidebarSide sidebarSide;
   final void Function(PtiloDetailPresentationStyle, PtiloDetailSidebarSide)
   onChangeStyle;
+  final VoidCallback? onPinToBubble;
   final VoidCallback onClose;
 
   @override
@@ -681,20 +569,34 @@ class PtiloDetailFloatingTopMiniHeader extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Row(
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Text(
-            '作品详情',
-            style: Theme.of(
-              context,
-            ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+        Flexible(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              context.t.ptilo.detail_title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
           ),
         ),
         const Spacer(),
+        if (onPinToBubble != null) ...[
+          IconButton.filledTonal(
+            key: const ValueKey('ptilo_detail_pop_out_bubble_btn'),
+            tooltip: '转为悬浮气泡',
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+            onPressed: onPinToBubble,
+            icon: const Icon(Icons.picture_in_picture_alt_rounded, size: 17),
+          ),
+          const SizedBox(width: 6),
+        ],
         PtiloDetailStyleSwitcher(
           presentationStyle: presentationStyle,
           sidebarSide: sidebarSide,

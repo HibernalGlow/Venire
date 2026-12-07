@@ -1,11 +1,14 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:module_ptilo/i18n/strings.g.dart';
 import 'package:module_ptilo/src/ptilo_artist_and_tag_badges.dart';
 import 'package:module_ptilo/src/ptilo_detail_illust_modes.dart';
+import 'package:module_ptilo/src/ptilo_detail_bento_cards.dart';
 import 'package:module_ptilo/src/ptilo_detail_presentation.dart';
-import 'package:module_ptilo/src/ptilo_detail_spherical_cap.dart';
 import 'package:module_ptilo/src/ptilo_workspace_controller.dart';
+import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_bento_detail/venire_bento_detail.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
@@ -31,16 +34,42 @@ const _multiPageArtwork = PtiloArtworkItem(
   ),
 );
 
+PtiloArtworkItem _fixture({
+  String title = 'Artwork',
+  int width = 1000,
+  int height = 1480,
+}) => PtiloArtworkItem(
+  id: '202',
+  title: title,
+  translatedTitle: title,
+  artistId: 'artist:maki',
+  artistName: 'Maki',
+  translatedArtistName: 'Maki',
+  width: width,
+  height: height,
+  pageCount: 3,
+  bookmarkCount: 10,
+  totalViews: 25,
+  tags: const ['test'],
+  topColor: Colors.teal,
+  bottomColor: Colors.green,
+  artistStatus: const ArtistStatusSnapshot(
+    state: ArtistRelationshipState.neutral,
+  ),
+);
+
 Widget _wrapTest(Widget child, {Size size = const Size(420, 820)}) {
-  return MediaQuery(
-    data: MediaQueryData(size: size),
-    child: MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: VenireTheme.build(
-        brightness: Brightness.light,
-        preset: VenirePalettePreset.ptiloSage,
+  return TranslationProvider(
+    child: MediaQuery(
+      data: MediaQueryData(size: size),
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: VenireTheme.build(
+          brightness: Brightness.light,
+          preset: VenirePalettePreset.ptiloSage,
+        ),
+        home: Scaffold(body: child),
       ),
-      home: Scaffold(body: child),
     ),
   );
 }
@@ -49,74 +78,270 @@ void main() {
   setUpAll(() => LocaleSettings.setLocale(AppLocale.zhCn));
 
   group('详情页四向手势引擎单元测试（SpatialAdaptiveEngine 1:1 对齐）', () {
-    test('画布下拉锁定 FLIP_FOLD、底栏左滑锁定 OPEN_VIEWER、底栏右滑锁定 HORIZONTAL_X、图片横滑让位给轮播', () {
-      expect(
-        SpatialAdaptiveEngine.resolveDirectionLock(
-          startRegion: ResidualRegion.imageCore,
-          dx: 0,
-          dy: 32,
-          expandX: 0,
-          expandY: 0,
-          flipProgress: 0,
-          startedAboveBottomPanel: true,
-        ),
-        SpatialAxisLock.flipFold,
-      );
-      expect(
-        SpatialAdaptiveEngine.resolveDirectionLock(
-          startRegion: ResidualRegion.imageCore,
-          dx: -40,
-          dy: 2,
-          expandX: 0,
-          expandY: 0,
-          flipProgress: 0,
-          startedAboveBottomPanel: true,
-        ),
-        SpatialAxisLock.none,
-      );
-      expect(
-        SpatialAdaptiveEngine.resolveDirectionLock(
-          startRegion: ResidualRegion.verticalResidual,
-          dx: -40,
-          dy: 0,
-          expandX: 0,
-          expandY: 0,
-          flipProgress: 0,
-          startedAboveBottomPanel: false,
-        ),
-        SpatialAxisLock.openViewer,
-      );
-      expect(
-        SpatialAdaptiveEngine.resolveDirectionLock(
-          startRegion: ResidualRegion.verticalResidual,
-          dx: 40,
-          dy: 0,
-          expandX: 0,
-          expandY: 0,
-          flipProgress: 0,
-          startedAboveBottomPanel: false,
-        ),
-        SpatialAxisLock.horizontalX,
-      );
-      expect(
-        SpatialAdaptiveEngine.resolveDirectionLock(
-          startRegion: ResidualRegion.verticalResidual,
-          dx: 0,
-          dy: -36,
-          expandX: 0,
-          expandY: 0,
-          flipProgress: 0,
-          startedAboveBottomPanel: false,
-        ),
-        SpatialAxisLock.verticalY,
-      );
-    });
+    test(
+      '画布下拉锁定 FLIP_FOLD、底栏左滑锁定 OPEN_VIEWER、底栏右滑锁定 HORIZONTAL_X、图片横滑让位给轮播',
+      () {
+        expect(
+          SpatialAdaptiveEngine.resolveDirectionLock(
+            startRegion: ResidualRegion.imageCore,
+            dx: 0,
+            dy: 32,
+            expandX: 0,
+            expandY: 0,
+            flipProgress: 0,
+            startedAboveBottomPanel: true,
+          ),
+          SpatialAxisLock.flipFold,
+        );
+        expect(
+          SpatialAdaptiveEngine.resolveDirectionLock(
+            startRegion: ResidualRegion.imageCore,
+            dx: -40,
+            dy: 2,
+            expandX: 0,
+            expandY: 0,
+            flipProgress: 0,
+            startedAboveBottomPanel: true,
+          ),
+          SpatialAxisLock.none,
+        );
+        expect(
+          SpatialAdaptiveEngine.resolveDirectionLock(
+            startRegion: ResidualRegion.verticalResidual,
+            dx: -40,
+            dy: 0,
+            expandX: 0,
+            expandY: 0,
+            flipProgress: 0,
+            startedAboveBottomPanel: false,
+          ),
+          SpatialAxisLock.openViewer,
+        );
+        expect(
+          SpatialAdaptiveEngine.resolveDirectionLock(
+            startRegion: ResidualRegion.verticalResidual,
+            dx: 40,
+            dy: 0,
+            expandX: 0,
+            expandY: 0,
+            flipProgress: 0,
+            startedAboveBottomPanel: false,
+          ),
+          SpatialAxisLock.horizontalX,
+        );
+        expect(
+          SpatialAdaptiveEngine.resolveDirectionLock(
+            startRegion: ResidualRegion.verticalResidual,
+            dx: 0,
+            dy: -36,
+            expandX: 0,
+            expandY: 0,
+            flipProgress: 0,
+            startedAboveBottomPanel: false,
+          ),
+          SpatialAxisLock.verticalY,
+        );
+      },
+    );
   });
 
-  group('详情页四向手势与多图/侧栏/球冠交互 Widget 验证', () {
-    testWidgets('上滑展开详情、下拉3D翻折、底栏右滑作者侧栏、底栏左滑进阅读器、多图横滑翻页不冲突', (
-      tester,
-    ) async {
+  testWidgets('详情页桌面滚轮纵向展开，横向打开作者抽屉，打开后可反向关闭', (tester) async {
+    const size = Size(930, 780);
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = PtiloWorkspaceController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      _wrapTest(
+        PtiloIllustInspectorPane(
+          artwork: _fixture(width: 2600, height: 800),
+          controller: controller,
+          presentationStyle: PtiloDetailPresentationStyle.floatingCenter,
+          sidebarSide: PtiloDetailSidebarSide.right,
+          sidebarPinned: false,
+          isPhone: false,
+          onChangeStyle: (_, _) {},
+          onTogglePinned: () {},
+          onClose: () {},
+          onOpenArtwork: (_) {},
+          onOpenArtist: () {},
+          onOpenTagSearch: (_) {},
+          onOpenReader: (_) {},
+        ),
+        size: size,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final dock = find.byKey(const ValueKey('ptilo_detail_quick_strip_gesture'));
+    final canvas = find.byKey(
+      const ValueKey('ptilo_detail_canvas_gesture_zone'),
+    );
+    final drawer = find.byKey(
+      const ValueKey('ptilo_detail_x_axis_artist_drawer'),
+    );
+    final initial = tester.getSize(canvas).height;
+    Future<void> wheel(Finder target, Offset delta) async {
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          position: tester.getCenter(target),
+          scrollDelta: delta,
+          kind: PointerDeviceKind.mouse,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await wheel(canvas, const Offset(0, 120));
+    expect(tester.getSize(canvas).height, lessThan(initial));
+    await wheel(canvas, const Offset(0, -120));
+    expect(tester.getSize(canvas).height, closeTo(initial, .1));
+    await wheel(dock, const Offset(-220, 0));
+    expect(drawer, findsOneWidget);
+    await wheel(dock, const Offset(220, 0));
+    expect(drawer, findsNothing);
+    final pointer = TestPointer(7, PointerDeviceKind.trackpad);
+    final center = tester.getCenter(dock);
+    await tester.sendEventToBinding(pointer.panZoomStart(center));
+    await tester.sendEventToBinding(
+      pointer.panZoomUpdate(
+        center,
+        pan: const Offset(180, 0),
+        timeStamp: const Duration(milliseconds: 60),
+      ),
+    );
+    await tester.sendEventToBinding(
+      pointer.panZoomEnd(timeStamp: const Duration(milliseconds: 90)),
+    );
+    await tester.pumpAndSettle();
+    expect(drawer, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(drawer, findsNothing);
+    final restore = find.byKey(
+      const ValueKey('ptilo_detail_unified_collapse_pill'),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(restore, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(restore, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('详情页长标题优先占两行，作者另起一行；窄栏收藏按钮随其他动作换行', (tester) async {
+    tester.view.physicalSize = const Size(700, 550);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = PtiloWorkspaceController();
+    addTearDown(controller.dispose);
+    const shortTitle = 'Sea';
+    const longTitle =
+        'This artwork title is deliberately much longer than the available width and should keep two lines';
+    Future<void> show({required double width, required String title}) =>
+        tester.pumpWidget(
+          _wrapTest(
+            Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: width,
+                child: PtiloDetailIdentityActionCard(
+                  artwork: _fixture(title: title),
+                  controller: controller,
+                  isBookmarked: false,
+                  isKept: false,
+                  isFollowed: false,
+                  onOpenArtist: () {},
+                  onToggleFollow: () {},
+                  onDownload: () {},
+                  onToggleBookmark: () {},
+                  onToggleKeep: () {},
+                  onOpenReader: () {},
+                  onToggleWatchLater: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+    final heading = find.byKey(const ValueKey('ptilo_detail_artwork_title'));
+    final author = find.byKey(const ValueKey('ptilo_detail_author_pill'));
+    final bookmark = find.byTooltip(t.ptilo.bookmark);
+    final download = find.byTooltip(t.ptilo.download_original);
+    await show(width: 450, title: shortTitle);
+    expect(
+      tester.getRect(author).left,
+      greaterThan(tester.getRect(heading).right),
+    );
+    expect(tester.getCenter(download).dy, tester.getCenter(bookmark).dy);
+    final wideBookmarkSize = tester.getSize(bookmark);
+    final shortHeadingHeight = tester.getSize(heading).height;
+    await show(width: 104, title: longTitle);
+    expect(
+      tester.getTopLeft(author).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(heading).dy),
+    );
+    expect(tester.getSize(heading).height, greaterThan(shortHeadingHeight));
+    expect(tester.widget<Text>(heading).maxLines, 2);
+    expect(
+      tester.getCenter(bookmark).dy,
+      greaterThan(tester.getCenter(download).dy),
+    );
+    expect(tester.getSize(bookmark).width, lessThan(wideBookmarkSize.width));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('详情页紧凑评论条横向翻阅；展开后评论卡随内容长高', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final comments = List.generate(
+      3,
+      (i) => PtiloIllustComment(
+        id: i,
+        userId: i,
+        userName: 'User $i',
+        date: '2026-12-07',
+        comment: 'Caption $i',
+      ),
+    );
+    var opened = 0;
+    Future<void> show(bool compact) => tester.pumpWidget(
+      _wrapTest(
+        Align(
+          alignment: Alignment.topCenter,
+          child: PtiloDetailCommentsBentoCard(
+            comments: comments,
+            compactTeaser: compact,
+            onOpenAll: () => opened++,
+          ),
+        ),
+      ),
+    );
+    await show(true);
+    final teaser = find.byKey(const ValueKey('ptilo_detail_comment_teaser'));
+    final teaserHeight = tester.getSize(teaser).height;
+    await tester.drag(
+      find.byKey(const ValueKey('ptilo_detail_comment_pager')),
+      const Offset(-240, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Caption 1').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Caption 1'));
+    expect(opened, 1);
+    await show(false);
+    final expanded = find.byKey(
+      const ValueKey('ptilo_detail_comment_expanded'),
+    );
+    expect(tester.getSize(expanded).height, greaterThan(teaserHeight));
+    expect(tester.takeException(), isNull);
+  });
+
+  group('详情页四向手势与多图/侧栏交互 Widget 验证', () {
+    testWidgets('上滑展开详情、下拉3D翻折、底栏右滑作者侧栏、底栏左滑进阅读器、多图横滑翻页不冲突', (tester) async {
       tester.view.physicalSize = const Size(420, 820);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -257,70 +482,6 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(collapsed, isTrue);
-    });
-
-    testWidgets('球冠空间（47e）拖拽偏转、双击回正与右下角自定义浮层', (tester) async {
-      tester.view.physicalSize = const Size(1280, 820);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      final controller = PtiloWorkspaceController();
-      addTearDown(controller.dispose);
-
-      await tester.pumpWidget(
-        _wrapTest(
-          PtiloSphericalCapInspector(
-            artwork: _multiPageArtwork,
-            controller: controller,
-            isPhone: false,
-            activePage: 0,
-            totalPages: 3,
-            comments: const [],
-            related: PtiloWorkspaceController.catalog
-                .take(4)
-                .toList(growable: false),
-            presentationStyle: PtiloDetailPresentationStyle.floatingCenter,
-            sidebarSide: PtiloDetailSidebarSide.right,
-            onChangeStyle: (_, _) {},
-            onSwitchToClassic: () {},
-            onSelectArtwork: (_) {},
-            onTapTag: (_) {},
-            onOpenArtist: () {},
-            onOpenReader: () {},
-            onClose: () {},
-          ),
-          size: const Size(1280, 820),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // 1. 初始居中为返回图标，拖拽球面后变为回正刷新图标
-      expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
-      await tester.drag(
-        find.byKey(const ValueKey('ptilo_spherical_pan_stage')),
-        const Offset(140, 80),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
-
-      // 2. 点击回正按钮复位居中
-      await tester.tap(
-        find.byKey(const ValueKey('ptilo_spherical_back_or_recenter')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
-
-      // 3. 点击右下角「⋯」展开球冠空间自定义浮层并切换灵敏度预设
-      await tester.tap(
-        find.byKey(const ValueKey('ptilo_spherical_more_customize')),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('ptilo_spherical_customize_sheet')),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('灵敏'));
-      await tester.pumpAndSettle();
-      expect(find.text('145%'), findsOneWidget);
     });
   });
 }

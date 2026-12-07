@@ -14,9 +14,6 @@ enum PtiloDetailPresentationStyle {
 /// 1:1 对齐 Ptilo CMP `DetailSidebarSide`。
 enum PtiloDetailSidebarSide { left, right }
 
-/// 1:1 对齐 Ptilo CMP `DetailContentLayout`（经典便当 vs 球冠空间，与外层容器正交共存）。
-enum PtiloDetailContentLayout { classic, sphericalCap }
-
 /// 1:1 对齐 Ptilo CMP `PtiloDetailLayout`。
 enum PtiloDetailPlacement {
   dockedRight,
@@ -138,52 +135,7 @@ class PtiloDetailStyleSwitcher extends StatelessWidget {
   }
 }
 
-/// 1:1 复刻 `DetailContentLayoutToggleButton`（正交切换「经典」/「球冠」）。
-class PtiloDetailContentLayoutToggle extends StatelessWidget {
-  const PtiloDetailContentLayoutToggle({
-    super.key,
-    required this.layout,
-    required this.onChanged,
-  });
-
-  final PtiloDetailContentLayout layout;
-  final ValueChanged<PtiloDetailContentLayout> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final isSpherical = layout == PtiloDetailContentLayout.sphericalCap;
-    return Material(
-      color: isSpherical
-          ? scheme.tertiaryContainer
-          : scheme.surfaceContainerHigh,
-      shape: const StadiumBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: const ValueKey('ptilo_detail_content_layout_toggle'),
-        onTap: () => onChanged(
-          isSpherical
-              ? PtiloDetailContentLayout.classic
-              : PtiloDetailContentLayout.sphericalCap,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          child: Text(
-            isSpherical ? '经典' : '球冠',
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: isSpherical
-                  ? scheme.onTertiaryContainer
-                  : scheme.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 1:1 复刻 `IllustSidebarResizeHandle`（14dp 边缘调宽手柄：横向拖拽调宽，轻点握把收起侧栏）。
+/// 拖拽调整详情侧栏宽度，点击握把收起。
 class PtiloSidebarResizeHandle extends StatefulWidget {
   const PtiloSidebarResizeHandle({
     super.key,

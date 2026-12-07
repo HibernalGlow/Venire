@@ -192,19 +192,28 @@ class DetailMiniPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final tier = context.venireMotionTier;
+    final duration = tier.resolveDuration(VenireMotion.fastEffects);
     final fg = highlighted
         ? scheme.onPrimaryContainer
         : scheme.onSurfaceVariant;
     return Material(
-      color: highlighted
-          ? scheme.primaryContainer
-          : scheme.surfaceContainerHigh,
-      shape: const StadiumBorder(),
+      type: MaterialType.transparency,
+      shape: VenireShapes.pillShape,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
+        customBorder: VenireShapes.pillShape,
         onTap: onTap,
-        child: Padding(
+        child: AnimatedContainer(
+          duration: duration,
+          curve: VenireMotion.standardSpatialCurve,
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+          decoration: ShapeDecoration(
+            color: highlighted
+                ? scheme.primaryContainer
+                : scheme.surfaceContainerHigh,
+            shape: VenireShapes.pillShape,
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [

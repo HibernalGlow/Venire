@@ -11,6 +11,7 @@ import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 
 import 'ptilo_ai_compare_viewer.dart';
 import 'ptilo_artist_and_tag_badges.dart';
+import 'ptilo_artist_related_sheet.dart';
 import 'ptilo_async_image.dart';
 import 'ptilo_context_menu_and_ugoira.dart';
 import 'ptilo_detail_comments_pane.dart';
@@ -19,10 +20,13 @@ import 'ptilo_extra_dialogs.dart';
 import 'ptilo_feature_dialogs.dart';
 import 'ptilo_feed_cards.dart';
 import 'ptilo_masonry_grid.dart';
+import 'ptilo_navigation_shell.dart';
 import 'ptilo_novel_workspace_view.dart';
 import 'ptilo_quick_review_page.dart';
 import 'ptilo_ranking_and_search_views.dart';
+import 'ptilo_recommended_artists_store.dart';
 import 'ptilo_settings_store.dart';
+import 'ptilo_settings_view.dart';
 import 'ptilo_workspace_controller.dart';
 
 export 'ptilo_novel_workspace_view.dart' show PtiloNovelHandoffCallback;
@@ -307,7 +311,8 @@ class _PtiloBentoDetailViewState extends State<PtiloBentoDetailView> {
                       return GestureDetector(
                         onTap: () => setState(() => _currentPage = idx),
                         child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 160),
+                          duration: VenireMotion.fastEffects,
+                          curve: VenireMotion.standardSpatialCurve,
                           width: 56,
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(12),
