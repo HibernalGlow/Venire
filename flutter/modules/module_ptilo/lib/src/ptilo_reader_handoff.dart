@@ -4,10 +4,11 @@ import 'package:flutter/material.dart';
 
 import 'package:module_ptilo/i18n/strings.g.dart';
 
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 
+import 'ptilo_artist_and_tag_badges.dart';
 import 'ptilo_async_image.dart';
 import 'ptilo_workspace_controller.dart';
 
@@ -257,8 +258,105 @@ Future<CapabilityResult?> handoffIllustToRossi({
   return res;
 }
 
-/// 小说阅读器委派（ADR-0004）：
-/// 经 `OpenNovelRequest` 移交 Fushi 小说阅读器，正文字段由纯血 Kotlin `novel.read` 提供。
+/// 构造 Ptilo → Fushi 小说阅读器会话委托（ADR-0015）：
+/// 收藏 / Keep / 稍后再看 / 作者主页 / 标签搜索 / 阅读进度自动持久化到 Rust `reader_progress.save`。
+ReaderSessionDelegate buildPtiloNovelSessionDelegate(
+  PtiloWorkspaceController controller, {
+  required String novelId,
+  required String title,
+  String authorId = '',
+  String authorName = '',
+  PtiloArtworkItem? artwork,
+  bool initialBookmarked = false,
+  ValueChanged<String>? onOpenTag,
+}) {
+  final numericId = int.tryParse(novelId) ?? 0;
+  final effectiveArt =
+      artwork ??
+      PtiloArtworkItem(
+        id: novelId,
+        title: title,
+        translatedTitle: title,
+        artistId: authorId.isNotEmpty ? authorId : 'artist:0',
+        artistName: authorName,
+        translatedArtistName: authorName,
+        artistStatus: const ArtistStatusSnapshot(
+          state: ArtistRelationshipState.neutral,
+        ),
+        mediaType: PtiloMediaLens.novel,
+        tags: const [],
+        width: 600,
+        height: 800,
+        pageCount: 1,
+        bookmarkCount: 0,
+        topColor: const Color(0xFF3E4A61),
+        bottomColor: const Color(0xFF1F2430),
+      );
+  return ReaderSessionDelegate(
+    persistInHostHistory: false,
+    initialBookmarked:
+        initialBookmarked || controller.bookmarkedIds.contains(novelId),
+    initialKept: numericId > 0 && controller.keptIds.contains(numericId),
+    initialWatchLater:
+        numericId > 0 &&
+        controller.watchLaterItems.any((e) => e.workId == numericId),
+    onProgressChanged: (pageIndex, totalPages) {
+      if (!controller.isLiveBackend) return;
+      final ratio = totalPages > 1
+          ? (pageIndex / (totalPages - 1)).clamp(0.0, 1.0)
+          : 1.0;
+      controller.client
+          .saveReaderProgress(
+            accountId: controller.activeAccountId,
+            workKey: 'novel:$novelId',
+            workType: 'novel',
+            position: pageIndex,
+            total: totalPages,
+            scrollRatio: ratio,
+          )
+          .catchError((_) {});
+    },
+    onToggleBookmark: () async {
+      await controller.toggleBookmark(effectiveArt);
+      return controller.bookmarkedIds.contains(novelId);
+    },
+    onToggleKeep: numericId > 0
+        ? () async {
+            await controller.toggleKeep(effectiveArt);
+            return controller.keptIds.contains(numericId);
+          }
+        : null,
+    onToggleWatchLater: numericId > 0
+        ? () async {
+            await controller.toggleWatchLater(effectiveArt);
+            return controller.watchLaterItems.any(
+              (e) => e.workId == numericId,
+            );
+          }
+        : null,
+    onOpenAuthor: authorId.isNotEmpty
+        ? () => controller.openArtistBubble(authorId, authorName)
+        : null,
+    onOpenTag: onOpenTag,
+  );
+}
+
+/// 构造 Fushi 小说内嵌插图的 Rust 缓存解析器（优先走 `media.fetch_image` 直连磁盘缓存）。
+ExternalImageFileResolver? buildPtiloNovelImageResolver(
+  PtiloCoreClient? client,
+) {
+  if (client == null || !client.isLiveKotlinDaemon) return null;
+  return (url) {
+    if (!PtiloAsyncImage.shouldUseKotlinImageCache(url)) {
+      return Future.value(null);
+    }
+    return PtiloImageCacheCoordinator.instance.resolveToLocalPath(client, url);
+  };
+}
+
+/// 小说阅读器委派（ADR-0004 / ADR-0015）：
+/// 经 `OpenNovelRequest` 移交 Fushi 小说阅读器，正文字段由 Rust `novel.read` 提供，
+/// 并自动传递 Rust 缓存图片解析器、Pixiv Referer、阅读进度回传与会话委托，消除双重 AppBar。
 Future<CapabilityResult?> handoffNovelToFushi({
   required BuildContext context,
   required CapabilityDispatcher dispatcher,
@@ -266,9 +364,21 @@ Future<CapabilityResult?> handoffNovelToFushi({
   required String title,
   required String contentText,
   String? authorName,
+  String? description,
   String? seriesId,
   String? seriesTitle,
   int initialPage = 0,
+  List<String> tags = const [],
+  Map<String, String> embeddedImageUrls = const {},
+  PtiloCoreClient? client,
+  ReaderSessionDelegate? sessionDelegate,
+  String? prevChapterTitle,
+  String? nextChapterTitle,
+  VoidCallback? onOpenPrevChapter,
+  VoidCallback? onOpenNextChapter,
+  VoidCallback? onOpenSeriesToc,
+  Future<void> Function()? onExportTxt,
+  VoidCallback? onOpenMergeStudio,
 }) async {
   final trimmed = contentText.trim();
   if (trimmed.isEmpty) {
@@ -292,9 +402,24 @@ Future<CapabilityResult?> handoffNovelToFushi({
     title: title,
     contentText: trimmed,
     authorName: authorName,
+    description: description,
     seriesId: seriesId,
     seriesTitle: seriesTitle,
     initialPage: initialPage,
+    tags: tags,
+    headers: const {'Referer': 'https://www.pixiv.net/'},
+    embeddedImageUrls: embeddedImageUrls,
+    imageFileResolver: buildPtiloNovelImageResolver(client),
+    prevChapterTitle: prevChapterTitle,
+    nextChapterTitle: nextChapterTitle,
+    onOpenPrevChapter: onOpenPrevChapter,
+    onOpenNextChapter: onOpenNextChapter,
+    onOpenSeriesToc: onOpenSeriesToc,
+    onExportTxt: onExportTxt,
+    onOpenMergeStudio: onOpenMergeStudio,
+    sessionDelegate:
+        sessionDelegate ??
+        const ReaderSessionDelegate(persistInHostHistory: false),
   );
 
   final shell = VenireShellScope.maybeOf(context);
@@ -308,8 +433,7 @@ Future<CapabilityResult?> handoffNovelToFushi({
       MaterialPageRoute<void>(
         builder: (routeContext) {
           final page = Scaffold(
-            appBar: AppBar(),
-            body: VenireNovelReaderHost(request: request),
+            body: SafeArea(child: VenireNovelReaderHost(request: request)),
           );
           return VenireShellScope.maybeOf(routeContext) != null
               ? page

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +7,8 @@ import 'package:venire_contracts/venire_contracts.dart';
 
 import 'fushi_novel_reader_preferences.dart';
 import 'fushi_novel_reader_settings_panel.dart';
+
+part 'fushi_novel_reader_blocks.dart';
 
 /// 解析后的小说单页结构（支持 Pixiv `[newpage]`、`[chapter:标题]` 与内嵌插图标记）。
 class FushiNovelPage {
@@ -59,11 +62,11 @@ List<FushiNovelPage> parseFushiNovelPages(String rawText) {
   return pages;
 }
 
-/// Fushi 原地嵌入式小说阅读器（对齐 Ptilo `ea76256f8` / `b31ad7b1c` / `7ff4aa32f` / `3e97ed4b7`）：
-/// - `[newpage]` 分页 + `[chapter:...]` 目录跳章 + 键盘翻页 + 断点进度记忆回传；
-/// - 护眼配色与实时排版底栏；
-/// - 内置 TTS 段落朗读控制条（播放/暂停/步进/语速/当前段高亮）；
-/// - 外部源会话委托动作（收藏 / Keep / 稍后再看 / 作者 / 标签）与 TXT/Markdown 复制导出。
+/// Fushi 原地嵌入式小说阅读器（深度优化 Ptilo 接入）：
+/// - `[newpage]` 分页 + `[chapter:...]` 目录跳章 + `[jump:N]` 页内跳转 + `[[rb:...]]` 注音 + `[[jumpuri:...]]` 链接；
+/// - `[uploadedimage:...]` / `[pixivimage:...]` 优先走 `imageFileResolver`（Rust 直连/本地缓存）与 `headers`；
+/// - 护眼配色与实时排版底栏、TTS 段落朗读控制条、作品简介/标签折叠卡、系列上下章无缝切换；
+/// - 外部源会话委托动作（收藏 / Keep / 稍后再看 / 作者 / 标签 / 断点回传）与 TXT/Markdown 导出及合并工坊入口。
 class FushiEmbeddedNovelReaderView extends StatefulWidget {
   const FushiEmbeddedNovelReaderView({
     super.key,
@@ -85,15 +88,25 @@ class _FushiEmbeddedNovelReaderViewState
     r'^\[(uploadedimage|pixivimage):([^\]]+)\]$',
     caseSensitive: false,
   );
+  static final RegExp _jumpPageRe = RegExp(
+    r'^\[jump:(\d+)\]$',
+    caseSensitive: false,
+  );
+  static final RegExp _inlineMarkupRe = RegExp(
+    r'\[\[(rb|jumpuri):([^>\]]+?)>([^\]]+?)\]\]',
+    caseSensitive: false,
+  );
 
   late List<FushiNovelPage> _pages;
   late int _currentPage;
   final ScrollController _scrollController = ScrollController();
   final FocusNode _focusNode = FocusNode();
+  final Map<String, Future<String?>> _imagePathFutures = {};
 
   bool _bookmarked = false;
   bool _kept = false;
   bool _watchLater = false;
+  bool _introExpanded = false;
   bool _ttsActive = false;
   bool _ttsPlaying = false;
   int _ttsParagraphIndex = 0;
@@ -111,6 +124,7 @@ class _FushiEmbeddedNovelReaderViewState
     if (oldWidget.request.uri != widget.request.uri ||
         oldWidget.request.contentText != widget.request.contentText) {
       _stopTts();
+      _imagePathFutures.clear();
       _syncFromRequest();
     }
   }
@@ -152,6 +166,8 @@ class _FushiEmbeddedNovelReaderViewState
       _scheduleNextTtsTick();
     }
   }
+
+  void _toggleIntroExpanded() => setState(() => _introExpanded = !_introExpanded);
 
   void _toggleTtsBar() {
     if (_ttsActive) {
@@ -242,40 +258,70 @@ class _FushiEmbeddedNovelReaderViewState
   }
 
   void _showTocDialog() {
+    final req = widget.request;
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
-        child: ListView.builder(
-          shrinkWrap: true,
-          itemCount: _pages.length,
-          itemBuilder: (context, index) {
-            final page = _pages[index];
-            final title = (page.chapterTitle ?? '').isNotEmpty
-                ? page.chapterTitle!
-                : '第 ${index + 1} 页';
-            final preview = page.paragraphs.isNotEmpty
-                ? page.paragraphs.first
-                : '';
-            return ListTile(
-              selected: index == _currentPage,
-              leading: CircleAvatar(
-                radius: 14,
-                child: Text(
-                  '${index + 1}',
-                  style: const TextStyle(fontSize: 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (req.onOpenSeriesToc != null)
+              ListTile(
+                leading: const Icon(Icons.collections_bookmark_rounded),
+                title: Text(
+                  (req.seriesTitle ?? '').isNotEmpty
+                      ? '系列目录：${req.seriesTitle}'
+                      : '查看完整系列目录',
                 ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  req.onOpenSeriesToc!();
+                },
               ),
-              title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: preview.isEmpty
-                  ? null
-                  : Text(preview, maxLines: 1, overflow: TextOverflow.ellipsis),
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                _goToPage(index);
-              },
-            );
-          },
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: _pages.length,
+                itemBuilder: (context, index) {
+                  final page = _pages[index];
+                  final title = (page.chapterTitle ?? '').isNotEmpty
+                      ? page.chapterTitle!
+                      : '第 ${index + 1} 页';
+                  final preview = page.paragraphs.isNotEmpty
+                      ? page.paragraphs.first
+                      : '';
+                  return ListTile(
+                    selected: index == _currentPage,
+                    leading: CircleAvatar(
+                      radius: 14,
+                      child: Text(
+                        '${index + 1}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                    title: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: preview.isEmpty
+                        ? null
+                        : Text(
+                            preview,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      _goToPage(index);
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -301,12 +347,20 @@ class _FushiEmbeddedNovelReaderViewState
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     if (event.logicalKey == LogicalKeyboardKey.arrowRight ||
         event.logicalKey == LogicalKeyboardKey.pageDown) {
-      _goToPage(_currentPage + 1);
+      if (_currentPage + 1 < _pages.length) {
+        _goToPage(_currentPage + 1);
+      } else {
+        widget.request.onOpenNextChapter?.call();
+      }
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.arrowLeft ||
         event.logicalKey == LogicalKeyboardKey.pageUp) {
-      _goToPage(_currentPage - 1);
+      if (_currentPage > 0) {
+        _goToPage(_currentPage - 1);
+      } else {
+        widget.request.onOpenPrevChapter?.call();
+      }
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -340,17 +394,30 @@ class _FushiEmbeddedNovelReaderViewState
               widget.preferences.themePreset.foregroundColor(scheme) ??
               scheme.onSurface;
           final activePage = _pages[_currentPage];
+          final hasChapterNav =
+              req.onOpenPrevChapter != null || req.onOpenNextChapter != null;
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
+                padding: EdgeInsets.fromLTRB(
+                  12,
+                  6,
+                  req.reserveTopTrailingSpace ? 156 : 12,
+                  6,
                 ),
                 child: Row(
                   children: [
+                    if (!req.reserveTopTrailingSpace &&
+                        (ModalRoute.of(context)?.canPop ?? false)) ...[
+                      IconButton(
+                        tooltip: '返回',
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        icon: const Icon(Icons.arrow_back_rounded),
+                      ),
+                      const SizedBox(width: 2),
+                    ],
                     const Chip(
                       visualDensity: VisualDensity.compact,
                       avatar: Icon(Icons.auto_stories_rounded, size: 15),
@@ -358,32 +425,42 @@ class _FushiEmbeddedNovelReaderViewState
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            req.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleSmall
-                                ?.copyWith(fontWeight: FontWeight.w700),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: req.onOpenSeriesToc ?? delegate?.onOpenAuthor,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 2,
                           ),
-                          if ((req.authorName ?? '').isNotEmpty ||
-                              (req.seriesTitle ?? '').isNotEmpty)
-                            Text(
-                              [
-                                if ((req.authorName ?? '').isNotEmpty)
-                                  req.authorName!,
-                                if ((req.seriesTitle ?? '').isNotEmpty)
-                                  req.seriesTitle!,
-                              ].join(' · '),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.labelSmall
-                                  ?.copyWith(color: scheme.onSurfaceVariant),
-                            ),
-                        ],
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                req.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleSmall
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              if ((req.authorName ?? '').isNotEmpty ||
+                                  (req.seriesTitle ?? '').isNotEmpty)
+                                Text(
+                                  [
+                                    if ((req.authorName ?? '').isNotEmpty)
+                                      req.authorName!,
+                                    if ((req.seriesTitle ?? '').isNotEmpty)
+                                      req.seriesTitle!,
+                                  ].join(' · '),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.labelSmall
+                                      ?.copyWith(color: scheme.onSurfaceVariant),
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                     if (delegate?.onToggleBookmark != null)
@@ -430,6 +507,16 @@ class _FushiEmbeddedNovelReaderViewState
                           size: 19,
                         ),
                       ),
+                    if (req.onOpenSeriesToc != null)
+                      IconButton(
+                        key: const ValueKey('fushi_novel_series_btn'),
+                        tooltip: '系列目录',
+                        onPressed: req.onOpenSeriesToc,
+                        icon: const Icon(
+                          Icons.collections_bookmark_outlined,
+                          size: 19,
+                        ),
+                      ),
                     IconButton(
                       key: const ValueKey('fushi_novel_toc_btn'),
                       tooltip: '目录与分页 (${_pages.length} 页)',
@@ -460,11 +547,35 @@ class _FushiEmbeddedNovelReaderViewState
                           _copyExport(markdown: false);
                         } else if (value == 'export_md') {
                           _copyExport(markdown: true);
+                        } else if (value == 'export_txt_file') {
+                          req.onExportTxt?.call();
+                        } else if (value == 'merge_studio') {
+                          req.onOpenMergeStudio?.call();
                         } else if (value == 'open_author') {
                           delegate?.onOpenAuthor?.call();
                         }
                       },
                       itemBuilder: (context) => [
+                        if (req.onExportTxt != null)
+                          const PopupMenuItem(
+                            value: 'export_txt_file',
+                            child: ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              leading: Icon(Icons.save_alt_rounded, size: 18),
+                              title: Text('导出本地 TXT 文件'),
+                            ),
+                          ),
+                        if (req.onOpenMergeStudio != null)
+                          const PopupMenuItem(
+                            value: 'merge_studio',
+                            child: ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              leading: Icon(Icons.merge_type_rounded, size: 18),
+                              title: Text('打开批量合并工坊'),
+                            ),
+                          ),
                         const PopupMenuItem(
                           value: 'export_txt',
                           child: ListTile(
@@ -479,7 +590,10 @@ class _FushiEmbeddedNovelReaderViewState
                           child: ListTile(
                             dense: true,
                             contentPadding: EdgeInsets.zero,
-                            leading: Icon(Icons.description_outlined, size: 18),
+                            leading: Icon(
+                              Icons.description_outlined,
+                              size: 18,
+                            ),
                             title: Text('复制 Markdown 格式全文'),
                           ),
                         ),
@@ -591,6 +705,16 @@ class _FushiEmbeddedNovelReaderViewState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (_currentPage == 0 &&
+                            ((req.description ?? '').trim().isNotEmpty ||
+                                req.tags.isNotEmpty))
+                          _buildIntroMetaCard(
+                            context,
+                            req: req,
+                            delegate: delegate,
+                            fg: fg,
+                            scheme: scheme,
+                          ),
                         if ((activePage.chapterTitle ?? '').isNotEmpty) ...[
                           Text(
                             activePage.chapterTitle!,
@@ -614,10 +738,15 @@ class _FushiEmbeddedNovelReaderViewState
                             fg: fg,
                             scheme: scheme,
                           ),
+                        if (hasChapterNav &&
+                            _currentPage == _pages.length - 1) ...[
+                          const SizedBox(height: 20),
+                          _buildChapterNavRow(context, req, scheme),
+                        ],
                         if (req.tags.isNotEmpty &&
                             delegate?.onOpenTag != null &&
                             _currentPage == _pages.length - 1) ...[
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 16),
                           Wrap(
                             spacing: 6,
                             runSpacing: 6,
@@ -677,62 +806,6 @@ class _FushiEmbeddedNovelReaderViewState
             ],
           );
         },
-      ),
-    );
-  }
-
-  Widget _buildParagraphBlock(
-    BuildContext context,
-    String text, {
-    required int index,
-    required Color fg,
-    required ColorScheme scheme,
-  }) {
-    final imgMatch = _embeddedImgRe.firstMatch(text);
-    if (imgMatch != null) {
-      final key = imgMatch.group(2)?.trim() ?? '';
-      final url = widget.request.embeddedImageUrls[key];
-      if (url != null && url.isNotEmpty) {
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: Image.network(
-              url,
-              fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => Container(
-                padding: const EdgeInsets.all(14),
-                color: scheme.surfaceContainerHigh,
-                child: Text(
-                  '插图加载失败 ($key)',
-                  style: TextStyle(color: scheme.onSurfaceVariant),
-                ),
-              ),
-            ),
-          ),
-        );
-      }
-    }
-
-    final isTtsHighlighted = _ttsActive && index == _ttsParagraphIndex;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: isTtsHighlighted
-          ? const EdgeInsets.symmetric(horizontal: 10, vertical: 6)
-          : EdgeInsets.zero,
-      decoration: isTtsHighlighted
-          ? BoxDecoration(
-              color: scheme.primaryContainer.withValues(alpha: 0.45),
-              borderRadius: BorderRadius.circular(10),
-            )
-          : null,
-      child: SelectableText(
-        text,
-        style: TextStyle(
-          color: fg,
-          fontSize: widget.preferences.fontSize,
-          height: widget.preferences.lineHeight,
-        ),
       ),
     );
   }

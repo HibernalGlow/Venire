@@ -216,6 +216,27 @@ class VenireNovelReaderHost extends StatefulWidget {
   final OpenNovelRequest request;
   final WidgetBuilder? fallback;
 
+  static VenireEmbeddedNovelReaderProvider? _resolveProviderFromShell(
+    VenireShellController? shell,
+  ) {
+    if (shell == null) return null;
+    for (final module in shell.registeredModules) {
+      if (module is VenireEmbeddedNovelReaderProvider) return module;
+    }
+    return null;
+  }
+
+  /// 后台静默预热 Fushi 嵌入式小说阅读器模块，消除首次点开小说时的冷启动闪现。
+  static void prewarm(BuildContext context) {
+    final shell = VenireShellScope.maybeOf(context);
+    final provider = _resolveProviderFromShell(shell);
+    if (shell == null || provider == null) return;
+    final id = provider.descriptor.id;
+    if (shell.statusOf(id) == ModuleStatus.dormant) {
+      unawaited(shell.ensureModuleInitialized(id));
+    }
+  }
+
   @override
   State<VenireNovelReaderHost> createState() => _VenireNovelReaderHostState();
 }
@@ -228,14 +249,7 @@ class _VenireNovelReaderHostState extends State<VenireNovelReaderHost> {
 
   VenireEmbeddedNovelReaderProvider? _resolveProvider(
     VenireShellController shell,
-  ) {
-    for (final module in shell.registeredModules) {
-      if (module is VenireEmbeddedNovelReaderProvider) {
-        return module;
-      }
-    }
-    return null;
-  }
+  ) => VenireNovelReaderHost._resolveProviderFromShell(shell);
 
   void _startInit(VenireShellController shell, String moduleId) {
     if (_initFuture != null) return;
@@ -250,7 +264,7 @@ class _VenireNovelReaderHostState extends State<VenireNovelReaderHost> {
 
   void _scheduleInit(VenireShellController shell, String moduleId) {
     if (_initFuture != null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    Future<void>.microtask(() {
       if (!mounted || _initFuture != null) return;
       _startInit(shell, moduleId);
     });
