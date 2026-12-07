@@ -11,6 +11,7 @@ import 'package:module_ptilo/module_ptilo.dart';
 import 'package:module_ptilo/ptilo_locale_host.dart';
 import 'package:module_rossi/module_rossi.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
+import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 
 /// 支持通过 `--dart-define=VENIRE_ENTRY=rossi|ptilo` 动态指定默认主入口。
 /// 按 ADR-0007 与收口约定，Fushi 与 Prisma 均不设独立顶级 UI 入口：
@@ -48,6 +49,14 @@ Future<void> main(List<String> args) async {
       );
     } catch (error, stackTrace) {
       debugPrint('Ptilo locale init fallback: $error\n$stackTrace');
+    }
+    try {
+      await ensureVenireBubblesRustInitialized().timeout(
+        const Duration(seconds: 2),
+        onTimeout: () => false,
+      );
+    } catch (error, stackTrace) {
+      debugPrint('Venire bubbles FRB init fallback: $error\n$stackTrace');
     }
 
     final ptiloModule = PtiloModule();
@@ -163,6 +172,7 @@ class _FreyaAndroidPermissionPromptState
   bool _promptShown = false;
   bool _awaitingPermission = false;
   int _overlayRetries = 0;
+  OverlayEntry? _entry;
 
   @override
   void initState() {
@@ -175,6 +185,7 @@ class _FreyaAndroidPermissionPromptState
 
   @override
   void dispose() {
+    _entry?.remove();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -212,8 +223,8 @@ class _FreyaAndroidPermissionPromptState
       if (!mounted || ctx == null || ctx['hasStoragePermission'] == true) {
         return;
       }
-      final dialogContext = widget.navigatorKey.currentState?.overlay?.context;
-      if (dialogContext == null) {
+      final overlay = widget.navigatorKey.currentState?.overlay;
+      if (overlay == null) {
         if (_overlayRetries < 30) {
           _overlayRetries++;
           WidgetsBinding.instance.addPostFrameCallback(
@@ -225,26 +236,44 @@ class _FreyaAndroidPermissionPromptState
       _promptShown = true;
       final freyaRoot =
           (ctx['freyaRoot'] as String?) ?? '/storage/emulated/0/.freya';
-      final shouldGrant = await showDialog<bool>(
-        context: dialogContext,
-        builder: (context) => AlertDialog(
-          title: const Text('需要「所有文件访问权限」'),
-          content: Text(
-            'Venire 需要所有文件访问权限以读写 $freyaRoot 共享目录，'
-            '从而与独立版 Rossi / Ptilo 互通书架、配置与数据库。',
+      // 直接插到 Navigator 根 Overlay 的最上层（最高 z 序）：启动流程里
+      // 后插入的全屏浮层不会再把权限弹窗盖住。
+      _entry?.remove();
+      final completer = Completer<bool?>();
+      late final OverlayEntry entry;
+      void close(bool? value) {
+        if (entry.mounted) entry.remove();
+        if (identical(_entry, entry)) _entry = null;
+        if (!completer.isCompleted) completer.complete(value);
+      }
+
+      entry = OverlayEntry(
+        builder: (_) => Material(
+          color: const Color(0x80000000),
+          child: Center(
+            child: AlertDialog(
+              title: const Text('需要「所有文件访问权限」'),
+              content: Text(
+                'Venire 需要所有文件访问权限以读写 $freyaRoot 共享目录，'
+                '从而与独立版 Rossi / Ptilo 互通书架、配置与数据库。',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => close(false),
+                  child: const Text('暂不授予'),
+                ),
+                FilledButton(
+                  onPressed: () => close(true),
+                  child: const Text('授予权限'),
+                ),
+              ],
+            ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('暂不授予'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('授予权限'),
-            ),
-          ],
         ),
       );
+      _entry = entry;
+      overlay.insert(entry);
+      final shouldGrant = await completer.future;
       if (mounted && shouldGrant == true) {
         _awaitingPermission = true;
         await _freyaStoreChannel.invokeMethod<bool>(
