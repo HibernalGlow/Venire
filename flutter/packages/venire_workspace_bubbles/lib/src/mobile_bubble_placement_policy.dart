@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'bubble_controller.dart';
+import 'rust_bubble_ffi.dart';
 
 /// 1:1 对齐 Ptilo CMP `MobileBubblePlacement`（手机气泡摆位三选一）。
 enum MobileBubblePlacement {
@@ -35,6 +36,7 @@ final class MobileBubblePlacementDecision {
     required this.showFloatingCapsule,
     required this.hideBottomDock,
     required this.showQuickReviewBottomBarBubble,
+    this.topBarHandlesExpandedBubble = false,
   });
 
   final bool showInTopBar;
@@ -42,6 +44,7 @@ final class MobileBubblePlacementDecision {
   final bool showFloatingCapsule;
   final bool hideBottomDock;
   final bool showQuickReviewBottomBarBubble;
+  final bool topBarHandlesExpandedBubble;
 
   /// 手机端同一时刻最多只能在一个位置出现（去重不变量）。
   int get activeHostCount =>
@@ -50,7 +53,7 @@ final class MobileBubblePlacementDecision {
       (showFloatingCapsule ? 1 : 0);
 }
 
-/// 纯函数裁决手机/平板/桌面气泡摆位与 Dock 隐藏规则（1:1 移植 `PtiloWorkspacePlacement.kt`）。
+/// 纯函数裁决手机/平板/桌面气泡摆位与 Dock 隐藏规则（优先委托 Rust 核心计算）。
 MobileBubblePlacementDecision resolveMobileBubblePlacement({
   required bool isPhone,
   required bool hasWorkspaces,
@@ -58,7 +61,31 @@ MobileBubblePlacementDecision resolveMobileBubblePlacement({
   required BubbleBarVisualState barState,
   bool topBarCollapsed = false,
   bool workspaceBubblesInBottomDock = false,
+  bool isWorkspaceFocused = false,
 }) {
+  final rustResult = RustBubbleEngineHandle.resolvePlacement({
+    'isPhone': isPhone,
+    'hasWorkspaces': hasWorkspaces,
+    'placement': placement.name,
+    'barState': barState.name,
+    'topBarCollapsed': topBarCollapsed,
+    'workspaceBubblesInBottomDock': workspaceBubblesInBottomDock,
+    'isWorkspaceFocused': isWorkspaceFocused,
+  });
+  if (rustResult != null && rustResult.containsKey('showInTopBar')) {
+    return MobileBubblePlacementDecision(
+      showInTopBar: (rustResult['showInTopBar'] as bool?) ?? false,
+      showInBottomDock: (rustResult['showInBottomDock'] as bool?) ?? false,
+      showFloatingCapsule:
+          (rustResult['showFloatingCapsule'] as bool?) ?? false,
+      hideBottomDock: (rustResult['hideBottomDock'] as bool?) ?? false,
+      showQuickReviewBottomBarBubble:
+          (rustResult['showQuickReviewBottomBarBubble'] as bool?) ?? false,
+      topBarHandlesExpandedBubble:
+          (rustResult['topBarHandlesExpandedBubble'] as bool?) ?? false,
+    );
+  }
+
   if (!hasWorkspaces) {
     return const MobileBubblePlacementDecision(
       showInTopBar: false,
@@ -66,6 +93,7 @@ MobileBubblePlacementDecision resolveMobileBubblePlacement({
       showFloatingCapsule: false,
       hideBottomDock: false,
       showQuickReviewBottomBarBubble: false,
+      topBarHandlesExpandedBubble: false,
     );
   }
 
@@ -82,10 +110,10 @@ MobileBubblePlacementDecision resolveMobileBubblePlacement({
       showFloatingCapsule: !workspaceBubblesInBottomDock,
       hideBottomDock: hideBottomDock,
       showQuickReviewBottomBarBubble: workspaceBubblesInBottomDock,
+      topBarHandlesExpandedBubble: false,
     );
   }
 
-  // 手机端：三选一互斥；当顶栏被滚动折叠且选择了 IN_TOP_BAR 时，回退悬浮胶囊以免失去入口。
   final effectiveInTopBar =
       placement == MobileBubblePlacement.inTopBar && !topBarCollapsed;
   final effectiveInBottomDock =
@@ -93,6 +121,8 @@ MobileBubblePlacementDecision resolveMobileBubblePlacement({
   final effectiveFloating =
       placement == MobileBubblePlacement.floatingAboveDock ||
       (placement == MobileBubblePlacement.inTopBar && topBarCollapsed);
+  final topBarHandles =
+      effectiveInTopBar && !effectiveFloating && !isWorkspaceFocused;
 
   return MobileBubblePlacementDecision(
     showInTopBar: effectiveInTopBar,
@@ -101,5 +131,6 @@ MobileBubblePlacementDecision resolveMobileBubblePlacement({
     hideBottomDock: hideBottomDock,
     showQuickReviewBottomBarBubble:
         placement != MobileBubblePlacement.inTopBar,
+    topBarHandlesExpandedBubble: topBarHandles,
   );
 }

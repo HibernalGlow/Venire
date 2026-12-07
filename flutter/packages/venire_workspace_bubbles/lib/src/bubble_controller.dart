@@ -1,169 +1,19 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import 'bubble_models.dart';
+import 'rust_bubble_ffi.dart';
 import 'workspace_retention_policy.dart';
 
-/// 1:1 对齐 Ptilo `ArtistWorkspaceState.kt` 的 `WorkspaceKind`（保留 `manga` 供 Rossi 复用）。
-enum WorkspaceBubbleKind {
-  artist,
-  novel,
-  novelSeries,
-  manga,
-  specialPanel,
-}
+export 'bubble_models.dart';
 
-/// 1:1 对齐 Ptilo `BubbleBarVisualState`（Android 17 AOSP BubbleBarView 三态视觉模型）。
-enum BubbleBarVisualState {
-  stashed,
-  collapsed,
-  expanded,
-}
+part 'bubble_controller_fallback.dart';
 
-/// 1:1 对齐 Ptilo `WorkspaceWindowMode`（气泡窗口三态呈现模型）。
-enum WorkspaceWindowMode {
-  collapsed,
-  floating,
-  fullscreen,
-}
-
-/// 1:1 对齐 Ptilo `FloatingStageStyle`（悬浮台外观：独立悬浮胶囊 vs 融合侧栏/顶栏）。
-enum FloatingStageStyle {
-  floating,
-  fused,
-}
-
-/// 1:1 对齐 Ptilo `SpecialPanelKind`。
-enum SpecialPanelKind {
-  recommendedArtists('推荐画师', '按创作者分组预览作品'),
-  quickReview('快速回顾', '补看关注更新与收藏历史'),
-  search('搜索', '插画、画师与小说搜索'),
-  localRanking('本地热度榜', '按搜索预设持续采集与排序'),
-  settings('设置', '外观、网络、导航与同步偏好');
-
-  const SpecialPanelKind(this.title, this.subtitle);
-
-  final String title;
-  final String subtitle;
-}
-
-/// 单个工作区气泡的领域无关模型（1:1 对齐 `ArtistWorkspace` 核心字段）。
-@immutable
-final class WorkspaceBubbleItem {
-  const WorkspaceBubbleItem({
-    required this.workspaceId,
-    required this.displayTitle,
-    required this.kind,
-    this.artistId = '',
-    this.avatarUrl,
-    this.itemCount = 0,
-    this.progress = 0.0,
-    this.chapterCount = 0,
-    this.specialPanelKind,
-    this.lastUsedAt = 0,
-    this.dormant = false,
-    this.backgroundLoading = false,
-    this.pinnedAsBubble = true,
-    this.preferredWindowMode = WorkspaceWindowMode.fullscreen,
-    this.localDetailStack = const [],
-  });
-
-  final String workspaceId;
-  final String displayTitle;
-  final WorkspaceBubbleKind kind;
-  final String artistId;
-  final String? avatarUrl;
-  final int itemCount;
-  final double progress;
-  final int chapterCount;
-  final SpecialPanelKind? specialPanelKind;
-  final int lastUsedAt;
-  final bool dormant;
-  final bool backgroundLoading;
-
-  /// 是否已固定为气泡：未固定的直接阅读小说返回时直接销毁，已固定时仅收起到气泡栏。
-  final bool pinnedAsBubble;
-
-  /// 该工作区偏好的前景窗口形态（悬浮台 vs 独占全屏）。
-  final WorkspaceWindowMode preferredWindowMode;
-
-  /// 气泡内部作品详情回退栈（如画师气泡内连续点开相关作品 401 -> 402）。
-  final List<String> localDetailStack;
-
-  String? get activeLocalDetailId =>
-      localDetailStack.isEmpty ? null : localDetailStack.last;
-
-  bool get hasOpenLocalDetail =>
-      kind != WorkspaceBubbleKind.novel && localDetailStack.isNotEmpty;
-
-  bool get isSquare =>
-      kind == WorkspaceBubbleKind.novel ||
-      kind == WorkspaceBubbleKind.novelSeries ||
-      kind == WorkspaceBubbleKind.manga;
-
-  String get subtitle {
-    final parts = <String>[];
-    switch (kind) {
-      case WorkspaceBubbleKind.specialPanel:
-        parts.add(specialPanelKind?.subtitle ?? '特殊界面');
-      case WorkspaceBubbleKind.novel:
-        parts.add('小说 ${(progress * 100).round().clamp(0, 100)}%');
-      case WorkspaceBubbleKind.novelSeries:
-        parts.add(chapterCount > 0 ? '小说系列 · $chapterCount 章' : '小说系列');
-      case WorkspaceBubbleKind.manga:
-        parts.add('漫画 ${(progress * 100).round().clamp(0, 100)}%');
-      case WorkspaceBubbleKind.artist:
-        if (itemCount > 0) parts.add('$itemCount 作品');
-    }
-    if (dormant) {
-      parts.add('休眠');
-    } else if (backgroundLoading) {
-      parts.add('加载中');
-    }
-    return parts.join(' · ');
-  }
-
-  WorkspaceBubbleItem copyWith({
-    String? displayTitle,
-    String? artistId,
-    String? avatarUrl,
-    int? itemCount,
-    double? progress,
-    int? chapterCount,
-    SpecialPanelKind? specialPanelKind,
-    int? lastUsedAt,
-    bool? dormant,
-    bool? backgroundLoading,
-    bool? pinnedAsBubble,
-    WorkspaceWindowMode? preferredWindowMode,
-    List<String>? localDetailStack,
-  }) {
-    return WorkspaceBubbleItem(
-      workspaceId: workspaceId,
-      displayTitle: displayTitle ?? this.displayTitle,
-      kind: kind,
-      artistId: artistId ?? this.artistId,
-      avatarUrl: avatarUrl ?? this.avatarUrl,
-      itemCount: itemCount ?? this.itemCount,
-      progress: progress ?? this.progress,
-      chapterCount: chapterCount ?? this.chapterCount,
-      specialPanelKind: specialPanelKind ?? this.specialPanelKind,
-      lastUsedAt: lastUsedAt ?? this.lastUsedAt,
-      dormant: dormant ?? this.dormant,
-      backgroundLoading: backgroundLoading ?? this.backgroundLoading,
-      pinnedAsBubble: pinnedAsBubble ?? this.pinnedAsBubble,
-      preferredWindowMode: preferredWindowMode ?? this.preferredWindowMode,
-      localDetailStack: localDetailStack ?? this.localDetailStack,
-    );
-  }
-}
-
-/// 严格对齐 Ptilo CMP `WorkspaceManager` 行为的气泡工作区控制器：
-/// - 维护全局有序气泡集合、`BubbleBarVisualState` 三态（stashed/collapsed/expanded）与
-///   `WorkspaceWindowMode` 三态（collapsed/floating/fullscreen）；
-/// - 维护前台导航逐级回退栈（`focusStack`）与每个气泡内部的 `localDetailStack`；
-/// - 未固定气泡（`pinnedAsBubble == false`）返回时自动销毁，已固定气泡仅收起保留；
-/// - 完整移植 LRU 休眠回收与内存压力裁剪（`computeDormantWorkspaceIds`）。
+/// Rust 驱动的工作区气泡薄控制器（核心状态机、回退栈、LRU 休眠、持久化均在 `venire_bubbles_core` 执行）：
+/// - 原生桌面/移动端通过 `dart:ffi` 直连 `libvenire_bubbles_core`，Dart 侧仅持有不可变 UI 快照并触发 `notifyListeners()`；
+/// - 非 FFI 平台（如 Web）自动回退至同构内存状态机，保证全端可用。
 final class WorkspaceBubbleController extends ChangeNotifier {
   WorkspaceBubbleController({
     List<WorkspaceBubbleItem> initialWorkspaces = const [],
@@ -171,24 +21,19 @@ final class WorkspaceBubbleController extends ChangeNotifier {
     this.retentionConfig = const WorkspaceRetentionConfig(),
     this.memorySnapshotProvider,
   }) {
-    _workspaces.addAll(initialWorkspaces);
-    _seq = _workspaces.length + 1;
-    var maxUsed = 0;
-    for (final ws in _workspaces) {
-      if (ws.lastUsedAt > maxUsed) maxUsed = ws.lastUsedAt;
+    _rust = RustBubbleEngineHandle.tryCreate({
+      'initialWorkspaces': [for (final ws in initialWorkspaces) ws.toJson()],
+      if (initialSelectedId != null) 'initialSelectedId': initialSelectedId,
+      'retentionConfig': retentionConfig.toJson(),
+    });
+    if (_rust != null) {
+      final snap = _rust!.snapshot();
+      if (snap != null) {
+        _applyRustSnapshot(snap);
+        return;
+      }
     }
-    _tick = maxUsed + 1;
-    if (initialSelectedId != null &&
-        _workspaces.any((w) => w.workspaceId == initialSelectedId)) {
-      _selectedWorkspaceId = initialSelectedId;
-      _focusStack.add(initialSelectedId);
-      final target = _workspaces.firstWhere(
-        (w) => w.workspaceId == initialSelectedId,
-      );
-      _windowMode = target.preferredWindowMode == WorkspaceWindowMode.collapsed
-          ? WorkspaceWindowMode.fullscreen
-          : target.preferredWindowMode;
-    }
+    _initDartFallback(initialWorkspaces, initialSelectedId);
   }
 
   static const int maxVisibleExpanded = 5;
@@ -198,17 +43,36 @@ final class WorkspaceBubbleController extends ChangeNotifier {
   final WorkspaceRetentionConfig retentionConfig;
   final WorkspaceMemorySnapshot? Function()? memorySnapshotProvider;
 
+  RustBubbleEngineHandle? _rust;
+
+  /// 当前是否由原生 Rust 核心（`venire_bubbles_core`）驱动。
+  bool get isRustBackendActive => _rust != null;
+
   final List<WorkspaceBubbleItem> _workspaces = [];
   final List<String> _focusStack = [];
   final Map<String, WorkspaceResourceUsage> _usageById = {};
 
   int _seq = 1;
   int _tick = 1;
+  int _liveCount = 0;
+  int _estimatedRetainedBytes = 0;
   String? _selectedWorkspaceId;
   WorkspaceWindowMode _windowMode = WorkspaceWindowMode.collapsed;
   BubbleBarVisualState _barState = BubbleBarVisualState.collapsed;
   bool _overflowOpen = false;
   String? _lastWakeupMessage;
+  Timer? _persistDebounce;
+  String? _persistenceFilePath;
+  bool _restoreOnStartup = true;
+  bool _suppressAutoPersist = false;
+
+  /// 当前配置的本地持久化文件路径（Ptilo / Rossi 通用）。
+  String? get persistenceFilePath => _persistenceFilePath;
+
+  /// 启动时是否自动恢复持久化气泡。
+  bool get restoreOnStartup => _restoreOnStartup;
+
+  void _emitChange() => notifyListeners();
 
   List<WorkspaceBubbleItem> get workspaces => List.unmodifiable(_workspaces);
   List<String> get focusStack => List.unmodifiable(_focusStack);
@@ -248,6 +112,186 @@ final class WorkspaceBubbleController extends ChangeNotifier {
           ? _workspaces.skip(maxVisibleExpanded).toList(growable: false)
           : const [];
 
+  @override
+  void dispose() {
+    final hadPendingPersist = _persistDebounce?.isActive == true;
+    _persistDebounce?.cancel();
+    _persistDebounce = null;
+    if (hadPendingPersist && _restoreOnStartup && _persistenceFilePath != null) {
+      saveToFileNow();
+    }
+    _rust?.dispose();
+    _rust = null;
+    super.dispose();
+  }
+
+  /// 配置本地持久化路径与启动恢复开关（Ptilo / Rossi / 第三方项目通用）。
+  void configurePersistence({
+    required String? filePath,
+    required bool restoreOnStartup,
+    bool loadImmediately = false,
+    bool collapseWindowOnRestore = true,
+  }) {
+    _persistenceFilePath = filePath;
+    _restoreOnStartup = restoreOnStartup;
+    if (!restoreOnStartup) {
+      _persistDebounce?.cancel();
+    } else if (loadImmediately && filePath != null) {
+      loadFromFile(
+        filePath,
+        restoreEnabled: true,
+        collapseWindowOnRestore: collapseWindowOnRestore,
+      );
+    }
+  }
+
+  /// 运行时切换「启动时恢复气泡」开关；关闭时可选清理旧快照文件。
+  void setRestoreOnStartup(bool enabled, {bool clearFileWhenDisabled = false}) {
+    final changed = _restoreOnStartup != enabled;
+    _restoreOnStartup = enabled;
+    if (enabled) {
+      if (changed) schedulePersist();
+    } else {
+      _persistDebounce?.cancel();
+      if (clearFileWhenDisabled && _persistenceFilePath != null) {
+        clearPersistedFile();
+      }
+    }
+    if (changed) notifyListeners();
+  }
+
+  /// 从指定 JSON 文件通过 Rust 核心恢复气泡快照。
+  bool loadFromFile(
+    String path, {
+    bool? restoreEnabled,
+    bool collapseWindowOnRestore = true,
+  }) {
+    final effectiveRestore = restoreEnabled ?? _restoreOnStartup;
+    if (!effectiveRestore) return false;
+    if (_rust != null) {
+      _suppressAutoPersist = true;
+      try {
+        return _dispatchRust(
+              {
+                'op': 'loadFromFile',
+                'path': path,
+                'restoreEnabled': effectiveRestore,
+                'collapseWindowOnRestore': collapseWindowOnRestore,
+                if (_memJson() != null) 'memorySnapshot': _memJson(),
+              },
+              persist: false,
+            ) ==
+            true;
+      } finally {
+        _suppressAutoPersist = false;
+      }
+    }
+    return false;
+  }
+
+  /// 立即将当前气泡快照原子写入磁盘（通过 Rust 核心 `.tmp` + `rename`）。
+  bool saveToFileNow([String? pathOverride]) {
+    final target = pathOverride ?? _persistenceFilePath;
+    if (target == null || (!_restoreOnStartup && pathOverride == null)) {
+      return false;
+    }
+    if (_rust != null) {
+      return _dispatchRust(
+            {'op': 'saveToFile', 'path': target},
+            notify: false,
+            persist: false,
+          ) ==
+          true;
+    }
+    return false;
+  }
+
+  /// 清理本地持久化快照文件。
+  bool clearPersistedFile([String? pathOverride]) {
+    final target = pathOverride ?? _persistenceFilePath;
+    if (target == null) return false;
+    if (_rust != null) {
+      return _dispatchRust(
+            {'op': 'clearPersistedFile', 'path': target},
+            notify: false,
+            persist: false,
+          ) ==
+          true;
+    }
+    return false;
+  }
+
+  /// 防抖落盘（默认 250ms），避免连续交互触发高频 IO。
+  void schedulePersist({Duration delay = const Duration(milliseconds: 250)}) {
+    if (_persistenceFilePath == null ||
+        !_restoreOnStartup ||
+        _suppressAutoPersist) {
+      return;
+    }
+    _persistDebounce?.cancel();
+    _persistDebounce = Timer(delay, saveToFileNow);
+  }
+
+  Map<String, Object?>? _memJson([WorkspaceMemorySnapshot? override]) {
+    final snap = override ?? memorySnapshotProvider?.call();
+    return snap?.toJson();
+  }
+
+  Object? _dispatchRust(
+    Map<String, Object?> cmd, {
+    bool notify = true,
+    bool persist = true,
+  }) {
+    final handle = _rust;
+    if (handle == null) return null;
+    final resp = handle.dispatch(cmd);
+    if (resp == null) return null;
+    final snap = resp['snapshot'];
+    if (snap is Map) {
+      _applyRustSnapshot(Map<String, Object?>.from(snap));
+      if (persist) schedulePersist();
+      if (notify) notifyListeners();
+    }
+    return resp['result'];
+  }
+
+  void _applyRustSnapshot(Map<String, Object?> snap) {
+    final rawList = snap['workspaces'];
+    final nextItems = <WorkspaceBubbleItem>[];
+    if (rawList is List) {
+      for (final raw in rawList) {
+        final parsed = WorkspaceBubbleItem.fromJson(raw);
+        if (parsed != null) nextItems.add(parsed);
+      }
+    }
+    final focusRaw = snap['focusStack'];
+    final nextFocus = focusRaw is List
+        ? focusRaw.whereType<String>().toList()
+        : <String>[];
+
+    _workspaces
+      ..clear()
+      ..addAll(nextItems);
+    _focusStack
+      ..clear()
+      ..addAll(nextFocus);
+    _selectedWorkspaceId = snap['selectedWorkspaceId'] as String?;
+    _windowMode =
+        bubbleEnumByName(WorkspaceWindowMode.values, snap['windowMode']) ??
+        WorkspaceWindowMode.collapsed;
+    _barState =
+        bubbleEnumByName(BubbleBarVisualState.values, snap['barState']) ??
+        BubbleBarVisualState.collapsed;
+    _overflowOpen = (snap['overflowOpen'] as bool?) ?? false;
+    _lastWakeupMessage = snap['lastWakeupMessage'] as String?;
+    _tick = (snap['lastTick'] as num?)?.toInt() ?? _tick;
+    _liveCount =
+        (snap['liveWorkspaceCount'] as num?)?.toInt() ??
+        _workspaces.where((w) => !w.dormant).length;
+    _estimatedRetainedBytes =
+        (snap['estimatedRetainedCacheBytes'] as num?)?.toInt() ?? 0;
+  }
+
   WorkspaceBubbleItem openArtist({
     required String artistId,
     required String artistName,
@@ -256,51 +300,28 @@ final class WorkspaceBubbleController extends ChangeNotifier {
     bool focus = true,
     WorkspaceWindowMode? initialWindowMode,
   }) {
-    final targetMode = _activeFocusWindowMode(initialWindowMode);
-    if (!forceNew) {
-      final idx = _workspaces.indexWhere(
-        (w) => w.kind == WorkspaceBubbleKind.artist && w.artistId == artistId,
-      );
-      if (idx >= 0) {
-        if (initialWindowMode != null &&
-            initialWindowMode != WorkspaceWindowMode.collapsed) {
-          _workspaces[idx] = _workspaces[idx].copyWith(
-            preferredWindowMode: initialWindowMode,
-          );
-        }
-        final existingId = _workspaces[idx].workspaceId;
-        if (focus) {
-          selectWorkspace(existingId, collapseBar: true);
-          return activeWorkspace ?? _workspaces[idx];
-        }
-        _wakeInBackground(existingId);
-        return _workspaces.firstWhere((w) => w.workspaceId == existingId);
-      }
+    if (_rust != null) {
+      final res = _dispatchRust({
+        'op': 'openArtist',
+        'artistId': artistId,
+        'artistName': artistName,
+        'avatarUrl': avatarUrl,
+        'forceNew': forceNew,
+        'focus': focus,
+        if (initialWindowMode != null)
+          'initialWindowMode': initialWindowMode.name,
+        if (_memJson() != null) 'memorySnapshot': _memJson(),
+      });
+      return WorkspaceBubbleItem.fromJson(res) ?? _workspaces.first;
     }
-    final id = 'ws-${_seq++}';
-    final now = ++_tick;
-    final created = WorkspaceBubbleItem(
-      workspaceId: id,
-      displayTitle: artistName.isEmpty ? '画师 #$artistId' : artistName,
-      kind: WorkspaceBubbleKind.artist,
+    return _openArtistDart(
       artistId: artistId,
-      avatarUrl: avatarUrl.isEmpty ? null : avatarUrl,
-      lastUsedAt: now,
-      dormant: false,
-      pinnedAsBubble: true,
-      preferredWindowMode: targetMode,
+      artistName: artistName,
+      avatarUrl: avatarUrl,
+      forceNew: forceNew,
+      focus: focus,
+      initialWindowMode: initialWindowMode,
     );
-    _workspaces.insert(0, created);
-    if (focus) {
-      _recordWorkspaceSelection(id);
-      _selectedWorkspaceId = id;
-      _windowMode = targetMode;
-      _barState = BubbleBarVisualState.collapsed;
-      _overflowOpen = false;
-    }
-    _recomputeLruDormancy(protectedId: focus ? id : _selectedWorkspaceId);
-    notifyListeners();
-    return _workspaces.firstWhere((w) => w.workspaceId == id);
   }
 
   WorkspaceBubbleItem openNovel({
@@ -312,53 +333,30 @@ final class WorkspaceBubbleController extends ChangeNotifier {
     WorkspaceWindowMode? initialWindowMode,
     bool pinnedAsBubble = false,
   }) {
-    final targetMode = _activeFocusWindowMode(initialWindowMode);
-    final idx = _workspaces.indexWhere(
-      (w) =>
-          w.kind == WorkspaceBubbleKind.novel && w.workspaceId == workspaceId,
-    );
-    if (idx >= 0) {
-      var updated = _workspaces[idx];
-      if (initialWindowMode != null &&
-          initialWindowMode != WorkspaceWindowMode.collapsed) {
-        updated = updated.copyWith(preferredWindowMode: initialWindowMode);
-      }
-      if (pinnedAsBubble && !updated.pinnedAsBubble) {
-        updated = updated.copyWith(pinnedAsBubble: true);
-      }
-      _workspaces[idx] = updated;
-      if (focus) {
-        selectWorkspace(workspaceId, collapseBar: true);
-        return activeWorkspace ?? _workspaces[idx];
-      }
-      _wakeInBackground(workspaceId);
-      return _workspaces.firstWhere((w) => w.workspaceId == workspaceId);
+    if (_rust != null) {
+      final res = _dispatchRust({
+        'op': 'openNovel',
+        'workspaceId': workspaceId,
+        'novelTitle': novelTitle,
+        'coverUrl': coverUrl,
+        'progress': progress,
+        'focus': focus,
+        if (initialWindowMode != null)
+          'initialWindowMode': initialWindowMode.name,
+        'pinnedAsBubble': pinnedAsBubble,
+        if (_memJson() != null) 'memorySnapshot': _memJson(),
+      });
+      return WorkspaceBubbleItem.fromJson(res) ?? _workspaces.first;
     }
-    final now = ++_tick;
-    final created = WorkspaceBubbleItem(
+    return _openNovelDart(
       workspaceId: workspaceId,
-      displayTitle: novelTitle.isEmpty ? '本地小说' : novelTitle,
-      kind: WorkspaceBubbleKind.novel,
-      avatarUrl: coverUrl.isEmpty ? null : coverUrl,
-      progress: progress.clamp(0.0, 1.0),
-      lastUsedAt: now,
-      dormant: false,
-      pinnedAsBubble: pinnedAsBubble || !focus,
-      preferredWindowMode: targetMode,
+      novelTitle: novelTitle,
+      coverUrl: coverUrl,
+      progress: progress,
+      focus: focus,
+      initialWindowMode: initialWindowMode,
+      pinnedAsBubble: pinnedAsBubble,
     );
-    _workspaces.insert(0, created);
-    if (focus) {
-      _recordWorkspaceSelection(workspaceId);
-      _selectedWorkspaceId = workspaceId;
-      _windowMode = targetMode;
-      _barState = BubbleBarVisualState.collapsed;
-      _overflowOpen = false;
-    }
-    _recomputeLruDormancy(
-      protectedId: focus ? workspaceId : _selectedWorkspaceId,
-    );
-    notifyListeners();
-    return _workspaces.firstWhere((w) => w.workspaceId == workspaceId);
   }
 
   WorkspaceBubbleItem openNovelSeries({
@@ -369,49 +367,27 @@ final class WorkspaceBubbleController extends ChangeNotifier {
     bool focus = true,
     WorkspaceWindowMode initialWindowMode = WorkspaceWindowMode.floating,
   }) {
-    final targetMode = initialWindowMode == WorkspaceWindowMode.collapsed
-        ? WorkspaceWindowMode.floating
-        : initialWindowMode;
-    final wsId = 'series:$seriesId';
-    final idx = _workspaces.indexWhere((w) => w.workspaceId == wsId);
-    if (idx >= 0) {
-      final cur = _workspaces[idx];
-      _workspaces[idx] = cur.copyWith(
-        displayTitle: seriesTitle.isEmpty ? cur.displayTitle : seriesTitle,
-        avatarUrl: coverUrl.isEmpty ? cur.avatarUrl : coverUrl,
-        chapterCount: chapterCount > 0 ? chapterCount : cur.chapterCount,
-        preferredWindowMode: targetMode,
-      );
-      if (focus) {
-        selectWorkspace(wsId, collapseBar: true);
-        return activeWorkspace ?? _workspaces[idx];
-      }
-      _wakeInBackground(wsId);
-      return _workspaces.firstWhere((w) => w.workspaceId == wsId);
+    if (_rust != null) {
+      final res = _dispatchRust({
+        'op': 'openNovelSeries',
+        'seriesId': seriesId,
+        'seriesTitle': seriesTitle,
+        'coverUrl': coverUrl,
+        'chapterCount': chapterCount,
+        'focus': focus,
+        'initialWindowMode': initialWindowMode.name,
+        if (_memJson() != null) 'memorySnapshot': _memJson(),
+      });
+      return WorkspaceBubbleItem.fromJson(res) ?? _workspaces.first;
     }
-    final now = ++_tick;
-    final created = WorkspaceBubbleItem(
-      workspaceId: wsId,
-      displayTitle: seriesTitle.isEmpty ? '小说系列 #$seriesId' : seriesTitle,
-      kind: WorkspaceBubbleKind.novelSeries,
-      avatarUrl: coverUrl.isEmpty ? null : coverUrl,
+    return _openNovelSeriesDart(
+      seriesId: seriesId,
+      seriesTitle: seriesTitle,
+      coverUrl: coverUrl,
       chapterCount: chapterCount,
-      lastUsedAt: now,
-      dormant: false,
-      pinnedAsBubble: true,
-      preferredWindowMode: targetMode,
+      focus: focus,
+      initialWindowMode: initialWindowMode,
     );
-    _workspaces.insert(0, created);
-    if (focus) {
-      _recordWorkspaceSelection(wsId);
-      _selectedWorkspaceId = wsId;
-      _windowMode = targetMode;
-      _barState = BubbleBarVisualState.collapsed;
-      _overflowOpen = false;
-    }
-    _recomputeLruDormancy(protectedId: focus ? wsId : _selectedWorkspaceId);
-    notifyListeners();
-    return _workspaces.firstWhere((w) => w.workspaceId == wsId);
   }
 
   WorkspaceBubbleItem openSpecialPanel(
@@ -420,82 +396,72 @@ final class WorkspaceBubbleController extends ChangeNotifier {
     bool focus = true,
     WorkspaceWindowMode? initialWindowMode,
   }) {
-    final targetMode = _activeFocusWindowMode(initialWindowMode);
-    if (singleInstance) {
-      final idx = _workspaces.indexWhere(
-        (w) =>
-            w.kind == WorkspaceBubbleKind.specialPanel &&
-            w.specialPanelKind == panelKind,
-      );
-      if (idx >= 0) {
-        if (initialWindowMode != null &&
-            initialWindowMode != WorkspaceWindowMode.collapsed) {
-          _workspaces[idx] = _workspaces[idx].copyWith(
-            preferredWindowMode: initialWindowMode,
-          );
-        }
-        final existingId = _workspaces[idx].workspaceId;
-        if (focus) {
-          selectWorkspace(existingId, collapseBar: true);
-          return activeWorkspace ?? _workspaces[idx];
-        }
-        _wakeInBackground(existingId);
-        return _workspaces.firstWhere((w) => w.workspaceId == existingId);
-      }
+    if (_rust != null) {
+      final res = _dispatchRust({
+        'op': 'openSpecialPanel',
+        'panelKind': panelKind.name,
+        'singleInstance': singleInstance,
+        'focus': focus,
+        if (initialWindowMode != null)
+          'initialWindowMode': initialWindowMode.name,
+        if (_memJson() != null) 'memorySnapshot': _memJson(),
+      });
+      return WorkspaceBubbleItem.fromJson(res) ?? _workspaces.first;
     }
-    final id = 'ws-${_seq++}';
-    final now = ++_tick;
-    final created = WorkspaceBubbleItem(
-      workspaceId: id,
-      displayTitle: panelKind.title,
-      kind: WorkspaceBubbleKind.specialPanel,
-      specialPanelKind: panelKind,
-      lastUsedAt: now,
-      dormant: false,
-      pinnedAsBubble: true,
-      preferredWindowMode: targetMode,
+    return _openSpecialPanelDart(
+      panelKind,
+      singleInstance: singleInstance,
+      focus: focus,
+      initialWindowMode: initialWindowMode,
     );
-    _workspaces.insert(0, created);
-    if (focus) {
-      _recordWorkspaceSelection(id);
-      _selectedWorkspaceId = id;
-      _windowMode = targetMode;
-      _barState = BubbleBarVisualState.collapsed;
-      _overflowOpen = false;
-    }
-    _recomputeLruDormancy(protectedId: focus ? id : _selectedWorkspaceId);
-    notifyListeners();
-    return _workspaces.firstWhere((w) => w.workspaceId == id);
   }
 
-  /// 兼容已有通用调用：打开或聚焦一个已构造好的 `WorkspaceBubbleItem`。
-  void openOrFocus(WorkspaceBubbleItem item) {
-    final now = ++_tick;
-    final targetMode = _activeFocusWindowMode(item.preferredWindowMode);
-    final existingIdx = _workspaces.indexWhere(
-      (w) => w.workspaceId == item.workspaceId,
+  /// 通用打开/聚焦（供 Rossi 漫画气泡或任意外部项目自定义工作区调用）。
+  WorkspaceBubbleItem openCustomWorkspace({
+    required String workspaceId,
+    required String displayTitle,
+    WorkspaceBubbleKind kind = WorkspaceBubbleKind.custom,
+    String? customKind,
+    String? avatarUrl,
+    int itemCount = 0,
+    double progress = 0.0,
+    int chapterCount = 0,
+    bool pinnedAsBubble = true,
+    bool focus = true,
+    WorkspaceWindowMode preferredWindowMode = WorkspaceWindowMode.fullscreen,
+    Map<String, String> metadata = const {},
+  }) {
+    final item = WorkspaceBubbleItem(
+      workspaceId: workspaceId,
+      displayTitle: displayTitle,
+      kind: kind,
+      customKind: customKind,
+      avatarUrl: avatarUrl,
+      itemCount: itemCount,
+      progress: progress,
+      chapterCount: chapterCount,
+      pinnedAsBubble: pinnedAsBubble,
+      preferredWindowMode: preferredWindowMode,
+      metadata: metadata,
     );
-    if (existingIdx >= 0) {
-      final prev = _workspaces[existingIdx];
-      _workspaces[existingIdx] = item.copyWith(
-        pinnedAsBubble: prev.pinnedAsBubble || item.pinnedAsBubble,
-        localDetailStack: prev.localDetailStack,
-        lastUsedAt: now,
-        dormant: false,
-        preferredWindowMode: targetMode,
-      );
-    } else {
-      _workspaces.insert(
-        0,
-        item.copyWith(lastUsedAt: now, preferredWindowMode: targetMode),
-      );
+    openOrFocus(item, focus: focus);
+    return _workspaces.firstWhere(
+      (w) => w.workspaceId == workspaceId,
+      orElse: () => item,
+    );
+  }
+
+  void openOrFocus(WorkspaceBubbleItem item, {bool focus = true}) {
+    if (_rust != null) {
+      _dispatchRust({
+        'op': 'openOrFocus',
+        'item': item.toJson(),
+        'focus': focus,
+        if (_memJson() != null) 'memorySnapshot': _memJson(),
+      });
+      return;
     }
-    _recordWorkspaceSelection(item.workspaceId);
-    _selectedWorkspaceId = item.workspaceId;
-    _windowMode = targetMode;
-    _overflowOpen = false;
-    _recomputeLruDormancy(protectedId: item.workspaceId);
-    notifyListeners();
+    _openOrFocusDart(item, focus: focus);
   }
 
   void selectWorkspace(
@@ -503,54 +469,73 @@ final class WorkspaceBubbleController extends ChangeNotifier {
     bool collapseBar = false,
     bool recordCurrentInBackStack = true,
   }) {
-    final index = _workspaces.indexWhere((w) => w.workspaceId == workspaceId);
-    if (index < 0) return;
-    final current = _workspaces[index];
-    final wasDormant = current.dormant;
-    final now = ++_tick;
-    _workspaces[index] = current.copyWith(lastUsedAt: now, dormant: false);
-    if (recordCurrentInBackStack) {
-      _recordWorkspaceSelection(workspaceId);
-    } else {
-      _focusStack.remove(workspaceId);
-      _focusStack.add(workspaceId);
+    if (_rust != null) {
+      _dispatchRust({
+        'op': 'selectWorkspace',
+        'workspaceId': workspaceId,
+        'collapseBar': collapseBar,
+        'recordCurrentInBackStack': recordCurrentInBackStack,
+        if (_memJson() != null) 'memorySnapshot': _memJson(),
+      });
+      return;
     }
-    _selectedWorkspaceId = workspaceId;
-    _windowMode = current.preferredWindowMode == WorkspaceWindowMode.collapsed
-        ? WorkspaceWindowMode.fullscreen
-        : current.preferredWindowMode;
-    _overflowOpen = false;
-    if (collapseBar) {
-      _barState = BubbleBarVisualState.collapsed;
+    _selectWorkspaceDart(
+      workspaceId,
+      collapseBar: collapseBar,
+      recordCurrentInBackStack: recordCurrentInBackStack,
+    );
+  }
+
+  /// 顶栏/底栏气泡左右滑动快切（+1 下一个，-1 上一个；单个气泡时切入/退回）。
+  bool swipeCycleWorkspace(int step) {
+    if (_rust != null) {
+      return _dispatchRust({
+            'op': 'swipeCycleWorkspace',
+            'step': step,
+            if (_memJson() != null) 'memorySnapshot': _memJson(),
+          }) ==
+          true;
     }
-    _recomputeLruDormancy();
-    _lastWakeupMessage =
-        wasDormant ? '已从后台休眠恢复 ${current.displayTitle}' : null;
-    notifyListeners();
+    if (_workspaces.isEmpty) return false;
+    if (_workspaces.length == 1) {
+      if (isWorkspaceFocused) {
+        collapseToFeed();
+      } else {
+        selectWorkspace(_workspaces.first.workspaceId, collapseBar: true);
+      }
+      return true;
+    }
+    final curIdx = _workspaces.indexWhere(
+      (w) => w.workspaceId == selectedWorkspaceId,
+    );
+    final safeIdx = curIdx < 0 ? 0 : curIdx;
+    final nextIdx =
+        (safeIdx + (step >= 0 ? 1 : -1) + _workspaces.length) %
+        _workspaces.length;
+    selectWorkspace(_workspaces[nextIdx].workspaceId, collapseBar: true);
+    return true;
   }
 
   void setWindowMode(WorkspaceWindowMode mode) {
-    if (mode == WorkspaceWindowMode.collapsed) {
-      collapseToFeed();
+    if (_rust != null) {
+      _dispatchRust({
+        'op': 'setWindowMode',
+        'mode': mode.name,
+        if (_memJson() != null) 'memorySnapshot': _memJson(),
+      });
       return;
     }
-    final targetId = _selectedWorkspaceId ??
-        (_workspaces.isNotEmpty ? _workspaces.first.workspaceId : null);
-    if (targetId == null) return;
-    if (!isWorkspaceFocused) {
-      selectWorkspace(targetId, collapseBar: true);
-    }
-    _windowMode = mode;
-    final idx = _workspaces.indexWhere((w) => w.workspaceId == targetId);
-    if (idx >= 0) {
-      _workspaces[idx] = _workspaces[idx].copyWith(preferredWindowMode: mode);
-    }
-    _overflowOpen = false;
-    _barState = BubbleBarVisualState.collapsed;
-    notifyListeners();
+    _setWindowModeDart(mode);
   }
 
   void toggleFloatingMode() {
+    if (_rust != null) {
+      _dispatchRust({
+        'op': 'toggleFloatingMode',
+        if (_memJson() != null) 'memorySnapshot': _memJson(),
+      });
+      return;
+    }
     switch (_windowMode) {
       case WorkspaceWindowMode.floating:
         setWindowMode(WorkspaceWindowMode.fullscreen);
@@ -560,8 +545,11 @@ final class WorkspaceBubbleController extends ChangeNotifier {
     }
   }
 
-  /// 返回主界面（保留气泡在栏中存活，不销毁状态）。
   void collapseToFeed() {
+    if (_rust != null) {
+      _dispatchRust({'op': 'collapseToFeed'});
+      return;
+    }
     _focusStack.clear();
     _windowMode = WorkspaceWindowMode.collapsed;
     _overflowOpen = false;
@@ -571,11 +559,17 @@ final class WorkspaceBubbleController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 兼容别名：返回主界面。
   void unfocusToMain() => collapseToFeed();
 
-  /// 将直开工作区主动固定为常驻气泡，并逐级退回上一层。
   void pinWorkspaceAsBubble(String workspaceId) {
+    if (_rust != null) {
+      _dispatchRust({
+        'op': 'pinWorkspaceAsBubble',
+        'workspaceId': workspaceId,
+        if (_memJson() != null) 'memorySnapshot': _memJson(),
+      });
+      return;
+    }
     final idx = _workspaces.indexWhere((w) => w.workspaceId == workspaceId);
     if (idx >= 0 && !_workspaces[idx].pinnedAsBubble) {
       _workspaces[idx] = _workspaces[idx].copyWith(pinnedAsBubble: true);
@@ -587,8 +581,16 @@ final class WorkspaceBubbleController extends ChangeNotifier {
     }
   }
 
-  /// 在指定气泡内部打开作品详情（压入该气泡的局部详情回退栈，不离开当前气泡）。
   void openLocalDetail(String workspaceId, String workId) {
+    if (_rust != null) {
+      _dispatchRust({
+        'op': 'openLocalDetail',
+        'workspaceId': workspaceId,
+        'workId': workId,
+        if (_memJson() != null) 'memorySnapshot': _memJson(),
+      });
+      return;
+    }
     final idx = _workspaces.indexWhere((w) => w.workspaceId == workspaceId);
     if (idx < 0) return;
     final current = _workspaces[idx];
@@ -601,101 +603,85 @@ final class WorkspaceBubbleController extends ChangeNotifier {
       lastUsedAt: ++_tick,
       dormant: false,
     );
-    _recomputeLruDormancy();
+    _recomputeLruDormancyDart();
     notifyListeners();
   }
 
-  /// 1:1 对齐 `WorkspaceManager.navigateBackInWorkspace`（含 Ptilo `23412a3f5` 保活拆层约束）：
-  /// 作品详情 -> 当前气泡页 -> 上一层打开它的气泡页 -> 主信息流。
-  /// 当特殊面板或画师气泡内部打开了局部详情（`localDetailStack.isNotEmpty`）时，
-  /// 返回操作必须只弹出局部详情并保留面板保活状态，绝不能把整个保活工作区一起关闭退场。
-  bool navigateBackInWorkspace() {
-    if (!isWorkspaceFocused) return false;
-    final ws = activeWorkspace;
-    if (ws != null && ws.localDetailStack.isNotEmpty) {
-      final idx = _workspaces.indexWhere(
-        (w) => w.workspaceId == ws.workspaceId,
-      );
-      if (idx >= 0) {
-        _workspaces[idx] = ws.copyWith(
-          localDetailStack: ws.localDetailStack.sublist(
-            0,
-            ws.localDetailStack.length - 1,
-          ),
-        );
-        notifyListeners();
-        return true;
-      }
+  bool popLocalDetail(String workspaceId) {
+    if (_rust != null) {
+      return _dispatchRust({
+            'op': 'popLocalDetail',
+            'workspaceId': workspaceId,
+          }) ==
+          true;
     }
-    if (ws != null && !ws.pinnedAsBubble) {
-      dismissWorkspace(ws.workspaceId);
-      return true;
-    }
-    _focusStack.removeWhere(
-      (id) => !_workspaces.any((w) => w.workspaceId == id),
+    final idx = _workspaces.indexWhere((w) => w.workspaceId == workspaceId);
+    if (idx < 0 || _workspaces[idx].localDetailStack.isEmpty) return false;
+    final s = _workspaces[idx].localDetailStack;
+    _workspaces[idx] = _workspaces[idx].copyWith(
+      localDetailStack: s.sublist(0, s.length - 1),
     );
-    if (ws != null) {
-      _focusStack.remove(ws.workspaceId);
-    }
-    if (_focusStack.isNotEmpty) {
-      selectWorkspace(
-        _focusStack.last,
-        collapseBar: true,
-        recordCurrentInBackStack: false,
-      );
-      return true;
-    }
-    collapseToFeed();
+    notifyListeners();
     return true;
   }
 
-  /// 兼容别名：逐级回退一层。
+  bool closeAllLocalDetails(String workspaceId) {
+    if (_rust != null) {
+      return _dispatchRust({
+            'op': 'closeAllLocalDetails',
+            'workspaceId': workspaceId,
+          }) ==
+          true;
+    }
+    final idx = _workspaces.indexWhere((w) => w.workspaceId == workspaceId);
+    if (idx < 0 || _workspaces[idx].localDetailStack.isEmpty) return false;
+    _workspaces[idx] = _workspaces[idx].copyWith(localDetailStack: const []);
+    notifyListeners();
+    return true;
+  }
+
+  bool navigateBackInWorkspace() {
+    if (_rust != null) {
+      return _dispatchRust({
+            'op': 'navigateBackInWorkspace',
+            if (_memJson() != null) 'memorySnapshot': _memJson(),
+          }) ==
+          true;
+    }
+    return _navigateBackInWorkspaceDart();
+  }
+
   bool popOneLevel() => navigateBackInWorkspace();
 
-  /// 显式关闭并销毁某个气泡，同时从回退栈中移除，自动把焦点交还给栈顶剩余气泡。
   void dismissWorkspace(String workspaceId) {
-    final idx = _workspaces.indexWhere((w) => w.workspaceId == workspaceId);
-    if (idx < 0) return;
-    _workspaces.removeAt(idx);
-    _usageById.remove(workspaceId);
-    _focusStack.removeWhere(
-      (id) => !_workspaces.any((w) => w.workspaceId == id),
-    );
-    if (_selectedWorkspaceId == workspaceId) {
-      final returnId =
-          isWorkspaceFocused && _focusStack.isNotEmpty ? _focusStack.last : null;
-      if (returnId != null) {
-        selectWorkspace(
-          returnId,
-          collapseBar: true,
-          recordCurrentInBackStack: false,
-        );
-        return;
-      } else {
-        _selectedWorkspaceId = null;
-        _lastWakeupMessage = null;
-        _focusStack.clear();
-        _windowMode = WorkspaceWindowMode.collapsed;
-        _barState = BubbleBarVisualState.collapsed;
-      }
+    if (_rust != null) {
+      _dispatchRust({
+        'op': 'dismissWorkspace',
+        'workspaceId': workspaceId,
+        if (_memJson() != null) 'memorySnapshot': _memJson(),
+      });
+      return;
     }
-    if (overflowWorkspaces().isEmpty) {
-      _overflowOpen = false;
-    }
-    _recomputeLruDormancy();
-    notifyListeners();
+    _dismissWorkspaceDart(workspaceId);
   }
 
   void setBarState(BubbleBarVisualState state) {
+    if (_rust != null) {
+      if (_barState == state) return;
+      _dispatchRust({'op': 'setBarState', 'state': state.name});
+      return;
+    }
     if (_barState == state) return;
     _barState = state;
-    if (state != BubbleBarVisualState.expanded) {
-      _overflowOpen = false;
-    }
+    if (state != BubbleBarVisualState.expanded) _overflowOpen = false;
     notifyListeners();
   }
 
   void toggleBarExpanded() {
+    if (_rust != null) {
+      _dispatchRust({'op': 'toggleBarExpanded'});
+      return;
+    }
     setBarState(
       _barState == BubbleBarVisualState.expanded
           ? BubbleBarVisualState.collapsed
@@ -704,13 +690,56 @@ final class WorkspaceBubbleController extends ChangeNotifier {
   }
 
   void toggleOverflow() {
+    if (_rust != null) {
+      _dispatchRust({'op': 'toggleOverflow'});
+      return;
+    }
     _overflowOpen = overflowWorkspaces().isNotEmpty ? !_overflowOpen : false;
     notifyListeners();
   }
 
   void consumeWakeupMessage() {
     if (_lastWakeupMessage == null) return;
+    if (_rust != null) {
+      _dispatchRust({'op': 'consumeWakeupMessage'});
+      return;
+    }
     _lastWakeupMessage = null;
+    notifyListeners();
+  }
+
+  void updateWorkspaceMeta(
+    String workspaceId, {
+    String? displayTitle,
+    String? avatarUrl,
+    double? progress,
+    int? itemCount,
+    int? chapterCount,
+  }) {
+    if (_rust != null) {
+      _dispatchRust({
+        'op': 'updateWorkspaceMeta',
+        'workspaceId': workspaceId,
+        if (displayTitle != null) 'displayTitle': displayTitle,
+        if (avatarUrl != null) 'avatarUrl': avatarUrl,
+        if (progress != null) 'progress': progress,
+        if (itemCount != null) 'itemCount': itemCount,
+        if (chapterCount != null) 'chapterCount': chapterCount,
+      });
+      return;
+    }
+    final idx = _workspaces.indexWhere((w) => w.workspaceId == workspaceId);
+    if (idx < 0) return;
+    final ws = _workspaces[idx];
+    _workspaces[idx] = ws.copyWith(
+      displayTitle: (displayTitle != null && displayTitle.isNotEmpty)
+          ? displayTitle
+          : null,
+      avatarUrl: (avatarUrl != null && avatarUrl.isNotEmpty) ? avatarUrl : null,
+      progress: progress?.clamp(0.0, 1.0),
+      itemCount: itemCount != null ? math.max(0, itemCount) : null,
+      chapterCount: chapterCount != null ? math.max(0, chapterCount) : null,
+    );
     notifyListeners();
   }
 
@@ -720,10 +749,19 @@ final class WorkspaceBubbleController extends ChangeNotifier {
     int itemCount = 0,
     bool isLoading = false,
   }) {
+    if (_rust != null) {
+      _dispatchRust({
+        'op': 'reportWorkspaceUsage',
+        'workspaceId': workspaceId,
+        'estimatedBytes': estimatedBytes,
+        'itemCount': itemCount,
+        'isLoading': isLoading,
+        if (_memJson() != null) 'memorySnapshot': _memJson(),
+      });
+      return;
+    }
     final idx = _workspaces.indexWhere((w) => w.workspaceId == workspaceId);
-    if (idx < 0) return;
-    final ws = _workspaces[idx];
-    if (ws.dormant) return;
+    if (idx < 0 || _workspaces[idx].dormant) return;
     final normalized = WorkspaceResourceUsage(
       estimatedBytes: math.max(defaultWorkspaceBaseBytes, estimatedBytes),
       itemCount: math.max(0, itemCount),
@@ -732,93 +770,110 @@ final class WorkspaceBubbleController extends ChangeNotifier {
     final prev = _usageById[workspaceId];
     _usageById[workspaceId] = normalized;
     var changed = false;
-    if (ws.backgroundLoading != isLoading) {
-      _workspaces[idx] = ws.copyWith(backgroundLoading: isLoading);
+    if (_workspaces[idx].backgroundLoading != isLoading) {
+      _workspaces[idx] = _workspaces[idx].copyWith(
+        backgroundLoading: isLoading,
+      );
       changed = true;
     }
     if (prev == null || normalized.estimatedBytes > prev.estimatedBytes) {
-      if (_recomputeLruDormancy() > 0) changed = true;
+      if (_recomputeLruDormancyDart() > 0) changed = true;
     }
     if (changed) notifyListeners();
   }
 
   int trimUnderMemoryPressure([WorkspaceMemorySnapshot? snapshot]) {
-    final recycled = _recomputeLruDormancy(snapshotOverride: snapshot);
+    if (_rust != null) {
+      final res = _dispatchRust({
+        'op': 'trimUnderMemoryPressure',
+        if (_memJson(snapshot) != null) 'memorySnapshot': _memJson(snapshot),
+      });
+      return (res as num?)?.toInt() ?? 0;
+    }
+    final recycled = _recomputeLruDormancyDart(snapshotOverride: snapshot);
     if (recycled > 0) notifyListeners();
     return recycled;
   }
 
-  int liveWorkspaceCount() => _workspaces.where((w) => !w.dormant).length;
+  int liveWorkspaceCount() => _rust != null
+      ? _liveCount
+      : _workspaces.where((w) => !w.dormant).length;
 
-  int estimatedRetainedCacheBytes() => _workspaces
-      .where((w) => !w.dormant)
-      .fold<int>(
-        0,
-        (sum, ws) =>
-            sum +
-            (_usageById[ws.workspaceId]?.estimatedBytes ??
-                defaultWorkspaceBaseBytes),
+  int estimatedRetainedCacheBytes() => _rust != null
+      ? _estimatedRetainedBytes
+      : _workspaces
+          .where((w) => !w.dormant)
+          .fold<int>(
+            0,
+            (sum, ws) =>
+                sum +
+                (_usageById[ws.workspaceId]?.estimatedBytes ??
+                    defaultWorkspaceBaseBytes),
+          );
+
+  Map<String, Object?> toJson() {
+    if (_rust != null) {
+      final res = _dispatchRust(
+        {'op': 'toPersistedJson'},
+        notify: false,
+        persist: false,
       );
-
-  WorkspaceWindowMode _activeFocusWindowMode([WorkspaceWindowMode? preferred]) {
-    if (preferred != null && preferred != WorkspaceWindowMode.collapsed) {
-      return preferred;
+      if (res is Map) return Map<String, Object?>.from(res);
     }
-    return _windowMode == WorkspaceWindowMode.floating
-        ? WorkspaceWindowMode.floating
-        : WorkspaceWindowMode.fullscreen;
+    return {
+      'workspaces': [
+        for (final ws in _workspaces)
+          {
+            'workspaceId': ws.workspaceId,
+            'displayTitle': ws.displayTitle,
+            'kind': ws.kind.name,
+            if (ws.customKind != null) 'customKind': ws.customKind,
+            'artistId': ws.artistId,
+            if (ws.avatarUrl != null) 'avatarUrl': ws.avatarUrl,
+            'itemCount': ws.itemCount,
+            'progress': ws.progress,
+            'chapterCount': ws.chapterCount,
+            if (ws.specialPanelKind != null)
+              'specialPanelKind': ws.specialPanelKind!.name,
+            'lastUsedAt': ws.lastUsedAt,
+            'pinnedAsBubble': ws.pinnedAsBubble,
+            'preferredWindowMode': ws.preferredWindowMode.name,
+            'localDetailStack': List<String>.of(ws.localDetailStack),
+            if (ws.metadata.isNotEmpty)
+              'metadata': Map<String, String>.of(ws.metadata),
+          },
+      ],
+      'selectedWorkspaceId': _selectedWorkspaceId,
+      'focusStack': List<String>.of(_focusStack),
+      'windowMode': _windowMode.name,
+      'barState': _barState.name,
+    };
   }
 
-  void _wakeInBackground(String workspaceId) {
-    final idx = _workspaces.indexWhere((w) => w.workspaceId == workspaceId);
-    if (idx < 0) return;
-    final now = ++_tick;
-    _workspaces[idx] = _workspaces[idx].copyWith(
-      lastUsedAt: now,
-      dormant: false,
-    );
-    _recomputeLruDormancy(protectedId: _selectedWorkspaceId ?? workspaceId);
-    notifyListeners();
-  }
-
-  void _recordWorkspaceSelection(String workspaceId) {
-    if (!isWorkspaceFocused) {
-      _focusStack.clear();
-    } else if (_selectedWorkspaceId != null) {
-      _focusStack.remove(_selectedWorkspaceId);
-      _focusStack.add(_selectedWorkspaceId!);
-    }
-    _focusStack.remove(workspaceId);
-    _focusStack.add(workspaceId);
-  }
-
-  int _recomputeLruDormancy({
-    String? protectedId,
-    WorkspaceMemorySnapshot? snapshotOverride,
+  void restoreFromJson(
+    Map<String, Object?>? json, {
+    bool collapseWindowOnRestore = false,
   }) {
-    final snapshot = snapshotOverride ?? memorySnapshotProvider?.call();
-    final dormantIds = computeDormantWorkspaceIds(
-      workspaces: _workspaces,
-      protectedWorkspaceId: protectedId ?? _selectedWorkspaceId,
-      usageById: _usageById,
-      memorySnapshot: snapshot,
-      config: retentionConfig,
-    );
-    var newlyRecycled = 0;
-    for (var i = 0; i < _workspaces.length; i++) {
-      final ws = _workspaces[i];
-      final shouldDormant = dormantIds.contains(ws.workspaceId);
-      if (ws.dormant != shouldDormant) {
-        if (shouldDormant) {
-          _usageById.remove(ws.workspaceId);
-          newlyRecycled++;
-        }
-        _workspaces[i] = ws.copyWith(
-          dormant: shouldDormant,
-          backgroundLoading: shouldDormant ? false : ws.backgroundLoading,
+    if (_rust != null) {
+      _suppressAutoPersist = true;
+      try {
+        _dispatchRust(
+          {
+            'op': 'restoreFromPersisted',
+            'state': json,
+            'collapseWindowOnRestore': collapseWindowOnRestore,
+            if (_memJson() != null) 'memorySnapshot': _memJson(),
+          },
+          persist: false,
         );
+      } finally {
+        _suppressAutoPersist = false;
       }
+      return;
     }
-    return newlyRecycled;
+    _restoreFromJsonDart(
+      json,
+      collapseWindowOnRestore: collapseWindowOnRestore,
+    );
   }
 }

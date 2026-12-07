@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
 import 'bubble_controller.dart';
+import 'mobile_bubble_placement_policy.dart';
+import 'mobile_corner_tool_dock.dart';
 import 'workspace_bubble_avatar.dart';
 
 /// 1:1 对齐 Ptilo `PtiloFloatingWorkspaceBubble.kt`：
@@ -43,7 +45,7 @@ class _FloatingWorkspaceBubbleButtonState
 
         return Semantics(
           button: true,
-          label: '画师工作区气泡，当前 ${workspaces.length} 个，点击展开',
+          label: '工作区气泡，当前 ${workspaces.length} 个，点击展开',
           child: AnimatedScale(
             scale: _pressed ? 0.92 : 1.0,
             duration: VenireMotion.fastEffects,
@@ -52,11 +54,7 @@ class _FloatingWorkspaceBubbleButtonState
               onTapDown: (_) => setState(() => _pressed = true),
               onTapCancel: () => setState(() => _pressed = false),
               onTapUp: (_) => setState(() => _pressed = false),
-              onTap: () => widget.controller.setBarState(
-                widget.controller.barState == BubbleBarVisualState.expanded
-                    ? BubbleBarVisualState.collapsed
-                    : BubbleBarVisualState.expanded,
-              ),
+              onTap: () => widget.controller.toggleBarExpanded(),
               child: Material(
                 color: focused
                     ? scheme.primaryContainer
@@ -116,9 +114,10 @@ class _FloatingWorkspaceBubbleButtonState
 }
 
 /// 1:1 对齐 Ptilo `PtiloWorkspaceBubbleBar.kt` 的 `PtiloWorkspaceBubbleBarOverlay`：
-/// - 支持三态：`stashed`（26x4dp 小把手 + 计数）、`collapsed`（手机 56dp 独立球 / 桌面重叠 42dp 头像 + `+extra`）、
-///   `expanded`（28dp 圆角横栏，最多 5 个可见气泡 + `+overflow` 溢出弹层 + 添加 + 收起）；
-/// - 支持拖拽气泡向上关闭：顶部弹出 `"拖到此处关闭工作区"` / `"松手关闭该工作区"` 红色目标区 + 顶层拖拽幻影（scale 1.12 -> 0.90，alpha 0.96 -> 0.72）。
+/// - 完整支持三态：`stashed`、`collapsed`（手机端自动采用 `FusedCornerCapsule` / 无气泡时采用 `FloatingToolsBubble`）、
+///   `expanded`（28dp 圆角横栏，支持顶部融合 `ExpandedTopBarToolsStrip` + 最多 5 个可见气泡 + `+overflow` 溢出抽屉）；
+/// - 接入 Rust `resolveMobileBubblePlacement` 裁决 `topBarHandlesExpandedBubble`，避免顶栏原地展开与底栏浮层冲突；
+/// - 支持拖拽气泡向上关闭 + 红色删除目标区 + 顶层无裁剪拖拽幻影。
 class WorkspaceBubbleBarOverlay extends StatefulWidget {
   const WorkspaceBubbleBarOverlay({
     super.key,
@@ -127,6 +126,13 @@ class WorkspaceBubbleBarOverlay extends StatefulWidget {
     this.hasSideRail = false,
     this.sideRailInset = 88.0,
     this.hideCollapsedPhoneBubble = false,
+    this.mobileBubblePlacement = MobileBubblePlacement.floatingAboveDock,
+    this.workspaceBubblesInBottomDock = false,
+    this.collapsedTopBarTools,
+    this.topBarCollapsed = false,
+    this.topBarToolsExpanded = false,
+    this.onTopBarToolsExpandedChange,
+    this.predictiveBackEnabled = true,
     required this.onSelectWorkspace,
     required this.onDismissWorkspace,
     required this.onOpenDiscoverFeed,
@@ -138,6 +144,13 @@ class WorkspaceBubbleBarOverlay extends StatefulWidget {
   final bool hasSideRail;
   final double sideRailInset;
   final bool hideCollapsedPhoneBubble;
+  final MobileBubblePlacement mobileBubblePlacement;
+  final bool workspaceBubblesInBottomDock;
+  final CollapsedTopBarToolsConfig? collapsedTopBarTools;
+  final bool topBarCollapsed;
+  final bool topBarToolsExpanded;
+  final ValueChanged<bool>? onTopBarToolsExpandedChange;
+  final bool predictiveBackEnabled;
   final ValueChanged<String> onSelectWorkspace;
   final ValueChanged<String> onDismissWorkspace;
   final VoidCallback onOpenDiscoverFeed;
@@ -182,19 +195,54 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
       builder: (context, _) {
         final ctrl = widget.controller;
         final hasWorkspaces = ctrl.workspaces.isNotEmpty;
-        if (!hasWorkspaces) return const SizedBox.shrink();
+        final tools = widget.collapsedTopBarTools;
+        final hasCollapsedTools =
+            widget.isPhone &&
+            !widget.hideCollapsedPhoneBubble &&
+            widget.topBarCollapsed &&
+            tools != null &&
+            tools.hasAnyTool;
+        if (!hasWorkspaces && !hasCollapsedTools) {
+          return const SizedBox.shrink();
+        }
 
-        final isBarExpanded = ctrl.barState == BubbleBarVisualState.expanded;
+        final placementDecision = resolveMobileBubblePlacement(
+          isPhone: widget.isPhone,
+          hasWorkspaces: hasWorkspaces,
+          placement: widget.mobileBubblePlacement,
+          barState: ctrl.barState,
+          topBarCollapsed: widget.topBarCollapsed,
+          workspaceBubblesInBottomDock: widget.workspaceBubblesInBottomDock,
+          isWorkspaceFocused: ctrl.isWorkspaceFocused,
+        );
+        final topBarHandlesBubble =
+            placementDecision.topBarHandlesExpandedBubble &&
+            widget.hideCollapsedPhoneBubble;
+        final isBarExpanded =
+            hasWorkspaces &&
+            ctrl.barState == BubbleBarVisualState.expanded &&
+            !topBarHandlesBubble;
+        final isToolsOnlyExpanded =
+            !hasWorkspaces && hasCollapsedTools && widget.topBarToolsExpanded;
         final showCollapsedPhoneBubble =
             widget.isPhone && !widget.hideCollapsedPhoneBubble;
+        final inTopBarMode =
+            widget.isPhone &&
+            widget.mobileBubblePlacement == MobileBubblePlacement.inTopBar;
         final showHost =
-            showCollapsedPhoneBubble || isBarExpanded || !widget.hasSideRail;
+            hasCollapsedTools ||
+            showCollapsedPhoneBubble ||
+            isBarExpanded ||
+            (!widget.hasSideRail &&
+                !widget.workspaceBubblesInBottomDock &&
+                !inTopBarMode);
         if (!showHost) return const SizedBox.shrink();
 
         final scheme = Theme.of(context).colorScheme;
         final textTheme = Theme.of(context).textTheme;
         final isPhoneCollapsed = widget.isPhone && !isBarExpanded;
-        final alignment = isPhoneCollapsed
+        final alignment = (!hasWorkspaces && isToolsOnlyExpanded) ||
+                isPhoneCollapsed
             ? Alignment.bottomRight
             : widget.isPhone
                 ? Alignment.bottomCenter
@@ -205,14 +253,33 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
             widget.hasSideRail && !widget.isPhone ? widget.sideRailInset : 14.0;
         final overflowItems = ctrl.overflowWorkspaces();
 
-        return Stack(
+        return VenirePredictiveBackContainer(
+          enabled: isBarExpanded || isToolsOnlyExpanded,
+          predictiveEnabled: widget.predictiveBackEnabled,
+          showDestinationScrim: false,
+          onBack: () {
+            if (isBarExpanded) {
+              ctrl.setBarState(BubbleBarVisualState.collapsed);
+            }
+            if (widget.topBarToolsExpanded) {
+              widget.onTopBarToolsExpandedChange?.call(false);
+            }
+          },
+          child: Stack(
           key: _overlayKey,
           children: [
-            if (isBarExpanded)
+            if (isBarExpanded || isToolsOnlyExpanded)
               Positioned.fill(
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: () => ctrl.setBarState(BubbleBarVisualState.collapsed),
+                  onTap: () {
+                    if (isBarExpanded) {
+                      ctrl.setBarState(BubbleBarVisualState.collapsed);
+                    }
+                    if (widget.topBarToolsExpanded) {
+                      widget.onTopBarToolsExpandedChange?.call(false);
+                    }
+                  },
                   child: ColoredBox(
                     color: Colors.black.withValues(alpha: 0.16),
                   ),
@@ -238,7 +305,7 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
                             ? scheme.error
                             : scheme.errorContainer,
                         elevation: 0,
-                shadowColor: Colors.transparent,
+                        shadowColor: Colors.transparent,
                         shape: const StadiumBorder(),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
@@ -297,7 +364,7 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
                       child: Material(
                         color: scheme.surfaceContainerLow,
                         elevation: 0,
-                shadowColor: Colors.transparent,
+                        shadowColor: Colors.transparent,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(
                             VenireShapes.extraLarge,
@@ -425,7 +492,33 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
                   ),
                   child: AnimatedSwitcher(
                     duration: VenireMotion.fastEffects,
-                    child: _buildBarForState(context, ctrl),
+                    child: (!hasWorkspaces && hasCollapsedTools)
+                        ? (widget.topBarToolsExpanded
+                              ? ExpandedTopBarToolsStrip(
+                                  key: const ValueKey(
+                                    'phone_collapsed_topbar_tools_expanded',
+                                  ),
+                                  config: tools,
+                                  fused: false,
+                                  onDismiss: () => widget
+                                      .onTopBarToolsExpandedChange
+                                      ?.call(false),
+                                )
+                              : FloatingToolsBubble(
+                                  key: const ValueKey(
+                                    'phone_collapsed_topbar_tools_bubble',
+                                  ),
+                                  config: tools,
+                                  onExpand: () => widget
+                                      .onTopBarToolsExpandedChange
+                                      ?.call(true),
+                                ))
+                        : _buildBarForState(
+                            context,
+                            ctrl,
+                            hasCollapsedTools: hasCollapsedTools,
+                            tools: tools,
+                          ),
                   ),
                 ),
               ),
@@ -464,6 +557,7 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
                 ),
               ),
           ],
+        ),
         );
       },
     );
@@ -471,18 +565,21 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
 
   Widget _buildBarForState(
     BuildContext context,
-    WorkspaceBubbleController ctrl,
-  ) {
+    WorkspaceBubbleController ctrl, {
+    required bool hasCollapsedTools,
+    required CollapsedTopBarToolsConfig? tools,
+  }) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
     switch (ctrl.barState) {
       case BubbleBarVisualState.stashed:
-        final returnDirectly = ctrl.workspaces.length == 1;
+        final returnDirectly = ctrl.workspaces.length == 1 && !hasCollapsedTools;
         return Material(
           key: const ValueKey('bubble_bar_stashed'),
           color: scheme.inverseSurface.withValues(alpha: 0.9),
-          elevation: 0, shadowColor: Colors.transparent,
+          elevation: 0,
+          shadowColor: Colors.transparent,
           shape: const StadiumBorder(),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -502,7 +599,7 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
                     width: 26,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: scheme.inverseSurface.withValues(alpha: 0.78),
+                      color: scheme.onInverseSurface.withValues(alpha: 0.78),
                       borderRadius: BorderRadius.circular(999),
                     ),
                   ),
@@ -511,7 +608,7 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
                     '${ctrl.workspaces.length}',
                     style: textTheme.labelSmall?.copyWith(
                       fontWeight: FontWeight.bold,
-                      color: scheme.inverseSurface,
+                      color: scheme.onInverseSurface,
                     ),
                   ),
                 ],
@@ -522,15 +619,18 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
 
       case BubbleBarVisualState.collapsed:
         if (widget.isPhone) {
-          return FloatingWorkspaceBubbleButton(
+          return FusedCornerCapsule(
             key: const ValueKey('bubble_bar_phone_collapsed'),
             controller: ctrl,
+            collapsedTopBarTools: hasCollapsedTools ? tools : null,
+            onExpand: () => ctrl.setBarState(BubbleBarVisualState.expanded),
+            onSelectWorkspace: widget.onSelectWorkspace,
             imageBuilder: widget.imageBuilder,
           );
         }
         final visible = ctrl.visibleCollapsedBubbles();
         final extra = math.max(0, ctrl.workspaces.length - visible.length);
-        final returnDirectly = ctrl.workspaces.length == 1;
+        final returnDirectly = ctrl.workspaces.length == 1 && !hasCollapsedTools;
         return GestureDetector(
           key: const ValueKey('bubble_bar_desktop_collapsed'),
           onTap: () {
@@ -598,66 +698,91 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
           key: const ValueKey('bubble_bar_expanded'),
           color: scheme.surfaceContainer,
           elevation: 0,
-                shadowColor: Colors.transparent,
+          shadowColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(28),
             side: BorderSide(color: scheme.outlineVariant),
           ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final ws in visible) ...[
-                  _buildDraggableTile(context, ctrl, ws),
-                  const SizedBox(width: 8),
-                ],
-                if (overflowCount > 0) ...[
-                  IconButton.filledTonal(
-                    constraints: const BoxConstraints.tightFor(
-                      width: 38,
-                      height: 38,
-                    ),
-                    padding: EdgeInsets.zero,
-                    onPressed: ctrl.toggleOverflow,
-                    icon: Text(
-                      '+$overflowCount',
-                      style: textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                IconButton.filledTonal(
-                  tooltip: '返回发现流打开新画师',
-                  constraints: const BoxConstraints.tightFor(
-                    width: 38,
-                    height: 38,
-                  ),
-                  padding: EdgeInsets.zero,
-                  iconSize: 18,
-                  onPressed: widget.onOpenDiscoverFeed,
-                  icon: const Icon(Icons.add_rounded),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (hasCollapsedTools && tools != null) ...[
+                ExpandedTopBarToolsStrip(
+                  config: tools,
+                  fused: true,
+                  onDismiss: () =>
+                      ctrl.setBarState(BubbleBarVisualState.collapsed),
                 ),
-                const SizedBox(width: 8),
-                IconButton.filledTonal(
-                  tooltip: '收起气泡栏（不关闭工作区）',
-                  constraints: const BoxConstraints.tightFor(
-                    width: 38,
-                    height: 38,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Divider(
+                    height: 1,
+                    color: scheme.outlineVariant.withValues(alpha: 0.45),
                   ),
-                  padding: EdgeInsets.zero,
-                  iconSize: 18,
-                  onPressed: () => ctrl.setBarState(
-                    widget.isPhone || widget.hasSideRail
-                        ? BubbleBarVisualState.collapsed
-                        : BubbleBarVisualState.stashed,
-                  ),
-                  icon: const Icon(Icons.keyboard_arrow_down_rounded),
                 ),
               ],
-            ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 7,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final ws in visible) ...[
+                      _buildDraggableTile(context, ctrl, ws),
+                      const SizedBox(width: 8),
+                    ],
+                    if (overflowCount > 0) ...[
+                      IconButton.filledTonal(
+                        constraints: const BoxConstraints.tightFor(
+                          width: 38,
+                          height: 38,
+                        ),
+                        padding: EdgeInsets.zero,
+                        onPressed: ctrl.toggleOverflow,
+                        icon: Text(
+                          '+$overflowCount',
+                          style: textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    IconButton.filledTonal(
+                      tooltip: '返回主界面打开新工作区',
+                      constraints: const BoxConstraints.tightFor(
+                        width: 38,
+                        height: 38,
+                      ),
+                      padding: EdgeInsets.zero,
+                      iconSize: 18,
+                      onPressed: widget.onOpenDiscoverFeed,
+                      icon: const Icon(Icons.add_rounded),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.filledTonal(
+                      tooltip: '收起气泡栏（不关闭工作区）',
+                      constraints: const BoxConstraints.tightFor(
+                        width: 38,
+                        height: 38,
+                      ),
+                      padding: EdgeInsets.zero,
+                      iconSize: 18,
+                      onPressed: () => ctrl.setBarState(
+                        widget.isPhone ||
+                                widget.hasSideRail ||
+                                widget.workspaceBubblesInBottomDock
+                            ? BubbleBarVisualState.collapsed
+                            : BubbleBarVisualState.stashed,
+                      ),
+                      icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         );
     }
@@ -677,7 +802,7 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
 
     return Builder(
       builder: (tileContext) => GestureDetector(
-        onPanStart: (details) {
+        onPanStart: (_) {
           final tileBox = tileContext.findRenderObject() as RenderBox?;
           final overlayBox =
               _overlayKey.currentContext?.findRenderObject() as RenderBox?;
