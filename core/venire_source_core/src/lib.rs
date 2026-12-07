@@ -171,7 +171,11 @@ mod tests {
             .expect("standalone download");
         assert_eq!(committed1.bytes, 12);
         assert_eq!(backend.fetch_count(), 1);
-        assert!(committed1.final_path.starts_with(tmp.path().join("data/ptilo/downloads")));
+        assert!(
+            committed1
+                .final_path
+                .starts_with(tmp.path().join("projects/ptilo/downloads"))
+        );
 
         let req_cached = DownloadPageRequest {
             task_id: "t-cached".into(),

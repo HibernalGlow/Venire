@@ -20,12 +20,25 @@ trap 'rm -rf -- "$qa"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 qa=$(cd "$qa" && pwd -P)
-root="$qa/Library/Application Support/Freya"
-mkdir -p "$root/data/rossi/db" "$root/metadata"
+root="$qa/.freya"
+mkdir -p "$root/projects/rossi/database" "$root/system/locks" "$root/shared/models"
 printf 'temporary' > "$qa/.freya-storage-smoke"
-printf 'rossi-v1\n' > "$root/metadata/rossi.active"
+cat > "$root/manifest.json" <<'JSON'
+{
+  "product": "Freya",
+  "data_layout_version": 1,
+  "projects": {
+    "rossi": {
+      "schema_version": 5,
+      "data_version": 2,
+      "status": "active",
+      "mode": "rossi-v1"
+    }
+  }
+}
+JSON
 # The marker rejects a missing DB. Initialize a real empty SQLite file.
-python3 - "$root/data/rossi/db/breeze_db.sqlite3" <<'PY'
+python3 - "$root/projects/rossi/database/breeze_db.sqlite3" <<'PY'
 import sqlite3
 import sys
 from contextlib import closing
@@ -40,8 +53,6 @@ PY
 harness="$qa/test-host"
 mkdir -p "$harness/.dart_tool"
 printf 'name: freya_storage_probe\nenvironment:\n  sdk: ">=3.13.0 <4.0.0"\n' > "$harness/pubspec.yaml"
-# Plugin registration needs a project graph even though this probe needs no
-# Flutter plugins: it mocks paths and injects the native library explicitly.
 cat > "$harness/.dart_tool/package_graph.json" <<'JSON'
 {"configVersion":1,"roots":["freya_storage_probe"],"packages":[{"name":"freya_storage_probe","version":"0.0.0","dependencies":[],"devDependencies":[]}]}
 JSON

@@ -72,6 +72,7 @@ class RossiRehearsalTest(unittest.TestCase):
         self.assertEqual(left.execute("SELECT id FROM UnifiedComicDownload").fetchall(), [(1,)])
         self.assertEqual(right.execute("SELECT id FROM UnifiedComicDownload").fetchall(), [(1,)])
         self.assertFalse((self.support / "Freya").exists())
+        self.assertFalse((self.support / ".freya").exists())
 
     def test_settings_wal_differences_are_reported_without_values_or_changes(self):
         sources = {}
@@ -96,6 +97,7 @@ class RossiRehearsalTest(unittest.TestCase):
         self.assertNotIn("private-", str(report))
         self.assertEqual({wal: wal.read_bytes() for wal in sources}, sources)
         self.assertFalse((self.support / "Freya").exists())
+        self.assertFalse((self.support / ".freya").exists())
 
     def test_schema_mismatch_refuses_union(self):
         self.db("venire", "first", 10)
