@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'ptilo_backend_router.dart';
@@ -68,44 +69,88 @@ final class PtiloDaemonLocator {
 
   /// 默认传输层：单 Rust 引擎优先，Kotlin 仅作为遗留方法兜底（逐步淘汰）。
   static PtiloCoreTransport createDefaultTransport() {
-    if (Platform.isMacOS) {
-      final home = Platform.environment['HOME'];
-      if (home != null && home.isNotEmpty) {
-        final freya = '$home/Library/Application Support/Freya';
-        final marker = File('$freya/metadata/ptilo.active');
-        if (File('$freya/metadata/maintenance').existsSync()) {
-          throw StateError('Freya storage is under maintenance');
-        }
-        if (marker.existsSync()) {
-          if (marker.readAsStringSync().trim() != 'room-v1' ||
-              !File('$freya/data/ptilo/ptilo_room.db').existsSync()) {
+    final freya = _resolveDesktopFreyaRoot();
+    if (freya != null) {
+      if (File('$freya/system/locks/maintenance').existsSync()) {
+        throw StateError('Freya storage is under maintenance');
+      }
+      final manifestFile = File('$freya/manifest.json');
+      final projectDir = Directory('$freya/projects/ptilo');
+      if (manifestFile.existsSync()) {
+        final decoded = jsonDecode(manifestFile.readAsStringSync());
+        final projects = decoded is Map ? decoded['projects'] : null;
+        final entry = projects is Map ? projects['ptilo'] : null;
+        if (entry is Map) {
+          final status = (entry['status'] as String?)?.trim();
+          final mode = (entry['mode'] as String?)?.trim();
+          if (status == 'active') {
+            final dbDir = '$freya/projects/ptilo/database';
+            switch (mode) {
+              case 'room-v1':
+                if (!File('$dbDir/ptilo_room.db').existsSync()) {
+                  throw StateError('Invalid Freya Ptilo activation');
+                }
+                final registeredLauncher = File('$freya/system/registry/ptilo.bridge');
+                final registeredPath = registeredLauncher.existsSync()
+                    ? registeredLauncher.readAsStringSync().trim()
+                    : null;
+                final launcher = registeredPath ?? _findUpwards(_freyaBinaryPath);
+                if (launcher == null ||
+                    !_isAbsolutePath(launcher) ||
+                    !launcher.endsWith('/ptilo-bridge-daemon-freya-v1') ||
+                    !File(launcher).existsSync()) {
+                  throw StateError('Freya Ptilo requires the freya-v1 Room bridge');
+                }
+                return _daemonTransport(launcher);
+              case 'rust-v1':
+                if (!File('$dbDir/ptilo_rust.db').existsSync()) {
+                  throw StateError('Invalid Freya Ptilo activation');
+                }
+              case 'dual-v1':
+                if (!File('$dbDir/ptilo_rust.db').existsSync() ||
+                    !File('$dbDir/ptilo_room.db').existsSync()) {
+                  throw StateError('Invalid Freya Ptilo activation');
+                }
+              default:
+                throw StateError('Invalid Freya Ptilo activation');
+            }
+          } else if (status != 'rolled_back') {
             throw StateError('Invalid Freya Ptilo activation');
           }
-          // An older daemon can open the legacy store before its first RPC.
-          // Require the versioned launcher and do not probe old Rust artifacts.
-          final registeredLauncher = File('$freya/metadata/ptilo.bridge');
-          final registeredPath = registeredLauncher.existsSync()
-              ? registeredLauncher.readAsStringSync().trim()
-              : null;
-          final launcher = registeredPath ?? _findUpwards(_freyaBinaryPath);
-          if (launcher == null ||
-              !launcher.startsWith('/') ||
-              !launcher.endsWith('/ptilo-bridge-daemon-freya-v1') ||
-              !File(launcher).existsSync()) {
-            throw StateError('Freya Ptilo requires the freya-v1 Room bridge');
-          }
-          return _daemonTransport(launcher);
-        }
-        if (Directory('$freya/data/ptilo').existsSync() &&
-            !File('$freya/metadata/ptilo.rolled-back').existsSync()) {
+        } else if (projectDir.existsSync()) {
           throw StateError('Freya Ptilo cutover is incomplete');
         }
+      } else if (projectDir.existsSync()) {
+        throw StateError('Freya Ptilo cutover is incomplete');
       }
     }
     if (Platform.environment['PTILO_DISABLE_RUST_ENGINE'] == '1') {
       return _createKotlinOrLoopbackTransport();
     }
     return createSingleRustTransport();
+  }
+
+  static String? _resolveDesktopFreyaRoot() {
+    if (Platform.isMacOS || Platform.isLinux) {
+      final home = Platform.environment['HOME'];
+      if (home != null && home.startsWith('/')) {
+        return '$home/.freya';
+      }
+    } else if (Platform.isWindows) {
+      final profile = Platform.environment['USERPROFILE'];
+      if (profile != null && profile.isNotEmpty && _isAbsolutePath(profile)) {
+        final trimmed = profile.replaceAll(RegExp(r'[\\/]+$'), '');
+        return '$trimmed${Platform.pathSeparator}.freya';
+      }
+    }
+    return null;
+  }
+
+  static bool _isAbsolutePath(String value) {
+    if (value.startsWith('/')) return true;
+    return value.length >= 3 &&
+        value[1] == ':' &&
+        (value[2] == '\\' || value[2] == '/');
   }
 
   /// 装配 FRB 传输层；若有 Kotlin 兼容后端则由 `PtiloBackendRouter` 管理回退，

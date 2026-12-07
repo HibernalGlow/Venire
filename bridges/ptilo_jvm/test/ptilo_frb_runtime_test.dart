@@ -58,6 +58,59 @@ void main() {
       );
 
       test(
+        'recommendation history is handled by real FRB and never falls back',
+        () async {
+          const account = 900719925475;
+          final fallback = _UnexpectedFallback();
+          final selected = PtiloBackendRouter(
+            kotlinTransport: fallback,
+            rustTransport: transport,
+            config: PtiloBackendRoutingConfig.singleRustFirst,
+          );
+          final client = PtiloCoreClient(transport: selected);
+          final saved = await selected.invoke('auth.save_session', {
+            'userId': account,
+            'userName': 'Recommendation test',
+            'accessToken': 'fixture',
+            'refreshToken': 'fixture',
+          });
+          expect(saved.ok, isTrue, reason: saved.error?.message);
+          addTearDown(
+            () => selected.invoke('auth.remove', {'userId': account}),
+          );
+          final batch = await client.recommendationHistory(
+            account,
+            'save_page',
+            {
+              'recommendationType': 'novel',
+              'items': [
+                {'id': 12, 'title': 'Saved novel', 'textLength': 400},
+              ],
+            },
+          );
+          final listed = await client.listRecommendationHistory(
+            account,
+            types: [PtiloRecommendationType.novel],
+          );
+          expect(listed.entries.first.batch.id, batch['id']);
+          final restored = await client.loadRecommendationFeed(
+            accountId: account,
+            type: PtiloRecommendationType.novel,
+          );
+          expect(restored.batchId, batch['id']);
+          expect(restored.items.single['title'], 'Saved novel');
+          expect(restored.nextOffset, isNull);
+          final blocked = await selected.invoke(
+            'recommendation_history.detail',
+            {'accountId': account + 1, 'batchId': batch['id']},
+          );
+          expect(blocked.ok, isFalse);
+          expect(blocked.backend, 'rust-frb-2.12.0');
+          expect(fallback.invocations, 0);
+        },
+      );
+
+      test(
         'preserves response IDs, success and error shape across reconnect',
         () async {
           await transport.connect();

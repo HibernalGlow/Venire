@@ -653,6 +653,8 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
       case 'novel.recommended':
       case 'bookmark.list':
       case 'search.illustrations':
+      case 'search.users':
+      case 'search.novels':
       case 'illustration.related':
       case 'user.illustrations':
       case 'user.manga':

@@ -312,8 +312,46 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
   Future<Map<String, Object?>> listWorkspaces() =>
       _invokeDataMap('workspace.list');
 
+  Future<Map<String, Object?>> getActiveWorkspace() =>
+      _invokeDataMap('workspace.active');
+
   Future<Map<String, Object?>> switchWorkspace(String workspaceId) =>
       _invokeDataMap('workspace.switch', {'workspaceId': workspaceId});
+
+  Future<Map<String, Object?>> upsertWorkspace(
+    Map<String, Object?> workspace,
+  ) => _invokeDataMap('workspace.upsert', {'workspace': workspace});
+
+  Future<Map<String, Object?>> deleteWorkspace(String workspaceId) =>
+      _invokeDataMap('workspace.delete', {'workspaceId': workspaceId});
+
+  Future<Map<String, Object?>> moveWorkspace({
+    required int fromIndex,
+    required int toIndex,
+  }) => _invokeDataMap('workspace.move', {
+    'fromIndex': fromIndex,
+    'toIndex': toIndex,
+  });
+
+  Future<Map<String, Object?>> toggleWorkspacePin(String workspaceId) =>
+      _invokeDataMap('workspace.toggle_pin', {'workspaceId': workspaceId});
+
+  Future<Map<String, Object?>> removeWorkspaceInstance(String instanceId) =>
+      _invokeDataMap('workspace.remove_instance', {'instanceId': instanceId});
+
+  Future<Map<String, Object?>> resetWorkspacePresets() =>
+      _invokeDataMap('workspace.reset_presets');
+
+  Future<Map<String, Object?>> getWorkspaceSession(String workspaceId) =>
+      _invokeDataMap('workspace.session.get', {'workspaceId': workspaceId});
+
+  Future<Map<String, Object?>> saveWorkspaceSession({
+    required String workspaceId,
+    required Map<String, Object?> snapshot,
+  }) => _invokeDataMap('workspace.session.save', {
+    'workspaceId': workspaceId,
+    'snapshot': snapshot,
+  });
 
   Future<Map<String, Object?>> reduceWorkspaceBack(
     Map<String, Object?> navState,
@@ -697,4 +735,137 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
     'destination': destination,
     'layoutMode': layoutMode,
   });
+
+  // ── Parfait / Pansy / PixEz Rust Acceleration & Absorbed Capabilities ──
+
+  /// Single-roundtrip concurrent artist profile + illusts loader with TTL/singleflight
+  /// cache and automatic Rust background thumbnail/avatar prefetch.
+  Future<Map<String, Object?>> getUserWorkspaceBundleRust(
+    int userId, {
+    bool forceRefresh = false,
+  }) => _invokeDataMap('user.workspace_bundle', {
+    'userId': userId,
+    if (forceRefresh) 'forceRefresh': true,
+  });
+
+  Future<Map<String, Object?>> filterArtistWorksRust({
+    required List<Map<String, Object?>> items,
+    String? tag,
+    String? keyword,
+    int minBookmarks = 0,
+    String r18Mode = 'all',
+    String aiMode = 'all',
+  }) => _invokeDataMap('user.filter_works', {
+    'items': items,
+    if (tag != null && tag.isNotEmpty) 'tag': tag,
+    if (keyword != null && keyword.isNotEmpty) 'keyword': keyword,
+    if (minBookmarks > 0) 'minBookmarks': minBookmarks,
+    'r18Mode': r18Mode,
+    'aiMode': aiMode,
+  });
+
+  Future<Map<String, Object?>> getUserRelatedRust(
+    int userId, {
+    int offset = 0,
+    bool forceRefresh = false,
+  }) => _invokeDataMap('user.related', {
+    'userId': userId,
+    if (offset > 0) 'offset': offset,
+    if (forceRefresh) 'forceRefresh': true,
+  });
+
+  Future<Map<String, Object?>> getUserFollowingRust(
+    int userId, {
+    String restrict = 'public',
+    int offset = 0,
+    bool forceRefresh = false,
+  }) => _invokeDataMap('user.following', {
+    'userId': userId,
+    'restrict': restrict,
+    if (offset > 0) 'offset': offset,
+    if (forceRefresh) 'forceRefresh': true,
+  });
+
+  Future<Map<String, Object?>> prefetchImagesRust(
+    List<String> urls, {
+    String? cacheDir,
+    int maxCount = 12,
+  }) => _invokeDataMap('media.prefetch_images', {
+    'urls': urls,
+    if (cacheDir != null && cacheDir.isNotEmpty) 'cacheDir': cacheDir,
+    'maxCount': maxCount,
+  });
+
+  Future<Map<String, Object?>> getImageCacheStatsRust({String? cacheDir}) =>
+      _invokeDataMap('media.cache_stats', {
+        if (cacheDir != null && cacheDir.isNotEmpty) 'cacheDir': cacheDir,
+      });
+
+  Future<Map<String, Object?>> clearImageCacheRust({String? cacheDir}) =>
+      _invokeDataMap('media.cache_clear', {
+        if (cacheDir != null && cacheDir.isNotEmpty) 'cacheDir': cacheDir,
+      });
+
+  Future<Map<String, Object?>> pruneImageCacheRust({
+    int maxBytes = 512 * 1024 * 1024,
+    String? cacheDir,
+  }) => _invokeDataMap('media.cache_prune', {
+    'maxBytes': maxBytes,
+    if (cacheDir != null && cacheDir.isNotEmpty) 'cacheDir': cacheDir,
+  });
+
+  Future<Map<String, Object?>> raceImageHostsRust({String? sampleUrl}) =>
+      _invokeDataMap('network.race_image_hosts', {
+        if (sampleUrl != null && sampleUrl.isNotEmpty) 'sampleUrl': sampleUrl,
+      });
+
+  Future<Map<String, Object?>> getImageHostStatsRust() =>
+      _invokeDataMap('network.image_host_stats');
+
+  Future<Map<String, Object?>> runLayeredConnectivityProbeRust({
+    bool includeImageRace = false,
+    bool? bypassProxy,
+  }) => _invokeDataMap('network.layered_probe', {
+    'includeImageRace': includeImageRace,
+    if (bypassProxy != null) 'bypassProxy': bypassProxy,
+  });
+
+  Future<Map<String, Object?>> getResponseCacheStatsRust() =>
+      _invokeDataMap('cache.stats');
+
+  Future<Map<String, Object?>> clearResponseCacheRust() =>
+      _invokeDataMap('cache.clear');
+
+  Future<Map<String, Object?>> enqueueOfflineActionRust({
+    required String method,
+    Map<String, Object?> params = const {},
+  }) => _invokeDataMap('offline_queue.enqueue', {
+    'method': method,
+    'params': params,
+  });
+
+  Future<Map<String, Object?>> listOfflineActionsRust() =>
+      _invokeDataMap('offline_queue.list');
+
+  Future<Map<String, Object?>> flushOfflineActionsRust() =>
+      _invokeDataMap('offline_queue.flush');
+
+  Future<Map<String, Object?>> exportNovelTxtRust({
+    required String destPath,
+    required String text,
+    String title = 'Novel',
+    String authorName = '',
+    int novelId = 0,
+    List<String> tags = const [],
+  }) => _invokeDataMap('novel.export_txt', {
+    'destPath': destPath,
+    'text': text,
+    'title': title,
+    'authorName': authorName,
+    'novelId': novelId,
+    if (tags.isNotEmpty) 'tags': tags,
+  });
+
+  Future<Map<String, Object?>> importNovelTxtRust(String sourcePath) =>
+      _invokeDataMap('novel.import_txt', {'sourcePath': sourcePath});
 }
