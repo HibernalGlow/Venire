@@ -562,8 +562,8 @@ extension _PtiloIllustLayout on _PtiloIllustInspectorPaneState {
           Positioned(
             left: panelRect.left,
             top: box.maxHeight - panelH,
-            width: panelW,
-            height: panelH,
+            width: panelW.toDouble(),
+            height: panelH.toDouble(),
             child: Listener(
               onPointerSignal: (event) =>
                   _onScrollSignal(event, fromCanvas: false),
