@@ -1,128 +1,75 @@
 import 'dart:convert';
-import 'dart:ffi' as ffi;
 import 'dart:io';
 
-typedef _EngineNewNative = ffi.Pointer<ffi.Void> Function(ffi.Pointer<ffi.Char>);
-typedef _EngineNewDart = ffi.Pointer<ffi.Void> Function(ffi.Pointer<ffi.Char>);
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-typedef _EngineFreeNative = ffi.Void Function(ffi.Pointer<ffi.Void>);
-typedef _EngineFreeDart = void Function(ffi.Pointer<ffi.Void>);
+import 'rust/frb_api.dart';
+import 'rust/frb_generated.dart';
 
-typedef _EngineDispatchNative =
-    ffi.Pointer<ffi.Char> Function(
-      ffi.Pointer<ffi.Void>,
-      ffi.Pointer<ffi.Char>,
-    );
-typedef _EngineDispatchDart =
-    ffi.Pointer<ffi.Char> Function(
-      ffi.Pointer<ffi.Void>,
-      ffi.Pointer<ffi.Char>,
-    );
+/// FRB 2.12.0 气泡核心运行时初始化协调器：
+/// - 彻底取代手写 `dart:ffi` / `DynamicLibrary.lookupFunction` / `alloc` / `dealloc`；
+/// - 应用启动或测试 `setUpAll` 调用 [ensureVenireBubblesRustInitialized] 后，
+///   所有 `#[frb(sync)]` 气泡状态机操作均在同步热路径中零拷贝、零 `unsafe` 执行。
+Future<bool> ensureVenireBubblesRustInitialized({String? libraryPath}) =>
+    RustBubbleEngineHandle.ensureInitialized(libraryPath: libraryPath);
 
-typedef _EngineSnapshotNative =
-    ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Void>);
-typedef _EngineSnapshotDart =
-    ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Void>);
+/// 薄型 Rust 气泡状态机 FRB 句柄：所有状态迁移、LRU 休眠、摆位裁决与序列化均在
+/// `core/venire_bubbles_core` 通过 FRB 2.12.0 `#[frb(sync)]` 执行。
+final class RustBubbleEngineHandle {
+  RustBubbleEngineHandle._(this._handle);
 
-typedef _ResolvePlacementNative =
-    ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>);
-typedef _ResolvePlacementDart =
-    ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>);
+  BigInt _handle;
+  bool _disposed = false;
 
-typedef _EstimateBytesNative = ffi.Int64 Function(ffi.Pointer<ffi.Char>);
-typedef _EstimateBytesDart = int Function(ffi.Pointer<ffi.Char>);
+  static Future<bool>? _initFuture;
 
-typedef _StringFreeNative = ffi.Void Function(ffi.Pointer<ffi.Char>);
-typedef _StringFreeDart = void Function(ffi.Pointer<ffi.Char>);
+  /// 当前 FRB 2.12.0 Rust 气泡核心是否已初始化就绪。
+  static bool get isLibraryAvailable => VenireBubblesRustLib.instance.initialized;
 
-typedef _AllocNative = ffi.Pointer<ffi.Uint8> Function(ffi.Size);
-typedef _AllocDart = ffi.Pointer<ffi.Uint8> Function(int);
-
-typedef _DeallocNative = ffi.Void Function(ffi.Pointer<ffi.Uint8>, ffi.Size);
-typedef _DeallocDart = void Function(ffi.Pointer<ffi.Uint8>, int);
-
-final class _RustBubbleLibrary {
-  _RustBubbleLibrary(ffi.DynamicLibrary lib)
-    : engineNew = lib.lookupFunction<_EngineNewNative, _EngineNewDart>(
-        'venire_bubbles_engine_new',
-      ),
-      engineFree = lib.lookupFunction<_EngineFreeNative, _EngineFreeDart>(
-        'venire_bubbles_engine_free',
-      ),
-      engineDispatch =
-          lib.lookupFunction<_EngineDispatchNative, _EngineDispatchDart>(
-            'venire_bubbles_engine_dispatch',
-          ),
-      engineSnapshot =
-          lib.lookupFunction<_EngineSnapshotNative, _EngineSnapshotDart>(
-            'venire_bubbles_engine_snapshot',
-          ),
-      resolvePlacement =
-          lib.lookupFunction<_ResolvePlacementNative, _ResolvePlacementDart>(
-            'venire_bubbles_resolve_placement',
-          ),
-      estimateBytes =
-          lib.lookupFunction<_EstimateBytesNative, _EstimateBytesDart>(
-            'venire_bubbles_estimate_bytes',
-          ),
-      stringFree = lib.lookupFunction<_StringFreeNative, _StringFreeDart>(
-        'venire_bubbles_string_free',
-      ),
-      alloc = lib.lookupFunction<_AllocNative, _AllocDart>(
-        'venire_bubbles_alloc',
-      ),
-      dealloc = lib.lookupFunction<_DeallocNative, _DeallocDart>(
-        'venire_bubbles_dealloc',
-      );
-
-  final _EngineNewDart engineNew;
-  final _EngineFreeDart engineFree;
-  final _EngineDispatchDart engineDispatch;
-  final _EngineSnapshotDart engineSnapshot;
-  final _ResolvePlacementDart resolvePlacement;
-  final _EstimateBytesDart estimateBytes;
-  final _StringFreeDart stringFree;
-  final _AllocDart alloc;
-  final _DeallocDart dealloc;
-
-  static _RustBubbleLibrary? _cached;
-  static bool _attempted = false;
-
-  static _RustBubbleLibrary? tryLoad() {
-    if (_attempted) return _cached;
-    _attempted = true;
-
-    final candidates = _candidateLibraryPaths();
-    for (final path in candidates) {
-      if (path.contains(Platform.pathSeparator) && !File(path).existsSync()) {
-        continue;
+  /// 幂等初始化 FRB 2.12.0 `VenireBubblesRustLib`。
+  /// 优先使用显式 [libraryPath]，否则按平台依次探测应用包 Frameworks、
+  /// `VENIRE_BUBBLES_LIB_PATH`、`CARGO_TARGET_DIR`、`/Volumes/BOX/rossi-target`
+  /// 及仓库内 `core/venire_bubbles_core/target`。
+  static Future<bool> ensureInitialized({String? libraryPath}) {
+    if (VenireBubblesRustLib.instance.initialized) {
+      return Future<bool>.value(true);
+    }
+    return _initFuture ??= () async {
+      final candidates = _candidateLibraryPaths(explicitPath: libraryPath);
+      for (final path in candidates) {
+        if (path.contains(Platform.pathSeparator) && !File(path).existsSync()) {
+          continue;
+        }
+        try {
+          await VenireBubblesRustLib.init(
+            externalLibrary: ExternalLibrary.open(path),
+          );
+          return true;
+        } catch (_) {
+          // 尝试下一个候选动态库路径
+        }
       }
+      // 静态链接或默认加载器回退（Android jniLibs / iOS 静态库）
       try {
-        final dylib = ffi.DynamicLibrary.open(path);
-        _cached = _RustBubbleLibrary(dylib);
-        return _cached;
+        await VenireBubblesRustLib.init();
+        return true;
       } catch (_) {
-        // 尝试下一个候选路径
+        _initFuture = null;
+        return false;
       }
-    }
-
-    // 静态链接场景（如 iOS / 单体可执行文件）尝试从当前进程符号表加载
-    try {
-      final proc = ffi.DynamicLibrary.process();
-      _cached = _RustBubbleLibrary(proc);
-      return _cached;
-    } catch (_) {
-      return null;
-    }
+    }();
   }
 
-  static List<String> _candidateLibraryPaths() {
+  static List<String> _candidateLibraryPaths({String? explicitPath}) {
     final fileName = switch (Platform.operatingSystem) {
       'macos' || 'ios' => 'libvenire_bubbles_core.dylib',
       'windows' => 'venire_bubbles_core.dll',
       _ => 'libvenire_bubbles_core.so',
     };
     final out = <String>[];
+    if (explicitPath != null && explicitPath.trim().isNotEmpty) {
+      out.add(explicitPath.trim());
+    }
     final envPath = Platform.environment['VENIRE_BUBBLES_LIB_PATH'];
     if (envPath != null && envPath.trim().isNotEmpty) {
       out.add(envPath.trim());
@@ -135,7 +82,7 @@ final class _RustBubbleLibrary {
       out.add('$exeDir/../Frameworks/$fileName');
     }
 
-    // Venire 统一 Rust target 缓存（Taskfile.yml 默认 /Volumes/BOX/rossi-target）
+    // Venire 统一 Rust target 缓存（默认 /Volumes/BOX/rossi-target）
     final cargoTarget = Platform.environment['CARGO_TARGET_DIR'];
     if (cargoTarget != null && cargoTarget.trim().isNotEmpty) {
       out.add('${cargoTarget.trim()}/release/$fileName');
@@ -159,106 +106,80 @@ final class _RustBubbleLibrary {
     return out;
   }
 
-  T withCString<T>(String value, T Function(ffi.Pointer<ffi.Char> ptr) body) {
-    final bytes = utf8.encode(value);
-    final cap = bytes.length + 1;
-    final raw = alloc(cap);
-    try {
-      final view = raw.asTypedList(cap);
-      view.setAll(0, bytes);
-      view[bytes.length] = 0;
-      return body(raw.cast<ffi.Char>());
-    } finally {
-      dealloc(raw, cap);
-    }
-  }
-
-  String readAndFreeCString(ffi.Pointer<ffi.Char> ptr) {
-    if (ptr == ffi.nullptr) return '';
-    try {
-      final bytes = <int>[];
-      final u8 = ptr.cast<ffi.Uint8>();
-      var offset = 0;
-      while (true) {
-        final b = (u8 + offset).value;
-        if (b == 0) break;
-        bytes.add(b);
-        offset++;
-      }
-      return utf8.decode(bytes, allowMalformed: true);
-    } finally {
-      stringFree(ptr);
-    }
-  }
-}
-
-/// 薄型 Rust 气泡状态机 FFI 句柄：所有状态迁移、LRU 休眠、摆位裁决与序列化均在 Rust 中执行。
-final class RustBubbleEngineHandle {
-  RustBubbleEngineHandle._(this._lib, this._ptr);
-
-  final _RustBubbleLibrary _lib;
-  ffi.Pointer<ffi.Void> _ptr;
-
-  static bool get isLibraryAvailable => _RustBubbleLibrary.tryLoad() != null;
-
   static RustBubbleEngineHandle? tryCreate(Map<String, Object?> initPayload) {
-    final lib = _RustBubbleLibrary.tryLoad();
-    if (lib == null) return null;
-    final encoded = jsonEncode(initPayload);
-    final ptr = lib.withCString(encoded, lib.engineNew);
-    if (ptr == ffi.nullptr) return null;
-    return RustBubbleEngineHandle._(lib, ptr);
+    if (!isLibraryAvailable) return null;
+    try {
+      final handle = bubblesEngineCreate(initJson: jsonEncode(initPayload));
+      if (handle == BigInt.zero) return null;
+      return RustBubbleEngineHandle._(handle);
+    } catch (_) {
+      return null;
+    }
   }
 
   static Map<String, Object?>? resolvePlacement(Map<String, Object?> input) {
-    final lib = _RustBubbleLibrary.tryLoad();
-    if (lib == null) return null;
-    final raw = lib.withCString(
-      jsonEncode(input),
-      (ptr) => lib.readAndFreeCString(lib.resolvePlacement(ptr)),
-    );
-    if (raw.isEmpty) return null;
-    final decoded = jsonDecode(raw);
-    return decoded is Map<String, Object?>
-        ? decoded
-        : (decoded is Map ? Map<String, Object?>.from(decoded) : null);
+    if (!isLibraryAvailable) return null;
+    try {
+      final raw = bubblesResolvePlacement(inputJson: jsonEncode(input));
+      if (raw.isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      return decoded is Map<String, Object?>
+          ? decoded
+          : (decoded is Map ? Map<String, Object?>.from(decoded) : null);
+    } catch (_) {
+      return null;
+    }
   }
 
   static int? estimateBytes(Map<String, Object?> input) {
-    final lib = _RustBubbleLibrary.tryLoad();
-    if (lib == null) return null;
-    return lib.withCString(jsonEncode(input), lib.estimateBytes);
+    if (!isLibraryAvailable) return null;
+    try {
+      return bubblesEstimateBytes(inputJson: jsonEncode(input));
+    } catch (_) {
+      return null;
+    }
   }
 
   Map<String, Object?>? dispatch(Map<String, Object?> command) {
-    if (_ptr == ffi.nullptr) return null;
-    final raw = _lib.withCString(
-      jsonEncode(command),
-      (ptr) => _lib.readAndFreeCString(_lib.engineDispatch(_ptr, ptr)),
-    );
-    if (raw.isEmpty) return null;
-    final decoded = jsonDecode(raw);
-    if (decoded is Map) {
-      return Map<String, Object?>.from(decoded);
+    if (_disposed || !isLibraryAvailable) return null;
+    try {
+      final raw = bubblesEngineDispatch(
+        handle: _handle,
+        commandJson: jsonEncode(command),
+      );
+      if (raw.isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        return Map<String, Object?>.from(decoded);
+      }
+      return null;
+    } catch (_) {
+      return null;
     }
-    return null;
   }
 
   Map<String, Object?>? snapshot() {
-    if (_ptr == ffi.nullptr) return null;
-    final raw = _lib.readAndFreeCString(_lib.engineSnapshot(_ptr));
-    if (raw.isEmpty) return null;
-    final decoded = jsonDecode(raw);
-    if (decoded is Map) {
-      return Map<String, Object?>.from(decoded);
+    if (_disposed || !isLibraryAvailable) return null;
+    try {
+      final raw = bubblesEngineSnapshot(handle: _handle);
+      if (raw.isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        return Map<String, Object?>.from(decoded);
+      }
+      return null;
+    } catch (_) {
+      return null;
     }
-    return null;
   }
 
   void dispose() {
-    if (_ptr != ffi.nullptr) {
-      _lib.engineFree(_ptr);
-      _ptr = ffi.nullptr;
+    if (!_disposed && isLibraryAvailable) {
+      _disposed = true;
+      try {
+        bubblesEngineDispose(handle: _handle);
+      } catch (_) {}
+      _handle = BigInt.zero;
     }
   }
 }

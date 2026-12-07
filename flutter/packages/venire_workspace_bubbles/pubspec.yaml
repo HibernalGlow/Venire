@@ -9,6 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_rust_bridge: 2.12.0
   venire_design_system: any
 
 dev_dependencies:

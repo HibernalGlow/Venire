@@ -1,9 +1,15 @@
-/// Web / 非 FFI 平台的空桩实现（自动回退至同构纯 Dart 引擎）。
+/// 非原生平台（如 Web）FRB 初始化空实现：自动回退至同构内存状态机。
+Future<bool> ensureVenireBubblesRustInitialized({String? libraryPath}) async =>
+    false;
+
+/// 非 FFI 平台（如 Web）占位句柄：自动回退至同构内存状态机。
 final class RustBubbleEngineHandle {
+  static bool get isLibraryAvailable => false;
+
+  static Future<bool> ensureInitialized({String? libraryPath}) async => false;
+
   static RustBubbleEngineHandle? tryCreate(Map<String, Object?> initPayload) =>
       null;
-
-  static bool get isLibraryAvailable => false;
 
   static Map<String, Object?>? resolvePlacement(Map<String, Object?> input) =>
       null;
