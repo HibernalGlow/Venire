@@ -123,7 +123,7 @@ class _PtiloNovelWorkspaceViewState extends State<PtiloNovelWorkspaceView> {
             ),
           ),
         ),
-        // 右上角精简悬浮岛：保留气泡返回与低频的系列目录 / 合并工作室 / 外部移交入口
+        // 右上角精简悬浮岛：保留「收起到气泡栏 / 悬浮↔全屏 / 关闭」与低频系列/合并入口（对齐原版 ReaderControls.kt）
         Positioned(
           top: MediaQuery.paddingOf(context).top + 10,
           right: 14,
@@ -137,9 +137,35 @@ class _PtiloNovelWorkspaceViewState extends State<PtiloNovelWorkspaceView> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
-                    tooltip: '返回气泡上级',
+                    key: const ValueKey('ptilo_novel_minimize_bubble_btn'),
+                    tooltip: '收起到气泡栏',
                     visualDensity: VisualDensity.compact,
-                    onPressed: c.bubbles.popOneLevel,
+                    onPressed: c.bubbles.collapseToFeed,
+                    icon: const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 20,
+                    ),
+                  ),
+                  IconButton(
+                    key: const ValueKey('ptilo_novel_toggle_floating_btn'),
+                    tooltip:
+                        c.bubbles.windowMode == WorkspaceWindowMode.floating
+                        ? '切换为独占全屏'
+                        : '切换为悬浮台',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: c.bubbles.toggleFloatingMode,
+                    icon: Icon(
+                      c.bubbles.windowMode == WorkspaceWindowMode.floating
+                          ? Icons.open_in_full_rounded
+                          : Icons.picture_in_picture_alt_rounded,
+                      size: 18,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: '关闭气泡',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () =>
+                        c.bubbles.dismissWorkspace(current.workspaceId),
                     icon: const Icon(Icons.close_rounded, size: 19),
                   ),
                   VenireMoreMenuButton(

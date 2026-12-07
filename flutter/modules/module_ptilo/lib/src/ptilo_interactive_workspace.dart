@@ -24,6 +24,9 @@ import 'ptilo_reader_handoff.dart';
 import 'ptilo_me_page.dart';
 import 'ptilo_ranking_and_search_views.dart';
 import 'ptilo_recommend_view.dart';
+import 'ptilo_recommendation_paging.dart';
+import 'ptilo_recommendation_history_page.dart';
+import 'ptilo_recommended_artists_store.dart';
 import 'ptilo_settings_store.dart';
 import 'ptilo_settings_view.dart';
 import 'ptilo_theme_sync.dart';
@@ -32,6 +35,8 @@ import 'ptilo_ui_strings_scope.dart';
 import 'ptilo_utility_views.dart' show PtiloDownloadsView, PtiloStatsView;
 import 'ptilo_vector_icons.dart';
 import 'ptilo_workspace_controller.dart';
+import 'ptilo_workspace_switcher.dart';
+import 'ptilo_workspace_switcher_state.dart';
 
 part 'ptilo_mobile_recommend_feed.dart';
 part 'ptilo_quick_hub_overlay.dart';
@@ -65,6 +70,7 @@ class PtiloInteractiveWorkspace extends StatefulWidget {
 class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
   late final PtiloWorkspaceController _controller;
   late final PtiloSettingsStore _settingsStore;
+  late final PtiloWorkspaceRegistryController _workspaceRegistry;
 
   PtiloTab _activeTab = PtiloTab.discover;
   PtiloTab _previousDockTab = PtiloTab.discover;
@@ -91,6 +97,8 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
   PtiloWorkspaceController get controllerForTest => _controller;
 
   void _syncBubbleRestoreSetting() {
+    _controller.autoLoadMoreRecommendations = _settingsStore.boolValue('browsing.autoLoadMoreRecommendations', false);
+    _controller.noRefreshRecommendedArtists = !_settingsStore.boolValue('browsing.recommendedArtistsRefreshOnEnter', false);
     _controller.setRestoreBubblesOnStartup(
       _settingsStore.boolValue('navigation.restoreBubblesOnStartup', true),
     );
@@ -102,9 +110,13 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
     _controller = PtiloWorkspaceController(client: widget.client);
     _settingsStore =
         widget.settingsStore ?? PtiloSettingsStore(client: _controller.client);
+    _workspaceRegistry = PtiloWorkspaceRegistryController(
+      client: _controller.client,
+    );
     _syncBubbleRestoreSetting();
     _settingsStore.addListener(_syncBubbleRestoreSetting);
     _controller.hydrateFromBackend();
+    _workspaceRegistry.refresh();
     _settingsStore.hydrate().then((_) {
       if (!mounted) return;
       applyHydratedSettingsToController(
@@ -124,6 +136,7 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
   void dispose() {
     _settingsStore.removeListener(_syncBubbleRestoreSetting);
     if (widget.settingsStore == null) _settingsStore.dispose();
+    _workspaceRegistry.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -245,6 +258,7 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
     });
     switch (tab) {
       case PtiloTab.following:
+        _controller.loadAuxiliaryRecommendations(PtiloRecommendationType.artist, onEnter: true);
         if (_controller.followingItems.isEmpty) {
           _controller.loadFollowingFeed(refresh: true);
         }
@@ -301,6 +315,7 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
         _controller,
         _controller.bubbles,
         _settingsStore,
+        _workspaceRegistry,
       ]),
       builder: (context, _) {
         final dockConfig = PtiloDockConfig.fromSettings(
@@ -359,6 +374,18 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
             inSwimlane: widget.embedded,
             child: PtiloNavigationShell(
               activeTab: _activeTab,
+              brandLabel: _workspaceRegistry.activeWorkspace?.name,
+              brandWrapper: (ctx, brand) => PtiloWorkspaceSwitcherAnchor(
+                registry: _workspaceRegistry,
+                workspaceController: _controller,
+                onWorkspaceSwitched: (active) async {
+                  final defaultSrc = active.defaultSearchInstanceId;
+                  if (defaultSrc != null && defaultSrc.isNotEmpty) {
+                    _controller.selectSearchSource(defaultSrc);
+                  }
+                },
+                child: brand,
+              ),
               visibleTabs: dockConfig.visibleTabs,
               hasCustomTabOrder: dockConfig.hasCustomOrder,
               labelDisplayMode: dockConfig.labelDisplayMode,
@@ -483,12 +510,31 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                         onOpenArtist: _controller.openArtistBubble,
                         onOpenQuickReview: () =>
                             _onSelectTab(PtiloTab.quickReview),
+                        onOpenRecommendedArtists: () => showPtiloArtistRecommendations(context, _controller, _openDetail),
                       ),
                       PtiloSearchView(
                         controller: _controller,
                         settingsStore: _settingsStore,
                         onOpenDetail: _openDetail,
                         onOpenArtist: _controller.openArtistBubble,
+                        onPopOutToBubble: () {
+                          if (_activeTab == PtiloTab.search) {
+                            setState(() => _activeTab = _previousDockTab);
+                          }
+                          _controller.bubbles.openSpecialPanel(
+                            SpecialPanelKind.search,
+                            initialWindowMode: WorkspaceWindowMode.floating,
+                          );
+                        },
+                        onPopOutLocalRankingToBubble: () {
+                          if (_activeTab == PtiloTab.search) {
+                            setState(() => _activeTab = _previousDockTab);
+                          }
+                          _controller.bubbles.openSpecialPanel(
+                            SpecialPanelKind.localRanking,
+                            initialWindowMode: WorkspaceWindowMode.floating,
+                          );
+                        },
                       ),
                       PtiloLibraryView(
                         controller: _controller,
@@ -518,11 +564,15 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                         onToggleBookmark: _controller.toggleBookmark,
                         onToggleKeep: _controller.toggleKeep,
                         onOpenArtist: _controller.openArtistBubble,
-                        onTogglePresentation: () =>
-                            _controller.bubbles.openSpecialPanel(
-                              SpecialPanelKind.quickReview,
-                              initialWindowMode: WorkspaceWindowMode.floating,
-                            ),
+                        onTogglePresentation: () {
+                          if (_activeTab == PtiloTab.quickReview) {
+                            setState(() => _activeTab = _previousDockTab);
+                          }
+                          _controller.bubbles.openSpecialPanel(
+                            SpecialPanelKind.quickReview,
+                            initialWindowMode: WorkspaceWindowMode.floating,
+                          );
+                        },
                       ),
                       PtiloStatsView(
                         controller: _controller,
@@ -561,6 +611,15 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                         onBack: isPhone
                             ? () => _onSelectTab(_previousDockTab)
                             : null,
+                        onPopOutToBubble: () {
+                          if (_activeTab == PtiloTab.settings) {
+                            setState(() => _activeTab = _previousDockTab);
+                          }
+                          _controller.bubbles.openSpecialPanel(
+                            SpecialPanelKind.settings,
+                            initialWindowMode: WorkspaceWindowMode.floating,
+                          );
+                        },
                       ),
                     ],
                   );
@@ -591,6 +650,10 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                         settingsStore: _settingsStore,
                         onOpenDetail: _openDetail,
                         onHandoffNovelToFushi: handoffNovelForTest,
+                        onSelectMainTab: _onSelectTab,
+                        sidebarExpanded: effectiveSidebarExpanded,
+                        onToggleSidebarExpanded: () =>
+                            _toggleSidebarExpanded(effectiveSidebarExpanded),
                       ),
                     );
                     viewKey =
@@ -608,6 +671,12 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                         initialPage: _selectedDetailPage,
                         background: baseContent,
                         onClose: () => setState(() => _selectedDetail = null),
+                        onPinToBubble: () {
+                          final art = _selectedDetail!;
+                          final page = _selectedDetailPage;
+                          setState(() => _selectedDetail = null);
+                          _controller.pinArtworkToBubble(art, page: page);
+                        },
                         onOpenArtwork: _openDetail,
                         onOpenTagSearch: _openTagSearch,
                         onSearchTagFromMenu: _openTagSearchInBubble,
@@ -633,19 +702,9 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
 
                   return Stack(
                     children: [
-                      PageTransitionSwitcher(
-                        duration: reduceMotion
-                            ? Duration.zero
-                            : VenireMotion.defaultEffects,
-                        layoutBuilder: (entries) =>
-                            Stack(fit: StackFit.expand, children: entries),
-                        transitionBuilder:
-                            (child, primaryAnimation, secondaryAnimation) =>
-                                FadeThroughTransition(
-                                  animation: primaryAnimation,
-                                  secondaryAnimation: secondaryAnimation,
-                                  child: child,
-                                ),
+                      VenireStateSwitcher(
+                        expand: true,
+                        duration: reduceMotion ? Duration.zero : null,
                         child: KeyedSubtree(
                           key: ValueKey(viewKey),
                           child: activeView,

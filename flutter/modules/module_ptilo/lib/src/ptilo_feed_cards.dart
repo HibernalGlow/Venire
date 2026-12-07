@@ -325,7 +325,11 @@ class _PtiloOverlayArtworkCardState extends State<PtiloOverlayArtworkCard> {
                               i < mediaUrls.length.clamp(0, 5);
                               i++
                             )
-                              Container(
+                              AnimatedContainer(
+                                duration: context.venireMotionDuration(
+                                  VenireMotion.fastEffects,
+                                ),
+                                curve: VenireMotion.standardSpatialCurve,
                                 margin: const EdgeInsets.symmetric(
                                   horizontal: 2,
                                 ),
@@ -430,7 +434,7 @@ class _PtiloOverlayArtworkCardState extends State<PtiloOverlayArtworkCard> {
       onToggleKeep: widget.onToggleKeep,
       onOpenArtist: widget.onOpenArtist,
       onQuickDownload: widget.onQuickDownload,
-      child: card,
+      child: VenireElasticPress(child: card),
     );
   }
 

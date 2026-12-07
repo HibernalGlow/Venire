@@ -152,10 +152,16 @@ class _PtiloDiscoverViewState extends State<PtiloDiscoverView> {
 
   @override
   Widget build(BuildContext context) {
-    if (_subChannel != null) {
-      return _buildSubChannelView(context);
-    }
-    return _buildShelfHomeView(context);
+    final Widget page = _subChannel != null
+        ? KeyedSubtree(
+            key: ValueKey('discover_sub_${_subChannel!.name}'),
+            child: _buildSubChannelView(context),
+          )
+        : KeyedSubtree(
+            key: const ValueKey('discover_shelf_home'),
+            child: _buildShelfHomeView(context),
+          );
+    return VenireStateSwitcher(expand: true, child: page);
   }
 
   Widget _buildShelfHomeView(BuildContext context) {
@@ -253,8 +259,13 @@ class _PtiloDiscoverViewState extends State<PtiloDiscoverView> {
                 .trending_artworks_bookmarked_in_real_time_hotworks_length(
                   ph1: hotWorks.length,
                 ),
-            onActionTap: () =>
-                setState(() => _subChannel = PtiloDiscoverChannel.ranking),
+            onActionTap: () {
+              setState(() {
+                _rankingPeriod = PtiloDiscoverRankingPeriod.day;
+                _subChannel = PtiloDiscoverChannel.ranking;
+              });
+              c.setActiveRanking(PtiloRankingDimension.day);
+            },
             child: _DiscoverHorizontalShelfList(
               items: hotWorks,
               sourcePrefix: 'hot',
@@ -277,6 +288,7 @@ class _PtiloDiscoverViewState extends State<PtiloDiscoverView> {
                 _rankingPeriod = PtiloDiscoverRankingPeriod.month;
                 _subChannel = PtiloDiscoverChannel.ranking;
               });
+              c.setActiveRanking(PtiloRankingDimension.month);
             },
             child: _DiscoverHorizontalShelfList(
               items: monthlyWorks,
@@ -568,7 +580,9 @@ class _PtiloDiscoverViewState extends State<PtiloDiscoverView> {
       PtiloDiscoverChannel.recommend => c.visibleFeedArtworks,
       PtiloDiscoverChannel.ranking => c.rankingItems.isNotEmpty
           ? c.rankingItems
-          : c.activeHotShelfList,
+          : (_rankingPeriod == PtiloDiscoverRankingPeriod.month
+              ? c.activeMonthlyShelfList
+              : c.activeHotShelfList),
       PtiloDiscoverChannel.following => c.activeFollowingList.isNotEmpty
           ? c.activeFollowingList
           : c.visibleFeedArtworks,
@@ -731,7 +745,17 @@ class _PtiloDiscoverViewState extends State<PtiloDiscoverView> {
                       PtiloStandaloneIconSquare(
                         vectorIcon: PtiloVectorIconData.refresh,
                         size: kPtiloConnectedTabHeight,
-                        onTap: c.hydrateFromBackend,
+                        onTap: () => switch (channel) {
+                          PtiloDiscoverChannel.ranking => c.loadRankingFeed(
+                            _rankingPeriod.dimension,
+                            refresh: true,
+                          ),
+                          PtiloDiscoverChannel.recommend =>
+                            c.loadRecommendFeed(refresh: true),
+                          PtiloDiscoverChannel.following =>
+                            c.loadFollowingFeed(refresh: true),
+                          PtiloDiscoverChannel.latest => c.hydrateFromBackend(),
+                        },
                       ),
                     ];
                     final trailing = Wrap(
@@ -866,10 +890,17 @@ class _PtiloDiscoverViewState extends State<PtiloDiscoverView> {
           sliver: SliverToBoxAdapter(
             child: Center(
               child: FilledButton.tonal(
+                key: const ValueKey('ptilo_discover_subchannel_load_more'),
                 style: FilledButton.styleFrom(
                   backgroundColor: scheme.surfaceContainerHigh,
                 ),
-                onPressed: () => c.loadRecommendFeed(),
+                onPressed: () => switch (channel) {
+                  PtiloDiscoverChannel.ranking =>
+                    c.loadRankingFeed(_rankingPeriod.dimension),
+                  PtiloDiscoverChannel.recommend => c.loadRecommendFeed(),
+                  PtiloDiscoverChannel.following => c.loadFollowingFeed(),
+                  PtiloDiscoverChannel.latest => c.hydrateFromBackend(),
+                },
                 child: const Text('加载更多作品'),
               ),
             ),

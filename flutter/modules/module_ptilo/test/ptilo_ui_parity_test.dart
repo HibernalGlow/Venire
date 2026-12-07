@@ -61,12 +61,14 @@ Widget _wrapPtilo({
       fontFamily: _goldenFontFamily,
     ),
   );
-  return MediaQuery(
-    data: MediaQueryData(size: viewport),
-    child: MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: themed,
-      home: PtiloInteractiveWorkspace(dispatcher: dispatcher),
+  return TranslationProvider(
+    child: MediaQuery(
+      data: MediaQueryData(size: viewport),
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: themed,
+        home: PtiloInteractiveWorkspace(dispatcher: dispatcher),
+      ),
     ),
   );
 }
@@ -92,7 +94,10 @@ void main() {
 
       // 1. 桌面端默认 Fushi 风格展开侧栏（含语义分组 + 气泡）并渲染发现区（侧栏切换收进更多菜单）
       expect(find.text('Fushi 侧栏'), findsNothing);
-      expect(find.byKey(const ValueKey('ptilo_desktop_more_menu')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('ptilo_desktop_more_menu')),
+        findsOneWidget,
+      );
       expect(find.text('探索'), findsOneWidget);
       expect(find.text('个人资产'), findsOneWidget);
       expect(find.text('收起'), findsOneWidget);
@@ -102,7 +107,9 @@ void main() {
       expect(find.text('抚云间 · 晨雾中的白面鸮'), findsWidgets);
 
       // 2. 长按侧栏开关弹出 Dock 定制面板（GAP-NAV-001，不篡改侧栏形态）
-      await tester.longPress(find.byKey(const ValueKey('ptilo_sidebar_toggle')));
+      await tester.longPress(
+        find.byKey(const ValueKey('ptilo_sidebar_toggle')),
+      );
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('ptilo_dock_customization_dialog')),
@@ -183,26 +190,19 @@ void main() {
         findsOneWidget,
       );
 
-      // 3. 验证实时多形态切换：右侧固定(46a) → 悬浮(46c) → 悬浮居中(47a) → 球冠空间(47e) → 切回经典
+      // 3. 验证实时多形态切换：右侧固定(46a) → 悬浮(46c)，不再提供旧版球冠切换
       expect(find.text('已固定'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('ptilo_detail_pin_toggle')));
       await tester.pumpAndSettle();
       expect(find.text('悬浮'), findsOneWidget);
 
-      await tester.tap(
-        find.byKey(const ValueKey('ptilo_detail_content_layout_toggle')),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('ptilo_spherical_cap_inspector')),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('经典'));
-      await tester.pumpAndSettle();
-      expect(find.text('作品详情'), findsOneWidget);
-
       await tester.tap(find.byKey(const ValueKey('ptilo_detail_more_menu')));
       await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('ptilo_detail_content_layout_toggle')),
+        findsNothing,
+      );
+      expect(find.text('切换球冠空间视图'), findsNothing);
       await tester.tap(find.text('移交 Rossi 阅读器全屏无损看图').first);
       await tester.pumpAndSettle();
       // 离线目录里的卡没有原图 URL，移交必须被拦下，不能开一个空白阅读器。
@@ -369,102 +369,117 @@ void main() {
       ]);
     });
 
-    testWidgets('全 11 个主导航 Tab 真实接入纯血 Kotlin 后端契约（榜单/搜索+标签池/Keep/屏蔽/统计/我的/下载/设置）', (
-      tester,
-    ) async {
-      const viewport = Size(1440, 900);
-      tester.view.physicalSize = viewport;
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
+    testWidgets(
+      '全 11 个主导航 Tab 真实接入纯血 Kotlin 后端契约（榜单/搜索+标签池/Keep/屏蔽/统计/我的/下载/设置）',
+      (tester) async {
+        const viewport = Size(1440, 900);
+        tester.view.physicalSize = viewport;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
 
-      final dispatcher = _RecordingDispatcher();
-      await tester.pumpWidget(
-        _wrapPtilo(viewport: viewport, dispatcher: dispatcher),
-      );
-      await tester.pumpAndSettle();
+        final dispatcher = _RecordingDispatcher();
+        await tester.pumpWidget(
+          _wrapPtilo(viewport: viewport, dispatcher: dispatcher),
+        );
+        await tester.pumpAndSettle();
 
-      // 1. 榜单 Tab：12 维榜单 + 无损二次筛选
-      await tester.tap(find.text('榜单').first);
-      await tester.pumpAndSettle();
-      expect(find.text('12 维榜单与本地热度榜'), findsOneWidget);
-      expect(find.textContaining('无损二次筛选'), findsOneWidget);
+        // 1. 榜单 Tab：12 维榜单 + 无损二次筛选
+        await tester.tap(find.text('榜单').first);
+        await tester.pumpAndSettle();
+        expect(find.text('12 维榜单与本地热度榜'), findsOneWidget);
+        expect(find.textContaining('无损二次筛选'), findsOneWidget);
 
-      // 2. 搜索 Tab：CMP 原版 5 小组件看板 + 切换「本地」Tab 创建按需标签池小库
-      await tester.tap(find.text('搜索').first);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('ptilo_search_page')), findsOneWidget);
-      expect(find.text('搜索小组件看板'), findsOneWidget);
-      expect(find.text('搜索与筛选'), findsOneWidget);
-      expect(find.text('搜索预设'), findsOneWidget);
-      expect(find.text('搜索历史与置顶'), findsOneWidget);
-      expect(find.text('收藏标签'), findsOneWidget);
-      expect(find.text('热门标签趋势'), findsOneWidget);
+        // 2. 搜索 Tab：CMP 原版 5 小组件看板 + 切换「本地」Tab 创建按需标签池小库
+        await tester.tap(find.text('搜索').first);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('ptilo_search_page')), findsOneWidget);
+        expect(find.text('搜索小组件看板'), findsOneWidget);
+        expect(find.text('搜索与筛选'), findsOneWidget);
+        expect(find.text('搜索预设'), findsOneWidget);
+        expect(find.text('搜索历史与置顶'), findsOneWidget);
+        expect(find.text('收藏标签'), findsOneWidget);
+        expect(find.text('热门标签趋势'), findsOneWidget);
 
-      await tester.tap(find.text('本地').first);
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('ptilo_pool_seed_input')),
-        'silverash',
-      );
-      await tester.tap(find.byKey(const ValueKey('ptilo_pool_create_btn')));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('标签池 · silverash'), findsOneWidget);
+        await tester.tap(find.text('本地').first);
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey('ptilo_pool_seed_input')),
+          'silverash',
+        );
+        await tester.tap(find.byKey(const ValueKey('ptilo_pool_create_btn')));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('标签池 · silverash'), findsOneWidget);
 
-      // 3. 收藏 Tab：独立本地留存 Keep 与屏蔽管理
-      await tester.tap(find.text('收藏').first);
-      await tester.pumpAndSettle();
-      expect(find.text('收藏 · 本地留存 Keep · 稍后再看 · 屏蔽'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('ptilo_library_keep_chip')));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('本地留存（Keep）完全独立'), findsOneWidget);
+        // 3. 收藏 Tab：独立本地留存 Keep 与屏蔽管理
+        await tester.tap(find.text('收藏').first);
+        await tester.pumpAndSettle();
+        expect(find.text('收藏 · 本地留存 Keep · 稍后再看 · 屏蔽'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('ptilo_library_keep_chip')));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('本地留存（Keep）完全独立'), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('ptilo_library_mute_chip')));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('ptilo_mute_tag_input')),
-        '测试屏蔽',
-      );
-      await tester.tap(find.byKey(const ValueKey('ptilo_mute_tag_add_btn')));
-      await tester.pumpAndSettle();
-      expect(find.text('已屏蔽 #测试屏蔽'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('ptilo_library_mute_chip')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey('ptilo_mute_tag_input')),
+          '测试屏蔽',
+        );
+        await tester.tap(find.byKey(const ValueKey('ptilo_mute_tag_add_btn')));
+        await tester.pumpAndSettle();
+        expect(find.text('已屏蔽 #测试屏蔽'), findsOneWidget);
 
-      // 4. 动态 / 数据 / 我的 / 下载 / 设置（含纯血 Kotlin 手势识别测试）
-      await tester.tap(find.text('动态').first);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('ptilo_following_page')), findsOneWidget);
-      expect(find.text('关注动态'), findsOneWidget);
+        // 4. 动态 / 数据 / 我的 / 下载 / 设置（含纯血 Kotlin 手势识别测试）
+        await tester.tap(find.text('动态').first);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('ptilo_following_page')),
+          findsOneWidget,
+        );
+        expect(find.text('关注动态'), findsOneWidget);
 
-      await tester.tap(find.text('数据').first);
-      await tester.pumpAndSettle();
-      expect(find.text('数据统计与性能监控中心'), findsOneWidget);
-      expect(find.textContaining('ptilo-pure-kotlin-cmp'), findsOneWidget);
+        await tester.tap(find.text('数据').first);
+        await tester.pumpAndSettle();
+        expect(find.text('数据统计与性能监控中心'), findsOneWidget);
+        expect(find.textContaining('ptilo-pure-kotlin-cmp'), findsOneWidget);
 
-      await tester.tap(find.text('我的').first);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('ptilo_me_page')), findsOneWidget);
-      expect(find.byKey(const ValueKey('me_compact_account_header')), findsOneWidget);
-      expect(find.text('收藏与足迹'), findsOneWidget);
-      expect(find.text('外观与主题'), findsOneWidget);
+        await tester.tap(find.text('我的').first);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('ptilo_me_page')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('me_compact_account_header')),
+          findsOneWidget,
+        );
+        expect(find.text('收藏与足迹'), findsOneWidget);
+        expect(find.text('外观与主题'), findsOneWidget);
 
-      await tester.drag(find.text('个人资产').first, const Offset(0, -260));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('下载').first);
-      await tester.pumpAndSettle();
-      expect(find.text('下载中心 · 可逆模板迁移'), findsOneWidget);
+        await tester.drag(find.text('个人资产').first, const Offset(0, -260));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('下载').first);
+        await tester.pumpAndSettle();
+        expect(find.text('下载中心 · 可逆模板迁移'), findsOneWidget);
 
-      await tester.tap(find.text('设置').first);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('ptilo_settings_screen')), findsOneWidget);
-      expect(find.byKey(const ValueKey('ptilo_settings_bento_home')), findsOneWidget);
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('bento_tile_gesture_commands')),
-      );
-      await tester.tap(find.byKey(const ValueKey('bento_tile_gesture_commands')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('ptilo_gesture_test_btn')));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('识别命中：○'), findsOneWidget);
-    });
+        await tester.tap(find.text('设置').first);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('ptilo_settings_screen')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('ptilo_settings_bento_home')),
+          findsOneWidget,
+        );
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('bento_tile_gesture_commands')),
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('bento_tile_gesture_commands')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('ptilo_gesture_test_btn')));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('识别命中：○'), findsOneWidget);
+      },
+    );
 
     testWidgets('Golden 截图快照生成（桌面深色发现 + 移动端浅色发现，供与原版 Ptilo 对比）', (
       tester,
@@ -491,7 +506,9 @@ void main() {
       // 2. 切换为原版双悬浮岛折叠形态截图
       await tester.tap(find.byKey(const ValueKey('ptilo_desktop_more_menu')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('ptilo_more_menu_sidebar_style')));
+      await tester.tap(
+        find.byKey(const ValueKey('ptilo_more_menu_sidebar_style')),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('ptilo_sidebar_toggle')));
       await tester.pumpAndSettle();

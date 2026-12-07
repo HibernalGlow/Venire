@@ -54,84 +54,91 @@ class _PtiloQuickHubOverlay extends StatelessWidget {
                             : 84)
                       : 88,
                 ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minWidth: 310,
-                    maxWidth: 440,
-                  ),
-                  child: Material(
-                    key: const ValueKey('ptilo_quick_hub_sheet'),
-                    color: scheme.surfaceContainerLow,
-                    elevation: 8,
-                    shadowColor: Colors.black.withValues(alpha: 0.22),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(28),
-                      side: BorderSide(
-                        color: scheme.outlineVariant.withValues(alpha: 0.6),
-                      ),
+                child: FadeScaleEnterBox(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 310,
+                      maxWidth: 440,
                     ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              Text(
-                                '快捷中枢',
-                                style: textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  color: scheme.onSurface,
+                    child: Material(
+                      key: const ValueKey('ptilo_quick_hub_sheet'),
+                      color: scheme.surfaceContainerLow,
+                      elevation: 8,
+                      shadowColor: Colors.black.withValues(alpha: 0.22),
+                      shape: RoundedSuperellipseBorder(
+                        borderRadius: BorderRadius.circular(28),
+                        side: BorderSide(
+                          color: scheme.outlineVariant.withValues(alpha: 0.6),
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  '快捷中枢',
+                                  style: textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    color: scheme.onSurface,
+                                  ),
                                 ),
-                              ),
-                              const Spacer(),
-                              Container(
-                                padding: const EdgeInsets.all(3),
-                                decoration: BoxDecoration(
-                                  color: scheme.surfaceContainerHigh,
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    for (var i = 0;
-                                        i < layoutLabels.length;
-                                        i++)
-                                      GestureDetector(
-                                        onTap: () => onChangeLayout(i),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 3,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: activeLayout == i
-                                                ? scheme.primaryContainer
-                                                : Colors.transparent,
-                                            borderRadius:
-                                                BorderRadius.circular(999),
-                                          ),
-                                          child: Text(
-                                            layoutLabels[i],
-                                            style: textTheme.labelSmall
-                                                ?.copyWith(
-                                                  fontWeight: activeLayout == i
-                                                      ? FontWeight.w700
-                                                      : FontWeight.w500,
-                                                  color: activeLayout == i
-                                                      ? scheme
-                                                          .onPrimaryContainer
-                                                      : scheme
-                                                          .onSurfaceVariant,
+                                const Spacer(),
+                                Container(
+                                  padding: const EdgeInsets.all(3),
+                                  decoration: ShapeDecoration(
+                                    color: scheme.surfaceContainerHigh,
+                                    shape: VenireShapes.pillShape,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      for (var i = 0;
+                                          i < layoutLabels.length;
+                                          i++)
+                                        GestureDetector(
+                                          onTap: () => onChangeLayout(i),
+                                          child: AnimatedContainer(
+                                            duration: context
+                                                .venireMotionDuration(
+                                                  VenireMotion.fastEffects,
                                                 ),
+                                            curve: VenireMotion
+                                                .standardSpatialCurve,
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 3,
+                                            ),
+                                            decoration: ShapeDecoration(
+                                              color: activeLayout == i
+                                                  ? scheme.primaryContainer
+                                                  : Colors.transparent,
+                                              shape: VenireShapes.pillShape,
+                                            ),
+                                            child: Text(
+                                              layoutLabels[i],
+                                              style: textTheme.labelSmall
+                                                  ?.copyWith(
+                                                    fontWeight:
+                                                        activeLayout == i
+                                                        ? FontWeight.w700
+                                                        : FontWeight.w500,
+                                                    color: activeLayout == i
+                                                        ? scheme
+                                                              .onPrimaryContainer
+                                                        : scheme
+                                                              .onSurfaceVariant,
+                                                  ),
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                              ),
                               const SizedBox(width: 6),
                               Material(
                                 color: scheme.surfaceContainerHigh,
@@ -289,6 +296,7 @@ class _PtiloQuickHubOverlay extends StatelessWidget {
               ),
             ),
           ),
+        ),
         ],
       ),
     );

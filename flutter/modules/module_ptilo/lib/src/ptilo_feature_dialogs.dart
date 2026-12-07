@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:venire_design_system/venire_design_system.dart';
 import 'package:flutter/services.dart';
 import 'package:module_ptilo/i18n/strings.g.dart';
 
@@ -22,7 +23,7 @@ Future<void> showPtiloSeriesDialog(
   required ValueChanged<String> onOpenChapter,
   String seriesId = '900',
 }) {
-  return showDialog<void>(
+  return showVenireOverlay<void>(
     context: context,
     builder: (context) {
       final scheme = Theme.of(context).colorScheme;
@@ -141,7 +142,7 @@ Future<void> showPtiloMuteDialog(
 }) {
   final customTagCtrl = TextEditingController();
 
-  return showDialog<void>(
+  return showVenireOverlay<void>(
     context: context,
     builder: (ctx) => ListenableBuilder(
       listenable: controller,
@@ -448,7 +449,7 @@ Future<void> showPtiloReverseSearchDialog(
     ),
   ];
 
-  return showDialog<void>(
+  return showVenireOverlay<void>(
     context: context,
     builder: (ctx) {
       final scheme = Theme.of(ctx).colorScheme;
@@ -648,7 +649,7 @@ Future<void> showPtiloTagWorkspaceDialog(
   PtiloWorkspaceController controller, {
   required ValueChanged<String> onSearchTag,
 }) {
-  return showDialog<void>(
+  return showVenireOverlay<void>(
     context: context,
     builder: (context) => PtiloExpressiveDialogShell(
       key: const ValueKey('ptilo_tag_workspace_dialog'),
@@ -723,7 +724,7 @@ Future<void> showPtiloSubscriptionCenterDialog(
   BuildContext context,
   PtiloWorkspaceController controller,
 ) {
-  return showDialog<void>(
+  return showVenireOverlay<void>(
     context: context,
     builder: (context) => PtiloExpressiveDialogShell(
       key: const ValueKey('ptilo_subscription_center_dialog'),

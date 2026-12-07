@@ -11,6 +11,7 @@ import 'ptilo_settings_panes_system.dart';
 import 'ptilo_settings_panes_visual.dart';
 import 'ptilo_settings_sections.dart';
 import 'ptilo_settings_store.dart';
+import 'ptilo_special_panel_bubble_actions.dart';
 import 'ptilo_workspace_controller.dart';
 
 /// 1:1 复刻原版 `PtiloSettingsScreen.kt`：
@@ -27,6 +28,11 @@ class PtiloSettingsView extends StatefulWidget {
     this.initialSection = PtiloSettingSection.cards,
     this.showBackButton = false,
     this.onBack,
+    this.onPopOutToBubble,
+    this.onMinimizeBubble,
+    this.onCloseBubble,
+    this.onToggleFloating,
+    this.isFloatingWindow = false,
   });
 
   final PtiloWorkspaceController controller;
@@ -36,6 +42,11 @@ class PtiloSettingsView extends StatefulWidget {
   final PtiloSettingSection initialSection;
   final bool showBackButton;
   final VoidCallback? onBack;
+  final VoidCallback? onPopOutToBubble;
+  final VoidCallback? onMinimizeBubble;
+  final VoidCallback? onCloseBubble;
+  final VoidCallback? onToggleFloating;
+  final bool isFloatingWindow;
 
   @override
   State<PtiloSettingsView> createState() => _PtiloSettingsViewState();
@@ -117,12 +128,26 @@ class _PtiloSettingsViewState extends State<PtiloSettingsView> {
           );
 
           if (isCompact) {
+            final reduceMotion =
+                _store.boolValue('appearance.reducedMotion', false);
             return Material(
               key: const ValueKey('ptilo_settings_screen'),
               color: _showDetailOnCompact
                   ? ptiloSettingsPaneBackground(scheme)
                   : scheme.surfaceContainerLow,
-              child: _showDetailOnCompact ? detailPane : categoryPane,
+              child: VenireStateSwitcher(
+                expand: true,
+                reverse: !_showDetailOnCompact,
+                duration: reduceMotion ? Duration.zero : null,
+                child: KeyedSubtree(
+                  key: ValueKey(
+                    _showDetailOnCompact
+                        ? 'settings_compact_detail_${_selectedSection.name}'
+                        : 'settings_compact_home',
+                  ),
+                  child: _showDetailOnCompact ? detailPane : categoryPane,
+                ),
+              ),
             );
           }
 
@@ -191,11 +216,21 @@ class _PtiloSettingsViewState extends State<PtiloSettingsView> {
                 ),
               ),
               if (_store.loading)
-                const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: FittedBox(child: M3EProgressIndicator.circular()),
+                const Padding(
+                  padding: EdgeInsets.only(right: 8),
+                  child: SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: FittedBox(child: M3EProgressIndicator.circular()),
+                  ),
                 ),
+              PtiloSpecialPanelBubbleActions(
+                onPopOutToBubble: widget.onPopOutToBubble,
+                onMinimizeBubble: widget.onMinimizeBubble,
+                onCloseBubble: widget.onCloseBubble,
+                onToggleFloating: widget.onToggleFloating,
+                isFloating: widget.isFloatingWindow,
+              ),
             ],
           ),
         ),
@@ -306,15 +341,9 @@ class _PtiloSettingsViewState extends State<PtiloSettingsView> {
           );
 
     final reduceMotion = _store.boolValue('appearance.reducedMotion', false);
-    return PageTransitionSwitcher(
-      duration: reduceMotion ? Duration.zero : VenireMotion.defaultEffects,
-      layoutBuilder: (entries) => Stack(fit: StackFit.expand, children: entries),
-      transitionBuilder: (child, primaryAnimation, secondaryAnimation) =>
-          FadeThroughTransition(
-            animation: primaryAnimation,
-            secondaryAnimation: secondaryAnimation,
-            child: child,
-          ),
+    return VenireStateSwitcher(
+      expand: true,
+      duration: reduceMotion ? Duration.zero : null,
       child: child,
     );
   }

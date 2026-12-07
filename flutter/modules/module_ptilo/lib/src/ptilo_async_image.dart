@@ -26,12 +26,9 @@ final class PtiloImageCacheCoordinator {
   String? peekCachedPath(String url) {
     final trimmed = url.trim();
     if (trimmed.isEmpty) return null;
-    final path = _pathByUrl[trimmed];
-    if (path != null && File(path).existsSync()) return path;
-    if (path != null) {
-      _pathByUrl.remove(trimmed);
-    }
-    return null;
+    // Trust in-memory map on UI thread to avoid synchronous stat() jank during
+    // masonry scrolling; missing files are evicted lazily in Image.file errorBuilder.
+    return _pathByUrl[trimmed];
   }
 
   bool hasRecentFailure(String url) {
@@ -387,8 +384,8 @@ class _PtiloAsyncImageState extends State<PtiloAsyncImage> {
               if (wasSynchronouslyLoaded) return child;
               return AnimatedOpacity(
                 opacity: frame == null ? 0.0 : 1.0,
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeOut,
+                duration: VenireMotionTheme.of(context).effectiveEffects(context),
+                curve: VenireMotionTheme.of(context).effectsCurve,
                 child: child,
               );
             },

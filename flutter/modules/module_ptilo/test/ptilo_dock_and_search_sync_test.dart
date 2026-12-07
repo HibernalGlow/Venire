@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:module_ptilo/src/ptilo_navigation_shell.dart';
+import 'package:module_ptilo/src/ptilo_settings_sections.dart';
 import 'package:module_ptilo/src/ptilo_settings_store.dart';
 import 'package:module_ptilo/src/ptilo_sync_settings_pane.dart';
 import 'package:module_ptilo/src/ptilo_workspace_controller.dart';
@@ -333,9 +334,17 @@ void main() {
           -300,
           scrollable: paneScrollable,
         );
-        await tester.ensureVisible(importZipTile);
+        await Scrollable.ensureVisible(
+          tester.element(importZipTile),
+          alignment: 0.5,
+        );
         await tester.pumpAndSettle();
-        await tester.tap(importZipTile);
+        await tester.tap(
+          find.ancestor(
+            of: importZipTile,
+            matching: find.byType(PtiloSegmentedTile),
+          ),
+        );
         await tester.pumpAndSettle();
         await tester.enterText(
           find.byKey(const ValueKey('ptilo_sync_path_dialog_input')),

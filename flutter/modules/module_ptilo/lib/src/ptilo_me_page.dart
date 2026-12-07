@@ -11,6 +11,7 @@ import 'ptilo_async_image.dart';
 import 'ptilo_me_dialogs.dart';
 import 'ptilo_me_widgets.dart';
 import 'ptilo_navigation_shell.dart';
+import 'ptilo_recommendation_history_page.dart';
 import 'ptilo_settings_store.dart';
 import 'ptilo_workspace_controller.dart';
 
@@ -173,6 +174,8 @@ class _PtiloMePageState extends State<PtiloMePage> {
                         widget.onNavigateTab(PtiloTab.following),
                   ),
                 ),
+                ListTile(leading: const Icon(Icons.history), title: Text(context.t.ptilo.recommend_history),
+                  onTap: () => openPtiloRecommendationHistory(context, widget.controller, widget.onOpenDetail, settingsStore: widget.settingsStore)),
                 SizedBox(height: isPhone ? 16 : 20),
                 _MeWorkbenchSectionHeader(
                   isEditing: _isEditing,
@@ -190,13 +193,19 @@ class _PtiloMePageState extends State<PtiloMePage> {
                         : packed.totalRows * cellHeight +
                               (packed.totalRows - 1) * spacing;
 
+                    final slotDuration = context.venireMotionDuration(
+                      VenireMotion.sidebarTransition,
+                    );
                     return SizedBox(
                       width: totalW,
                       height: totalH,
                       child: Stack(
                         children: [
                           for (final rect in packed.rects)
-                            Positioned(
+                            AnimatedPositioned(
+                              key: ValueKey('me_slot_${rect.id}'),
+                              duration: slotDuration,
+                              curve: VenireMotion.standardSpatialCurve,
                               left: rect.col * (cellW + spacing),
                               top: rect.row * (cellHeight + spacing),
                               width:

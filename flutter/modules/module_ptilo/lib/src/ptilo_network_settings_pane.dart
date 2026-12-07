@@ -8,6 +8,7 @@ import 'package:venire_design_system/venire_design_system.dart';
 
 import 'ptilo_direct_test_pane.dart';
 import 'ptilo_network_mode_settings.dart';
+import 'ptilo_network_probe_card.dart';
 import 'ptilo_network_proxy_bypass_tile.dart';
 import 'ptilo_settings_l10n.dart';
 import 'ptilo_settings_sections.dart';
@@ -56,6 +57,7 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
   final GlobalKey _secProxyDiagKey = GlobalKey();
 
   static final _imageHostModes = [
+    ('AUTO', t.ptilo.image_host_auto_race, 5),
     ('PIXIV', t.ptilo.official_native_i_pximg_net, 0),
     ('PIXIV_CAT', t.ptilo.pixiv_cat_mirror, 1),
     ('PIXIV_RE', t.ptilo.pixiv_re_mirror, 2),
@@ -144,7 +146,7 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
       Scrollable.ensureVisible(
         ctx,
         duration: VenireMotion.defaultEffects,
-        curve: Curves.easeOutCubic,
+        curve: VenireMotion.standardSpatialCurve,
       );
     }
   }
@@ -601,6 +603,11 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
                 ),
             ],
           ),
+        ),
+        const SizedBox(height: 14),
+        PtiloNetworkProbeCard(
+          controller: widget.controller,
+          settingsStore: store,
         ),
         const SizedBox(height: 14),
 

@@ -120,7 +120,7 @@ class _PtiloQuickReviewPageState extends State<PtiloQuickReviewPage> {
       widget.artworks.map((a) => a.id).toList(growable: false);
 
   Future<void> _confirmEndBatch() async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showVenireOverlay<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(t.ptilo.end_the_current_batch),
@@ -232,7 +232,7 @@ class _PtiloQuickReviewPageState extends State<PtiloQuickReviewPage> {
                 children: [
                   AnimatedSize(
                     duration: VenireMotion.fastEffects,
-                    curve: Curves.easeOutCubic,
+                    curve: VenireMotion.standardSpatialCurve,
                     child: (_headerVisible || useStackMode)
                         ? _QuickReviewExpressiveHeader(
                             controller: ctrl,

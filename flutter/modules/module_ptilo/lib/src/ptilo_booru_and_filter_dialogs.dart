@@ -24,7 +24,7 @@ Future<void> showPtiloBooruSiteEditorDialog(
     text: store.stringValue('booru.site.$siteId.apiKey', ''),
   );
 
-  return showDialog<void>(
+  return showVenireOverlay<void>(
     context: context,
     builder: (context) => PtiloExpressiveDialogShell(
       key: const ValueKey('ptilo_booru_site_editor_dialog'),
@@ -110,7 +110,7 @@ Future<void> showPtiloBooruWebVerifyDialog(
   final cookieCtrl = TextEditingController(
     text: store.stringValue('booru.site.$siteId.cookie', ''),
   );
-  return showDialog<void>(
+  return showVenireOverlay<void>(
     context: context,
     builder: (context) => PtiloExpressiveDialogShell(
       key: const ValueKey('ptilo_booru_web_verify_dialog'),
@@ -163,7 +163,7 @@ Future<void> showPtiloSearchFilterSheet(
 }) {
   final width = MediaQuery.sizeOf(context).width;
   if (width >= 640) {
-    return showDialog<void>(
+    return showVenireOverlay<void>(
       context: context,
       builder: (ctx) => Dialog(
         key: const ValueKey('ptilo_search_filter_sheet'),
@@ -613,7 +613,7 @@ Future<void> showPtiloMirrorFilterSheet(
   int matchedCount = 42,
   VoidCallback? onApply,
 }) {
-  return showDialog<void>(
+  return showVenireOverlay<void>(
     context: context,
     builder: (ctx) => ListenableBuilder(
       listenable: store,

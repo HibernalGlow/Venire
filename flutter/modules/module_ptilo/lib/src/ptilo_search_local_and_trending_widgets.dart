@@ -662,8 +662,8 @@ class _PtiloSearchMatchedArtistsStripState
     );
     _scrollController.animateTo(
       next,
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
+      duration: VenireMotion.defaultEffects,
+      curve: VenireMotion.standardSpatialCurve,
     );
   }
 

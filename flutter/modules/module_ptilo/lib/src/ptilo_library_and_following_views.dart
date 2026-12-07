@@ -965,6 +965,7 @@ class _PtiloLibraryViewState extends State<PtiloLibraryView> {
         if (_sectionIndex == 7)
           SliverFillRemaining(
             child: PtiloRecommendationHistoryView(
+              settingsStore: widget.settingsStore,
               controller: c,
               onOpenDetail: widget.onOpenDetail,
             ),

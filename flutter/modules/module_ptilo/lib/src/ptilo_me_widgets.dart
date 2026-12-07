@@ -286,7 +286,7 @@ class MeTinyBadge extends StatelessWidget {
   }
 }
 
-/// 收藏库分段胶囊按钮（1:1 复刻 CMP Expressive 顶栏分片）。
+/// 收藏库分段胶囊按钮（复用 `VenireSelectablePill` 自动继承形变与弹性按压）。
 class PtiloLibTabPill extends StatelessWidget {
   const PtiloLibTabPill({
     super.key,
@@ -306,44 +306,15 @@ class PtiloLibTabPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Material(
+    return VenireSelectablePill(
       key: pillKey,
-      color: selected ? scheme.primaryContainer : scheme.surfaceContainerHigh,
-      shape: const StadiumBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: kPtiloConnectedTabHeight,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  icon,
-                  size: 18,
-                  color: selected
-                      ? scheme.onPrimaryContainer
-                      : scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: selected
-                        ? scheme.onPrimaryContainer
-                        : scheme.onSurfaceVariant,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      selected: selected,
+      label: label,
+      icon: icon,
+      onTap: onTap,
+      minHeight: kPtiloConnectedTabHeight,
+      selectedColor: scheme.primaryContainer,
+      selectedForegroundColor: scheme.onPrimaryContainer,
     );
   }
 }
@@ -730,32 +701,26 @@ class PtiloDownloadMetricCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    return Material(
+    return VenireInteractiveSurface(
+      onTap: onTap,
+      radius: 18,
+      pressedRadius: 12,
       color: bg,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: selected ? BorderSide(color: fg, width: 1.5) : BorderSide.none,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: textTheme.labelMedium?.copyWith(color: fg)),
-              const SizedBox(height: 2),
-              Text(
-                '$value',
-                style: textTheme.headlineSmall?.copyWith(
-                  color: fg,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
+      side: selected ? BorderSide(color: fg, width: 1.5) : BorderSide.none,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: textTheme.labelMedium?.copyWith(color: fg)),
+          const SizedBox(height: 2),
+          Text(
+            '$value',
+            style: textTheme.headlineSmall?.copyWith(
+              color: fg,
+              fontWeight: FontWeight.w800,
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

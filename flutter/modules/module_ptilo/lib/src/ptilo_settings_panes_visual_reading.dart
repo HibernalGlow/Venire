@@ -381,6 +381,20 @@ extension _PtiloVisualSettingsReadingPanes on _PtiloVisualSettingsDetailPaneStat
     );
 
     return [
+      PtiloSegmentedSwitchTile(
+        index: 0, count: 2, icon: Icons.refresh,
+        title: context.t.ptilo.recommend_artists_no_refresh,
+        subtitle: context.t.ptilo.recommend_artists_no_refresh_hint,
+        value: !settingsStore.boolValue('browsing.recommendedArtistsRefreshOnEnter', false),
+        onChanged: (value) => settingsStore.setValue('browsing.recommendedArtistsRefreshOnEnter', !value),
+      ),
+      PtiloSegmentedSwitchTile(
+        index: 1, count: 2, icon: Icons.expand_more,
+        title: context.t.ptilo.recommend_auto_more,
+        subtitle: context.t.ptilo.recommend_auto_more_hint,
+        value: settingsStore.boolValue('browsing.autoLoadMoreRecommendations', false),
+        onChanged: (value) => settingsStore.setValue('browsing.autoLoadMoreRecommendations', value),
+      ),
       KeyedSubtree(
         key: _jumpKeys[0],
         child: PtiloSettingsSectionHeading(

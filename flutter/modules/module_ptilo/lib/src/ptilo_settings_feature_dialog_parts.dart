@@ -22,7 +22,7 @@ Future<void> showPtiloArtistDialog(
   var followed = initialFollowed;
   var tab = 0;
 
-  return showDialog<void>(
+  return showVenireOverlay<void>(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) {
@@ -289,7 +289,7 @@ Future<void> showPtiloPrimeTagsDialog(
   final searchCtrl = TextEditingController();
   var query = '';
 
-  return showDialog<void>(
+  return showVenireOverlay<void>(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) {
@@ -438,7 +438,7 @@ Future<String?> showPtiloRankingDatePickerDialog(
   String fmtIso(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-  return showDialog<String>(
+  return showVenireOverlay<String>(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) {
@@ -768,7 +768,7 @@ Future<void> showPtiloRecommendedArtistsDialog(
     ),
   ];
 
-  return showDialog<void>(
+  return showVenireOverlay<void>(
     context: context,
     builder: (ctx) {
       final scheme = Theme.of(ctx).colorScheme;

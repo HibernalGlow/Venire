@@ -14,6 +14,17 @@ void main() {
   setUpAll(() => LocaleSettings.setLocale(AppLocale.zhCn));
   test('Schema 目录完整覆盖 376 项 Kotlin PtiloSettings 字段且按分区可检索', () {
     expect(kAllPtiloSettingFieldSpecs.length, greaterThanOrEqualTo(376));
+    expect(
+      kAllPtiloSettingFieldSpecs.any(
+        (field) => field.key == 'cards.detailContentLayout',
+      ),
+      isTrue,
+    );
+    expect(
+      ptiloSettingFieldsForSection('cards')
+          .any((field) => field.key == 'cards.detailContentLayout'),
+      isFalse,
+    );
     expect(ptiloSettingFieldsForSection('cards'), isNotEmpty);
     expect(ptiloSettingFieldsForSection('navigation'), isNotEmpty);
     expect(ptiloSettingFieldsForSection('download'), isNotEmpty);
@@ -138,10 +149,7 @@ void main() {
         ),
       ),
     );
-    expect(
-      find.byKey(const ValueKey('ptilo_danmaku_overlay')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('ptilo_danmaku_overlay')), findsOneWidget);
     expect(find.text('神仙画风'), findsOneWidget);
   });
 }
