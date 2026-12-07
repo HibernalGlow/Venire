@@ -1,4 +1,4 @@
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 
 /// Holds only the account-bound view projection. Rust chooses the next page
 /// and owns the persisted ordering and real Pixiv cursor.

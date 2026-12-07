@@ -7,6 +7,8 @@ import 'ptilo_settings_sections.dart';
 import 'ptilo_settings_store.dart';
 import 'ptilo_workspace_controller.dart';
 
+export 'ptilo_mirror_filter_dialog.dart' show showPtiloMirrorFilterSheet;
+
 /// 1:1 对齐 `PtiloBooruSiteEditorDialog.kt`：Booru 站点名称、Base URL、账号与 API Key 编辑器。
 Future<void> showPtiloBooruSiteEditorDialog(
   BuildContext context, {
@@ -171,7 +173,7 @@ Future<void> showPtiloSearchFilterSheet(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 740, maxHeight: 680),
+          constraints: const BoxConstraints(maxWidth: 980, maxHeight: 720),
           child: _SearchFilterContent(
             store: store,
             query: query,
@@ -263,214 +265,443 @@ class _SearchFilterContentState extends State<_SearchFilterContent> {
             hideBookmarked,
           ].where((v) => v).length;
 
-          Widget chipGroup(
-            String title,
-            String? badge,
-            List<(String, String)> items,
+          Widget bentoCard(Widget content) => Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: content,
+          );
+
+          Widget tonalPillRow(
+            List<(String, String, IconData?)> items,
             String current,
             String key,
           ) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          title,
-                          style: tt.labelLarge?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
+            return Row(
+              children: [
+                for (var i = 0; i < items.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 6),
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => store.setValue(key, items[i].$1),
+                      child: Container(
+                        height: 36,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        decoration: BoxDecoration(
+                          color: current == items[i].$1
+                              ? scheme.primaryContainer
+                              : scheme.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        alignment: Alignment.center,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (items[i].$3 != null) ...[
+                              Icon(
+                                items[i].$3,
+                                size: 15,
+                                color: current == items[i].$1
+                                    ? scheme.onPrimaryContainer
+                                    : scheme.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 4),
+                            ],
+                            Flexible(
+                              child: Text(
+                                items[i].$2,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: tt.labelMedium?.copyWith(
+                                  fontWeight: current == items[i].$1
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                  color: current == items[i].$1
+                                      ? scheme.onPrimaryContainer
+                                      : scheme.onSurface,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      if (badge != null)
-                        Text(
-                          badge,
-                          style: tt.labelSmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final it in items)
-                        ChoiceChip(
-                          label: Text(it.$2),
-                          selected: current == it.$1,
-                          onSelected: (_) => store.setValue(key, it.$1),
-                        ),
-                    ],
+                    ),
                   ),
                 ],
-              ),
+              ],
             );
           }
 
           final leftCol = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              chipGroup(
-                ptiloL10n(context, '排序方式', 'Sort By'),
-                null,
-                [
-                  ('popular_desc', ptiloL10n(context, '热度高', 'Popular')),
-                  ('date_desc', ptiloL10n(context, '最新', 'Newest')),
-                  ('date_asc', ptiloL10n(context, '最早', 'Oldest')),
-                  ('popular_male', ptiloL10n(context, '男性向', 'Male Pop')),
-                  ('popular_female', ptiloL10n(context, '女性向', 'Female Pop')),
-                  ('preview', ptiloL10n(context, '预览', 'Preview')),
-                ],
-                sort,
-                'search.sort',
+              bentoCard(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      ptiloL10n(context, '排序方式', 'Sort By'),
+                      style: tt.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    tonalPillRow(
+                      [
+                        ('popular_desc', ptiloL10n(context, '按热度', 'Popular'), null),
+                        ('date_desc', ptiloL10n(context, '最新', 'Newest'), null),
+                        ('date_asc', ptiloL10n(context, '最早', 'Oldest'), null),
+                        ('popular_male', ptiloL10n(context, '男性向', 'Male'), null),
+                        ('popular_female', ptiloL10n(context, '女性向', 'Female'), null),
+                        ('preview', ptiloL10n(context, '预览', 'Preview'), null),
+                      ],
+                      sort,
+                      'search.sort',
+                    ),
+                  ],
+                ),
               ),
-              chipGroup(
-                ptiloL10n(context, 'users入り 热度门槛', 'users入り Threshold'),
-                ptiloL10n(context, '非会员可用', 'Free Users OK'),
-                [
-                  ('none', ptiloL10n(context, '不限', 'Any')),
-                  ('1000', '1k'),
-                  ('5000', '5k'),
-                  ('10000', '10k'),
-                  ('50000', '50k'),
-                  ('100000', '100k'),
-                ],
-                usersThreshold,
-                'search.usersThreshold',
+              bentoCard(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            ptiloL10n(
+                              context,
+                              'users入り 热度门槛',
+                              'users入り Threshold',
+                            ),
+                            style: tt.labelLarge?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          ptiloL10n(context, '非会员可用', 'Free Users OK'),
+                          style: tt.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    tonalPillRow(
+                      [
+                        ('none', ptiloL10n(context, '不限', 'Any'), null),
+                        ('1000', '1k', null),
+                        ('5000', '5k', null),
+                        ('10000', '10k', null),
+                        ('50000', '50k', null),
+                        ('100000', '100k', null),
+                      ],
+                      usersThreshold,
+                      'search.usersThreshold',
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Divider(
+                        height: 1,
+                        color: scheme.outlineVariant.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    Text(
+                      ptiloL10n(context, '官方收藏区间', 'Bookmark Tier'),
+                      style: tt.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    tonalPillRow(
+                      [
+                        ('1000', '1000+', null),
+                        ('500', '500~', null),
+                        ('300', '300~', null),
+                        ('100', '100~', null),
+                        ('50', '50~', null),
+                        ('custom', ptiloL10n(context, '自定义', 'Custom'), null),
+                      ],
+                      minBookmarks,
+                      'search.minBookmarks',
+                    ),
+                  ],
+                ),
               ),
-              chipGroup(
-                ptiloL10n(context, '官方收藏区间', 'Bookmark Tier'),
-                null,
-                [
-                  ('1000', '1000+'),
-                  ('500', '500~'),
-                  ('300', '300~'),
-                  ('100', '100~'),
-                  ('50', '50~'),
-                  ('custom', ptiloL10n(context, '自定义', 'Custom')),
-                ],
-                minBookmarks,
-                'search.minBookmarks',
-              ),
-              chipGroup(
-                ptiloL10n(context, '投稿时间', 'Post Time'),
-                null,
-                [
-                  ('24h', '24h'),
-                  ('7d', ptiloL10n(context, '1周', '1W')),
-                  ('1m', ptiloL10n(context, '1月', '1M')),
-                  ('6m', ptiloL10n(context, '半年', '6M')),
-                  ('1y', ptiloL10n(context, '1年', '1Y')),
-                  ('custom', ptiloL10n(context, '指定', 'Range')),
-                ],
-                timeRange,
-                'search.timeRange',
+              bentoCard(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      ptiloL10n(context, '投稿时间', 'Post Time'),
+                      style: tt.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    tonalPillRow(
+                      [
+                        ('24h', '24h', null),
+                        ('7d', ptiloL10n(context, '1周', '1W'), null),
+                        ('1m', ptiloL10n(context, '1月', '1M'), null),
+                        ('6m', ptiloL10n(context, '半年', '6M'), null),
+                        ('1y', ptiloL10n(context, '1年', '1Y'), null),
+                        ('custom', ptiloL10n(context, '指定', 'Range'), null),
+                      ],
+                      timeRange,
+                      'search.timeRange',
+                    ),
+                  ],
+                ),
               ),
             ],
           );
 
           final rightCol = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              chipGroup(
-                ptiloL10n(context, '画幅与清晰度', 'Ratio & Resolution'),
-                null,
-                [
-                  ('landscape', ptiloL10n(context, '横图', 'Wide')),
-                  ('portrait', ptiloL10n(context, '竖图', 'Tall')),
-                  ('square', ptiloL10n(context, '方图', 'Square')),
-                ],
-                ratio,
-                'search.aspect',
-              ),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final r in const [
-                    ('gt3000', '> 3000px'),
-                    ('1k_3k', '1k~3k'),
-                    ('le999', '≤ 999px'),
-                  ])
-                    ChoiceChip(
-                      label: Text(r.$2),
-                      selected: resolution == r.$1,
-                      onSelected: (_) =>
-                          store.setValue('search.resolution', r.$1),
+              bentoCard(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      ptiloL10n(context, '画幅与清晰度', 'Ratio & Resolution'),
+                      style: tt.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              chipGroup(
-                ptiloL10n(context, '作品类型', 'Artwork Type'),
-                null,
-                [
-                  ('illust_ugoira', ptiloL10n(context, '插画+动图', 'Illust+Gif')),
-                  ('illust', ptiloL10n(context, '仅插画', 'Illust')),
-                  ('ugoira', ptiloL10n(context, '仅动图', 'Ugoira')),
-                  ('manga', ptiloL10n(context, '仅漫画', 'Manga')),
-                ],
-                workType,
-                'search.workType',
-              ),
-              chipGroup(
-                ptiloL10n(context, '内容分级与 AI', 'Rating & AI'),
-                null,
-                [
-                  ('EXCLUDE_AI', t.ptilo.hide_ai),
-                  ('ONLY_AI', t.ptilo.ai_only),
-                ],
-                aiMode,
-                'search.aiMode',
-              ),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final r in [
-                    ('SAFE', t.ptilo.all_ages_only),
-                    ('R18', t.ptilo.r_18_only),
-                  ])
-                    ChoiceChip(
-                      label: Text(r.$2),
-                      selected: r18Mode == r.$1,
-                      onSelected: (_) => store.setValue('search.r18Mode', r.$1),
+                    const SizedBox(height: 8),
+                    tonalPillRow(
+                      [
+                        (
+                          'landscape',
+                          ptiloL10n(context, '横图', 'Wide'),
+                          Icons.crop_landscape_rounded,
+                        ),
+                        (
+                          'portrait',
+                          ptiloL10n(context, '竖图', 'Tall'),
+                          Icons.crop_portrait_rounded,
+                        ),
+                        (
+                          'square',
+                          ptiloL10n(context, '方形', 'Square'),
+                          Icons.crop_square_rounded,
+                        ),
+                      ],
+                      ratio,
+                      'search.aspect',
                     ),
-                ],
+                    const SizedBox(height: 8),
+                    tonalPillRow(
+                      const [
+                        ('gt3000', '≥ 3000px', null),
+                        ('1k_3k', '1k~3k', null),
+                        ('le999', '≤ 999px', null),
+                      ],
+                      resolution,
+                      'search.resolution',
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 10),
-              PtiloSegmentedSwitchTile(
-                index: 0,
-                count: 2,
-                title: t.ptilo.hide_bookmarked_artworks,
-                subtitle: ptiloL10n(
-                  context,
-                  '隐藏已加入收藏夹的画作',
-                  'Hide works already in bookmarks',
+              bentoCard(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      ptiloL10n(context, '作品类别', 'Artwork Type'),
+                      style: tt.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    tonalPillRow(
+                      [
+                        (
+                          'illust_ugoira',
+                          ptiloL10n(context, '插画+动图', 'Illust+Gif'),
+                          null,
+                        ),
+                        ('illust', ptiloL10n(context, '仅插画', 'Illust'), null),
+                        ('ugoira', ptiloL10n(context, '仅动图', 'Ugoira'), null),
+                        ('manga', ptiloL10n(context, '仅漫画', 'Manga'), null),
+                      ],
+                      workType,
+                      'search.workType',
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Divider(
+                        height: 1,
+                        color: scheme.outlineVariant.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    Text(
+                      ptiloL10n(context, '内容分级与 AI', 'Rating & AI'),
+                      style: tt.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        for (final entry in [
+                          (
+                            'EXCLUDE_AI',
+                            ptiloL10n(context, '屏蔽 AI', 'Hide AI'),
+                            'search.aiMode',
+                            aiMode == 'EXCLUDE_AI',
+                          ),
+                          (
+                            'ONLY_AI',
+                            ptiloL10n(context, '仅看 AI', 'AI Only'),
+                            'search.aiMode',
+                            aiMode == 'ONLY_AI',
+                          ),
+                          (
+                            'SAFE',
+                            ptiloL10n(context, '全年龄', 'Safe'),
+                            'search.r18Mode',
+                            r18Mode == 'SAFE',
+                          ),
+                          (
+                            'R18',
+                            ptiloL10n(context, '仅 R-18', 'R-18'),
+                            'search.r18Mode',
+                            r18Mode == 'R18',
+                          ),
+                        ]) ...[
+                          if (entry.$1 != 'EXCLUDE_AI')
+                            const SizedBox(width: 6),
+                          Expanded(
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: () => store.setValue(
+                                entry.$3,
+                                entry.$4 ? 'ALL' : entry.$1,
+                              ),
+                              child: Container(
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  color: entry.$4
+                                      ? scheme.primaryContainer
+                                      : scheme.surfaceContainerHigh,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  entry.$2,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: tt.labelMedium?.copyWith(
+                                    fontWeight: entry.$4
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                    color: entry.$4
+                                        ? scheme.onPrimaryContainer
+                                        : scheme.onSurface,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
                 ),
-                value: hideBookmarked,
-                onChanged: (v) => store.setValue('search.hideBookmarked', v),
               ),
-              PtiloSegmentedSwitchTile(
-                index: 1,
-                count: 2,
-                title: ptiloL10n(
-                  context,
-                  '屏蔽列表过滤作品',
-                  'Filter by Mute Rules',
+              bentoCard(
+                Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                ptiloL10n(
+                                  context,
+                                  '过滤已收藏作品',
+                                  'Hide Bookmarked',
+                                ),
+                                style: tt.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                ptiloL10n(
+                                  context,
+                                  '隐藏你已加入收藏夹的插画',
+                                  'Hide works already in bookmarks',
+                                ),
+                                style: tt.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        VenireSwitch(
+                          value: hideBookmarked,
+                          onChanged: (v) =>
+                              store.setValue('search.hideBookmarked', v),
+                        ),
+                      ],
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Divider(
+                        height: 1,
+                        color: scheme.outlineVariant.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                ptiloL10n(
+                                  context,
+                                  '屏蔽疑似违规作品',
+                                  'Filter by Mute Rules',
+                                ),
+                                style: tt.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                ptiloL10n(
+                                  context,
+                                  '由服务端剔除可能妨碍搜索的作品',
+                                  'Exclude works matching mute rules',
+                                ),
+                                style: tt.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        VenireSwitch(
+                          value: applyMutes,
+                          onChanged: (v) =>
+                              store.setValue('search.applyMutes', v),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-                subtitle: ptiloL10n(
-                  context,
-                  '依据黑名单屏蔽不感兴趣的作品',
-                  'Exclude works matching mute rules',
-                ),
-                value: applyMutes,
-                onChanged: (v) => store.setValue('search.applyMutes', v),
               ),
             ],
           );
@@ -480,7 +711,7 @@ class _SearchFilterContentState extends State<_SearchFilterContent> {
               : ' ${usersThreshold}users入り';
 
           return Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -500,7 +731,7 @@ class _SearchFilterContentState extends State<_SearchFilterContent> {
                           ),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
+                              horizontal: 10,
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
@@ -558,7 +789,7 @@ class _SearchFilterContentState extends State<_SearchFilterContent> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Expanded(child: leftCol),
-                              const SizedBox(width: 18),
+                              const SizedBox(width: 14),
                               Expanded(child: rightCol),
                             ],
                           )
@@ -566,21 +797,31 @@ class _SearchFilterContentState extends State<_SearchFilterContent> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                const Divider(height: 1),
-                const SizedBox(height: 10),
                 Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        '${ptiloL10n(context, '最终检索词', 'Final Query')}：${widget.query}$querySuffix',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: tt.labelMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '${ptiloL10n(context, '最终检索词', 'Final Query')} · ${widget.query}$querySuffix',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: tt.labelMedium?.copyWith(
+                            color: scheme.onSurface,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),
-                    TextButton(
+                    const SizedBox(width: 10),
+                    OutlinedButton(
                       onPressed: () => Navigator.of(context).pop(),
                       child: Text(t.ptilo.close),
                     ),
@@ -603,191 +844,6 @@ class _SearchFilterContentState extends State<_SearchFilterContent> {
       ),
     );
   }
-}
-
-/// 1:1 对齐 `55_dialog_mirror_filter` (`PtiloMirrorFilterSheet.kt`)：
-/// 纯本地 SQLite 多维筛选与排序面板（排序方式 + 正反序 + 作品类型 + 画幅页数 + 分级 AI 状态 + 最低收藏热度 + 命中条数按钮）。
-Future<void> showPtiloMirrorFilterSheet(
-  BuildContext context,
-  PtiloSettingsStore store, {
-  int matchedCount = 42,
-  VoidCallback? onApply,
-}) {
-  return showVenireOverlay<void>(
-    context: context,
-    builder: (ctx) => ListenableBuilder(
-      listenable: store,
-      builder: (ctx, _) {
-        final tt = Theme.of(ctx).textTheme;
-        final sortKey = store.stringValue('mirrorFilter.sort', 'bookmarked');
-        final sortDesc = store.boolValue('mirrorFilter.sortDesc', true);
-        final workType = store.stringValue('mirrorFilter.workType', 'illust');
-        final aspect = store.stringValue('mirrorFilter.aspect', 'all');
-        final rating = store.stringValue('mirrorFilter.rating', 'all');
-        final minBookmarks = store.stringValue(
-          'mirrorFilter.minBookmarks',
-          'none',
-        );
-
-        Widget chips(
-          String title,
-          List<(String, String)> items,
-          String current,
-          String key,
-        ) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: tt.labelLarge?.copyWith(fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final it in items)
-                      ChoiceChip(
-                        label: Text(it.$2),
-                        selected: current == it.$1,
-                        onSelected: (_) => store.setValue(key, it.$1),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          );
-        }
-
-        return PtiloExpressiveDialogShell(
-          key: const ValueKey('ptilo_mirror_filter_sheet'),
-          title: ptiloL10n(context, '筛选与排序', 'Filter & Sort'),
-          subtitle: ptiloL10n(
-            context,
-            '纯本地 SQLite 实时计算，不消耗 Pixiv 请求配额',
-            'Instant local SQLite evaluation · zero Pixiv API quota used',
-          ),
-          maxWidth: 660,
-          footer: Row(
-            children: [
-              TextButton(
-                onPressed: () {
-                  store.setValue('mirrorFilter.sort', 'bookmarked');
-                  store.setValue('mirrorFilter.sortDesc', true);
-                  store.setValue('mirrorFilter.workType', 'illust');
-                  store.setValue('mirrorFilter.aspect', 'all');
-                  store.setValue('mirrorFilter.rating', 'all');
-                  store.setValue('mirrorFilter.minBookmarks', 'none');
-                },
-                child: Text(t.ptilo.reset),
-              ),
-              const Spacer(),
-              FilledButton(
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  onApply?.call();
-                },
-                child: Text(
-                  ptiloL10n(context, '查看 $matchedCount 件', 'View $matchedCount'),
-                ),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              chips(
-                ptiloL10n(context, '排序方式', 'Sort By'),
-                [
-                  ('bookmarked', ptiloL10n(context, '收藏顺序', 'Bookmark Order')),
-                  ('published', ptiloL10n(context, '发布时间', 'Published')),
-                  ('popular', ptiloL10n(context, '人气', 'Popularity')),
-                  ('views', ptiloL10n(context, '浏览量', 'Views')),
-                  ('pages', ptiloL10n(context, '页数', 'Pages')),
-                  ('aspect', ptiloL10n(context, '宽高比', 'Aspect')),
-                  ('title', ptiloL10n(context, '标题', 'Title')),
-                  ('random', ptiloL10n(context, '随机', 'Random')),
-                ],
-                sortKey,
-                'mirrorFilter.sort',
-              ),
-              PtiloConnectedPillGroup<bool>(
-                keyPrefix: 'mf_sort_dir',
-                selectedValue: sortDesc,
-                onSelected: (v) => store.setValue('mirrorFilter.sortDesc', v),
-                options: [
-                  (
-                    value: true,
-                    label: ptiloL10n(context, '从新到旧', 'Newest First'),
-                    icon: null,
-                  ),
-                  (
-                    value: false,
-                    label: ptiloL10n(context, '从旧到新', 'Oldest First'),
-                    icon: null,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              chips(
-                ptiloL10n(context, '作品类型', 'Work Type'),
-                [
-                  ('illust', ptiloL10n(context, '插画', 'Illust')),
-                  ('manga', ptiloSettingTranslations(context).ptilo.manga),
-                  ('ugoira', ptiloL10n(context, '动图', 'Ugoira')),
-                ],
-                workType,
-                'mirrorFilter.workType',
-              ),
-              chips(
-                ptiloL10n(context, '画幅与页数', 'Aspect & Pages'),
-                [
-                  ('landscape', ptiloL10n(context, '横图', 'Wide')),
-                  ('portrait', ptiloL10n(context, '竖图', 'Tall')),
-                  ('square', ptiloL10n(context, '方图', 'Square')),
-                  ('single', ptiloL10n(context, '单页', 'Single')),
-                  ('multi', ptiloL10n(context, '多页', 'Multi')),
-                ],
-                aspect,
-                'mirrorFilter.aspect',
-              ),
-              chips(
-                ptiloL10n(context, '分级、AI 与状态', 'Rating, AI & Validity'),
-                [
-                  ('safe', t.ptilo.all_ages_only),
-                  ('r18', 'R-18'),
-                  ('r18g', 'R-18G'),
-                  ('no_ai', t.ptilo.hide_ai),
-                  ('only_ai', t.ptilo.ai_only),
-                  ('valid', ptiloL10n(context, '仅有效', 'Valid')),
-                  ('invalid', ptiloL10n(context, '仅失效', 'Invalid')),
-                  ('series', ptiloL10n(context, '仅系列作品', 'Series Only')),
-                ],
-                rating,
-                'mirrorFilter.rating',
-              ),
-              chips(
-                ptiloL10n(context, '最低收藏热度', 'Min Bookmarks'),
-                [
-                  ('none', ptiloL10n(context, '不限', 'Any')),
-                  ('100', '100+'),
-                  ('500', '500+'),
-                  ('1000', '1千+'),
-                  ('5000', '5千+'),
-                  ('10000', '1万+'),
-                ],
-                minBookmarks,
-                'mirrorFilter.minBookmarks',
-              ),
-            ],
-          ),
-        );
-      },
-    ),
-  );
 }
 
 /// 1:1 对齐 `SharedLocalCollectionPoolSheet.kt` & `PresetRankingSettingsDialog.kt`。

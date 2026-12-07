@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:module_ptilo/src/ptilo_detail_and_workspace_views.dart';
 import 'package:module_ptilo/src/ptilo_detail_live_host.dart';
 import 'package:module_ptilo/src/ptilo_workspace_controller.dart';
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 import 'package:venire_quick_review/venire_quick_review.dart';
 import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 

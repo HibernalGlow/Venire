@@ -3,6 +3,7 @@ import 'package:venire_design_system/venire_design_system.dart';
 import 'package:flutter/services.dart';
 import 'package:module_ptilo/i18n/strings.g.dart';
 
+import 'ptilo_booru_diag_and_tag_tools.dart';
 import 'ptilo_settings_l10n.dart';
 import 'ptilo_settings_sections.dart';
 import 'ptilo_workspace_controller.dart';
@@ -28,54 +29,62 @@ Future<void> showPtiloSeriesDialog(
     builder: (context) {
       final scheme = Theme.of(context).colorScheme;
       final tt = Theme.of(context).textTheme;
+      final isWide = MediaQuery.sizeOf(context).width >= 680;
       return PtiloExpressiveDialogShell(
         key: const ValueKey('ptilo_series_dialog'),
         title: seriesTitle,
         subtitle:
-            '${ptiloSettingTranslations(context).ptilo.series} #$seriesId · ${t.ptilo.authorname_chapters_length_chapters(ph1: authorName, ph2: chapters.length)}',
-        maxWidth: 560,
+            '${ptiloSettingTranslations(context).ptilo.series} #$seriesId · ${ptiloL10n(context, '共 ${chapters.length} 话', '${chapters.length} works')}',
+        maxWidth: isWide ? 1120 : 560,
+        minHeight: isWide ? 700 : 320,
         child: chapters.isEmpty
-            ? Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 48),
-                alignment: Alignment.center,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
+            ? Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 36,
+                    vertical: 28,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceBright,
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      M3EShapeContainer(
+                        kind: M3EShapeKind.cookie9Sided,
+                        width: 52,
+                        height: 52,
                         color: scheme.tertiaryContainer,
-                        shape: BoxShape.circle,
+                        child: Icon(
+                          Icons.refresh_rounded,
+                          color: scheme.onTertiaryContainer,
+                        ),
                       ),
-                      child: Icon(
-                        Icons.refresh_rounded,
-                        color: scheme.onTertiaryContainer,
+                      const SizedBox(height: 14),
+                      Text(
+                        ptiloL10n(
+                          context,
+                          '该系列暂无公开作品',
+                          'No public works in this series',
+                        ),
+                        style: tt.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      ptiloL10n(
-                        context,
-                        '该系列暂无公开作品',
-                        'No public works in this series',
+                      const SizedBox(height: 6),
+                      Text(
+                        ptiloL10n(
+                          context,
+                          '请稍后重试或切换账号查看。',
+                          'Please retry later or switch account.',
+                        ),
+                        style: tt.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
-                      style: tt.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      ptiloL10n(
-                        context,
-                        '请稍后重试或切换账号查看。',
-                        'Please retry later or switch account.',
-                      ),
-                      style: tt.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               )
             : Column(
@@ -454,39 +463,53 @@ Future<void> showPtiloReverseSearchDialog(
     builder: (ctx) {
       final scheme = Theme.of(ctx).colorScheme;
       final tt = Theme.of(ctx).textTheme;
+      final isWide = MediaQuery.sizeOf(ctx).width >= 680;
       return PtiloExpressiveDialogShell(
         key: const ValueKey('ptilo_reverse_search_dialog'),
+        leading: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: scheme.primaryContainer,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            Icons.public_rounded,
+            size: 20,
+            color: scheme.onPrimaryContainer,
+          ),
+        ),
         title: ptiloL10n(ctx, '以图搜图 (Reverse Search)', 'Reverse Image Search'),
         subtitle: ptiloL10n(
           ctx,
           '跨 6 大主流引擎一键反向溯源',
           'Reverse search across 6 major engines',
         ),
-        maxWidth: 540,
+        maxWidth: isWide ? 1120 : 540,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: ptiloSettingsCardBackground(scheme),
-                borderRadius: BorderRadius.circular(16),
+                color: scheme.surfaceBright,
+                borderRadius: BorderRadius.circular(18),
               ),
               child: Row(
                 children: [
                   Container(
-                    width: 48,
-                    height: 48,
+                    width: 52,
+                    height: 52,
                     decoration: BoxDecoration(
-                      color: scheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(10),
+                      color: scheme.tertiaryContainer,
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
                       Icons.image_search_rounded,
-                      color: scheme.onPrimaryContainer,
+                      color: scheme.onTertiaryContainer,
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -495,7 +518,7 @@ Future<void> showPtiloReverseSearchDialog(
                           artworkTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: tt.titleSmall?.copyWith(
+                          style: tt.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -511,9 +534,10 @@ Future<void> showPtiloReverseSearchDialog(
                 ],
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
+              height: 44,
               child: FilledButton.tonalIcon(
                 onPressed: () {
                   Clipboard.setData(
@@ -541,6 +565,11 @@ Future<void> showPtiloReverseSearchDialog(
                 ),
               ),
             ),
+            const SizedBox(height: 14),
+            Divider(
+              height: 1,
+              color: scheme.outlineVariant.withValues(alpha: 0.45),
+            ),
             const SizedBox(height: 12),
             Text(
               ptiloL10n(ctx, '独立引擎检索', 'Individual Engines'),
@@ -549,91 +578,103 @@ Future<void> showPtiloReverseSearchDialog(
                 fontWeight: FontWeight.w800,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             for (var i = 0; i < engines.length; i++)
-              PtiloSegmentedTile(
-                index: i,
-                count: engines.length,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Wrap(
-                            spacing: 6,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(
-                                engines[i].name,
-                                style: tt.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: scheme.tertiaryContainer,
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  engines[i].badge,
-                                  style: tt.labelSmall?.copyWith(
-                                    fontSize: 10,
-                                    color: scheme.onTertiaryContainer,
+              Padding(
+                padding: EdgeInsets.only(
+                  bottom: i < engines.length - 1 ? 8 : 0,
+                ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerLowest,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              spacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  engines[i].name,
+                                  style: tt.titleSmall?.copyWith(
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            engines[i].desc,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: tt.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: scheme.tertiaryContainer,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    engines[i].badge,
+                                    style: tt.labelSmall?.copyWith(
+                                      fontSize: 10,
+                                      color: scheme.onTertiaryContainer,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    OutlinedButton(
-                      onPressed: () {
-                        Clipboard.setData(ClipboardData(text: engines[i].url));
-                        ScaffoldMessenger.of(ctx).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              t.ptilo.copied_e_1_search_link(
-                                ph1: engines[i].name,
+                            const SizedBox(height: 2),
+                            Text(
+                              engines[i].desc,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: tt.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
                               ),
                             ),
-                          ),
-                        );
-                      },
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 34),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                          ],
+                        ),
                       ),
-                      child: Text(ptiloSettingTranslations(ctx).ptilo.copy),
-                    ),
-                    const SizedBox(width: 6),
-                    FilledButton(
-                      onPressed: () {
-                        Clipboard.setData(ClipboardData(text: engines[i].url));
-                      },
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 34),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      const SizedBox(width: 12),
+                      FilledButton.tonal(
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: engines[i].url));
+                          ScaffoldMessenger.of(ctx).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                t.ptilo.copied_e_1_search_link(
+                                  ph1: engines[i].name,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 34),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                        ),
+                        child: Text(ptiloSettingTranslations(ctx).ptilo.copy),
                       ),
-                      child: Text(ptiloL10n(ctx, '搜图', 'Search')),
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      FilledButton.icon(
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: engines[i].url));
+                        },
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 34),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                        ),
+                        icon: const Icon(Icons.open_in_new_rounded, size: 15),
+                        label: Text(ptiloL10n(ctx, '搜图', 'Search')),
+                      ),
+                    ],
+                  ),
                 ),
               ),
           ],
@@ -680,11 +721,22 @@ Future<void> showPtiloTagWorkspaceDialog(
             runSpacing: 8,
             children: [
               for (final tag in controller.favoriteTags)
-                ActionChip(
+                InputChip(
                   label: Text('#$tag'),
                   onPressed: () {
                     Navigator.of(context).pop();
                     onSearchTag(tag);
+                  },
+                  deleteIcon: const Icon(Icons.hub_outlined, size: 16),
+                  deleteButtonTooltipMessage: '标签共现与跨源映射分析',
+                  onDeleted: () {
+                    Navigator.of(context).pop();
+                    showPtiloTagCooccurrenceAnalysisSheet(
+                      context,
+                      controller: controller,
+                      seedTag: tag,
+                      onSearchTag: onSearchTag,
+                    );
                   },
                 ),
             ],

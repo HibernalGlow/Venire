@@ -28,6 +28,8 @@ class PtiloBubbleWorkspaceHost extends StatefulWidget {
 
 class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
   int _artistTab = 0; // 0: 全部/插画, 1: 漫画, 2: 收藏
+  bool _selectionMode = false;
+  final Set<String> _selectedWorkIds = {};
 
   @override
   Widget build(BuildContext context) {
@@ -371,9 +373,72 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
                                   ),
                                 ),
                               ],
+                              const SizedBox(width: 6),
+                              FilterChip(
+                                key: const ValueKey('ptilo_artist_select_mode_btn'),
+                                avatar: Icon(
+                                  _selectionMode
+                                      ? Icons.checklist_rounded
+                                      : Icons.select_all_rounded,
+                                  size: 16,
+                                ),
+                                label: Text(_selectionMode ? '多选中' : '批量多选'),
+                                selected: _selectionMode,
+                                shape: const StadiumBorder(),
+                                visualDensity: VisualDensity.compact,
+                                onSelected: (next) => setState(() {
+                                  _selectionMode = next;
+                                  if (!next) _selectedWorkIds.clear();
+                                }),
+                              ),
                             ],
                           ),
                         ),
+                        if (_selectionMode) ...[
+                          const SizedBox(height: 8),
+                          PtiloArtistSelectionBar(
+                            selectedCount: _selectedWorkIds.length,
+                            totalCount: works.length,
+                            onSelectAll: () => setState(() {
+                              if (_selectedWorkIds.length >= works.length) {
+                                _selectedWorkIds.clear();
+                              } else {
+                                _selectedWorkIds
+                                  ..clear()
+                                  ..addAll(works.map((w) => w.id));
+                              }
+                            }),
+                            onBatchBookmark: () async {
+                              for (final w in works.where(
+                                (w) => _selectedWorkIds.contains(w.id),
+                              )) {
+                                if (!c.bookmarkedIds.contains(w.id)) {
+                                  await c.toggleBookmark(w);
+                                }
+                              }
+                            },
+                            onBatchKeep: () async {
+                              for (final w in works.where(
+                                (w) => _selectedWorkIds.contains(w.id),
+                              )) {
+                                if (!c.keptIds.contains(w.numericId)) {
+                                  await c.toggleKeep(w);
+                                }
+                              }
+                            },
+                            onBatchDownload: () async {
+                              for (final w in works.where(
+                                (w) => _selectedWorkIds.contains(w.id),
+                              )) {
+                                await c.enqueueDownload(w);
+                              }
+                            },
+                            onExitSelection: () => setState(() {
+                              _selectionMode = false;
+                              _selectedWorkIds.clear();
+                            }),
+                          ),
+                        ],
                         if (artistTagFacets.isNotEmpty) ...[
                           const SizedBox(height: 8),
                           PtiloArtistTagFilterBar(
@@ -435,10 +500,17 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
                                 ),
                                 favoriteTags: c.favoriteTags,
                                 blockedTags: c.mutedTags.toSet(),
-                                onOpenDetail: () => c.openBubbleDetail(
-                                  current.workspaceId,
-                                  art,
-                                ),
+                                onOpenDetail: () {
+                                  if (_selectionMode) {
+                                    setState(() {
+                                      if (!_selectedWorkIds.add(art.id)) {
+                                        _selectedWorkIds.remove(art.id);
+                                      }
+                                    });
+                                    return;
+                                  }
+                                  c.openBubbleDetail(current.workspaceId, art);
+                                },
                                 onToggleBookmark: () => c.toggleBookmark(art),
                                 onToggleKeep: () => c.toggleKeep(art),
                                 onQuickDownload: () => c.enqueueDownload(art),
@@ -600,14 +672,35 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
               }
             },
       );
-      if (!isPhone) return detail;
-
-      // On phones the detail covers the feed, so keep the workspace's local
-      // work selection and back action visible above the inspector.
       final localWorks = [
         for (final id in current.localDetailStack)
           if (worksById[id] case final art?) art,
       ];
+      if (!isPhone) {
+        if (localWorks.length <= 1) return detail;
+        return Column(
+          children: [
+            PtiloArtistArtworkTabStrip(
+              openArtworks: localWorks,
+              activeArtworkId: localDetailId,
+              onSelectArtwork: (id) {
+                if (id != localDetailId) {
+                  c.bubbles.openLocalDetail(current.workspaceId, id);
+                }
+              },
+              onBackToGrid: () {
+                while (current.activeLocalDetailId != null) {
+                  c.bubbles.popOneLevel();
+                }
+              },
+            ),
+            Expanded(child: detail),
+          ],
+        );
+      }
+
+      // On phones the detail covers the feed, so keep the workspace's local
+      // work selection and back action visible above the inspector.
       return Column(
         children: [
           Material(

@@ -9,6 +9,7 @@ import 'ptilo_extra_dialogs.dart';
 import 'ptilo_feature_dialogs.dart';
 import 'ptilo_feed_cards.dart';
 import 'ptilo_masonry_grid.dart';
+import 'ptilo_novel_series_workspace_host.dart';
 import 'ptilo_search_bar_and_controls.dart';
 import 'ptilo_search_board_widgets.dart';
 import 'ptilo_search_compact_and_results.dart';
@@ -139,9 +140,14 @@ class _PtiloSearchViewState extends State<PtiloSearchView> {
               ),
         );
       case PtiloSearchSmartRouteKind.novel:
-        c.loadNovelContent('novel:$id');
+        c.openNovelBubble(ptiloNovelPlaceholderArtwork(id));
       case PtiloSearchSmartRouteKind.novelSeries:
-        _searchWithTerm('series:$id');
+        showPtiloNovelSeriesWorkspaceSheet(
+          context,
+          controller: c,
+          seriesTitle: 'Series #$id',
+          seriesId: id,
+        );
       case PtiloSearchSmartRouteKind.pixivision:
         _searchWithTerm('pixivision:$id');
       case PtiloSearchSmartRouteKind.tag:

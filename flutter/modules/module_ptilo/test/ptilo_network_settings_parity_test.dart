@@ -7,7 +7,7 @@ import 'package:module_ptilo/src/ptilo_direct_test_pane.dart';
 import 'package:module_ptilo/src/ptilo_network_settings_pane.dart';
 import 'package:module_ptilo/src/ptilo_settings_store.dart';
 import 'package:module_ptilo/src/ptilo_workspace_controller.dart';
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:module_ptilo/i18n/strings.g.dart';
 

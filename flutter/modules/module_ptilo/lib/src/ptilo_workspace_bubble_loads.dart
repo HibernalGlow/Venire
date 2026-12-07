@@ -62,6 +62,48 @@ extension PtiloWorkspaceBubbleLoads on PtiloWorkspaceController {
     bool forceRefresh = false,
   }) async {
     if (!isLiveBackend) return;
+    // External Booru artist workspace (`booru:<engine>:<artistTag>`)
+    if (artistId.startsWith('booru:')) {
+      final parts = artistId.split(':');
+      final engine = parts.length >= 2 && parts[1].isNotEmpty
+          ? parts[1]
+          : 'danbooru';
+      final artistTag = parts.length >= 3
+          ? parts.sublist(2).join(':')
+          : artistId.replaceFirst('booru:', '');
+      if (artistTag.trim().isEmpty) return;
+      final request = _beginBubbleLoad(artistId);
+      try {
+        final resp = await _safeCall(
+          () => client.transport.invoke('booru.search', {
+            'engine': engine,
+            'sourceId': engine,
+            'tags': [artistTag.trim()],
+            'page': 1,
+            'limit': 30,
+          }),
+        );
+        final rawData = resp?.result is Map
+            ? ((resp!.result as Map)['data'] ?? resp.result)
+            : null;
+        final rawItems = rawData is Map ? rawData['items'] : null;
+        if (rawItems is List && _isCurrentBubbleLoad(artistId, request)) {
+          final summaries = rawItems
+              .whereType<Map>()
+              .map(
+                (m) => PtiloIllustSummary.fromJson(
+                  Map<String, Object?>.from(m),
+                ),
+              )
+              .toList(growable: false);
+          artistIllustsCache[artistId] = _mapSummaries(summaries);
+          _notifyWorkspaceListeners();
+        }
+      } finally {
+        _finishBubbleLoad(artistId, request.token);
+      }
+      return;
+    }
     final raw = artistId.startsWith('artist:')
         ? artistId.substring('artist:'.length)
         : artistId;

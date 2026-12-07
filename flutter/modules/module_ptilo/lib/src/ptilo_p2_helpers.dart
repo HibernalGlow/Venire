@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 
 /// P2 UI & Domain helpers for `module_ptilo`.
 /// Covers:

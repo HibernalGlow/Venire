@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 
+import 'ptilo_offline_and_cache_panel.dart';
 import 'ptilo_settings_l10n.dart';
 import 'ptilo_settings_sections.dart';
 import 'ptilo_settings_store.dart';
@@ -310,6 +311,8 @@ class _PtiloSyncSettingsPaneState extends State<PtiloSyncSettingsPane> {
           activeIndex: _activeJumpIdx,
           onSelect: (idx) => _scrollToJump(idx, sections),
         ),
+        const SizedBox(height: 14),
+        PtiloReadingSyncCard(controller: widget.controller),
         const SizedBox(height: 16),
 
         PtiloSyncExportSection(

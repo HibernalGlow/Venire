@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:module_ptilo/i18n/strings.g.dart';
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 
 import 'ptilo_workspace_controller.dart';
 

@@ -53,6 +53,7 @@ class PtiloSearchWidgetCardShell extends StatelessWidget {
       hideBadgeWhenEditing: false,
       expandBody: false,
       padding: const EdgeInsets.all(12),
+      useCardLayoutScope: true,
       child: child,
     );
   }

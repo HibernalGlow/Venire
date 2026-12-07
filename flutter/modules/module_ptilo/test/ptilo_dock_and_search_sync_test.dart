@@ -5,7 +5,7 @@ import 'package:module_ptilo/src/ptilo_settings_sections.dart';
 import 'package:module_ptilo/src/ptilo_settings_store.dart';
 import 'package:module_ptilo/src/ptilo_sync_settings_pane.dart';
 import 'package:module_ptilo/src/ptilo_workspace_controller.dart';
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 

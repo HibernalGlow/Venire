@@ -3,13 +3,15 @@ import 'dart:convert';
 import 'package:module_ptilo/i18n/strings.g.dart';
 
 import 'package:flutter/material.dart';
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
+import 'ptilo_booru_diag_and_tag_tools.dart';
 import 'ptilo_direct_test_pane.dart';
 import 'ptilo_network_mode_settings.dart';
 import 'ptilo_network_probe_card.dart';
 import 'ptilo_network_proxy_bypass_tile.dart';
+import 'ptilo_offline_and_cache_panel.dart';
 import 'ptilo_settings_l10n.dart';
 import 'ptilo_settings_sections.dart';
 import 'ptilo_settings_store.dart';
@@ -610,6 +612,8 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
           settingsStore: store,
         ),
         const SizedBox(height: 14),
+        PtiloOfflineAndCachePanel(client: widget.controller.client),
+        const SizedBox(height: 14),
 
         KeyedSubtree(
           key: _secProxyDiagKey,
@@ -868,7 +872,7 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
           PtiloSegmentedTile(
             key: const ValueKey('net_open_booru_shortcut'),
             index: 0,
-            count: 1,
+            count: 2,
             onTap: widget.onOpenBooruSources,
             child: Row(
               children: [
@@ -896,6 +900,45 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
                             .enabledboorucount_sites_enabled_independent_proxy_direct(
                               ph1: enabledBooruCount,
                             ),
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          PtiloSegmentedTile(
+            key: const ValueKey('net_open_booru_diag_downloads'),
+            index: 1,
+            count: 2,
+            onTap: () => showPtiloBooruDiagnosticsAndDownloadsSheet(
+              context,
+              client: widget.controller.client,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.troubleshoot_rounded,
+                  size: 22,
+                  color: scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Booru 站点连通诊断 & 断点下载队列',
+                        style: textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '检测站点可达性、校验账号凭据并管理 Booru Range 断点续传任务',
                         style: textTheme.bodySmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),

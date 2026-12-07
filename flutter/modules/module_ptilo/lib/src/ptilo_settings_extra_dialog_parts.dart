@@ -64,7 +64,8 @@ Future<void> showPtiloThumbnailBarCustomizeDialog(
               '自由调整数字按钮位置、图片数量与尺寸、容器与形变风格',
               'Adjust counter position, size, container and shape style',
             ),
-            maxWidth: 540,
+            showCloseButton: false,
+            maxWidth: 560,
             footer: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
@@ -80,7 +81,9 @@ Future<void> showPtiloThumbnailBarCustomizeDialog(
                     store.setValue('appearance.thumbnailStripCount', 0);
                     store.setValue('appearance.thumbnailShowCounter', true);
                   },
-                  child: Text(ptiloSettingTranslations(context).ptilo.restore_defaults),
+                  child: Text(
+                    ptiloSettingTranslations(context).ptilo.restore_defaults,
+                  ),
                 ),
                 const SizedBox(width: 8),
                 FilledButton.tonal(
@@ -92,15 +95,12 @@ Future<void> showPtiloThumbnailBarCustomizeDialog(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 实时交互预览卡
+                // 实时交互预览卡（1:1 对齐原版 P1..P9 + 1/16）
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: scheme.surfaceContainerLowest,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: scheme.outlineVariant.withValues(alpha: 0.4),
-                    ),
                   ),
                   child: Column(
                     children: [
@@ -142,50 +142,67 @@ Future<void> showPtiloThumbnailBarCustomizeDialog(
                           ),
                         ),
                         child: Row(
-                          mainAxisSize: MainAxisSize.min,
                           children: [
                             if (showCounterBtn && pos == 'left') ...[
                               _ThumbCounterPill('${activePage + 1}/16'),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: 6),
                             ],
-                            for (var i = 0; i < 4; i++) ...[
-                              if (i > 0) const SizedBox(width: 6),
-                              GestureDetector(
-                                onTap: () => setState(() => activePage = i),
-                                child: Container(
-                                  width: thumbSize.toDouble().clamp(30, 52),
-                                  height: thumbSize.toDouble().clamp(30, 52),
-                                  decoration: BoxDecoration(
-                                    color: i == activePage
-                                        ? scheme.primaryContainer
-                                        : scheme.surfaceContainerHighest,
-                                    borderRadius: BorderRadius.circular(
-                                      itemShape == 'square'
-                                          ? 8
-                                          : (itemShape == 'round' ? 26 : 14),
-                                    ),
-                                    border: i == activePage
-                                        ? Border.all(
-                                            color: scheme.primary,
-                                            width: 2,
-                                          )
-                                        : null,
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: Text(
-                                    'P${i + 1}',
-                                    style: tt.labelSmall?.copyWith(
-                                      fontWeight: FontWeight.w800,
-                                      color: i == activePage
-                                          ? scheme.onPrimaryContainer
-                                          : scheme.onSurfaceVariant,
-                                    ),
-                                  ),
+                            Expanded(
+                              child: SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  children: [
+                                    for (var i = 0; i < 9; i++) ...[
+                                      if (i > 0) const SizedBox(width: 6),
+                                      GestureDetector(
+                                        onTap: () =>
+                                            setState(() => activePage = i),
+                                        child: Container(
+                                          width: thumbSize
+                                              .toDouble()
+                                              .clamp(30, 52),
+                                          height: thumbSize
+                                              .toDouble()
+                                              .clamp(30, 52),
+                                          decoration: BoxDecoration(
+                                            color: i == activePage
+                                                ? scheme.primaryContainer
+                                                : scheme.surfaceContainerHighest,
+                                            borderRadius: BorderRadius.circular(
+                                              itemShape == 'square'
+                                                  ? 8
+                                                  : (itemShape == 'round'
+                                                      ? 26
+                                                      : (i == activePage
+                                                          ? 12
+                                                          : 20)),
+                                            ),
+                                            border: i == activePage
+                                                ? Border.all(
+                                                    color: scheme.primary,
+                                                    width: 2,
+                                                  )
+                                                : null,
+                                          ),
+                                          alignment: Alignment.center,
+                                          child: Text(
+                                            'P${i + 1}',
+                                            style: tt.labelSmall?.copyWith(
+                                              fontWeight: FontWeight.w800,
+                                              color: i == activePage
+                                                  ? scheme.onPrimaryContainer
+                                                  : scheme.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
                                 ),
                               ),
-                            ],
+                            ),
                             if (showCounterBtn && pos == 'right') ...[
-                              const SizedBox(width: 8),
+                              const SizedBox(width: 6),
                               _ThumbCounterPill('${activePage + 1}/16'),
                             ],
                           ],
@@ -194,7 +211,7 @@ Future<void> showPtiloThumbnailBarCustomizeDialog(
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 Text(
                   ptiloL10n(
                     context,
@@ -220,12 +237,12 @@ Future<void> showPtiloThumbnailBarCustomizeDialog(
                     ),
                     (
                       value: 'left',
-                      label: t.ptilo.left,
+                      label: ptiloL10n(context, '左侧', 'Left'),
                       icon: null,
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 Text(
                   ptiloL10n(context, '底栏容器风格', 'Container Style'),
                   style: tt.labelLarge?.copyWith(
@@ -236,7 +253,7 @@ Future<void> showPtiloThumbnailBarCustomizeDialog(
                 const SizedBox(height: 6),
                 PtiloConnectedPillGroup<String>(
                   keyPrefix: 'thumb_container',
-                  expand: false,
+                  expand: true,
                   selectedValue: containerStyle,
                   onSelected: (v) =>
                       store.setValue('appearance.thumbnailContainerStyle', v),
@@ -263,7 +280,7 @@ Future<void> showPtiloThumbnailBarCustomizeDialog(
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 Text(
                   ptiloL10n(context, '缩略图形状风格', 'Item Shape Style'),
                   style: tt.labelLarge?.copyWith(
@@ -274,7 +291,7 @@ Future<void> showPtiloThumbnailBarCustomizeDialog(
                 const SizedBox(height: 6),
                 PtiloConnectedPillGroup<String>(
                   keyPrefix: 'thumb_shape',
-                  expand: false,
+                  expand: true,
                   selectedValue: itemShape,
                   onSelected: (v) =>
                       store.setValue('appearance.thumbnailItemShape', v),
@@ -296,7 +313,7 @@ Future<void> showPtiloThumbnailBarCustomizeDialog(
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 PtiloLabeledSliderRow(
                   label: ptiloL10n(context, '图片基准大小', 'Thumbnail Base Size'),
                   valueText: '$thumbSize dp',
@@ -312,11 +329,11 @@ Future<void> showPtiloThumbnailBarCustomizeDialog(
                     v.round(),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 Text(
                   ptiloL10n(
                     context,
-                    '单屏视图图片数量限制',
+                    '单屏视窗图片数量限制',
                     'Max Thumbnails in Viewport',
                   ),
                   style: tt.labelLarge?.copyWith(
@@ -327,7 +344,7 @@ Future<void> showPtiloThumbnailBarCustomizeDialog(
                 const SizedBox(height: 6),
                 PtiloConnectedPillGroup<int>(
                   keyPrefix: 'thumb_limit',
-                  expand: false,
+                  expand: true,
                   selectedValue: visibleCount,
                   onSelected: (v) =>
                       store.setValue('appearance.thumbnailStripCount', v),
@@ -337,29 +354,86 @@ Future<void> showPtiloThumbnailBarCustomizeDialog(
                       label: ptiloL10n(context, '全部滚动', 'Scroll All'),
                       icon: null,
                     ),
-                    (value: 5, label: '5${ptiloL10n(context, '张', '')}', icon: null),
-                    (value: 7, label: '7${ptiloL10n(context, '张', '')}', icon: null),
-                    (value: 9, label: '9${ptiloL10n(context, '张', '')}', icon: null),
-                    (value: 11, label: '11${ptiloL10n(context, '张', '')}', icon: null),
+                    (
+                      value: 5,
+                      label: '5${ptiloL10n(context, '张', '')}',
+                      icon: null,
+                    ),
+                    (
+                      value: 7,
+                      label: '7${ptiloL10n(context, '张', '')}',
+                      icon: null,
+                    ),
+                    (
+                      value: 9,
+                      label: '9${ptiloL10n(context, '张', '')}',
+                      icon: null,
+                    ),
+                    (
+                      value: 11,
+                      label: '11${ptiloL10n(context, '张', '')}',
+                      icon: null,
+                    ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                PtiloSegmentedSwitchTile(
-                  index: 0,
-                  count: 1,
-                  title: ptiloL10n(
-                    context,
-                    '显示数字角标按钮',
-                    'Show Page Counter Button',
-                  ),
-                  subtitle: ptiloL10n(
-                    context,
-                    '显示当前页码与总数（如 1/5），点击可快速跳转指定页面',
-                    'Shows current/total page badge for quick jump',
-                  ),
-                  value: showCounterBtn,
-                  onChanged: (v) =>
-                      store.setValue('appearance.thumbnailShowCounter', v),
+                const SizedBox(height: 4),
+                Text(
+                  visibleCount == 0
+                      ? ptiloL10n(
+                          context,
+                          '当前为全量滚动：加载全部页面供自由滑动切换',
+                          'Scroll all pages freely',
+                        )
+                      : ptiloL10n(
+                          context,
+                          '当前单屏最多显示 $visibleCount 张缩略图',
+                          'Show up to $visibleCount thumbnails per screen',
+                        ),
+                  style: tt.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+                const SizedBox(height: 10),
+                Divider(
+                  height: 1,
+                  color: scheme.outlineVariant.withValues(alpha: 0.45),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            ptiloL10n(
+                              context,
+                              '显示数字角标按钮',
+                              'Show Page Counter Button',
+                            ),
+                            style: tt.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            ptiloL10n(
+                              context,
+                              '显示当前所在页与总页数（如 1/31），点击快速展开全部画廊',
+                              'Shows current/total page badge for quick gallery',
+                            ),
+                            style: tt.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    VenireSwitch(
+                      value: showCounterBtn,
+                      onChanged: (v) =>
+                          store.setValue('appearance.thumbnailShowCounter', v),
+                    ),
+                  ],
                 ),
               ],
             ),

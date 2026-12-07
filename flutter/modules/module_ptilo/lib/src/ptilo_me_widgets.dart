@@ -76,6 +76,7 @@ class PtiloMeWidgetCardShell extends StatelessWidget {
       badgeUsesAccent: false,
       hideBadgeWhenEditing: true,
       expandBody: true,
+      useCardLayoutScope: true,
       child: child,
     );
   }

@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
 import 'package:module_ptilo/i18n/strings.g.dart';
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 
 import 'ptilo_artist_and_tag_badges.dart';
 import 'ptilo_async_image.dart';
+import 'ptilo_bookmark_mirror_panel.dart';
 import 'ptilo_extra_pages_and_panes.dart';
 import 'ptilo_feed_cards.dart';
 import 'ptilo_masonry_grid.dart';
@@ -404,6 +405,8 @@ class _PtiloLibraryViewState extends State<PtiloLibraryView> {
                         ),
                         const SizedBox(width: 6),
                       ],
+                      IconButton.filledTonal(key: const ValueKey('ptilo_library_open_mirror_sheet_btn'), onPressed: () => showPtiloBookmarkMirrorSheet(context, controller: c, onOpenDetail: widget.onOpenDetail), icon: const Icon(Icons.bookmarks_outlined, size: 17), tooltip: '本地书签镜像 & 跨源书签'),
+                      const SizedBox(width: 4),
                       IconButton.filledTonal(
                         onPressed: () =>
                             showPtiloFollowingUsersDialog(context, c),
