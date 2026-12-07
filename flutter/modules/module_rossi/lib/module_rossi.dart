@@ -315,7 +315,7 @@ final class RossiModule
         for (final preset in VenirePalettePreset.values)
           VenireHostPreset(
             id: preset.name,
-            label: preset.label,
+            label: preset.label(VenireUiStringsScope.of(context)),
             active: preset == shell.preset,
           ),
       ],

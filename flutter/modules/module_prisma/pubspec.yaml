@@ -12,7 +12,6 @@ dependencies:
   venire_contracts: any
   venire_design_system: any
   venire_shell_ui: any
-  venire_bento_detail: any
   venire_network_direct: any
   venire_source_contracts: any
   slang: ^4.6.0
