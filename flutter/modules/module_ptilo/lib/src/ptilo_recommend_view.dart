@@ -193,7 +193,7 @@ class _PtiloRecommendViewState extends State<PtiloRecommendView> {
                         ),
                         IconButton.filledTonal(
                           icon: const Icon(Icons.history),
-                          tooltip: context.t.ptilo.recommend_history,
+                          tooltip: t.ptilo.recommend_history,
                           onPressed: () => openPtiloRecommendationHistory(
                             context,
                             c,

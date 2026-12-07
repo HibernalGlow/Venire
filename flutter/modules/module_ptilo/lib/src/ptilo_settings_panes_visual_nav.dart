@@ -58,8 +58,12 @@ extension _PtiloVisualSettingsNavPane on _PtiloVisualSettingsDetailPaneState {
         ? ptiloL10n(context, '移动端', 'Mobile')
         : ptiloL10n(context, '桌面端', 'Desktop');
     final visibleCount = resolvePtiloDockVisibleTabs(settingsStore).length;
+    final railStyle = settingsStore.stringValue(
+      'navigation.sideRailStyle',
+      'FLOATING_ISLAND',
+    );
     final dockBadge =
-        '${ptiloL10n(context, 'Venire 侧栏', 'Venire Sidebar')} · $visibleCount${ptiloL10n(context, '入口', ' items')} · ${quickReviewInBubble ? ptiloL10n(context, '气泡开', 'Bubbles On') : ptiloL10n(context, '气泡关', 'Bubbles Off')}';
+        '${railStyle == 'CLASSIC_RAIL' ? ptiloL10n(context, '经典侧栏', 'Classic Rail') : ptiloL10n(context, '悬浮导航岛', 'Floating Island')} · $visibleCount ${ptiloL10n(context, '入口', 'items')} · ${quickReviewInBubble ? ptiloL10n(context, '气泡开', 'Bubbles On') : ptiloL10n(context, '气泡关', 'Bubbles Off')}';
 
     return [
       // 实时结构线框预览卡（1:1 对齐 baseline_31）
@@ -106,73 +110,24 @@ extension _PtiloVisualSettingsNavPane on _PtiloVisualSettingsDetailPaneState {
               ),
               const SizedBox(height: 10),
               Container(
-                height: 112,
+                height: 118,
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(18),
                 ),
-                child: Row(
+                child: Column(
                   children: [
-                    // 迷你侧栏（或左轨）
-                    Container(
-                      width: sidebarExpanded ? 64 : 34,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Container(
-                            height: 14,
+                    Row(
+                      children: [
+                        const PtiloBrandLogo(size: 16),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Container(
+                            height: 20,
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
                             decoration: BoxDecoration(
-                              color: scheme.primaryContainer,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              sidebarExpanded
-                                  ? ptiloL10n(context, '推荐', 'Rec')
-                                  : '•',
-                              style: tt.labelSmall?.copyWith(
-                                fontSize: 9,
-                                color: scheme.onPrimaryContainer,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                          for (final lbl in [
-                            ptiloL10n(context, '发现', 'Disc'),
-                            ptiloSettingTranslations(context).ptilo.tab_following,
-                            ptiloL10n(context, '回顾', 'Rev'),
-                          ])
-                            Text(
-                              sidebarExpanded ? lbl : '·',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: tt.labelSmall?.copyWith(
-                                fontSize: 9,
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        children: [
-                          Container(
-                            height: 22,
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            decoration: BoxDecoration(
-                              color: scheme.surfaceContainerHighest,
+                              color: scheme.surfaceBright,
                               borderRadius: BorderRadius.circular(999),
                             ),
                             alignment: Alignment.centerLeft,
@@ -188,29 +143,91 @@ extension _PtiloVisualSettingsNavPane on _PtiloVisualSettingsDetailPaneState {
                               ),
                             ),
                           ),
-                          const SizedBox(height: 8),
-                          Expanded(
-                            child: Row(
+                        ),
+                        const SizedBox(width: 6),
+                        CircleAvatar(
+                          radius: 6,
+                          backgroundColor: scheme.secondaryContainer,
+                        ),
+                        const SizedBox(width: 4),
+                        CircleAvatar(
+                          radius: 6,
+                          backgroundColor: scheme.surfaceContainerHigh,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Container(
+                            width: sidebarExpanded ? 46 : 30,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: scheme.primaryContainer,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Expanded(
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      color: scheme.primaryContainer,
-                                      borderRadius: BorderRadius.circular(10),
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 1.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: scheme.primary,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    sidebarExpanded
+                                        ? ptiloL10n(context, '推荐', 'Rec')
+                                        : '•',
+                                    style: tt.labelSmall?.copyWith(
+                                      fontSize: 8,
+                                      color: scheme.onPrimary,
+                                      fontWeight: FontWeight.w800,
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      color: scheme.surfaceContainerHigh,
-                                      borderRadius: BorderRadius.circular(10),
+                                for (final lbl in [
+                                  ptiloL10n(context, '发现', 'Disc'),
+                                  ptiloL10n(context, '搜索', 'Find'),
+                                  ptiloL10n(context, '回顾', 'Rev'),
+                                ])
+                                  Text(
+                                    sidebarExpanded ? lbl : '·',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: tt.labelSmall?.copyWith(
+                                      fontSize: 8,
+                                      color: scheme.onPrimaryContainer,
                                     ),
                                   ),
-                                ),
                               ],
                             ),
+                          ),
+                          const SizedBox(width: 8),
+                          for (var i = 0; i < 3; i++) ...[
+                            if (i > 0) const SizedBox(width: 6),
+                            Expanded(
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: scheme.surfaceContainerHigh,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(width: 6),
+                          Icon(
+                            Icons.settings_rounded,
+                            size: 20,
+                            color: scheme.tertiary,
                           ),
                         ],
                       ),
@@ -287,62 +304,126 @@ extension _PtiloVisualSettingsNavPane on _PtiloVisualSettingsDetailPaneState {
             ),
           ],
         ),
-        if (targetPlatform == 'mobile') ...[
-          PtiloSettingsSectionHeading(
-            title: ptiloL10n(context, '移动端底栏形态', 'Mobile Dock Morphology'),
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: _DockMorphCard(
-                  key: const ValueKey('nav_morph_floating_pill'),
-                  title: ptiloL10n(context, '底部悬浮胶囊', 'Floating Pill'),
-                  subtitle: ptiloL10n(
-                    context,
-                    '漂浮在内容上方，轻盈不遮挡边角',
-                    'Floating capsule over content',
-                  ),
-                  selected: dockStyle == PtiloDockStyle.floatingBottom,
-                  isBottom: true,
-                  onTap: () => settingsStore.setValue(
+        PtiloSettingsSectionHeading(
+          title: ptiloL10n(context, 'Dock 形态（左右滑动预览）', 'Dock Morphology'),
+        ),
+        Row(
+          children: [
+            Expanded(
+              child: _DockMorphCard(
+                key: const ValueKey('nav_morph_floating_pill'),
+                title: ptiloL10n(context, '底部悬浮胶囊', 'Floating Pill'),
+                subtitle: ptiloL10n(
+                  context,
+                  '漂浮在内容上方，轻盈不遮挡边角',
+                  'Floating capsule over content',
+                ),
+                selected: targetPlatform == 'mobile'
+                    ? dockStyle == PtiloDockStyle.floatingBottom
+                    : dockStyle == PtiloDockStyle.floatingBottom &&
+                          settingsStore.stringValue(
+                                'navigation.dock.desktopStyle',
+                                'SIDE_RAIL',
+                              ) ==
+                              'FLOATING_BOTTOM',
+                isBottom: true,
+                onTap: () {
+                  settingsStore.setValue(
                     'navigation.dock.style',
                     PtiloDockStyle.floatingBottom.storageValue,
-                  ),
-                ),
+                  );
+                  settingsStore.setValue(
+                    'navigation.dock.desktopStyle',
+                    'FLOATING_BOTTOM',
+                  );
+                },
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _DockMorphCard(
-                  key: const ValueKey('nav_morph_bottom_bar'),
-                  title: ptiloL10n(context, '底部通栏', 'Bottom Bar'),
-                  subtitle: ptiloL10n(
-                    context,
-                    '全宽贴底停靠，单手点击面积最大',
-                    'Full-width docked bar',
-                  ),
-                  selected: dockStyle == PtiloDockStyle.dockedBottom,
-                  isBottom: true,
-                  onTap: () => settingsStore.setValue(
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _DockMorphCard(
+                key: const ValueKey('nav_morph_bottom_bar'),
+                title: ptiloL10n(context, '底部通栏', 'Bottom Bar'),
+                subtitle: ptiloL10n(
+                  context,
+                  '全宽贴底停靠，单手点击命中率最高',
+                  'Full-width docked bar',
+                ),
+                selected: dockStyle == PtiloDockStyle.dockedBottom,
+                isBottom: true,
+                onTap: () {
+                  settingsStore.setValue(
                     'navigation.dock.style',
                     PtiloDockStyle.dockedBottom.storageValue,
-                  ),
-                ),
+                  );
+                  settingsStore.setValue(
+                    'navigation.dock.desktopStyle',
+                    'DOCKED_BOTTOM',
+                  );
+                },
               ),
-            ],
-          ),
-        ],
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _DockMorphCard(
+                key: const ValueKey('nav_morph_side_island'),
+                title: ptiloL10n(context, '悬浮导航岛', 'Floating Island'),
+                subtitle: ptiloL10n(
+                  context,
+                  '平板/桌面左侧独立悬浮岛',
+                  'Floating left navigation island',
+                ),
+                selected: targetPlatform == 'desktop'
+                    ? dockStyle != PtiloDockStyle.dockedBottom &&
+                          settingsStore.stringValue(
+                                'navigation.dock.desktopStyle',
+                                'SIDE_RAIL',
+                              ) ==
+                              'SIDE_RAIL'
+                    : dockStyle == PtiloDockStyle.sideRail,
+                isBottom: false,
+                onTap: () {
+                  settingsStore.setValue(
+                    'navigation.dock.style',
+                    PtiloDockStyle.sideRail.storageValue,
+                  );
+                  settingsStore.setValue(
+                    'navigation.dock.desktopStyle',
+                    'SIDE_RAIL',
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
         PtiloSettingsGroupCard(
-          title: ptiloL10n(context, 'Venire 统一侧栏', 'Venire Unified Sidebar'),
+          title: ptiloL10n(context, '悬浮导航岛样式', 'Navigation Island Style'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              PtiloConnectedPillGroup<String>(
+                keyPrefix: 'nav_rail_style',
+                selectedValue: railStyle,
+                onSelected: (v) =>
+                    settingsStore.setValue('navigation.sideRailStyle', v),
+                options: [
+                  (
+                    value: 'FLOATING_ISLAND',
+                    label: ptiloL10n(context, '悬浮导航岛', 'Floating Island'),
+                    icon: null,
+                  ),
+                  (
+                    value: 'CLASSIC_RAIL',
+                    label: ptiloL10n(context, '经典侧栏', 'Classic Rail'),
+                    icon: null,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
               PtiloSegmentedSwitchTile(
                 index: 0,
                 count: 1,
-                title: t.ptilo.expand_desktop_sidebar_text_labels,
-                subtitle: sidebarExpanded
-                    ? t.ptilo.show_group_labels_and_text_titles
-                    : t.ptilo.compact_icon_mode,
+                title: ptiloL10n(context, '默认展开导航文字', 'Expand Navigation Labels'),
                 value: sidebarExpanded,
                 onChanged: (_) {
                   onToggleSidebarExpanded();

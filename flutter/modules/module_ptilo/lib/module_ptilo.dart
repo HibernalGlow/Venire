@@ -19,6 +19,7 @@ export 'package:ptilo_bridge/ptilo_bridge.dart'
         PtiloNdjsonDaemonTransport;
 
 export 'src/ptilo_android_channel_transport.dart';
+export 'src/ptilo_external_detail_widgets.dart';
 export 'src/ptilo_interactive_workspace.dart';
 export 'src/ptilo_navigation_shell.dart';
 export 'src/ptilo_theme_sync.dart';

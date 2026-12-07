@@ -39,6 +39,7 @@ class PtiloSearchWidgetCardShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final inGrid = CardLayoutScope.maybeOf(context) != null;
     return VenireWidgetCardShell(
       cardKey: ValueKey('search_widget_$widgetId'),
       icon: icon,
@@ -51,10 +52,10 @@ class PtiloSearchWidgetCardShell extends StatelessWidget {
       trailing: trailing,
       badgeUsesAccent: true,
       hideBadgeWhenEditing: false,
-      expandBody: false,
+      expandBody: inGrid,
       padding: const EdgeInsets.all(12),
       useCardLayoutScope: true,
-      child: child,
+      child: inGrid ? SingleChildScrollView(child: child) : child,
     );
   }
 }

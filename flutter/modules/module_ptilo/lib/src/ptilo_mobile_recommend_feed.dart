@@ -92,7 +92,7 @@ extension _PtiloMobileRecommendFeed on _PtiloInteractiveWorkspaceState {
                         ),
                         const SizedBox(width: 6),
                         IconButton.filledTonal(
-                          tooltip: context.t.ptilo.recommend_history,
+                          tooltip: t.ptilo.recommend_history,
                           icon: const Icon(Icons.history),
                           onPressed: () => openPtiloRecommendationHistory(
                             context,
@@ -350,7 +350,7 @@ extension _PtiloMobileRecommendFeed on _PtiloInteractiveWorkspaceState {
                           ? null
                           : () => _controller.loadRecommendFeed(),
                       child: Text(
-                        context.t.ptilo.load_more_recommended_artworks,
+                        t.ptilo.load_more_recommended_artworks,
                       ),
                     ),
                   ),

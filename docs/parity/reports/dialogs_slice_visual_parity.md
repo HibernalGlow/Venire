@@ -40,10 +40,16 @@
 
 ## 剩余差异与整改记录
 
-- **2026-12-07 视觉复刻整改（已代码修复 + 重拍双端 Golden + 逐张看图复验）**：
-  - `54_dialog_search_filter`：桌面弹窗扩宽至 `980dp`，改为左右双栏 Bento 纯色调分组卡（无边框 `surfaceContainer` + 单行等宽无勾胶囊）、`按热度`/`屏蔽 AI`/`全年龄`/`过滤已收藏作品`/`屏蔽疑似违规作品` 与底栏 `最终检索词` 胶囊 + 描边 `关闭` + 实心 `应用并搜索`，消除换行与底部裁切。
-  - `55_dialog_mirror_filter`：桌面弹窗扩宽至 `1050dp`，补齐顶/底分隔线，全部筛选项改为无 `✓` 胶囊（选中无边框 `primaryContainer`，未选中 `outlineVariant` 胶囊），8 枚排序胶囊与 8 枚分级/AI/状态胶囊均单行完整排布。
+- **2026-12-07 全量 11 项弹窗视觉复刻整改（已代码修复 + 重拍双端 Golden + 逐张看图复验）**：
+  - `54_dialog_search_filter`：桌面弹窗扩宽至 `980dp`，改为左右双栏 Bento 纯色调分组卡与单行等宽无勾胶囊，底栏对齐 `最终检索词` 胶囊 + 描边 `关闭` + 实心 `应用并搜索`。
+  - `55_dialog_mirror_filter`（拆至 `ptilo_mirror_filter_dialog.dart`）：桌面弹窗扩宽至 `1050dp`，补齐顶/底分隔线，全部筛选项改为无 `✓` 胶囊且单行完整排布。
+  - `59_dialog_artist`：桌面弹窗扩至 `1120×680`，头像改为 `M3EShapeKind.clover4Leaf` 异形徽章，2 列作品网格 + 矢量勾选图标消除缺字方块。
   - `60_dialog_series`：桌面弹窗扩至 `1120×700`，空态改为居中 `surfaceBright` 圆角卡片 + 青色 `M3EShapeKind.cookie9Sided` 异形刷新徽章。
-  - `63_dialog_thumbnail_customize`：补齐 `P1–P9` + `1/16` 实时交互预览条，4 组选项全部改为单行等宽横向胶囊，移除顶栏多余 `×`，补齐 `单屏视窗图片数量限制` 说明与 `显示数字角标按钮` 开关完整呈现，文案对齐 `左侧`。
-  - `67_dialog_reverse_search`：桌面弹窗扩宽至 `1120dp`，标题左侧补齐绿色圆形地球徽章，6 大引擎拆分为独立 `surfaceContainerLowest` 圆角卡片，按钮改为无边框 tonal `复制` + 带外链图标的实心 `搜图`。
-- **待下一轮继续复刻**：`59_dialog_artist`、`61_dialog_card_customize`、`62_dialog_dock_customize`、`64_dialog_prime_tags`、`66_dialog_mute`、`68_dialog_recommended_artists` 以及移动端/深色视口逐张核对。
+  - `61_dialog_card_customize`：去除顶栏 `×`，选项文案与顺序对齐「图下信息栏 / 图片叠层 / 纯图」，居中样张卡，标题最大行数改为无边框胶囊。
+  - `62_dialog_dock_customize`：去除顶栏 `×`，补齐平台说明、独立 `surfaceBright` 启动页卡片与「底部悬浮 / 底部通栏 / 悬浮导航岛」+「悬浮导航岛 / 经典侧栏」两行 Dock 形态与 `展开导航岛` 开关。
+  - `63_dialog_thumbnail_customize`：预览条补齐 `P1–P9` + `1/16`，4 组选项改为单行等宽横向胶囊，移除顶栏 `×`，完整呈现滑块与角标开关。
+  - `64_dialog_prime_tags`：对齐 `540×680` 窄高弹窗、无边框胶囊搜索栏与 3 列柔和色块标签网格。
+  - `66_dialog_mute`：标题左侧补齐粉色圆形警告徽章，自定义标签输入框改为无边框 `surfaceContainerHigh` 胶囊输入框。
+  - `67_dialog_reverse_search`：桌面弹窗扩至 `1120dp`，标题左侧补齐绿色圆形地球徽章，6 引擎独立圆角卡片，按钮改为 tonal `复制` + 带外链图标的实心 `搜图`。
+  - `68_dialog_recommended_artists`：桌面弹窗扩至 `1120×680`、4 位画师，画师头卡片改为 `surfaceBright` + `cookie9Sided` 徽章，作品卡改为浅绿/浅青渐变底 + 矢量爱心图标。
+- **待下一轮**：`settings_slice` 其余设置详情分区复刻与移动端/深色视口逐张核对。

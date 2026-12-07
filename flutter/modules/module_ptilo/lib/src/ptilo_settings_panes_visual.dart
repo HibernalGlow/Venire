@@ -25,6 +25,7 @@ import 'ptilo_vector_icons.dart';
 import 'ptilo_workspace_controller.dart';
 
 part 'ptilo_settings_panes_visual_reading.dart';
+part 'ptilo_settings_panes_visual_quick_review.dart';
 part 'ptilo_settings_panes_visual_nav.dart';
 part 'ptilo_settings_panes_visual_theme.dart';
 
@@ -361,8 +362,26 @@ class _PtiloVisualSettingsDetailPaneState
                   settingsStore.setValue('cards.cardAspectMode', aspect.name);
                 },
                 options: [
-                  for (final aspect in PtiloCardAspectMode.values)
-                    (value: aspect, label: aspect.label, icon: null),
+                  (
+                    value: PtiloCardAspectMode.masonry,
+                    label: ptiloL10n(context, '瀑布流原比例', 'Masonry'),
+                    icon: null,
+                  ),
+                  (
+                    value: PtiloCardAspectMode.square,
+                    label: ptiloL10n(context, '1:1 方形', '1:1 Square'),
+                    icon: null,
+                  ),
+                  (
+                    value: PtiloCardAspectMode.portrait,
+                    label: ptiloL10n(context, '3:4 竖图', '3:4 Portrait'),
+                    icon: null,
+                  ),
+                  (
+                    value: PtiloCardAspectMode.landscape,
+                    label: ptiloL10n(context, '4:3 横图', '4:3 Landscape'),
+                    icon: null,
+                  ),
                 ],
               ),
               const SizedBox(height: 14),
@@ -432,8 +451,21 @@ class _PtiloVisualSettingsDetailPaneState
                   settingsStore.setValue('cards.cardInfoStyle', style.name);
                 },
                 options: [
-                  for (final style in PtiloCardInfoStyle.values)
-                    (value: style, label: style.label, icon: null),
+                  (
+                    value: PtiloCardInfoStyle.below,
+                    label: ptiloL10n(context, '图下信息栏', 'Below Image'),
+                    icon: null,
+                  ),
+                  (
+                    value: PtiloCardInfoStyle.overlay,
+                    label: ptiloL10n(context, '图片叠层', 'Image Overlay'),
+                    icon: null,
+                  ),
+                  (
+                    value: PtiloCardInfoStyle.minimal,
+                    label: ptiloL10n(context, '纯图', 'Pure Image'),
+                    icon: null,
+                  ),
                 ],
               ),
               const SizedBox(height: 14),

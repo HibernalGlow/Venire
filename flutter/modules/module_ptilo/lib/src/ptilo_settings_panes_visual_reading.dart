@@ -17,7 +17,7 @@ extension _PtiloVisualSettingsReadingPanes on _PtiloVisualSettingsDetailPaneStat
     );
     final notifDuration = settingsStore.intValue(
       'navigation.topNotificationDurationSeconds',
-      8,
+      0,
     );
     final sessionMuted = settingsStore.boolValue(
       'navigation.inAppNotificationSessionMuted',
@@ -85,7 +85,7 @@ extension _PtiloVisualSettingsReadingPanes on _PtiloVisualSettingsDetailPaneStat
         ],
       ),
       PtiloSettingsGroupCard(
-        title: ptiloL10n(context, '独立弹窗位置与停留时长', 'Popup Position & Duration'),
+        title: ptiloL10n(context, '独立弹窗位置', 'Popup Position'),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -258,14 +258,17 @@ extension _PtiloVisualSettingsReadingPanes on _PtiloVisualSettingsDetailPaneStat
   }
 
   List<Widget> _buildReaderPane(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
     final defaultViewer = settingsStore.stringValue(
       'ptiloExtensions.defaultImageViewerMode',
       'COMIC_V3',
     );
-    final autoRestore = settingsStore.boolValue(
-      'novelReader.autoRestoreProgress',
-      true,
-    );
+    final viewerMode = settingsStore.stringValue('reader.mode', 'ADAPTIVE');
+    final direction = settingsStore.stringValue('reader.direction', 'LTR');
+    final novelFont = settingsStore.intValue('novelReader.fontSizeSp', 18);
+    final novelLine = settingsStore.doubleValue('novelReader.lineHeightMultiplier', 1.6);
+    final autoRestore = settingsStore.boolValue('novelReader.autoRestoreProgress', true);
 
     return [
       KeyedSubtree(
@@ -274,40 +277,100 @@ extension _PtiloVisualSettingsReadingPanes on _PtiloVisualSettingsDetailPaneStat
           title: ptiloL10n(context, '多图阅读与翻页', 'Image & Comic Reading'),
         ),
       ),
-      // 试读台：模式 / 方向 / 翻页都可以在舞台里真实点按验证。
-      PtiloReaderTestStage(settingsStore: settingsStore),
-      PtiloSettingsGroupCard(
-        title: ptiloL10n(context, '点开图片默认阅读器', 'Default Image Reader'),
-        subtitle: ptiloL10n(
-          context,
-          '控制点击大图时默认进入原生查看器还是 Shaft 漫画阅读器 V3（阅读器内随时可一键切换）',
-          'Choose Native viewer or Comic V3 reader when opening illustrations',
-        ),
-        child: PtiloConnectedPillGroup<String>(
-          keyPrefix: 'reader_default_viewer',
-          selectedValue: defaultViewer,
-          onSelected: (v) => settingsStore.setValue(
-            'ptiloExtensions.defaultImageViewerMode',
-            v,
+      Column(
+        children: [
+          PtiloSegmentedTile(
+            index: 0,
+            count: 3,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Icon(Icons.bookmark_rounded, size: 20, color: scheme.onSurfaceVariant),
+                  const SizedBox(width: 14),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(ptiloL10n(context, '点开图片默认阅读器', 'Default Image Reader'), style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                    Text(ptiloL10n(context, '控制点击大图时默认进入原生查看器还是 Shaft 漫画阅读器 V3（阅读器内随时可一键切换）', 'Choose Native or Comic V3 reader'), style: tt.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                  ])),
+                ]),
+                const SizedBox(height: 10),
+                Padding(
+                  padding: const EdgeInsets.only(left: 34),
+                  child: PtiloConnectedPillGroup<String>(
+                    keyPrefix: 'reader_default_viewer',
+                    selectedValue: defaultViewer,
+                    onSelected: (v) => settingsStore.setValue('ptiloExtensions.defaultImageViewerMode', v),
+                    options: [
+                      (value: 'NATIVE', label: t.ptilo.stage_viewer_native, icon: null),
+                      (value: 'COMIC_V3', label: t.ptilo.stage_viewer_comic_v3, icon: null),
+                      (value: 'AUTO_COMIC_FOR_MULTI_PAGE', label: t.ptilo.stage_viewer_auto_v3, icon: null),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-          options: [
-            (
-              value: 'NATIVE',
-              label: t.ptilo.stage_viewer_native,
-              icon: null,
+          PtiloSegmentedTile(
+            index: 1,
+            count: 3,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Icon(Icons.grid_view_rounded, size: 20, color: scheme.onSurfaceVariant),
+                  const SizedBox(width: 14),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(ptiloL10n(context, '多图查看方式', 'Multi-Image Viewer'), style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                    Text(ptiloL10n(context, '控制作品详情与画廊中的多图浏览引擎与排版方式', 'Controls multi-image browsing layout'), style: tt.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                  ])),
+                ]),
+                const SizedBox(height: 10),
+                Padding(
+                  padding: const EdgeInsets.only(left: 34),
+                  child: PtiloConnectedPillGroup<String>(
+                    keyPrefix: 'reader_mode',
+                    selectedValue: viewerMode,
+                    onSelected: (v) => settingsStore.setValue('reader.mode', v),
+                    options: [
+                      (value: 'PAGED', label: ptiloL10n(context, '分页浏览', 'Paged'), icon: null),
+                      (value: 'ADAPTIVE', label: ptiloL10n(context, '自适应多图', 'Adaptive'), icon: null),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            (
-              value: 'COMIC_V3',
-              label: t.ptilo.stage_viewer_comic_v3,
-              icon: null,
+          ),
+          PtiloSegmentedTile(
+            index: 2,
+            count: 3,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Icon(Icons.view_day_outlined, size: 20, color: scheme.onSurfaceVariant),
+                  const SizedBox(width: 14),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(ptiloL10n(context, '翻页阅读方向', 'Reading Direction'), style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                    Text(ptiloL10n(context, '左开适合常规图集，右开适合日漫阅读习惯', 'LTR for galleries, RTL for manga'), style: tt.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                  ])),
+                ]),
+                const SizedBox(height: 10),
+                Padding(
+                  padding: const EdgeInsets.only(left: 34),
+                  child: PtiloConnectedPillGroup<String>(
+                    keyPrefix: 'reader_direction',
+                    selectedValue: direction,
+                    onSelected: (v) => settingsStore.setValue('reader.direction', v),
+                    options: [
+                      (value: 'LTR', label: ptiloL10n(context, '左开（LTR）', 'LTR'), icon: null),
+                      (value: 'RTL', label: ptiloL10n(context, '右开（RTL）', 'RTL'), icon: null),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            (
-              value: 'AUTO_COMIC_FOR_MULTI_PAGE',
-              label: t.ptilo.stage_viewer_auto_v3,
-              icon: null,
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
       KeyedSubtree(
         key: _jumpKeys[1],
@@ -315,22 +378,48 @@ extension _PtiloVisualSettingsReadingPanes on _PtiloVisualSettingsDetailPaneStat
           title: ptiloL10n(context, '小说阅读器', 'Novel Reader'),
         ),
       ),
-      // 排版预览：字号 / 行距滑块与正文预览同卡，改动即时可见。
-      PtiloNovelTypographyStage(settingsStore: settingsStore),
+      Column(
+        children: [
+          PtiloSegmentedTile(
+            index: 0,
+            count: 2,
+            child: PtiloLabeledSliderRow(
+              label: ptiloL10n(context, '小说正文字号', 'Novel Font Size'),
+              valueText: '$novelFont sp',
+              value: novelFont.toDouble(),
+              min: 12,
+              max: 28,
+              divisions: 16,
+              trailingIcon: Icons.article_rounded,
+              onChanged: (v) => settingsStore.setValue('novelReader.fontSizeSp', v.round()),
+            ),
+          ),
+          PtiloSegmentedTile(
+            index: 1,
+            count: 2,
+            child: PtiloLabeledSliderRow(
+              label: ptiloL10n(context, '小说行距倍数', 'Novel Line Height'),
+              valueText: '${novelLine.toStringAsFixed(1)}x',
+              value: novelLine,
+              min: 1.2,
+              max: 2.4,
+              divisions: 12,
+              onChanged: (v) => settingsStore.setValue('novelReader.lineHeightMultiplier', v),
+            ),
+          ),
+        ],
+      ),
       PtiloSegmentedSwitchTile(
         index: 0,
         count: 1,
         title: t.ptilo.silently_restore_the_last_reading_progress_each_time,
         value: autoRestore,
-        onChanged: (v) =>
-            settingsStore.setValue('novelReader.autoRestoreProgress', v),
+        onChanged: (v) => settingsStore.setValue('novelReader.autoRestoreProgress', v),
       ),
-      VenireImageReaderSettingsHost(
-        fallback: (_) => const SizedBox.shrink(),
-      ),
-      VenireNovelReaderSettingsHost(
-        fallback: (_) => const SizedBox.shrink(),
-      ),
+      PtiloReaderTestStage(settingsStore: settingsStore),
+      PtiloNovelTypographyStage(settingsStore: settingsStore),
+      VenireImageReaderSettingsHost(fallback: (_) => const SizedBox.shrink()),
+      VenireNovelReaderSettingsHost(fallback: (_) => const SizedBox.shrink()),
     ];
   }
 
@@ -381,28 +470,12 @@ extension _PtiloVisualSettingsReadingPanes on _PtiloVisualSettingsDetailPaneStat
     );
 
     return [
-      PtiloSegmentedSwitchTile(
-        index: 0, count: 2, icon: Icons.refresh,
-        title: context.t.ptilo.recommend_artists_no_refresh,
-        subtitle: context.t.ptilo.recommend_artists_no_refresh_hint,
-        value: !settingsStore.boolValue('browsing.recommendedArtistsRefreshOnEnter', false),
-        onChanged: (value) => settingsStore.setValue('browsing.recommendedArtistsRefreshOnEnter', !value),
-      ),
-      PtiloSegmentedSwitchTile(
-        index: 1, count: 2, icon: Icons.expand_more,
-        title: context.t.ptilo.recommend_auto_more,
-        subtitle: context.t.ptilo.recommend_auto_more_hint,
-        value: settingsStore.boolValue('browsing.autoLoadMoreRecommendations', false),
-        onChanged: (value) => settingsStore.setValue('browsing.autoLoadMoreRecommendations', value),
-      ),
       KeyedSubtree(
         key: _jumpKeys[0],
         child: PtiloSettingsSectionHeading(
           title: ptiloL10n(context, '足迹、收藏与关注', 'History, Bookmarks & Follow'),
         ),
       ),
-      // 行为沙盒：下方每个开关的真实效果都能在这里点按验证。
-      PtiloBrowseSandboxStage(settingsStore: settingsStore),
       Column(
         children: [
           PtiloSegmentedSwitchTile(
@@ -565,324 +638,38 @@ extension _PtiloVisualSettingsReadingPanes on _PtiloVisualSettingsDetailPaneStat
       ),
       KeyedSubtree(
         key: _jumpKeys[3],
-        child: PtiloSegmentedSwitchTile(
-          index: 0,
-          count: 1,
-          icon: Icons.forum_rounded,
-          title: ptiloL10n(
-            context,
-            '过滤无文字 / 垃圾评论',
-            'Filter Spam / Non-Text Comments',
-          ),
-          value: filterComment,
-          onChanged: (v) =>
-              settingsStore.setValue('bookmark.filterComment', v),
-        ),
-      ),
-    ];
-  }
-
-  List<Widget> _buildQuickReviewPane(BuildContext context) {
-    final openDetail = settingsStore.boolValue(
-      'quickReview.openDetailOnTap',
-      true,
-    );
-    final autoAdvance = settingsStore.boolValue(
-      'ptiloExtensions.completeBatchAdvances',
-      true,
-    );
-    final media = settingsStore.stringValue(
-      'quickReview.mediaType',
-      'ILLUSTRATIONS',
-    );
-    final source = settingsStore.stringValue(
-      'quickReview.source',
-      'FOLLOWING',
-    );
-    final filterRead = settingsStore.boolValue('quickReview.filterRead', true);
-    final batchSize = settingsStore.intValue('quickReview.batchSize', 20);
-
-    return [
-      KeyedSubtree(
-        key: _jumpKeys[0],
-        child: PtiloSettingsSectionHeading(
-          title: ptiloL10n(context, '浏览与交互', 'Layout & Interaction'),
-        ),
-      ),
-      // 批次预览：布局 / 批次数量 / 已读过滤即时反映在下方缩略图。
-      PtiloQuickReviewBatchStage(settingsStore: settingsStore),
-      PtiloSettingsGroupCard(
-        title: ptiloL10n(context, '浏览交互', 'Interaction'),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             PtiloSegmentedSwitchTile(
               index: 0,
-              count: 2,
-              icon: Icons.open_in_new_rounded,
-              title: ptiloL10n(
-                context,
-                '点击图片进入详情页',
-                'Open Detail on Image Tap',
-              ),
-              subtitle: ptiloL10n(
-                context,
-                '关闭后点击图片只标记为已看，留在当前回顾批次',
-                'When off, tapping marks read and stays in current batch',
-              ),
-              value: openDetail,
-              onChanged: (v) =>
-                  settingsStore.setValue('quickReview.openDetailOnTap', v),
+              count: 3,
+              icon: Icons.forum_rounded,
+              title: ptiloL10n(context, '过滤无文字 / 垃圾评论', 'Filter Spam / Non-Text Comments'),
+              value: filterComment,
+              onChanged: (v) => settingsStore.setValue('bookmark.filterComment', v),
             ),
             PtiloSegmentedSwitchTile(
               index: 1,
-              count: 2,
-              icon: Icons.refresh_rounded,
-              title: ptiloL10n(
-                context,
-                '完成后进入下一批',
-                'Auto Advance to Next Batch',
-              ),
-              subtitle: t
-                  .ptilo
-                  .auto_advance_to_the_next_batch_after_the_current_one_completes,
-              value: autoAdvance,
-              onChanged: (v) => settingsStore.setValue(
-                'ptiloExtensions.completeBatchAdvances',
-                v,
-              ),
+              count: 3,
+              icon: Icons.refresh,
+              title: t.ptilo.recommend_artists_no_refresh,
+              subtitle: t.ptilo.recommend_artists_no_refresh_hint,
+              value: !settingsStore.boolValue('browsing.recommendedArtistsRefreshOnEnter', false),
+              onChanged: (value) => settingsStore.setValue('browsing.recommendedArtistsRefreshOnEnter', !value),
             ),
-          ],
-        ),
-      ),
-      KeyedSubtree(
-        key: _jumpKeys[1],
-        child: PtiloSettingsSectionHeading(
-          title: ptiloL10n(context, '作品来源与已读过滤', 'Source & Read Filter'),
-        ),
-      ),
-      PtiloSettingsGroupCard(
-        title: ptiloL10n(context, '作品类型与来源', 'Media Type & Source'),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              ptiloL10n(context, '作品类型', 'Artwork Type'),
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 6),
-            PtiloConnectedPillGroup<String>(
-              keyPrefix: 'qr_media',
-              selectedValue: media,
-              onSelected: (v) =>
-                  settingsStore.setValue('quickReview.mediaType', v),
-              options: [
-                (
-                  value: 'ILLUSTRATIONS',
-                  label: ptiloL10n(context, '仅图片', 'Images Only'),
-                  icon: null,
-                ),
-                (
-                  value: 'NOVELS',
-                  label: ptiloL10n(context, '仅小说', 'Novels Only'),
-                  icon: null,
-                ),
-                (
-                  value: 'BOTH',
-                  label: ptiloL10n(context, '图片与小说', 'Images & Novels'),
-                  icon: null,
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              ptiloL10n(context, '作品来源', 'Artwork Source'),
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 6),
-            PtiloConnectedPillGroup<String>(
-              keyPrefix: 'qr_source',
-              expand: false,
-              selectedValue: source,
-              onSelected: (v) =>
-                  settingsStore.setValue('quickReview.source', v),
-              options: [
-                (value: 'FOLLOWING', label: t.ptilo.following_feed, icon: null),
-                (value: 'BOOKMARKS', label: t.ptilo.bookmark, icon: null),
-                (
-                  value: 'HISTORY',
-                  label: ptiloL10n(context, '浏览历史', 'History'),
-                  icon: null,
-                ),
-                (
-                  value: 'BOOKMARKS_AND_HISTORY',
-                  label: ptiloL10n(context, '收藏与历史', 'Bookmarks & History'),
-                  icon: null,
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
             PtiloSegmentedSwitchTile(
-              index: 0,
-              count: 1,
-              icon: Icons.check_rounded,
-              title: ptiloL10n(context, '过滤已读内容', 'Filter Already Read'),
-              subtitle: ptiloL10n(
-                context,
-                '跳过已看过的作品，仅展示未读内容',
-                'Skip seen artworks and show unread only',
-              ),
-              value: filterRead,
-              onChanged: (v) =>
-                  settingsStore.setValue('quickReview.filterRead', v),
+              index: 2,
+              count: 3,
+              icon: Icons.expand_more,
+              title: t.ptilo.recommend_auto_more,
+              subtitle: t.ptilo.recommend_auto_more_hint,
+              value: settingsStore.boolValue('browsing.autoLoadMoreRecommendations', false),
+              onChanged: (value) => settingsStore.setValue('browsing.autoLoadMoreRecommendations', value),
             ),
           ],
         ),
       ),
-      KeyedSubtree(
-        key: _jumpKeys[2],
-        child: PtiloSettingsGroupCard(
-          title: t.ptilo.quick_review_batch_read_flow_control,
-          subtitle: t
-              .ptilo
-              .sync_controls_for_quick_review_batch_size_and_auto_advance_policy,
-          child: PtiloLabeledSliderRow(
-            label: t.ptilo.artworks_per_batch,
-            valueText: t.ptilo.batchsize_images(ph1: batchSize),
-            value: batchSize.toDouble(),
-            min: 5,
-            max: 60,
-            divisions: 11,
-            onChanged: (v) =>
-                settingsStore.setValue('quickReview.batchSize', v.round()),
-          ),
-        ),
-      ),
-      KeyedSubtree(
-        key: _jumpKeys[3],
-        child: PtiloSegmentedTile(
-          index: 0,
-          count: 1,
-          onTap: () => showPtiloResetDataDialog(
-            context,
-            title: ptiloL10n(context, '重置快速回顾已读记录？', 'Reset Read Records?'),
-            message: ptiloL10n(
-              context,
-              '此操作将清空快速回顾的已读计数，保留收藏与关注状态。',
-              'Clears quick-review read markers while keeping bookmarks & follows.',
-            ),
-            onConfirm: () => settingsStore.setValue('quickReview.readCount', 0),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.restore_rounded, size: 20),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Text(
-                  ptiloL10n(context, '重置已读记录', 'Reset Read History'),
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              const Icon(Icons.chevron_right_rounded),
-            ],
-          ),
-        ),
-      ),
+      PtiloBrowseSandboxStage(settingsStore: settingsStore),
     ];
-  }
-
-  List<Widget> _buildStackReviewPane(BuildContext context) {
-    final enabled = settingsStore.boolValue(
-      'ptiloExtensions.quickReviewUseStackMode',
-      true,
-    );
-    final switchThreshold = settingsStore.doubleValue(
-      'stackReview.switchThresholdFraction',
-      0.22,
-    );
-    final expandThreshold = settingsStore.doubleValue(
-      'stackReview.expandThresholdFraction',
-      0.38,
-    );
-    return [
-      PtiloSettingsGroupCard(
-        title: t.ptilo.card_stack_spatial_review_engine_stackreviewengine,
-        subtitle: t
-            .ptilo
-            .critically_damped_spring_dampingratio_1_0_and_dual_threshold_expand_tuning,
-        child: Column(
-          children: [
-            PtiloSegmentedSwitchTile(
-              index: 0,
-              count: 1,
-              title: t.ptilo.enable_card_stack_spatial_review_mode,
-              value: enabled,
-              onChanged: (v) => settingsStore.setValue(
-                'ptiloExtensions.quickReviewUseStackMode',
-                v,
-              ),
-            ),
-            const SizedBox(height: 10),
-            PtiloLabeledSliderRow(
-              label: t.ptilo.card_switch_threshold,
-              valueText: '${(switchThreshold * 100).round()}%',
-              value: switchThreshold,
-              min: 0.10,
-              max: 0.45,
-              divisions: 7,
-              onChanged: (v) => settingsStore.setValue(
-                'stackReview.switchThresholdFraction',
-                v,
-              ),
-            ),
-            const SizedBox(height: 8),
-            PtiloLabeledSliderRow(
-              label: t.ptilo.stack_expand_threshold,
-              valueText: '${(expandThreshold * 100).round()}%',
-              value: expandThreshold,
-              min: 0.25,
-              max: 0.60,
-              divisions: 7,
-              onChanged: (v) => settingsStore.setValue(
-                'stackReview.expandThresholdFraction',
-                v,
-              ),
-            ),
-          ],
-        ),
-      ),
-      const PtiloStackReviewPlaygroundPane(),
-    ];
-  }
-}
-
-class _HeaderPill extends StatelessWidget {
-  const _HeaderPill({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: scheme.onSecondaryContainer,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
   }
 }

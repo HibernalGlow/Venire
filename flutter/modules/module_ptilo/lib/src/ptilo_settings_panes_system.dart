@@ -9,6 +9,7 @@ import 'ptilo_ai_compare_viewer.dart';
 import 'ptilo_booru_and_filter_dialogs.dart';
 import 'ptilo_feature_dialogs.dart';
 import 'ptilo_network_settings_pane.dart';
+import 'ptilo_permission_center_pane.dart';
 import 'ptilo_settings_l10n.dart';
 import 'ptilo_settings_schema_catalog.dart';
 import 'ptilo_settings_schema_model.dart';
@@ -161,6 +162,9 @@ class _PtiloSystemSettingsDetailPaneState
         settingsStore: widget.settingsStore,
         onBack: widget.onBack,
       );
+    }
+    if (widget.section == PtiloSettingSection.permissions) {
+      return PtiloPermissionCenterPane(onBack: widget.onBack);
     }
 
     final scheme = Theme.of(context).colorScheme;
@@ -406,65 +410,99 @@ class _PtiloSystemSettingsDetailPaneState
           ),
         ),
       ),
-      PtiloSettingsGroupCard(
-        title: ptiloL10n(context, '默认翻译引擎', 'Default Translation Engine'),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            PtiloConnectedPillGroup<String>(
-              keyPrefix: 'ai_cloud_engine',
-              expand: false,
-              selectedValue: cloudEngine,
-              onSelected: (v) => store.setValue('aiTranslate.cloudEngine', v),
-              options: [
-                (
-                  value: 'GOOGLE_FREE',
-                  label: ptiloL10n(
-                    context,
-                    'Google 网页翻译（免密钥）',
-                    'Google Web Translate',
+      M3ECard(
+        variant: M3ECardVariant.filled,
+        color: ptiloSettingsCardBackground(scheme),
+        borderRadius: BorderRadius.circular(24),
+        elevation: 0,
+        padding: const EdgeInsets.all(16),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.language_rounded,
+                    size: 20,
+                    color: scheme.onSurfaceVariant,
                   ),
-                  icon: null,
-                ),
-                (
-                  value: 'OPENAI_COMPAT',
-                  label: ptiloL10n(
-                    context,
-                    'OpenAI 兼容 AI（文本/漫画识图）',
-                    'OpenAI Compatible AI',
+                  const SizedBox(width: 12),
+                  Text(
+                    ptiloL10n(context, '默认翻译引擎', 'Default Translation Engine'),
+                    style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                   ),
-                  icon: null,
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                FilledButton(
-                  onPressed: () =>
-                      store.setValue('aiTranslate.cloudEngine', cloudEngine),
-                  child: Text(ptiloL10n(context, '保存配置', 'Save Config')),
-                ),
-                const SizedBox(width: 8),
-                FilledButton.tonal(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          ptiloL10n(
+                ],
+              ),
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.only(left: 32),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    PtiloConnectedPillGroup<String>(
+                      keyPrefix: 'ai_cloud_engine',
+                      selectedValue: cloudEngine,
+                      onSelected: (v) =>
+                          store.setValue('aiTranslate.cloudEngine', v),
+                      options: [
+                        (
+                          value: 'GOOGLE_FREE',
+                          label: ptiloL10n(
                             context,
-                            '翻译引擎探测正常 ($cloudEngine)',
-                            'Translation probe OK ($cloudEngine)',
+                            'Google 网页翻译（免密钥）',
+                            'Google Web Translate',
+                          ),
+                          icon: null,
+                        ),
+                        (
+                          value: 'OPENAI_COMPAT',
+                          label: ptiloL10n(
+                            context,
+                            'OpenAI 兼容 AI（文本/漫画识图）',
+                            'OpenAI Compatible AI',
+                          ),
+                          icon: null,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        FilledButton(
+                          onPressed: () => store.setValue(
+                            'aiTranslate.cloudEngine',
+                            cloudEngine,
+                          ),
+                          child: Text(ptiloL10n(context, '保存配置', 'Save Config')),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton.tonal(
+                          onPressed: () {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  ptiloL10n(
+                                    context,
+                                    '翻译引擎探测正常 ($cloudEngine)',
+                                    'Translation probe OK ($cloudEngine)',
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                          child: Text(
+                            ptiloL10n(context, '测试翻译', 'Test Translate'),
                           ),
                         ),
-                      ),
-                    );
-                  },
-                  child: Text(ptiloL10n(context, '测试翻译', 'Test Translate')),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
       KeyedSubtree(
@@ -529,11 +567,34 @@ class _PtiloSystemSettingsDetailPaneState
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            '${models[i].$1}  ${models[i].$2}',
-                            style: tt.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
+                          Row(
+                            children: [
+                              Text(
+                                models[i].$1,
+                                style: tt.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 1.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: scheme.surfaceContainerHighest,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  models[i].$2,
+                                  style: tt.labelSmall?.copyWith(
+                                    fontSize: 10,
+                                    color: scheme.onSurfaceVariant,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                           Text(
                             models[i].$3,
@@ -553,12 +614,23 @@ class _PtiloSystemSettingsDetailPaneState
                         color: scheme.primaryContainer,
                         borderRadius: BorderRadius.circular(999),
                       ),
-                      child: Text(
-                        ptiloL10n(context, '✓ 已就绪', '✓ Ready'),
-                        style: tt.labelSmall?.copyWith(
-                          color: scheme.onPrimaryContainer,
-                          fontWeight: FontWeight.w800,
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.check_rounded,
+                            size: 13,
+                            color: scheme.onPrimaryContainer,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            ptiloL10n(context, '已就绪', 'Ready'),
+                            style: tt.labelSmall?.copyWith(
+                              color: scheme.onPrimaryContainer,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(width: 4),
@@ -701,10 +773,7 @@ class _PtiloSystemSettingsDetailPaneState
         ],
       ),
       PtiloSettingsGroupCard(
-        title: t.ptilo.tag_mute_rules_direct_kotlin_mute_tag_add_remove,
-        subtitle: t
-            .ptilo
-            .adding_or_removing_muted_tags_syncs_to_the_kotlin_backend_and_all_feeds_in_real_time,
+        title: ptiloL10n(context, '添加标签黑名单', 'Add Muted Tag'),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -716,15 +785,26 @@ class _PtiloSystemSettingsDetailPaneState
                     controller: _muteTagCtrl,
                     decoration: InputDecoration(
                       isDense: true,
-                      hintText: t.ptilo.enter_the_tag_name_to_mute,
+                      filled: true,
+                      fillColor: scheme.surfaceContainerHigh,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      hintText: ptiloL10n(
+                        context,
+                        '输入要屏蔽的标签...',
+                        'Enter tag to mute...',
+                      ),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(999),
+                        borderSide: BorderSide.none,
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
-                FilledButton(
+                FilledButton.tonal(
                   onPressed: () async {
                     final tag = _muteTagCtrl.text.trim();
                     if (tag.isEmpty) return;
@@ -749,6 +829,9 @@ class _PtiloSystemSettingsDetailPaneState
               children: [
                 for (final presetTag in quickMutePresets)
                   ActionChip(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                     label: Text(presetTag),
                     onPressed: () => widget.controller.addMuteTag(presetTag),
                   ),

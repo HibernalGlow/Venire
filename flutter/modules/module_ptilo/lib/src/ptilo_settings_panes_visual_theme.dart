@@ -347,9 +347,9 @@ extension _PtiloVisualSettingsThemeAppearancePanes
                 );
               }
             },
-            icon: const Icon(Icons.save_outlined, size: 16),
+            icon: const Icon(Icons.add_rounded, size: 16),
             label: Text(
-              ptiloSettingTranslations(context).ptilo.save_current_appearance,
+              ptiloL10n(context, '保存当前为预设', 'Save as Preset'),
             ),
           ),
         ),
@@ -362,28 +362,37 @@ extension _PtiloVisualSettingsThemeAppearancePanes
         padding: const EdgeInsets.all(14),
         child: Material(
           type: MaterialType.transparency,
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final spec in _themePresetSpecs)
-                _ThemePresetChipCard(
-                  key: ValueKey(
-                    'ptilo_settings_preset_${spec.preset.name}_${spec.id}',
-                  ),
-                  name: ptiloL10n(context, spec.nameZh, spec.nameEn),
-                  subtitle: spec.styleZh,
-                  swatch: spec.color,
-                  selected: activePresetId == spec.id,
-                  onTap: () => settingsStore.updateAppearance(
-                    shell: shell,
-                    preset: spec.preset,
-                    presetId: spec.id,
-                    mode: spec.dark ? ThemeMode.dark : ThemeMode.light,
-                    amoledBlack: spec.dark,
-                  ),
-                ),
-            ],
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final cols = constraints.maxWidth < 380 ? 2 : 3;
+              final tileWidth = (constraints.maxWidth - (cols - 1) * 8) / cols;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final spec in _themePresetSpecs)
+                    SizedBox(
+                      width: tileWidth,
+                      child: _ThemePresetChipCard(
+                        key: ValueKey(
+                          'ptilo_settings_preset_${spec.preset.name}_${spec.id}',
+                        ),
+                        name: ptiloL10n(context, spec.nameZh, spec.nameEn),
+                        subtitle: spec.styleZh,
+                        swatch: spec.color,
+                        selected: activePresetId == spec.id,
+                        onTap: () => settingsStore.updateAppearance(
+                          shell: shell,
+                          preset: spec.preset,
+                          presetId: spec.id,
+                          mode: spec.dark ? ThemeMode.dark : ThemeMode.light,
+                          amoledBlack: spec.dark,
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -479,7 +488,10 @@ extension _PtiloVisualSettingsThemeAppearancePanes
   List<Widget> _buildAppearancePane(BuildContext context) {
     final translations = ptiloSettingTranslations(context);
     final shell = VenireShellScope.maybeOf(context);
-    final lang = translations.$meta.locale;
+    final savedLang = settingsStore.stringValue('ui.language', '');
+    final langCode = savedLang == 'ja'
+        ? 'ja'
+        : (translations.$meta.locale == AppLocale.enUs ? 'en' : 'zh');
     final detailMode = settingsStore.stringValue(
       'cards.detailPresentationStyle',
       settingsStore.stringValue(
@@ -530,19 +542,32 @@ extension _PtiloVisualSettingsThemeAppearancePanes
         key: _jumpKeys[0],
         child: PtiloSettingsGroupCard(
           title: t.ptilo.interface_language_language,
-          subtitle: t.ptilo.writes_to_kotlin_ui_language_in_sync,
-          child: PtiloConnectedPillGroup<AppLocale>(
+          subtitle: ptiloL10n(
+            context,
+            '切换后立即生效，完整支持简中 / English / 日本語',
+            'Applies immediately across Simplified Chinese, English, and Japanese',
+          ),
+          child: PtiloConnectedPillGroup<String>(
             keyPrefix: 'appearance_lang',
-            selectedValue: lang,
-            onSelected: (locale) =>
-                ptiloApplySettingsLocale(settingsStore, locale),
+            selectedValue: langCode,
+            onSelected: (code) {
+              if (code == 'ja') {
+                settingsStore.setValue('ui.language', 'ja');
+              } else {
+                ptiloApplySettingsLocale(
+                  settingsStore,
+                  code == 'en' ? AppLocale.enUs : AppLocale.zhCn,
+                );
+              }
+            },
             options: [
               (
-                value: AppLocale.zhCn,
+                value: 'zh',
                 label: translations.ptilo.simplified_chinese,
                 icon: null,
               ),
-              (value: AppLocale.enUs, label: 'English', icon: null),
+              (value: 'en', label: 'English', icon: null),
+              (value: 'ja', label: '日本語', icon: null),
             ],
           ),
         ),
@@ -898,44 +923,42 @@ class _ThemePresetChipCard extends StatelessWidget {
       child: Material(
         type: MaterialType.transparency,
         child: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
             Container(
               width: 22,
               height: 22,
               decoration: BoxDecoration(color: swatch, shape: BoxShape.circle),
-              alignment: Alignment.center,
-              child: selected
-                  ? const Icon(
-                      Icons.check_rounded,
-                      size: 14,
-                      color: Colors.white,
-                    )
-                  : null,
             ),
             const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  name,
-                  style: tt.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: selected
-                        ? scheme.onPrimaryContainer
-                        : scheme.onSurface,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: tt.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: selected
+                          ? scheme.onPrimaryContainer
+                          : scheme.onSurface,
+                    ),
                   ),
-                ),
-                Text(
-                  subtitle,
-                  style: tt.labelSmall?.copyWith(
-                    color: selected
-                        ? scheme.onPrimaryContainer.withValues(alpha: 0.78)
-                        : scheme.onSurfaceVariant,
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: tt.labelSmall?.copyWith(
+                      fontSize: 10,
+                      color: selected
+                          ? scheme.onPrimaryContainer.withValues(alpha: 0.78)
+                          : scheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),

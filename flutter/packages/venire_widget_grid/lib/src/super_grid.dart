@@ -252,12 +252,28 @@ class SuperGridState extends State<SuperGrid> {
 
   Widget _wrapCard(BuildContext context, GridItem item) {
     final key = item.key!;
+    final scheme = Theme.of(context).colorScheme;
     final resizing = _resizeKey == key;
+    final dragging = _dragKey == key;
     final preview = resizing ? _previewSize : null;
     final cardKey = _cardKeys.putIfAbsent(key, GlobalKey.new);
     final fillingRemaining =
         widget.isFillingRemainingHeight?.call(key) ?? false;
     final strings = VenireUiStringsScope.of(context);
+    final snappedColSpan = preview == null
+        ? _widthSpan(item)
+        : ((preview.width + widget.crossAxisSpacing) /
+                  ((_gridWidth + widget.crossAxisSpacing) /
+                      widget.crossAxisCount))
+              .round()
+              .clamp(1, widget.crossAxisCount);
+    final maxRowSpan = widget.maxHeightSpan?.call(key) ?? 4;
+    final snappedRowSpan = preview == null
+        ? (item.mainAxisCellCount ?? 1).round().clamp(1, maxRowSpan)
+        : ((preview.height + widget.mainAxisSpacing) /
+                  (widget.mainAxisExtent + widget.mainAxisSpacing))
+              .round()
+              .clamp(1, maxRowSpan);
     return DragTarget<Key>(
       onWillAcceptWithDetails: (details) {
         if (details.data == key) return false;
@@ -271,55 +287,102 @@ class SuperGridState extends State<SuperGrid> {
           _hoverKey = null;
         }
       },
-      builder: (context, candidates, rejected) => Opacity(
-        opacity: _dragKey == key ? .45 : 1,
-        child: SizedBox(
-          key: cardKey,
-          child: CardLayoutScope(
-            editing: widget.editing,
-            resizing: resizing,
-            previewSize: preview,
-            dragging: _dragKey == key,
-            widthSpan: _widthSpan(item),
-            heightSpan: (item.mainAxisCellCount ?? 1).round(),
-            onHide:
-                widget.onRemoveCard == null ||
-                    widget.canRemoveCard?.call(key) == false
-                ? null
-                : () => widget.onRemoveCard!(key),
-            onResize: widget.onResizeCard == null
-                ? null
-                : (w, h) => widget.onResizeCard!(key, w, h),
-            onToggleEditing: widget.onToggleEditing,
-            hiddenCards: widget.hiddenCards,
-            onRestoreCard: widget.onRestoreCard,
-            fillRemainingHeight: fillingRemaining,
-            onFillRemainingHeight: widget.onFillRemainingHeight == null
-                ? null
-                : () => widget.onFillRemainingHeight!(key),
-            resizeHandle:
-                widget.editing &&
-                    item.mainAxisCellCount != null &&
-                    widget.onResizeCard != null
-                ? CardResizeHandle(
-                    label: preview == null
-                        ? strings.dragToResize
-                        : '${preview.width.round()} × ${preview.height.round()}',
-                    onStart: () => _startResize(item),
-                    onUpdate: _updateResize,
-                    onEnd: () => _finishResize(),
-                    onCancel: () => _finishResize(cancelled: true),
-                  )
-                : null,
-            wrapHeader: (header) => _CardHeaderDragHandle(
-              cardKey: key,
-              onStart: () => setState(() => _dragKey = key),
-              onEnd: _finishDrag,
-              child: header,
+      builder: (context, candidates, rejected) => Stack(
+        fit: StackFit.passthrough,
+        children: [
+          Opacity(
+            opacity: dragging ? 0.28 : 1.0,
+            child: SizedBox(
+              key: cardKey,
+              child: CardLayoutScope(
+                editing: widget.editing,
+                resizing: resizing,
+                previewSize: preview,
+                dragging: dragging,
+                widthSpan: _widthSpan(item),
+                heightSpan: (item.mainAxisCellCount ?? 1).round(),
+                onHide:
+                    widget.onRemoveCard == null ||
+                        widget.canRemoveCard?.call(key) == false
+                    ? null
+                    : () => widget.onRemoveCard!(key),
+                onResize: widget.onResizeCard == null
+                    ? null
+                    : (w, h) => widget.onResizeCard!(key, w, h),
+                onToggleEditing: widget.onToggleEditing,
+                hiddenCards: widget.hiddenCards,
+                onRestoreCard: widget.onRestoreCard,
+                fillRemainingHeight: fillingRemaining,
+                onFillRemainingHeight: widget.onFillRemainingHeight == null
+                    ? null
+                    : () => widget.onFillRemainingHeight!(key),
+                resizeHandle:
+                    widget.editing &&
+                        item.mainAxisCellCount != null &&
+                        widget.onResizeCard != null
+                    ? CardResizeHandle(
+                        label: preview == null
+                            ? strings.dragToResize
+                            : '$snappedColSpan×$snappedRowSpan (${preview.width.round()}×${preview.height.round()})',
+                        onStart: () => _startResize(item),
+                        onUpdate: _updateResize,
+                        onEnd: () => _finishResize(),
+                        onCancel: () => _finishResize(cancelled: true),
+                      )
+                    : null,
+                wrapHeader: (header) => _CardHeaderDragHandle(
+                  cardKey: key,
+                  onStart: () => setState(() => _dragKey = key),
+                  onEnd: _finishDrag,
+                  child: header,
+                ),
+                child: item.child,
+              ),
             ),
-            child: item.child,
           ),
-        ),
+          // 实时移动落点预览槽位（Drag-Move Target Ghost Preview）
+          if (dragging)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  key: ValueKey('super_grid_drop_preview_${key.toString()}'),
+                  decoration: ShapeDecoration(
+                    color: scheme.primaryContainer.withValues(alpha: 0.26),
+                    shape: RoundedSuperellipseBorder(
+                      borderRadius: VenireShapes.islandRadius,
+                      side: BorderSide(color: scheme.primary, width: 2.0),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          // 实时尺寸吸附角标预览（Resize Snap Preview Pill）
+          if (resizing && preview != null)
+            Positioned(
+              left: 10,
+              bottom: 10,
+              child: IgnorePointer(
+                child: Container(
+                  key: ValueKey('super_grid_resize_badge_${key.toString()}'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: ShapeDecoration(
+                    color: scheme.primary,
+                    shape: VenireShapes.pillShape,
+                  ),
+                  child: Text(
+                    '$snappedColSpan × $snappedRowSpan',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: scheme.onPrimary,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -429,7 +492,7 @@ class _CardHeaderDragHandleState extends State<_CardHeaderDragHandle> {
               message: strings.dragTitleToReorder,
               child: LongPressDraggable<Key>(
                 data: widget.cardKey,
-                delay: const Duration(milliseconds: 200),
+                delay: const Duration(milliseconds: 80),
                 maxSimultaneousDrags: 1,
                 allowedButtonsFilter: (buttons) => buttons == kPrimaryButton,
                 feedback: feedback,

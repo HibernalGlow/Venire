@@ -6,6 +6,7 @@ import 'package:ptilo_bridge/ptilo_bridge.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 import 'package:venire_widget_board/venire_widget_board.dart';
+import 'package:venire_widget_grid/venire_widget_grid.dart';
 
 import 'ptilo_async_image.dart';
 import 'ptilo_me_dialogs.dart';
@@ -123,6 +124,35 @@ class _PtiloMePageState extends State<PtiloMePage> {
     widget.settingsStore.updateMePlacements(list);
   }
 
+  void _reorderWidgetsFromGrid(List<GridItem> reordered) {
+    final byId = {for (final p in widget.settingsStore.mePlacements) p.id: p};
+    final orderedIds = <String>[
+      for (final item in reordered)
+        if (item.key is ValueKey<String>)
+          (item.key! as ValueKey<String>).value,
+    ];
+    final next = <PtiloMeWidgetPlacement>[
+      for (final id in orderedIds)
+        if (byId.containsKey(id)) byId[id]!,
+      for (final p in widget.settingsStore.mePlacements)
+        if (!orderedIds.contains(p.id)) p,
+    ];
+    widget.settingsStore.updateMePlacements(next);
+  }
+
+  void _resizeWidgetFromGrid(Key key, int widthSpan, int heightSpan) {
+    if (key is! ValueKey<String>) return;
+    final id = key.value;
+    final nextSpan = WidgetSpan(
+      cols: widthSpan.clamp(1, 4),
+      rows: heightSpan.clamp(1, 3),
+    );
+    final next = widget.settingsStore.mePlacements
+        .map((p) => p.id == id ? p.copyWith(span: nextSpan) : p)
+        .toList(growable: false);
+    widget.settingsStore.updateMePlacements(next);
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -174,8 +204,16 @@ class _PtiloMePageState extends State<PtiloMePage> {
                         widget.onNavigateTab(PtiloTab.following),
                   ),
                 ),
-                ListTile(leading: const Icon(Icons.history), title: Text(context.t.ptilo.recommend_history),
-                  onTap: () => openPtiloRecommendationHistory(context, widget.controller, widget.onOpenDetail, settingsStore: widget.settingsStore)),
+                ListTile(
+                  leading: const Icon(Icons.history),
+                  title: Text(t.ptilo.recommend_history),
+                  onTap: () => openPtiloRecommendationHistory(
+                    context,
+                    widget.controller,
+                    widget.onOpenDetail,
+                    settingsStore: widget.settingsStore,
+                  ),
+                ),
                 SizedBox(height: isPhone ? 16 : 20),
                 _MeWorkbenchSectionHeader(
                   isEditing: _isEditing,
@@ -188,32 +226,28 @@ class _PtiloMePageState extends State<PtiloMePage> {
                   builder: (context, constraints) {
                     final totalW = constraints.maxWidth;
                     final cellW = (totalW - spacing * (columns - 1)) / columns;
-                    final totalH = packed.totalRows == 0
-                        ? 0.0
-                        : packed.totalRows * cellHeight +
-                              (packed.totalRows - 1) * spacing;
-
-                    final slotDuration = context.venireMotionDuration(
-                      VenireMotion.sidebarTransition,
-                    );
-                    return SizedBox(
-                      width: totalW,
-                      height: totalH,
-                      child: Stack(
-                        children: [
-                          for (final rect in packed.rects)
-                            AnimatedPositioned(
+                    return SuperGrid(
+                      key: const ValueKey('ptilo_me_super_grid'),
+                      editing: _isEditing,
+                      crossAxisCount: columns,
+                      mainAxisSpacing: spacing,
+                      crossAxisSpacing: spacing,
+                      mainAxisExtent: cellHeight,
+                      maxHeightSpan: (_) => 3,
+                      onChanged: _reorderWidgetsFromGrid,
+                      onResizeCard: _resizeWidgetFromGrid,
+                      onToggleEditing: () =>
+                          setState(() => _isEditing = !_isEditing),
+                      children: [
+                        for (final rect in packed.rects)
+                          GridItem(
+                            key: ValueKey<String>(rect.id),
+                            crossAxisCellCount:
+                                rect.colSpan.clamp(1, columns),
+                            mainAxisCellCount: rect.rowSpan.toDouble(),
+                            logicalWidthSpan: rect.colSpan.clamp(1, 4),
+                            child: KeyedSubtree(
                               key: ValueKey('me_slot_${rect.id}'),
-                              duration: slotDuration,
-                              curve: VenireMotion.standardSpatialCurve,
-                              left: rect.col * (cellW + spacing),
-                              top: rect.row * (cellHeight + spacing),
-                              width:
-                                  rect.colSpan * cellW +
-                                  (rect.colSpan - 1) * spacing,
-                              height:
-                                  rect.rowSpan * cellHeight +
-                                  (rect.rowSpan - 1) * spacing,
                               child: _buildWidgetForSlot(
                                 context,
                                 rect: rect,
@@ -225,8 +259,8 @@ class _PtiloMePageState extends State<PtiloMePage> {
                                     (rect.rowSpan - 1) * spacing,
                               ),
                             ),
-                        ],
-                      ),
+                          ),
+                      ],
                     );
                   },
                 ),

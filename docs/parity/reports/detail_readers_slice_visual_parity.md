@@ -82,3 +82,17 @@
 - 第 6 维未核对：`50–53` 阅读器本体按 ADR-0015 仍不纳入本切片，本轮也未打开移动端/深色截图。
 - 本轮**不将任何一条升为 `VERIFIED`**。
 
+---
+
+## 追加：`19_quick_review_start` 与 `21_quick_review_stack_lab` 1:1 视觉修复与双端复检（2026-12-07）
+
+| 场景 | 已落地的视觉与交互修复 | 双端复拍验证结论 |
+| :--- | :--- | :--- |
+| `19_quick_review_start` | 在 `ptilo_quick_review_page.dart` 中为 `_QuickReviewStartCard` 补充 `SizedBox(width: double.infinity)`，消除窄卡居中偏移，恢复与 CMP 基准一致的全宽左对齐大卡 | **已复检通过**（桌面 `1280×840` + 移动 `400×890`） |
+| `21_quick_review_stack_lab` | 彻底消除 C 类退化与 `returnToCollapsed` 调试文案：拆分新建 `ptilo_stack_review_playground_pane.dart`（607 行），1:1 复刻「卡片栈回顾原型」实验室（返回按钮、`1/3 · 交互原型舞台` 胶囊、`交互测试区` + `Collapsed/Dragging/Expanded` 状态胶囊、8 张可拖拽堆叠作品卡 `云海天台与白羽` + `4P` / `收藏` / 标签、`当前 1/8 · 历史 0 · 进度 0%`、`撤销上一张 / 切换下一张 / 展开多卡 / 重置队列` 与底部「在快速回顾中启用卡片栈模式」开关）；设置内嵌模式通过 `embedded: true` 复用舞台卡避免重复页头 | **已复检通过**（桌面 `1280×840` + 移动 `400×890` 零溢出） |
+| `46_inspector_illust_side` | 修复 `venire_bento_detail` 的 `DetailBentoSectionHeader` 中 `Flexible` 与 `Spacer` 争抢宽度导致 `作品标签 / 相关作品推荐 / 街子まき 作品` 截断的问题，并精简 `PtiloDetailPreviewWorksCard` 头部多余的 `放大 / 自动` 胶囊 | **已复检通过**（零截断） |
+
+### 复验命令与通过结果
+- **双端黄金更新与严格比对**：`flutter test test/ptilo_detail_modes_golden_test.dart --update-goldens` 与不带 `--update-goldens` 的严格复跑均全绿通过。
+- **单文件行数门禁（`<= 1000` 行）**：`ptilo_stack_review_playground_pane.dart`（607 行）、`ptilo_extra_pages_and_panes.dart`（822 行）、`ptilo_quick_review_page.dart`（733 行）、`bento_surfaces.dart` 均符合门禁要求。
+

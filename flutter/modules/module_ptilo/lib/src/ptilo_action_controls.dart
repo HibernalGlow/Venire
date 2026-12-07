@@ -48,14 +48,27 @@ final M3EButtonSize ptiloCompactConnectedTabSize = M3EButtonSize.sm.copyWith(
   iconGap: 4,
 );
 
-/// Resolves CMP-aligned tab label typography without overriding button selection colors.
+/// Resolves CMP-aligned tab label typography and pastel Expressive selection colors.
 M3EButtonDecoration ptiloConnectedTabDecoration(
   BuildContext context, {
   bool compact = false,
 }) {
+  final scheme = Theme.of(context).colorScheme;
   final textTheme = Theme.of(context).textTheme;
   final base = compact ? textTheme.labelMedium : textTheme.labelLarge;
   return M3EButtonDecoration(
+    backgroundColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.selected)) {
+        return scheme.primaryContainer;
+      }
+      return scheme.surfaceContainerHigh;
+    }),
+    foregroundColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.selected)) {
+        return scheme.onPrimaryContainer;
+      }
+      return scheme.onSurfaceVariant;
+    }),
     textStyle: TextStyle(
       fontSize: base?.fontSize ?? (compact ? 12 : 14),
       height: base?.height,

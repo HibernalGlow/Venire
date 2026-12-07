@@ -457,6 +457,23 @@ class PtiloSettingsBentoHome extends StatelessWidget {
           onTap: () => onSelectSection(PtiloSettingSection.booruSources),
         ),
         const SizedBox(height: 12),
+        // Row 6c: 权限中心（80dp）
+        _BannerBentoTile(
+          key: const ValueKey('bento_tile_permissions'),
+          icon: Icons.verified_user_rounded,
+          shape: M3EShapeKind.sunny,
+          iconBg: scheme.secondaryContainer,
+          iconFg: scheme.onSecondaryContainer,
+          title: PtiloSettingSection.permissions.titleT,
+          subtitle: PtiloSettingSection.permissions.subtitleT,
+          badge: LocaleSettings.currentLocale == AppLocale.enUs
+              ? 'All Files'
+              : '主动申请',
+          badgeHighlight: true,
+          selected: _isSelected(PtiloSettingSection.permissions),
+          onTap: () => onSelectSection(PtiloSettingSection.permissions),
+        ),
+        const SizedBox(height: 12),
         // Row 7: 同步与备份 + 关于 Ptilo（78dp）
         SizedBox(
           height: 78,

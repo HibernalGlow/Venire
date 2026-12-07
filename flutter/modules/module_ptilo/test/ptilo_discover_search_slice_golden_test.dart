@@ -527,7 +527,9 @@ void main() {
 
     // M6. 06_ranking_with_date (移动端排行榜 + 日期回溯)
     // ignore: avoid_dynamic_calls
-    mobileState.controllerForTest.setRankingDate('2026-11-25');
+    (mobileState.controllerForTest as PtiloWorkspaceController).setRankingDate(
+      '2026-11-25',
+    );
     // ignore: avoid_dynamic_calls
     mobileState.selectTabForTest(PtiloTab.ranking);
     await _settle(tester);

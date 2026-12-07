@@ -93,30 +93,49 @@ class _PtiloFavoritesExplorerPaneState
               ],
             ),
             const SizedBox(height: 8),
-            PtiloConnectedPillGroup<int>(
-              keyPrefix: 'fav_sub_tab',
-              selectedValue: _subTab,
-              onSelected: (v) => setState(() => _subTab = v),
-              options: [
-                (value: 0, label: ptiloSettingTranslations(context).ptilo.tags, icon: null),
-                (
-                  value: 1,
-                  label: ptiloL10n(context, '画师', 'Artists'),
-                  icon: null,
+            Row(
+              children: [
+                Expanded(
+                  child: PtiloConnectedPillGroup<int>(
+                    keyPrefix: 'fav_sub_tab',
+                    selectedValue: _subTab,
+                    onSelected: (v) => setState(() => _subTab = v),
+                    options: [
+                      (
+                        value: 0,
+                        label: ptiloSettingTranslations(context).ptilo.tags,
+                        icon: null,
+                      ),
+                      (
+                        value: 1,
+                        label: ptiloL10n(context, '画师', 'Artists'),
+                        icon: null,
+                      ),
+                      (
+                        value: 2,
+                        label: ptiloL10n(context, '作品', 'Works'),
+                        icon: null,
+                      ),
+                    ],
+                  ),
                 ),
-                (
-                  value: 2,
-                  label: ptiloL10n(context, '作品', 'Works'),
-                  icon: null,
-                ),
-                (
-                  value: 3,
-                  label: ptiloL10n(context, '筛选', 'Filter'),
-                  icon: null,
+                const SizedBox(width: 4),
+                TextButton(
+                  key: const ValueKey('fav_sub_tab_3'),
+                  onPressed: () => setState(() => _subTab = 3),
+                  child: Text(ptiloL10n(context, '筛选', 'Filter')),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.only(left: 4),
+              child: Text(
+                ptiloL10n(context, '插画 · 公开', 'Illustrations · Public'),
+                style: tt.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ),
+            const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(
@@ -130,7 +149,7 @@ class _PtiloFavoritesExplorerPaneState
                     ),
                     elevation: const WidgetStatePropertyAll(0),
                     backgroundColor: WidgetStatePropertyAll(
-                      ptiloSettingsCardBackground(scheme),
+                      scheme.surfaceContainerHigh,
                     ),
                     leading: Icon(
                       Icons.search_rounded,
@@ -148,8 +167,11 @@ class _PtiloFavoritesExplorerPaneState
             ),
             const SizedBox(height: 10),
             Text(
-              '${filtered.length}/${tags.length} ${ptiloL10n(context, '个 · 原始标签与 Pixiv 收藏分类', 'items · tags & Pixiv bookmark categories')}',
-              style: tt.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+              '${filtered.length} / ${tags.length} ${ptiloL10n(context, '个 · 原始标签与 Pixiv 收藏分类', 'items · tags & Pixiv bookmark categories')}',
+              style: tt.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+              ),
             ),
             const SizedBox(height: 10),
             if (filtered.isEmpty)
@@ -170,7 +192,12 @@ class _PtiloFavoritesExplorerPaneState
                 runSpacing: 8,
                 children: [
                   for (final tag in filtered)
-                    ActionChip(label: Text('#$tag'), onPressed: () {}),
+                    ActionChip(
+                      label: Text(
+                        tag.startsWith('#') ? tag : '#$tag',
+                      ),
+                      onPressed: () {},
+                    ),
                 ],
               ),
           ],
