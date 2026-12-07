@@ -7,7 +7,7 @@
      - **Booru 图站**：Danbooru、Gelbooru、e621、Rule34、Realbooru、Safebooru、Yande.re；
      - **漫画与轻小说**：MangaDex、MangaLib、RanobeLib。
 2. **零横向模块耦合**：
-   - 严禁直接 `import` `module_ptilo`、`module_rossi`、`module_fushi` 或 `ptilo_jvm`。
+   - 严禁直接 `import` `module_ptilo`、`module_rossi`、`module_fushi` 或 `ptilo_bridge`。
    - 所有站点适配器通过 `venire_source_contracts` 的 `ContentSourceRegistry` 注册暴露，供 `module_ptilo` 零耦合继承；图集/漫画阅读通过 `CapabilityDispatcher`（`OpenMediaRequest`）移交 Rossi 阅读器。
 3. **单文件行数约束**：
    - 本模块下所有 Dart 源码文件单文件严格 `<= 1000` 物理行。

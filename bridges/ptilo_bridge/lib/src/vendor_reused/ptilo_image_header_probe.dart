@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 /// Adapted from `vendor/freepiv/lib/core/media/image_size_from_header.dart`
-/// into pure Dart (no `dart:ui` dependency) so both `bridges/ptilo_jvm` and
+/// into pure Dart (no `dart:ui` dependency) so both `bridges/ptilo_bridge` and
 /// `module_ptilo` can probe JPEG/PNG/GIF/WebP dimensions from the first 64 KB
 /// without full image decoding.
 const int ptiloImageHeaderProbeLimit = 64 * 1024;

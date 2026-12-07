@@ -1,4 +1,4 @@
-# `bridges/ptilo_jvm/` Agent 规则（薄桥接层）
+# `bridges/ptilo_bridge/` Agent 规则（薄桥接层）
 
 - **薄胶水边界（[ADR-0018](../../docs/adr/0018-ptilo-rustification-and-dual-bindings.md)）**：
   1. `PtiloBackendRouter` 默认将 Rust 能力送往 `PtiloRustFrbTransport` 的异步 FRB 生成绑定；不要新增 `dart:ffi` 或手写动态库符号分发器。

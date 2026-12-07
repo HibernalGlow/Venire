@@ -37,7 +37,7 @@ on:
       - "flutter/apps/unified/**"
       - "flutter/packages/**"
       - "flutter/modules/**"
-      - "bridges/ptilo_jvm/**"
+      - "bridges/ptilo_bridge/**"
       - "pubspec.yaml"
       - ".gitmodules"
       - "vendor/rossi"

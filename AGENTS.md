@@ -13,7 +13,7 @@
   - **Flutter → Rust 优先走 FRB 生成绑定**：Ptilo 经 `PtiloBackendRouter` 接 FRB，业务与 UI 不直接调用 `dart:ffi`、手写 C ABI 或动态库符号。网络、文件、数据库及耗时计算走异步绑定，不得在 UI isolate 阻塞；`async` / `Future` 包装同步原生调用不算异步边界。
   - **Kotlin/CMP → Rust 优先走 Gobley + UniFFI 生成绑定**：Android 与 Desktop 共用 UniFFI 契约，不新增手写 JNI/JNA 业务绑定；底层由生成器管理的 FFI 不在限制范围内。耗时调用不得阻塞主线程。
   - 现有手写原生桥只作为过渡兼容，不作为新能力接入模板。确有生成绑定无法覆盖的平台或 ABI 缺口，须在评审记录理由、隔离层、线程验证及退役条件；切流须证明实际命中生成绑定，不能以回退通过替代。
-  - Kotlin 后端与 `core_jvm/ptilo_bridge` / `bridges/ptilo_jvm` 在 M0–M4 过渡期保留为兼容回退路径，不再承载新增业务逻辑；严禁在 Dart 或 Kotlin 适配层再写一份平行真源。Room 数据原地接管、单写入权与四象限验证按 ADR-0018 执行。
+  - Kotlin 后端与 `core_jvm/ptilo_bridge` / `bridges/ptilo_bridge` 在 M0–M4 过渡期保留为兼容回退路径，不再承载新增业务逻辑；严禁在 Dart 或 Kotlin 适配层再写一份平行真源。Room 数据原地接管、单写入权与四象限验证按 ADR-0018 执行。
 - **Ptilo 前端 1:1 UI 复刻 + 公共组件复用**：
   - `flutter/modules/module_ptilo` 1:1 复刻原版 Ptilo 的 UI 交互与信息密度，但必须复用 Venire 公共组件（`venire_design_system`、`venire_shell_ui`、`venire_workspace_bubbles`、`venire_bento_detail`、`venire_quick_review`、`venire_network_direct`、`venire_contracts`、`venire_widget_board`），不得重复造轮子。
   - **阅读器组件原地复用红线（[ADR-0004](docs/adr/0004-source-contracts-prisma-and-engines.md)）**：不是跨模块跳转移交，而是通过 `venire_shell_ui` 的 `VenireImageReaderHost` 原地直接内嵌 **Rossi** 的 `ComicReadPage` 组件、通过 `VenireNovelReaderHost` 原地直接内嵌 **Fushi** 的小说阅读器组件（保持 4 层隔离，不跨模块 import），严禁在 `module_ptilo` 重复重写 Ptilo CMP 的图片/漫画/小说阅读器界面。

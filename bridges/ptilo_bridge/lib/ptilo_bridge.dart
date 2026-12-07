@@ -5,6 +5,7 @@ export 'src/ptilo_core_client.dart';
 export 'src/ptilo_core_client_p1_ext.dart';
 export 'src/ptilo_core_client_p2_ext.dart';
 export 'src/ptilo_core_client_rust_ext.dart';
+export 'src/ptilo_core_client_external_sites_ext.dart';
 export 'src/ptilo_core_transport.dart';
 export 'src/ptilo_daemon_locator.dart';
 export 'src/ptilo_rust_frb_transport.dart';
