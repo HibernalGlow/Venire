@@ -5,6 +5,8 @@ import 'package:prism_ui/l10n.dart' as prism_l10n;
 import 'package:prism_ui/liquid_glass.dart' as prism_glass;
 import 'package:prism_ui/theme_data.dart' as prism;
 
+import 'venire_motion_tier.dart';
+
 /// 将 Flutter Material [material.ColorScheme] 1:1 映射为 FlClash `prism_ui` 的
 /// [prism.ColorScheme]，确保直接引用 `vendor/FlClash/plugins/prism_ui` 时，
 /// 所有弹窗、抽屉、过渡与按压反馈完全继承 Venire 当前主题色板。
@@ -148,6 +150,18 @@ class VenirePrismUiLocalizationsDelegate
   bool shouldReload(covariant VenirePrismUiLocalizationsDelegate old) => false;
 }
 
+/// Returns FlClash floating menu elevation shadows via the prism bridge so
+/// downstream menu widgets never import `liquid_glass.dart` directly.
+List<BoxShadow> venireMenuShadows(prism.ColorScheme scheme, [double depth = 1]) =>
+    prism_glass.menuShadows(scheme, depth);
+
+class _VenirePrismBridgeMarker extends InheritedWidget {
+  const _VenirePrismBridgeMarker({required super.child});
+
+  @override
+  bool updateShouldNotify(covariant _VenirePrismBridgeMarker oldWidget) => false;
+}
+
 /// 将 FlClash `vendor/FlClash/plugins/prism_ui` 主题与动效环境桥接到 Venire 子树：
 /// - 实时同步 Flutter Material `ColorScheme` 与字体栈；
 /// - 强制关闭 Liquid Glass 折射着色器（`LiquidGlassScope(enabled: false)`），
@@ -158,6 +172,13 @@ class VenirePrismThemeBridge extends StatelessWidget {
   final Widget child;
 
   static final _mappedTheme = Expando<prism.ThemeData>();
+
+  static bool isBridged(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_VenirePrismBridgeMarker>() !=
+      null;
+
+  static Widget ensure(BuildContext context, {required Widget child}) =>
+      isBridged(context) ? child : VenirePrismThemeBridge(child: child);
 
   static prism.ThemeData adapt(material.ThemeData theme) {
     return _mappedTheme[theme] ??= prism.ThemeData(
@@ -182,13 +203,24 @@ class VenirePrismThemeBridge extends StatelessWidget {
 
     Widget wrapped = prism_glass.LiquidGlassScope(
       enabled: false,
-      child: prism.Theme(data: prismTheme, child: child),
+      child: prism.Theme(
+        data: prismTheme,
+        child: _VenirePrismBridgeMarker(child: child),
+      ),
     );
 
     if (!hasPrismL10n) {
       wrapped = Localizations.override(
         context: context,
         delegates: const [VenirePrismUiLocalizationsDelegate()],
+        child: wrapped,
+      );
+    }
+
+    final mq = MediaQuery.maybeOf(context);
+    if (mq != null && !mq.disableAnimations && VenireMotionScope.isOff(context)) {
+      wrapped = MediaQuery(
+        data: mq.copyWith(disableAnimations: true),
         child: wrapped,
       );
     }

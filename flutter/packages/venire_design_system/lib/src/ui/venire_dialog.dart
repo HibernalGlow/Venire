@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../expressive_shapes.dart';
+import '../venire_motion_tier.dart';
 import '../venire_prism_bridge.dart';
 import '../venire_prism_motion.dart';
 
@@ -37,9 +38,7 @@ class VenireDialogShell extends StatelessWidget {
       child: Dialog(
         backgroundColor: scheme.surfaceContainerHigh,
         elevation: 6,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(VenireShapes.extraLargeIncreased),
-        ),
+        shape: VenireShapes.allShape(VenireShapes.extraLargeIncreased),
         insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxWidth),
@@ -131,20 +130,38 @@ Future<T?> showVenireDialog<T>({
   bool barrierDismissible = true,
   bool scrollable = true,
 }) {
+  final tier = VenireMotionScope.of(context);
+
+  Widget buildShell(BuildContext dialogContext) => VenireDialogShell(
+    title: title,
+    subtitle: subtitle,
+    icon: icon,
+    maxWidth: maxWidth,
+    scrollable: scrollable,
+    actions: actionsBuilder?.call(dialogContext) ?? const [],
+    child: builder(dialogContext),
+  );
+
+  if (tier.isOff) {
+    return showGeneralDialog<T>(
+      context: context,
+      barrierDismissible: barrierDismissible,
+      barrierLabel: barrierDismissible
+          ? MaterialLocalizations.of(context).modalBarrierDismissLabel
+          : null,
+      barrierColor: Colors.black54,
+      transitionDuration: Duration.zero,
+      pageBuilder: (dialogContext, _, _) => buildShell(dialogContext),
+    );
+  }
+
   return showDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
     builder: (dialogContext) {
-      final shell = VenireDialogShell(
-        title: title,
-        subtitle: subtitle,
-        icon: icon,
-        maxWidth: maxWidth,
-        scrollable: scrollable,
-        actions: actionsBuilder?.call(dialogContext) ?? const [],
-        child: builder(dialogContext),
-      );
-      if (MediaQuery.disableAnimationsOf(dialogContext)) {
+      final shell = buildShell(dialogContext);
+      if (tier == VenireMotionTier.reduced ||
+          MediaQuery.disableAnimationsOf(dialogContext)) {
         return shell;
       }
       return FadeScaleEnterBox(child: shell);

@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../expressive_motion.dart';
 import '../expressive_shapes.dart';
-import '../venire_prism_motion.dart';
+import '../venire_motion_tier.dart';
+import '../venire_prism_motion_wrappers.dart';
 
 /// 表面卡片样式变体（融合 Rossi `CalmCard` 与 Material 3 Expressive 层次）。
 enum VenireSurfaceVariant {
@@ -21,6 +22,7 @@ class VenireSurfaceCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(14),
     this.margin,
     this.borderRadius = VenireShapes.cardRadius,
+    this.side,
     this.selected = false,
     this.onTap,
     this.onLongPress,
@@ -32,6 +34,9 @@ class VenireSurfaceCard extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final EdgeInsetsGeometry? margin;
   final BorderRadius borderRadius;
+
+  /// 自定义边框；为 null 时按 [variant] 与 [selected] 推导。
+  final BorderSide? side;
   final bool selected;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -53,19 +58,21 @@ class VenireSurfaceCard extends StatelessWidget {
         selected ? scheme.primaryContainer : scheme.surfaceContainerHighest,
     };
 
-    final BorderSide side = switch (variant) {
-      VenireSurfaceVariant.outlined => BorderSide(
-        color: selected ? scheme.primary : scheme.outlineVariant,
-        width: selected ? 1.5 : 1.0,
-      ),
-      _ =>
-        selected
-            ? BorderSide(
-                color: scheme.primary.withValues(alpha: 0.45),
-                width: 1.2,
-              )
-            : BorderSide.none,
-    };
+    final BorderSide side =
+        this.side ??
+        switch (variant) {
+          VenireSurfaceVariant.outlined => BorderSide(
+            color: selected ? scheme.primary : scheme.outlineVariant,
+            width: selected ? 1.5 : 1.0,
+          ),
+          _ =>
+            selected
+                ? BorderSide(
+                    color: scheme.primary.withValues(alpha: 0.45),
+                    width: 1.2,
+                  )
+                : BorderSide.none,
+        };
 
     Widget body = Padding(padding: padding, child: child);
     if (isInteractive) {
@@ -81,18 +88,16 @@ class VenireSurfaceCard extends StatelessWidget {
       color: bg,
       elevation: variant == VenireSurfaceVariant.elevated ? 1.5 : 0,
       shadowColor: scheme.shadow.withValues(alpha: 0.16),
-      shape: RoundedRectangleBorder(borderRadius: borderRadius, side: side),
+      shape: RoundedSuperellipseBorder(
+        borderRadius: borderRadius,
+        side: side,
+      ),
       clipBehavior: Clip.antiAlias,
       child: body,
     );
 
-    if (isInteractive &&
-        pressFeedback &&
-        !MediaQuery.disableAnimationsOf(context)) {
-      surface = PressRegion(
-        onTap: null,
-        child: surface,
-      );
+    if (isInteractive && pressFeedback) {
+      surface = VenireElasticPress(child: surface);
     }
 
     if (margin != null) {
@@ -226,8 +231,7 @@ class _VenireCollapsibleCardState extends State<VenireCollapsibleCard> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final reduced = MediaQuery.disableAnimationsOf(context);
-    final duration = reduced ? Duration.zero : VenireMotion.defaultEffects;
+    final duration = context.venireMotionDuration(VenireMotion.defaultEffects);
 
     return VenireSurfaceCard(
       variant: widget.variant,

@@ -34,6 +34,7 @@ Finder _label(String text) => find.descendant(
   matching: find.text(text),
 );
 
+/// legacy salomon 风格的外胶囊 Material（`StadiumBorder` + 非默认色）。
 Material _islandMaterial(WidgetTester tester) {
   final materials = find.descendant(
     of: find.byType(VenireFloatingNavigation),
@@ -41,10 +42,7 @@ Material _islandMaterial(WidgetTester tester) {
   );
   return tester
       .widgetList<Material>(materials)
-      .firstWhere(
-        (m) =>
-            m.shape is StadiumBorder && m.shadowColor == Colors.transparent,
-      );
+      .firstWhere((m) => m.shape is StadiumBorder && m.color != null);
 }
 
 Future<void> _mount(
@@ -57,6 +55,9 @@ Future<void> _mount(
   bool reduceMotion = false,
   double textScale = 1.0,
   ThemeData? theme,
+  // ignore: deprecated_member_use
+  VenireDockStyle style = VenireDockStyle.legacySalomon,
+  VenireDockLabelMode labelMode = VenireDockLabelMode.selectedOnly,
 }) async {
   tester.view.physicalSize = Size(width, 780);
   tester.view.devicePixelRatio = 1;
@@ -88,6 +89,8 @@ Future<void> _mount(
               destinations: destinations,
               selectedIndex: index,
               reduceMotion: reduceMotion,
+              style: style,
+              labelMode: labelMode,
               onDestinationSelected: (next) {
                 taps.add(next);
                 selectedIndex.value = next;

@@ -2,6 +2,8 @@ import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
+import 'venire_prism_controls.dart';
+
 /// Drop-in Material 3 Expressive replacement for [SwitchListTile] backed by
 /// [M3ESwitch].
 class VenireSwitchListTile extends StatelessWidget {
@@ -36,7 +38,7 @@ class VenireSwitchListTile extends StatelessWidget {
       contentPadding: contentPadding,
       enabled: onChanged != null,
       onTap: onChanged == null ? null : () => onChanged!(!value),
-      trailing: M3ESwitch(
+      trailing: VenireSwitch(
         value: value,
         onChanged: onChanged,
         semanticLabel: semanticLabel,
@@ -240,7 +242,7 @@ class _VenireSettingsToggleListState extends State<VenireSettingsToggleList> {
           enabled: toggle.onChanged != null,
           trailing: KeyedSubtree(
             key: _anchorKey(index),
-            child: M3ESwitch(
+            child: VenireSwitch(
               value: toggle.value,
               onChanged: toggle.onChanged,
               semanticLabel: toggle.title,

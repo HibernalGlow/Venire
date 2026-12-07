@@ -2,35 +2,47 @@ import 'package:flutter/material.dart';
 import 'package:m3e_collection/m3e_collection.dart';
 
 import 'expressive_shapes.dart';
+import 'navigation/venire_predictive_back.dart';
 import 'theme_pack.dart';
+import 'venire_ui_strings.dart';
 
 /// 可选的系统动态色和手动色板预设。
 enum VenirePalettePreset {
   /// Ptilo 实机默认苔青绿（对齐 showcase-hero-zh.png）
-  ptiloSage('苔青绿', Color(0xFF5D7A44)),
+  ptiloSage(Color(0xFF5D7A44)),
 
   /// 白面鸮「抚云间」云青灰蓝
-  fuyunjian('抚云间', Color(0xFF4F6D7A)),
+  fuyunjian(Color(0xFF4F6D7A)),
 
   /// Rossi 面具红
-  rossiCrimson('面具红', Color(0xFFB3261E)),
+  rossiCrimson(Color(0xFFB3261E)),
 
   /// 翡翠青
-  emeraldMist('翠雾', Color(0xFF2E6F5E)),
+  emeraldMist(Color(0xFF2E6F5E)),
 
   /// 绯樱暖调
-  sakuraClay('绯樱', Color(0xFF9C4146)),
+  sakuraClay(Color(0xFF9C4146)),
 
   /// 深空靛蓝
-  indigoNight('星靛', Color(0xFF3E5BA9)),
+  indigoNight(Color(0xFF3E5BA9)),
 
   /// 系统色不可用时使用苔青绿。
-  system('跟随系统配色', Color(0xFF5D7A44));
+  system(Color(0xFF5D7A44));
 
-  const VenirePalettePreset(this.label, this.seedColor);
+  const VenirePalettePreset(this.seedColor);
 
-  final String label;
   final Color seedColor;
+
+  /// 本地化标签：公共包不内置中文，宿主通过 [VenireUiStringsScope] 注入。
+  String label(VenireUiStrings s) => switch (this) {
+    VenirePalettePreset.ptiloSage => s.palettePtiloSage,
+    VenirePalettePreset.fuyunjian => s.paletteFuyunjian,
+    VenirePalettePreset.rossiCrimson => s.paletteRossiCrimson,
+    VenirePalettePreset.emeraldMist => s.paletteEmeraldMist,
+    VenirePalettePreset.sakuraClay => s.paletteSakuraClay,
+    VenirePalettePreset.indigoNight => s.paletteIndigoNight,
+    VenirePalettePreset.system => s.paletteSystem,
+  };
 }
 
 /// 默认内置的高级主题包：Material 3 Expressive（深入接管颜色、形状、分段圆角与弹簧动效）。
@@ -46,7 +58,8 @@ final class ExpressiveThemePack implements VenireThemePack {
   String get displayName => 'Material 3 Expressive';
 
   @override
-  String get description => '表达力形状系统、动态色阶与轻快弹簧动效（默认高级主题）';
+  String get description =>
+      'Expressive shape system, dynamic color and spring motion';
 
   @override
   ThemeData buildTheme({
@@ -79,6 +92,11 @@ final class ExpressiveThemePack implements VenireThemePack {
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: <TargetPlatform, PageTransitionsBuilder>{
+          TargetPlatform.android: VenirePredictiveBackPageTransitionsBuilder(),
+        },
+      ),
       extensions: <ThemeExtension<dynamic>>[
         VenireDesignTokens.expressive,
         M3ETheme.defaults(scheme),
@@ -99,9 +117,7 @@ final class ExpressiveThemePack implements VenireThemePack {
         indicatorShape: const StadiumBorder(),
       ),
       dialogTheme: DialogThemeData(
-        shape: const RoundedRectangleBorder(
-          borderRadius: VenireShapes.islandRadius,
-        ),
+        shape: VenireShapes.islandShape,
         backgroundColor: scheme.surfaceContainerHigh,
       ),
     );

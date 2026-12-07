@@ -5,6 +5,7 @@ import 'package:prism_ui/side_sheet.dart' as prism_side;
 import 'package:prism_ui/snap_sheet.dart' as prism_snap;
 
 import 'expressive_motion.dart';
+import 'venire_motion_tier.dart';
 import 'venire_prism_bridge.dart';
 
 // 直接透出 vendor/FlClash/plugins/prism_ui 的核心动效与容器原语，
@@ -110,8 +111,11 @@ class _VenireRetainedTabSwitcherState extends State<VenireRetainedTabSwitcher>
     final nextIndex = widget.index.clamp(0, widget.children.length - 1);
     if (nextIndex == _activeIndex) return;
 
+    final tier = VenireMotionScope.of(context);
     final reduced =
-        widget.reduceMotion || MediaQuery.disableAnimationsOf(context);
+        widget.reduceMotion ||
+        tier.isOff ||
+        MediaQuery.disableAnimationsOf(context);
     if (reduced) {
       _controller.value = 1.0;
       _exitingIndex = null;
@@ -119,6 +123,7 @@ class _VenireRetainedTabSwitcherState extends State<VenireRetainedTabSwitcher>
       return;
     }
 
+    _controller.duration = tier.resolveDuration(VenireMotion.defaultEffects);
     _direction = nextIndex >= _activeIndex ? 1.0 : -1.0;
     _exitingIndex = _activeIndex;
     _activeIndex = nextIndex;

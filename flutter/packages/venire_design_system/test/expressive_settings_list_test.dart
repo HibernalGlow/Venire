@@ -85,7 +85,7 @@ void main() {
     expectRadiusClose(radiusAt(2), last);
     expect(changes, [(1, true)]);
 
-    await tester.tap(find.byType(M3ESwitch).at(1));
+    await tester.tap(find.byType(VenireSwitch).at(1));
     await tester.pumpAndSettle();
     final disabledPress = await tester.startGesture(
       tester.getCenter(find.text('Setting 2')),
@@ -97,6 +97,10 @@ void main() {
     await disabledPress.up();
     await tester.pumpAndSettle();
     expect(changes, [(1, true), (1, false)]);
+
+    await tester.drag(find.byType(VenireSwitch).at(1), const Offset(38, 0));
+    await tester.pumpAndSettle();
+    expect(changes, [(1, true), (1, false), (1, true)]);
 
     final topPress = await tester.startGesture(
       tester.getCenter(find.text('Setting 0')),
@@ -115,6 +119,6 @@ void main() {
     await tester.pumpAndSettle();
     expectRadiusClose(radiusAt(0), first);
     expectRadiusClose(radiusAt(1), middle);
-    expect(changes, [(1, true), (1, false), (0, true)]);
+    expect(changes, [(1, true), (1, false), (1, true), (0, true)]);
   });
 }

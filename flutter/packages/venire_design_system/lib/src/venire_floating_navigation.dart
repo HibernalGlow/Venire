@@ -3,7 +3,10 @@ import 'package:prism_ui/animated_visibility.dart' as prism_vis;
 import 'package:salomon_bottom_bar/salomon_bottom_bar.dart';
 
 import 'expressive_motion.dart';
+import 'navigation/venire_dock.dart';
+import 'navigation/venire_dock_renderers.dart';
 import 'theme_pack.dart';
+import 'venire_motion_tier.dart';
 
 /// Content supplied by a module; Salomon owns selection and width animation.
 @immutable
@@ -17,11 +20,22 @@ final class VenireFloatingDestination {
   final String label;
   final Widget icon;
   final Widget? selectedIcon;
+
+  /// 转成多风格底栏契约的目标（图标包成 [VenireWidgetIcon]）。
+  VenireDockDestination toDockDestination() => VenireDockDestination(
+    label: label,
+    icon: VenireWidgetIcon(icon),
+    selectedIcon: selectedIcon == null ? null : VenireWidgetIcon(selectedIcon!),
+  );
 }
 
 /// An inset navigation island. A null index leaves all destinations inactive
 /// (e.g. on a settings or downloads route outside the primary navigation).
 /// Supports smooth FlClash [prism_vis.AnimatedVisibility.bottomNavigation] show/hide.
+///
+/// 多风格底栏入口：[style] 决定渲染器，默认 [VenireDockStyle.expressiveFloating]
+/// （Ptilo 原版 `HorizontalFloatingToolbar` 饱满悬浮胶囊）。
+/// 构造签名保持冻结，业务页无需改动。
 class VenireFloatingNavigation extends StatelessWidget {
   const VenireFloatingNavigation({
     super.key,
@@ -30,6 +44,10 @@ class VenireFloatingNavigation extends StatelessWidget {
     required this.onDestinationSelected,
     this.reduceMotion = false,
     this.visible = true,
+    this.style = VenireDockStyle.expressiveFloating,
+    this.labelMode = VenireDockLabelMode.selectedOnly,
+    this.hub,
+    this.hubAnchor = VenireDockAnchor.bottomCenter,
   });
 
   final List<VenireFloatingDestination> destinations;
@@ -38,16 +56,102 @@ class VenireFloatingNavigation extends StatelessWidget {
   final bool reduceMotion;
   final bool visible;
 
+  /// 底栏风格；默认 [VenireDockStyle.expressiveFloating]。
+  final VenireDockStyle style;
+
+  /// 标签显示模式（1:1 取自 Ptilo `DockLabelMode`）。
+  final VenireDockLabelMode labelMode;
+
+  /// 全局中枢按钮（可选）。
+  final Widget? hub;
+
+  /// 中枢按钮停靠位置（1:1 取自 Ptilo `GlobalHubAnchor`）。
+  final VenireDockAnchor hubAnchor;
+
   @override
   Widget build(BuildContext context) {
     if (destinations.isEmpty) {
       return const SizedBox.shrink();
     }
+    final reduceMotion =
+        this.reduceMotion || VenireMotionScope.isOff(context);
+    final dockDestinations = [
+      for (final destination in destinations) destination.toDockDestination(),
+    ];
+
+    // `VenireFloatingDestination` 只能产出 Widget 图标，calm* / prismDock 风格
+    // 无法消费：自动降级到 expressiveFloating（AGENTS.md 禁止业务页重写底栏，
+    // 因此这里兜底而不是抛错）。
+    final effectiveStyle = switch (style) {
+      VenireDockStyle.calmBottom ||
+      VenireDockStyle.calmRail ||
+      VenireDockStyle.prismDock => VenireDockStyle.expressiveFloating,
+      _ => style,
+    };
+
+    final Widget bar = switch (effectiveStyle) {
+      VenireDockStyle.expressiveFloating => renderExpressiveFloating(
+        context: context,
+        destinations: dockDestinations,
+        selectedIndex: selectedIndex,
+        onSelected: onDestinationSelected,
+        labelMode: labelMode,
+        reduceMotion: reduceMotion,
+        hub: hub,
+        hubAnchor: hubAnchor,
+      ),
+      VenireDockStyle.expressiveDocked => renderExpressiveDocked(
+        context: context,
+        destinations: dockDestinations,
+        selectedIndex: selectedIndex,
+        onSelected: onDestinationSelected,
+        labelMode: labelMode,
+        reduceMotion: reduceMotion,
+        hub: hub,
+        hubAnchor: hubAnchor,
+      ),
+      VenireDockStyle.calmBottom => renderCalmBottom(
+        context: context,
+        destinations: dockDestinations,
+        selectedIndex: selectedIndex,
+        onSelected: onDestinationSelected,
+        reduceMotion: reduceMotion,
+      ),
+      VenireDockStyle.calmRail => renderCalmRail(
+        context: context,
+        destinations: dockDestinations,
+        selectedIndex: selectedIndex,
+        onSelected: onDestinationSelected,
+        reduceMotion: reduceMotion,
+      ),
+      VenireDockStyle.prismDock => renderPrismDock(
+        context: context,
+        destinations: dockDestinations,
+        selectedIndex: selectedIndex,
+        onSelected: onDestinationSelected,
+        reduceMotion: reduceMotion,
+      ),
+      // ignore: deprecated_member_use_from_same_package
+      VenireDockStyle.legacySalomon => _buildLegacySalomon(
+        context,
+        reduceMotion: reduceMotion,
+      ),
+    };
+
+    if (reduceMotion && !visible) {
+      return const SizedBox.shrink();
+    }
+    return prism_vis.AnimatedVisibility.bottomNavigation(
+      visible: visible,
+      child: bar,
+    );
+  }
+
+  /// 旧 `salomon_bottom_bar` 实现（保留一个发布周期）。
+  Widget _buildLegacySalomon(BuildContext context, {required bool reduceMotion}) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final tokens = context.venireTokens;
-    final reduceMotion =
-        this.reduceMotion || MediaQuery.disableAnimationsOf(context);
     final morphDuration =
         reduceMotion ? Duration.zero : VenireMotion.navMorphTransition;
     final morphCurve = tokens.defaultSpatial == VenireMotion.defaultSpatial
@@ -62,7 +166,7 @@ class VenireFloatingNavigation extends StatelessWidget {
         ? selectedIndex
         : null;
 
-    final bar = SafeArea(
+    return SafeArea(
       top: false,
       minimum: const EdgeInsets.only(bottom: 10),
       child: Padding(
@@ -193,11 +297,6 @@ class VenireFloatingNavigation extends StatelessWidget {
           ),
         ),
       ),
-    );
-
-    return prism_vis.AnimatedVisibility.bottomNavigation(
-      visible: visible,
-      child: bar,
     );
   }
 }

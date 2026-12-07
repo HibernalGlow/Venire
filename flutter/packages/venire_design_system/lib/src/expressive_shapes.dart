@@ -20,7 +20,7 @@ abstract final class VenireShapes {
     Radius.circular(extraLarge),
   );
 
-  static const RoundedRectangleBorder topListItemShape = RoundedRectangleBorder(
+  static const OutlinedBorder topListItemShape = RoundedSuperellipseBorder(
     borderRadius: BorderRadius.only(
       topLeft: Radius.circular(large),
       topRight: Radius.circular(large),
@@ -29,23 +29,43 @@ abstract final class VenireShapes {
     ),
   );
 
-  static const RoundedRectangleBorder middleListItemShape =
-      RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(extraSmall)),
-      );
+  static const OutlinedBorder middleListItemShape = RoundedSuperellipseBorder(
+    borderRadius: BorderRadius.all(Radius.circular(extraSmall)),
+  );
 
-  static const RoundedRectangleBorder bottomListItemShape =
-      RoundedRectangleBorder(
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(extraSmall),
-          topRight: Radius.circular(extraSmall),
-          bottomLeft: Radius.circular(large),
-          bottomRight: Radius.circular(large),
-        ),
-      );
+  static const OutlinedBorder bottomListItemShape = RoundedSuperellipseBorder(
+    borderRadius: BorderRadius.only(
+      topLeft: Radius.circular(extraSmall),
+      topRight: Radius.circular(extraSmall),
+      bottomLeft: Radius.circular(large),
+      bottomRight: Radius.circular(large),
+    ),
+  );
 
-  static const RoundedRectangleBorder singleListItemShape =
-      RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(large)),
+  static const OutlinedBorder singleListItemShape = RoundedSuperellipseBorder(
+    borderRadius: BorderRadius.all(Radius.circular(large)),
+  );
+
+  // 超椭圆（superellipse / 连续圆角）形状令牌：对齐 FlClash prism_ui `AppShape`
+  // 与 Venire 仓库「所有圆角一律超椭圆、禁圆弧」的形状规范，供组件与主题直接消费。
+  static const OutlinedBorder islandShape = RoundedSuperellipseBorder(
+    borderRadius: islandRadius,
+  );
+  static const OutlinedBorder cardShape = RoundedSuperellipseBorder(
+    borderRadius: cardRadius,
+  );
+  static const OutlinedBorder stackCardShape = RoundedSuperellipseBorder(
+    borderRadius: stackCardRadius,
+  );
+  static const OutlinedBorder pillShape = RoundedSuperellipseBorder(
+    borderRadius: BorderRadius.all(Radius.circular(full)),
+  );
+
+  static RoundedSuperellipseBorder shapeOf(BorderRadius borderRadius) =>
+      RoundedSuperellipseBorder(borderRadius: borderRadius);
+
+  static RoundedSuperellipseBorder allShape(double corner) =>
+      RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.all(Radius.circular(corner)),
       );
 }
