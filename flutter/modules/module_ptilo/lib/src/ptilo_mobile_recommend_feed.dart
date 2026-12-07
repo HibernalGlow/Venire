@@ -16,20 +16,7 @@ extension _PtiloMobileRecommendFeed on _PtiloInteractiveWorkspaceState {
                 children: [
                   Row(
                     children: [
-                      Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: scheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        alignment: Alignment.center,
-                        child: PtiloVectorIcon(
-                          PtiloVectorIconData.icLauncherMonochrome,
-                          size: 20,
-                          color: scheme.onPrimaryContainer,
-                        ),
-                      ),
+                      const PtiloBrandLogo(size: 30),
                       const SizedBox(width: 8),
                       Text(
                         'Ptilo',
@@ -37,6 +24,18 @@ extension _PtiloMobileRecommendFeed on _PtiloInteractiveWorkspaceState {
                             ?.copyWith(fontWeight: FontWeight.w800),
                       ),
                       const Spacer(),
+                      if (_shouldShowMobileTopBarBubble()) ...[
+                        TopBarInPlaceWorkspaceBubble(
+                          controller: _controller.bubbles,
+                          imageBuilder: _buildBubbleAvatarImage,
+                          onOpenDiscoverFeed: () =>
+                              _onSelectTab(PtiloTab.discover),
+                          onSelectWorkspace: _selectAndHydrateBubble,
+                          onDismissWorkspace:
+                              _controller.bubbles.dismissWorkspace,
+                        ),
+                        const SizedBox(width: 6),
+                      ],
                       PtiloStandaloneIconSquare(
                         vectorIcon: PtiloVectorIconData.backup,
                         size: kPtiloTopBarActionSize,

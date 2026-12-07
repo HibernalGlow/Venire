@@ -90,7 +90,9 @@ class _PtiloNovelReaderViewState extends State<PtiloNovelReaderView> {
     final shell = VenireShellScope.maybeOf(context);
     final hasEmbeddedFushi =
         shell != null &&
-        shell.modules.any((m) => m is VenireEmbeddedNovelReaderProvider) &&
+        shell.registeredModules.any(
+          (m) => m is VenireEmbeddedNovelReaderProvider,
+        ) &&
         widget.contentText.trim().isNotEmpty;
     if (hasEmbeddedFushi) {
       return VenireNovelReaderHost(

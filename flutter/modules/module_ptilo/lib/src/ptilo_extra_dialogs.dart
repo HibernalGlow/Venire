@@ -214,12 +214,10 @@ Future<void> showPtiloCardCustomizeDialog(
 }
 
 /// 1:1 对齐 `62_dialog_dock_customize` (`PtiloDockCustomizeDialog.kt`)：
-/// 顶部 `Dock 与侧栏 / 页面内 Tab` 连通切换 + 目标平台 + Dock 形态 + 展开开关 + 标签文字策略。
+/// 顶部 `Dock 与侧栏 / 页面内 Tab` 连通切换 + 目标平台 + 移动端 Dock 风格 / 桌面端 Venire 侧栏展开与标签策略。
 Future<void> showPtiloDockCustomizeDialog(
   BuildContext context, {
-  required PtiloSidebarStyle currentStyle,
   required bool expanded,
-  required ValueChanged<PtiloSidebarStyle> onSelectStyle,
   required VoidCallback onToggleExpanded,
   PtiloSettingsStore? settingsStore,
 }) {
@@ -228,7 +226,10 @@ Future<void> showPtiloDockCustomizeDialog(
   var labelMode =
       settingsStore?.stringValue('navigation.labelDisplayMode', 'selected') ??
       'selected';
-  var localStyle = currentStyle;
+  var mobileDockStyle = PtiloDockStyle.fromStorage(
+    settingsStore?.stringValue('navigation.dock.style', 'FLOATING_BOTTOM') ??
+        'FLOATING_BOTTOM',
+  );
   var localExpanded = expanded;
 
   return showDialog<void>(
@@ -251,10 +252,13 @@ Future<void> showPtiloDockCustomizeDialog(
               TextButton(
                 onPressed: () {
                   setState(() {
-                    localStyle = PtiloSidebarStyle.fushiExpressiveRail;
+                    mobileDockStyle = PtiloDockStyle.floatingBottom;
                     labelMode = 'selected';
                   });
-                  onSelectStyle(localStyle);
+                  settingsStore?.setValue(
+                    'navigation.dock.style',
+                    PtiloDockStyle.floatingBottom.storageValue,
+                  );
                   settingsStore?.setValue(
                     'navigation.labelDisplayMode',
                     'selected',
@@ -338,34 +342,51 @@ Future<void> showPtiloDockCustomizeDialog(
                   ),
                 ),
                 const SizedBox(height: 12),
-                Text(
-                  ptiloL10n(context, 'Dock 形态', 'Dock Morphology'),
-                  style: tt.labelLarge?.copyWith(fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 6),
-                PtiloConnectedPillGroup<PtiloSidebarStyle>(
-                  keyPrefix: 'dlg_dock_style',
-                  selectedValue: localStyle,
-                  onSelected: (st) {
-                    setState(() => localStyle = st);
-                    onSelectStyle(st);
-                  },
-                  options: [
-                    for (final st in PtiloSidebarStyle.values)
-                      (value: st, label: st.label, icon: null),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                PtiloSegmentedSwitchTile(
-                  index: 0,
-                  count: 1,
-                  title: ptiloL10n(context, '展开导航岛', 'Expand Navigation Rail'),
-                  value: localExpanded,
-                  onChanged: (_) {
-                    setState(() => localExpanded = !localExpanded);
-                    onToggleExpanded();
-                  },
-                ),
+                if (platform == 'mobile') ...[
+                  Text(
+                    ptiloL10n(context, '移动端底栏样式', 'Mobile Dock Style'),
+                    style: tt.labelLarge?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 6),
+                  PtiloConnectedPillGroup<PtiloDockStyle>(
+                    keyPrefix: 'dlg_dock_style',
+                    selectedValue: mobileDockStyle,
+                    onSelected: (st) {
+                      setState(() => mobileDockStyle = st);
+                      settingsStore?.setValue(
+                        'navigation.dock.style',
+                        st.storageValue,
+                      );
+                    },
+                    options: [
+                      (
+                        value: PtiloDockStyle.floatingBottom,
+                        label: ptiloL10n(context, '底部悬浮胶囊', 'Floating Pill'),
+                        icon: null,
+                      ),
+                      (
+                        value: PtiloDockStyle.dockedBottom,
+                        label: ptiloL10n(context, '底部通栏', 'Docked Bar'),
+                        icon: null,
+                      ),
+                    ],
+                  ),
+                ] else ...[
+                  PtiloSegmentedSwitchTile(
+                    index: 0,
+                    count: 1,
+                    title: ptiloL10n(
+                      context,
+                      '展开 Venire 侧栏',
+                      'Expand Venire Sidebar',
+                    ),
+                    value: localExpanded,
+                    onChanged: (_) {
+                      setState(() => localExpanded = !localExpanded);
+                      onToggleExpanded();
+                    },
+                  ),
+                ],
                 const SizedBox(height: 12),
                 Text(
                   ptiloL10n(context, '标签文字', 'Label Text'),
@@ -407,7 +428,11 @@ Future<void> showPtiloDockCustomizeDialog(
                     ),
                     icon: const Icon(Icons.reorder_rounded, size: 16),
                     label: Text(
-                      ptiloL10n(context, '调整侧栏导航项顺序与显隐', 'Reorder & Hide Navigation Items'),
+                      ptiloL10n(
+                        context,
+                        '调整侧栏导航项顺序与显隐',
+                        'Reorder & Hide Navigation Items',
+                      ),
                     ),
                   ),
                 ],

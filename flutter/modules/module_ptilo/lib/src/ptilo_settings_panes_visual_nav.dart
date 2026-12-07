@@ -30,6 +30,10 @@ extension _PtiloVisualSettingsNavPane on _PtiloVisualSettingsDetailPaneState {
       'navigation.tagSearchInBubble',
       true,
     );
+    final restoreBubblesOnStartup = settingsStore.boolValue(
+      'navigation.restoreBubblesOnStartup',
+      true,
+    );
     final predictiveBack = settingsStore.boolValue(
       'navigation.predictiveBackEnabled',
       true,
@@ -38,11 +42,8 @@ extension _PtiloVisualSettingsNavPane on _PtiloVisualSettingsDetailPaneState {
       'navigation.floatingStageStyle',
       'floating',
     );
-    final dockMorph = settingsStore.stringValue(
-      'navigation.dockMorphology',
-      sidebarStyle == PtiloSidebarStyle.fushiExpressiveRail
-          ? 'island'
-          : 'bottom_bar',
+    final dockStyle = PtiloDockStyle.fromStorage(
+      settingsStore.stringValue('navigation.dock.style', 'FLOATING_BOTTOM'),
     );
     final compactTopBar = settingsStore.boolValue(
       'navigation.compactTopBar',
@@ -56,8 +57,9 @@ extension _PtiloVisualSettingsNavPane on _PtiloVisualSettingsDetailPaneState {
     final platformLabel = targetPlatform == 'mobile'
         ? ptiloL10n(context, '移动端', 'Mobile')
         : ptiloL10n(context, '桌面端', 'Desktop');
+    final visibleCount = resolvePtiloDockVisibleTabs(settingsStore).length;
     final dockBadge =
-        '${sidebarStyle.label} · 7${ptiloL10n(context, '入口', ' items')} · ${quickReviewInBubble ? ptiloL10n(context, '气泡开', 'Bubbles On') : ptiloL10n(context, '气泡关', 'Bubbles Off')}';
+        '${ptiloL10n(context, 'Venire 侧栏', 'Venire Sidebar')} · $visibleCount${ptiloL10n(context, '入口', ' items')} · ${quickReviewInBubble ? ptiloL10n(context, '气泡开', 'Bubbles On') : ptiloL10n(context, '气泡关', 'Bubbles Off')}';
 
     return [
       // 实时结构线框预览卡（1:1 对齐 baseline_31）
@@ -255,12 +257,11 @@ extension _PtiloVisualSettingsNavPane on _PtiloVisualSettingsDetailPaneState {
           title: ptiloL10n(context, '目标平台', 'Target Platform'),
           trailing: TextButton(
             onPressed: () {
-              onSelectSidebarStyle(PtiloSidebarStyle.fushiExpressiveRail);
               settingsStore.setValue(
-                'navigation.dockStyle',
-                PtiloSidebarStyle.fushiExpressiveRail.name,
+                'navigation.dock.style',
+                PtiloDockStyle.floatingBottom.storageValue,
               );
-              settingsStore.setValue('navigation.dockMorphology', 'island');
+              settingsStore.setValue('navigation.labelDisplayMode', 'always');
             },
             child: Text(
               targetPlatform == 'mobile'
@@ -286,94 +287,55 @@ extension _PtiloVisualSettingsNavPane on _PtiloVisualSettingsDetailPaneState {
             ),
           ],
         ),
-        PtiloSettingsSectionHeading(
-          title: ptiloL10n(
-            context,
-            'Dock 形态（左右滑动预览）',
-            'Dock Morphology',
+        if (targetPlatform == 'mobile') ...[
+          PtiloSettingsSectionHeading(
+            title: ptiloL10n(context, '移动端底栏形态', 'Mobile Dock Morphology'),
           ),
-        ),
-        Row(
-          children: [
-            Expanded(
-              child: _DockMorphCard(
-                key: const ValueKey('nav_morph_floating_pill'),
-                title: ptiloL10n(context, '底部悬浮胶囊', 'Floating Pill'),
-                subtitle: ptiloL10n(
-                  context,
-                  '漂浮在内容上方，轻盈不遮挡边角',
-                  'Floating capsule over content',
+          Row(
+            children: [
+              Expanded(
+                child: _DockMorphCard(
+                  key: const ValueKey('nav_morph_floating_pill'),
+                  title: ptiloL10n(context, '底部悬浮胶囊', 'Floating Pill'),
+                  subtitle: ptiloL10n(
+                    context,
+                    '漂浮在内容上方，轻盈不遮挡边角',
+                    'Floating capsule over content',
+                  ),
+                  selected: dockStyle == PtiloDockStyle.floatingBottom,
+                  isBottom: true,
+                  onTap: () => settingsStore.setValue(
+                    'navigation.dock.style',
+                    PtiloDockStyle.floatingBottom.storageValue,
+                  ),
                 ),
-                selected: dockMorph == 'floating_pill',
-                isBottom: true,
-                onTap: () {
-                  settingsStore.setValue(
-                    'navigation.dockMorphology',
-                    'floating_pill',
-                  );
-                  onSelectSidebarStyle(PtiloSidebarStyle.floatingIslands);
-                },
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _DockMorphCard(
-                key: const ValueKey('nav_morph_bottom_bar'),
-                title: ptiloL10n(context, '底部通栏', 'Bottom Bar'),
-                subtitle: ptiloL10n(
-                  context,
-                  '全宽贴底停靠，单手点击面积最大',
-                  'Full-width docked bar',
+              const SizedBox(width: 8),
+              Expanded(
+                child: _DockMorphCard(
+                  key: const ValueKey('nav_morph_bottom_bar'),
+                  title: ptiloL10n(context, '底部通栏', 'Bottom Bar'),
+                  subtitle: ptiloL10n(
+                    context,
+                    '全宽贴底停靠，单手点击面积最大',
+                    'Full-width docked bar',
+                  ),
+                  selected: dockStyle == PtiloDockStyle.dockedBottom,
+                  isBottom: true,
+                  onTap: () => settingsStore.setValue(
+                    'navigation.dock.style',
+                    PtiloDockStyle.dockedBottom.storageValue,
+                  ),
                 ),
-                selected: dockMorph == 'bottom_bar',
-                isBottom: true,
-                onTap: () {
-                  settingsStore.setValue(
-                    'navigation.dockMorphology',
-                    'bottom_bar',
-                  );
-                  onSelectSidebarStyle(PtiloSidebarStyle.classicRail);
-                },
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _DockMorphCard(
-                key: const ValueKey('nav_morph_island'),
-                title: ptiloL10n(context, '悬浮导航岛', 'Floating Island'),
-                subtitle: ptiloL10n(
-                  context,
-                  '平板/桌面左侧独立胶囊群组',
-                  'Desktop/tablet left island',
-                ),
-                selected: dockMorph == 'island',
-                isBottom: false,
-                onTap: () {
-                  settingsStore.setValue('navigation.dockMorphology', 'island');
-                  onSelectSidebarStyle(PtiloSidebarStyle.fushiExpressiveRail);
-                },
-              ),
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
         PtiloSettingsGroupCard(
-          title: ptiloL10n(context, '悬浮导航岛样式', 'Floating Rail Style'),
+          title: ptiloL10n(context, 'Venire 统一侧栏', 'Venire Unified Sidebar'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              PtiloConnectedPillGroup<PtiloSidebarStyle>(
-                keyPrefix: 'nav_sidebar_style',
-                selectedValue: sidebarStyle,
-                onSelected: (style) {
-                  onSelectSidebarStyle(style);
-                  settingsStore.setValue('navigation.dockStyle', style.name);
-                },
-                options: [
-                  for (final style in PtiloSidebarStyle.values)
-                    (value: style, label: style.label, icon: null),
-                ],
-              ),
-              const SizedBox(height: 10),
               PtiloSegmentedSwitchTile(
                 index: 0,
                 count: 1,
@@ -395,13 +357,8 @@ extension _PtiloVisualSettingsNavPane on _PtiloVisualSettingsDetailPaneState {
                 key: const ValueKey('settings_open_dock_customize'),
                 onPressed: () => showPtiloDockCustomizeDialog(
                   context,
-                  currentStyle: sidebarStyle,
                   expanded: sidebarExpanded,
                   settingsStore: settingsStore,
-                  onSelectStyle: (style) {
-                    onSelectSidebarStyle(style);
-                    settingsStore.setValue('navigation.dockStyle', style.name);
-                  },
                   onToggleExpanded: () {
                     onToggleSidebarExpanded();
                     settingsStore.setValue(
@@ -414,8 +371,8 @@ extension _PtiloVisualSettingsNavPane on _PtiloVisualSettingsDetailPaneState {
                 label: Text(
                   ptiloL10n(
                     context,
-                    '自定义 Dock 与 Tab 顺序',
-                    'Customize Dock & Tab Order',
+                    '自定义侧栏与 Tab 顺序',
+                    'Customize Sidebar & Tab Order',
                   ),
                 ),
               ),
@@ -496,8 +453,28 @@ extension _PtiloVisualSettingsNavPane on _PtiloVisualSettingsDetailPaneState {
               ),
               const SizedBox(height: 10),
               PtiloSegmentedSwitchTile(
+                key: const ValueKey('settings_restore_bubbles_on_startup'),
                 index: 0,
-                count: 5,
+                count: 6,
+                title: ptiloL10n(
+                  context,
+                  '启动时恢复工作区气泡',
+                  'Restore workspace bubbles on startup',
+                ),
+                subtitle: ptiloL10n(
+                  context,
+                  '下次启动自动恢复未关闭的画师、小说与特殊面板气泡',
+                  'Automatically restore open artist, novel, and special panel bubbles on next launch',
+                ),
+                value: restoreBubblesOnStartup,
+                onChanged: (v) => settingsStore.setValue(
+                  'navigation.restoreBubblesOnStartup',
+                  v,
+                ),
+              ),
+              PtiloSegmentedSwitchTile(
+                index: 1,
+                count: 6,
                 title:
                     t.ptilo.quick_review_opens_in_a_floating_bubble_by_default,
                 value: quickReviewInBubble,
@@ -505,8 +482,8 @@ extension _PtiloVisualSettingsNavPane on _PtiloVisualSettingsDetailPaneState {
                     settingsStore.setValue('navigation.quickReviewInBubble', v),
               ),
               PtiloSegmentedSwitchTile(
-                index: 1,
-                count: 5,
+                index: 2,
+                count: 6,
                 title:
                     t.ptilo.allow_the_search_panel_to_open_as_a_bubble_workspace,
                 value: searchInBubble,
@@ -514,8 +491,8 @@ extension _PtiloVisualSettingsNavPane on _PtiloVisualSettingsDetailPaneState {
                     settingsStore.setValue('navigation.searchInBubble', v),
               ),
               PtiloSegmentedSwitchTile(
-                index: 2,
-                count: 5,
+                index: 3,
+                count: 6,
                 title: ptiloL10n(
                   context,
                   '推荐画师面板以气泡打开',
@@ -528,8 +505,8 @@ extension _PtiloVisualSettingsNavPane on _PtiloVisualSettingsDetailPaneState {
                 ),
               ),
               PtiloSegmentedSwitchTile(
-                index: 3,
-                count: 5,
+                index: 4,
+                count: 6,
                 title: ptiloL10n(
                   context,
                   '设置中心以气泡打开',
@@ -540,8 +517,8 @@ extension _PtiloVisualSettingsNavPane on _PtiloVisualSettingsDetailPaneState {
                     settingsStore.setValue('navigation.settingsInBubble', v),
               ),
               PtiloSegmentedSwitchTile(
-                index: 4,
-                count: 5,
+                index: 5,
+                count: 6,
                 title: ptiloL10n(
                   context,
                   '标签菜单搜索以浮动气泡打开',

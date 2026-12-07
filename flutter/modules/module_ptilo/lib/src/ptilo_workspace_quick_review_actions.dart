@@ -7,6 +7,7 @@ extension PtiloWorkspaceQuickReviewActions on PtiloWorkspaceController {
   Future<void> syncQuickReviewForActiveAccount() async {
     final accountId = _activeReviewAccountId;
     final generation = ++_quickReviewLoadGeneration;
+    unawaited(syncBubblesForActiveAccount());
     // Never write a fresh in-memory snapshot over storage we couldn't read.
     quickReview.onPersistState = null;
     bool isCurrent() =>

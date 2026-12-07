@@ -7,7 +7,6 @@ import 'package:module_ptilo/src/ptilo_feed_cards.dart';
 import 'package:module_ptilo/src/ptilo_library_and_following_views.dart';
 import 'package:module_ptilo/src/ptilo_me_control_widgets.dart';
 import 'package:module_ptilo/src/ptilo_me_page.dart';
-import 'package:module_ptilo/src/ptilo_navigation_shell.dart';
 import 'package:module_ptilo/src/ptilo_settings_store.dart';
 import 'package:module_ptilo/src/ptilo_utility_views.dart';
 import 'package:module_ptilo/src/ptilo_vector_icons.dart';
@@ -292,9 +291,7 @@ void main() {
           PtiloMePage(
             controller: controller,
             settingsStore: settings,
-            sidebarStyle: PtiloSidebarStyle.classicRail,
             sidebarExpanded: true,
-            onSelectSidebarStyle: (_) {},
             onToggleSidebarExpanded: () {},
             onNavigateTab: (_) {},
             onOpenDetail: (_) {},

@@ -491,6 +491,7 @@ class PtiloSearchSourceScopeStrip extends StatelessWidget {
                 placement: PopupPlacement.overAnchorStart,
                 itemsBuilder: (context) => [
                   VenireMoreMenuItem(
+                    key: const ValueKey('ptilo_src_pixiv'),
                     icon: Icons.palette_outlined,
                     label: 'Pixiv',
                     checked: controller.activeSearchSourceId == 'pixiv',
@@ -498,6 +499,7 @@ class PtiloSearchSourceScopeStrip extends StatelessWidget {
                   ),
                   if (hasExternal) ...[
                     VenireMoreMenuItem(
+                      key: const ValueKey('ptilo_src_all_prisma'),
                       icon: Icons.hub_outlined,
                       label: '跨源统一（全部启用）',
                       checked: controller.activeSearchSourceId == 'all_prisma',
@@ -508,6 +510,9 @@ class PtiloSearchSourceScopeStrip extends StatelessWidget {
                         i < controller.enabledExternalSources.length;
                         i++)
                       VenireMoreMenuItem(
+                        key: ValueKey(
+                          'ptilo_src_${controller.enabledExternalSources[i].descriptor.id}',
+                        ),
                         icon: Icons.public_rounded,
                         label: controller
                             .enabledExternalSources[i]
@@ -552,6 +557,18 @@ class PtiloSearchSourceScopeStrip extends StatelessWidget {
                   ),
                 ),
               ),
+              if (hasExternal &&
+                  controller.activeSearchSourceId == 'all_prisma') ...[
+                const SizedBox(width: 8),
+                FilterChip(
+                  key: const ValueKey('ptilo_search_md5_dedupe_chip'),
+                  label: Text(t.ptilo.md5_dedupe),
+                  selected: controller.prismaDeduplicateByMd5,
+                  shape: const StadiumBorder(),
+                  visualDensity: VisualDensity.compact,
+                  onSelected: controller.togglePrismaMd5Deduplication,
+                ),
+              ],
               if (onOpenLocalPools != null) ...[
                 const SizedBox(width: 8),
                 ActionChip(
@@ -587,82 +604,6 @@ class PtiloSearchSourceScopeStrip extends StatelessWidget {
             ],
           ),
         ),
-        if (hasExternal && showExternalOverview) ...[
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.hub_rounded, size: 16, color: scheme.primary),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        t.ptilo
-                            .cross_site_sources_pixiv_prisma_c_enabledexternalsources_length_sites_inherited(
-                              ph1: controller.enabledExternalSources.length,
-                            ),
-                        style: textTheme.labelLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    if (controller.activeSearchSourceId == 'all_prisma')
-                      FilterChip(
-                        label: Text(t.ptilo.md5_dedupe),
-                        selected: controller.prismaDeduplicateByMd5,
-                        shape: const StadiumBorder(),
-                        visualDensity: VisualDensity.compact,
-                        onSelected: controller.togglePrismaMd5Deduplication,
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    ChoiceChip(
-                      key: const ValueKey('ptilo_src_pixiv'),
-                      label: Text(t.ptilo.pixiv_native),
-                      selected: controller.activeSearchSourceId == 'pixiv',
-                      shape: const StadiumBorder(),
-                      visualDensity: VisualDensity.compact,
-                      onSelected: (_) => controller.selectSearchSource('pixiv'),
-                    ),
-                    ChoiceChip(
-                      key: const ValueKey('ptilo_src_all_prisma'),
-                      label: Text(t.ptilo.prisma_cross_site_aggregation),
-                      selected: controller.activeSearchSourceId == 'all_prisma',
-                      shape: const StadiumBorder(),
-                      visualDensity: VisualDensity.compact,
-                      onSelected: (_) =>
-                          controller.selectSearchSource('all_prisma'),
-                    ),
-                    for (final src in controller.enabledExternalSources)
-                      ChoiceChip(
-                        key: ValueKey('ptilo_src_${src.descriptor.id}'),
-                        label: Text(src.descriptor.displayName),
-                        selected:
-                            controller.activeSearchSourceId ==
-                            src.descriptor.id,
-                        shape: const StadiumBorder(),
-                        visualDensity: VisualDensity.compact,
-                        onSelected: (_) =>
-                            controller.selectSearchSource(src.descriptor.id),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
         if (showMediaFilter) ...[
           const SizedBox(height: 6),
           SingleChildScrollView(
@@ -861,7 +802,7 @@ Future<void> showSaveOrUpdatePresetDialog(
                         ],
                       ),
                     ),
-                    Switch(
+                    VenireSwitch(
                       value: autoCheck,
                       onChanged: (v) => setState(() => autoCheck = v),
                     ),

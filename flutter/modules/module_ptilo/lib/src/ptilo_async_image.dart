@@ -86,6 +86,10 @@ final class PtiloImageCacheCoordinator {
     _failedAtByUrl.remove(trimmed);
   }
 
+  void clearFailures() {
+    _failedAtByUrl.clear();
+  }
+
   @visibleForTesting
   void resetForTest() {
     _pathByUrl.clear();

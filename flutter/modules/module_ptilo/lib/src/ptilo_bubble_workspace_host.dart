@@ -39,11 +39,19 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
     }
     if (current.kind == WorkspaceBubbleKind.specialPanel &&
         current.specialPanelKind == SpecialPanelKind.quickReview) {
-      final reviewPool = c.knownArtworksPool.isNotEmpty
-          ? c.knownArtworksPool
-          : PtiloWorkspaceController.catalog;
+      final live = c.client.isLiveKotlinDaemon;
+      final reviewPool = live
+          ? c.quickReviewWorks
+          : (c.knownArtworksPool.isNotEmpty
+                ? c.knownArtworksPool
+                : PtiloWorkspaceController.catalog);
       final body = PtiloQuickReviewPage(
         artworks: reviewPool,
+        onStartBatch: live
+            ? ({bool refresh = false}) =>
+                  c.startQuickReviewFromRust(refresh: refresh)
+            : null,
+        onAdvanceBatch: live ? c.advanceQuickReviewFromRust : null,
         controller: c.quickReview,
         currentIndex: 0,
         onAdvanceIndex: (_) {},

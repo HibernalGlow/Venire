@@ -8,6 +8,7 @@ import 'package:venire_design_system/venire_design_system.dart';
 
 import 'ptilo_direct_test_pane.dart';
 import 'ptilo_network_mode_settings.dart';
+import 'ptilo_network_proxy_bypass_tile.dart';
 import 'ptilo_settings_l10n.dart';
 import 'ptilo_settings_sections.dart';
 import 'ptilo_settings_store.dart';
@@ -314,7 +315,7 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
               PtiloSegmentedTile(
                 key: const ValueKey('net_direct_connect'),
                 index: 0,
-                count: 3,
+                count: 4,
                 onTap: () async {
                   final next = !directConnect;
                   await store.setValue('network.directConnect', next);
@@ -351,7 +352,7 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    M3ESwitch(
+                    VenireSwitch(
                       value: directConnect,
                       semanticLabel: t.ptilo.direct_mode_autofuckchina,
                       onChanged: (v) async {
@@ -365,7 +366,7 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
               PtiloSegmentedTile(
                 key: const ValueKey('net_secure_dns'),
                 index: 1,
-                count: 3,
+                count: 4,
                 onTap: () =>
                     store.setValue('network.useSecureDns', !useSecureDns),
                 child: Row(
@@ -401,7 +402,7 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    M3ESwitch(
+                    VenireSwitch(
                       value: useSecureDns,
                       semanticLabel:
                           t.ptilo.enable_doh_secure_dns_resolution_usesecuredns,
@@ -411,9 +412,14 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
                   ],
                 ),
               ),
-              PtiloSegmentedTile(
+              PtiloNetworkProxyBypassTile(
+                store: store,
                 index: 2,
-                count: 3,
+                count: 4,
+              ),
+              PtiloSegmentedTile(
+                index: 3,
+                count: 4,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -442,7 +448,7 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
                         ),
                       ],
                     ),
-                    M3ESlider(
+                    VenireSlider(
                       key: const ValueKey('net_image_timeout_slider'),
                       value: timeoutSec.toDouble(),
                       min: 5,
@@ -479,7 +485,7 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  M3ESwitch(
+                  VenireSwitch(
                     value: retryOnStall,
                     semanticLabel: t.ptilo.auto_retry_when_image_loading_stalls,
                     onChanged: (v) =>
@@ -523,7 +529,7 @@ class _PtiloNetworkSettingsPaneState extends State<PtiloNetworkSettingsPane> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  M3ESwitch(
+                  VenireSwitch(
                     value: allowNoSni,
                     semanticLabel: t
                         .ptilo

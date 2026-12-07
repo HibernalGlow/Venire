@@ -15,6 +15,7 @@ import 'package:module_ptilo/src/ptilo_network_settings_pane.dart';
 import 'package:module_ptilo/src/ptilo_novel_reader_view.dart';
 import 'package:module_ptilo/src/ptilo_search_smart_router.dart';
 import 'package:module_ptilo/src/ptilo_settings_store.dart';
+import 'package:module_ptilo/src/ptilo_theme_sync.dart';
 import 'package:module_ptilo/src/ptilo_sync_settings_pane.dart';
 import 'package:module_ptilo/src/ptilo_workspace_controller.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
@@ -769,6 +770,35 @@ void main() {
     expect(controller.isArtworkMuted(targetArt), isFalse);
 
     controller.dispose();
+  });
+
+  test('Theme color, dark/light mode, and AMOLED settings persist and restore on relaunch', () async {
+    final transport = LoopbackPtiloTransport();
+    final client = PtiloCoreClient(transport: transport);
+    final store1 = PtiloSettingsStore(client: client);
+    await store1.setValue('appearance.activeThemePresetId', 'sakura');
+    await store1.setValue('ui.theme', 'light');
+    await store1.setValue('appearance.blackTheme', true);
+    store1.dispose();
+
+    // Simulate cold relaunch against the same backend store
+    final loaded = await loadSavedPtiloAppearance(client: client);
+    expect(loaded.preset, VenirePalettePreset.sakuraClay);
+    expect(loaded.themeMode, ThemeMode.light);
+    expect(loaded.amoledBlack, isTrue);
+
+    // Verify switching back to system preset also persists
+    final store2 = PtiloSettingsStore(client: client);
+    expect(await store2.updateAppearance(
+      preset: VenirePalettePreset.system,
+      mode: ThemeMode.dark,
+      amoledBlack: false,
+    ), isTrue);
+    store2.dispose();
+    final loaded2 = await loadSavedPtiloAppearance(client: client);
+    expect(loaded2.preset, VenirePalettePreset.system);
+    expect(loaded2.themeMode, ThemeMode.dark);
+    expect(loaded2.amoledBlack, isFalse);
   });
 }
 

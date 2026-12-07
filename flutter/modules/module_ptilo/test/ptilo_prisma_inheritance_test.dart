@@ -173,8 +173,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Pixiv + Prisma 继承 2 站'), findsOneWidget);
+    expect(find.byKey(const ValueKey('ptilo_source_selector_dropdown')), findsOneWidget);
+    expect(find.byKey(const ValueKey('ptilo_src_pawchive')), findsNothing);
 
+    await tester.tap(find.byKey(const ValueKey('ptilo_source_selector_dropdown')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('ptilo_src_pawchive')));
     await tester.pumpAndSettle();
     expect(find.textContaining('方言转译：'), findsOneWidget);
@@ -345,6 +348,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const ValueKey('ptilo_source_selector_dropdown')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('ptilo_src_pawchive')));
     await tester.pumpAndSettle();
     expect(pawchiveSource.capturedQueries.last.page, 0);

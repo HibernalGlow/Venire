@@ -52,6 +52,15 @@ class Translations$ptilo$zh_CN {
 
 	// Translations
 
+	/// zh-CN: '已保存当前外观'
+	String get current_appearance_saved => '已保存当前外观';
+
+	/// zh-CN: '无法保存外观，请重试。'
+	String get current_appearance_save_failed => '无法保存外观，请重试。';
+
+	/// zh-CN: '保存当前外观'
+	String get save_current_appearance => '保存当前外观';
+
 	/// zh-CN: '检测到 HTTP 明文地址，存在凭据泄露风险，强烈建议改用 HTTPS。'
 	String get a_plaintext_http_address_was_detected_credentials_could_leak_https_is_strongly_recommended => '检测到 HTTP 明文地址，存在凭据泄露风险，强烈建议改用 HTTPS。';
 
@@ -747,6 +756,12 @@ class Translations$ptilo$zh_CN {
 
 	/// zh-CN: '启用 DoH 安全 DNS 解析 (useSecureDns)'
 	String get enable_doh_secure_dns_resolution_usesecuredns => '启用 DoH 安全 DNS 解析 (useSecureDns)';
+
+	/// zh-CN: '直连时绕过系统代理 (bypassSystemProxy)'
+	String get bypass_system_proxy_bypasssystemproxy => '直连时绕过系统代理 (bypassSystemProxy)';
+
+	/// zh-CN: '开启后 ECH / No-SNI 直连不经系统或环境代理，避开 TUN 假 IP；关闭则走系统代理隧道并由代理解析域名'
+	String get bypass_system_proxy_desc => '开启后 ECH / No-SNI 直连不经系统或环境代理，避开 TUN 假 IP；关闭则走系统代理隧道并由代理解析域名';
 
 	/// zh-CN: '启用全局单笔手势命令'
 	String get enable_global_single_stroke_gesture_command => '启用全局单笔手势命令';
@@ -2751,6 +2766,126 @@ class Translations$ptilo$zh_CN {
 
 	/// zh-CN: '右上角'
 	String get stage_notif_pos_top_end => '右上角';
+
+	/// zh-CN: '展开'
+	String get expand => '展开';
+
+	/// zh-CN: 'Dock 与导航定制'
+	String get nav_customize_title => 'Dock 与导航定制';
+
+	/// zh-CN: '拖动调整顺序，点击隐藏或移动快捷动作。'
+	String get nav_customize_hint => '拖动调整顺序，点击隐藏或移动快捷动作。';
+
+	/// zh-CN: '桌面侧栏'
+	String get nav_customize_desktop_tab => '桌面侧栏';
+
+	/// zh-CN: '移动端 Dock'
+	String get nav_customize_mobile_tab => '移动端 Dock';
+
+	/// zh-CN: '主导航区'
+	String get nav_customize_main_section => '主导航区';
+
+	/// zh-CN: '底部快捷区'
+	String get nav_customize_actions_section => '底部快捷区';
+
+	/// zh-CN: '仅放置快捷动作，可全部隐藏。'
+	String get nav_customize_actions_hint => '仅放置快捷动作，可全部隐藏。';
+
+	/// zh-CN: '待添加'
+	String get nav_customize_available => '待添加';
+
+	/// zh-CN: '动作'
+	String get nav_customize_action_tag => '动作';
+
+	/// zh-CN: '移到底部快捷区'
+	String get nav_customize_move_to_actions => '移到底部快捷区';
+
+	/// zh-CN: '移到主导航区'
+	String get nav_customize_move_to_main => '移到主导航区';
+
+	/// zh-CN: '隐藏'
+	String get nav_customize_hide => '隐藏';
+
+	/// zh-CN: '重置默认'
+	String get nav_customize_reset => '重置默认';
+
+	/// zh-CN: '保存'
+	String get nav_customize_save => '保存';
+
+	/// zh-CN: '无法保存导航设置，请重试。'
+	String get nav_customize_save_failed => '无法保存导航设置，请重试。';
+
+	/// zh-CN: '快捷中枢'
+	String get nav_action_quick_hub => '快捷中枢';
+
+	/// zh-CN: '自定义导航'
+	String get nav_action_customize => '自定义导航';
+
+	/// zh-CN: '切换侧栏形态'
+	String get nav_action_switch_style => '切换侧栏形态';
+
+	/// zh-CN: '确定'
+	String get confirm => '确定';
+
+	/// zh-CN: '全选'
+	String get select_all => '全选';
+
+	/// zh-CN: '全不选'
+	String get deselect_all => '全不选';
+
+	/// zh-CN: '加载失败'
+	String get load_failed => '加载失败';
+
+	/// zh-CN: '已经到底啦'
+	String get no_more => '已经到底啦';
+
+	/// zh-CN: '快捷操作'
+	String get quick_actions => '快捷操作';
+
+	/// zh-CN: '{count} 项已选'
+	String get selected_count => '{count} 项已选';
+
+	/// zh-CN: '已选 {selected} / {total} 项'
+	String get selected_ratio => '已选 {selected} / {total} 项';
+
+	/// zh-CN: '刷新重试'
+	String get refresh_retry => '刷新重试';
+
+	/// zh-CN: '点按舞台即可测试'
+	String get test_hint => '点按舞台即可测试';
+
+	/// zh-CN: '实时'
+	String get live_badge => '实时';
+
+	/// zh-CN: '动效等级（性能与质感）'
+	String get motion_tier_title => '动效等级（性能与质感）';
+
+	/// zh-CN: '关闭或精简后不加载重型弹簧、弹性按压与着色器，节省 CPU 与内存'
+	String get motion_tier_subtitle => '关闭或精简后不加载重型弹簧、弹性按压与着色器，节省 CPU 与内存';
+
+	/// zh-CN: '关闭'
+	String get motion_tier_off => '关闭';
+
+	/// zh-CN: '精简'
+	String get motion_tier_reduced => '精简';
+
+	/// zh-CN: '标准'
+	String get motion_tier_standard => '标准';
+
+	/// zh-CN: '丰富'
+	String get motion_tier_rich => '丰富';
+
+	/// zh-CN: '零动效控制器与着色器，极致省电低占用'
+	String get motion_tier_desc_off => '零动效控制器与着色器，极致省电低占用';
+
+	/// zh-CN: '仅保留必要状态切换，关闭弹性与着色器'
+	String get motion_tier_desc_reduced => '仅保留必要状态切换，关闭弹性与着色器';
+
+	/// zh-CN: '启用弹簧物理与拖拽开关，不加载 GPU 着色器与整帧快照'
+	String get motion_tier_desc_standard => '启用弹簧物理与拖拽开关，不加载 GPU 着色器与整帧快照';
+
+	/// zh-CN: '全量 FlClash 物理动效：拖拽开关、弹性按压、流光着色器、主题快照淡入'
+	String get motion_tier_desc_rich => '全量 FlClash 物理动效：拖拽开关、弹性按压、流光着色器、主题快照淡入';
 }
 
 /// The flat map containing all translations for locale <zh-CN>.
@@ -2761,6 +2896,9 @@ class Translations$ptilo$zh_CN {
 extension on Translations {
 	dynamic _flatMapFunction(String path) {
 		return switch (path) {
+			'ptilo.current_appearance_saved' => '已保存当前外观',
+			'ptilo.current_appearance_save_failed' => '无法保存外观，请重试。',
+			'ptilo.save_current_appearance' => '保存当前外观',
 			'ptilo.a_plaintext_http_address_was_detected_credentials_could_leak_https_is_strongly_recommended' => '检测到 HTTP 明文地址，存在凭据泄露风险，强烈建议改用 HTTPS。',
 			'ptilo.about_ptilo' => '关于 Ptilo',
 			'ptilo.account_saved_direct_kotlin_accountrepository' => '已保存账号（直连 Kotlin AccountRepository）',
@@ -2993,6 +3131,8 @@ extension on Translations {
 			'ptilo.enable_automatic_background_sync' => '启用自动后台同步',
 			'ptilo.enable_card_stack_spatial_review_mode' => '启用卡片栈空间回顾模式',
 			'ptilo.enable_doh_secure_dns_resolution_usesecuredns' => '启用 DoH 安全 DNS 解析 (useSecureDns)',
+			'ptilo.bypass_system_proxy_bypasssystemproxy' => '直连时绕过系统代理 (bypassSystemProxy)',
+			'ptilo.bypass_system_proxy_desc' => '开启后 ECH / No-SNI 直连不经系统或环境代理，避开 TUN 假 IP；关闭则走系统代理隧道并由代理解析域名',
 			'ptilo.enable_global_single_stroke_gesture_command' => '启用全局单笔手势命令',
 			'ptilo.enable_lightweight_on_device_translation' => '启用端侧轻量翻译',
 			'ptilo.enable_predictive_back_gesture_predictive_back' => '启用预测性返回手势（Predictive Back）',
@@ -3268,13 +3408,13 @@ extension on Translations {
 			'ptilo.post_a_comment_and_sync_danmaku' => '发表评论并同步弹幕...',
 			'ptilo.prefer_cloud' => '以云端为准',
 			'ptilo.prefer_local' => '以本地为准',
+			_ => null,
+		} ?? switch (path) {
 			'ptilo.primary_secondary_tertiary_semantic_swatches_update_live' => 'Primary / Secondary / Tertiary 语义色块实时联动',
 			'ptilo.prisma_cross_site_aggregation' => 'Prisma 跨站聚合',
 			'ptilo.prisma_extension_sites_multi_source_adapters_sources_length_sites_inherited' => ({required Object ph1}) => 'Prisma 扩展站点与多图源适配（已继承 ${ph1} 站）',
 			'ptilo.prisma_inherited_site_results_c_activeexternalworks_length' => ({required Object ph1}) => 'Prisma 继承站点结果（${ph1}）',
 			'ptilo.private_follow' => '悄悄关注',
-			_ => null,
-		} ?? switch (path) {
 			'ptilo.private_repo_creation_failed_e' => ({required Object ph1}) => '创建私有仓库失败：${ph1}',
 			'ptilo.probe_app_api_web_api_image_host_handshake_and_real_sample_download_throughput_in_order' => '依次探测 App API、Web API、图床握手与真实样本下载吞吐',
 			'ptilo.probe_failed' => '探测失败',
@@ -3663,6 +3803,46 @@ extension on Translations {
 			'ptilo.stage_notif_pos_overlay' => '覆盖顶栏',
 			'ptilo.stage_notif_pos_below' => '顶栏下方',
 			'ptilo.stage_notif_pos_top_end' => '右上角',
+			'ptilo.expand' => '展开',
+			'ptilo.nav_customize_title' => 'Dock 与导航定制',
+			'ptilo.nav_customize_hint' => '拖动调整顺序，点击隐藏或移动快捷动作。',
+			'ptilo.nav_customize_desktop_tab' => '桌面侧栏',
+			'ptilo.nav_customize_mobile_tab' => '移动端 Dock',
+			'ptilo.nav_customize_main_section' => '主导航区',
+			'ptilo.nav_customize_actions_section' => '底部快捷区',
+			'ptilo.nav_customize_actions_hint' => '仅放置快捷动作，可全部隐藏。',
+			'ptilo.nav_customize_available' => '待添加',
+			'ptilo.nav_customize_action_tag' => '动作',
+			'ptilo.nav_customize_move_to_actions' => '移到底部快捷区',
+			'ptilo.nav_customize_move_to_main' => '移到主导航区',
+			'ptilo.nav_customize_hide' => '隐藏',
+			'ptilo.nav_customize_reset' => '重置默认',
+			'ptilo.nav_customize_save' => '保存',
+			'ptilo.nav_customize_save_failed' => '无法保存导航设置，请重试。',
+			'ptilo.nav_action_quick_hub' => '快捷中枢',
+			'ptilo.nav_action_customize' => '自定义导航',
+			'ptilo.nav_action_switch_style' => '切换侧栏形态',
+			'ptilo.confirm' => '确定',
+			'ptilo.select_all' => '全选',
+			'ptilo.deselect_all' => '全不选',
+			'ptilo.load_failed' => '加载失败',
+			'ptilo.no_more' => '已经到底啦',
+			'ptilo.quick_actions' => '快捷操作',
+			'ptilo.selected_count' => '{count} 项已选',
+			'ptilo.selected_ratio' => '已选 {selected} / {total} 项',
+			'ptilo.refresh_retry' => '刷新重试',
+			'ptilo.test_hint' => '点按舞台即可测试',
+			'ptilo.live_badge' => '实时',
+			'ptilo.motion_tier_title' => '动效等级（性能与质感）',
+			'ptilo.motion_tier_subtitle' => '关闭或精简后不加载重型弹簧、弹性按压与着色器，节省 CPU 与内存',
+			'ptilo.motion_tier_off' => '关闭',
+			'ptilo.motion_tier_reduced' => '精简',
+			'ptilo.motion_tier_standard' => '标准',
+			'ptilo.motion_tier_rich' => '丰富',
+			'ptilo.motion_tier_desc_off' => '零动效控制器与着色器，极致省电低占用',
+			'ptilo.motion_tier_desc_reduced' => '仅保留必要状态切换，关闭弹性与着色器',
+			'ptilo.motion_tier_desc_standard' => '启用弹簧物理与拖拽开关，不加载 GPU 着色器与整帧快照',
+			'ptilo.motion_tier_desc_rich' => '全量 FlClash 物理动效：拖拽开关、弹性按压、流光着色器、主题快照淡入',
 			_ => null,
 		};
 	}

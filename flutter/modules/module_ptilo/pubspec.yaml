@@ -20,6 +20,7 @@ dependencies:
   venire_network_direct: any
   venire_source_contracts: any
   venire_widget_board: any
+  venire_widget_grid: any
   ptilo_jvm: any
   slang: ^4.6.0
   slang_flutter: ^4.6.0

@@ -2,12 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:venire_bento_detail/venire_bento_detail.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
 import 'ptilo_async_image.dart';
 import 'ptilo_detail_bento_cards.dart';
 import 'ptilo_detail_presentation.dart';
-import 'ptilo_detail_spatial_engine.dart';
 import 'ptilo_workspace_controller.dart';
 
 /// 1:1 复刻 CMP `IllustInspectorPane` + `SpatialAdaptiveInspector` 全形态拓扑与四向手势。
@@ -139,8 +139,8 @@ class _PtiloIllustInspectorPaneState extends State<PtiloIllustInspectorPane> {
       _expandX > 0.12 || _expandY > 0.12 || _flipProgress > 0.12;
 
   void _handleCanvasVerticalDragUpdate(double dy, double span) {
-    final lock = PtiloSpatialAdaptiveEngine.resolveDirectionLock(
-      startRegion: PtiloResidualRegion.imageCore,
+    final lock = SpatialAdaptiveEngine.resolveDirectionLock(
+      startRegion: ResidualRegion.imageCore,
       dx: 0,
       dy: dy,
       expandX: _expandX,
@@ -150,9 +150,9 @@ class _PtiloIllustInspectorPaneState extends State<PtiloIllustInspectorPane> {
       slop: 1.0,
     );
     setState(() {
-      if (lock == PtiloSpatialAxisLock.flipFold) {
+      if (lock == SpatialAxisLock.flipFold) {
         _flipProgress = (_flipProgress + dy / span).clamp(0.0, 1.0);
-      } else if (lock == PtiloSpatialAxisLock.verticalY) {
+      } else if (lock == SpatialAxisLock.verticalY) {
         _expandY = (_expandY - dy / span).clamp(0.0, 1.0);
       }
     });
@@ -168,13 +168,13 @@ class _PtiloIllustInspectorPaneState extends State<PtiloIllustInspectorPane> {
     final velRatio = primaryVelocity / 900.0;
     setState(() {
       if (_flipProgress > 0.01) {
-        _flipProgress = PtiloSpatialAdaptiveEngine.snapFlipProgress(
+        _flipProgress = SpatialAdaptiveEngine.snapFlipProgress(
           progress: _flipProgress,
           velocityRatio: velRatio,
           wasFlipped: _dragStartFlip > 0.5,
         );
       } else if (_expandY > 0.01) {
-        _expandY = PtiloSpatialAdaptiveEngine.snapAxisProgress(
+        _expandY = SpatialAdaptiveEngine.snapAxisProgress(
           progress: _expandY,
           velocityRatio: -velRatio,
           isCompactScreen: widget.isPhone ||
@@ -199,13 +199,13 @@ class _PtiloIllustInspectorPaneState extends State<PtiloIllustInspectorPane> {
     final velRatio = -primaryVelocity / 900.0;
     setState(() {
       if (_flipProgress > 0.01) {
-        _flipProgress = PtiloSpatialAdaptiveEngine.snapFlipProgress(
+        _flipProgress = SpatialAdaptiveEngine.snapFlipProgress(
           progress: _flipProgress,
           velocityRatio: -velRatio,
           wasFlipped: _dragStartFlip > 0.5,
         );
       } else {
-        _expandY = PtiloSpatialAdaptiveEngine.snapAxisProgress(
+        _expandY = SpatialAdaptiveEngine.snapAxisProgress(
           progress: _expandY,
           velocityRatio: velRatio,
           isCompactScreen: widget.isPhone ||
@@ -232,7 +232,7 @@ class _PtiloIllustInspectorPaneState extends State<PtiloIllustInspectorPane> {
   void _handleQuickStripHorizontalDragEnd(double primaryVelocity) {
     final velRatio = primaryVelocity / 900.0;
     if (_viewerSwipeProgress > 0.01) {
-      final shouldOpen = PtiloSpatialAdaptiveEngine.shouldTriggerOpenViewer(
+      final shouldOpen = SpatialAdaptiveEngine.shouldTriggerOpenViewer(
         _viewerSwipeProgress,
         velocityRatio: -velRatio,
       );
@@ -243,7 +243,7 @@ class _PtiloIllustInspectorPaneState extends State<PtiloIllustInspectorPane> {
       return;
     }
     setState(() {
-      _expandX = PtiloSpatialAdaptiveEngine.snapAxisProgress(
+      _expandX = SpatialAdaptiveEngine.snapAxisProgress(
         progress: _expandX,
         velocityRatio: velRatio,
         isCompactScreen: widget.isPhone ||
@@ -280,7 +280,7 @@ class _PtiloIllustInspectorPaneState extends State<PtiloIllustInspectorPane> {
     final isKept = c.keptIds.contains(art.numericId);
     final isFollowed = c.followedArtistIds.contains(art.artistId);
 
-    final tiltDeg = PtiloSpatialAdaptiveEngine.flipTiltDegrees(_flipProgress);
+    final tiltDeg = SpatialAdaptiveEngine.flipTiltDegrees(_flipProgress);
 
     Widget buildCanvas({bool showNextPeek = true}) {
       Widget pageTile(int idx) {
@@ -940,7 +940,7 @@ class _PtiloIllustInspectorPaneState extends State<PtiloIllustInspectorPane> {
                             const SizedBox(height: 10),
                           ],
                           if (thumbDock != null) ...[
-                            PtiloDetailBentoSurface(
+                            DetailBentoSurface(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
                                 vertical: 8,

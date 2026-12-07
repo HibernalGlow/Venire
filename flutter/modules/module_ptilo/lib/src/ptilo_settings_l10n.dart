@@ -107,7 +107,7 @@ class PtiloLabeledSliderRow extends StatelessWidget {
             ],
           ],
         ),
-        M3ESlider(
+        VenireSlider(
           key: sliderKey,
           value: value.clamp(min, max),
           min: min,

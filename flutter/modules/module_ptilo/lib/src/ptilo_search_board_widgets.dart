@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide WidgetSpan;
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_widget_board/venire_widget_board.dart';
+import 'package:venire_widget_grid/venire_widget_grid.dart';
 
 import 'package:module_ptilo/i18n/strings.g.dart';
 
@@ -11,7 +12,7 @@ import 'ptilo_workspace_controller.dart';
 
 export 'ptilo_search_local_and_trending_widgets.dart';
 
-/// 1:1 对齐原版 `PtiloWidgetCardShell` 的搜索小组件柔性高度外框。
+/// 搜索小组件柔性高度外框适配器：委托给公共包 [VenireWidgetCardShell]。
 class PtiloSearchWidgetCardShell extends StatelessWidget {
   const PtiloSearchWidgetCardShell({
     super.key,
@@ -23,6 +24,7 @@ class PtiloSearchWidgetCardShell extends StatelessWidget {
     required this.accentRole,
     required this.child,
     this.isEditing = false,
+    this.trailing,
   });
 
   final String widgetId;
@@ -34,108 +36,26 @@ class PtiloSearchWidgetCardShell extends StatelessWidget {
   final Widget child;
   final bool isEditing;
 
+  /// 头部行右端的动作区（如采集 / 清空按钮），位于角标之后。
+  final Widget? trailing;
+
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final (accentBg, accentFg) = switch (accentRole) {
-      WidgetAccentRole.primary => (
-        scheme.primaryContainer,
-        scheme.onPrimaryContainer,
-      ),
-      WidgetAccentRole.secondary => (
-        scheme.secondaryContainer,
-        scheme.onSecondaryContainer,
-      ),
-      WidgetAccentRole.tertiary => (
-        scheme.tertiaryContainer,
-        scheme.onTertiaryContainer,
-      ),
-      WidgetAccentRole.neutral => (
-        scheme.surfaceContainerHighest,
-        scheme.onSurfaceVariant,
-      ),
-    };
-
-    return Material(
-      key: ValueKey('search_widget_$widgetId'),
-      color: scheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-        side: isEditing
-            ? BorderSide(
-                color: scheme.primary.withValues(alpha: 0.65),
-                width: 1.5,
-              )
-            : BorderSide.none,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: accentBg,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  alignment: Alignment.center,
-                  child: Icon(icon, size: 16, color: accentFg),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      if (subtitle != null)
-                        Text(
-                          subtitle!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                    ],
-                  ),
-                ),
-                if (badgeText != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: accentBg,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      badgeText!,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: accentFg,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            child,
-          ],
-        ),
-      ),
+    return VenireWidgetCardShell(
+      cardKey: ValueKey('search_widget_$widgetId'),
+      icon: icon,
+      title: title,
+      subtitle: subtitle,
+      badgeText: badgeText,
+      accentRole: accentRole,
+      iconShape: null,
+      isEditing: isEditing,
+      trailing: trailing,
+      badgeUsesAccent: true,
+      hideBadgeWhenEditing: false,
+      expandBody: false,
+      padding: const EdgeInsets.all(12),
+      child: child,
     );
   }
 }

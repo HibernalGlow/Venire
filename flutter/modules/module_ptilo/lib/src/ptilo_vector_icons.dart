@@ -26,7 +26,12 @@ enum PtiloVectorIconData {
   listView('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 960"><path d="M400,800q-17,0 -28.5,-11.5T360,760v-80q0,-17 11.5,-28.5T400,640h440q17,0 28.5,11.5T880,680v80q0,17 -11.5,28.5T840,800L400,800ZM120,320q-17,0 -28.5,-11.5T80,280v-80q0,-17 11.5,-28.5T120,160h120q17,0 28.5,11.5T280,200v80q0,17 -11.5,28.5T240,320L120,320ZM120,560q-17,0 -28.5,-11.5T80,520v-80q0,-17 11.5,-28.5T120,400h120q17,0 28.5,11.5T280,440v80q0,17 -11.5,28.5T240,560L120,560ZM120,800q-17,0 -28.5,-11.5T80,760v-80q0,-17 11.5,-28.5T120,640h120q17,0 28.5,11.5T280,680v80q0,17 -11.5,28.5T240,800L120,800ZM400,560q-17,0 -28.5,-11.5T360,520v-80q0,-17 11.5,-28.5T400,400h440q17,0 28.5,11.5T880,440v80q0,17 -11.5,28.5T840,560L400,560ZM400,320q-17,0 -28.5,-11.5T360,280v-80q0,-17 11.5,-28.5T400,160h440q17,0 28.5,11.5T880,200v80q0,17 -11.5,28.5T840,320L400,320Z" fill="currentColor"/></svg>'),
   r18Badge('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 960"><path d="M240,120h480q50,0 85,35t35,85v480q0,50 -35,85t-85,35H240q-50,0 -85,-35t-35,-85V240q0,-50 35,-85t85,-35ZM240,200q-17,0 -28.5,11.5T200,240v480q0,17 11.5,28.5T240,760h480q17,0 28.5,-11.5T760,720V240q0,-17 -11.5,-28.5T720,200H240Z" fill="currentColor"/><path d="M284,620V400h-44v-56h104v276h-60Z" fill="currentColor"/><path d="M432,620q-18,0 -31,-13t-13,-31v-72q0,-14 7.5,-24.5T414,464q-11,-5 -18.5,-15.5T388,424v-40q0,-18 13,-31t31,-13h76q18,0 31,13t13,31v40q0,14 -7.5,24.5T526,464q11,5 18.5,15.5T552,504v72q0,18 -13,31t-31,13h-76ZM440,452h60v-62h-60v62ZM440,570h60v-64h-60v64Z" fill="currentColor"/><path d="M630,540v-38h-38v-44h38v-38h44v38h38v44h-38v38h-44Z" fill="currentColor"/></svg>'),
   label('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 960"><path d="M160,800q-33,0 -56.5,-23.5T80,720v-480q0,-33 23.5,-56.5T160,160h440q19,0 36,8.5t28,23.5l180,240q16,21 16,48t-16,48L664,768q-11,15 -28,23.5t-36,8.5L160,800Z" fill="currentColor"/></svg>'),
-  icLauncherMonochrome('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><g transform="scale(0.95) translate(13.5,-10.5)"><path d="M256,32 C280,32 293,52 316,58 C339,64 361,52 381,64 C401,76 402,100 419,117 C436,134 460,135 472,155 C484,175 472,197 478,220 C484,243 504,256 504,280 C504,304 484,317 478,340 C472,363 484,385 472,405 C460,425 436,426 419,443 C402,460 401,484 381,496 C361,508 339,496 316,502 C293,508 280,528 256,528 C232,528 219,508 196,502 C173,496 151,508 131,496 C111,484 110,460 93,443 C76,426 52,425 40,405 C28,385 40,363 34,340 C28,317 8,304 8,280 C8,256 28,243 34,220 C40,197 28,175 40,155 C52,135 76,134 93,117 C110,100 111,76 131,64 C151,52 173,64 196,58 C219,52 232,32 256,32 Z" fill="currentColor" fill-opacity="0.32"/></g><path d="M142,372 C136,254 206,150 342,142 C352,254 274,358 142,372 Z" fill="currentColor"/><path d="M 122,376 A 16,16 0 1,0 122,408 A 16,16 0 1,0 122,376 Z" fill="currentColor"/><path d="M376,92 Q386,132 426,142 Q386,152 376,192 Q366,152 326,142 Q366,132 376,92 Z" fill="currentColor"/></svg>'),
+  icLauncherMonochrome(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">'
+    '<path fill-rule="evenodd" d="M34.0,61.5 A8.8,8.8 0 1,1 36.2,44.8 A17.8,17.8 0 0,1 67.0,42.5 A10.5,10.5 0 0,1 70.5,65.5 L70.0,66.5 A11.0,11.0 0 0,1 59.0,77.5 L36.0,77.5 A4.0,4.0 0 0,1 32.0,73.5 L32.0,63.0 Z M53.5,53.5 L66.5,53.5 A6.0,6.0 0 0,1 66.5,65.5 L53.5,65.5 A6.0,6.0 0 0,1 53.5,53.5 Z" fill="currentColor"/>'
+    '<path d="M71.5,26.5 Q73.8,34.4 81.5,36.5 Q73.8,38.6 71.5,46.5 Q69.2,38.6 61.5,36.5 Q69.2,34.4 71.5,26.5 Z" fill="currentColor"/>'
+    '</svg>',
+  ),
   arrowBack('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 960"><path d="m313,520 l196,196q12,12 11.5,28T508,772q-12,11 -28,11.5T452,772L188,508q-6,-6 -8.5,-13t-2.5,-15q0,-8 2.5,-15t8.5,-13l264,-264q11,-11 27.5,-11t28.5,11q12,12 12,28.5T508,245L313,440h447q17,0 28.5,11.5T800,480q0,17 -11.5,28.5T760,520L313,520Z" fill="currentColor"/></svg>'),
   keyboardArrowRight('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 960"><path d="M504,480 L348,324q-11,-11 -11,-28t11,-28q11,-11 28,-11t28,11l184,184q6,6 8.5,13t2.5,15q0,8 -2.5,15t-8.5,13L404,692q-11,11 -28,11t-28,-11q-11,-11 -11,-28t11,-28l156,-156Z" fill="currentColor"/></svg>'),
   bookmark('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M17,3H7c-1.1,0 -1.99,0.9 -1.99,2L5,21l7,-3 7,3V5c0,-1.1 -0.9,-2 -2,-2z" fill="currentColor"/></svg>'),
@@ -58,6 +63,148 @@ class PtiloVectorIcon extends StatelessWidget {
       width: size,
       height: size,
       colorFilter: ColorFilter.mode(resolvedColor, BlendMode.srcIn),
+    );
+  }
+}
+
+/// 最新浮云剑品牌徽标的 5 层矢量路径（1:1 搬入 `vendor/ptilo/assets/ptilo_icon.svg`）。
+///
+/// 只保留几何，颜色一律由调用方按 `ColorScheme` 角色注入，便于接入动态取色。
+abstract final class PtiloBrandLogoLayers {
+  /// 12 瓣波浪底板。
+  static const String base =
+      'M 54.00 6.80 C 58.20 6.80, 61.09 13.24, 64.66 14.20 '
+      'C 68.23 15.16, 73.96 11.02, 77.60 13.12 C 81.24 15.22, 80.51 22.25, 83.13 24.87 '
+      'C 85.75 27.49, 92.78 26.76, 94.88 30.40 C 96.98 34.04, 92.84 39.77, 93.80 43.34 '
+      'C 94.76 46.91, 101.20 49.80, 101.20 54.00 C 101.20 58.20, 94.76 61.09, 93.80 64.66 '
+      'C 92.84 68.23, 96.98 73.96, 94.88 77.60 C 92.78 81.24, 85.75 80.51, 83.13 83.13 '
+      'C 80.51 85.75, 81.24 92.78, 77.60 94.88 C 73.96 96.98, 68.23 92.84, 64.66 93.80 '
+      'C 61.09 94.76, 58.20 101.20, 54.00 101.20 C 49.80 101.20, 46.91 94.76, 43.34 93.80 '
+      'C 39.77 92.84, 34.04 96.98, 30.40 94.88 C 26.76 92.78, 27.49 85.75, 24.87 83.13 '
+      'C 22.25 80.51, 15.22 81.24, 13.12 77.60 C 11.02 73.96, 15.16 68.23, 14.20 64.66 '
+      'C 13.24 61.09, 6.80 58.20, 6.80 54.00 C 6.80 49.80, 13.24 46.91, 14.20 43.34 '
+      'C 15.16 39.77, 11.02 34.04, 13.12 30.40 C 15.22 26.76, 22.25 27.49, 24.87 24.87 '
+      'C 27.49 22.25, 26.76 15.22, 30.40 13.12 C 34.04 11.02, 39.77 15.16, 43.34 14.20 '
+      'C 46.91 13.24, 49.80 6.80, 54.00 6.80 Z';
+
+  /// 主云弧。
+  static const String cloud =
+      'M 34.0 61.5 A 8.8 8.8 0 1 1 36.2 44.8 '
+      'A 17.8 17.8 0 0 1 69.8 45.2 A 10.5 10.5 0 0 1 70.5 65.5 L 34.0 65.5 Z';
+
+  /// 下层托弧。
+  static const String support =
+      'M 42.0 65.5 L 70.0 65.5 L 70.0 66.5 '
+      'A 11.0 11.0 0 0 1 59.0 77.5 L 42.0 77.5 Z';
+
+  /// 叠层云带。
+  static const String band =
+      'M 32.0 73.5 L 32.0 63.0 A 10.5 10.5 0 0 1 42.5 52.5 '
+      'A 14.0 14.0 0 0 1 56.5 38.5 L 61.5 38.5 A 8.0 8.0 0 0 1 69.5 46.5 L 69.5 50.5 '
+      'A 3.0 3.0 0 0 1 66.5 53.5 L 53.5 53.5 A 6.0 6.0 0 0 0 53.5 65.5 '
+      'A 12.0 12.0 0 0 1 41.5 77.5 L 36.0 77.5 A 4.0 4.0 0 0 1 32.0 73.5 Z';
+
+  /// 四芒星。
+  static const String star =
+      'M 69.5 28.0 Q 71.9 36.1 80.0 38.5 Q 71.9 40.9 69.5 49.0 '
+      'Q 67.1 40.9 59.0 38.5 Q 67.1 36.1 69.5 28.0 Z';
+
+  static String _hex(Color color) {
+    final r = (color.r * 255).round() & 0xFF;
+    final g = (color.g * 255).round() & 0xFF;
+    final b = (color.b * 255).round() & 0xFF;
+    return '#${r.toRadixString(16).padLeft(2, '0')}'
+        '${g.toRadixString(16).padLeft(2, '0')}'
+        '${b.toRadixString(16).padLeft(2, '0')}';
+  }
+
+  /// 按传入的角色色拼出品牌徽标 SVG。
+  static String svg({
+    required Color base,
+    required Color cloud,
+    required Color support,
+    required Color band,
+    required Color star,
+  }) {
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">'
+        '<path fill="${_hex(base)}" d="${PtiloBrandLogoLayers.base}"/>'
+        '<path fill="${_hex(cloud)}" d="${PtiloBrandLogoLayers.cloud}"/>'
+        '<path fill="${_hex(support)}" d="${PtiloBrandLogoLayers.support}"/>'
+        '<path fill="${_hex(band)}" d="${PtiloBrandLogoLayers.band}"/>'
+        '<path fill="${_hex(star)}" d="${PtiloBrandLogoLayers.star}"/>'
+        '</svg>';
+  }
+
+  /// 按明暗模式解析 5 层语义颜色 Token（零硬编码色值，保证浅色/深色模式下均保持清晰层次）：
+  /// - 浅色模式：`onPrimaryContainer`（深底）→ `onPrimary`（亮云）→ `inversePrimary`（柔托弧）→ `primary`（主云带）→ `tertiaryContainer`（点睛星）
+  /// - 深色模式：`primaryContainer`（深底）→ `onPrimaryContainer`（亮云）→ `inversePrimary`（中调托弧）→ `primary`（高亮主云带）→ `tertiary`（点睛星）
+  static ({
+    Color base,
+    Color cloud,
+    Color support,
+    Color band,
+    Color star,
+  }) resolveColors(ColorScheme scheme) {
+    final isDark = scheme.brightness == Brightness.dark;
+    return (
+      base: isDark ? scheme.primaryContainer : scheme.onPrimaryContainer,
+      cloud: isDark ? scheme.onPrimaryContainer : scheme.onPrimary,
+      support: scheme.inversePrimary,
+      band: scheme.primary,
+      star: isDark ? scheme.tertiary : scheme.tertiaryContainer,
+    );
+  }
+}
+
+/// 品牌徽标（对标 CMP `PtiloExpressiveLogo` 的动态着色）。
+///
+/// 5 层颜色全部默认通过 [PtiloBrandLogoLayers.resolveColors] 取自宿主 `ColorScheme` 角色，
+/// 不写死品牌色值，因此会跟随动态取色 / 种子色 / 明暗模式实时变化并保持分层对比。
+/// 需要纯色着色的小尺寸场景请改用 `PtiloVectorIconData.icLauncherMonochrome`。
+class PtiloBrandLogo extends StatelessWidget {
+  const PtiloBrandLogo({
+    super.key,
+    this.size = 32,
+    this.baseColor,
+    this.cloudColor,
+    this.supportColor,
+    this.bandColor,
+    this.starColor,
+  });
+
+  final double size;
+
+  /// 12 瓣波浪底板，默认按明暗取 `onPrimaryContainer` / `primaryContainer`。
+  final Color? baseColor;
+
+  /// 主云弧，默认按明暗取 `onPrimary` / `onPrimaryContainer`。
+  final Color? cloudColor;
+
+  /// 下层托弧，默认取 `inversePrimary`。
+  final Color? supportColor;
+
+  /// 叠层云带，默认取 `primary`。
+  final Color? bandColor;
+
+  /// 四芒星，默认按明暗取 `tertiaryContainer` / `tertiary`。
+  final Color? starColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = PtiloBrandLogoLayers.resolveColors(
+      Theme.of(context).colorScheme,
+    );
+    return SvgPicture.string(
+      PtiloBrandLogoLayers.svg(
+        base: baseColor ?? tokens.base,
+        cloud: cloudColor ?? tokens.cloud,
+        support: supportColor ?? tokens.support,
+        band: bandColor ?? tokens.band,
+        star: starColor ?? tokens.star,
+      ),
+      width: size,
+      height: size,
+      semanticsLabel: 'Ptilo',
     );
   }
 }

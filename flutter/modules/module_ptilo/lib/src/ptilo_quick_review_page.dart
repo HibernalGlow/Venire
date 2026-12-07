@@ -42,6 +42,8 @@ class PtiloQuickReviewPage extends StatefulWidget {
     this.onTogglePresentation,
     this.topBarTrailingSlot,
     this.bottomBarTrailingSlot,
+    this.onStartBatch,
+    this.onAdvanceBatch,
   });
 
   final List<PtiloArtworkItem> artworks;
@@ -67,6 +69,21 @@ class PtiloQuickReviewPage extends StatefulWidget {
   final Widget? topBarTrailingSlot;
   final Widget? bottomBarTrailingSlot;
 
+  /// 由宿主接到 Rust `quick_review.start`；为空时回退本地 `startBatch`。
+  final Future<void> Function({bool refresh})? onStartBatch;
+
+  /// 由宿主接到 Rust `quick_review.advance`；为空时回退本地 `nextBatch`。
+  final Future<void> Function()? onAdvanceBatch;
+
+  void _goNextBatch(QuickReviewController ctrl, List<String> candidates) {
+    final rustAdvance = onAdvanceBatch;
+    if (rustAdvance != null) {
+      rustAdvance();
+    } else {
+      ctrl.nextBatch(candidates);
+    }
+  }
+
   @override
   State<PtiloQuickReviewPage> createState() => _PtiloQuickReviewPageState();
 }
@@ -78,6 +95,13 @@ class _PtiloQuickReviewPageState extends State<PtiloQuickReviewPage> {
   @override
   void initState() {
     super.initState();
+    final rustStart = widget.onStartBatch;
+    if (rustStart != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) rustStart();
+      });
+      return;
+    }
     if (widget.controller.currentBatch == null && widget.artworks.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted ||
@@ -138,7 +162,10 @@ class _PtiloQuickReviewPageState extends State<PtiloQuickReviewPage> {
       fixedSourceLabel: widget.sourceLabel,
       onSave: (prefs) {
         widget.controller.savePreferences(prefs);
-        if (widget.artworks.isNotEmpty) {
+        final rustStart = widget.onStartBatch;
+        if (rustStart != null) {
+          rustStart(refresh: true);
+        } else if (widget.artworks.isNotEmpty) {
           widget.controller.startBatch(_candidateIds);
         }
       },
@@ -181,7 +208,7 @@ class _PtiloQuickReviewPageState extends State<PtiloQuickReviewPage> {
           canGoPreviousBatch: ctrl.canGoPreviousBatch,
           canGoNextSavedBatch: ctrl.canGoNextSavedBatch,
           onPreviousBatch: ctrl.previousBatch,
-          onNextBatch: () => ctrl.nextBatch(_candidateIds),
+          onNextBatch: () => widget._goNextBatch(ctrl, _candidateIds),
           onCompleteBatch: () => ctrl.completeBatch(_candidateIds),
           onEndBatch: _confirmEndBatch,
           onMinimize: widget.onMinimize,
@@ -229,7 +256,14 @@ class _PtiloQuickReviewPageState extends State<PtiloQuickReviewPage> {
                             sourceLabel: widget.sourceLabel,
                             compact: isPhone,
                             enabled: enabled,
-                            onStart: () => ctrl.startBatch(_candidateIds),
+                            onStart: () {
+                              final rustStart = widget.onStartBatch;
+                              if (rustStart != null) {
+                                rustStart(refresh: true);
+                              } else {
+                                ctrl.startBatch(_candidateIds);
+                              }
+                            },
                             onPreviousBatch: ctrl.previousBatch,
                             onSettings: _openOptions,
                           )

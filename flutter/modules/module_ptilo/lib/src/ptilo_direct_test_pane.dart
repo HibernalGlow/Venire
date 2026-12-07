@@ -3,8 +3,9 @@ import 'dart:convert';
 import 'package:module_ptilo/i18n/strings.g.dart';
 
 import 'package:flutter/material.dart';
-import 'package:venire_design_system/venire_design_system.dart';
 import 'package:flutter/services.dart';
+import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_network_direct/venire_network_direct.dart';
 
 import 'ptilo_settings_l10n.dart';
@@ -79,6 +80,13 @@ class _PtiloDirectTestPaneState extends State<PtiloDirectTestPane> {
       _rawLog = '';
     });
 
+    final store = widget.settingsStore;
+    final effectiveImageHost = _bypassProxy
+        ? 'PIXIV'
+        : (store.hasKey('network.imageHostMode')
+            ? store.stringValue('network.imageHostMode', 'PIXIV')
+            : store.stringValue('network.image_host_mode', 'PIXIV'));
+
     final resolver = const DirectRouteResolver();
     final cfg = _bypassProxy
         ? DirectTransportConfig(
@@ -92,94 +100,156 @@ class _PtiloDirectTestPaneState extends State<PtiloDirectTestPane> {
 
     try {
       if (!illustOnly) {
-        final targets = <({String host, String title})>[
-          (host: 'app-api.pixiv.net', title: 'App API (app-api.pixiv.net)'),
-          (
-            host: 'oauth.secure.pixiv.net',
-            title: 'OAuth (oauth.secure.pixiv.net)',
-          ),
-          if (!_skipImage)
-            (
-              host: 'i.pximg.net',
-              title: t.ptilo.official_image_host_i_pximg_net,
-            ),
-        ];
-        for (final tgt in targets) {
-          final plan = resolver.resolve(host: tgt.host, config: cfg);
-          Map<String, Object?>? rustDoh;
-          if (widget.controller.isLiveBackend) {
-            try {
-              rustDoh = await widget.controller.client.dohResolve(
-                tgt.host,
-                endpoint: plan.dohEndpoint,
+        var usedLiveDiagnostics = false;
+        if (widget.controller.isLiveBackend) {
+          try {
+            final diag = await widget.controller.client.diagnoseNetworkRust(
+              bypassProxy: _bypassProxy,
+              skipImage: _skipImage,
+              imageHostMode: effectiveImageHost,
+              imageHostDisplayName: _imageHostDisplayName(effectiveImageHost),
+            );
+            final rawItems = diag['items'];
+            if (rawItems is List && rawItems.isNotEmpty) {
+              usedLiveDiagnostics = true;
+              for (final entry in rawItems.whereType<Map>()) {
+                final name = entry['name']?.toString() ?? 'Probe';
+                final success = entry['success'] == true;
+                final message = entry['message']?.toString() ?? '';
+                final targetUrl = entry['targetUrl']?.toString() ?? '';
+                final transport = entry['transport']?.toString() ?? '';
+                final latencyMs = entry['latencyMs'];
+                final resolvedIps = (entry['resolvedIps'] as List<Object?>? ?? const [])
+                    .whereType<String>()
+                    .toList(growable: false);
+                final detailParts = <String>[
+                  if (targetUrl.isNotEmpty) targetUrl,
+                  if (transport.isNotEmpty) transport,
+                  if (latencyMs != null) '${latencyMs}ms',
+                  if (resolvedIps.isNotEmpty) resolvedIps.join(', '),
+                  if (message.isNotEmpty) message,
+                ];
+                reports.add(
+                  _DirectTargetReportView(
+                    title: name,
+                    statusLabel: success ? t.ptilo.normal : t.ptilo.failed,
+                    subtitle: message.isNotEmpty
+                        ? message
+                        : (success
+                            ? t.ptilo.backend_responded_successfully
+                            : t.ptilo.call_failed),
+                    steps: [
+                      _DirectStepView(
+                        statusLabel: success ? t.ptilo.pass : t.ptilo.failed,
+                        label: transport.isNotEmpty
+                            ? transport
+                            : t.ptilo.direct_route_solving,
+                        detail: detailParts.join(' · '),
+                        isError: !success,
+                      ),
+                    ],
+                  ),
+                );
+              }
+              logBuf.writeln(
+                const JsonEncoder.withIndent('  ').convert(diag),
               );
-            } catch (_) {}
+            }
+          } catch (_) {
+            // Fall through to legacy target + system.diagnostics probes when RPC is unavailable.
           }
-          final dohIps =
-              (rustDoh?['resolvedIps'] as List<Object?>? ?? const [])
-                  .whereType<String>()
-                  .toList(growable: false);
-          final effectiveIps = dohIps.isNotEmpty ? dohIps : plan.resolvedIps;
-          final dohOk = rustDoh == null || rustDoh['ok'] == true;
-          final dohMessage = rustDoh?['message'] as String?;
-          final steps = <_DirectStepView>[
-            _DirectStepView(
-              statusLabel: t.ptilo.pass,
-              label: t.ptilo.direct_route_solving,
-              detail:
-                  'Channel: ${plan.effectiveMode.label} · SNI=${plan.sendSni ? "on" : "hidden (bypass)"} · '
-                  'DoH=${plan.dohEndpoint}',
-            ),
-            _DirectStepView(
-              statusLabel: dohOk ? t.ptilo.pass : t.ptilo.note,
-              label: t.ptilo.candidate_direct_ip_pool,
-              detail: dohMessage ??
-                  (effectiveIps.isEmpty
-                      ? t.ptilo.via_system_dns_proxy_routing
-                      : effectiveIps.join(', ')),
-              isError: !dohOk,
-            ),
-          ];
-          reports.add(
-            _DirectTargetReportView(
-              title: tgt.title,
-              statusLabel: dohOk ? t.ptilo.ready : t.ptilo.failed,
-              subtitle:
-                  plan.fallbackReason ??
-                  t.ptilo.follows_the_pixez_flutter_adr_0010_routing_policy,
-              steps: steps,
-            ),
-          );
-          logBuf.writeln(
-            '[${tgt.title}] mode=${plan.effectiveMode.name} ips=$effectiveIps${dohMessage != null ? ' | $dohMessage' : ''}',
-          );
         }
 
-        // 调用真实 Kotlin 后端诊断
-        final resp = await widget.controller.client.transport.invoke(
-          'system.diagnostics',
-        );
-        final diagJson = const JsonEncoder.withIndent(
-          '  ',
-        ).convert(resp.result ?? {'ok': resp.ok, 'error': resp.error?.message});
-        reports.add(
-          _DirectTargetReportView(
-            title: t.ptilo.kotlin_backend_link_diagnostics_system_diagnostics,
-            statusLabel: resp.ok ? t.ptilo.normal : t.ptilo.failed,
-            subtitle: resp.ok
-                ? t.ptilo.backend_responded_successfully
-                : (resp.error?.message ?? t.ptilo.call_failed),
-            steps: [
-              _DirectStepView(
-                statusLabel: resp.ok ? t.ptilo.pass : t.ptilo.failed,
-                label: t.ptilo.bridge_rpc_diagnostic_output,
-                detail: diagJson,
-                isError: !resp.ok,
+        if (!usedLiveDiagnostics) {
+          final targets = <({String host, String title})>[
+            (host: 'app-api.pixiv.net', title: 'App API (app-api.pixiv.net)'),
+            (
+              host: 'oauth.secure.pixiv.net',
+              title: 'OAuth (oauth.secure.pixiv.net)',
+            ),
+            if (!_skipImage)
+              (
+                host: 'i.pximg.net',
+                title: t.ptilo.official_image_host_i_pximg_net,
               ),
-            ],
-          ),
-        );
-        logBuf.writeln('\n[system.diagnostics]\n$diagJson');
+          ];
+          for (final tgt in targets) {
+            final plan = resolver.resolve(host: tgt.host, config: cfg);
+            Map<String, Object?>? rustDoh;
+            if (widget.controller.isLiveBackend) {
+              try {
+                rustDoh = await widget.controller.client.dohResolve(
+                  tgt.host,
+                  endpoint: plan.dohEndpoint,
+                );
+              } catch (_) {}
+            }
+            final dohIps =
+                (rustDoh?['resolvedIps'] as List<Object?>? ?? const [])
+                    .whereType<String>()
+                    .toList(growable: false);
+            final effectiveIps = dohIps.isNotEmpty ? dohIps : plan.resolvedIps;
+            final dohOk = rustDoh == null || rustDoh['ok'] == true;
+            final dohMessage = rustDoh?['message'] as String?;
+            final steps = <_DirectStepView>[
+              _DirectStepView(
+                statusLabel: t.ptilo.pass,
+                label: t.ptilo.direct_route_solving,
+                detail:
+                    'Channel: ${plan.effectiveMode.label} · SNI=${plan.sendSni ? "on" : "hidden (bypass)"} · '
+                    'DoH=${plan.dohEndpoint}',
+              ),
+              _DirectStepView(
+                statusLabel: dohOk ? t.ptilo.pass : t.ptilo.note,
+                label: t.ptilo.candidate_direct_ip_pool,
+                detail: dohMessage ??
+                    (effectiveIps.isEmpty
+                        ? t.ptilo.via_system_dns_proxy_routing
+                        : effectiveIps.join(', ')),
+                isError: !dohOk,
+              ),
+            ];
+            reports.add(
+              _DirectTargetReportView(
+                title: tgt.title,
+                statusLabel: dohOk ? t.ptilo.ready : t.ptilo.failed,
+                subtitle:
+                    plan.fallbackReason ??
+                    t.ptilo.follows_the_pixez_flutter_adr_0010_routing_policy,
+                steps: steps,
+              ),
+            );
+            logBuf.writeln(
+              '[${tgt.title}] mode=${plan.effectiveMode.name} ips=$effectiveIps${dohMessage != null ? ' | $dohMessage' : ''}',
+            );
+          }
+
+          // 调用真实后端诊断
+          final resp = await widget.controller.client.transport.invoke(
+            'system.diagnostics',
+          );
+          final diagJson = const JsonEncoder.withIndent(
+            '  ',
+          ).convert(resp.result ?? {'ok': resp.ok, 'error': resp.error?.message});
+          reports.add(
+            _DirectTargetReportView(
+              title: t.ptilo.kotlin_backend_link_diagnostics_system_diagnostics,
+              statusLabel: resp.ok ? t.ptilo.normal : t.ptilo.failed,
+              subtitle: resp.ok
+                  ? t.ptilo.backend_responded_successfully
+                  : (resp.error?.message ?? t.ptilo.call_failed),
+              steps: [
+                _DirectStepView(
+                  statusLabel: resp.ok ? t.ptilo.pass : t.ptilo.failed,
+                  label: t.ptilo.bridge_rpc_diagnostic_output,
+                  detail: diagJson,
+                  isError: !resp.ok,
+                ),
+              ],
+            ),
+          );
+          logBuf.writeln('\n[system.diagnostics]\n$diagJson');
+        }
       }
 
       if (illustId != null) {
@@ -262,15 +332,23 @@ class _PtiloDirectTestPaneState extends State<PtiloDirectTestPane> {
     final store = widget.settingsStore;
 
     final effectiveDirect =
-        _bypassProxy || store.boolValue('network.direct_connect', false);
+        _bypassProxy ||
+        (store.hasKey('network.directConnect')
+            ? store.boolValue('network.directConnect', false)
+            : store.boolValue('network.direct_connect', false));
     final effectiveSecureDns =
-        _bypassProxy || store.boolValue('network.secure_dns', true);
+        _bypassProxy ||
+        (store.hasKey('network.useSecureDns')
+            ? store.boolValue('network.useSecureDns', true)
+            : store.boolValue('network.secure_dns', true));
     final effectiveAppProxy = _bypassProxy
         ? ''
         : store.stringValue('network.appApiProxy', '');
     final effectiveImageHost = _bypassProxy
         ? 'PIXIV'
-        : store.stringValue('network.image_host_mode', 'PIXIV');
+        : (store.hasKey('network.imageHostMode')
+            ? store.stringValue('network.imageHostMode', 'PIXIV')
+            : store.stringValue('network.image_host_mode', 'PIXIV'));
     final effectiveProxyType = _bypassProxy
         ? 'DIRECT'
         : store.stringValue('network.desktopProxyType', 'SYSTEM');
@@ -630,7 +708,7 @@ class _DirectTestCheckboxRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Row(
             children: [
-              M3ECheckbox(
+              VenireCheckbox(
                 value: checked,
                 onChanged: enabled ? (v) => onChanged(v ?? false) : null,
               ),

@@ -71,6 +71,7 @@ extension _PtiloSyncSettingsActions on _PtiloSyncSettingsPaneState {
         try {
           final res = await widget.controller.client.importBackupZip(path);
           await widget.settingsStore.hydrate();
+          await widget.controller.refreshLocalStateAfterSync();
           if (!mounted) return;
           _updateState(() {
             _statusMessage = t.ptilo
@@ -275,6 +276,7 @@ extension _PtiloSyncSettingsActions on _PtiloSyncSettingsPaneState {
       );
       if (res.ok) {
         await widget.settingsStore.hydrate();
+        await widget.controller.refreshLocalStateAfterSync();
       }
       if (!mounted) return;
       _updateState(() {

@@ -79,7 +79,7 @@ class _PtiloSearchViewState extends State<PtiloSearchView> {
     var count = 0;
     if (c.searchHideAi) count++;
     if (c.searchHideR18) count++;
-    if (c.searchSort != 'date_desc') count++;
+    if (c.searchSort != 'popular_desc') count++;
     return count;
   }
 
@@ -180,8 +180,13 @@ class _PtiloSearchViewState extends State<PtiloSearchView> {
     }
 
     if (!mounted) return;
+    final normalizedQuery = q.replaceFirst(RegExp(r'^#+'), '').trim();
+    final effectiveQuery = normalizedQuery.isEmpty ? q : normalizedQuery;
     widget.controller.autocompleteSuggestions = [];
-    widget.controller.setSearchQuery(q);
+    widget.controller.setSearchQuery(
+      effectiveQuery,
+      triggerExternal: false,
+    );
     widget.controller.executeRemoteSearch(refresh: true);
     setState(() {
       _isLocalTab = false;
@@ -190,15 +195,43 @@ class _PtiloSearchViewState extends State<PtiloSearchView> {
   }
 
   void _searchWithTerm(String term) {
-    _queryController.text = term;
-    _submitSearch(term);
+    final clean = term.trim().replaceFirst(RegExp(r'^#+'), '').trim();
+    final effective = clean.isEmpty ? term.trim() : clean;
+    _queryController.text = effective;
+    _submitSearch(effective);
   }
 
   void _openFilterSheet(BuildContext context, PtiloWorkspaceController c) {
+    final store = widget.settingsStore ?? PtiloSettingsStore(client: c.client);
     showPtiloSearchFilterSheet(
       context,
-      widget.settingsStore ?? PtiloSettingsStore(client: c.client),
-      onApply: () => _submitSearch(_queryController.text),
+      store,
+      query: _queryController.text.trim().isNotEmpty
+          ? _queryController.text.trim()
+          : c.searchQuery,
+      onApply: () {
+        final rawSort = store.stringValue('search.sort', c.searchSort);
+        final mappedSort = switch (rawSort) {
+          'popular_male' => 'popular_male_desc',
+          'popular_female' => 'popular_female_desc',
+          'preview' => 'popular_preview',
+          _ => rawSort,
+        };
+        final aiMode = store.stringValue('search.aiMode', 'ALL');
+        final r18Mode = store.stringValue('search.r18Mode', 'ALL');
+        final workType = store.stringValue('search.workType', 'illust_ugoira');
+        final mediaLens = switch (workType) {
+          'illust' => PtiloMediaLens.illust,
+          'ugoira' => PtiloMediaLens.ugoira,
+          'manga' => PtiloMediaLens.manga,
+          _ => PtiloMediaLens.all,
+        };
+        c.searchSort = mappedSort;
+        c.searchHideAi = aiMode == 'EXCLUDE_AI';
+        c.searchHideR18 = r18Mode == 'SAFE';
+        c.searchMediaType = mediaLens;
+        _submitSearch(_queryController.text);
+      },
     );
   }
 
@@ -244,21 +277,21 @@ class _PtiloSearchViewState extends State<PtiloSearchView> {
       smartSuggestions: smartSuggestions,
       onSearchTypeChange: (next) => setState(() => _searchType = next),
       onDraftChanged: (val) {
-        c.setSearchQuery(val);
+        c.setSearchDraft(val);
         c.fetchAutocomplete(val);
         setState(() {});
       },
       onClear: () {
         _queryController.clear();
         c.autocompleteSuggestions = [];
-        c.setSearchQuery('');
+        c.setSearchDraft('');
         setState(() {});
       },
       onSubmit: () => _submitSearch(_queryController.text),
       onRemoveChip: (chip) {
         final next = chips.where((e) => e != chip).join(' ');
         _queryController.text = next;
-        c.setSearchQuery(next);
+        c.setSearchDraft(next);
         setState(() {});
       },
       onSelectAutocomplete: _searchWithTerm,
@@ -266,7 +299,7 @@ class _PtiloSearchViewState extends State<PtiloSearchView> {
         final next = commitDraftIntoChips(chips, tag).join(' ');
         _queryController.text = next;
         c.autocompleteSuggestions = [];
-        c.setSearchQuery(next);
+        c.setSearchDraft(next);
         setState(() {});
       },
       onSelectSmartSuggestion: (suggestion) {
@@ -326,10 +359,17 @@ class _PtiloSearchViewState extends State<PtiloSearchView> {
                         selectionRequired: true,
                         onSelectedIndexChanged: (idx) {
                           if (idx == null) return;
+                          final toLocal = idx == 1;
                           setState(() {
-                            _isLocalTab = idx == 1;
+                            _isLocalTab = toLocal;
                             _isEditingBoard = false;
                           });
+                          if (toLocal && c.searchPresets.isNotEmpty) {
+                            final targetId =
+                                c.activeSearchPresetId ??
+                                c.searchPresets.first.id;
+                            c.loadLocalRankingForPreset(targetId);
+                          }
                         },
                         actions: const [
                           M3EButtonGroupAction(
@@ -507,6 +547,8 @@ class _PtiloSearchViewState extends State<PtiloSearchView> {
                 controller: c,
                 poolSeedController: _poolSeedController,
                 onGoToSearch: () => setState(() => _isLocalTab = false),
+                onOpenDetail: widget.onOpenDetail,
+                onOpenArtist: widget.onOpenArtist,
                 onApplyPreset: (preset) {
                   c.applySearchPreset(preset);
                   _queryController.text = preset.query;
@@ -572,21 +614,21 @@ class _PtiloSearchViewState extends State<PtiloSearchView> {
                         setState(() => _searchType = next),
                     onSearchModeChange: (m) => setState(() => _searchMode = m),
                     onDraftChanged: (val) {
-                      c.setSearchQuery(val);
+                      c.setSearchDraft(val);
                       c.fetchAutocomplete(val);
                       setState(() {});
                     },
                     onClear: () {
                       _queryController.clear();
                       c.autocompleteSuggestions = [];
-                      c.setSearchQuery('');
+                      c.setSearchDraft('');
                       setState(() {});
                     },
                     onSubmit: () => _submitSearch(_queryController.text),
                     onRemoveChip: (chip) {
                       final next = chips.where((e) => e != chip).join(' ');
                       _queryController.text = next;
-                      c.setSearchQuery(next);
+                      c.setSearchDraft(next);
                       setState(() {});
                     },
                     onSelectAutocomplete: _searchWithTerm,
@@ -594,7 +636,7 @@ class _PtiloSearchViewState extends State<PtiloSearchView> {
                       final next = commitDraftIntoChips(chips, tag).join(' ');
                       _queryController.text = next;
                       c.autocompleteSuggestions = [];
-                      c.setSearchQuery(next);
+                      c.setSearchDraft(next);
                       setState(() {});
                     },
                     onSelectSmartSuggestion: (suggestion) {
@@ -706,11 +748,41 @@ class _PtiloSearchViewState extends State<PtiloSearchView> {
           SliverPadding(
             padding: EdgeInsets.fromLTRB(horizontalPad, 0, horizontalPad, 10),
             sliver: SliverToBoxAdapter(
-              child: Text(
-                t.ptilo.search_results_results_length(ph1: results.length),
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (c.lastSearchError != null) ...[
+                    Card(
+                      key: const ValueKey('ptilo_pixiv_search_error_card'),
+                      color: scheme.errorContainer,
+                      child: ListTile(
+                        leading: Icon(
+                          Icons.error_outline_rounded,
+                          color: scheme.error,
+                        ),
+                        title: Text(
+                          c.lastSearchError!,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: FilledButton.tonal(
+                          key: const ValueKey('ptilo_pixiv_search_retry_btn'),
+                          onPressed: c.loadingSearch
+                              ? null
+                              : () => c.executeRemoteSearch(refresh: true),
+                          child: Text(t.ptilo.retry),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  Text(
+                    t.ptilo.search_results_results_length(ph1: results.length),
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

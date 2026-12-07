@@ -83,7 +83,9 @@ extension _PtiloVisualSettingsThemeAppearancePanes
     final shell = VenireShellScope.maybeOf(context);
     final isDark =
         shell?.isDarkMode ?? (Theme.of(context).brightness == Brightness.dark);
-    final amoled = settingsStore.boolValue('appearance.blackTheme', false);
+    final amoled =
+        shell?.amoledBlack ??
+        settingsStore.boolValue('appearance.blackTheme', false);
     final contrast = settingsStore.stringValue(
       'appearance.themeContrastLevel',
       'standard',
@@ -114,12 +116,8 @@ extension _PtiloVisualSettingsThemeAppearancePanes
               children: [
                 Row(
                   children: [
-                    Icon(
-                      Icons.palette_rounded,
-                      size: 16,
-                      color: scheme.primary,
-                    ),
-                    const SizedBox(width: 6),
+                    const PtiloBrandLogo(size: 24),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         ptiloL10n(context, '实时主题预览', 'Live Theme Preview'),
@@ -317,26 +315,42 @@ extension _PtiloVisualSettingsThemeAppearancePanes
           trailing: FilledButton.tonalIcon(
             key: const ValueKey('ptilo_theme_save_preset_btn'),
             onPressed: () async {
-              await settingsStore.setValue(
-                'appearance.activeThemePresetId',
-                'custom_1',
+              final savedPreset = resolveVenirePalettePreset(activePresetId);
+              final preset = shell?.preset ?? savedPreset;
+              final ok = await settingsStore.updateAppearance(
+                preset: preset,
+                presetId:
+                    _themePresetSpecs.any(
+                      (spec) =>
+                          spec.id == activePresetId && spec.preset == preset,
+                    )
+                    ? activePresetId
+                    : null,
+                mode:
+                    shell?.themeMode ??
+                    resolveVenireThemeMode(
+                      settingsStore.stringValue('ui.theme', ''),
+                      fallback: isDark ? ThemeMode.dark : ThemeMode.light,
+                    ),
+                amoledBlack: amoled,
               );
               if (context.mounted) {
+                final t = ptiloSettingTranslations(context);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
-                      ptiloL10n(
-                        context,
-                        '已保存当前配色至「自定义主题 1」',
-                        'Saved current palette to Custom Theme 1',
-                      ),
+                      ok
+                          ? t.ptilo.current_appearance_saved
+                          : t.ptilo.current_appearance_save_failed,
                     ),
                   ),
                 );
               }
             },
-            icon: const Icon(Icons.add_rounded, size: 16),
-            label: Text(ptiloL10n(context, '保存当前为预设', 'Save as Preset')),
+            icon: const Icon(Icons.save_outlined, size: 16),
+            label: Text(
+              ptiloSettingTranslations(context).ptilo.save_current_appearance,
+            ),
           ),
         ),
       ),
@@ -361,17 +375,13 @@ extension _PtiloVisualSettingsThemeAppearancePanes
                   subtitle: spec.styleZh,
                   swatch: spec.color,
                   selected: activePresetId == spec.id,
-                  onTap: () {
-                    shell?.setPreset(spec.preset);
-                    if (shell != null && shell.isDarkMode != spec.dark) {
-                      shell.toggleThemeMode();
-                    }
-                    settingsStore.setValue(
-                      'appearance.activeThemePresetId',
-                      spec.id,
-                    );
-                    settingsStore.setValue('appearance.blackTheme', spec.dark);
-                  },
+                  onTap: () => settingsStore.updateAppearance(
+                    shell: shell,
+                    preset: spec.preset,
+                    presetId: spec.id,
+                    mode: spec.dark ? ThemeMode.dark : ThemeMode.light,
+                    amoledBlack: spec.dark,
+                  ),
                 ),
             ],
           ),
@@ -398,12 +408,10 @@ extension _PtiloVisualSettingsThemeAppearancePanes
             title: t.ptilo.dark_mode,
             subtitle: isDark ? t.ptilo.current_dark : t.ptilo.current_light,
             value: isDark,
-            onChanged: (v) {
-              if (shell != null && shell.isDarkMode != v) {
-                shell.toggleThemeMode();
-              }
-              settingsStore.setValue('ui.theme', v ? 'dark' : 'light');
-            },
+            onChanged: (v) => settingsStore.updateAppearance(
+              shell: shell,
+              mode: v ? ThemeMode.dark : ThemeMode.light,
+            ),
           ),
           PtiloSegmentedSwitchTile(
             index: 1,
@@ -413,7 +421,7 @@ extension _PtiloVisualSettingsThemeAppearancePanes
             subtitle: t.ptilo.enable_pure_black_base_surfaces_in_dark_mode,
             value: amoled,
             onChanged: (v) =>
-                settingsStore.setValue('appearance.blackTheme', v),
+                settingsStore.updateAppearance(shell: shell, amoledBlack: v),
           ),
         ],
       ),
@@ -449,19 +457,15 @@ extension _PtiloVisualSettingsThemeAppearancePanes
                   for (final preset in VenirePalettePreset.values)
                     ChoiceChip(
                       key: ValueKey('ptilo_settings_preset_${preset.name}'),
-                      label: Text(preset.label),
+                      label: Text(preset.label(VenireUiStringsScope.of(context))),
                       selected:
-                          (shell?.preset ?? VenirePalettePreset.values.first) ==
+                          (shell?.preset ??
+                              resolveVenirePalettePreset(activePresetId)) ==
                           preset,
-                      onSelected: (_) {
-                        shell?.setPreset(preset);
-                        if (preset != VenirePalettePreset.system) {
-                          settingsStore.setValue(
-                            'appearance.activeThemePresetId',
-                            preset.name,
-                          );
-                        }
-                      },
+                      onSelected: (_) => settingsStore.updateAppearance(
+                        shell: shell,
+                        preset: preset,
+                      ),
                     ),
                 ],
               ),
@@ -474,10 +478,14 @@ extension _PtiloVisualSettingsThemeAppearancePanes
 
   List<Widget> _buildAppearancePane(BuildContext context) {
     final translations = ptiloSettingTranslations(context);
+    final shell = VenireShellScope.maybeOf(context);
     final lang = translations.$meta.locale;
     final detailMode = settingsStore.stringValue(
       'cards.detailPresentationStyle',
-      settingsStore.stringValue('appearance.detailPresentation', 'docked_right'),
+      settingsStore.stringValue(
+        'appearance.detailPresentation',
+        'docked_right',
+      ),
     );
     final sidebarSide = settingsStore.stringValue(
       'cards.detailSidebarSide',
@@ -506,6 +514,11 @@ extension _PtiloVisualSettingsThemeAppearancePanes
     final reducedMotion = settingsStore.boolValue(
       'appearance.reducedMotion',
       false,
+    );
+    final motionTier = VenireMotionTier.resolveFromSettings(
+      rawTier: settingsStore.stringValue('appearance.motionTier', ''),
+      legacyReducedMotion: reducedMotion,
+      fallback: shell?.motionTier ?? VenireMotionTier.rich,
     );
     final hideDetailTopClose = settingsStore.boolValue(
       'cards.detailHideTopCloseButton',
@@ -753,6 +766,62 @@ extension _PtiloVisualSettingsThemeAppearancePanes
         key: _jumpKeys[4],
         child: Column(
           children: [
+            PtiloSettingsGroupCard(
+              title: translations.ptilo.motion_tier_title,
+              subtitle: translations.ptilo.motion_tier_subtitle,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  PtiloConnectedPillGroup<VenireMotionTier>(
+                    keyPrefix: 'appearance_motion_tier',
+                    selectedValue: motionTier,
+                    onSelected: (tier) => settingsStore.updateAppearance(
+                      shell: shell,
+                      motionTier: tier,
+                    ),
+                    options: [
+                      (
+                        value: VenireMotionTier.off,
+                        label: translations.ptilo.motion_tier_off,
+                        icon: Icons.motion_photos_off_rounded,
+                      ),
+                      (
+                        value: VenireMotionTier.reduced,
+                        label: translations.ptilo.motion_tier_reduced,
+                        icon: Icons.speed_rounded,
+                      ),
+                      (
+                        value: VenireMotionTier.standard,
+                        label: translations.ptilo.motion_tier_standard,
+                        icon: Icons.auto_fix_normal_rounded,
+                      ),
+                      (
+                        value: VenireMotionTier.rich,
+                        label: translations.ptilo.motion_tier_rich,
+                        icon: Icons.auto_awesome_rounded,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    switch (motionTier) {
+                      VenireMotionTier.off =>
+                        translations.ptilo.motion_tier_desc_off,
+                      VenireMotionTier.reduced =>
+                        translations.ptilo.motion_tier_desc_reduced,
+                      VenireMotionTier.standard =>
+                        translations.ptilo.motion_tier_desc_standard,
+                      VenireMotionTier.rich =>
+                        translations.ptilo.motion_tier_desc_rich,
+                    },
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
             PtiloSegmentedSwitchTile(
               index: 0,
               count: 3,
@@ -766,8 +835,12 @@ extension _PtiloVisualSettingsThemeAppearancePanes
               count: 3,
               title: t.ptilo.reduce_motion_reduced_motion,
               value: reducedMotion,
-              onChanged: (v) =>
-                  settingsStore.setValue('appearance.reducedMotion', v),
+              onChanged: (v) => settingsStore.updateAppearance(
+                shell: shell,
+                motionTier: v
+                    ? VenireMotionTier.reduced
+                    : VenireMotionTier.rich,
+              ),
             ),
             PtiloSegmentedSwitchTile(
               tileKey: const ValueKey('settings_detail_hide_top_close_btn'),
@@ -784,10 +857,8 @@ extension _PtiloVisualSettingsThemeAppearancePanes
                 'Use system back or More -> Close Detail when hidden',
               ),
               value: hideDetailTopClose,
-              onChanged: (v) => settingsStore.setValue(
-                'cards.detailHideTopCloseButton',
-                v,
-              ),
+              onChanged: (v) =>
+                  settingsStore.setValue('cards.detailHideTopCloseButton', v),
             ),
           ],
         ),

@@ -161,12 +161,11 @@ Widget _wrapShell({
 }) {
   return PtiloNavigationShell(
     activeTab: activeTab,
-    sidebarStyle: PtiloSidebarStyle.classicRail,
     sidebarExpanded: true,
     bubbleController: controller.bubbles,
     onTabSelect: (_) {},
     onToggleSidebarExpand: () {},
-    onToggleSidebarStyle: () {},
+    onCustomizeNavigation: () {},
     onSelectBubble: (_) {},
     onDismissBubble: (_) {},
     reduceDockMotion: true,
@@ -297,9 +296,7 @@ void main() {
                 body: PtiloMePage(
                   controller: controller,
                   settingsStore: settings,
-                  sidebarStyle: PtiloSidebarStyle.classicRail,
                   sidebarExpanded: true,
-                  onSelectSidebarStyle: (_) {},
                   onToggleSidebarExpanded: () {},
                   onNavigateTab: (_) {},
                   onOpenDetail: (_) {},
@@ -438,9 +435,7 @@ void main() {
           body: PtiloMePage(
             controller: controller,
             settingsStore: settings,
-            sidebarStyle: PtiloSidebarStyle.classicRail,
             sidebarExpanded: true,
-            onSelectSidebarStyle: (_) {},
             onToggleSidebarExpanded: () {},
             onNavigateTab: (_) {},
             onOpenDetail: (_) {},

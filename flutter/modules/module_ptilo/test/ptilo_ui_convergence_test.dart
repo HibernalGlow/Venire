@@ -11,6 +11,7 @@ import 'package:module_ptilo/src/ptilo_artist_and_tag_badges.dart';
 import 'package:module_ptilo/src/ptilo_following_view.dart';
 import 'package:module_ptilo/src/ptilo_masonry_grid.dart';
 import 'package:module_ptilo/src/ptilo_settings_sections.dart';
+import 'package:venire_bento_detail/venire_bento_detail.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
@@ -119,7 +120,7 @@ void main() {
     );
 
     testWidgets(
-      'PtiloBentoTileSurface delegates to M3ECard, morphs on press, honors selected/disabled/reduced motion',
+      'BentoTileSurface delegates to M3ECard, morphs on press, honors selected/disabled/reduced motion',
       (tester) async {
         var taps = 0;
         final selected = ValueNotifier(false);
@@ -139,7 +140,7 @@ void main() {
                   valueListenable: selected,
                   builder: (context, isSel, _) => ValueListenableBuilder<bool>(
                     valueListenable: enabled,
-                    builder: (context, isEn, _) => PtiloBentoTileSurface(
+                    builder: (context, isEn, _) => BentoTileSurface(
                       key: const ValueKey('bento_probe'),
                       selected: isSel,
                       enabled: isEn,
@@ -197,7 +198,7 @@ void main() {
         expect(semNode.flagsCollection.isSelected.toBoolOrNull(), isTrue);
         expect(semNode.hasAction(SemanticsAction.tap), isTrue);
 
-        // Keyboard Tab + Enter activates PtiloBentoTileSurface.
+        // Keyboard Tab + Enter activates BentoTileSurface.
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await tester.pumpAndSettle();

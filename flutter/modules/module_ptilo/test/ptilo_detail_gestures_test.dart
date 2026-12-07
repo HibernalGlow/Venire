@@ -4,9 +4,9 @@ import 'package:module_ptilo/i18n/strings.g.dart';
 import 'package:module_ptilo/src/ptilo_artist_and_tag_badges.dart';
 import 'package:module_ptilo/src/ptilo_detail_illust_modes.dart';
 import 'package:module_ptilo/src/ptilo_detail_presentation.dart';
-import 'package:module_ptilo/src/ptilo_detail_spatial_engine.dart';
 import 'package:module_ptilo/src/ptilo_detail_spherical_cap.dart';
 import 'package:module_ptilo/src/ptilo_workspace_controller.dart';
+import 'package:venire_bento_detail/venire_bento_detail.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
 const _multiPageArtwork = PtiloArtworkItem(
@@ -51,8 +51,8 @@ void main() {
   group('详情页四向手势引擎单元测试（SpatialAdaptiveEngine 1:1 对齐）', () {
     test('画布下拉锁定 FLIP_FOLD、底栏左滑锁定 OPEN_VIEWER、底栏右滑锁定 HORIZONTAL_X、图片横滑让位给轮播', () {
       expect(
-        PtiloSpatialAdaptiveEngine.resolveDirectionLock(
-          startRegion: PtiloResidualRegion.imageCore,
+        SpatialAdaptiveEngine.resolveDirectionLock(
+          startRegion: ResidualRegion.imageCore,
           dx: 0,
           dy: 32,
           expandX: 0,
@@ -60,11 +60,11 @@ void main() {
           flipProgress: 0,
           startedAboveBottomPanel: true,
         ),
-        PtiloSpatialAxisLock.flipFold,
+        SpatialAxisLock.flipFold,
       );
       expect(
-        PtiloSpatialAdaptiveEngine.resolveDirectionLock(
-          startRegion: PtiloResidualRegion.imageCore,
+        SpatialAdaptiveEngine.resolveDirectionLock(
+          startRegion: ResidualRegion.imageCore,
           dx: -40,
           dy: 2,
           expandX: 0,
@@ -72,11 +72,11 @@ void main() {
           flipProgress: 0,
           startedAboveBottomPanel: true,
         ),
-        PtiloSpatialAxisLock.none,
+        SpatialAxisLock.none,
       );
       expect(
-        PtiloSpatialAdaptiveEngine.resolveDirectionLock(
-          startRegion: PtiloResidualRegion.verticalResidual,
+        SpatialAdaptiveEngine.resolveDirectionLock(
+          startRegion: ResidualRegion.verticalResidual,
           dx: -40,
           dy: 0,
           expandX: 0,
@@ -84,11 +84,11 @@ void main() {
           flipProgress: 0,
           startedAboveBottomPanel: false,
         ),
-        PtiloSpatialAxisLock.openViewer,
+        SpatialAxisLock.openViewer,
       );
       expect(
-        PtiloSpatialAdaptiveEngine.resolveDirectionLock(
-          startRegion: PtiloResidualRegion.verticalResidual,
+        SpatialAdaptiveEngine.resolveDirectionLock(
+          startRegion: ResidualRegion.verticalResidual,
           dx: 40,
           dy: 0,
           expandX: 0,
@@ -96,11 +96,11 @@ void main() {
           flipProgress: 0,
           startedAboveBottomPanel: false,
         ),
-        PtiloSpatialAxisLock.horizontalX,
+        SpatialAxisLock.horizontalX,
       );
       expect(
-        PtiloSpatialAdaptiveEngine.resolveDirectionLock(
-          startRegion: PtiloResidualRegion.verticalResidual,
+        SpatialAdaptiveEngine.resolveDirectionLock(
+          startRegion: ResidualRegion.verticalResidual,
           dx: 0,
           dy: -36,
           expandX: 0,
@@ -108,7 +108,7 @@ void main() {
           flipProgress: 0,
           startedAboveBottomPanel: false,
         ),
-        PtiloSpatialAxisLock.verticalY,
+        SpatialAxisLock.verticalY,
       );
     });
   });

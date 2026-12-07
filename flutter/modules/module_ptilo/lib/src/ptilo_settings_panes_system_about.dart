@@ -219,19 +219,7 @@ extension _PtiloSystemDownloadAboutPanes on _PtiloSystemSettingsDetailPaneState 
           type: MaterialType.transparency,
           child: Row(
             children: [
-              M3EShapeContainer(
-                kind: M3EShapeKind.sunny,
-                width: 72,
-                height: 72,
-                color: scheme.primaryContainer,
-                child: Center(
-                  child: Icon(
-                    Icons.auto_awesome_rounded,
-                    size: 32,
-                    color: scheme.onPrimaryContainer,
-                  ),
-                ),
-              ),
+              const PtiloBrandLogo(size: 76),
               const SizedBox(width: 18),
               Expanded(
                 child: Column(

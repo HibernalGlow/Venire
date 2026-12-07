@@ -8,6 +8,7 @@ import 'package:module_ptilo/i18n/strings.g.dart';
 import 'ptilo_action_controls.dart';
 import 'ptilo_async_image.dart';
 import 'ptilo_booru_and_filter_dialogs.dart';
+import 'ptilo_local_ranking_board.dart';
 import 'ptilo_search_board_widgets.dart';
 import 'ptilo_workspace_controller.dart';
 
@@ -189,12 +190,16 @@ class PtiloSearchLocalTabContent extends StatelessWidget {
     required this.poolSeedController,
     required this.onGoToSearch,
     required this.onApplyPreset,
+    this.onOpenDetail,
+    this.onOpenArtist,
   });
 
   final PtiloWorkspaceController controller;
   final TextEditingController poolSeedController;
   final VoidCallback onGoToSearch;
   final ValueChanged<PtiloSearchPreset> onApplyPreset;
+  final ValueChanged<PtiloArtworkItem>? onOpenDetail;
+  final void Function(String artistId, String artistName)? onOpenArtist;
 
   @override
   Widget build(BuildContext context) {
@@ -244,7 +249,9 @@ class PtiloSearchLocalTabContent extends StatelessWidget {
                         borderRadius: BorderRadius.circular(18),
                         clipBehavior: Clip.antiAlias,
                         child: InkWell(
-                          onTap: () => onApplyPreset(heroPreset),
+                          onTap: () => controller.loadLocalRankingForPreset(
+                            heroPreset.id,
+                          ),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 14,
@@ -343,12 +350,24 @@ class PtiloSearchLocalTabContent extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 10),
                                 FilledButton(
-                                  onPressed: () => onApplyPreset(heroPreset),
+                                  key: const ValueKey(
+                                    'ptilo_local_ranking_hero_collect_btn',
+                                  ),
+                                  onPressed: controller.collectingLocalRanking
+                                      ? null
+                                      : () => controller
+                                            .collectLocalRankingForPreset(
+                                              heroPreset.id,
+                                            ),
                                   style: FilledButton.styleFrom(
                                     shape: const StadiumBorder(),
                                     visualDensity: VisualDensity.compact,
                                   ),
-                                  child: const Text('继续'),
+                                  child: Text(
+                                    controller.collectingLocalRanking
+                                        ? '采集中...'
+                                        : '采集更新',
+                                  ),
                                 ),
                               ],
                             ),
@@ -378,7 +397,9 @@ class PtiloSearchLocalTabContent extends StatelessWidget {
                           borderRadius: BorderRadius.circular(14),
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
-                            onTap: () => onApplyPreset(preset),
+                            onTap: () => controller.loadLocalRankingForPreset(
+                              preset.id,
+                            ),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
@@ -486,10 +507,29 @@ class PtiloSearchLocalTabContent extends StatelessWidget {
                                       ],
                                     ),
                                   ),
-                                  Icon(
-                                    Icons.drag_handle_rounded,
-                                    size: 16,
-                                    color: scheme.onSurfaceVariant,
+                                  TextButton(
+                                    onPressed: () => onApplyPreset(preset),
+                                    style: TextButton.styleFrom(
+                                      visualDensity: VisualDensity.compact,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                      ),
+                                    ),
+                                    child: const Text('在线搜'),
+                                  ),
+                                  IconButton(
+                                    tooltip: '采集本地榜',
+                                    visualDensity: VisualDensity.compact,
+                                    onPressed: controller.collectingLocalRanking
+                                        ? null
+                                        : () => controller
+                                              .collectLocalRankingForPreset(
+                                                preset.id,
+                                              ),
+                                    icon: const Icon(
+                                      Icons.sync_rounded,
+                                      size: 16,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -500,6 +540,15 @@ class PtiloSearchLocalTabContent extends StatelessWidget {
                   ],
                 ),
         ),
+        if (heroPreset != null) ...[
+          const SizedBox(height: 12),
+          PtiloLocalRankingCollectedBoard(
+            controller: controller,
+            preset: heroPreset,
+            onOpenDetail: onOpenDetail,
+            onOpenArtist: onOpenArtist,
+          ),
+        ],
         const SizedBox(height: 12),
         PtiloSearchWidgetCardShell(
           widgetId: 'local_tag_pools',

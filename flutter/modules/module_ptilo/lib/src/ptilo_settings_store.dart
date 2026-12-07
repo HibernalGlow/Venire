@@ -8,6 +8,8 @@ import 'package:flutter/foundation.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_widget_board/venire_widget_board.dart';
 
+import 'ptilo_async_image.dart';
+
 /// 「我的 (Me)」小组件标准 ID（1:1 对齐原版 `PtiloMeWidgetCatalog.kt` 的 `MeWidgetIds`）。
 abstract final class PtiloMeWidgetIds {
   static const String library = 'me_library';
@@ -113,7 +115,7 @@ const List<PtiloMeWidgetPlacement> kDefaultMeWidgetPlacements = [
 ];
 
 /// Ptilo 设置真源状态机：
-/// 100% 读写纯血 Kotlin 后端的 `settings.export` / `settings.import` / `settings.set` / `settings.get`，
+/// 通过 Ptilo 后端读取和写入 `settings.export` / `settings.import` / `settings.set` / `settings.get`，
 /// 禁止仅在 Dart 内存中维护假状态。
 class PtiloSettingsStore extends ChangeNotifier {
   PtiloSettingsStore({required this.client});
@@ -140,6 +142,8 @@ class PtiloSettingsStore extends ChangeNotifier {
   /// 与 Kotlin `PtiloSettings` 同构的强类型键值缓存（按 CLI key + JSON 快照双向同步）。
   final Map<String, Object?> _rawSnapshot = <String, Object?>{};
   final Map<String, String> _kvCache = <String, String>{};
+  Future<void> _settingsWrites = Future.value();
+  Map<String, Object>? _changesDuringHydrate;
 
   List<PtiloMeWidgetPlacement> _mePlacements = List.of(
     kDefaultMeWidgetPlacements,
@@ -159,7 +163,7 @@ class PtiloSettingsStore extends ChangeNotifier {
     if (kv != null && kv.isNotEmpty) return kv;
     final fromJson = _readNested(key);
     if (fromJson is String && fromJson.isNotEmpty) return fromJson;
-    if (fromJson != null) return fromJson.toString();
+    if (fromJson != null) return _encodeKvValue(fromJson);
     return fallback;
   }
 
@@ -234,10 +238,15 @@ class PtiloSettingsStore extends ChangeNotifier {
     return cur;
   }
 
-  void _writeNested(String dottedKey, Object? value) {
+  static void _writeNested(
+    Map<String, Object?> snapshot,
+    String dottedKey,
+    Object? value,
+  ) {
+    snapshot.remove(dottedKey);
     final parts = dottedKey.split('.');
     if (parts.isEmpty) return;
-    Map<String, Object?> cur = _rawSnapshot;
+    Map<String, Object?> cur = snapshot;
     for (var i = 0; i < parts.length - 1; i++) {
       final key = parts[i];
       final existing = cur[key];
@@ -252,13 +261,15 @@ class PtiloSettingsStore extends ChangeNotifier {
     cur[parts.last] = value;
   }
 
-  /// 启动或进入设置/我的页面时从 Kotlin 后端拉取完整 `PtiloSettings` JSON 快照。
+  /// 启动或进入设置/我的页面时从 Ptilo 后端拉取完整 `PtiloSettings` JSON 快照。
   Future<void> hydrate() async {
     if (_loading) return;
     _loading = true;
     _lastError = null;
+    final localChanges = _changesDuringHydrate = {};
     scheduleMicrotask(_safeNotify);
     try {
+      await _settingsWrites;
       final exported = await client.exportSettingsJson();
       if (exported.trim().isNotEmpty) {
         final decoded = jsonDecode(exported);
@@ -267,7 +278,9 @@ class PtiloSettingsStore extends ChangeNotifier {
           _rawSnapshot
             ..clear()
             ..addAll(map);
+          _kvCache.clear();
           _flattenIntoKvCache(map);
+          _cacheRoomAliases(map);
           _restoreMePlacementsFromSnapshot();
         }
       }
@@ -275,6 +288,9 @@ class PtiloSettingsStore extends ChangeNotifier {
       for (final key in const [
         'ui.theme',
         'ui.language',
+        'appearance.activeThemePresetId',
+        'appearance.appTheme',
+        'appearance.blackTheme',
         'network.directConnect',
         'network.useSecureDns',
         'network.imageHostMode',
@@ -293,36 +309,160 @@ class PtiloSettingsStore extends ChangeNotifier {
     } catch (e) {
       _lastError = e.toString();
     } finally {
+      _changesDuringHydrate = null;
+      _cacheChanges(localChanges);
       _loading = false;
       _safeNotify();
     }
   }
 
-  /// 写入设置项并持久化到 Kotlin 后端（同时支持 `settings.set` 与快照回写）。
   Future<void> setValue(String key, Object value) async {
-    final strVal = value.toString();
-    _kvCache[key] = strVal;
-    _writeNested(key, value);
-    notifyListeners();
-    try {
-      await client.setSetting(key, strVal);
-    } catch (_) {
-      // 非 CLI 白名单扩展字段通过整包快照回写至 Kotlin
-      await persistSnapshot();
+    await setValues({key: value});
+  }
+
+  void _cacheChanges(Map<String, Object> changes) {
+    for (final entry in changes.entries) {
+      _kvCache[entry.key] = _encodeKvValue(entry.value);
+      _writeNested(_rawSnapshot, entry.key, entry.value);
     }
   }
 
-  /// 将完整设置快照写回 Kotlin 后端。
-  Future<bool> persistSnapshot() async {
-    try {
-      final raw = jsonEncode(_rawSnapshot);
-      await client.importSettingsJson(raw);
-      return true;
-    } catch (e) {
-      _lastError = e.toString();
-      notifyListeners();
-      return false;
+  /// Write in tap order. Confirmed saves can wait for the backend before
+  /// publishing the patch to listeners.
+  Future<bool> setValues(
+    Map<String, Object> changes, {
+    bool optimistic = true,
+  }) {
+    final patch = Map<String, Object>.of(changes);
+    void publish() {
+      _changesDuringHydrate?.addAll(patch);
+      _cacheChanges(patch);
     }
+
+        if (optimistic) {
+          publish();
+          if (patch.keys.any((k) => k.startsWith('network.'))) {
+            PtiloImageCacheCoordinator.instance.clearFailures();
+          }
+        }
+    final write = _settingsWrites.then((_) async {
+      try {
+        final unsupported = <String, Object>{};
+        for (final entry in patch.entries) {
+          try {
+            await client.setSetting(entry.key, _encodeKvValue(entry.value));
+          } on PtiloBridgeError catch (e) {
+            if (e.code != 'INVALID_ARGUMENT' && e.code != 'NOT_FOUND') rethrow;
+            unsupported[entry.key] = entry.value;
+          }
+        }
+        if (unsupported.isNotEmpty) {
+          // The legacy Kotlin KV API only exposes a whitelist. Merge into its
+          // latest export, never import stale or partially hydrated UI state.
+          final snapshot = jsonDecode(
+            await client.exportSettingsJson(),
+          ) as Map<String, Object?>;
+          final isRoomSnapshot = _isRoomSnapshot(snapshot['ptiloExtensions']);
+          for (final entry in unsupported.entries) {
+            if (isRoomSnapshot) {
+              _writeRoomSetting(snapshot, entry.key, entry.value);
+            } else {
+              _writeNested(snapshot, entry.key, entry.value);
+            }
+          }
+          await client.importSettingsJson(jsonEncode(snapshot));
+        }
+        _lastError = null;
+        if (!optimistic) {
+          publish();
+          _safeNotify();
+        }
+        if (patch.keys.any((k) => k.startsWith('network.'))) {
+          PtiloImageCacheCoordinator.instance.clearFailures();
+        }
+        return true;
+      } catch (e) {
+        _lastError = e.toString();
+        final failure = e is PtiloBridgeError ? e.code : e.runtimeType;
+        debugPrint('Ptilo settings write failed ($failure)');
+        _safeNotify();
+        return false;
+      }
+    });
+    _settingsWrites = write.then((_) {});
+    if (optimistic) _safeNotify();
+    return write;
+  }
+
+  Future<void> flushSettingsWrites() => _settingsWrites;
+
+  // settings.export expands JSON stored in the KV table into typed values.
+  // Dart's List.toString() is not JSON (it omits the string quotes).
+  static String _encodeKvValue(Object value) =>
+      value is List || value is Map ? jsonEncode(value) : value.toString();
+
+  static const _roomDockLists = {
+    'dockTabOrder',
+    'dockHiddenTabs',
+    'desktopActionIds',
+    'mobileDockTabOrder',
+    'mobileDockHiddenTabs',
+    'mobileActionIds',
+  };
+  static const _roomDockPrefix = 'venire_navigation_';
+  static const _roomDockListVersion = 'v1';
+
+  static bool _isRoomSnapshot(Object? extensions) =>
+      extensions is Map && extensions.containsKey('appTheme');
+
+  void _cacheRoomAliases(Map<String, Object?> snapshot) {
+    final extensions = snapshot['ptiloExtensions'];
+    if (!_isRoomSnapshot(extensions)) return;
+    final room = extensions as Map;
+    for (final field in const [
+      'activeThemePresetId',
+      'appTheme',
+      'blackTheme',
+    ]) {
+      final value = room[field];
+      if (value != null) {
+        _kvCache.putIfAbsent('appearance.$field', () => _encodeKvValue(value));
+      }
+    }
+    if (room['sidebarExpanded'] case final bool expanded) {
+      _kvCache.putIfAbsent('navigation.sidebarExpanded', () => '$expanded');
+    }
+    if (room['tabOrders'] case final Map orders) {
+      for (final field in _roomDockLists) {
+        final value = orders['$_roomDockPrefix$field'];
+        if (value case [_roomDockListVersion, ...final List<Object?> ids]) {
+          _kvCache.putIfAbsent('navigation.$field', () => jsonEncode(ids));
+        }
+      }
+    }
+  }
+
+  static void _writeRoomSetting(
+    Map<String, Object?> snapshot,
+    String key,
+    Object value,
+  ) {
+    if (key.startsWith('appearance.')) {
+      key = key.replaceFirst('appearance.', 'ptiloExtensions.');
+    } else if (key == 'navigation.sidebarExpanded') {
+      key = 'ptiloExtensions.sidebarExpanded';
+    } else if (key.startsWith('navigation.')) {
+      final field = key.substring('navigation.'.length);
+      if (_roomDockLists.contains(field)) {
+        // Layouts contain Flutter-only IDs. Use namespaced entries in the
+        // existing Room tabOrders contract, leaving CMP layouts untouched.
+        // Room drops empty tabOrders entries; the marker preserves [] vs absent.
+        final ids = value is String ? jsonDecode(value) : value;
+        key = 'ptiloExtensions.tabOrders.$_roomDockPrefix$field';
+        value = [_roomDockListVersion, ...(ids as List).cast<String>()];
+      }
+    }
+    _writeNested(snapshot, key, value);
   }
 
   void _flattenIntoKvCache(Map<String, Object?> map, [String prefix = '']) {
@@ -333,7 +473,7 @@ class PtiloSettingsStore extends ChangeNotifier {
       if (val is Map) {
         _flattenIntoKvCache(val.cast<String, Object?>(), key);
       } else if (key.contains('.')) {
-        _kvCache[key] = val.toString();
+        _kvCache[key] = _encodeKvValue(val);
       }
     }
   }
@@ -392,14 +532,17 @@ class PtiloSettingsStore extends ChangeNotifier {
       await client.importSettingsJson(rawJson);
       // 优先以 Rust 后端标准化后的快照覆盖本地缓存，确保字段清洗与默认值对齐。
       final normalized = await _tryExportSnapshot();
-      final nextMap = normalized ??
+      final nextMap =
+          normalized ??
           (Map<String, Object?>.from(map)..remove('ptiloAccount'));
       _rawSnapshot
         ..clear()
         ..addAll(nextMap);
       _kvCache.clear();
       _flattenIntoKvCache(nextMap);
+      _cacheRoomAliases(nextMap);
       _restoreMePlacementsFromSnapshot();
+      PtiloImageCacheCoordinator.instance.clearFailures();
       _lastError = null;
       _safeNotify();
       return (ok: true, accountRefreshToken: refreshToken, error: null);
@@ -435,7 +578,8 @@ class PtiloSettingsStore extends ChangeNotifier {
             ? resp.result! as Map<String, Object?>
             : {'ok': resp.ok, 'error': resp.error?.message};
       }
-      _lastDiagnosticsJson = const JsonEncoder.withIndent('  ').convert(payload);
+      _lastDiagnosticsJson = const JsonEncoder.withIndent('  ')
+          .convert(payload);
     } catch (e) {
       _lastDiagnosticsJson = t.ptilo.diagnostic_call_failed_e(ph1: e);
     } finally {
@@ -447,8 +591,14 @@ class PtiloSettingsStore extends ChangeNotifier {
   /// 更新「我的」小组件布局并通过 Rust 一等小组件 RPC 持久化（GAP-SET-003）。
   Future<void> updateMePlacements(List<PtiloMeWidgetPlacement> next) async {
     _mePlacements = List.of(next);
-    final itemsJson = _mePlacements.map((e) => e.toJson()).toList(growable: false);
-    _writeNested('ptiloExtensions.widgetBoards.me.items', itemsJson);
+    final itemsJson = _mePlacements
+        .map((e) => e.toJson())
+        .toList(growable: false);
+    _writeNested(
+      _rawSnapshot,
+      'ptiloExtensions.widgetBoards.me.items',
+      itemsJson,
+    );
     notifyListeners();
     final boardPayload = jsonEncode({
       'widgetBoards': {
@@ -456,12 +606,15 @@ class PtiloSettingsStore extends ChangeNotifier {
       },
     });
     try {
-      await client.transport.invoke('sync.widget_boards.import', {
-        'json': boardPayload,
-      });
+      final response = await client.transport.invoke(
+        'sync.widget_boards.import',
+        {'json': boardPayload},
+      );
+      if (response.ok) return;
     } catch (_) {
-      await persistSnapshot();
+      // Some compatibility hosts only support settings import.
     }
+    await setValue('ptiloExtensions.widgetBoards.me.items', itemsJson);
   }
 
   Future<void> resetMePlacements() =>

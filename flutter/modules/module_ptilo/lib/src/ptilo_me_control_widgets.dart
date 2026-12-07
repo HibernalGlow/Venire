@@ -10,8 +10,8 @@ import 'package:venire_widget_board/venire_widget_board.dart';
 import 'ptilo_action_controls.dart';
 import 'ptilo_masonry_grid.dart';
 import 'ptilo_me_widgets.dart';
-import 'ptilo_navigation_shell.dart';
 import 'ptilo_settings_store.dart';
+import 'ptilo_theme_sync.dart';
 import 'ptilo_workspace_controller.dart';
 
 /// 3. 插画卡片小组件（`me_card_style`，2×1 默认，就地切换卡片比例与信息风格）。
@@ -126,14 +126,25 @@ class MeAppearanceWidget extends StatelessWidget {
     final shell = VenireShellScope.maybeOf(context);
     final isDark =
         shell?.isDarkMode ?? (Theme.of(context).brightness == Brightness.dark);
-    final activePreset = shell?.preset ?? VenirePalettePreset.values.first;
-    final amoled = settingsStore.boolValue('appearance.blackTheme', false);
+    final activePreset =
+        shell?.preset ??
+        resolveVenirePalettePreset(
+          settingsStore.stringValue('appearance.activeThemePresetId', ''),
+        );
+    final amoled =
+        shell?.amoledBlack ??
+        settingsStore.boolValue('appearance.blackTheme', false);
     final shapeMorph = settingsStore.boolValue(
       'appearance.shapeMorphEnabled',
       true,
     );
 
-    final themePref = settingsStore.stringValue('ui.theme', 'system');
+    final themePref =
+        shell?.themeMode ??
+        resolveVenireThemeMode(
+          settingsStore.stringValue('ui.theme', ''),
+          fallback: ThemeMode.system,
+        );
     const presetDots = <Color>[
       Color(0xFF7B61FF),
       Color(0xFFEC7FA9),
@@ -148,7 +159,7 @@ class MeAppearanceWidget extends StatelessWidget {
       title: t.ptilo.appearance_theme,
       subtitle: scope.isCompact
           ? null
-          : '${themePref == 'system' ? '跟随系统' : (isDark ? '深色' : t.ptilo.light)} · ${activePreset.label}',
+          : '${themePref == ThemeMode.system ? t.ptilo.follow_system : (isDark ? t.ptilo.dark : t.ptilo.light)} · ${activePreset.label}',
       accentRole: WidgetAccentRole.primary,
       iconShape: M3EShapeKind.cookie9Sided,
       onCardTap: scope.isCompact ? onOpenThemeSettings : null,
@@ -162,19 +173,26 @@ class MeAppearanceWidget extends StatelessWidget {
             children: [
               Expanded(
                 child: MeSelectablePill(
-                  text: '自动',
-                  selected: themePref == 'system',
-                  onTap: () => settingsStore.setValue('ui.theme', 'system'),
+                  text: t.ptilo.net_mode_auto,
+                  selected: themePref == ThemeMode.system,
+                  onTap: () {
+                    settingsStore.updateAppearance(
+                      shell: shell,
+                      mode: ThemeMode.system,
+                    );
+                  },
                 ),
               ),
               const SizedBox(width: 5),
               Expanded(
                 child: MeSelectablePill(
-                  text: '浅色',
-                  selected: themePref == 'light',
+                  text: t.ptilo.light,
+                  selected: themePref == ThemeMode.light,
                   onTap: () {
-                    if (isDark) shell?.toggleThemeMode();
-                    settingsStore.setValue('ui.theme', 'light');
+                    settingsStore.updateAppearance(
+                      shell: shell,
+                      mode: ThemeMode.light,
+                    );
                   },
                 ),
               ),
@@ -182,10 +200,12 @@ class MeAppearanceWidget extends StatelessWidget {
               Expanded(
                 child: MeSelectablePill(
                   text: t.ptilo.dark,
-                  selected: themePref == 'dark',
+                  selected: themePref == ThemeMode.dark,
                   onTap: () {
-                    if (!isDark) shell?.toggleThemeMode();
-                    settingsStore.setValue('ui.theme', 'dark');
+                    settingsStore.updateAppearance(
+                      shell: shell,
+                      mode: ThemeMode.dark,
+                    );
                   },
                 ),
               ),
@@ -214,17 +234,14 @@ class MeAppearanceWidget extends StatelessWidget {
                                 final idx = row * 3 + col;
                                 final preset = VenirePalettePreset.values[idx];
                                 return MeSelectablePill(
-                                  text: preset.label,
+                                  text: preset.label(VenireUiStringsScope.of(context)),
                                   leadingDotColor:
                                       presetDots[idx % presetDots.length],
                                   selected: activePreset == preset,
-                                  onTap: () {
-                                    shell?.setPreset(preset);
-                                    settingsStore.setValue(
-                                      'appearance.activeThemePresetId',
-                                      preset.name,
-                                    );
-                                  },
+                                  onTap: () => settingsStore.updateAppearance(
+                                    shell: shell,
+                                    preset: preset,
+                                  ),
                                 );
                               },
                             ),
@@ -245,8 +262,10 @@ class MeAppearanceWidget extends StatelessWidget {
                   child: MeMiniToggle(
                     label: t.ptilo.amoled_pure_black,
                     checked: amoled,
-                    onToggle: (v) =>
-                        settingsStore.setValue('appearance.blackTheme', v),
+                    onToggle: (v) => settingsStore.updateAppearance(
+                      shell: shell,
+                      amoledBlack: v,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -277,14 +296,12 @@ class MeAppearanceWidget extends StatelessWidget {
   }
 }
 
-/// 5. Dock 与导航小组件（`me_dock_nav`，2×1 默认，就地切三形态侧栏）。
+/// 5. Dock 与导航小组件（`me_dock_nav`，2×1 默认，就地切 Venire 侧栏标签策略与展开状态）。
 class MeDockNavWidget extends StatelessWidget {
   const MeDockNavWidget({
     super.key,
     required this.scope,
-    required this.sidebarStyle,
     required this.sidebarExpanded,
-    required this.onSelectSidebarStyle,
     required this.onToggleSidebarExpanded,
     required this.settingsStore,
     required this.onOpenNavSettings,
@@ -292,24 +309,32 @@ class MeDockNavWidget extends StatelessWidget {
   });
 
   final VenireWidgetScope scope;
-  final PtiloSidebarStyle sidebarStyle;
   final bool sidebarExpanded;
-  final ValueChanged<PtiloSidebarStyle> onSelectSidebarStyle;
   final VoidCallback onToggleSidebarExpanded;
   final PtiloSettingsStore settingsStore;
   final VoidCallback onOpenNavSettings;
   final Widget? editControls;
 
+  static const _labelModes = [
+    ('always', '始终显示'),
+    ('selected', '仅选中'),
+    ('none', '纯图标'),
+  ];
+
   @override
   Widget build(BuildContext context) {
+    final labelMode = settingsStore.stringValue(
+      'navigation.labelDisplayMode',
+      'always',
+    );
     return PtiloMeWidgetCardShell(
       scope: scope,
       icon: Icons.view_sidebar_rounded,
       title: t.ptilo.dock_navigation,
       subtitle: scope.isCompact
           ? null
-          : '${sidebarStyle.label} · ${sidebarExpanded ? '展开标签' : t.ptilo.compact_icons}',
-      badgeText: scope.isWide ? (sidebarExpanded ? '始终显示' : '仅选中') : null,
+          : 'Venire 侧栏 · ${sidebarExpanded ? '展开标签' : t.ptilo.compact_icons}',
+      badgeText: scope.isWide ? (sidebarExpanded ? '展开' : '收起') : null,
       accentRole: WidgetAccentRole.tertiary,
       iconShape: M3EShapeKind.sunny,
       onCardTap: scope.isCompact ? onOpenNavSettings : null,
@@ -320,22 +345,18 @@ class MeDockNavWidget extends StatelessWidget {
         children: [
           Row(
             children: [
-              for (final style in PtiloSidebarStyle.values) ...[
+              for (final entry in _labelModes) ...[
                 Expanded(
                   child: MeSelectablePill(
-                    text: style.label,
-                    selected: sidebarStyle == style,
-                    onTap: () {
-                      onSelectSidebarStyle(style);
-                      settingsStore.setValue(
-                        'navigation.dockStyle',
-                        style.name,
-                      );
-                    },
+                    text: entry.$2,
+                    selected: labelMode == entry.$1,
+                    onTap: () => settingsStore.setValue(
+                      'navigation.labelDisplayMode',
+                      entry.$1,
+                    ),
                   ),
                 ),
-                if (style != PtiloSidebarStyle.values.last)
-                  const SizedBox(width: 5),
+                if (entry != _labelModes.last) const SizedBox(width: 5),
               ],
             ],
           ),
@@ -386,10 +407,13 @@ class MeSystemQuickWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final activeHost = settingsStore.stringValue(
-      'network.image_host_mode',
-      'PIXIV',
+      'network.imageHostMode',
+      settingsStore.stringValue('network.image_host_mode', 'PIXIV'),
     );
-    final directOn = settingsStore.boolValue('network.direct_connect', false);
+    final directOn = settingsStore.boolValue(
+      'network.directConnect',
+      settingsStore.boolValue('network.direct_connect', false),
+    );
     final subtitle = _hostPresets
         .firstWhere((e) => e.$1 == activeHost, orElse: () => _hostPresets.first)
         .$3;
@@ -416,7 +440,7 @@ class MeSystemQuickWidget extends StatelessWidget {
                   text: preset.$2,
                   selected: activeHost == preset.$1,
                   onTap: () => settingsStore.setValue(
-                    'network.image_host_mode',
+                    'network.imageHostMode',
                     preset.$1,
                   ),
                 ),
@@ -484,7 +508,12 @@ class _PtiloMotionShowcaseViewState extends State<PtiloMotionShowcaseView> {
         title: const Text('Expressive Motion Showcase'),
       ),
       body: ListView(
-        padding: EdgeInsets.fromLTRB(isPhone ? 12 : 20, 8, isPhone ? 12 : 20, 32),
+        padding: EdgeInsets.fromLTRB(
+          isPhone ? 12 : 20,
+          8,
+          isPhone ? 12 : 20,
+          32,
+        ),
         children: [
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -673,9 +702,7 @@ class _PtiloMotionShowcaseViewState extends State<PtiloMotionShowcaseView> {
             onTap: () => setState(() => _pillMorphed = !_pillMorphed),
             child: Center(
               child: Text(
-                _pillMorphed
-                    ? '胶囊 Pill（点击回到圆角矩形）'
-                    : '圆角矩形 Rounded（点击变胶囊）',
+                _pillMorphed ? '胶囊 Pill（点击回到圆角矩形）' : '圆角矩形 Rounded（点击变胶囊）',
                 style: textTheme.bodyLarge?.copyWith(
                   color: scheme.onSecondaryContainer,
                   fontWeight: FontWeight.w600,
@@ -731,7 +758,9 @@ class PtiloDownloadTaskCard extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final isFailed = task.status == 'failed' || task.status == 'cancelled';
     final isCompleted = task.status == 'completed';
-    final extLabel = task.outputPath.toLowerCase().endsWith('.txt') ? 'TXT' : 'PNG';
+    final extLabel = task.outputPath.toLowerCase().endsWith('.txt')
+        ? 'TXT'
+        : 'PNG';
     final statusText = switch (task.status) {
       'completed' => '已完成',
       'failed' || 'cancelled' => t.ptilo.failed,
@@ -743,7 +772,9 @@ class PtiloDownloadTaskCard extends StatelessWidget {
         : (isCompleted ? scheme.secondaryContainer : scheme.primaryContainer);
     final statusFg = isFailed
         ? scheme.onErrorContainer
-        : (isCompleted ? scheme.onSecondaryContainer : scheme.onPrimaryContainer);
+        : (isCompleted
+              ? scheme.onSecondaryContainer
+              : scheme.onPrimaryContainer);
 
     return Material(
       color: scheme.surfaceContainerLow,
@@ -766,14 +797,21 @@ class PtiloDownloadTaskCard extends StatelessWidget {
                     right: 5,
                     bottom: 5,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.65),
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
                         extLabel,
-                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
@@ -793,29 +831,46 @@ class PtiloDownloadTaskCard extends StatelessWidget {
                           task.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                          style: textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 6),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(color: statusBg, borderRadius: BorderRadius.circular(999)),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: statusBg,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
                         child: Text(
                           statusText,
-                          style: textTheme.labelSmall?.copyWith(color: statusFg, fontWeight: FontWeight.w700),
+                          style: textTheme.labelSmall?.copyWith(
+                            color: statusFg,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],
                   ),
                   Text(
                     '#${task.workId} · ${(task.totalBytes / 1024).round()} KB',
-                    style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                    style: textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                   Text(
-                    task.outputPath.isEmpty ? 'ID ${task.workId}' : task.outputPath,
+                    task.outputPath.isEmpty
+                        ? 'ID ${task.workId}'
+                        : task.outputPath,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+                    style: textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                   if (!isCompleted && !isFailed)
                     ClipRRect(

@@ -48,12 +48,15 @@ mixin PtiloExternalSourcesMixin on ChangeNotifier {
 
   void _onSourceRegistryChanged() => notifyListeners();
 
+  Future<void> onSearchSourceSelected(String sourceId) async {}
+
   Future<void> selectSearchSource(String sourceId) async {
     activeSearchSourceId = sourceId;
     activeCreatorService = CreatorArchiveService.all;
     activeExternalPage = 0;
     activeExternalHasNextPage = false;
     activeExternalError = null;
+    await onSearchSourceSelected(sourceId);
     if (sourceId == 'pixiv') {
       activeTranslatedQuery = null;
       activeExternalWorks = const [];

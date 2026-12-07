@@ -12,7 +12,7 @@ import 'ptilo_async_image.dart';
 import 'ptilo_detail_and_workspace_views.dart';
 import 'ptilo_detail_live_host.dart';
 import 'ptilo_discover_view.dart';
-import 'ptilo_dock_customization_dialog.dart' hide PtiloDockConfig;
+import 'ptilo_dock_customization_dialog.dart';
 import 'ptilo_extra_dialogs.dart';
 import 'ptilo_feed_cards.dart';
 import 'ptilo_layout_density_sheet.dart';
@@ -26,12 +26,15 @@ import 'ptilo_ranking_and_search_views.dart';
 import 'ptilo_recommend_view.dart';
 import 'ptilo_settings_store.dart';
 import 'ptilo_settings_view.dart';
+import 'ptilo_theme_sync.dart';
 import 'ptilo_structural_back_policy.dart';
+import 'ptilo_ui_strings_scope.dart';
 import 'ptilo_utility_views.dart' show PtiloDownloadsView, PtiloStatsView;
 import 'ptilo_vector_icons.dart';
 import 'ptilo_workspace_controller.dart';
 
 part 'ptilo_mobile_recommend_feed.dart';
+part 'ptilo_quick_hub_overlay.dart';
 
 /// Ptilo 高保真 1:1 交互工作台（ADR-0011）：
 /// - 后端 100% 接入 `PtiloCoreClient`（纯血 Kotlin / CMP 兼容核心）；
@@ -43,11 +46,13 @@ class PtiloInteractiveWorkspace extends StatefulWidget {
     super.key,
     required this.dispatcher,
     this.client,
+    this.settingsStore,
     this.embedded = false,
   });
 
   final CapabilityDispatcher dispatcher;
   final PtiloCoreClient? client;
+  final PtiloSettingsStore? settingsStore;
 
   /// 作为宿主泳道嵌入式面板运行（紧凑顶部标签条，无侧栏）。
   final bool embedded;
@@ -62,7 +67,7 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
   late final PtiloSettingsStore _settingsStore;
 
   PtiloTab _activeTab = PtiloTab.discover;
-  PtiloSidebarStyle _sidebarStyle = PtiloSidebarStyle.fushiExpressiveRail;
+  PtiloTab _previousDockTab = PtiloTab.discover;
   bool _sidebarExpanded = true;
   int _mobileSegmentIndex = 0;
   PtiloArtworkItem? _selectedDetail;
@@ -85,13 +90,28 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
   @visibleForTesting
   PtiloWorkspaceController get controllerForTest => _controller;
 
+  void _syncBubbleRestoreSetting() {
+    _controller.setRestoreBubblesOnStartup(
+      _settingsStore.boolValue('navigation.restoreBubblesOnStartup', true),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
     _controller = PtiloWorkspaceController(client: widget.client);
-    _settingsStore = PtiloSettingsStore(client: _controller.client);
+    _settingsStore =
+        widget.settingsStore ?? PtiloSettingsStore(client: _controller.client);
+    _syncBubbleRestoreSetting();
+    _settingsStore.addListener(_syncBubbleRestoreSetting);
     _controller.hydrateFromBackend();
-    _settingsStore.hydrate();
+    _settingsStore.hydrate().then((_) {
+      if (!mounted) return;
+      applyHydratedSettingsToController(
+        settingsStore: _settingsStore,
+        controller: _controller,
+      );
+    });
     // 延迟优化：首帧后静默预热 Rossi 阅读器引擎与配色缓存，消除首次点开看图时的冷启动等待。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -102,7 +122,8 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
 
   @override
   void dispose() {
-    _settingsStore.dispose();
+    _settingsStore.removeListener(_syncBubbleRestoreSetting);
+    if (widget.settingsStore == null) _settingsStore.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -159,7 +180,11 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
   }
 
   void _openTagSearch(String tag) {
-    _controller.setSearchQuery(tag);
+    final clean = tag.trim().replaceFirst(RegExp(r'^#+'), '').trim();
+    _controller.setSearchQuery(
+      clean.isEmpty ? tag.trim() : clean,
+      triggerExternal: false,
+    );
     _controller.executeRemoteSearch(refresh: true);
     _controller.bubbles.unfocusToMain();
     setState(() {
@@ -174,7 +199,11 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
       _openTagSearch(tag);
       return;
     }
-    _controller.setSearchQuery(tag);
+    final clean = tag.trim().replaceFirst(RegExp(r'^#+'), '').trim();
+    _controller.setSearchQuery(
+      clean.isEmpty ? tag.trim() : clean,
+      triggerExternal: false,
+    );
     _controller.executeRemoteSearch(refresh: true);
     setState(() => _selectedDetail = null);
     _controller.bubbles.openSpecialPanel(
@@ -203,7 +232,14 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
 
   void _onSelectTab(PtiloTab tab) {
     _controller.bubbles.unfocusToMain();
+    final mobileTabs = PtiloDockConfig.fromSettings(
+      _settingsStore,
+      fallbackExpanded: _sidebarExpanded,
+    ).mobileVisibleTabs;
     setState(() {
+      if (_activeTab != PtiloTab.settings && mobileTabs.contains(_activeTab)) {
+        _previousDockTab = _activeTab;
+      }
       _activeTab = tab;
       _selectedDetail = null;
     });
@@ -248,9 +284,16 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
     }
   }
 
+  void _toggleSidebarExpanded(bool currentExpanded) {
+    final next = !currentExpanded;
+    setState(() => _sidebarExpanded = next);
+    _settingsStore.setValue('navigation.sidebarExpanded', next);
+  }
+
   @override
-  Widget build(BuildContext context) =>
-      VenireExpressiveThemeBridge(child: _buildWorkspace());
+  Widget build(BuildContext context) => PtiloUiStringsScope(
+    child: VenireExpressiveThemeBridge(child: _buildWorkspace()),
+  );
 
   Widget _buildWorkspace() {
     return ListenableBuilder(
@@ -262,13 +305,50 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
       builder: (context, _) {
         final dockConfig = PtiloDockConfig.fromSettings(
           _settingsStore,
-          fallbackStyle: _sidebarStyle,
           fallbackExpanded: _sidebarExpanded,
         );
-        final effectiveSidebarStyle = dockConfig.sidebarStyle;
         final effectiveSidebarExpanded = dockConfig.sidebarExpanded;
         final backAction = _currentBackAction();
-        return PopScope(
+        final resolvedTier = VenireMotionTier.resolveFromSettings(
+          rawTier: _settingsStore.stringValue('appearance.motionTier', ''),
+          legacyReducedMotion: _settingsStore.boolValue(
+            'appearance.reducedMotion',
+            false,
+          ),
+        );
+        final reduceMotionSetting = _settingsStore.boolValue(
+          'appearance.reducedMotion',
+          false,
+        );
+        final hasMotionScope = VenireMotionScope.maybeOf(context) != null;
+        final reduceDockMotion =
+            (hasMotionScope
+                ? VenireMotionScope.isOff(context)
+                : resolvedTier.isOff) ||
+            reduceMotionSetting;
+        final isPhoneViewport = VenireViewportScope.widthOf(context) < 600;
+        final mobileBubblePlacement = MobileBubblePlacement.fromSetting(
+          _settingsStore.stringValue(
+            'navigation.mobileBubblePlacement',
+            MobileBubblePlacement.floatingAboveDock.settingValue,
+          ),
+        );
+        final mobileBubbleDecision = resolveMobileBubblePlacement(
+          isPhone: isPhoneViewport,
+          hasWorkspaces: _controller.bubbles.workspaces.isNotEmpty,
+          placement: mobileBubblePlacement,
+          barState: _controller.bubbles.barState,
+          isWorkspaceFocused: _controller.bubbles.isWorkspaceFocused,
+        );
+        final bottomDockVisible = shouldShowPtiloBottomDock(
+          activeTab: _activeTab,
+          bottomDockTabs: dockConfig.mobileVisibleTabs,
+          hasModalDetail: _selectedDetail != null,
+          isWorkspaceFocused: _controller.bubbles.isWorkspaceFocused,
+          isQuickHubOpen: _quickHubOpen,
+          hideForExpandedBubbles: mobileBubbleDecision.hideBottomDock,
+        );
+        final shellContent = PopScope(
           canPop: backAction == null,
           onPopInvokedWithResult: (didPop, _) {
             if (!didPop && backAction != null) {
@@ -282,21 +362,26 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
               visibleTabs: dockConfig.visibleTabs,
               hasCustomTabOrder: dockConfig.hasCustomOrder,
               labelDisplayMode: dockConfig.labelDisplayMode,
-              reduceDockMotion: _settingsStore.boolValue(
-                'appearance.reducedMotion',
-                false,
+              mainEntryIds: dockConfig.mainEntryIds,
+              bottomActionIds: dockConfig.desktopActionIds,
+              mobileVisibleTabs: dockConfig.mobileVisibleTabs,
+              dockStyle: dockConfig.dockStyle,
+              bottomDockVisible: bottomDockVisible,
+              hideBottomDockOnScroll: _settingsStore.boolValue(
+                'navigation.bottomBarHideOnScroll',
+                true,
               ),
-              sidebarStyle: effectiveSidebarStyle,
+              showBottomDockBubble: mobileBubbleDecision.showInBottomDock,
+              bubbleImageBuilder: _buildBubbleAvatarImage,
+              onInvokeAction: _handleSidebarAction,
+              reduceDockMotion: reduceDockMotion,
               sidebarExpanded: effectiveSidebarExpanded,
               embedded: widget.embedded,
               bubbleController: _controller.bubbles,
               onTabSelect: _onSelectTab,
-              onToggleSidebarExpand: () {
-                final next = !effectiveSidebarExpanded;
-                setState(() => _sidebarExpanded = next);
-                _settingsStore.setValue('navigation.sidebarExpanded', next);
-              },
-              onToggleSidebarStyle: () => showPtiloDockCustomizationDialog(
+              onToggleSidebarExpand: () =>
+                  _toggleSidebarExpanded(effectiveSidebarExpanded),
+              onCustomizeNavigation: () => showPtiloDockCustomizationDialog(
                 context,
                 settingsStore: _settingsStore,
               ),
@@ -314,14 +399,19 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                 ]),
                 builder: (context, _) {
                   final isPhone = VenireViewportScope.widthOf(context) < 600;
-                  final reviewPool = _controller.knownArtworksPool.isNotEmpty
-                      ? _controller.knownArtworksPool
-                      : PtiloWorkspaceController.catalog;
+                  final liveReview = _controller.client.isLiveKotlinDaemon;
+                  final reviewPool = liveReview
+                      ? _controller.quickReviewWorks
+                      : (_controller.knownArtworksPool.isNotEmpty
+                            ? _controller.knownArtworksPool
+                            : PtiloWorkspaceController.catalog);
 
-                  final reduceMotion = _settingsStore.boolValue(
-                    'appearance.reducedMotion',
-                    false,
-                  );
+                  final reduceMotion =
+                      VenireMotionScope.isOff(context) ||
+                      _settingsStore.boolValue(
+                        'appearance.reducedMotion',
+                        false,
+                      );
                   final baseContent = VenireRetainedTabSwitcher(
                     index: _activeTab.index,
                     reduceMotion: reduceMotion,
@@ -378,7 +468,9 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                         ),
                         onOpenLayoutPopover: _showLayoutDensityPopover,
                         onSync: _controller.triggerCloudSync,
-                        desktopMoreMenu: isPhone ? null : _buildDesktopMoreMenu(),
+                        desktopMoreMenu: isPhone
+                            ? null
+                            : _buildDesktopMoreMenu(),
                       ),
                       PtiloRankingView(
                         controller: _controller,
@@ -406,6 +498,13 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                       ),
                       PtiloQuickReviewPage(
                         artworks: reviewPool,
+                        onStartBatch: liveReview
+                            ? ({bool refresh = false}) => _controller
+                                  .startQuickReviewFromRust(refresh: refresh)
+                            : null,
+                        onAdvanceBatch: liveReview
+                            ? _controller.advanceQuickReviewFromRust
+                            : null,
                         controller: _controller.quickReview,
                         currentIndex: _reviewIndex,
                         client: _controller.client,
@@ -425,43 +524,51 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                               initialWindowMode: WorkspaceWindowMode.floating,
                             ),
                       ),
-                      PtiloStatsView(controller: _controller),
+                      PtiloStatsView(
+                        controller: _controller,
+                        showBackButton:
+                            isPhone &&
+                            !dockConfig.mobileVisibleTabs.contains(
+                              PtiloTab.stats,
+                            ),
+                        onBack: () => _onSelectTab(_previousDockTab),
+                      ),
                       PtiloMePage(
                         controller: _controller,
                         settingsStore: _settingsStore,
-                        sidebarStyle: effectiveSidebarStyle,
                         sidebarExpanded: effectiveSidebarExpanded,
-                        onSelectSidebarStyle: (style) {
-                          setState(() => _sidebarStyle = style);
-                          _settingsStore.setValue('navigation.dockStyle', style.name);
-                        },
-                        onToggleSidebarExpanded: () {
-                          final next = !effectiveSidebarExpanded;
-                          setState(() => _sidebarExpanded = next);
-                          _settingsStore.setValue('navigation.sidebarExpanded', next);
-                        },
+                        onToggleSidebarExpanded: () =>
+                            _toggleSidebarExpanded(effectiveSidebarExpanded),
                         onNavigateTab: _onSelectTab,
                         onOpenDetail: _openDetail,
                       ),
-                      PtiloDownloadsView(controller: _controller),
+                      PtiloDownloadsView(
+                        controller: _controller,
+                        showBackButton:
+                            isPhone &&
+                            !dockConfig.mobileVisibleTabs.contains(
+                              PtiloTab.downloads,
+                            ),
+                        onBack: () => _onSelectTab(_previousDockTab),
+                      ),
                       PtiloSettingsView(
                         controller: _controller,
                         settingsStore: _settingsStore,
-                        sidebarStyle: effectiveSidebarStyle,
                         sidebarExpanded: effectiveSidebarExpanded,
-                        onSelectSidebarStyle: (style) {
-                          setState(() => _sidebarStyle = style);
-                          _settingsStore.setValue('navigation.dockStyle', style.name);
-                        },
-                        onToggleSidebarExpanded: () {
-                          final next = !effectiveSidebarExpanded;
-                          setState(() => _sidebarExpanded = next);
-                          _settingsStore.setValue('navigation.sidebarExpanded', next);
-                        },
+                        onToggleSidebarExpanded: () =>
+                            _toggleSidebarExpanded(effectiveSidebarExpanded),
+                        showBackButton: isPhone,
+                        onBack: isPhone
+                            ? () => _onSelectTab(_previousDockTab)
+                            : null,
                       ),
                     ],
                   );
 
+                  final predictiveBackEnabled = _settingsStore.boolValue(
+                    'navigation.predictiveBackEnabled',
+                    true,
+                  );
                   final Widget activeView;
                   final String viewKey;
                   if (_controller.bubbles.isWorkspaceFocused) {
@@ -477,6 +584,8 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                       controller: _controller.bubbles,
                       isPhone: isPhone,
                       stageStyle: stageStyle,
+                      predictiveBackEnabled: predictiveBackEnabled,
+                      imageBuilder: _buildBubbleAvatarImage,
                       child: PtiloBubbleWorkspaceHost(
                         controller: _controller,
                         settingsStore: _settingsStore,
@@ -487,37 +596,40 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                     viewKey =
                         'bubble:${_controller.bubbles.selectedWorkspaceId}';
                   } else if (_selectedDetail != null) {
-                    activeView = PtiloLiveDetailHost(
-                      artwork: _selectedDetail!,
-                      controller: _controller,
-                      settingsStore: _settingsStore,
-                      isPhone: isPhone,
-                      initialPage: _selectedDetailPage,
-                      background: baseContent,
-                      onClose: () => setState(() => _selectedDetail = null),
-                      onOpenArtwork: _openDetail,
-                      onOpenTagSearch: _openTagSearch,
-                      onSearchTagFromMenu: _openTagSearchInBubble,
-                      onHandoffToRossi: _handoffToRossiReader,
-                      onHandoffNovel: handoffNovelForTest,
+                    activeView = VenirePredictiveBackContainer(
+                      enabled: true,
+                      predictiveEnabled: predictiveBackEnabled,
+                      onBack: () => setState(() => _selectedDetail = null),
+                      child: PtiloLiveDetailHost(
+                        artwork: _selectedDetail!,
+                        controller: _controller,
+                        settingsStore: _settingsStore,
+                        isPhone: isPhone,
+                        initialPage: _selectedDetailPage,
+                        background: baseContent,
+                        onClose: () => setState(() => _selectedDetail = null),
+                        onOpenArtwork: _openDetail,
+                        onOpenTagSearch: _openTagSearch,
+                        onSearchTagFromMenu: _openTagSearchInBubble,
+                        onHandoffToRossi: _handoffToRossiReader,
+                        onHandoffNovel: handoffNovelForTest,
+                      ),
                     );
                     viewKey = 'detail:${_selectedDetail!.id}';
                   } else {
-                    activeView = baseContent;
+                    final canPredictQuickTabBack =
+                        !_quickHubOpen &&
+                        _controller.bubbles.barState !=
+                            BubbleBarVisualState.expanded &&
+                        isPtiloQuickTopBarTab(_activeTab);
+                    activeView = VenirePredictiveBackContainer(
+                      enabled: canPredictQuickTabBack,
+                      predictiveEnabled: predictiveBackEnabled,
+                      onBack: () => setState(() => _activeTab = PtiloTab.discover),
+                      child: baseContent,
+                    );
                     viewKey = 'main';
                   }
-
-                  final mobileBubbleDecision = resolveMobileBubblePlacement(
-                    isPhone: isPhone,
-                    hasWorkspaces: _controller.bubbles.workspaces.isNotEmpty,
-                    placement: MobileBubblePlacement.fromSetting(
-                      _settingsStore.stringValue(
-                        'navigation.mobileBubblePlacement',
-                        MobileBubblePlacement.floatingAboveDock.settingValue,
-                      ),
-                    ),
-                    barState: _controller.bubbles.barState,
-                  );
 
                   return Stack(
                     children: [
@@ -541,12 +653,11 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                       ),
                       if (!widget.embedded &&
                           _controller.bubbles.windowMode !=
-                              WorkspaceWindowMode.floating &&
-                          (!isPhone ||
-                              mobileBubbleDecision.showFloatingCapsule))
+                              WorkspaceWindowMode.floating)
                         Padding(
                           padding: EdgeInsets.only(
-                            bottom: (isPhone &&
+                            bottom:
+                                (isPhone &&
                                     _controller.bubbles.barState ==
                                         BubbleBarVisualState.expanded)
                                 ? 74.0
@@ -557,7 +668,32 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                             isPhone: isPhone,
                             hasSideRail: !isPhone,
                             sideRailInset: _sidebarExpanded ? 244.0 : 96.0,
+                            hideCollapsedPhoneBubble:
+                                !mobileBubbleDecision.showFloatingCapsule,
+                            mobileBubblePlacement: mobileBubblePlacement,
+                            predictiveBackEnabled: predictiveBackEnabled,
+                            imageBuilder: _buildBubbleAvatarImage,
+                            onSelectWorkspace: _selectAndHydrateBubble,
+                            onDismissWorkspace:
+                                _controller.bubbles.dismissWorkspace,
+                            onOpenDiscoverFeed: () =>
+                                _onSelectTab(PtiloTab.discover),
+                          ),
+                        ),
+                      if (_quickHubOpen)
+                        VenirePredictiveBackContainer(
+                          enabled: true,
+                          predictiveEnabled: predictiveBackEnabled,
+                          showDestinationScrim: false,
+                          onBack: () => setState(() => _quickHubOpen = false),
+                          child: _PtiloQuickHubOverlay(
+                            controller: _controller,
+                            isPhone: isPhone,
+                            activeLayout: _quickHubLayout,
+                            onChangeLayout: (layout) =>
+                                setState(() => _quickHubLayout = layout),
                             onSelectWorkspace: (id) {
+                              setState(() => _quickHubOpen = false);
                               _controller.bubbles.selectWorkspace(
                                 id,
                                 collapseBar: true,
@@ -570,36 +706,13 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
                             },
                             onDismissWorkspace:
                                 _controller.bubbles.dismissWorkspace,
-                            onOpenDiscoverFeed: () =>
-                                _onSelectTab(PtiloTab.discover),
+                            onOpenDiscoverFeed: () {
+                              setState(() => _quickHubOpen = false);
+                              _onSelectTab(PtiloTab.discover);
+                            },
+                            onDismiss: () =>
+                                setState(() => _quickHubOpen = false),
                           ),
-                        ),
-                      if (_quickHubOpen)
-                        _PtiloQuickHubOverlay(
-                          controller: _controller,
-                          isPhone: isPhone,
-                          activeLayout: _quickHubLayout,
-                          onChangeLayout: (layout) =>
-                              setState(() => _quickHubLayout = layout),
-                          onSelectWorkspace: (id) {
-                            setState(() => _quickHubOpen = false);
-                            _controller.bubbles.selectWorkspace(
-                              id,
-                              collapseBar: true,
-                            );
-                            if (id.startsWith('artist:')) {
-                              _controller.loadArtistWorkspace(id);
-                            } else if (id.startsWith('novel:')) {
-                              _controller.loadNovelContent(id);
-                            }
-                          },
-                          onDismissWorkspace:
-                              _controller.bubbles.dismissWorkspace,
-                          onOpenDiscoverFeed: () {
-                            setState(() => _quickHubOpen = false);
-                            _onSelectTab(PtiloTab.discover);
-                          },
-                          onDismiss: () => setState(() => _quickHubOpen = false),
                         ),
                       if (_settingsStore.boolValue(
                             'navigation.pulseHubEnabled',
@@ -648,16 +761,15 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
             ),
           ),
         );
+        if (hasMotionScope) {
+          return shellContent;
+        }
+        return VenireMotionScope(tier: resolvedTier, child: shellContent);
       },
     );
   }
 
   Widget _buildDesktopMoreMenu() {
-    final currentStyle = PtiloDockConfig.fromSettings(
-      _settingsStore,
-      fallbackStyle: _sidebarStyle,
-      fallbackExpanded: _sidebarExpanded,
-    ).sidebarStyle;
     return VenireMoreMenuButton(
       key: const ValueKey('ptilo_desktop_more_menu'),
       tooltip: t.ptilo.more_actions,
@@ -665,23 +777,13 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
       iconSize: kPtiloActionIconSize,
       itemsBuilder: (context) => [
         VenireMoreMenuItem(
-          key: const ValueKey('ptilo_more_menu_sidebar_style'),
-          icon: Icons.view_sidebar_outlined,
-          label: t.ptilo.switch_sidebar_style_current(
-            ph1: switch (currentStyle) {
-              PtiloSidebarStyle.fushiExpressiveRail =>
-                t.ptilo.sidebar_style_fushi_expressive,
-              PtiloSidebarStyle.floatingIslands =>
-                t.ptilo.sidebar_style_floating_islands,
-              PtiloSidebarStyle.classicRail =>
-                t.ptilo.sidebar_style_classic_rail,
-            },
+          key: const ValueKey('ptilo_more_menu_customize_nav'),
+          icon: Icons.tune_rounded,
+          label: t.ptilo.nav_customize_title,
+          onPressed: () => showPtiloDockCustomizationDialog(
+            context,
+            settingsStore: _settingsStore,
           ),
-          onPressed: () {
-            final next = currentStyle.next;
-            setState(() => _sidebarStyle = next);
-            _settingsStore.setValue('navigation.dockStyle', next.name);
-          },
         ),
         VenireMoreMenuItem(
           key: const ValueKey('ptilo_more_menu_quick_hub'),
@@ -694,304 +796,50 @@ class _PtiloInteractiveWorkspaceState extends State<PtiloInteractiveWorkspace> {
     );
   }
 
+  void _handleSidebarAction(String actionId) {
+    switch (actionId) {
+      case PtiloSidebarActionIds.quickHub:
+        setState(() => _quickHubOpen = !_quickHubOpen);
+      case PtiloSidebarActionIds.customizeNavigation:
+        showPtiloDockCustomizationDialog(
+          context,
+          settingsStore: _settingsStore,
+        );
+    }
+  }
+
+  bool _shouldShowMobileTopBarBubble() {
+    final placement = MobileBubblePlacement.fromSetting(
+      _settingsStore.stringValue(
+        'navigation.mobileBubblePlacement',
+        MobileBubblePlacement.floatingAboveDock.settingValue,
+      ),
+    );
+    return resolveMobileBubblePlacement(
+      isPhone: true,
+      hasWorkspaces: _controller.bubbles.workspaces.isNotEmpty,
+      placement: placement,
+      barState: _controller.bubbles.barState,
+      isWorkspaceFocused: _controller.bubbles.isWorkspaceFocused,
+    ).showInTopBar;
+  }
+
+  void _selectAndHydrateBubble(String id) {
+    _controller.bubbles.selectWorkspace(id, collapseBar: true);
+    if (id.startsWith('artist:')) {
+      _controller.loadArtistWorkspace(id);
+    } else if (id.startsWith('novel:')) {
+      _controller.loadNovelContent(id);
+    }
+  }
+
+  Widget _buildBubbleAvatarImage(BuildContext context, String url, BoxFit fit) {
+    return PtiloAsyncImage(url: url, client: _controller.client, fit: fit);
+  }
+
   void _selectMobileSegment(int index) {
     if (index != _mobileSegmentIndex) {
       setState(() => _mobileSegmentIndex = index);
     }
-  }
-}
-
-/// 1:1 复刻原版 `PtiloGlobalHubOverlay.kt` 的 `DualColumnHubSheet`（「快捷中枢」：双列 / 扇形 / 分层 + 上下文菜单 + 工作区气泡）。
-class _PtiloQuickHubOverlay extends StatelessWidget {
-  const _PtiloQuickHubOverlay({
-    required this.controller,
-    required this.isPhone,
-    required this.activeLayout,
-    required this.onChangeLayout,
-    required this.onSelectWorkspace,
-    required this.onDismissWorkspace,
-    required this.onOpenDiscoverFeed,
-    required this.onDismiss,
-  });
-
-  final PtiloWorkspaceController controller;
-  final bool isPhone;
-  final int activeLayout;
-  final ValueChanged<int> onChangeLayout;
-  final ValueChanged<String> onSelectWorkspace;
-  final ValueChanged<String> onDismissWorkspace;
-  final VoidCallback onOpenDiscoverFeed;
-  final VoidCallback onDismiss;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    final workspaces = controller.bubbles.workspaces;
-    final layoutLabels = const ['双列', '扇形', '分层'];
-
-    return Positioned.fill(
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: onDismiss,
-              child: const SizedBox.expand(),
-            ),
-          ),
-          Align(
-            alignment: isPhone ? Alignment.bottomCenter : Alignment.bottomCenter,
-            child: SafeArea(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  isPhone ? 12 : 96,
-                  16,
-                  16,
-                  isPhone
-                      ? (controller.bubbles.barState ==
-                                BubbleBarVisualState.expanded
-                            ? 156
-                            : 84)
-                      : 88,
-                ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minWidth: 310,
-                    maxWidth: 440,
-                  ),
-                  child: Material(
-                    key: const ValueKey('ptilo_quick_hub_sheet'),
-                    color: scheme.surfaceContainerLow,
-                    elevation: 8,
-                    shadowColor: Colors.black.withValues(alpha: 0.22),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(28),
-                      side: BorderSide(
-                        color: scheme.outlineVariant.withValues(alpha: 0.6),
-                      ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              Text(
-                                '快捷中枢',
-                                style: textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  color: scheme.onSurface,
-                                ),
-                              ),
-                              const Spacer(),
-                              Container(
-                                padding: const EdgeInsets.all(3),
-                                decoration: BoxDecoration(
-                                  color: scheme.surfaceContainerHigh,
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    for (var i = 0;
-                                        i < layoutLabels.length;
-                                        i++)
-                                      GestureDetector(
-                                        onTap: () => onChangeLayout(i),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 3,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: activeLayout == i
-                                                ? scheme.primaryContainer
-                                                : Colors.transparent,
-                                            borderRadius:
-                                                BorderRadius.circular(999),
-                                          ),
-                                          child: Text(
-                                            layoutLabels[i],
-                                            style: textTheme.labelSmall
-                                                ?.copyWith(
-                                                  fontWeight: activeLayout == i
-                                                      ? FontWeight.w700
-                                                      : FontWeight.w500,
-                                                  color: activeLayout == i
-                                                      ? scheme
-                                                          .onPrimaryContainer
-                                                      : scheme
-                                                          .onSurfaceVariant,
-                                                ),
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Material(
-                                color: scheme.surfaceContainerHigh,
-                                shape: const CircleBorder(),
-                                clipBehavior: Clip.antiAlias,
-                                child: InkWell(
-                                  onTap: onDismiss,
-                                  child: const SizedBox(
-                                    width: 28,
-                                    height: 28,
-                                    child: Icon(Icons.close_rounded, size: 14),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      '上下文菜单',
-                                      style: textTheme.labelSmall?.copyWith(
-                                        color: scheme.primary,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      '当前页面暂无额外操作',
-                                      style: textTheme.bodySmall?.copyWith(
-                                        color: scheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Text(
-                                          '工作区气泡 (${workspaces.length})',
-                                          style: textTheme.labelSmall?.copyWith(
-                                            color: scheme.tertiary,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                        const Spacer(),
-                                        Material(
-                                          color: scheme.surfaceContainerHigh,
-                                          shape: const CircleBorder(),
-                                          clipBehavior: Clip.antiAlias,
-                                          child: InkWell(
-                                            onTap: onOpenDiscoverFeed,
-                                            child: const Padding(
-                                              padding: EdgeInsets.all(4),
-                                              child: Icon(
-                                                Icons.add_rounded,
-                                                size: 14,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 6),
-                                    for (final ws in workspaces) ...[
-                                      Padding(
-                                        padding:
-                                            const EdgeInsets.only(bottom: 6),
-                                        child: Material(
-                                          color: controller
-                                                      .bubbles
-                                                      .isWorkspaceFocused &&
-                                                  ws.workspaceId ==
-                                                      controller
-                                                          .bubbles
-                                                          .selectedWorkspaceId
-                                              ? scheme.primaryContainer
-                                              : scheme.surfaceContainerHigh,
-                                          borderRadius:
-                                              BorderRadius.circular(12),
-                                          clipBehavior: Clip.antiAlias,
-                                          child: InkWell(
-                                            onTap: () => onSelectWorkspace(
-                                              ws.workspaceId,
-                                            ),
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 8,
-                                                vertical: 7,
-                                              ),
-                                              child: Row(
-                                                children: [
-                                                  WorkspaceBubbleAvatar(
-                                                    workspace: ws,
-                                                    selected: controller
-                                                            .bubbles
-                                                            .isWorkspaceFocused &&
-                                                        ws.workspaceId ==
-                                                            controller
-                                                                .bubbles
-                                                                .selectedWorkspaceId,
-                                                    size: 26,
-                                                  ),
-                                                  const SizedBox(width: 8),
-                                                  Expanded(
-                                                    child: Text(
-                                                      ws.displayTitle,
-                                                      maxLines: 1,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                      style:
-                                                          textTheme.labelMedium,
-                                                    ),
-                                                  ),
-                                                  GestureDetector(
-                                                    onTap: () =>
-                                                        onDismissWorkspace(
-                                                      ws.workspaceId,
-                                                    ),
-                                                    child: Icon(
-                                                      Icons.close_rounded,
-                                                      size: 16,
-                                                      color: scheme
-                                                          .onSurfaceVariant,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }

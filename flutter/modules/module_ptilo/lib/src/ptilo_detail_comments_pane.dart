@@ -4,6 +4,7 @@ import 'package:module_ptilo/i18n/strings.g.dart';
 
 import 'package:flutter/services.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:venire_design_system/venire_design_system.dart';
 
 import 'ptilo_async_image.dart';
 
@@ -32,11 +33,10 @@ class PtiloDetailFullCommentsPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final total = comments.length + localComments.length;
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) onBack();
-      },
+    return VenirePredictiveBackContainer(
+      enabled: true,
+      interceptPopScope: true,
+      onBack: onBack,
       child: CallbackShortcuts(
         bindings: {const SingleActivator(LogicalKeyboardKey.escape): onBack},
         child: Card(

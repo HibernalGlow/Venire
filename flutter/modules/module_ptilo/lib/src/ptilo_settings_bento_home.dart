@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 
 import 'package:module_ptilo/i18n/strings.g.dart';
 
+import 'package:venire_bento_detail/venire_bento_detail.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 
-import 'ptilo_navigation_shell.dart';
 import 'ptilo_settings_bento_visual_tiles.dart';
 import 'ptilo_settings_sections.dart';
 import 'ptilo_settings_store.dart';
+import 'ptilo_vector_icons.dart';
 import 'ptilo_workspace_controller.dart';
 
 /// 1:1 复刻原版 `PtiloSettingsBentoHome.kt`：
@@ -22,7 +23,6 @@ class PtiloSettingsBentoHome extends StatelessWidget {
     super.key,
     required this.controller,
     required this.settingsStore,
-    required this.sidebarStyle,
     required this.selectedSection,
     required this.showSelectionHighlight,
     required this.onSelectSection,
@@ -30,7 +30,6 @@ class PtiloSettingsBentoHome extends StatelessWidget {
 
   final PtiloWorkspaceController controller;
   final PtiloSettingsStore settingsStore;
-  final PtiloSidebarStyle sidebarStyle;
   final PtiloSettingSection selectedSection;
   final bool showSelectionHighlight;
   final ValueChanged<PtiloSettingSection> onSelectSection;
@@ -42,7 +41,9 @@ class PtiloSettingsBentoHome extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final shell = VenireShellScope.maybeOf(context);
-    final presetName = shell?.preset.label ?? t.ptilo.ptilopsis;
+    final presetName =
+        shell?.preset.label(VenireUiStringsScope.of(context)) ??
+        t.ptilo.ptilopsis;
     final isDark = shell?.isDarkMode ?? false;
     final blackTheme = settingsStore.boolValue('appearance.blackTheme', false);
     final pulseEnabled = settingsStore.boolValue(
@@ -162,7 +163,6 @@ class PtiloSettingsBentoHome extends StatelessWidget {
               Expanded(
                 child: PtiloNavigationBentoTile(
                   key: const ValueKey('bento_tile_navigation'),
-                  sidebarStyle: sidebarStyle,
                   bubblesOn: bubblesOn,
                   selected: _isSelected(PtiloSettingSection.navigation),
                   onTap: () => onSelectSection(PtiloSettingSection.navigation),
@@ -321,7 +321,7 @@ class PtiloSettingsBentoHome extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: PtiloBentoTileSurface(
+                child: BentoTileSurface(
                   key: const ValueKey('bento_tile_network'),
                   selected: _isSelected(PtiloSettingSection.network),
                   onTap: () => onSelectSection(PtiloSettingSection.network),
@@ -377,7 +377,7 @@ class PtiloSettingsBentoHome extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: PtiloBentoTileSurface(
+                child: BentoTileSurface(
                   key: const ValueKey('bento_tile_download'),
                   selected: _isSelected(PtiloSettingSection.download),
                   onTap: () => onSelectSection(PtiloSettingSection.download),
@@ -463,7 +463,7 @@ class PtiloSettingsBentoHome extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: PtiloBentoTileSurface(
+                child: BentoTileSurface(
                   key: const ValueKey('bento_tile_backup'),
                   cornerRadius: 24,
                   selected: _isSelected(PtiloSettingSection.backup),
@@ -511,7 +511,7 @@ class PtiloSettingsBentoHome extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: PtiloBentoTileSurface(
+                child: BentoTileSurface(
                   key: const ValueKey('bento_tile_about'),
                   cornerRadius: 24,
                   selected: _isSelected(PtiloSettingSection.about),
@@ -523,12 +523,7 @@ class PtiloSettingsBentoHome extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        _BadgeIcon(
-                          icon: Icons.info_rounded,
-                          shape: M3EShapeKind.cookie9Sided,
-                          bg: scheme.primaryContainer,
-                          fg: scheme.onPrimaryContainer,
-                        ),
+                        const PtiloBrandLogo(size: 36),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(
@@ -596,7 +591,7 @@ class _BannerBentoTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return SizedBox(
       height: 80,
-      child: PtiloBentoTileSurface(
+      child: BentoTileSurface(
         cornerRadius: 26,
         selected: selected,
         onTap: onTap,
@@ -677,7 +672,7 @@ class _CompactTrioTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return PtiloBentoTileSurface(
+    return BentoTileSurface(
       cornerRadius: 24,
       pressedCornerRadius: 14,
       selected: selected,
