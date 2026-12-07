@@ -17,7 +17,7 @@
 	url = https://github.com/normalllll/freepiv.git
 [submodule "vendor/Fushi"]
 	path = vendor/Fushi
-	url = https://github.com/hajisensai/Fushi.git
+	url = https://github.com/HibernalGlow/Fushi.git
 	branch = venire
 [submodule "vendor/Prisma"]
 	path = vendor/Prisma
