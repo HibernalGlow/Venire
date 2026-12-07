@@ -1025,6 +1025,9 @@
     "ws_icon_label": "Icon",
     "ws_subtitle_label": "Subtitle",
     "ws_bind_providers": "Bound Provider Instances",
-    "ws_provider_count": "$ph1 provider instances bound"
+    "ws_provider_count": "$ph1 provider instances bound",
+    "ws_edit": "Edit",
+    "ws_delete": "Delete",
+    "ws_save": "Save"
   }
 }

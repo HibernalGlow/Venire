@@ -1074,6 +1074,9 @@ class _Translations$ptilo$en_US extends Translations$ptilo$zh_CN {
 	@override String get ws_subtitle_label => 'Subtitle';
 	@override String get ws_bind_providers => 'Bound Provider Instances';
 	@override String ws_provider_count({required Object ph1}) => '${ph1} provider instances bound';
+	@override String get ws_edit => 'Edit';
+	@override String get ws_delete => 'Delete';
+	@override String get ws_save => 'Save';
 }
 
 /// The flat map containing all translations for locale <en-US>.
@@ -2113,6 +2116,9 @@ extension on TranslationsEnUs {
 			_ => null,
 		} ?? switch (path) {
 			'ptilo.ws_provider_count' => ({required Object ph1}) => '${ph1} provider instances bound',
+			'ptilo.ws_edit' => 'Edit',
+			'ptilo.ws_delete' => 'Delete',
+			'ptilo.ws_save' => 'Save',
 			_ => null,
 		};
 	}
