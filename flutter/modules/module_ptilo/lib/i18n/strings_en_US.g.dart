@@ -49,6 +49,60 @@ class _Translations$ptilo$en_US extends Translations$ptilo$zh_CN {
 	final TranslationsEnUs _root; // ignore: unused_field
 
 	// Translations
+	@override String get detail_reader_release => 'Release to open the reader';
+	@override String get detail_reader_swipe => 'Keep swiping left to open the reader';
+	@override String get detail_comment_next => 'Next comment';
+	@override String get recommend_history_sync => 'Sync recommendation history (WebDAV)';
+	@override String get recommend_history_sync_key => 'Reading sync recovery key';
+	@override String get recommend_history_sync_hint => 'Uses the WebDAV settings. Enter the recovery key from Ptilo CMP.';
+	@override String get recommend_history => 'Recommendation history';
+	@override String get recommend_history_locate => 'Find batch';
+	@override String get recommend_history_locate_hint => 'Batch ID, timestamp, or UTC date';
+	@override String get recommend_history_retention => 'Retention';
+	@override String get recommend_history_max_batches => 'Maximum batches (1–5000)';
+	@override String get recommend_history_max_age => 'Maximum age in days (0 for unlimited)';
+	@override String get recommend_history_shaft => 'Import Shaft snapshot';
+	@override String get recommend_history_clear => 'Clear selected types';
+	@override String get recommend_history_delete => 'Delete batch';
+	@override String get recommend_history_illust => 'Illustration · Manga · Artists';
+	@override String get recommend_history_artist => 'Artists';
+	@override String get recommend_history_novel => 'Novels';
+	@override String recommend_history_count({required Object count}) => '${count} entries';
+	@override String get recommend_history_complete => 'Complete';
+	@override String get recommend_history_partial => 'Partial';
+	@override String get recommend_history_empty => 'No matching recommendation batches';
+	@override String get recommend_history_load_saved => 'Load more saved items';
+	@override String get recommend_history_continue => 'Continue this batch online';
+	@override String get recommend_history_sign_in => 'Sign in to view recommendation history';
+	@override String recommend_history_failed({required Object error}) => 'Recommendation history request failed: ${error}';
+	@override String get recommend_history_copy => 'Copy batch ID and timestamp';
+	@override String get recommend_history_shaft_duplicate => 'This snapshot has already been imported';
+	@override String get recommend_history_shaft_ignored => 'Not imported: expired, unsupported, or for a different account';
+	@override String recommend_related_source({required Object title}) => 'Recommended from “${title}”';
+	@override String recommend_related_inserted({required Object count}) => 'Inserted ${count} related works';
+	@override String get recommend_artists => 'Recommended artists';
+	@override String get recommend_artists_no_refresh => 'Do not refresh recommended artists on entry';
+	@override String get recommend_artists_no_refresh_hint => 'Restore the previous list; fetch only when empty or manually refreshed';
+	@override String get recommend_auto_more => 'Automatically load more recommendations';
+	@override String get recommend_auto_more_hint => 'Load the next page when scrolling near the bottom';
+	@override String get recommend_novels => 'Recommended novels';
+	@override String get detail_title => 'Artwork details';
+	@override String get detail_untitled => 'Untitled';
+	@override String get detail_artist_related => 'Artist & related';
+	@override String get detail_related => 'Related artwork';
+	@override String get detail_read => 'Read';
+	@override String get detail_follow => '+ Follow';
+	@override String get detail_restore_image => 'Restore artwork';
+	@override String get detail_restore_panels => 'Restore details';
+	@override String get detail_toggle_panels => 'Expand or collapse details';
+	@override String get detail_comments => 'Comments';
+	@override String get detail_comments_empty => 'No comments yet · Write the first comment';
+	@override String detail_bookmark_count({required Object count}) => '${count} bookmarks';
+	@override String detail_view_count({required Object count}) => '${count} views';
+	@override String get detail_danmaku => 'Comment overlay sources and filters';
+	@override String get detail_ai_compare => 'Compare AI enhancement';
+	@override String get detail_reverse_search => 'Reverse image search (SauceNAO / IQDB)';
+	@override String get detail_close => 'Close artwork details';
 	@override String get current_appearance_saved => 'Current appearance saved';
 	@override String get current_appearance_save_failed => 'Could not save appearance. Please try again.';
 	@override String get save_current_appearance => 'Save current appearance';
@@ -994,6 +1048,32 @@ class _Translations$ptilo$en_US extends Translations$ptilo$zh_CN {
 	@override String get motion_tier_desc_reduced => 'Essential transitions only; no elastic press or shaders';
 	@override String get motion_tier_desc_standard => 'Spring physics & draggable controls without GPU shaders or frame snapshots';
 	@override String get motion_tier_desc_rich => 'Full FlClash physics: draggable switches, elastic press, sparkle shader & theme cross-fade';
+	@override String get artist_filter_all => 'All';
+	@override String get artist_related_title => 'Related Artists';
+	@override String get artist_related_loading => 'Loading related artists...';
+	@override String get artist_related_empty => 'No related artists yet';
+	@override String get image_host_auto_race => 'Auto Race (Parfait)';
+	@override String get image_host_race_action => 'Race Image Hosts';
+	@override String get image_host_race_subtitle => 'Probe official host and public mirrors concurrently to pick the fastest route';
+	@override String get image_host_race_running => 'Racing image host routes...';
+	@override String get image_host_apply_auto => 'Use Auto (Fastest)';
+	@override String get layered_probe_action => '5-Layer Connectivity Probe';
+	@override String get layered_probe_subtitle => 'Diagnose System DNS, DoH/ECH, TCP 443, TLS handshake, and image routes with recommendations';
+	@override String get layered_probe_running => 'Probing DNS / DoH / TCP / TLS layers...';
+	@override String get ws_switch_title => 'Switch Workspace';
+	@override String get ws_manage_entry => 'Manage / Create Workspace...';
+	@override String get ws_manage_title => 'Workspaces';
+	@override String get ws_manage_desc => 'Combine any registered Pixiv and Booru providers per workspace while keeping navigation and search state isolated.';
+	@override String get ws_current_badge => 'Active';
+	@override String get ws_pin => 'Pin';
+	@override String get ws_unpin => 'Unpin';
+	@override String get ws_create_new => 'New Workspace';
+	@override String get ws_edit_title => 'Edit Workspace';
+	@override String get ws_name_label => 'Workspace name';
+	@override String get ws_icon_label => 'Icon';
+	@override String get ws_subtitle_label => 'Subtitle';
+	@override String get ws_bind_providers => 'Bound Provider Instances';
+	@override String ws_provider_count({required Object ph1}) => '${ph1} provider instances bound';
 }
 
 /// The flat map containing all translations for locale <en-US>.
@@ -1004,6 +1084,60 @@ class _Translations$ptilo$en_US extends Translations$ptilo$zh_CN {
 extension on TranslationsEnUs {
 	dynamic _flatMapFunction(String path) {
 		return switch (path) {
+			'ptilo.detail_reader_release' => 'Release to open the reader',
+			'ptilo.detail_reader_swipe' => 'Keep swiping left to open the reader',
+			'ptilo.detail_comment_next' => 'Next comment',
+			'ptilo.recommend_history_sync' => 'Sync recommendation history (WebDAV)',
+			'ptilo.recommend_history_sync_key' => 'Reading sync recovery key',
+			'ptilo.recommend_history_sync_hint' => 'Uses the WebDAV settings. Enter the recovery key from Ptilo CMP.',
+			'ptilo.recommend_history' => 'Recommendation history',
+			'ptilo.recommend_history_locate' => 'Find batch',
+			'ptilo.recommend_history_locate_hint' => 'Batch ID, timestamp, or UTC date',
+			'ptilo.recommend_history_retention' => 'Retention',
+			'ptilo.recommend_history_max_batches' => 'Maximum batches (1–5000)',
+			'ptilo.recommend_history_max_age' => 'Maximum age in days (0 for unlimited)',
+			'ptilo.recommend_history_shaft' => 'Import Shaft snapshot',
+			'ptilo.recommend_history_clear' => 'Clear selected types',
+			'ptilo.recommend_history_delete' => 'Delete batch',
+			'ptilo.recommend_history_illust' => 'Illustration · Manga · Artists',
+			'ptilo.recommend_history_artist' => 'Artists',
+			'ptilo.recommend_history_novel' => 'Novels',
+			'ptilo.recommend_history_count' => ({required Object count}) => '${count} entries',
+			'ptilo.recommend_history_complete' => 'Complete',
+			'ptilo.recommend_history_partial' => 'Partial',
+			'ptilo.recommend_history_empty' => 'No matching recommendation batches',
+			'ptilo.recommend_history_load_saved' => 'Load more saved items',
+			'ptilo.recommend_history_continue' => 'Continue this batch online',
+			'ptilo.recommend_history_sign_in' => 'Sign in to view recommendation history',
+			'ptilo.recommend_history_failed' => ({required Object error}) => 'Recommendation history request failed: ${error}',
+			'ptilo.recommend_history_copy' => 'Copy batch ID and timestamp',
+			'ptilo.recommend_history_shaft_duplicate' => 'This snapshot has already been imported',
+			'ptilo.recommend_history_shaft_ignored' => 'Not imported: expired, unsupported, or for a different account',
+			'ptilo.recommend_related_source' => ({required Object title}) => 'Recommended from “${title}”',
+			'ptilo.recommend_related_inserted' => ({required Object count}) => 'Inserted ${count} related works',
+			'ptilo.recommend_artists' => 'Recommended artists',
+			'ptilo.recommend_artists_no_refresh' => 'Do not refresh recommended artists on entry',
+			'ptilo.recommend_artists_no_refresh_hint' => 'Restore the previous list; fetch only when empty or manually refreshed',
+			'ptilo.recommend_auto_more' => 'Automatically load more recommendations',
+			'ptilo.recommend_auto_more_hint' => 'Load the next page when scrolling near the bottom',
+			'ptilo.recommend_novels' => 'Recommended novels',
+			'ptilo.detail_title' => 'Artwork details',
+			'ptilo.detail_untitled' => 'Untitled',
+			'ptilo.detail_artist_related' => 'Artist & related',
+			'ptilo.detail_related' => 'Related artwork',
+			'ptilo.detail_read' => 'Read',
+			'ptilo.detail_follow' => '+ Follow',
+			'ptilo.detail_restore_image' => 'Restore artwork',
+			'ptilo.detail_restore_panels' => 'Restore details',
+			'ptilo.detail_toggle_panels' => 'Expand or collapse details',
+			'ptilo.detail_comments' => 'Comments',
+			'ptilo.detail_comments_empty' => 'No comments yet · Write the first comment',
+			'ptilo.detail_bookmark_count' => ({required Object count}) => '${count} bookmarks',
+			'ptilo.detail_view_count' => ({required Object count}) => '${count} views',
+			'ptilo.detail_danmaku' => 'Comment overlay sources and filters',
+			'ptilo.detail_ai_compare' => 'Compare AI enhancement',
+			'ptilo.detail_reverse_search' => 'Reverse image search (SauceNAO / IQDB)',
+			'ptilo.detail_close' => 'Close artwork details',
 			'ptilo.current_appearance_saved' => 'Current appearance saved',
 			'ptilo.current_appearance_save_failed' => 'Could not save appearance. Please try again.',
 			'ptilo.save_current_appearance' => 'Save current appearance',
@@ -1462,6 +1596,8 @@ extension on TranslationsEnUs {
 			'ptilo.novel_reader_module_not_loaded_res_errormessage' => ({required Object ph1}) => 'Novel reader module not loaded: ${ph1}',
 			'ptilo.novel_reader_typography_independent_fallback' => 'Novel reader typography (independent fallback)',
 			'ptilo.novel_recommendation_feed_novels_length' => ({required Object ph1}) => 'Novel recommendation feed (${ph1})',
+			_ => null,
+		} ?? switch (path) {
 			'ptilo.novels' => 'Novels',
 			'ptilo.novels_novelcount' => ({required Object ph1}) => 'Novels ${ph1}',
 			'ptilo.oauth_sign_in_succeeded_account_activated' => 'OAuth sign-in succeeded; account activated',
@@ -1516,8 +1652,6 @@ extension on TranslationsEnUs {
 			'ptilo.post_a_comment_and_sync_danmaku' => 'Post a comment and sync danmaku...',
 			'ptilo.prefer_cloud' => 'Prefer cloud',
 			'ptilo.prefer_local' => 'Prefer local',
-			_ => null,
-		} ?? switch (path) {
 			'ptilo.primary_secondary_tertiary_semantic_swatches_update_live' => 'Primary / Secondary / Tertiary semantic swatches update live',
 			'ptilo.prisma_cross_site_aggregation' => 'Prisma cross-site aggregation',
 			'ptilo.prisma_extension_sites_multi_source_adapters_sources_length_sites_inherited' => ({required Object ph1}) => 'Prisma extension sites & multi-source adapters (${ph1} sites inherited)',
@@ -1951,6 +2085,34 @@ extension on TranslationsEnUs {
 			'ptilo.motion_tier_desc_reduced' => 'Essential transitions only; no elastic press or shaders',
 			'ptilo.motion_tier_desc_standard' => 'Spring physics & draggable controls without GPU shaders or frame snapshots',
 			'ptilo.motion_tier_desc_rich' => 'Full FlClash physics: draggable switches, elastic press, sparkle shader & theme cross-fade',
+			'ptilo.artist_filter_all' => 'All',
+			'ptilo.artist_related_title' => 'Related Artists',
+			'ptilo.artist_related_loading' => 'Loading related artists...',
+			'ptilo.artist_related_empty' => 'No related artists yet',
+			'ptilo.image_host_auto_race' => 'Auto Race (Parfait)',
+			'ptilo.image_host_race_action' => 'Race Image Hosts',
+			'ptilo.image_host_race_subtitle' => 'Probe official host and public mirrors concurrently to pick the fastest route',
+			'ptilo.image_host_race_running' => 'Racing image host routes...',
+			'ptilo.image_host_apply_auto' => 'Use Auto (Fastest)',
+			'ptilo.layered_probe_action' => '5-Layer Connectivity Probe',
+			'ptilo.layered_probe_subtitle' => 'Diagnose System DNS, DoH/ECH, TCP 443, TLS handshake, and image routes with recommendations',
+			'ptilo.layered_probe_running' => 'Probing DNS / DoH / TCP / TLS layers...',
+			'ptilo.ws_switch_title' => 'Switch Workspace',
+			'ptilo.ws_manage_entry' => 'Manage / Create Workspace...',
+			'ptilo.ws_manage_title' => 'Workspaces',
+			'ptilo.ws_manage_desc' => 'Combine any registered Pixiv and Booru providers per workspace while keeping navigation and search state isolated.',
+			'ptilo.ws_current_badge' => 'Active',
+			'ptilo.ws_pin' => 'Pin',
+			'ptilo.ws_unpin' => 'Unpin',
+			'ptilo.ws_create_new' => 'New Workspace',
+			'ptilo.ws_edit_title' => 'Edit Workspace',
+			'ptilo.ws_name_label' => 'Workspace name',
+			'ptilo.ws_icon_label' => 'Icon',
+			'ptilo.ws_subtitle_label' => 'Subtitle',
+			'ptilo.ws_bind_providers' => 'Bound Provider Instances',
+			_ => null,
+		} ?? switch (path) {
+			'ptilo.ws_provider_count' => ({required Object ph1}) => '${ph1} provider instances bound',
 			_ => null,
 		};
 	}

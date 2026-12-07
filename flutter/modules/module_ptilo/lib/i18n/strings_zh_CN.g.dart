@@ -52,6 +52,168 @@ class Translations$ptilo$zh_CN {
 
 	// Translations
 
+	/// zh-CN: '松手进入全屏阅读器'
+	String get detail_reader_release => '松手进入全屏阅读器';
+
+	/// zh-CN: '继续左滑进入阅读器'
+	String get detail_reader_swipe => '继续左滑进入阅读器';
+
+	/// zh-CN: '下一条评论'
+	String get detail_comment_next => '下一条评论';
+
+	/// zh-CN: '同步推荐历史（WebDAV）'
+	String get recommend_history_sync => '同步推荐历史（WebDAV）';
+
+	/// zh-CN: '阅读同步恢复密钥'
+	String get recommend_history_sync_key => '阅读同步恢复密钥';
+
+	/// zh-CN: '使用同步设置中的 WebDAV 地址，并输入 CMP 的恢复密钥。'
+	String get recommend_history_sync_hint => '使用同步设置中的 WebDAV 地址，并输入 CMP 的恢复密钥。';
+
+	/// zh-CN: '推荐历史'
+	String get recommend_history => '推荐历史';
+
+	/// zh-CN: '定位批次'
+	String get recommend_history_locate => '定位批次';
+
+	/// zh-CN: '批次 ID、时间戳或 UTC 日期'
+	String get recommend_history_locate_hint => '批次 ID、时间戳或 UTC 日期';
+
+	/// zh-CN: '保留策略'
+	String get recommend_history_retention => '保留策略';
+
+	/// zh-CN: '最多保留批次（1–5000）'
+	String get recommend_history_max_batches => '最多保留批次（1–5000）';
+
+	/// zh-CN: '最多保留天数（0 表示不限）'
+	String get recommend_history_max_age => '最多保留天数（0 表示不限）';
+
+	/// zh-CN: '导入 Shaft 快照'
+	String get recommend_history_shaft => '导入 Shaft 快照';
+
+	/// zh-CN: '清空当前类型'
+	String get recommend_history_clear => '清空当前类型';
+
+	/// zh-CN: '删除批次'
+	String get recommend_history_delete => '删除批次';
+
+	/// zh-CN: '插画 · 漫画 · 画师'
+	String get recommend_history_illust => '插画 · 漫画 · 画师';
+
+	/// zh-CN: '画师'
+	String get recommend_history_artist => '画师';
+
+	/// zh-CN: '小说'
+	String get recommend_history_novel => '小说';
+
+	/// zh-CN: '${count} 条'
+	String recommend_history_count({required Object count}) => '${count} 条';
+
+	/// zh-CN: '已完整保存'
+	String get recommend_history_complete => '已完整保存';
+
+	/// zh-CN: '部分保存'
+	String get recommend_history_partial => '部分保存';
+
+	/// zh-CN: '没有匹配的推荐批次'
+	String get recommend_history_empty => '没有匹配的推荐批次';
+
+	/// zh-CN: '读取更多已保存内容'
+	String get recommend_history_load_saved => '读取更多已保存内容';
+
+	/// zh-CN: '尝试联网继续此批次'
+	String get recommend_history_continue => '尝试联网继续此批次';
+
+	/// zh-CN: '登录后查看推荐历史'
+	String get recommend_history_sign_in => '登录后查看推荐历史';
+
+	/// zh-CN: '推荐历史操作失败：${error}'
+	String recommend_history_failed({required Object error}) => '推荐历史操作失败：${error}';
+
+	/// zh-CN: '复制批次 ID 与时间戳'
+	String get recommend_history_copy => '复制批次 ID 与时间戳';
+
+	/// zh-CN: '此快照已导入'
+	String get recommend_history_shaft_duplicate => '此快照已导入';
+
+	/// zh-CN: '未导入：快照过期、格式不支持或不属于当前账号'
+	String get recommend_history_shaft_ignored => '未导入：快照过期、格式不支持或不属于当前账号';
+
+	/// zh-CN: '源自《${title}》推荐'
+	String recommend_related_source({required Object title}) => '源自《${title}》推荐';
+
+	/// zh-CN: '已插入 ${count} 条相关推荐'
+	String recommend_related_inserted({required Object count}) => '已插入 ${count} 条相关推荐';
+
+	/// zh-CN: '推荐画师'
+	String get recommend_artists => '推荐画师';
+
+	/// zh-CN: '进入动态时不自动刷新推荐画师'
+	String get recommend_artists_no_refresh => '进入动态时不自动刷新推荐画师';
+
+	/// zh-CN: '先恢复上次的画师；只在没有记录或手动刷新时联网'
+	String get recommend_artists_no_refresh_hint => '先恢复上次的画师；只在没有记录或手动刷新时联网';
+
+	/// zh-CN: '自动加载更多推荐'
+	String get recommend_auto_more => '自动加载更多推荐';
+
+	/// zh-CN: '滚动接近列表底部时继续加载'
+	String get recommend_auto_more_hint => '滚动接近列表底部时继续加载';
+
+	/// zh-CN: '推荐小说'
+	String get recommend_novels => '推荐小说';
+
+	/// zh-CN: '作品详情'
+	String get detail_title => '作品详情';
+
+	/// zh-CN: '无题'
+	String get detail_untitled => '无题';
+
+	/// zh-CN: '作者·推荐'
+	String get detail_artist_related => '作者·推荐';
+
+	/// zh-CN: '相关作品推荐'
+	String get detail_related => '相关作品推荐';
+
+	/// zh-CN: '阅读'
+	String get detail_read => '阅读';
+
+	/// zh-CN: '+ 关注'
+	String get detail_follow => '+ 关注';
+
+	/// zh-CN: '展开主图'
+	String get detail_restore_image => '展开主图';
+
+	/// zh-CN: '展开详情面板'
+	String get detail_restore_panels => '展开详情面板';
+
+	/// zh-CN: '展开或收起详情'
+	String get detail_toggle_panels => '展开或收起详情';
+
+	/// zh-CN: '作品评论'
+	String get detail_comments => '作品评论';
+
+	/// zh-CN: '暂无评论 · 点击发表第一条评论'
+	String get detail_comments_empty => '暂无评论 · 点击发表第一条评论';
+
+	/// zh-CN: '收藏 ${count}'
+	String detail_bookmark_count({required Object count}) => '收藏 ${count}';
+
+	/// zh-CN: '浏览 ${count}'
+	String detail_view_count({required Object count}) => '浏览 ${count}';
+
+	/// zh-CN: '弹幕数据源与过滤抽屉'
+	String get detail_danmaku => '弹幕数据源与过滤抽屉';
+
+	/// zh-CN: 'AI 增强分屏对比'
+	String get detail_ai_compare => 'AI 增强分屏对比';
+
+	/// zh-CN: '以图搜图 (SauceNAO / IQDB)'
+	String get detail_reverse_search => '以图搜图 (SauceNAO / IQDB)';
+
+	/// zh-CN: '关闭作品详情'
+	String get detail_close => '关闭作品详情';
+
 	/// zh-CN: '已保存当前外观'
 	String get current_appearance_saved => '已保存当前外观';
 
@@ -2886,6 +3048,84 @@ class Translations$ptilo$zh_CN {
 
 	/// zh-CN: '全量 FlClash 物理动效：拖拽开关、弹性按压、流光着色器、主题快照淡入'
 	String get motion_tier_desc_rich => '全量 FlClash 物理动效：拖拽开关、弹性按压、流光着色器、主题快照淡入';
+
+	/// zh-CN: '全部'
+	String get artist_filter_all => '全部';
+
+	/// zh-CN: '相关画师'
+	String get artist_related_title => '相关画师';
+
+	/// zh-CN: '正在加载相关画师...'
+	String get artist_related_loading => '正在加载相关画师...';
+
+	/// zh-CN: '暂无相关画师推荐'
+	String get artist_related_empty => '暂无相关画师推荐';
+
+	/// zh-CN: '自动择优 (Parfait 竞速)'
+	String get image_host_auto_race => '自动择优 (Parfait 竞速)';
+
+	/// zh-CN: '图片源自动测速'
+	String get image_host_race_action => '图片源自动测速';
+
+	/// zh-CN: '并发探测官方源与公共镜像的实时延迟与吞吐，自动推荐最快线路'
+	String get image_host_race_subtitle => '并发探测官方源与公共镜像的实时延迟与吞吐，自动推荐最快线路';
+
+	/// zh-CN: '正在并发测速图片线路...'
+	String get image_host_race_running => '正在并发测速图片线路...';
+
+	/// zh-CN: '应用自动择优 (AUTO)'
+	String get image_host_apply_auto => '应用自动择优 (AUTO)';
+
+	/// zh-CN: '五层连通性探测'
+	String get layered_probe_action => '五层连通性探测';
+
+	/// zh-CN: '依次定位系统 DNS、DoH/ECH、TCP 443、TLS 握手与图片源瓶颈并给出设置建议'
+	String get layered_probe_subtitle => '依次定位系统 DNS、DoH/ECH、TCP 443、TLS 握手与图片源瓶颈并给出设置建议';
+
+	/// zh-CN: '正在逐层探测 DNS / DoH / TCP / TLS...'
+	String get layered_probe_running => '正在逐层探测 DNS / DoH / TCP / TLS...';
+
+	/// zh-CN: '切换工作空间'
+	String get ws_switch_title => '切换工作空间';
+
+	/// zh-CN: '管理 / 新建工作空间…'
+	String get ws_manage_entry => '管理 / 新建工作空间…';
+
+	/// zh-CN: '工作空间管理（Workspace）'
+	String get ws_manage_title => '工作空间管理（Workspace）';
+
+	/// zh-CN: '每个工作空间自由组合全局已注册的 Pixiv / Booru 图源实例，切换空间时各自保留导航与搜索状态。'
+	String get ws_manage_desc => '每个工作空间自由组合全局已注册的 Pixiv / Booru 图源实例，切换空间时各自保留导航与搜索状态。';
+
+	/// zh-CN: '当前'
+	String get ws_current_badge => '当前';
+
+	/// zh-CN: '置顶'
+	String get ws_pin => '置顶';
+
+	/// zh-CN: '取消置顶'
+	String get ws_unpin => '取消置顶';
+
+	/// zh-CN: '新建自定义空间'
+	String get ws_create_new => '新建自定义空间';
+
+	/// zh-CN: '编辑工作空间'
+	String get ws_edit_title => '编辑工作空间';
+
+	/// zh-CN: '空间名称（如 Anime / 壁纸精选）'
+	String get ws_name_label => '空间名称（如 Anime / 壁纸精选）';
+
+	/// zh-CN: '图标缩写'
+	String get ws_icon_label => '图标缩写';
+
+	/// zh-CN: '副标题说明'
+	String get ws_subtitle_label => '副标题说明';
+
+	/// zh-CN: '绑定图源实例（自由组合）'
+	String get ws_bind_providers => '绑定图源实例（自由组合）';
+
+	/// zh-CN: '已绑定 $ph1 个图源实例'
+	String ws_provider_count({required Object ph1}) => '已绑定 ${ph1} 个图源实例';
 }
 
 /// The flat map containing all translations for locale <zh-CN>.
@@ -2896,6 +3136,60 @@ class Translations$ptilo$zh_CN {
 extension on Translations {
 	dynamic _flatMapFunction(String path) {
 		return switch (path) {
+			'ptilo.detail_reader_release' => '松手进入全屏阅读器',
+			'ptilo.detail_reader_swipe' => '继续左滑进入阅读器',
+			'ptilo.detail_comment_next' => '下一条评论',
+			'ptilo.recommend_history_sync' => '同步推荐历史（WebDAV）',
+			'ptilo.recommend_history_sync_key' => '阅读同步恢复密钥',
+			'ptilo.recommend_history_sync_hint' => '使用同步设置中的 WebDAV 地址，并输入 CMP 的恢复密钥。',
+			'ptilo.recommend_history' => '推荐历史',
+			'ptilo.recommend_history_locate' => '定位批次',
+			'ptilo.recommend_history_locate_hint' => '批次 ID、时间戳或 UTC 日期',
+			'ptilo.recommend_history_retention' => '保留策略',
+			'ptilo.recommend_history_max_batches' => '最多保留批次（1–5000）',
+			'ptilo.recommend_history_max_age' => '最多保留天数（0 表示不限）',
+			'ptilo.recommend_history_shaft' => '导入 Shaft 快照',
+			'ptilo.recommend_history_clear' => '清空当前类型',
+			'ptilo.recommend_history_delete' => '删除批次',
+			'ptilo.recommend_history_illust' => '插画 · 漫画 · 画师',
+			'ptilo.recommend_history_artist' => '画师',
+			'ptilo.recommend_history_novel' => '小说',
+			'ptilo.recommend_history_count' => ({required Object count}) => '${count} 条',
+			'ptilo.recommend_history_complete' => '已完整保存',
+			'ptilo.recommend_history_partial' => '部分保存',
+			'ptilo.recommend_history_empty' => '没有匹配的推荐批次',
+			'ptilo.recommend_history_load_saved' => '读取更多已保存内容',
+			'ptilo.recommend_history_continue' => '尝试联网继续此批次',
+			'ptilo.recommend_history_sign_in' => '登录后查看推荐历史',
+			'ptilo.recommend_history_failed' => ({required Object error}) => '推荐历史操作失败：${error}',
+			'ptilo.recommend_history_copy' => '复制批次 ID 与时间戳',
+			'ptilo.recommend_history_shaft_duplicate' => '此快照已导入',
+			'ptilo.recommend_history_shaft_ignored' => '未导入：快照过期、格式不支持或不属于当前账号',
+			'ptilo.recommend_related_source' => ({required Object title}) => '源自《${title}》推荐',
+			'ptilo.recommend_related_inserted' => ({required Object count}) => '已插入 ${count} 条相关推荐',
+			'ptilo.recommend_artists' => '推荐画师',
+			'ptilo.recommend_artists_no_refresh' => '进入动态时不自动刷新推荐画师',
+			'ptilo.recommend_artists_no_refresh_hint' => '先恢复上次的画师；只在没有记录或手动刷新时联网',
+			'ptilo.recommend_auto_more' => '自动加载更多推荐',
+			'ptilo.recommend_auto_more_hint' => '滚动接近列表底部时继续加载',
+			'ptilo.recommend_novels' => '推荐小说',
+			'ptilo.detail_title' => '作品详情',
+			'ptilo.detail_untitled' => '无题',
+			'ptilo.detail_artist_related' => '作者·推荐',
+			'ptilo.detail_related' => '相关作品推荐',
+			'ptilo.detail_read' => '阅读',
+			'ptilo.detail_follow' => '+ 关注',
+			'ptilo.detail_restore_image' => '展开主图',
+			'ptilo.detail_restore_panels' => '展开详情面板',
+			'ptilo.detail_toggle_panels' => '展开或收起详情',
+			'ptilo.detail_comments' => '作品评论',
+			'ptilo.detail_comments_empty' => '暂无评论 · 点击发表第一条评论',
+			'ptilo.detail_bookmark_count' => ({required Object count}) => '收藏 ${count}',
+			'ptilo.detail_view_count' => ({required Object count}) => '浏览 ${count}',
+			'ptilo.detail_danmaku' => '弹幕数据源与过滤抽屉',
+			'ptilo.detail_ai_compare' => 'AI 增强分屏对比',
+			'ptilo.detail_reverse_search' => '以图搜图 (SauceNAO / IQDB)',
+			'ptilo.detail_close' => '关闭作品详情',
 			'ptilo.current_appearance_saved' => '已保存当前外观',
 			'ptilo.current_appearance_save_failed' => '无法保存外观，请重试。',
 			'ptilo.save_current_appearance' => '保存当前外观',
@@ -3354,6 +3648,8 @@ extension on Translations {
 			'ptilo.novel_reader_module_not_loaded_res_errormessage' => ({required Object ph1}) => '未装配小说阅读器模块：${ph1}',
 			'ptilo.novel_reader_typography_independent_fallback' => '小说阅读器排版（独立回退）',
 			'ptilo.novel_recommendation_feed_novels_length' => ({required Object ph1}) => '小说推荐流（${ph1}）',
+			_ => null,
+		} ?? switch (path) {
 			'ptilo.novels' => '小说作品',
 			'ptilo.novels_novelcount' => ({required Object ph1}) => '小说 ${ph1}',
 			'ptilo.oauth_sign_in_succeeded_account_activated' => 'OAuth 登录成功，已激活账号',
@@ -3408,8 +3704,6 @@ extension on Translations {
 			'ptilo.post_a_comment_and_sync_danmaku' => '发表评论并同步弹幕...',
 			'ptilo.prefer_cloud' => '以云端为准',
 			'ptilo.prefer_local' => '以本地为准',
-			_ => null,
-		} ?? switch (path) {
 			'ptilo.primary_secondary_tertiary_semantic_swatches_update_live' => 'Primary / Secondary / Tertiary 语义色块实时联动',
 			'ptilo.prisma_cross_site_aggregation' => 'Prisma 跨站聚合',
 			'ptilo.prisma_extension_sites_multi_source_adapters_sources_length_sites_inherited' => ({required Object ph1}) => 'Prisma 扩展站点与多图源适配（已继承 ${ph1} 站）',
@@ -3843,6 +4137,34 @@ extension on Translations {
 			'ptilo.motion_tier_desc_reduced' => '仅保留必要状态切换，关闭弹性与着色器',
 			'ptilo.motion_tier_desc_standard' => '启用弹簧物理与拖拽开关，不加载 GPU 着色器与整帧快照',
 			'ptilo.motion_tier_desc_rich' => '全量 FlClash 物理动效：拖拽开关、弹性按压、流光着色器、主题快照淡入',
+			'ptilo.artist_filter_all' => '全部',
+			'ptilo.artist_related_title' => '相关画师',
+			'ptilo.artist_related_loading' => '正在加载相关画师...',
+			'ptilo.artist_related_empty' => '暂无相关画师推荐',
+			'ptilo.image_host_auto_race' => '自动择优 (Parfait 竞速)',
+			'ptilo.image_host_race_action' => '图片源自动测速',
+			'ptilo.image_host_race_subtitle' => '并发探测官方源与公共镜像的实时延迟与吞吐，自动推荐最快线路',
+			'ptilo.image_host_race_running' => '正在并发测速图片线路...',
+			'ptilo.image_host_apply_auto' => '应用自动择优 (AUTO)',
+			'ptilo.layered_probe_action' => '五层连通性探测',
+			'ptilo.layered_probe_subtitle' => '依次定位系统 DNS、DoH/ECH、TCP 443、TLS 握手与图片源瓶颈并给出设置建议',
+			'ptilo.layered_probe_running' => '正在逐层探测 DNS / DoH / TCP / TLS...',
+			'ptilo.ws_switch_title' => '切换工作空间',
+			'ptilo.ws_manage_entry' => '管理 / 新建工作空间…',
+			'ptilo.ws_manage_title' => '工作空间管理（Workspace）',
+			'ptilo.ws_manage_desc' => '每个工作空间自由组合全局已注册的 Pixiv / Booru 图源实例，切换空间时各自保留导航与搜索状态。',
+			'ptilo.ws_current_badge' => '当前',
+			'ptilo.ws_pin' => '置顶',
+			'ptilo.ws_unpin' => '取消置顶',
+			'ptilo.ws_create_new' => '新建自定义空间',
+			'ptilo.ws_edit_title' => '编辑工作空间',
+			'ptilo.ws_name_label' => '空间名称（如 Anime / 壁纸精选）',
+			'ptilo.ws_icon_label' => '图标缩写',
+			'ptilo.ws_subtitle_label' => '副标题说明',
+			'ptilo.ws_bind_providers' => '绑定图源实例（自由组合）',
+			_ => null,
+		} ?? switch (path) {
+			'ptilo.ws_provider_count' => ({required Object ph1}) => '已绑定 ${ph1} 个图源实例',
 			_ => null,
 		};
 	}
