@@ -17,7 +17,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | **Depth 0** | 动态首页 · 瀑布流 · 全部关注 | `baseline_landscape_07_following.png` / `baseline_portrait_07_following.png` | `venire_landscape_07_following_masonry.png` / `venire_portrait_07_following_masonry.png` | 已落盘；离线样本，待完整视觉验收 |
 | **Depth 0** | 动态首页 · 社交信息流 · 公开关注 | `baseline_landscape_07_following.png` / `baseline_portrait_07_following.png` | `venire_landscape_07_following_social.png` / `venire_portrait_07_following_social.png` | 已落盘；基线未区分公开信息流 |
-| **Depth 1** | 快速回顾（从动态 `▶` 直达：网格 / 卡片栈深拉） | `baseline_landscape_20_quick_review_grid.png` / `baseline_portrait_20_quick_review_grid.png` / `baseline_*_21_quick_review_stack_lab.png` | `venire_*_20_quick_review.png` / `venire_*_21_quick_review_expanded.png` | 已落盘；CMP `21` 是实验室，仅作参考 |
+| **Depth 1** | 快速回顾（从动态 `▶` 直达：网格 / 卡片栈深拉） | `baseline_landscape_20_quick_review_grid.png` / `baseline_portrait_20_quick_review_grid.png` / `baseline_*_21_quick_review_stack_lab.png` | `venire_*_20_quick_review.png` / `venire_*_21_quick_review_expanded.png` | 已落盘；本轮重拍确认原版 `21` 当前仍是完整卡片栈实验室（非采集参数问题），Venire 侧为简化手感横条，属 C 类退化；基线不覆盖，详见 detail_readers 报告 |
 | **Depth 1** | 工作区气泡与快捷中枢 | `baseline_landscape_02_workspace_bubbles_and_hub.png` / `baseline_portrait_02_workspace_bubbles_and_hub.png` | 无独立 `02` 捕获 | 未验收 |
 | **Depth 2** | 从动态打开画师工作区 | `baseline_*_49_workspace_artist.png`（CMP 另含已打开的作品详情） | `venire_landscape_49_workspace_artist_bubble.png` / `venire_portrait_49_workspace_artist_bubble.png` | 见第 6 节 |
 | **Depth 2** | 作品详情（横屏侧栏停靠 / 竖屏悬浮居中） | `baseline_landscape_46_inspector_illust_side.png` / `baseline_portrait_47_inspector_illust_floating.png` | `venire_landscape_46_detail_inspector.png` / `venire_portrait_46_detail_inspector.png` | 见第 6 节 |

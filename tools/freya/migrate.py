@@ -2,7 +2,10 @@
 """Offline, guarded macOS Freya cutover. Defaults to a read-only assessment."""
 import argparse
 import contextlib
-import fcntl
+try:
+    import fcntl
+except ImportError:  # Windows: dry-run only; maintenance() is unreachable there
+    fcntl = None
 import hashlib
 import json
 import os
@@ -24,7 +27,7 @@ class Unsafe(RuntimeError):
 PTILO = {"ptilo_room.db": "room-v1", "ptilo_rust.db": "rust-v1"}
 ROSSI_DB = "db/breeze_db.sqlite3"
 BACKUP_MANIFEST = ".freya-manifest.json"
-ACTIVE_MODES = {"rossi": "rossi-v1", "ptilo": "room-v1"}
+ACTIVE_MODES = {"rossi": {"rossi-v1"}, "ptilo": {"room-v1", "dual-v1"}}
 ROSSI_ROOTS = ("com.hibernalglow.rossi", "com.hibernalglow.venire", "dev.venire.venireUnified")
 
 
@@ -49,7 +52,7 @@ def inventory(src, domain):
         key = path.relative_to(src).as_posix()
         if domain == "rossi" and key.split("/")[0] not in ("db", "files", "zephyr"):
             return
-        if (path.name.endswith(("-shm", ".lck", ".lock")) or
+        if (path.name.endswith(("-shm", ".lck", ".lock", ".log")) or
                 key in {"db/breeze_db/lock.mdb", "files/mt_bench_models",
                         "image_cache", "cache", "crash-reports"}):
             return
@@ -73,8 +76,11 @@ def strategy(domain, files):
             raise Unsafe("找不到 Rossi SQLite 主库；旧 ObjectBox 走显式导入")
         return "rossi-v1"
     candidates = set(files).intersection(PTILO)
-    if len(candidates) != 1 or ({"ptilo.db", "ptilo_desktop.db"} & files.keys()):
+    if not candidates or ({"ptilo.db", "ptilo_desktop.db"} & files.keys()):
         raise Unsafe("Ptilo 存在多库或无法辨别唯一权威库；不自动合并或换引擎")
+    if candidates == set(PTILO):
+        # Room 与 Rust 各管各的表，同时迁移，不合并。
+        return "dual-v1"
     mode = PTILO[candidates.pop()]
     if mode != "room-v1":
         raise Unsafe("当前 CMP 仍需要 Room；未通过 Rust 单库启动验证，不自动切换")
@@ -124,7 +130,11 @@ def verify_databases(stage):
 
 
 def rebase_rossi_downloads(stage, src, target):
-    """Repoint only downloads copied from this source; never adopt Breeze files."""
+    """Repoint only downloads copied from this source.
+
+    Breeze downloads (ADR-0019) stay read-only references in place: never
+    copied, rebased or covered by backup/rollback. Any other path is refused.
+    """
     relative_root = Path("files/downloads")
     old_root = src / relative_root
     with contextlib.closing(sqlite3.connect(stage / ROSSI_DB)) as db, db:
@@ -139,6 +149,9 @@ def rebase_rossi_downloads(stage, src, target):
             "SELECT id,storageRoot FROM UnifiedComicDownload WHERE NOT deleted"
         ):
             path = Path(stored)
+            # Breeze downloads stay read-only references in place; never copied or rebased.
+            if path.is_absolute() and path.is_relative_to(src.parent / "com.zephyr.breeze/files/downloads"):
+                continue
             if not path.is_absolute() or ".." in path.parts or not path.is_relative_to(old_root):
                 raise Unsafe("下载指向未确认的旧目录（可能为 Breeze 或外部路径），不自动激活")
             suffix = path.relative_to(old_root)
@@ -164,15 +177,38 @@ def copy_manifest(src, stage, files):
         target.chmod(0o600)
 
 
-def roots(home):
-    support = home / "Library/Application Support"
-    return support, support / "Freya"
+APPLY_PLATFORMS = {"darwin"}  # ADR-0019 发布顺序：Windows/Linux 尚未放行切换
 
 
-def legacy_candidates(home, domain):
+def roots(home, platform=None, environ=None):
+    """按 ADR-0019 根目录表返回 (父目录, Freya 根)。"""
+    platform = platform or sys.platform
+    environ = os.environ if environ is None else environ
+    if platform == "darwin":
+        support = home / "Library/Application Support"
+        return support, support / "Freya"
+    if platform == "win32":
+        local = environ.get("LOCALAPPDATA", "")
+        if not local or not Path(local).is_absolute():
+            raise Unsafe("LOCALAPPDATA 未设置或不是绝对路径")
+        support = Path(local)
+        return support, support / "Freya"
+    if platform.startswith("linux"):
+        xdg = environ.get("XDG_DATA_HOME", "")
+        # XDG 规范：相对路径视为无效，回落默认值
+        support = Path(xdg) if xdg and Path(xdg).is_absolute() else home / ".local/share"
+        return support, support / "freya"
+    raise Unsafe(f"未接线的平台: {platform}")
+
+
+def legacy_candidates(home, domain, platform=None):
     if domain == "ptilo":
         return [home / ".ptilo"]
-    support, _ = roots(home)
+    platform = platform or sys.platform
+    if platform != "darwin":
+        # Windows 便携目录须显式 --source；Linux 目录名待与 identity_paths.dart 对齐
+        raise Unsafe("该平台的 Rossi 旧数据来源尚未接线")
+    support, _ = roots(home, platform)
     return [support / name for name in ROSSI_ROOTS]
 
 
@@ -198,7 +234,7 @@ def select(home, domain, quiet=active_open_files):
     if any(other != files for other in choices.values()):
         raise Unsafe("检测到独立版与内嵌版数据分叉；请先对账，不自动选边")
     mode = strategy(domain, files)
-    if domain == "ptilo":
+    if domain == "ptilo" and mode == "room-v1":
         config = src / "rust_bridge_config.properties"
         if "rust_bridge_config.properties" in files:
             for line in config.read_text(encoding="iso-8859-1").splitlines():
@@ -320,7 +356,7 @@ def validate_rollback(home, meta, domain, gate, quiet):
     if (not isinstance(recorded, list) or not recorded or
             any(not isinstance(path, str) or path not in allowed for path in recorded) or
             len(recorded) != len(set(recorded)) or source not in recorded or
-            mode != ACTIVE_MODES[domain] or gate.read_text(encoding="utf-8").strip() != mode or
+            mode not in ACTIVE_MODES[domain] or gate.read_text(encoding="utf-8").strip() != mode or
             not isinstance(files, dict) or not files):
         raise Unsafe("备份清单来源或布局不符；不自动回退")
     backed_up = inventory(backup, domain)
@@ -358,8 +394,8 @@ def main():
     action.add_argument("--apply", action="store_true", help="只在应用与后台任务均退出后执行")
     action.add_argument("--rollback", action="store_true", help="应用均退出后切回保留的旧路径")
     args = parser.parse_args()
-    if sys.platform != "darwin":
-        parser.exit(2, "当前只启用 macOS 数据切换。\n")
+    if sys.platform not in APPLY_PLATFORMS and (args.apply or args.rollback):
+        parser.exit(2, "ADR-0019 尚未放行该平台切换；只允许 dry-run。\n")
     try:
         if args.apply:
             bridge = None

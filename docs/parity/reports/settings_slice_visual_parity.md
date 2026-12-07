@@ -46,7 +46,7 @@
 | :--- | :--- | :--- | :--- |
 | 1. 表面层级与容器 | 暖白 `surfaceBright` 无边框分组卡、左右留白一致 | 同为无边框暖白，容器形态接近；未见误加 `Card.outlined` | 结构层 PASS（色值未量化） |
 | 2. 异形徽章与几何比例 | Hero 徽章、主题预览卡、About 羽毛徽章等异形元素 | About 徽章由羽毛圆徽变为八角 cookie；主题预设由 3 列网格变整行；多处几何偏移 | FIX（P1） |
-| 3. 主视觉微件与预览 | 导航预览线框、卡片预览大卡、翻译引擎胶囊矩阵 | 预览线框简化；翻译胶囊由双列变整行；36 页基线为空、Venire 有完整内容 | FIX（P1） |
+| 3. 主视觉微件与预览 | 导航预览线框、卡片预览大卡、翻译引擎胶囊矩阵 | 预览线框简化；翻译胶囊由双列变整行；36 页基线已补拍并完整渲染，现有真实控件差异见逐场景记录 | FIX（P1） |
 | 4. 排版层级与信息密度 | 标题/副标题文案固定；36 有内容、40 为「屏蔽管理」 | 大量副标题与条目文案不一致；40 标题变「收藏与屏蔽」；63 类文案差异在本切片为选项名差异 | FIX（P1：文案） |
 | 5. 交互态与动效 | 选中胶囊浅绿填充、关闭态带 `✗`、筛选标签为浅绿 | 多处关闭态改为普通描边、筛选项带 `✓`、选中态偏深绿 | FIX（P1：选中态） |
 | 6. 双端视口与深浅主题 | 桌面 + 移动 + 深浅 | 本轮未逐张查看移动端/深色截图 | 未核对 |
@@ -65,7 +65,7 @@
 | `33_settings_cards` | `settings.section.cards` | 同界面 | 基线底部预览卡为大尺寸浅绿渐变卡，Venire 为较小深绿渐变卡；「卡片信息样式」选项文案由「图下信息栏 / 图片叠层 / 纯图」变为「浮层信息 / 下方信息栏 / 纯图概览」。 | FIX（P1：预览/文案） |
 | `34_settings_reader` | `settings.section.reader` | 同界面 | 控件集合（阅读器、翻页方向、字号）一致；副标题由「多图查看方式、阅读方向与小说阅读偏好」变为「多图查看引擎、阅读方向、操作绑定与小说阅读器排版」，整体密度略变。 | FIX（P1：文案） |
 | `35_settings_browse` | `settings.section.browse` | 同界面 | 基线关闭态开关带 `✗` 图标，Venire 为普通描边；「足道历史」等文案略有差异；副标题增加「瀑布流新作标记」。 | FIX（P1：关闭态） |
-| `36_settings_quick_review` | `settings.section.quick_review` | 同界面（内容缺失） | **基线截图只有标题、副标题与「1/4」胶囊，下方全部为空**；Venire 有完整内容（浏览布局、开关、作品类型、作品来源）。两侧并非同一内容状态，不能据此判 1:1。 | FIX（P1：基线内容缺失） |
+| `36_settings_quick_review` | `settings.section.quick_review` | 同界面（已对齐状态） | 原基线采集时 `QuickReviewSettingsDetailPane` 的 `LaunchedEffect` 尚未完成 IO（`saved == null`，`if (saved != null)` 整块内容未渲染），只剩标题/副标题/「1/4」胶囊。已给该场景加 `settleRealIoMs = 500L` 重拍并覆盖 `baseline_desktop_36_settings_quick_review.png`（尺寸 1280×840；移动端基线与重拍图字节一致，未改）。重拍后两侧均为完整快速回顾设置页，可进行真实 1:1 核对；仍存真实差异：「完成后进入下一批」基线为关（带 `✗`）、Venire 为开；「作品来源」基线为横向胶囊（关注动态/收藏/浏览历史/收藏与历史）、Venire 为整行堆叠；基线「浏览布局」行带网格图标、Venire 无。 | FIX（P1：开关状态/选项排布；基线空态已消除） |
 | `38_settings_ai_translate` | `settings.section.ai_translate` | 同界面 | 基线引擎/翻译风格胶囊为双列网格且有「默认翻译引擎」小标题，Venire 为整行堆叠且无该小标题；副标题文案不同。 | FIX（P1：胶囊布局） |
 | `40_settings_mutes` | `settings.section.mute` | 同界面 | 基线标题「屏蔽管理」、Venire「收藏与屏蔽」；基线三标签计数均为 0 且为「添加标签黑名单」空态卡，Venire「标签屏蔽(1)」并显示规则列表与说明文字。 | FIX（P1：标题/结构/状态） |
 | `42_settings_download` | `settings.section.download` | 同界面 | 基线副标题「GUI 与 CLI 共享 SQLite 任务队列配置」，Venire 为「下载目录、命名模板可逆迁移、并发线程与动画格式与分类」；文件名模板由 `{id}_{title}_{page}` 变为 `(source)/(artist)/(id)/(title)_p{page}.{ext}` 且多「应用」按钮。 | FIX（P1：模板/文案） |
@@ -77,9 +77,9 @@
 
 ### 剩余差异与整改记录
 
-- 本轮**未修改任何 `flutter/` 或 `vendor/` 代码**（任务约束），上述 FIX 均待修复与复拍。
-- 高频 P1：①副标题/选项文案不一致（theme/appearance/navigation/pulse_hub/cards/download/about 等）；②选中态与关闭态表达（35/40/29/39）；③主视觉微件（31 线框、33 预览卡、38 胶囊矩阵、36 基线空态）。
-- `36_settings_quick_review` 的基线只有标题与副标题、无内容，属于**截图状态不一致**，不能用 Venire 有内容来证明还原；需要补拍同状态基线。
+- 本轮**未修改 `flutter/` 代码，也未改任何 UI 组件**；仅在 `vendor/ptilo` 视觉审计测试里给 `36_settings_quick_review` 的 `runVisualAuditCapture` 增加 `settleRealIoMs = 500L`，并据此重拍、覆盖桌面基线（原图已备份至 `/tmp/venire-baseline-backup/`）。其余 FIX 仍待修复与复拍。
+- 高频 P1：①副标题/选项文案不一致（theme/appearance/navigation/pulse_hub/cards/download/about 等）；②选中态与关闭态表达（35/40/29/39）；③主视觉微件（31 线框、33 预览卡、38 胶囊矩阵；36 已由「基线空态」转为真实控件差异）。
+- `36_settings_quick_review` 的基线空态已修复：重拍后原版完整渲染「浏览与交互 / 作品来源与已读过滤」等分区，与 Venire 同状态；剩余开关状态与选项排布差异为真实 UI 差异，仍判 FIX，不可据此宣称 1:1。
 - `27_settings_network`、`43_settings_backup_restore` 判为结构层 PASS，但色值/逐像素未量化，且第 6 维未核对，不据此宣称 1:1 或升 `VERIFIED`。
 - 本轮**不将任何一条升为 `VERIFIED`**。
 
