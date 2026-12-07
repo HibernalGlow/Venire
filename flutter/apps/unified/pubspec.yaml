@@ -14,6 +14,7 @@ dependencies:
   venire_shell_ui: any
   module_rossi: any
   module_ptilo: any
+  module_fushi: any
   module_prisma: any
 
 dev_dependencies:

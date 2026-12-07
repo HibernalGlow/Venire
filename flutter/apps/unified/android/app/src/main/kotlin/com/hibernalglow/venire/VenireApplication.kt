@@ -47,7 +47,7 @@ class VenireApplication : Application() {
 
     fun createModuleEngine(
         context: Context,
-        initialRoute: String,
+        entryModuleId: String?,
     ): FlutterEngine {
         val dartEntrypoint = DartExecutor.DartEntrypoint(
             FlutterInjector.instance().flutterLoader().findAppBundlePath(),
@@ -55,7 +55,9 @@ class VenireApplication : Application() {
         )
         val options = FlutterEngineGroup.Options(context)
             .setDartEntrypoint(dartEntrypoint)
-            .setInitialRoute(initialRoute)
+            // The embedded Rossi router also reads the engine's initial route.
+            .setInitialRoute("/")
+            .setDartEntrypointArgs(listOfNotNull(entryModuleId))
         return engineGroup.createAndRunEngine(options)
     }
 
@@ -86,7 +88,6 @@ class VenireApplication : Application() {
             addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-            putExtra(EXTRA_MODULE_ID, moduleId)
         }
         fromContext.startActivity(intent)
         return true
@@ -147,7 +148,6 @@ class VenireApplication : Application() {
             action = Intent.ACTION_VIEW
             addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            putExtra(EXTRA_MODULE_ID, moduleId)
         }
 
         val info = ShortcutInfo.Builder(context, "venire_shortcut_$moduleId")
@@ -203,6 +203,5 @@ class VenireApplication : Application() {
 
     companion object {
         const val CHANNEL_NAME = "dev.venire/window_router"
-        const val EXTRA_MODULE_ID = "venire_module_id"
     }
 }
