@@ -15,6 +15,9 @@ import 'package:zephyr/service/reader/external_reader_media.dart';
 import 'package:zephyr/service/venire_workspace_scope.dart';
 import 'package:zephyr/workspace/workspace.dart';
 
+export 'package:zephyr/service/app_identity/freya_preferences.dart'
+    show installFreyaPreferencesBackend, installFreyaPreferencesBackendAsync;
+
 /// Rossi 隔离模块适配入口：
 /// - 真实运行时（`embeddedFullRossi: true`）直接惰性拉起完整 Rossi（Rust `windcore`/FRB 2.12.0 +
 ///   SQLite + BLoC + 书架 + 泳道工作区 + Breeze JS 插件 + 阅读器），0 阉割嵌入 Venire；

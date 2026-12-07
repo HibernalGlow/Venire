@@ -29,6 +29,10 @@ class VenireApplication : Application() {
         PtiloAndroidBridgeHost(applicationContext)
     }
 
+    val freyaStoreHost: FreyaStoreHost by lazy {
+        FreyaStoreHost(applicationContext)
+    }
+
     private data class PendingHandoff(
         val targetModuleId: String,
         val uri: String,
