@@ -271,17 +271,82 @@ unsafe fn read_c_str<'a>(ptr: *const c_char) -> Option<&'a str> {
     unsafe { CStr::from_ptr(ptr).to_str().ok() }
 }
 
-/// 创建 Rust 气泡状态机实例。`init_json` 为空指针时使用默认配置。
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn venire_bubbles_engine_new(init_json: *const c_char) -> *mut BubbleEngine {
-    let engine = match unsafe { read_c_str(init_json) }
-        .and_then(|s| serde_json::from_str::<EngineInitPayload>(s).ok())
-    {
-        Some(p) => BubbleEngine::new(
+/// 供 FRB 与 C-ABI 共享的纯 Rust 引擎构造入口。
+pub(crate) fn create_engine_from_json(raw: &str) -> BubbleEngine {
+    match serde_json::from_str::<EngineInitPayload>(raw) {
+        Ok(p) => BubbleEngine::new(
             p.initial_workspaces,
             p.initial_selected_id,
             p.retention_config,
         ),
+        Err(_) => BubbleEngine::new(Vec::new(), None, WorkspaceRetentionConfig::default()),
+    }
+}
+
+/// 供 FRB 与 C-ABI 共享的纯 Rust 命令分发入口。
+pub(crate) fn dispatch_engine_json(engine: &mut BubbleEngine, raw: &str) -> String {
+    let cmd: EngineCommand = match serde_json::from_str(raw) {
+        Ok(c) => c,
+        Err(err) => {
+            return serde_json::to_string(&DispatchResponse {
+                ok: false,
+                error: Some(format!("parse error: {err}")),
+                result: None,
+                snapshot: Some(engine.snapshot()),
+            })
+            .unwrap();
+        }
+    };
+
+    let result = execute_engine_command(engine, cmd);
+    serde_json::to_string(&DispatchResponse {
+        ok: true,
+        error: None,
+        result,
+        snapshot: Some(engine.snapshot()),
+    })
+    .unwrap()
+}
+
+/// 供 FRB 与 C-ABI 共享的纯 Rust 快照序列化入口。
+pub(crate) fn snapshot_engine_json(engine: &BubbleEngine) -> String {
+    serde_json::to_string(&engine.snapshot()).unwrap()
+}
+
+/// 供 FRB 与 C-ABI 共享的纯 Rust 摆位裁决入口。
+pub(crate) fn resolve_placement_json(raw: &str) -> String {
+    let Ok(input) = serde_json::from_str::<MobileBubblePlacementInput>(raw) else {
+        return "{}".to_string();
+    };
+    let decision = resolve_mobile_bubble_placement(input);
+    serde_json::to_string(&decision).unwrap()
+}
+
+/// 供 FRB 与 C-ABI 共享的纯 Rust 内存估算入口。
+pub(crate) fn estimate_bytes_json(raw: &str) -> i64 {
+    match serde_json::from_str::<EstimateBytesRequest>(raw) {
+        Ok(EstimateBytesRequest::Artist {
+            works_count,
+            bookmarks_count,
+            artwork_tabs_count,
+        }) => estimate_artist_workspace_bytes(works_count, bookmarks_count, artwork_tabs_count),
+        Ok(EstimateBytesRequest::Novel {
+            text_chars,
+            image_count,
+        }) => estimate_novel_workspace_bytes(text_chars, image_count),
+        Ok(EstimateBytesRequest::SpecialPanel {
+            item_count,
+            has_detail_open,
+        }) => estimate_special_panel_bytes(item_count, has_detail_open),
+        Err(_) => crate::retention::DEFAULT_WORKSPACE_BASE_BYTES,
+    }
+}
+
+/// 创建 Rust 气泡状态机实例。`init_json` 为空指针时使用默认配置。
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn venire_bubbles_engine_new(init_json: *const c_char) -> *mut BubbleEngine {
+    let engine = match unsafe { read_c_str(init_json) } {
+        Some(raw) => create_engine_from_json(raw),
         None => BubbleEngine::new(Vec::new(), None, WorkspaceRetentionConfig::default()),
     };
     Box::into_raw(Box::new(engine))
@@ -324,23 +389,14 @@ pub unsafe extern "C" fn venire_bubbles_engine_dispatch(
             .unwrap(),
         );
     };
+    into_c_string(dispatch_engine_json(engine, raw))
+}
 
-    let cmd: EngineCommand = match serde_json::from_str(raw) {
-        Ok(c) => c,
-        Err(err) => {
-            return into_c_string(
-                serde_json::to_string(&DispatchResponse {
-                    ok: false,
-                    error: Some(format!("parse error: {err}")),
-                    result: None,
-                    snapshot: Some(engine.snapshot()),
-                })
-                .unwrap(),
-            );
-        }
-    };
-
-    let result: Option<serde_json::Value> = match cmd {
+fn execute_engine_command(
+    engine: &mut BubbleEngine,
+    cmd: EngineCommand,
+) -> Option<serde_json::Value> {
+    match cmd {
         EngineCommand::OpenArtist {
             artist_id,
             artist_name,
@@ -579,17 +635,7 @@ pub unsafe extern "C" fn venire_bubbles_engine_dispatch(
             let ok = BubbleEngine::clear_persisted_file(std::path::Path::new(&path)).is_ok();
             Some(serde_json::Value::Bool(ok))
         }
-    };
-
-    into_c_string(
-        serde_json::to_string(&DispatchResponse {
-            ok: true,
-            error: None,
-            result,
-            snapshot: Some(engine.snapshot()),
-        })
-        .unwrap(),
-    )
+    }
 }
 
 /// 读取当前引擎快照 JSON。

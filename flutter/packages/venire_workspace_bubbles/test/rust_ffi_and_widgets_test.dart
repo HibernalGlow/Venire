@@ -5,7 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 
 void main() {
-  test('原生 Rust 核心 FFI 已激活，且支持 Rossi/第三方自定义工作区与滑动快切', () {
+  setUpAll(() async {
+    await ensureVenireBubblesRustInitialized();
+  });
+
+  test('原生 Rust 核心 FRB 已激活，且支持 Rossi/第三方自定义工作区与滑动快切', () {
     final controller = WorkspaceBubbleController();
     addTearDown(controller.dispose);
 
