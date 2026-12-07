@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:module_ptilo/i18n/strings.g.dart';
 
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 
@@ -10,7 +10,7 @@ import 'src/ptilo_android_channel_transport.dart';
 import 'src/ptilo_interactive_workspace.dart';
 import 'src/ptilo_settings_store.dart';
 
-export 'package:ptilo_jvm/ptilo_jvm.dart'
+export 'package:ptilo_bridge/ptilo_bridge.dart'
     show
         LoopbackPtiloTransport,
         PtiloCoreClient,
