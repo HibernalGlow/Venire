@@ -215,4 +215,199 @@ extension PtiloCoreClientExternalSitesExtensions on PtiloCoreClient {
     if (baseUrl != null && baseUrl.isNotEmpty) 'baseUrl': baseUrl,
     if (proxyUrl != null && proxyUrl.isNotEmpty) 'proxyUrl': proxyUrl,
   });
+
+  Future<Map<String, Object?>> getExternalSiteCapabilitiesRust({
+    required String engine,
+    String? sourceId,
+  }) => _invokeExternalDataMap('booru.capabilities', {
+    'engine': engine,
+    if (sourceId != null && sourceId.isNotEmpty) 'sourceId': sourceId,
+  });
+
+  Future<Map<String, Object?>> autocompleteExternalTagsRust({
+    required String engine,
+    required String query,
+    String? sourceId,
+    String? baseUrl,
+    int limit = 20,
+    String? apiKey,
+    String? userId,
+    String? login,
+    String? proxyUrl,
+  }) => _invokeExternalDataMap('booru.autocomplete', {
+    'engine': engine,
+    'query': query,
+    'limit': limit,
+    if (sourceId != null && sourceId.isNotEmpty) 'sourceId': sourceId,
+    if (baseUrl != null && baseUrl.isNotEmpty) 'baseUrl': baseUrl,
+    if (apiKey != null && apiKey.isNotEmpty) 'apiKey': apiKey,
+    if (userId != null && userId.isNotEmpty) 'userId': userId,
+    if (login != null && login.isNotEmpty) 'login': login,
+    if (proxyUrl != null && proxyUrl.isNotEmpty) 'proxyUrl': proxyUrl,
+  });
+
+  Future<Map<String, Object?>> fetchExternalPopularPostsRust({
+    required String engine,
+    String? sourceId,
+    String? baseUrl,
+    String range = 'day',
+    String? date,
+    int page = 1,
+    int limit = 30,
+    String? apiKey,
+    String? userId,
+    String? login,
+    String? proxyUrl,
+  }) => _invokeExternalDataMap('booru.popular', {
+    'engine': engine,
+    'range': range,
+    'page': page,
+    'limit': limit,
+    if (sourceId != null && sourceId.isNotEmpty) 'sourceId': sourceId,
+    if (baseUrl != null && baseUrl.isNotEmpty) 'baseUrl': baseUrl,
+    if (date != null && date.isNotEmpty) 'date': date,
+    if (apiKey != null && apiKey.isNotEmpty) 'apiKey': apiKey,
+    if (userId != null && userId.isNotEmpty) 'userId': userId,
+    if (login != null && login.isNotEmpty) 'login': login,
+    if (proxyUrl != null && proxyUrl.isNotEmpty) 'proxyUrl': proxyUrl,
+  });
+
+  Future<Map<String, Object?>> fetchExternalPostNotesRust({
+    required String engine,
+    required String postId,
+    String? sourceId,
+    String? baseUrl,
+    String? apiKey,
+    String? login,
+    String? proxyUrl,
+  }) => _invokeExternalDataMap('booru.post_notes', {
+    'engine': engine,
+    'postId': postId,
+    if (sourceId != null && sourceId.isNotEmpty) 'sourceId': sourceId,
+    if (baseUrl != null && baseUrl.isNotEmpty) 'baseUrl': baseUrl,
+    if (apiKey != null && apiKey.isNotEmpty) 'apiKey': apiKey,
+    if (login != null && login.isNotEmpty) 'login': login,
+    if (proxyUrl != null && proxyUrl.isNotEmpty) 'proxyUrl': proxyUrl,
+  });
+
+  Future<Map<String, Object?>> fetchExternalRelatedPostsRust({
+    required String engine,
+    required String postId,
+    String? sourceId,
+    String? baseUrl,
+    List<String> tags = const [],
+    int limit = 18,
+    String? apiKey,
+    String? userId,
+    String? login,
+    String? proxyUrl,
+  }) => _invokeExternalDataMap('booru.related_posts', {
+    'engine': engine,
+    'postId': postId,
+    'limit': limit,
+    if (sourceId != null && sourceId.isNotEmpty) 'sourceId': sourceId,
+    if (baseUrl != null && baseUrl.isNotEmpty) 'baseUrl': baseUrl,
+    if (tags.isNotEmpty) 'tags': tags,
+    if (apiKey != null && apiKey.isNotEmpty) 'apiKey': apiKey,
+    if (userId != null && userId.isNotEmpty) 'userId': userId,
+    if (login != null && login.isNotEmpty) 'login': login,
+    if (proxyUrl != null && proxyUrl.isNotEmpty) 'proxyUrl': proxyUrl,
+  });
+
+  Future<Map<String, Object?>> evaluateExternalBlacklistRust({
+    required List<String> rules,
+    List<Map<String, Object?>>? posts,
+    Map<String, Object?>? post,
+  }) => _invokeExternalDataMap('booru.blacklist_eval', {
+    'rules': rules,
+    if (posts != null) 'posts': posts,
+    if (post != null) 'post': post,
+  });
+
+  Future<Map<String, Object?>> parseDtextRust({
+    required String text,
+    String? baseUrl,
+  }) => _invokeExternalDataMap('booru.parse_dtext', {
+    'text': text,
+    if (baseUrl != null && baseUrl.isNotEmpty) 'baseUrl': baseUrl,
+  });
+
+  Future<Map<String, Object?>> extractCloudLinksRust({
+    String? content,
+    String? source,
+    String? embedUrl,
+    String? embedTitle,
+  }) => _invokeExternalDataMap('booru.extract_cloud_links', {
+    if (content != null) 'content': content,
+    if (source != null) 'source': source,
+    if (embedUrl != null) 'embedUrl': embedUrl,
+    if (embedTitle != null) 'embedTitle': embedTitle,
+  });
+
+  Future<Map<String, Object?>> fanoutSearchExternalSitesRust({
+    required List<Map<String, Object?>> sources,
+    List<String> tags = const [],
+    String query = '',
+    int page = 1,
+    int limitPerSource = 24,
+    String sort = 'date_desc',
+    String? creatorService,
+    List<String> ratings = const [],
+    bool deduplicateByMd5 = true,
+    bool interleave = true,
+    bool softRetry = true,
+    int concurrency = 4,
+    List<String> blacklistRules = const [],
+  }) => _invokeExternalDataMap('booru.fanout_search', {
+    'sources': sources,
+    if (tags.isNotEmpty) 'tags': tags,
+    if (query.isNotEmpty) 'query': query,
+    'page': page,
+    'limitPerSource': limitPerSource,
+    'sort': sort,
+    if (creatorService != null && creatorService.isNotEmpty)
+      'creatorService': creatorService,
+    if (ratings.isNotEmpty) 'ratings': ratings,
+    'deduplicateByMd5': deduplicateByMd5,
+    'interleave': interleave,
+    'softRetry': softRetry,
+    'concurrency': concurrency,
+    if (blacklistRules.isNotEmpty) 'blacklistRules': blacklistRules,
+  });
+
+  Future<Map<String, Object?>> fetchExternalArtistCommentaryRust({
+    required String engine,
+    required String postId,
+    String? sourceId,
+    String? baseUrl,
+    String? apiKey,
+    String? login,
+    String? proxyUrl,
+  }) => _invokeExternalDataMap('booru.artist_commentary', {
+    'engine': engine,
+    'postId': postId,
+    if (sourceId != null && sourceId.isNotEmpty) 'sourceId': sourceId,
+    if (baseUrl != null && baseUrl.isNotEmpty) 'baseUrl': baseUrl,
+    if (apiKey != null && apiKey.isNotEmpty) 'apiKey': apiKey,
+    if (login != null && login.isNotEmpty) 'login': login,
+    if (proxyUrl != null && proxyUrl.isNotEmpty) 'proxyUrl': proxyUrl,
+  });
+
+  Future<Map<String, Object?>> fetchExternalWikiPageRust({
+    required String engine,
+    required String title,
+    String? sourceId,
+    String? baseUrl,
+    String? apiKey,
+    String? login,
+    String? proxyUrl,
+  }) => _invokeExternalDataMap('booru.wiki', {
+    'engine': engine,
+    'title': title,
+    if (sourceId != null && sourceId.isNotEmpty) 'sourceId': sourceId,
+    if (baseUrl != null && baseUrl.isNotEmpty) 'baseUrl': baseUrl,
+    if (apiKey != null && apiKey.isNotEmpty) 'apiKey': apiKey,
+    if (login != null && login.isNotEmpty) 'login': login,
+    if (proxyUrl != null && proxyUrl.isNotEmpty) 'proxyUrl': proxyUrl,
+  });
 }
