@@ -23,25 +23,39 @@ enum FushiNovelThemePreset {
     FushiNovelThemePreset.sage => const Color(0xFF1F3021),
     FushiNovelThemePreset.amoled => const Color(0xFFE6E6E6),
   };
+
+  Color resolvePaper(ColorScheme scheme) =>
+      backgroundColor(scheme) ?? scheme.surface;
+
+  Color resolveInk(ColorScheme scheme) =>
+      foregroundColor(scheme) ?? scheme.onSurface;
 }
 
-/// Fushi 小说阅读器排版、护眼配色、TTS 语速与断点进度单源状态：
-/// 设置页与嵌入式小说阅读器实时双向同步。
+/// 兼容 `fushi_novel_reader_panels.dart` 的纸张主题类型别名。
+typedef FushiNovelPaperTheme = FushiNovelThemePreset;
+
+/// Fushi 小说阅读器排版、护眼配色、TTS 语速、段距、翻译开关与断点进度单源状态：
+/// 设置页、Expressive 面板与嵌入式小说阅读器实时双向同步。
 final class FushiNovelReaderPreferences extends ChangeNotifier {
   double _fontSize = 17.0;
   double _lineHeight = 1.85;
+  double _paragraphSpacing = 12.0;
   double _horizontalPadding = 28.0;
   double _ttsSpeed = 1.0;
   bool _autoRestoreProgress = true;
+  bool _tapToTranslateEnabled = false;
   FushiNovelThemePreset _themePreset = FushiNovelThemePreset.system;
   final Map<String, int> _savedPageByUri = <String, int>{};
 
   double get fontSize => _fontSize;
   double get lineHeight => _lineHeight;
+  double get paragraphSpacing => _paragraphSpacing;
   double get horizontalPadding => _horizontalPadding;
   double get ttsSpeed => _ttsSpeed;
   bool get autoRestoreProgress => _autoRestoreProgress;
+  bool get tapToTranslateEnabled => _tapToTranslateEnabled;
   FushiNovelThemePreset get themePreset => _themePreset;
+  FushiNovelPaperTheme get paperTheme => _themePreset;
 
   int? savedPageFor(String uri) => _savedPageByUri[uri];
 
@@ -64,8 +78,15 @@ final class FushiNovelReaderPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setParagraphSpacing(double value) {
+    final next = value.clamp(6.0, 28.0);
+    if ((next - _paragraphSpacing).abs() < 0.5) return;
+    _paragraphSpacing = next;
+    notifyListeners();
+  }
+
   void setHorizontalPadding(double value) {
-    final next = value.clamp(14.0, 56.0);
+    final next = value.clamp(12.0, 56.0);
     if ((next - _horizontalPadding).abs() < 0.5) return;
     _horizontalPadding = next;
     notifyListeners();
@@ -84,9 +105,17 @@ final class FushiNovelReaderPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setPaperTheme(FushiNovelPaperTheme preset) => setThemePreset(preset);
+
   void setAutoRestoreProgress(bool value) {
     if (value == _autoRestoreProgress) return;
     _autoRestoreProgress = value;
+    notifyListeners();
+  }
+
+  void setTapToTranslateEnabled(bool value) {
+    if (value == _tapToTranslateEnabled) return;
+    _tapToTranslateEnabled = value;
     notifyListeners();
   }
 }

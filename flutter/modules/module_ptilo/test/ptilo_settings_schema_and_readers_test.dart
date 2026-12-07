@@ -6,7 +6,7 @@ import 'package:module_ptilo/src/ptilo_novel_reader_view.dart';
 import 'package:module_ptilo/src/ptilo_settings_schema_catalog.dart';
 import 'package:module_ptilo/src/ptilo_settings_schema_model.dart';
 import 'package:module_ptilo/src/ptilo_settings_store.dart';
-import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 import 'package:venire_bento_detail/venire_bento_detail.dart';
 import 'package:module_ptilo/i18n/strings.g.dart';
 

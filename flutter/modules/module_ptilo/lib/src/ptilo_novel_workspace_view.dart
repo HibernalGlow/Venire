@@ -1,14 +1,19 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import 'package:module_ptilo/i18n/strings.g.dart';
 
+import 'package:ptilo_bridge/ptilo_bridge.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 
-import 'ptilo_feature_dialogs.dart';
+import 'ptilo_artist_and_tag_badges.dart';
 import 'ptilo_novel_reader_view.dart';
+import 'ptilo_novel_series_workspace_host.dart';
+import 'ptilo_reader_handoff.dart';
 import 'ptilo_workspace_controller.dart';
 
 typedef PtiloNovelHandoffCallback = Future<void> Function({
@@ -21,19 +26,25 @@ typedef PtiloNovelHandoffCallback = Future<void> Function({
 });
 
 /// 气泡小说工作区视图（ADR-0015）：
-/// 正文就绪后全屏沉浸内嵌 `VenireNovelReaderHost`（Fushi 小说阅读器组件），
-/// 消除与宿主顶栏的双重堆叠；仅在右上角保留精简的气泡返回与系列/合并入口。
+/// - 正文就绪后全屏沉浸内嵌 `VenireNovelReaderHost`（Fushi 小说阅读器组件）；
+/// - 自动从 Rust `reader_progress.get` 恢复上次阅读页码，并经 `buildPtiloNovelSessionDelegate`
+///   将收藏 / Keep / 稍后再看 / 作者主页 / 标签搜图 / 阅读进度回传 Ptilo Rust 引擎；
+/// - 传入 `buildPtiloNovelImageResolver`（Rust 磁盘缓存直连）、Pixiv Referer、
+///   系列上下章无缝切换、`PtiloNovelSeriesWorkspaceHost` 目录、TXT 本地导出与合并工坊入口；
+/// - 设置 `reserveTopTrailingSpace: true` 避免与右上角气泡悬浮岛按钮重叠。
 class PtiloNovelWorkspaceView extends StatefulWidget {
   const PtiloNovelWorkspaceView({
     super.key,
     required this.controller,
     required this.workspace,
     this.onHandoffNovelToFushi,
+    this.onOpenTagSearch,
   });
 
   final PtiloWorkspaceController controller;
   final WorkspaceBubbleItem workspace;
   final PtiloNovelHandoffCallback? onHandoffNovelToFushi;
+  final ValueChanged<String>? onOpenTagSearch;
 
   @override
   State<PtiloNovelWorkspaceView> createState() =>
@@ -41,6 +52,154 @@ class PtiloNovelWorkspaceView extends StatefulWidget {
 }
 
 class _PtiloNovelWorkspaceViewState extends State<PtiloNovelWorkspaceView> {
+  int _restoredInitialPage = 0;
+  String? _loadedProgressWorkspaceId;
+
+  @override
+  void initState() {
+    super.initState();
+    _hydrateProgressIfNeeded();
+  }
+
+  @override
+  void didUpdateWidget(covariant PtiloNovelWorkspaceView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.workspace.workspaceId != widget.workspace.workspaceId) {
+      _restoredInitialPage = 0;
+      _loadedProgressWorkspaceId = null;
+      _hydrateProgressIfNeeded();
+    }
+  }
+
+  Future<void> _hydrateProgressIfNeeded() async {
+    final wsId = widget.workspace.workspaceId;
+    if (_loadedProgressWorkspaceId == wsId) return;
+    _loadedProgressWorkspaceId = wsId;
+    final c = widget.controller;
+    if (!c.isLiveBackend) return;
+    final novelId = wsId.replaceFirst('novel:', '');
+    try {
+      final saved = await c.client.getReaderProgress(
+        accountId: c.activeAccountId,
+        workKey: 'novel:$novelId',
+      );
+      final pos = (saved?['position'] as num?)?.toInt();
+      if (pos != null && pos > 0 && mounted && _loadedProgressWorkspaceId == wsId) {
+        setState(() => _restoredInitialPage = pos);
+      }
+    } catch (_) {}
+  }
+
+  void _openChapterById(int targetNovelId, {String? fallbackTitle}) {
+    final c = widget.controller;
+    final current = widget.workspace;
+    final novel = c.novelReadCache[current.workspaceId];
+    c.openNovelBubble(
+      PtiloArtworkItem(
+        id: targetNovelId.toString(),
+        title: fallbackTitle ?? '小说 #$targetNovelId',
+        translatedTitle: fallbackTitle ?? '小说 #$targetNovelId',
+        artistId: current.artistId.isNotEmpty ? current.artistId : 'artist:0',
+        artistName: novel?.authorName ?? '',
+        translatedArtistName: novel?.authorName ?? '',
+        artistStatus: const ArtistStatusSnapshot(
+          state: ArtistRelationshipState.neutral,
+        ),
+        mediaType: PtiloMediaLens.novel,
+        tags: const [],
+        width: 600,
+        height: 800,
+        pageCount: 1,
+        bookmarkCount: 0,
+        topColor: Theme.of(context).colorScheme.primaryContainer,
+        bottomColor: Theme.of(context).colorScheme.secondaryContainer,
+      ),
+      initialWindowMode: c.bubbles.windowMode,
+    );
+  }
+
+  Future<void> _exportNovelTxt(PtiloNovelRead novel, String novelId) async {
+    final c = widget.controller;
+    try {
+      final safeName = novel.title
+          .replaceAll(RegExp(r'[^\w\u4e00-\u9fff-]+'), '_')
+          .trim();
+      final dir = Directory('${Directory.systemTemp.path}/ptilo_novels');
+      if (!dir.existsSync()) dir.createSync(recursive: true);
+      final dest =
+          '${dir.path}/${safeName.isEmpty ? 'novel_$novelId' : safeName}.txt';
+      await c.client.exportNovelTxtRust(
+        destPath: dest,
+        title: novel.title,
+        authorName: novel.authorName,
+        novelId: novel.id,
+        text: novel.text,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('已导出 TXT：$dest')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('导出 TXT 失败：$e')),
+      );
+    }
+  }
+
+  void _openSeriesWorkspace(PtiloNovelRead novel, String novelId) {
+    final c = widget.controller;
+    showPtiloNovelSeriesWorkspaceSheet(
+      context,
+      controller: c,
+      seriesTitle: (novel.seriesTitle ?? '').isNotEmpty
+          ? novel.seriesTitle!
+          : novel.title,
+      seriesId: novel.seriesId?.toString(),
+      authorName: novel.authorName,
+      currentNovelId: novelId,
+      initialChapters: [
+        if (novel.prevNovelId != null && novel.prevNovelId! > 0)
+          PtiloNovelSeriesChapter(
+            novelId: novel.prevNovelId.toString(),
+            title: '上一章 (#${novel.prevNovelId})',
+            authorName: novel.authorName,
+            seriesTitle: novel.seriesTitle,
+          ),
+        PtiloNovelSeriesChapter(
+          novelId: novelId,
+          title: novel.title,
+          authorName: novel.authorName,
+          text: novel.text,
+          textLength: novel.text.length,
+          seriesTitle: novel.seriesTitle,
+        ),
+        if (novel.nextNovelId != null && novel.nextNovelId! > 0)
+          PtiloNovelSeriesChapter(
+            novelId: novel.nextNovelId.toString(),
+            title: '下一章 (#${novel.nextNovelId})',
+            authorName: novel.authorName,
+            seriesTitle: novel.seriesTitle,
+          ),
+      ],
+      onOpenChapter: (ch) {
+        final parsed = int.tryParse(ch.novelId);
+        if (parsed != null && parsed > 0) {
+          _openChapterById(parsed, fallbackTitle: ch.title);
+        } else if (ch.text.isNotEmpty) {
+          widget.onHandoffNovelToFushi?.call(
+            novelId: ch.novelId,
+            title: ch.title,
+            contentText: ch.text,
+            authorName: ch.authorName,
+            seriesId: novel.seriesId?.toString(),
+            seriesTitle: ch.seriesTitle,
+          );
+        }
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
@@ -95,6 +254,46 @@ class _PtiloNovelWorkspaceViewState extends State<PtiloNovelWorkspaceView> {
       );
     }
 
+    final matchedArt = c.knownArtworksPool
+        .where((a) => a.id == novelId)
+        .firstOrNull;
+    final sessionDelegate = buildPtiloNovelSessionDelegate(
+      c,
+      novelId: novelId,
+      title: novel.title,
+      authorId: current.artistId.isNotEmpty
+          ? current.artistId
+          : (matchedArt?.artistId ?? ''),
+      authorName: novel.authorName,
+      artwork: matchedArt,
+      initialBookmarked: novel.isBookmarked,
+      onOpenTag: widget.onOpenTagSearch ??
+          (tag) {
+            c.setSearchQuery(tag);
+            c.executeRemoteSearch(refresh: true);
+            c.bubbles.openSpecialPanel(
+              SpecialPanelKind.search,
+              initialWindowMode: WorkspaceWindowMode.floating,
+            );
+          },
+    );
+
+    void openMergeStudio() => showPtiloNovelMergeStudioSheet(
+      context,
+      client: c.client,
+      items: [
+        PtiloNovelMergeItem(
+          id: novelId,
+          title: novel.title,
+          authorName: novel.authorName.isEmpty
+              ? t.ptilo.unknown_author
+              : novel.authorName,
+          content: novel.text,
+          seriesTitle: novel.seriesTitle,
+        ),
+      ],
+    );
+
     return Stack(
       children: [
         Positioned.fill(
@@ -107,9 +306,33 @@ class _PtiloNovelWorkspaceViewState extends State<PtiloNovelWorkspaceView> {
               authorName: novel.authorName,
               seriesId: novel.seriesId?.toString(),
               seriesTitle: novel.seriesTitle,
-              sessionDelegate: const ReaderSessionDelegate(
-                persistInHostHistory: false,
-              ),
+              initialPage: _restoredInitialPage,
+              tags: matchedArt?.tags ?? const [],
+              headers: const {'Referer': 'https://www.pixiv.net/'},
+              imageFileResolver: buildPtiloNovelImageResolver(c.client),
+              prevChapterTitle: novel.prevNovelId != null
+                  ? '上一章 (#${novel.prevNovelId})'
+                  : null,
+              nextChapterTitle: novel.nextNovelId != null
+                  ? '下一章 (#${novel.nextNovelId})'
+                  : null,
+              onOpenPrevChapter:
+                  novel.prevNovelId != null && novel.prevNovelId! > 0
+                  ? () => _openChapterById(novel.prevNovelId!)
+                  : null,
+              onOpenNextChapter:
+                  novel.nextNovelId != null && novel.nextNovelId! > 0
+                  ? () => _openChapterById(novel.nextNovelId!)
+                  : null,
+              onOpenSeriesToc:
+                  (novel.seriesTitle ?? '').isNotEmpty ||
+                      novel.seriesId != null
+                  ? () => _openSeriesWorkspace(novel, novelId)
+                  : null,
+              onExportTxt: () => _exportNovelTxt(novel, novelId),
+              onOpenMergeStudio: openMergeStudio,
+              reserveTopTrailingSpace: true,
+              sessionDelegate: sessionDelegate,
             ),
             fallback: (_) => Card(
               margin: const EdgeInsets.all(16),
@@ -123,13 +346,13 @@ class _PtiloNovelWorkspaceViewState extends State<PtiloNovelWorkspaceView> {
             ),
           ),
         ),
-        // 右上角精简悬浮岛：保留「收起到气泡栏 / 悬浮↔全屏 / 关闭」与低频系列/合并入口（对齐原版 ReaderControls.kt）
+        // 右上角精简悬浮岛（Fushi 顶栏已通过 reserveTopTrailingSpace 预留间距，彻底消除重叠）
         Positioned(
-          top: MediaQuery.paddingOf(context).top + 10,
-          right: 14,
+          top: MediaQuery.paddingOf(context).top + 6,
+          right: 12,
           child: Material(
             color: scheme.surfaceContainerHigh.withValues(alpha: 0.94),
-            elevation: 4,
+            elevation: 2,
             borderRadius: BorderRadius.circular(28),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
@@ -174,44 +397,23 @@ class _PtiloNovelWorkspaceViewState extends State<PtiloNovelWorkspaceView> {
                     size: 36,
                     iconSize: 19,
                     itemsBuilder: (menuContext) => [
-                      if ((novel.seriesTitle ?? '').isNotEmpty)
-                        VenireMoreMenuItem(
-                          key: const ValueKey('novel_workspace_series_btn'),
-                          icon: Icons.collections_bookmark_outlined,
-                          label: '查看系列目录',
-                          onPressed: () => showPtiloSeriesDialog(
-                            context,
-                            seriesTitle: novel.seriesTitle!,
-                            authorName: novel.authorName,
-                            chapters: [
-                              (
-                                id: novelId,
-                                title: novel.title,
-                                summary: '当前章节 · ${novel.text.length} 字',
-                              ),
-                            ],
-                            onOpenChapter: (_) {},
-                          ),
-                        ),
+                      VenireMoreMenuItem(
+                        key: const ValueKey('novel_workspace_series_btn'),
+                        icon: Icons.collections_bookmark_outlined,
+                        label: '小说系列工作空间',
+                        onPressed: () => _openSeriesWorkspace(novel, novelId),
+                      ),
                       VenireMoreMenuItem(
                         key: const ValueKey('novel_workspace_merge_btn'),
                         icon: Icons.merge_type_rounded,
                         label: t.ptilo.batch_novel_merge_studio,
-                        onPressed: () => showPtiloNovelMergeStudioSheet(
-                          context,
-                          client: c.client,
-                          items: [
-                            PtiloNovelMergeItem(
-                              id: novelId,
-                              title: novel.title,
-                              authorName: novel.authorName.isEmpty
-                                  ? t.ptilo.unknown_author
-                                  : novel.authorName,
-                              content: novel.text,
-                              seriesTitle: novel.seriesTitle,
-                            ),
-                          ],
-                        ),
+                        onPressed: openMergeStudio,
+                      ),
+                      VenireMoreMenuItem(
+                        key: const ValueKey('novel_workspace_export_txt_btn'),
+                        icon: Icons.save_alt_rounded,
+                        label: '导出本地 TXT',
+                        onPressed: () => _exportNovelTxt(novel, novelId),
                       ),
                       if (widget.onHandoffNovelToFushi != null)
                         VenireMoreMenuItem(

@@ -101,11 +101,22 @@ final class OpenNovelRequest extends CapabilityRequest {
     required this.contentText,
     this.authorName,
     this.coverUrl,
+    this.description,
     this.seriesId,
     this.seriesTitle,
     this.initialPage = 0,
     this.tags = const [],
+    this.headers = const {},
     this.embeddedImageUrls = const {},
+    this.imageFileResolver,
+    this.prevChapterTitle,
+    this.nextChapterTitle,
+    this.onOpenPrevChapter,
+    this.onOpenNextChapter,
+    this.onOpenSeriesToc,
+    this.onExportTxt,
+    this.onOpenMergeStudio,
+    this.reserveTopTrailingSpace = false,
     this.sessionDelegate,
   });
 
@@ -115,11 +126,24 @@ final class OpenNovelRequest extends CapabilityRequest {
   final String contentText;
   final String? authorName;
   final String? coverUrl;
+  final String? description;
   final String? seriesId;
   final String? seriesTitle;
   final int initialPage;
   final List<String> tags;
+  final Map<String, String> headers;
   final Map<String, String> embeddedImageUrls;
+  final ExternalImageFileResolver? imageFileResolver;
+  final String? prevChapterTitle;
+  final String? nextChapterTitle;
+  final void Function()? onOpenPrevChapter;
+  final void Function()? onOpenNextChapter;
+  final void Function()? onOpenSeriesToc;
+  final Future<void> Function()? onExportTxt;
+  final void Function()? onOpenMergeStudio;
+
+  /// 当小说阅读器嵌入气泡工作区且右上角存在悬浮窗控制岛时，预留顶部右侧安全间距避免按钮重叠。
+  final bool reserveTopTrailingSpace;
   final ReaderSessionDelegate? sessionDelegate;
 
   @override
