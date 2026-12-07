@@ -20,7 +20,7 @@ Future<void> showPtiloCardCustomizeDialog(
   PtiloWorkspaceController controller,
   PtiloSettingsStore store,
 ) {
-  return showDialog<void>(
+  return showVenireOverlay<void>(
     context: context,
     builder: (context) => ListenableBuilder(
       listenable: Listenable.merge([controller, store]),
@@ -232,7 +232,7 @@ Future<void> showPtiloDockCustomizeDialog(
   );
   var localExpanded = expanded;
 
-  return showDialog<void>(
+  return showVenireOverlay<void>(
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) {
@@ -483,7 +483,7 @@ Future<void> showSearchProviderVisibilityDialog(
     ('force_show', t.ptilo.force_show),
     ('force_hide', t.ptilo.force_hide),
   ];
-  return showDialog<void>(
+  return showVenireOverlay<void>(
     context: context,
     builder: (context) => PtiloExpressiveDialogShell(
       key: const ValueKey('search_provider_visibility_dialog'),

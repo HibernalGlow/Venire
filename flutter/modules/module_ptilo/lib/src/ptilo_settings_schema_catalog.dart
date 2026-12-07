@@ -6,13 +6,20 @@ import 'ptilo_settings_schema_part_c.dart';
 import 'ptilo_settings_schema_part_d.dart';
 import 'ptilo_settings_schema_part_e.dart';
 
-final List<PtiloSettingFieldSpec> kAllPtiloSettingFieldSpecs = List.unmodifiable([
-  ...kPtiloSettingsSchemaPartA,
-  ...kPtiloSettingsSchemaPartB,
-  ...kPtiloSettingsSchemaPartC,
-  ...kPtiloSettingsSchemaPartD,
-  ...kPtiloSettingsSchemaPartE,
-]);
+final List<PtiloSettingFieldSpec> kAllPtiloSettingFieldSpecs =
+    List.unmodifiable([
+      ...kPtiloSettingsSchemaPartA,
+      ...kPtiloSettingsSchemaPartB,
+      ...kPtiloSettingsSchemaPartC,
+      ...kPtiloSettingsSchemaPartD,
+      ...kPtiloSettingsSchemaPartE,
+    ]);
 
 List<PtiloSettingFieldSpec> ptiloSettingFieldsForSection(String sectionName) =>
-    kAllPtiloSettingFieldSpecs.where((e) => e.sectionName == sectionName).toList(growable: false);
+    kAllPtiloSettingFieldSpecs
+        .where(
+          (e) =>
+              e.sectionName == sectionName &&
+              e.key != 'cards.detailContentLayout',
+        )
+        .toList(growable: false);

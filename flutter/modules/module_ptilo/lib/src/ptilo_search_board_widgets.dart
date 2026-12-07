@@ -3,8 +3,6 @@ import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_widget_board/venire_widget_board.dart';
 import 'package:venire_widget_grid/venire_widget_grid.dart';
 
-import 'package:module_ptilo/i18n/strings.g.dart';
-
 import 'ptilo_action_controls.dart';
 import 'ptilo_search_bar_and_controls.dart';
 import 'ptilo_search_smart_router.dart';
@@ -189,7 +187,7 @@ class PtiloSearchBarWidgetCard extends StatelessWidget {
   }
 }
 
-/// 激活筛选摘要胶囊条（对齐原版 `ActiveFilterChips`）。
+/// 激活筛选摘要胶囊条（对齐原版 `ActiveFilterChips`，支持点击打开筛选或单项清除）。
 class PtiloActiveFilterChipsBar extends StatelessWidget {
   const PtiloActiveFilterChipsBar({
     super.key,
@@ -203,19 +201,15 @@ class PtiloActiveFilterChipsBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final labels = <String>[
-      if (controller.searchHideAi) t.ptilo.hide_ai,
-      if (controller.searchHideR18) t.ptilo.all_ages_only,
-      if (controller.searchSort == 'popular_desc') '按热度降序',
-    ];
-    if (labels.isEmpty) return const SizedBox.shrink();
+    final items = controller.activeSearchFilterSummaryChips;
+    if (items.isEmpty) return const SizedBox.shrink();
 
     return Wrap(
       spacing: 6,
       runSpacing: 6,
       children: [
-        for (final label in labels)
-          ActionChip(
+        for (final (dimKey, label) in items)
+          InputChip(
             label: Text(
               label,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -224,10 +218,12 @@ class PtiloActiveFilterChipsBar extends StatelessWidget {
               ),
             ),
             backgroundColor: scheme.tertiaryContainer,
+            deleteIconColor: scheme.onTertiaryContainer,
             side: BorderSide.none,
             shape: const StadiumBorder(),
             visualDensity: VisualDensity.compact,
             onPressed: onOpenFilter,
+            onDeleted: () => controller.clearSearchFilterDimension(dimKey),
           ),
       ],
     );

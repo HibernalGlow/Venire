@@ -13,7 +13,7 @@ Future<bool?> showPtiloResetDataDialog(
   String? message,
   Future<void> Function()? onConfirm,
 }) {
-  return showDialog<bool>(
+  return showVenireOverlay<bool>(
     context: context,
     builder: (ctx) {
       final scheme = Theme.of(ctx).colorScheme;
@@ -344,7 +344,7 @@ Future<String?> showPtiloDeleteTopicDialog(
   BuildContext context, {
   required String topicName,
 }) {
-  return showDialog<String>(
+  return showVenireOverlay<String>(
     context: context,
     builder: (ctx) {
       final scheme = Theme.of(ctx).colorScheme;

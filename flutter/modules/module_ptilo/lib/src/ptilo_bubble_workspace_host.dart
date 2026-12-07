@@ -8,12 +8,18 @@ class PtiloBubbleWorkspaceHost extends StatefulWidget {
     required this.onOpenDetail,
     this.settingsStore,
     this.onHandoffNovelToFushi,
+    this.onSelectMainTab,
+    this.sidebarExpanded = true,
+    this.onToggleSidebarExpanded,
   });
 
   final PtiloWorkspaceController controller;
   final ValueChanged<PtiloArtworkItem> onOpenDetail;
   final PtiloSettingsStore? settingsStore;
   final PtiloNovelHandoffCallback? onHandoffNovelToFushi;
+  final ValueChanged<PtiloTab>? onSelectMainTab;
+  final bool sidebarExpanded;
+  final VoidCallback? onToggleSidebarExpanded;
 
   @override
   State<PtiloBubbleWorkspaceHost> createState() =>
@@ -37,6 +43,8 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
         onHandoffNovelToFushi: widget.onHandoffNovelToFushi,
       );
     }
+    final isFloatingWindow =
+        c.bubbles.windowMode == WorkspaceWindowMode.floating;
     if (current.kind == WorkspaceBubbleKind.specialPanel &&
         current.specialPanelKind == SpecialPanelKind.quickReview) {
       final live = c.client.isLiveKotlinDaemon;
@@ -66,18 +74,55 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
         onOpenArtist: c.openArtistBubble,
         onMinimize: c.bubbles.collapseToFeed,
         onClose: () => c.bubbles.dismissWorkspace(current.workspaceId),
-        onTogglePresentation: c.bubbles.toggleFloatingMode,
+        onTogglePresentation: () {
+          c.bubbles.dismissWorkspace(current.workspaceId);
+          c.bubbles.unfocusToMain();
+          widget.onSelectMainTab?.call(PtiloTab.quickReview);
+        },
       );
       return _withLocalDetail(context, current, body, reviewPool);
     }
     if (current.kind == WorkspaceBubbleKind.specialPanel &&
-        current.specialPanelKind == SpecialPanelKind.search) {
+        (current.specialPanelKind == SpecialPanelKind.search ||
+            current.specialPanelKind == SpecialPanelKind.localRanking)) {
       final body = PtiloSearchView(
         controller: c,
         settingsStore: widget.settingsStore,
+        initialLocalTab:
+            current.specialPanelKind == SpecialPanelKind.localRanking,
         onOpenDetail: (art, {int page = 0}) =>
             c.openBubbleDetail(current.workspaceId, art, page: page),
         onOpenArtist: c.openArtistBubble,
+        onMinimizeBubble: c.bubbles.collapseToFeed,
+        onCloseBubble: () => c.bubbles.dismissWorkspace(current.workspaceId),
+        onToggleFloating: c.bubbles.toggleFloatingMode,
+        isFloatingWindow: isFloatingWindow,
+      );
+      return _withLocalDetail(context, current, body, c.knownArtworksPool);
+    }
+    if (current.kind == WorkspaceBubbleKind.specialPanel &&
+        current.specialPanelKind == SpecialPanelKind.settings) {
+      return PtiloSettingsView(
+        controller: c,
+        settingsStore: widget.settingsStore,
+        sidebarExpanded: widget.sidebarExpanded,
+        onToggleSidebarExpanded: widget.onToggleSidebarExpanded ?? () {},
+        onMinimizeBubble: c.bubbles.collapseToFeed,
+        onCloseBubble: () => c.bubbles.dismissWorkspace(current.workspaceId),
+        onToggleFloating: c.bubbles.toggleFloatingMode,
+        isFloatingWindow: isFloatingWindow,
+      );
+    }
+    if (current.kind == WorkspaceBubbleKind.specialPanel &&
+        current.specialPanelKind == SpecialPanelKind.recommendedArtists) {
+      final body = PtiloArtistRecommendationsPanel(
+        controller: c,
+        onOpenDetail: (art) => c.openBubbleDetail(current.workspaceId, art),
+        onOpenArtist: c.openArtistBubble,
+        onMinimizeBubble: c.bubbles.collapseToFeed,
+        onCloseBubble: () => c.bubbles.dismissWorkspace(current.workspaceId),
+        onToggleFloating: c.bubbles.toggleFloatingMode,
+        isFloatingWindow: isFloatingWindow,
       );
       return _withLocalDetail(context, current, body, c.knownArtworksPool);
     }
@@ -92,11 +137,20 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
     final mangaWorks = c.artistMangaCache[current.workspaceId] ?? const [];
     final bookmarkWorks =
         c.artistBookmarksCache[current.workspaceId] ?? const [];
-    final List<PtiloArtworkItem> works = switch (_artistTab) {
+    final List<PtiloArtworkItem> rawTabWorks = switch (_artistTab) {
       0 => allArtistWorks,
       1 => mangaWorks,
       _ => bookmarkWorks,
     };
+    final artistTagFacets = c.artistTagFacetsFor(
+      current.workspaceId,
+      rawTabWorks,
+    );
+    final activeArtistTag = c.artistActiveTagFilter[current.workspaceId];
+    final List<PtiloArtworkItem> works = c.filterArtistWorksLocally(
+      current.workspaceId,
+      rawTabWorks,
+    );
 
     final isBooruArtist =
         current.workspaceId.startsWith('booru:') ||
@@ -263,8 +317,15 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
                                   shape: const StadiumBorder(),
                                   clipBehavior: Clip.antiAlias,
                                   child: InkWell(
-                                    onTap: () =>
-                                        setState(() => _artistTab = tab.idx),
+                                    onTap: () {
+                                      setState(() => _artistTab = tab.idx);
+                                      if (tab.idx > 0) {
+                                        c.loadArtistTab(
+                                          current.workspaceId,
+                                          tab.idx,
+                                        );
+                                      }
+                                    },
                                     child: Padding(
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 12,
@@ -288,9 +349,42 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
                                   ),
                                 ),
                               ],
+                              if (!isBooruArtist) ...[
+                                const SizedBox(width: 6),
+                                ActionChip(
+                                  key: const ValueKey(
+                                    'ptilo_artist_related_btn',
+                                  ),
+                                  avatar: const Icon(
+                                    Icons.people_outline_rounded,
+                                    size: 16,
+                                  ),
+                                  label: Text(t.ptilo.artist_related_title),
+                                  shape: const StadiumBorder(),
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () => showPtiloRelatedArtistsSheet(
+                                    context,
+                                    controller: c,
+                                    artistId: current.workspaceId,
+                                    artistName:
+                                        profile?.name ?? current.displayTitle,
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
+                        if (artistTagFacets.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          PtiloArtistTagFilterBar(
+                            facets: artistTagFacets,
+                            activeTag: activeArtistTag,
+                            onSelectTag: (tag) => c.setArtistTagFilter(
+                              current.workspaceId,
+                              tag,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -401,8 +495,19 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
                     ToolbarActionM3E(
                       icon: Icons.refresh_rounded,
                       tooltip: t.ptilo.refresh_artist_artworks,
-                      onPressed: () =>
-                          c.loadArtistWorkspace(current.workspaceId),
+                      onPressed: () {
+                        c.loadArtistWorkspace(
+                          current.workspaceId,
+                          forceRefresh: true,
+                        );
+                        if (_artistTab > 0) {
+                          c.loadArtistTab(
+                            current.workspaceId,
+                            _artistTab,
+                            forceRefresh: true,
+                          );
+                        }
+                      },
                     ),
                     ToolbarActionM3E(
                       icon: Icons.close_rounded,
@@ -454,6 +559,7 @@ class _PtiloBubbleWorkspaceHostState extends State<PtiloBubbleWorkspaceHost> {
             c.bubbleDetail(current.workspaceId, localDetailId)?.page ?? 0,
         background: background,
         onClose: c.bubbles.popOneLevel,
+        onPinToBubble: c.bubbles.collapseToFeed,
         onOpenArtwork: (nextArt, {int page = 0}) =>
             c.openBubbleDetail(current.workspaceId, nextArt, page: page),
         onOpenTagSearch: (tag) {

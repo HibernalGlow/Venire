@@ -225,7 +225,8 @@ class PtiloMobileRankMiniCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return M3ECard(
+    return VenireElasticPress(
+      child: M3ECard(
       variant: M3ECardVariant.filled,
       borderRadius: BorderRadius.circular(18),
       padding: EdgeInsets.zero,
@@ -300,6 +301,7 @@ class PtiloMobileRankMiniCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

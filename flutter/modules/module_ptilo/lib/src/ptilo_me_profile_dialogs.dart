@@ -19,7 +19,7 @@ Future<void> showPtiloPersonalProfileDialog(
   required VoidCallback onOpenLibrary,
   required VoidCallback onOpenFollowing,
 }) {
-  return showDialog<void>(
+  return showVenireOverlay<void>(
     context: context,
     builder: (_) => _PtiloPersonalProfileDialog(
       controller: controller,

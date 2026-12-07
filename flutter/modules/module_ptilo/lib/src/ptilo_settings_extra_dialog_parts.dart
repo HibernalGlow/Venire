@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:venire_design_system/venire_design_system.dart';
 import 'package:module_ptilo/i18n/strings.g.dart';
 import 'ptilo_settings_l10n.dart';
 import 'ptilo_settings_sections.dart';
@@ -11,7 +12,7 @@ Future<void> showPtiloThumbnailBarCustomizeDialog(
   PtiloSettingsStore store,
 ) {
   var activePage = 0;
-  return showDialog<void>(
+  return showVenireOverlay<void>(
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => ListenableBuilder(

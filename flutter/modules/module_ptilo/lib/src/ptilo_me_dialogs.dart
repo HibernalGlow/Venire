@@ -18,7 +18,7 @@ Future<void> showPtiloAuthManageDialog(
   BuildContext context,
   PtiloWorkspaceController controller,
 ) {
-  return showDialog<void>(
+  return showVenireOverlay<void>(
     context: context,
     builder: (_) => _PtiloAuthManageDialog(controller: controller),
   );
@@ -29,7 +29,7 @@ Future<void> showPtiloFollowingUsersDialog(
   BuildContext context,
   PtiloWorkspaceController controller,
 ) {
-  return showDialog<void>(
+  return showVenireOverlay<void>(
     context: context,
     builder: (_) => _PtiloFollowingUsersDialog(controller: controller),
   );

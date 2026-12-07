@@ -236,8 +236,8 @@ class _PtiloSyncSettingsPaneState extends State<PtiloSyncSettingsPane> {
     if (ctx != null) {
       Scrollable.ensureVisible(
         ctx,
-        duration: const Duration(milliseconds: 260),
-        curve: Curves.easeOutCubic,
+        duration: VenireMotion.navMorphTransition,
+        curve: VenireMotion.standardSpatialCurve,
       );
     }
   }
@@ -248,34 +248,15 @@ class _PtiloSyncSettingsPaneState extends State<PtiloSyncSettingsPane> {
     required String confirmLabel,
     required Future<void> Function(String path) onConfirm,
   }) async {
-    final ctrl = TextEditingController(text: _defaultDownloadsDir());
-    final submitted = await showDialog<String>(
+    final submitted = await showVenireOverlay<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        title: Text(title),
-        content: TextField(
-          key: const ValueKey('ptilo_sync_path_dialog_input'),
-          controller: ctrl,
-          decoration: InputDecoration(
-            labelText: label,
-            border: const OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(t.ptilo.cancel),
-          ),
-          FilledButton(
-            key: const ValueKey('ptilo_sync_path_dialog_confirm'),
-            onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
-            child: Text(confirmLabel),
-          ),
-        ],
+      builder: (ctx) => _PtiloSyncPathDialog(
+        title: title,
+        label: label,
+        confirmLabel: confirmLabel,
+        initialPath: _defaultDownloadsDir(),
       ),
     );
-    ctrl.dispose();
     if (submitted != null && submitted.isNotEmpty) {
       await onConfirm(submitted);
     }
@@ -880,6 +861,62 @@ class _PtiloSyncSettingsPaneState extends State<PtiloSyncSettingsPane> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _PtiloSyncPathDialog extends StatefulWidget {
+  const _PtiloSyncPathDialog({
+    required this.title,
+    required this.label,
+    required this.confirmLabel,
+    required this.initialPath,
+  });
+
+  final String title;
+  final String label;
+  final String confirmLabel;
+  final String initialPath;
+
+  @override
+  State<_PtiloSyncPathDialog> createState() => _PtiloSyncPathDialogState();
+}
+
+class _PtiloSyncPathDialogState extends State<_PtiloSyncPathDialog> {
+  late final TextEditingController _ctrl = TextEditingController(
+    text: widget.initialPath,
+  );
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      title: Text(widget.title),
+      content: TextField(
+        key: const ValueKey('ptilo_sync_path_dialog_input'),
+        controller: _ctrl,
+        decoration: InputDecoration(
+          labelText: widget.label,
+          border: const OutlineInputBorder(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(t.ptilo.cancel),
+        ),
+        FilledButton(
+          key: const ValueKey('ptilo_sync_path_dialog_confirm'),
+          onPressed: () => Navigator.of(context).pop(_ctrl.text.trim()),
+          child: Text(widget.confirmLabel),
+        ),
+      ],
     );
   }
 }

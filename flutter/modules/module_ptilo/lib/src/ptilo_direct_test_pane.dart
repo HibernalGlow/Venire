@@ -310,7 +310,104 @@ class _PtiloDirectTestPaneState extends State<PtiloDirectTestPane> {
     }
   }
 
+  Future<void> _startLayeredProbe() async {
+    if (_running || !widget.controller.isLiveBackend) return;
+    setState(() {
+      _running = true;
+      _hasRunOnce = true;
+      _logCopied = false;
+      _overallTitle = t.ptilo.layered_probe_action;
+      _overallSubtitle = t.ptilo.layered_probe_running;
+      _targets = const [];
+      _rawLog = '';
+    });
+    try {
+      final probe = await widget.controller.client
+          .runLayeredConnectivityProbeRust(
+            includeImageRace: !_skipImage,
+            bypassProxy: _bypassProxy,
+          );
+      final reports = <_DirectTargetReportView>[];
+      final rawLayers = probe['layers'];
+      if (rawLayers is List) {
+        for (final layer in rawLayers.whereType<Map>()) {
+          final ok = layer['ok'] == true;
+          final title = layer['title']?.toString() ?? layer['layer']?.toString() ?? 'Layer';
+          final ms = layer['latencyMs'];
+          final detailParts = <String>[
+            if (ms != null) '${ms}ms',
+            if (layer['transport'] != null) '${layer['transport']}',
+            if (layer['targetIp'] != null) '${layer['targetIp']}',
+            if (layer['endpoint'] != null) '${layer['endpoint']}',
+            if (layer['detail'] != null) '${layer['detail']}',
+            if (layer['ips'] is List && (layer['ips'] as List).isNotEmpty)
+              (layer['ips'] as List).join(', '),
+          ];
+          reports.add(
+            _DirectTargetReportView(
+              title: title,
+              statusLabel: ok ? t.ptilo.normal : t.ptilo.failed,
+              subtitle: detailParts.join(' · '),
+              steps: [
+                _DirectStepView(
+                  statusLabel: ok ? t.ptilo.pass : t.ptilo.failed,
+                  label: layer['layer']?.toString() ?? title,
+                  detail: detailParts.join(' · '),
+                  isError: !ok,
+                ),
+              ],
+            ),
+          );
+        }
+      }
+      final imageRace = probe['imageRace'];
+      if (imageRace is Map && imageRace['results'] is List) {
+        final bestMode = imageRace['bestMode']?.toString() ?? 'PIXIV';
+        final steps = <_DirectStepView>[];
+        for (final row in (imageRace['results'] as List).whereType<Map>()) {
+          final ok = row['ok'] == true;
+          steps.add(
+            _DirectStepView(
+              statusLabel: ok ? t.ptilo.pass : t.ptilo.failed,
+              label: '${row['mode'] ?? ''}',
+              detail: ok
+                  ? '${row['latencyMs']}ms · ${row['speed'] ?? ''} · ${row['transport'] ?? ''}'
+                  : '${row['error'] ?? t.ptilo.failed}',
+              isError: !ok,
+            ),
+          );
+        }
+        reports.add(
+          _DirectTargetReportView(
+            title: t.ptilo.image_host_race_action,
+            statusLabel: bestMode,
+            subtitle: '${t.ptilo.image_host_apply_auto}: $bestMode',
+            steps: steps,
+          ),
+        );
+      }
+      if (!mounted) return;
+      final ok = probe['ok'] == true;
+      setState(() {
+        _targets = reports;
+        _rawLog = const JsonEncoder.withIndent('  ').convert(probe);
+        _overallTitle = ok ? t.ptilo.network_healthy : t.ptilo.some_links_abnormal;
+        _overallSubtitle = probe['recommendation']?.toString();
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _overallTitle = t.ptilo.test_failed_e(ph1: e);
+        _overallSubtitle = null;
+        _rawLog = e.toString();
+      });
+    } finally {
+      if (mounted) setState(() => _running = false);
+    }
+  }
+
   String _imageHostDisplayName(String code) => switch (code) {
+    'AUTO' => t.ptilo.image_host_auto_race,
     'PIXIV_CAT' => t.ptilo.pixiv_cat_mirror,
     'PIXIV_RE' => t.ptilo.pixiv_re_mirror,
     'PIXIV_NL' => t.ptilo.pixiv_nl_mirror,
@@ -640,6 +737,16 @@ class _PtiloDirectTestPaneState extends State<PtiloDirectTestPane> {
                       child: Text(
                         _hasRunOnce ? t.ptilo.re_test : t.ptilo.start_test,
                       ),
+                    ),
+                    FilledButton.tonal(
+                      key: const ValueKey('direct_test_layered_probe_btn'),
+                      onPressed: !_running && widget.controller.isLiveBackend
+                          ? _startLayeredProbe
+                          : null,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 44),
+                      ),
+                      child: Text(t.ptilo.layered_probe_action),
                     ),
                     if (_running)
                       OutlinedButton(

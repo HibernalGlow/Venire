@@ -85,7 +85,11 @@ extension PtiloWorkspaceSyncActions on PtiloWorkspaceController {
     _notifyWorkspaceListeners();
   }
 
-  void openArtistBubble(String artistId, String artistName) {
+  void openArtistBubble(
+    String artistId,
+    String artistName, {
+    WorkspaceWindowMode? initialWindowMode,
+  }) {
     bookmarkCue.dismiss();
     bubbles.openOrFocus(
       WorkspaceBubbleItem(
@@ -95,8 +99,57 @@ extension PtiloWorkspaceSyncActions on PtiloWorkspaceController {
         itemCount: knownArtworksPool
             .where((a) => a.artistId == artistId)
             .length,
+        preferredWindowMode:
+            initialWindowMode ?? WorkspaceWindowMode.fullscreen,
       ),
     );
+    if (initialWindowMode != null) {
+      bubbles.setWindowMode(initialWindowMode);
+    }
     loadArtistWorkspace(artistId);
+  }
+
+  /// 将小说挂入阅读气泡栏并加载正文（1:1 对齐原版 `pinNovelBubble`）。
+  void openNovelBubble(
+    PtiloArtworkItem novel, {
+    WorkspaceWindowMode initialWindowMode = WorkspaceWindowMode.floating,
+  }) {
+    final workspaceId = novel.id.startsWith('novel:')
+        ? novel.id
+        : 'novel:${novel.id}';
+    bookmarkCue.dismiss();
+    bubbles.openOrFocus(
+      WorkspaceBubbleItem(
+        workspaceId: workspaceId,
+        displayTitle: novel.title.trim().isNotEmpty ? novel.title : workspaceId,
+        kind: WorkspaceBubbleKind.novel,
+        artistId: novel.artistId,
+        avatarUrl: novel.previewUrl.isNotEmpty ? novel.previewUrl : null,
+        pinnedAsBubble: true,
+        preferredWindowMode: initialWindowMode,
+      ),
+    );
+    bubbles.setWindowMode(initialWindowMode);
+    loadNovelContent(workspaceId);
+  }
+
+  /// 将作品详情主动转为悬浮气泡：小说挂入小说阅读气泡，插画/漫画挂入对应画师悬浮气泡并保留当前作品页码。
+  void pinArtworkToBubble(PtiloArtworkItem art, {int page = 0}) {
+    if (art.mediaType == PtiloMediaLens.novel) {
+      openNovelBubble(art, initialWindowMode: WorkspaceWindowMode.floating);
+      return;
+    }
+    final artistKey = art.artistId.trim().isNotEmpty
+        ? art.artistId
+        : 'artist:${art.numericArtistId > 0 ? art.numericArtistId : art.id}';
+    final artistName = art.artistName.trim().isNotEmpty
+        ? art.artistName
+        : art.title;
+    openArtistBubble(
+      artistKey,
+      artistName,
+      initialWindowMode: WorkspaceWindowMode.floating,
+    );
+    openBubbleDetail(artistKey, art, page: page);
   }
 }

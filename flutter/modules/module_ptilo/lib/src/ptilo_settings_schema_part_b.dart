@@ -524,6 +524,16 @@ const List<PtiloSettingFieldSpec> kPtiloSettingsSchemaPartB = [
     defaultValue: '',
   ),
   PtiloSettingFieldSpec(
+    key: 'browsing.recommendedArtistsRefreshOnEnter',
+    groupKey: 'browsing',
+    sectionName: 'browse',
+    fieldName: 'recommendedArtistsRefreshOnEnter',
+    label: 'Refresh Recommended Artists On Enter',
+    ktType: 'Boolean',
+    kind: PtiloSettingFieldKind.toggle,
+    defaultValue: 'false',
+  ),
+  PtiloSettingFieldSpec(
     key: 'browsing.autoLoadMoreRecommendations',
     groupKey: 'browsing',
     sectionName: 'browse',

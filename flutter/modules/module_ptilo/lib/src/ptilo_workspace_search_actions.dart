@@ -143,6 +143,117 @@ extension PtiloWorkspaceSearchActions on PtiloWorkspaceController {
     if (searchQuery.trim().isNotEmpty) executeRemoteSearch(refresh: true);
   }
 
+  /// 计算当前激活的搜索筛选维度数量（对齐原版 `PtiloSearchFilterSheet.kt`）。
+  int get activeSearchFilterCount => activeSearchFilterSummaryChips.length;
+
+  /// 返回已激活筛选项的 `(key, label)` 列表，供结果页与手机端紧凑条直接展示及一键清除。
+  List<(String, String)> get activeSearchFilterSummaryChips {
+    final chips = <(String, String)>[];
+    if (searchSort != 'popular_desc') {
+      final label = switch (searchSort) {
+        'date_desc' => '最新排序',
+        'date_asc' => '最早排序',
+        'popular_male_desc' => '男性向热度',
+        'popular_female_desc' => '女性向热度',
+        'popular_preview' => '热门预览',
+        _ => searchSort,
+      };
+      chips.add(('sort', label));
+    }
+    if (searchTarget != 'partial') {
+      chips.add((
+        'target',
+        searchTarget == 'exact' ? '标签完全匹配' : '标题与简介',
+      ));
+    }
+    if (searchUsersThreshold != 'none' && searchUsersThreshold.isNotEmpty) {
+      chips.add(('users', '${searchUsersThreshold}users入り'));
+    }
+    if (searchMinBookmarks != null && searchMinBookmarks! > 0) {
+      chips.add(('bookmarks', '收藏≥$searchMinBookmarks'));
+    }
+    if (searchTimeRange != 'all' && searchTimeRange.isNotEmpty) {
+      final label = switch (searchTimeRange) {
+        '24h' => '24小时内',
+        '7d' => '1周内',
+        '1m' => '1月内',
+        '6m' => '半年内',
+        '1y' => '1年内',
+        _ => searchTimeRange,
+      };
+      chips.add(('time', label));
+    }
+    if (searchRatioPattern != 'all' && searchRatioPattern.isNotEmpty) {
+      final label = switch (searchRatioPattern) {
+        'landscape' => '横图',
+        'portrait' => '竖图',
+        'square' => '方图',
+        _ => searchRatioPattern,
+      };
+      chips.add(('ratio', label));
+    }
+    if (searchResolutionBucket != 'all' && searchResolutionBucket.isNotEmpty) {
+      final label = switch (searchResolutionBucket) {
+        'gt3000' => '> 3000px',
+        '1k_3k' => '1k~3k',
+        'le999' => '≤ 999px',
+        _ => searchResolutionBucket,
+      };
+      chips.add(('resolution', label));
+    }
+    if (searchHideAi) chips.add(('ai', t.ptilo.hide_ai));
+    if (searchHideR18) chips.add(('r18', t.ptilo.all_ages_only));
+    if (searchHideBookmarked) chips.add(('bookmarked', '隐藏已收藏'));
+    return chips;
+  }
+
+  /// 单项清除已激活筛选并立即刷新结果。
+  void clearSearchFilterDimension(String dimKey) {
+    switch (dimKey) {
+      case 'sort':
+        searchSort = 'popular_desc';
+      case 'target':
+        searchTarget = 'partial';
+      case 'users':
+        searchUsersThreshold = 'none';
+      case 'bookmarks':
+        searchMinBookmarks = null;
+      case 'time':
+        searchTimeRange = 'all';
+      case 'ratio':
+        searchRatioPattern = 'all';
+      case 'resolution':
+        searchResolutionBucket = 'all';
+      case 'ai':
+        searchHideAi = false;
+      case 'r18':
+        searchHideR18 = false;
+      case 'bookmarked':
+        searchHideBookmarked = false;
+    }
+    _notifyWorkspaceListeners();
+    if (searchQuery.trim().isNotEmpty) {
+      executeRemoteSearch(refresh: true);
+    }
+  }
+
+  void addSearchArtistFilter(String artistId, String artistName) {
+    if (searchArtistFilters.any((a) => a.id == artistId)) return;
+    searchArtistFilters.add((id: artistId, name: artistName));
+    _notifyWorkspaceListeners();
+  }
+
+  void removeSearchArtistFilter(String artistId) {
+    searchArtistFilters.removeWhere((a) => a.id == artistId);
+    _notifyWorkspaceListeners();
+  }
+
+  void clearSearchArtistFilters() {
+    if (searchArtistFilters.isEmpty) return;
+    searchArtistFilters.clear();
+    _notifyWorkspaceListeners();
+  }
+
   void setSearchProviderOverrides({
     PtiloSearchProviderOverride? entry,
     PtiloSearchProviderOverride? history,
@@ -458,5 +569,258 @@ extension PtiloWorkspaceSearchActions on PtiloWorkspaceController {
       secondaryMinBookmarks = minBookmarks;
     }
     _notifyWorkspaceListeners();
+  }
+
+  Future<void> executeRemoteSearch({bool refresh = true, int? mode}) async {
+    if (mode != null) searchMode = mode;
+    if (!refresh && loadingSearch) return;
+    final gen = ++_searchGeneration;
+    if (activeSearchSourceId != 'pixiv') {
+      loadingSearch = true;
+      lastSearchError = null;
+      _notifyWorkspaceListeners();
+      try {
+        await refreshExternalSearch(loadMore: !refresh);
+      } finally {
+        if (!_disposed && gen == _searchGeneration) {
+          loadingSearch = false;
+          _notifyWorkspaceListeners();
+        }
+      }
+      return;
+    }
+    final baseKw = searchQuery.trim().replaceFirst(RegExp(r'^#+'), '').trim();
+    if (!isLiveBackend || baseKw.isEmpty) return;
+    loadingSearch = true;
+    lastSearchError = null;
+    if (refresh) {
+      if (searchMode == 1) {
+        searchUsersNextCursor = null;
+      } else if (searchMode == 2) {
+        searchNovelsNextCursor = null;
+      } else {
+        searchNextCursor = null;
+      }
+    }
+    _notifyWorkspaceListeners();
+    try {
+      if (searchMode == 1) {
+        final page = await client.searchUsers(
+          query: baseKw,
+          limit: 20,
+          offset: refresh ? 0 : remoteSearchUsers.length,
+          cursor: refresh ? null : searchUsersNextCursor,
+        );
+        if (_disposed || gen != _searchGeneration) return;
+        if (refresh) {
+          remoteSearchUsers = page.items;
+        } else {
+          final seen = {for (final u in remoteSearchUsers) u.id};
+          remoteSearchUsers = [
+            ...remoteSearchUsers,
+            for (final u in page.items)
+              if (seen.add(u.id)) u,
+          ];
+        }
+        final prev = refresh ? null : searchUsersNextCursor;
+        searchUsersNextCursor = (prev != null && page.nextCursor == prev)
+            ? null
+            : page.nextCursor;
+      } else if (searchMode == 2) {
+        final page = await client.searchNovels(
+          query: baseKw,
+          sort: searchSort,
+          searchTarget: searchTarget,
+          limit: 20,
+          offset: refresh ? 0 : remoteSearchNovels.length,
+          cursor: refresh ? null : searchNovelsNextCursor,
+        );
+        if (_disposed || gen != _searchGeneration) return;
+        final mapped = _mapNovelSummaries(page.items);
+        if (refresh) {
+          remoteSearchNovels = mapped;
+        } else {
+          final seen = {for (final n in remoteSearchNovels) n.id};
+          remoteSearchNovels = [
+            ...remoteSearchNovels,
+            for (final n in mapped)
+              if (seen.add(n.id)) n,
+          ];
+        }
+        final prev = refresh ? null : searchNovelsNextCursor;
+        searchNovelsNextCursor = (prev != null && page.nextCursor == prev)
+            ? null
+            : page.nextCursor;
+      } else {
+        final effectiveQuery = _buildEffectiveIllustQuery(baseKw);
+        final dateRange = _resolveSearchDateRange(searchTimeRange);
+        final page = await client.searchIllustrations(
+          query: effectiveQuery,
+          contentType: searchMediaType.apiValue,
+          searchTarget: searchTarget,
+          sort: searchSort,
+          aiMode: searchHideAi ? 'hide_ai' : 'all',
+          r18Mode: searchHideR18 ? 'safe' : 'all',
+          minBookmarks: searchMinBookmarks,
+          startDate: dateRange.$1,
+          endDate: dateRange.$2,
+          ratioPattern: searchRatioPattern,
+          resolutionBucket: searchResolutionBucket,
+          hideBookmarked: searchHideBookmarked,
+          limit: 30,
+          cursor: refresh ? null : searchNextCursor,
+        );
+        if (_disposed || gen != _searchGeneration) return;
+        final mapped = _mapSummaries(page.items);
+        if (refresh) {
+          final seen = <String>{};
+          remoteSearchItems = [
+            for (final item in mapped)
+              if (seen.add('${item.sourceId}:${item.id}')) item,
+          ];
+        } else {
+          final existingKeys = {
+            for (final e in remoteSearchItems) '${e.sourceId}:${e.id}',
+          };
+          remoteSearchItems = [
+            ...remoteSearchItems,
+            for (final item in mapped)
+              if (existingKeys.add('${item.sourceId}:${item.id}')) item,
+          ];
+        }
+        final prevCursor = refresh ? null : searchNextCursor;
+        final nextCursor = page.nextCursor;
+        searchNextCursor =
+            (prevCursor != null &&
+                prevCursor.isNotEmpty &&
+                nextCursor == prevCursor)
+            ? null
+            : nextCursor;
+      }
+      lastSearchError = null;
+    } catch (e) {
+      if (_disposed || gen != _searchGeneration) return;
+      lastSearchError = '$e';
+      lastBackendError = '$e';
+    } finally {
+      if (!_disposed && gen == _searchGeneration) {
+        loadingSearch = false;
+        _notifyWorkspaceListeners();
+      }
+    }
+  }
+
+  String _buildEffectiveIllustQuery(String baseKw) {
+    if (searchUsersThreshold == 'none' || searchUsersThreshold.isEmpty) {
+      return baseKw;
+    }
+    final suffix = '${searchUsersThreshold}users入り';
+    if (baseKw.contains('users入り')) return baseKw;
+    return '$baseKw $suffix';
+  }
+
+  (String?, String?) _resolveSearchDateRange(String range) {
+    if (range == 'all' || range.isEmpty || range == 'custom') {
+      return (null, null);
+    }
+    final now = DateTime.now();
+    final start = switch (range) {
+      '24h' => now.subtract(const Duration(days: 1)),
+      '7d' => now.subtract(const Duration(days: 7)),
+      '1m' => now.subtract(const Duration(days: 30)),
+      '6m' => now.subtract(const Duration(days: 180)),
+      '1y' => now.subtract(const Duration(days: 365)),
+      _ => null,
+    };
+    if (start == null) return (null, null);
+    String fmt(DateTime d) =>
+        '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    return (fmt(start), fmt(now));
+  }
+
+  Future<void> fetchAutocomplete(String word) async {
+    if (activeSearchSourceId != 'pixiv') {
+      autocompleteSuggestions = await autocompleteExternalTags(word);
+      _notifyWorkspaceListeners();
+      return;
+    }
+    if (!isLiveBackend || word.trim().isEmpty) {
+      autocompleteSuggestions = [];
+      _notifyWorkspaceListeners();
+      return;
+    }
+    final list = await _safeCall(() => client.searchAutocomplete(word));
+    autocompleteSuggestions = list ?? [];
+    _notifyWorkspaceListeners();
+  }
+
+  List<PtiloArtworkItem> get searchResultArtworks {
+    final artistIds = {for (final a in searchArtistFilters) a.id};
+    bool passesLocalFilters(PtiloArtworkItem art) {
+      if (searchApplyMutes && isArtworkMuted(art)) return false;
+      if (searchHideBookmarked && bookmarkedIds.contains(art.id)) return false;
+      if (searchMinBookmarks != null &&
+          art.bookmarkCount < searchMinBookmarks!) {
+        return false;
+      }
+      if (artistIds.isNotEmpty && !artistIds.contains(art.artistId)) {
+        return false;
+      }
+      if (searchResolutionBucket != 'all') {
+        final maxEdge = art.width > art.height ? art.width : art.height;
+        if (searchResolutionBucket == 'gt3000' && maxEdge <= 3000) return false;
+        if (searchResolutionBucket == '1k_3k' &&
+            (maxEdge < 1000 || maxEdge > 3000)) {
+          return false;
+        }
+        if (searchResolutionBucket == 'le999' && maxEdge > 999) return false;
+      }
+      return true;
+    }
+
+    if (isLiveBackend && searchQuery.trim().isNotEmpty) {
+      return remoteSearchItems.where(passesLocalFilters).toList(growable: false);
+    }
+    final kw = searchQuery.trim().toLowerCase();
+    final base = recommendItems.isNotEmpty
+        ? recommendItems
+        : PtiloWorkspaceController.catalog;
+    final filtered = base.where((art) {
+      if (!passesLocalFilters(art)) return false;
+      if (searchHideAi && art.isAi) return false;
+      if (searchHideR18 && art.isR18) return false;
+      if (searchMediaType != PtiloMediaLens.all &&
+          art.mediaType != searchMediaType) {
+        return false;
+      }
+      if (kw.isEmpty) return true;
+      return art.title.toLowerCase().contains(kw) ||
+          art.translatedTitle.toLowerCase().contains(kw) ||
+          art.artistName.toLowerCase().contains(kw) ||
+          art.tags.any((t) => t.toLowerCase().contains(kw));
+    }).toList();
+    if (searchSort == 'popular_desc') {
+      filtered.sort((a, b) => b.bookmarkCount.compareTo(a.bookmarkCount));
+    }
+    return filtered;
+  }
+
+  List<PtiloArtworkItem> get searchResultNovels {
+    if (isLiveBackend && searchQuery.trim().isNotEmpty) {
+      return remoteSearchNovels;
+    }
+    final kw = searchQuery.trim().toLowerCase();
+    final base = PtiloWorkspaceController.catalog
+        .where((a) => a.mediaType == PtiloMediaLens.novel)
+        .toList();
+    if (kw.isEmpty) return base;
+    return base
+        .where(
+          (a) =>
+              a.title.toLowerCase().contains(kw) ||
+              a.artistName.toLowerCase().contains(kw) ||
+              a.tags.any((t) => t.toLowerCase().contains(kw)),
+        )
+        .toList(growable: false);
   }
 }

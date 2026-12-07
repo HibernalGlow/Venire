@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:venire_design_system/venire_design_system.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 
 import 'ptilo_async_image.dart';
@@ -14,7 +15,7 @@ Future<void> showPtiloAiCompareDialog(
   Color fallbackTopColor = const Color(0xFF3A4A3A),
   Color fallbackBottomColor = const Color(0xFF1F2B20),
 }) {
-  return showDialog<void>(
+  return showVenireOverlay<void>(
     context: context,
     builder: (context) => Dialog(
       key: const ValueKey('ptilo_ai_compare_dialog'),

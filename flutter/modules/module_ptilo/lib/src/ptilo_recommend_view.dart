@@ -7,6 +7,8 @@ import 'ptilo_async_image.dart';
 import 'ptilo_extra_pages_and_panes.dart';
 import 'ptilo_feed_cards.dart';
 import 'ptilo_masonry_grid.dart';
+import 'ptilo_recommendation_paging.dart';
+import 'ptilo_recommendation_history_page.dart';
 import 'ptilo_vector_icons.dart';
 import 'ptilo_workspace_controller.dart';
 
@@ -85,239 +87,281 @@ class _PtiloRecommendViewState extends State<PtiloRecommendView> {
 
     final effectivePage = _pageIndex.clamp(0, tabs.length - 1);
 
-    return M3RefreshIndicator(
-      onRefresh: () => c.loadRecommendFeed(refresh: true),
-      child: CustomScrollView(
-        key: const ValueKey('ptilo_recommend_page'),
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
-            sliver: SliverToBoxAdapter(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final compactActions = constraints.maxWidth < 880;
-                  final tabStrip = ptiloConnectedTabScope(
-                    context,
-                    child: M3EButtonGroup(
-                      key: const ValueKey('ptilo_recommend_segments'),
-                      type: M3EButtonGroupType.connected,
-                      size: ptiloConnectedTabSize,
-                      style: M3EButtonStyle.tonal,
-                      selectedIndex: effectivePage,
-                      selectionRequired: true,
-                      onSelectedIndexChanged: (idx) {
-                        if (idx != null) setState(() => _pageIndex = idx);
-                      },
-                      actions: tabs,
-                    ),
-                  );
-
-                  final actionStrip = Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (effectivePage == 0 && !isNovelLens)
-                        PtiloStandaloneIconSquare(
-                          vectorIcon: c.layoutMode == PtiloFeedLayoutMode.grid
-                              ? PtiloVectorIconData.gridView
-                              : PtiloVectorIconData.listView,
-                          onTap: c.cycleLayoutMode,
-                          onLongPress: widget.onOpenLayoutPopover,
-                        ),
-                      if (effectivePage == 0)
-                        _RecommendMediaLensButton(
-                          selected: c.mediaLens,
-                          onSelect: c.setMediaLens,
-                        ),
-                      PtiloStandaloneIconSquare(
-                        vectorIcon: PtiloVectorIconData.play,
-                        onTap: widget.onOpenQuickReview,
+    return PtiloRecommendationPaging(
+      enabled: c.autoLoadMoreRecommendations && effectivePage == 0,
+      onMore: () {
+        if (isNovelLens) {
+          c.loadAuxiliaryRecommendations(
+            PtiloRecommendationType.novel,
+            more: true,
+          );
+        } else if (c.recommendNextCursor != null) {
+          c.loadRecommendFeed();
+        }
+      },
+      child: M3RefreshIndicator(
+        onRefresh: () => isNovelLens
+            ? c.loadAuxiliaryRecommendations(
+                PtiloRecommendationType.novel,
+                refresh: true,
+              )
+            : c.loadRecommendFeed(refresh: true),
+        child: CustomScrollView(
+          key: const ValueKey('ptilo_recommend_page'),
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+              sliver: SliverToBoxAdapter(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final compactActions = constraints.maxWidth < 880;
+                    final tabStrip = ptiloConnectedTabScope(
+                      context,
+                      child: M3EButtonGroup(
+                        key: const ValueKey('ptilo_recommend_segments'),
+                        type: M3EButtonGroupType.connected,
+                        size: ptiloConnectedTabSize,
+                        style: M3EButtonStyle.tonal,
+                        selectedIndex: effectivePage,
+                        selectionRequired: true,
+                        onSelectedIndexChanged: (idx) {
+                          if (idx != null) setState(() => _pageIndex = idx);
+                        },
+                        actions: tabs,
                       ),
-                      Tooltip(
-                        message: 'R-18 专区',
-                        child: Material(
-                          key: const ValueKey('ptilo_recommend_r18_toggle'),
-                          color: _showR18Tab && effectivePage == 2
-                              ? scheme.errorContainer
-                              : scheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(14),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                if (!_showR18Tab) {
-                                  _showR18Tab = true;
-                                  _pageIndex = 2;
-                                } else if (effectivePage == 2) {
-                                  _pageIndex = 0;
-                                } else {
-                                  _pageIndex = 2;
-                                }
-                              });
-                            },
-                            child: SizedBox(
-                              width: kPtiloActionButtonSize,
-                              height: kPtiloActionButtonSize,
-                              child: Center(
-                                child: PtiloVectorIcon(
-                                  PtiloVectorIconData.r18Badge,
-                                  size: kPtiloActionIconSize,
-                                  color: _showR18Tab && effectivePage == 2
-                                      ? scheme.onErrorContainer
-                                      : scheme.onSurfaceVariant,
+                    );
+
+                    final actionStrip = Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (effectivePage == 0 && !isNovelLens)
+                          PtiloStandaloneIconSquare(
+                            vectorIcon: c.layoutMode == PtiloFeedLayoutMode.grid
+                                ? PtiloVectorIconData.gridView
+                                : PtiloVectorIconData.listView,
+                            onTap: c.cycleLayoutMode,
+                            onLongPress: widget.onOpenLayoutPopover,
+                          ),
+                        if (effectivePage == 0)
+                          _RecommendMediaLensButton(
+                            selected: c.mediaLens,
+                            onSelect: c.setMediaLens,
+                          ),
+                        PtiloStandaloneIconSquare(
+                          vectorIcon: PtiloVectorIconData.play,
+                          onTap: widget.onOpenQuickReview,
+                        ),
+                        Tooltip(
+                          message: 'R-18 专区',
+                          child: Material(
+                            key: const ValueKey('ptilo_recommend_r18_toggle'),
+                            color: _showR18Tab && effectivePage == 2
+                                ? scheme.errorContainer
+                                : scheme.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(14),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  if (!_showR18Tab) {
+                                    _showR18Tab = true;
+                                    _pageIndex = 2;
+                                  } else if (effectivePage == 2) {
+                                    _pageIndex = 0;
+                                  } else {
+                                    _pageIndex = 2;
+                                  }
+                                });
+                              },
+                              child: SizedBox(
+                                width: kPtiloActionButtonSize,
+                                height: kPtiloActionButtonSize,
+                                child: Center(
+                                  child: PtiloVectorIcon(
+                                    PtiloVectorIconData.r18Badge,
+                                    size: kPtiloActionIconSize,
+                                    color: _showR18Tab && effectivePage == 2
+                                        ? scheme.onErrorContainer
+                                        : scheme.onSurfaceVariant,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      PtiloStandaloneIconSquare(
-                        vectorIcon: PtiloVectorIconData.refresh,
-                        onTap: () => c.loadRecommendFeed(refresh: true),
-                      ),
-                      PtiloStandaloneIconSquare(
-                        vectorIcon: PtiloVectorIconData.settings,
-                        onTap: widget.onOpenSettings,
-                      ),
-                      if (widget.desktopMoreMenu != null)
-                        widget.desktopMoreMenu!,
-                    ],
-                  );
-
-                  if (compactActions) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        tabStrip,
-                        const SizedBox(height: 8),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: actionStrip,
+                        IconButton.filledTonal(
+                          icon: const Icon(Icons.history),
+                          tooltip: context.t.ptilo.recommend_history,
+                          onPressed: () => openPtiloRecommendationHistory(
+                            context,
+                            c,
+                            (art) => widget.onOpenDetail(art),
+                          ),
                         ),
+                        PtiloStandaloneIconSquare(
+                          vectorIcon: PtiloVectorIconData.refresh,
+                          onTap: () => isNovelLens
+                              ? c.loadAuxiliaryRecommendations(
+                                  PtiloRecommendationType.novel,
+                                  refresh: true,
+                                )
+                              : c.loadRecommendFeed(refresh: true),
+                        ),
+                        PtiloStandaloneIconSquare(
+                          vectorIcon: PtiloVectorIconData.settings,
+                          onTap: widget.onOpenSettings,
+                        ),
+                        if (widget.desktopMoreMenu != null)
+                          widget.desktopMoreMenu!,
                       ],
                     );
-                  }
-                  return Row(
-                    children: [
-                      Expanded(child: tabStrip),
-                      const SizedBox(width: 12),
-                      actionStrip,
-                    ],
-                  );
-                },
-              ),
-            ),
-          ),
-          if (effectivePage == 1)
-            ..._buildTrendingTagsSlivers(context, c)
-          else if (effectivePage == 2)
-            ..._buildR18TabSlivers(context, c)
-          else if (isNovelLens)
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
-              sliver: SliverToBoxAdapter(
-                child: PtiloNovelRecommendationCardStream(
-                  controller: c,
-                  onOpenDetail: (item) => widget.onOpenDetail(item),
-                  onOpenTagSearch: widget.onOpenTagSearch,
-                  onOpenRanking: widget.onOpenRanking,
-                ),
-              ),
-            )
-          else ...[
-            if (rankStripItems.isNotEmpty)
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                sliver: SliverToBoxAdapter(
-                  child: _RecommendRankingStrip(
-                    items: rankStripItems,
-                    client: c.client,
-                    onOpenFullRanking: widget.onOpenRanking,
-                    onSelectArtwork: (art) => widget.onOpenDetail(art),
-                  ),
-                ),
-              ),
-            if (c.loadingRecommend && works.isEmpty)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(child: M3LoadingIndicator(size: 40)),
-              )
-            else ...[
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  20,
-                  4,
-                  20,
-                  c.recommendNextCursor != null ? 0 : 24,
-                ),
-                sliver: SliverLayoutBuilder(
-                  builder: (context, constraints) {
-                    final cols = computeAdaptiveColumnCount(
-                      viewportWidth: constraints.crossAxisExtent,
-                      layoutMode: c.layoutMode,
-                      densityOffset: c.densityOffset,
-                    );
-                    return PtiloSliverMasonryGrid<PtiloArtworkItem>(
-                      items: works,
-                      columnCount: cols,
-                      itemBuilder: (context, art, _) => PtiloOverlayArtworkCard(
-                        artwork: art,
-                        client: c.client,
-                        sourcePrefix: 'recommend',
-                        bookmarkCue: c.bookmarkCue,
-                        bookmarked: c.bookmarkedIds.contains(art.id),
-                        isKept: c.keptIds.contains(art.numericId),
-                        infoStyle: c.cardInfoStyle,
-                        enableMultiCarousel: c.masonryMultiImageCarousel,
-                        aspectRatio: computePtiloAspectRatio(
-                          width: art.width,
-                          height: art.height,
-                          mode: c.layoutMode == PtiloFeedLayoutMode.grid
-                              ? PtiloCardAspectMode.portrait
-                              : c.cardAspectMode,
-                        ),
-                        favoriteTags: c.favoriteTags,
-                        blockedTags: c.mutedTags.toSet(),
-                        onOpenDetail: () => widget.onOpenDetail(art),
-                        onOpenPage: (idx) =>
-                            widget.onOpenDetail(art, page: idx),
-                        onToggleBookmark: () => c.toggleBookmark(art),
-                        onToggleKeep: () => c.toggleKeep(art),
-                        onOpenArtist: () =>
-                            widget.onOpenArtist(art.artistId, art.artistName),
-                        onQuickDownload: () => c.enqueueDownload(art),
-                        onToggleFavoriteTag: c.toggleFavoriteTag,
-                        onToggleMuteTag: (tag) => c.mutedTags.contains(tag)
-                            ? c.removeMuteTag(tag)
-                            : c.addMuteTag(tag),
-                        onSearchTagFromMenu: widget.onOpenTagSearch,
-                      ),
+
+                    if (compactActions) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          tabStrip,
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: actionStrip,
+                          ),
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: tabStrip),
+                        const SizedBox(width: 12),
+                        actionStrip,
+                      ],
                     );
                   },
                 ),
               ),
-              if (c.recommendNextCursor != null)
+            ),
+            if (effectivePage == 1)
+              ..._buildTrendingTagsSlivers(context, c)
+            else if (effectivePage == 2)
+              ..._buildR18TabSlivers(context, c)
+            else if (isNovelLens)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+                sliver: SliverToBoxAdapter(
+                  child: PtiloNovelRecommendationCardStream(
+                    controller: c,
+                    onOpenDetail: (item) => widget.onOpenDetail(item),
+                    onOpenTagSearch: widget.onOpenTagSearch,
+                    onOpenRanking: widget.onOpenRanking,
+                  ),
+                ),
+              )
+            else ...[
+              if (rankStripItems.isNotEmpty)
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                   sliver: SliverToBoxAdapter(
-                    child: Center(
-                      child: FilledButton.tonal(
-                        onPressed: c.loadingRecommend
-                            ? null
-                            : () => c.loadRecommendFeed(),
-                        child: Text(
-                          c.loadingRecommend
-                              ? t.ptilo.loading_more
-                              : t.ptilo.load_more_recommended_artworks,
+                    child: _RecommendRankingStrip(
+                      items: rankStripItems,
+                      client: c.client,
+                      onOpenFullRanking: widget.onOpenRanking,
+                      onSelectArtwork: (art) => widget.onOpenDetail(art),
+                    ),
+                  ),
+                ),
+              if (c.loadingRecommend && works.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(child: M3LoadingIndicator(size: 40)),
+                )
+              else ...[
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    4,
+                    20,
+                    c.recommendNextCursor != null ? 0 : 24,
+                  ),
+                  sliver: SliverLayoutBuilder(
+                    builder: (context, constraints) {
+                      final cols = computeAdaptiveColumnCount(
+                        viewportWidth: constraints.crossAxisExtent,
+                        layoutMode: c.layoutMode,
+                        densityOffset: c.densityOffset,
+                      );
+                      return PtiloSliverMasonryGrid<PtiloArtworkItem>(
+                        items: works,
+                        columnCount: cols,
+                        itemBuilder: (context, art, _) => Column(
+                          key: ValueKey(art.id),
+                          children: [
+                            PtiloRecommendationSource(controller: c, work: art),
+                            PtiloOverlayArtworkCard(
+                              artwork: art,
+                              client: c.client,
+                              sourcePrefix: 'recommend',
+                              bookmarkCue: c.bookmarkCue,
+                              bookmarked: c.bookmarkedIds.contains(art.id),
+                              isKept: c.keptIds.contains(art.numericId),
+                              infoStyle: c.cardInfoStyle,
+                              enableMultiCarousel: c.masonryMultiImageCarousel,
+                              aspectRatio: computePtiloAspectRatio(
+                                width: art.width,
+                                height: art.height,
+                                mode: c.layoutMode == PtiloFeedLayoutMode.grid
+                                    ? PtiloCardAspectMode.portrait
+                                    : c.cardAspectMode,
+                              ),
+                              favoriteTags: c.favoriteTags,
+                              blockedTags: c.mutedTags.toSet(),
+                              onOpenDetail: () => widget.onOpenDetail(art),
+                              onOpenPage: (idx) =>
+                                  widget.onOpenDetail(art, page: idx),
+                              onToggleBookmark: () =>
+                                  bookmarkPtiloRecommendation(context, c, art),
+                              onToggleKeep: () => c.toggleKeep(art),
+                              onOpenArtist: () => widget.onOpenArtist(
+                                art.artistId,
+                                art.artistName,
+                              ),
+                              onQuickDownload: () => c.enqueueDownload(art),
+                              onToggleFavoriteTag: c.toggleFavoriteTag,
+                              onToggleMuteTag: (tag) =>
+                                  c.mutedTags.contains(tag)
+                                  ? c.removeMuteTag(tag)
+                                  : c.addMuteTag(tag),
+                              onSearchTagFromMenu: widget.onOpenTagSearch,
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                if (c.recommendNextCursor != null)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+                    sliver: SliverToBoxAdapter(
+                      child: Center(
+                        child: FilledButton.tonal(
+                          onPressed: c.loadingRecommend
+                              ? null
+                              : () => c.loadRecommendFeed(),
+                          child: Text(
+                            c.loadingRecommend
+                                ? t.ptilo.loading_more
+                                : t.ptilo.load_more_recommended_artworks,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
+              ],
             ],
           ],
-        ],
+        ),
       ),
     );
   }

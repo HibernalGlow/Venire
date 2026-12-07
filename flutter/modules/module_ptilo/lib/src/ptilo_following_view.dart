@@ -134,6 +134,10 @@ class _PtiloFollowingViewState extends State<PtiloFollowingView> {
                 ),
               ),
             ),
+            if (widget.onOpenRecommendedArtists != null)
+              SliverToBoxAdapter(child: Padding(padding: EdgeInsets.symmetric(horizontal: hPad), child: Align(alignment: Alignment.centerLeft,
+                child: FilledButton.tonalIcon(onPressed: widget.onOpenRecommendedArtists, icon: const Icon(Icons.people_outline), label: Text(context.t.ptilo.recommend_artists)),
+              ))),
             if (items.isEmpty && !c.loadingFollowing)
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 108),

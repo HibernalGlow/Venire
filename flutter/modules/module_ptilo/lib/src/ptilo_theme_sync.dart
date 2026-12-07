@@ -17,6 +17,13 @@ typedef PtiloSavedAppearance = ({
   VenireMotionTier motionTier,
 });
 
+const PtiloSavedAppearance defaultPtiloAppearance = (
+  preset: VenirePalettePreset.system,
+  themeMode: ThemeMode.dark,
+  amoledBlack: false,
+  motionTier: VenireMotionTier.rich,
+);
+
 /// 将持久化存储的预设 ID（兼容 `VenirePalettePreset.name` 与主题面板 spec ID）映射为 [VenirePalettePreset]。
 VenirePalettePreset resolveVenirePalettePreset(
   String? rawId, {

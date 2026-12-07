@@ -214,6 +214,7 @@ extension PtiloWorkspaceDownloadAndUiActions on PtiloWorkspaceController {
   }
 
   Future<void> switchAccount(int userId) async {
+    resetRecommendationAccount(0);
     // 切号前立即清空三个个人库本地缓存，防止串号（GAP-ME-005）
     bookmarkedIds.clear();
     remoteBookmarkItems = [];

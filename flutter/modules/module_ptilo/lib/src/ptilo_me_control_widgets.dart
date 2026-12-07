@@ -482,13 +482,14 @@ class _PtiloMotionShowcaseViewState extends State<PtiloMotionShowcaseView> {
   bool _pillMorphed = false;
 
   Duration get _duration => switch (_speed) {
-    'Fast' => const Duration(milliseconds: 180),
-    'Slow' => const Duration(milliseconds: 520),
-    _ => const Duration(milliseconds: 320),
+    'Fast' => VenireMotion.fastEffects,
+    'Slow' => VenireMotion.sidebarTransition,
+    _ => VenireMotion.defaultEffects,
   };
 
-  Curve get _curve =>
-      _expressiveScheme ? VenireMotion.standardSpatialCurve : Curves.easeInOut;
+  Curve get _curve => _expressiveScheme
+      ? VenireMotion.standardSpatialCurve
+      : VenireMotion.fastSpatialCurve;
 
   @override
   Widget build(BuildContext context) {

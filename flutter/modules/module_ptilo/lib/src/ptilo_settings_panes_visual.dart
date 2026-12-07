@@ -81,7 +81,7 @@ class _PtiloVisualSettingsDetailPaneState
       Scrollable.ensureVisible(
         ctx,
         duration: VenireMotion.defaultEffects,
-        curve: Curves.easeOutCubic,
+        curve: VenireMotion.standardSpatialCurve,
       );
     }
   }
