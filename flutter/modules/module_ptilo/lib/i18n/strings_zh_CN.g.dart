@@ -3126,6 +3126,15 @@ class Translations$ptilo$zh_CN {
 
 	/// zh-CN: '已绑定 $ph1 个图源实例'
 	String ws_provider_count({required Object ph1}) => '已绑定 ${ph1} 个图源实例';
+
+	/// zh-CN: '编辑'
+	String get ws_edit => '编辑';
+
+	/// zh-CN: '删除'
+	String get ws_delete => '删除';
+
+	/// zh-CN: '保存'
+	String get ws_save => '保存';
 }
 
 /// The flat map containing all translations for locale <zh-CN>.
@@ -4165,6 +4174,9 @@ extension on Translations {
 			_ => null,
 		} ?? switch (path) {
 			'ptilo.ws_provider_count' => ({required Object ph1}) => '已绑定 ${ph1} 个图源实例',
+			'ptilo.ws_edit' => '编辑',
+			'ptilo.ws_delete' => '删除',
+			'ptilo.ws_save' => '保存',
 			_ => null,
 		};
 	}

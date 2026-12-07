@@ -1025,6 +1025,9 @@
     "ws_icon_label": "图标缩写",
     "ws_subtitle_label": "副标题说明",
     "ws_bind_providers": "绑定图源实例（自由组合）",
-    "ws_provider_count": "已绑定 $ph1 个图源实例"
+    "ws_provider_count": "已绑定 $ph1 个图源实例",
+    "ws_edit": "编辑",
+    "ws_delete": "删除",
+    "ws_save": "保存"
   }
 }
