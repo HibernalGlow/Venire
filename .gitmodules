@@ -31,3 +31,6 @@
 [submodule "vendor/BooruFlow"]
 	path = vendor/BooruFlow
 	url = https://github.com/normalllll/BooruFlow.git
+[submodule "vendor/Boorusama"]
+	path = vendor/Boorusama
+	url = https://github.com/khoadng/Boorusama.git
