@@ -9,13 +9,7 @@ target-dir = "/Volumes/BOX/rossi-target"
 # 实测 2026-12-05：`RUSTC=<rustup 1.96.1 rustc> cargo build --target
 # aarch64-linux-android` 一次通过，wrapper 是唯一致因项。
 rustc-wrapper = ""
-
-# 同样的坑，更底层：cargo 给 rustc 子进程的 PATH 被 [build] target-dir 的
-# deps 目录 + rustup lib 目录覆盖，不含任何 rustup 的 bin shim —— 于是裸 `rustc`
-# 落回 /opt/homebrew/bin/rustc（brew rust 1.100.1），又回到同一个 E0463。
-# 把 1.96.1 工具链的 bin 前置进 PATH，让 rustc 解析到 rustup 那条。
-# 实测 2026-12-05：前置后 `cargo build --target aarch64-linux-android` 直接 Finished。
-PATH = "/Users/glow/.rustup/toolchains/1.96.1-aarch64-apple-darwin/bin:/Volumes/BOX/rossi-target/debug/deps"
+# rustc 路径固定在 vendor/rossi/rust/.cargo/config.toml 的 build.rustc（build.PATH 不是 cargo 配置项，已删除）。
 
 [net]
 # 避免 libgit2 在拉取 git 依赖时报 SSL unexpected eof

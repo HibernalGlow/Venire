@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline, guarded macOS Freya cutover. Defaults to a read-only assessment."""
+"""Offline, guarded macOS Freya cutover (ADR-0023 `.freya/projects/<domain>/`). Defaults to a read-only assessment."""
 import argparse
 import contextlib
 try:
@@ -26,9 +26,13 @@ class Unsafe(RuntimeError):
 
 PTILO = {"ptilo_room.db": "room-v1", "ptilo_rust.db": "rust-v1"}
 ROSSI_DB = "db/breeze_db.sqlite3"
+TARGET_ROSSI_DB = "database/breeze_db.sqlite3"
 BACKUP_MANIFEST = ".freya-manifest.json"
+MANIFEST_NAME = "manifest.json"
 ACTIVE_MODES = {"rossi": {"rossi-v1"}, "ptilo": {"room-v1", "dual-v1"}}
 ROSSI_ROOTS = ("com.hibernalglow.rossi", "com.hibernalglow.venire", "dev.venire.venireUnified")
+SCHEMA_VERSIONS = {"rossi": 5, "ptilo": 14}
+DATA_VERSIONS = {"rossi": 2, "ptilo": 2}
 
 
 def lexical(path):
@@ -68,6 +72,37 @@ def inventory(src, domain):
     for entry in sorted(src.iterdir()):
         visit(entry)
     return result
+
+
+def to_project_rel(domain, src_key):
+    if domain == "rossi":
+        if src_key.startswith("db/"):
+            return "database/" + src_key[len("db/"):]
+        if src_key.startswith("files/downloads/"):
+            return "downloads/" + src_key[len("files/downloads/"):]
+        if src_key.startswith("files/super_resolution/"):
+            return "models/super_resolution/" + src_key[len("files/super_resolution/"):]
+        if src_key.startswith("files/plugin_bytecode/"):
+            return "plugins/bytecode/" + src_key[len("files/plugin_bytecode/"):]
+        if src_key.startswith("files/"):
+            return "library/" + src_key[len("files/"):]
+        if src_key.startswith("zephyr/"):
+            return "config/zephyr/" + src_key[len("zephyr/"):]
+        return src_key
+
+    base_name = src_key
+    for suffix in ("-wal", "-shm", "-journal"):
+        if src_key.endswith(suffix):
+            base_name = src_key[:-len(suffix)]
+            break
+    if base_name in PTILO:
+        return f"database/{src_key}"
+    top = src_key.split("/", 1)[0]
+    if top in ("downloads", "plugins", "models"):
+        return src_key
+    if top in ("community", "snapshots", "shaft-feed-cache"):
+        return f"library/{src_key}"
+    return f"config/{src_key}"
 
 
 def strategy(domain, files):
@@ -130,14 +165,14 @@ def verify_databases(stage):
 
 
 def rebase_rossi_downloads(stage, src, target):
-    """Repoint only downloads copied from this source.
+    """Repoint only downloads copied from this source into `.freya/projects/rossi/downloads/`.
 
-    Breeze downloads (ADR-0019) stay read-only references in place: never
+    Breeze downloads (ADR-0019/ADR-0023) stay read-only references in place: never
     copied, rebased or covered by backup/rollback. Any other path is refused.
     """
-    relative_root = Path("files/downloads")
-    old_root = src / relative_root
-    with contextlib.closing(sqlite3.connect(stage / ROSSI_DB)) as db, db:
+    old_root = src / "files/downloads"
+    relative_root = Path("downloads")
+    with contextlib.closing(sqlite3.connect(stage / TARGET_ROSSI_DB)) as db, db:
         tables = {name for name, in db.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
         for table in sorted({"DownloadTask", "BikaComicDownload", "JmDownload"} & tables):
             if db.execute(f'SELECT 1 FROM "{table}" LIMIT 1').fetchone() is not None:
@@ -155,7 +190,6 @@ def rebase_rossi_downloads(stage, src, target):
             if not path.is_absolute() or ".." in path.parts or not path.is_relative_to(old_root):
                 raise Unsafe("下载指向未确认的旧目录（可能为 Breeze 或外部路径），不自动激活")
             suffix = path.relative_to(old_root)
-            # Require a per-comic directory, not a whole source's tree.
             parts = suffix.parts
             if not ((len(parts) == 2 and parts[1] != "original") or
                     (len(parts) == 3 and parts[1] == "original")):
@@ -167,37 +201,36 @@ def rebase_rossi_downloads(stage, src, target):
         db.executemany("UPDATE UnifiedComicDownload SET storageRoot=? WHERE id=?", rebased)
 
 
-def copy_manifest(src, stage, files):
+def copy_manifest(src_root, dst_root, files, rel_fn=lambda k: k):
     for name, expected in files.items():
-        target = stage / name
+        target = dst_root / rel_fn(name)
         target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        shutil.copyfile(src / name, target, follow_symlinks=False)
+        shutil.copyfile(src_root / name, target, follow_symlinks=False)
         if target.is_symlink() or sha(target) != expected:
             raise Unsafe(f"文件在复制期间发生变化: {name}")
         target.chmod(0o600)
 
 
-APPLY_PLATFORMS = {"darwin"}  # ADR-0019 发布顺序：Windows/Linux 尚未放行切换
+APPLY_PLATFORMS = {"darwin"}  # ADR-0023 离线脚本切换当前仅在 macOS 放行；其他平台由 Rust Core 在应用内执行
 
 
 def roots(home, platform=None, environ=None):
-    """按 ADR-0019 根目录表返回 (父目录, Freya 根)。"""
+    """按 ADR-0023 返回 (legacy Application Support 父目录, `.freya` 共享根)。"""
     platform = platform or sys.platform
     environ = os.environ if environ is None else environ
     if platform == "darwin":
         support = home / "Library/Application Support"
-        return support, support / "Freya"
+        return support, home / ".freya"
     if platform == "win32":
-        local = environ.get("LOCALAPPDATA", "")
-        if not local or not Path(local).is_absolute():
-            raise Unsafe("LOCALAPPDATA 未设置或不是绝对路径")
-        support = Path(local)
-        return support, support / "Freya"
+        profile = environ.get("USERPROFILE", "")
+        if not profile or not Path(profile).is_absolute():
+            raise Unsafe("USERPROFILE 未设置或不是绝对路径")
+        profile_path = Path(profile)
+        return profile_path, profile_path / ".freya"
     if platform.startswith("linux"):
         xdg = environ.get("XDG_DATA_HOME", "")
-        # XDG 规范：相对路径视为无效，回落默认值
         support = Path(xdg) if xdg and Path(xdg).is_absolute() else home / ".local/share"
-        return support, support / "freya"
+        return support, home / ".freya"
     raise Unsafe(f"未接线的平台: {platform}")
 
 
@@ -206,7 +239,6 @@ def legacy_candidates(home, domain, platform=None):
         return [home / ".ptilo"]
     platform = platform or sys.platform
     if platform != "darwin":
-        # Windows 便携目录须显式 --source；Linux 目录名待与 identity_paths.dart 对齐
         raise Unsafe("该平台的 Rossi 旧数据来源尚未接线")
     support, _ = roots(home, platform)
     return [support / name for name in ROSSI_ROOTS]
@@ -246,14 +278,54 @@ def select(home, domain, quiet=active_open_files):
     return src, files, mode, tuple(choices)
 
 
+def load_manifest(root):
+    path = root / MANIFEST_NAME
+    if not lexical(path):
+        return {"product": "Freya", "data_layout_version": 1, "projects": {}}
+    if path.is_symlink() or not path.is_file():
+        raise Unsafe("manifest.json 异常")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if (not isinstance(data, dict) or data.get("product") != "Freya" or
+            not isinstance(data.get("projects", {}), dict)):
+        raise Unsafe("manifest.json 格式无效")
+    data.setdefault("data_layout_version", 1)
+    data.setdefault("projects", {})
+    return data
+
+
+def save_manifest_atomic(root, manifest):
+    tmp_path = root / f".{MANIFEST_NAME}.{uuid.uuid4().hex}.tmp"
+    with tmp_path.open("x", encoding="utf-8") as handle:
+        handle.write(json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+    tmp_path.chmod(0o600)
+    fsync(tmp_path)
+    tmp_path.replace(root / MANIFEST_NAME)
+    fsync(root)
+
+
 @contextlib.contextmanager
 def maintenance(home):
     support, root = roots(home)
-    dirs(support, root, root / "metadata", root / "data")
-    lock_path = root / "metadata/.migration.lock"
+    dirs(
+        support,
+        root,
+        root / "system",
+        root / "system/locks",
+        root / "system/migrations",
+        root / "system/registry",
+        root / "shared",
+        root / "shared/models",
+        root / "shared/metadata",
+        root / "shared/dictionaries",
+        root / "shared/resources",
+        root / "projects",
+        root / "cache",
+        root / "logs",
+    )
+    lock_path = root / "system/locks/.migration.lock"
     with os.fdopen(os.open(lock_path, os.O_CREAT | os.O_NOFOLLOW | os.O_RDWR, 0o600), "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        barrier = root / "metadata/maintenance"
+        barrier = root / "system/locks/maintenance"
         try:
             with barrier.open("x", encoding="utf-8") as handle:
                 handle.write(f"{os.getpid()}\n")
@@ -267,12 +339,13 @@ def maintenance(home):
 
 def migrate(home, domain, quiet=active_open_files, bridge=None):
     with maintenance(home) as root:
-        target = root / "data" / domain
-        meta = root / "metadata"
-        gate = meta / f"{domain}.active"
-        receipt = meta / f"{domain}.cutover"
-        if lexical(gate):
-            if gate.is_symlink() or not gate.is_file() or target.is_symlink() or not target.is_dir():
+        manifest_data = load_manifest(root)
+        project_entry = manifest_data["projects"].get(domain)
+        target = root / "projects" / domain
+        migrations_dir = root / "system/migrations"
+        receipt = migrations_dir / f"{domain}.cutover"
+        if isinstance(project_entry, dict) and project_entry.get("status") == "active":
+            if target.is_symlink() or not target.is_dir():
                 raise Unsafe("激活标记或目标目录异常；请检查，不自动重建")
             return "已经激活；未重复迁移"
         if lexical(target):
@@ -283,39 +356,39 @@ def migrate(home, domain, quiet=active_open_files, bridge=None):
         disk_bytes = sum((src / name).stat().st_size for name in files)
         if shutil.disk_usage(root).free < 3 * disk_bytes:
             raise Unsafe("空间不足，不能同时保留备份与校验副本")
-        backups = meta / "backups"
+        backups = migrations_dir / "backups"
         dirs(backups)
         token = f"{domain}-{uuid.uuid4().hex}"
         backup = backups / token
-        with tempfile.TemporaryDirectory(prefix=".freya-", dir=root) as tmp:
+        with tempfile.TemporaryDirectory(prefix=".freya-", dir=migrations_dir) as tmp:
             work = Path(tmp)
             sealed = work / "backup"
             stage = work / "data"
             dirs(sealed, stage)
             copy_manifest(src, sealed, files)
-            copy_manifest(sealed, stage, files)
+            copy_manifest(sealed, stage, files, lambda k: to_project_rel(domain, k))
             verify_databases(stage)
             if domain == "rossi":
                 rebase_rossi_downloads(stage, src, target)
                 verify_databases(stage)
-            manifest = sealed / BACKUP_MANIFEST
-            with manifest.open("x", encoding="utf-8") as handle:
-                handle.write(json.dumps({"source": str(src), "mode": mode, "sha256": files,
-                                         "origins": [str(origin) for origin in origins]},
-                                        indent=2) + "\n")
-            manifest.chmod(0o600)
+            backup_meta = sealed / BACKUP_MANIFEST
+            with backup_meta.open("x", encoding="utf-8") as handle:
+                handle.write(json.dumps({
+                    "source": str(src),
+                    "mode": mode,
+                    "sha256": files,
+                    "origins": [str(origin) for origin in origins],
+                }, indent=2) + "\n")
+            backup_meta.chmod(0o600)
             sync_tree(sealed)
             sync_tree(stage)
             if select(home, domain, quiet) != (src, files, mode, origins):
                 raise Unsafe("迁移期间候选或内容发生变化；未激活")
-            marker = work / "active"
-            marker.write_text(mode + "\n", encoding="utf-8")
-            fsync(marker)
             receipt_stage = work / "cutover"
             receipt_stage.write_text(token + "\n", encoding="utf-8")
             receipt_stage.chmod(0o600)
             fsync(receipt_stage)
-            if any(map(lexical, (target, gate, receipt))):
+            if any(map(lexical, (target, receipt))):
                 raise Unsafe("目标在校验期间出现；未发布")
             sealed.rename(backup)
             fsync(backups)
@@ -325,22 +398,30 @@ def migrate(home, domain, quiet=active_open_files, bridge=None):
                 bridge_marker = work / "bridge"
                 bridge_marker.write_text(str(bridge.resolve()) + "\n", encoding="utf-8")
                 fsync(bridge_marker)
-                bridge_marker.rename(meta / "ptilo.bridge")
+                bridge_marker.rename(root / "system/registry/ptilo.bridge")
             receipt_stage.rename(receipt)
-            fsync(meta)
-            marker.rename(gate)
-            fsync(meta)
+            fsync(migrations_dir)
+            manifest_data["projects"][domain] = {
+                "schema_version": SCHEMA_VERSIONS[domain],
+                "data_version": DATA_VERSIONS[domain],
+                "status": "active",
+                "mode": mode,
+                "migrated_from": str(src),
+                "cutover_token": token,
+            }
+            save_manifest_atomic(root, manifest_data)
         return f"已激活 {target}；备份: {backup}；旧目录未改: {src}"
 
 
-def validate_rollback(home, meta, domain, gate, quiet):
-    receipt = meta / f"{domain}.cutover"
+def validate_rollback(home, root, domain, project_entry, quiet):
+    migrations_dir = root / "system/migrations"
+    receipt = migrations_dir / f"{domain}.cutover"
     if receipt.is_symlink() or not receipt.is_file():
         raise Unsafe("缺少原始切换回执；请人工核对备份和原目录，不自动回退")
     token = receipt.read_text(encoding="utf-8").strip()
     if not re.fullmatch(rf"{domain}-[0-9a-f]{{32}}", token):
         raise Unsafe("切换回执无效；不自动回退")
-    backups = meta / "backups"
+    backups = migrations_dir / "backups"
     backup = backups / token
     manifest = backup / BACKUP_MANIFEST
     if (backups.is_symlink() or backup.is_symlink() or
@@ -356,7 +437,7 @@ def validate_rollback(home, meta, domain, gate, quiet):
     if (not isinstance(recorded, list) or not recorded or
             any(not isinstance(path, str) or path not in allowed for path in recorded) or
             len(recorded) != len(set(recorded)) or source not in recorded or
-            mode not in ACTIVE_MODES[domain] or gate.read_text(encoding="utf-8").strip() != mode or
+            mode not in ACTIVE_MODES[domain] or project_entry.get("mode") != mode or
             not isinstance(files, dict) or not files):
         raise Unsafe("备份清单来源或布局不符；不自动回退")
     backed_up = inventory(backup, domain)
@@ -371,19 +452,18 @@ def validate_rollback(home, meta, domain, gate, quiet):
 
 def rollback(home, domain, quiet=active_open_files):
     with maintenance(home) as root:
-        meta = root / "metadata"
-        gate = meta / f"{domain}.active"
-        target = root / "data" / domain
-        if not gate.is_file() or gate.is_symlink() or not target.is_dir() or target.is_symlink():
+        manifest_data = load_manifest(root)
+        project_entry = manifest_data["projects"].get(domain)
+        target = root / "projects" / domain
+        if (not isinstance(project_entry, dict) or project_entry.get("status") != "active" or
+                not target.is_dir() or target.is_symlink()):
             raise Unsafe("没有可回退的激活实例")
-        archived = meta / f"{domain}.rolled-back"
-        if lexical(archived):
-            raise Unsafe("回退记录已存在；不覆盖")
         quiet(target)
-        validate_rollback(home, meta, domain, gate, quiet)
+        validate_rollback(home, root, domain, project_entry, quiet)
         quiet(target)
-        gate.rename(archived)
-        fsync(meta)
+        project_entry["status"] = "rolled_back"
+        manifest_data["projects"][domain] = project_entry
+        save_manifest_atomic(root, manifest_data)
         return f"已停用 Freya 路由。切换后的数据仍在 {target}；不会反向覆盖旧库。"
 
 
@@ -395,7 +475,7 @@ def main():
     action.add_argument("--rollback", action="store_true", help="应用均退出后切回保留的旧路径")
     args = parser.parse_args()
     if sys.platform not in APPLY_PLATFORMS and (args.apply or args.rollback):
-        parser.exit(2, "ADR-0019 尚未放行该平台切换；只允许 dry-run。\n")
+        parser.exit(2, "ADR-0023 离线脚本当前仅在 macOS 放行；其他平台由 Rust Core 在应用内执行。\n")
     try:
         if args.apply:
             bridge = None

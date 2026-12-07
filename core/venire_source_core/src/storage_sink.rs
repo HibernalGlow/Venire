@@ -220,7 +220,7 @@ impl DownloadStorageSink for RossiDownloadSink {
     }
 }
 
-/// Standalone Ptilo download sink aligned with ADR-0019 (`Freya/data/ptilo/downloads/`).
+/// Standalone Ptilo download sink aligned with ADR-0023 (`.freya/projects/ptilo/downloads/`).
 #[derive(Debug, Clone)]
 pub struct PtiloStandaloneSink {
     downloads_root: PathBuf,
@@ -234,7 +234,7 @@ impl PtiloStandaloneSink {
     }
 
     pub fn from_freya_root(freya_root: &Path) -> Self {
-        Self::new(freya_root.join("data").join("ptilo").join("downloads"))
+        Self::new(freya_root.join("projects").join("ptilo").join("downloads"))
     }
 }
 

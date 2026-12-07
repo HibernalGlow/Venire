@@ -1,8 +1,8 @@
 # ADR-0019：Freya 公共数据根与 Breeze 只读兼容
 
-- **状态**：已采纳（存储契约；Android 公共目录方案待实机验证，尚未切换运行时）
+- **状态**：已被 [ADR-0023](./0023-freya-dotdir-project-isolated-storage.md) 修订（目录布局与跨平台根目录统一迁至 `.freya/` + `projects/` 隔离；本文件中关于 Breeze 只读兼容、单写入权与不自动合并分叉库的边界条款继续有效）
 - **日期**：2026-12-06
-- **关联决策**：[ADR-0003：上游与子模块](./0003-per-module-vendor-and-upstream-sync.md)、[ADR-0018：Ptilo 原地接管](./0018-ptilo-rustification-and-dual-bindings.md)
+- **关联决策**：[ADR-0003：上游与子模块](./0003-per-module-vendor-and-upstream-sync.md)、[ADR-0018：Ptilo 原地接管](./0018-ptilo-rustification-and-dual-bindings.md)、[ADR-0023：`.freya/` 隐藏数据根与子项目隔离](./0023-freya-dotdir-project-isolated-storage.md)
 
 ## 决策
 
