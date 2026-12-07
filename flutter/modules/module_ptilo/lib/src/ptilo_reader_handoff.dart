@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import 'package:module_ptilo/i18n/strings.g.dart';
@@ -8,6 +10,66 @@ import 'package:venire_shell_ui/venire_shell_ui.dart';
 
 import 'ptilo_async_image.dart';
 import 'ptilo_workspace_controller.dart';
+
+/// Virtual URL prefix passed to RossiReader for Pixiv ugoira works so the
+/// reader resolves the Rust-encoded animated GIF on demand.
+const String kPtiloUgoiraSchemePrefix = 'ptilo-ugoira://';
+
+/// Builds a canonical virtual ugoira page URL for RossiReader handoff.
+String ptiloUgoiraPageUrl(int illustId) => '$kPtiloUgoiraSchemePrefix$illustId';
+
+/// Coordinates in-flight deduplication and disk cache lookup for Pixiv ugoira GIFs.
+final class PtiloUgoiraGifCoordinator {
+  PtiloUgoiraGifCoordinator._();
+
+  static final PtiloUgoiraGifCoordinator instance =
+      PtiloUgoiraGifCoordinator._();
+
+  final Map<int, String> _gifPathByIllustId = {};
+  final Map<int, Future<String?>> _inFlight = {};
+
+  String? peekCachedGifPath(int illustId) {
+    final path = _gifPathByIllustId[illustId];
+    if (path != null && File(path).existsSync()) return path;
+    if (path != null) _gifPathByIllustId.remove(illustId);
+    return null;
+  }
+
+  Future<String?> resolveToLocalGifPath(PtiloCoreClient client, int illustId) {
+    if (illustId <= 0) return Future.value(null);
+    final existing = peekCachedGifPath(illustId);
+    if (existing != null) return Future.value(existing);
+    final active = _inFlight[illustId];
+    if (active != null) return active;
+
+    late final Future<String?> future;
+    future = () async {
+      try {
+        final data = await client.resolveUgoiraGif(illustId);
+        final gifPath = (data['gifPath'] as String?)?.trim() ?? '';
+        if (gifPath.isNotEmpty && File(gifPath).existsSync()) {
+          _gifPathByIllustId[illustId] = gifPath;
+          return gifPath;
+        }
+        return null;
+      } catch (_) {
+        return null;
+      } finally {
+        if (identical(_inFlight[illustId], future)) {
+          _inFlight.remove(illustId);
+        }
+      }
+    }();
+    _inFlight[illustId] = future;
+    return future;
+  }
+
+  @visibleForTesting
+  void resetForTest() {
+    _gifPathByIllustId.clear();
+    _inFlight.clear();
+  }
+}
 
 /// 构造 Ptilo → Rossi 阅读器会话委托（ADR-0015）：
 /// 默认不写入 Rossi 本地漫画历史，将收藏 / Keep / 稍后再看 / 下载原图 / 打开画师 / 标签搜图回传 Ptilo 纯血 Kotlin Core。
@@ -58,9 +120,24 @@ Future<CapabilityResult?> handoffIllustToRossi({
   int page = 0,
   ReaderSessionDelegate? sessionDelegate,
 }) async {
-  final pageUrls = (detail != null && detail.pageUrls.isNotEmpty)
+  final isUgoira =
+      art.mediaType == PtiloMediaLens.ugoira ||
+      (detail?.summary.isUgoira ?? false);
+  final rawPageUrls = (detail != null && detail.pageUrls.isNotEmpty)
       ? detail.pageUrls
       : art.resolvedMediaUrls;
+  final fallbackCoverUrl = rawPageUrls.isNotEmpty
+      ? rawPageUrls.first
+      : art.previewUrl;
+  final canResolveUgoiraViaRust =
+      isUgoira &&
+      art.numericId > 0 &&
+      client != null &&
+      client.isLiveKotlinDaemon;
+  final pageUrls = canResolveUgoiraViaRust
+      ? <String>[ptiloUgoiraPageUrl(art.numericId)]
+      : rawPageUrls;
+
   if (pageUrls.isEmpty) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -77,8 +154,11 @@ Future<CapabilityResult?> handoffIllustToRossi({
   }
 
   final customHeaders = art.mediaHeaders.isEmpty ? null : art.mediaHeaders;
+  final headerProbeUrl = fallbackCoverUrl.isNotEmpty
+      ? fallbackCoverUrl
+      : pageUrls.first;
   final effectiveHeaders = PtiloAsyncImage.effectiveNetworkHeadersFor(
-    pageUrls.first,
+    headerProbeUrl,
     headers: customHeaders,
   );
   final request = OpenMediaRequest(
@@ -90,12 +170,33 @@ Future<CapabilityResult?> handoffIllustToRossi({
     headers: effectiveHeaders,
     imageFileResolver: client == null || !client.isLiveKotlinDaemon
         ? null
-        : (url) {
+        : (url) async {
+            if (url.startsWith(kPtiloUgoiraSchemePrefix)) {
+              final id = int.tryParse(
+                url.substring(kPtiloUgoiraSchemePrefix.length),
+              );
+              if (id != null && id > 0) {
+                final gifPath = await PtiloUgoiraGifCoordinator.instance
+                    .resolveToLocalGifPath(client, id);
+                if (gifPath != null) return gifPath;
+              }
+              if (fallbackCoverUrl.isNotEmpty &&
+                  PtiloAsyncImage.shouldUseKotlinImageCache(
+                    fallbackCoverUrl,
+                    headers: customHeaders,
+                  )) {
+                return PtiloImageCacheCoordinator.instance.resolveToLocalPath(
+                  client,
+                  fallbackCoverUrl,
+                );
+              }
+              return null;
+            }
             if (!PtiloAsyncImage.shouldUseKotlinImageCache(
               url,
               headers: customHeaders,
             )) {
-              return Future.value(null);
+              return null;
             }
             return PtiloImageCacheCoordinator.instance.resolveToLocalPath(
               client,
@@ -116,7 +217,9 @@ Future<CapabilityResult?> handoffIllustToRossi({
   final shell = inSwimlane ? null : VenireShellScope.maybeOf(context);
   final hasEmbeddedImageReader =
       shell != null &&
-      shell.modules.any((m) => m is VenireEmbeddedImageReaderProvider);
+      shell.registeredModules.any(
+        (m) => m is VenireEmbeddedImageReaderProvider,
+      );
 
   if (hasEmbeddedImageReader && context.mounted) {
     await Navigator.of(context).push<void>(
@@ -197,15 +300,20 @@ Future<CapabilityResult?> handoffNovelToFushi({
   final shell = VenireShellScope.maybeOf(context);
   final hasEmbeddedNovelReader =
       shell != null &&
-      shell.modules.any((m) => m is VenireEmbeddedNovelReaderProvider);
+      shell.registeredModules.any(
+        (m) => m is VenireEmbeddedNovelReaderProvider,
+      );
   if (hasEmbeddedNovelReader && context.mounted) {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (routeContext) {
-          final host = VenireNovelReaderHost(request: request);
+          final page = Scaffold(
+            appBar: AppBar(),
+            body: VenireNovelReaderHost(request: request),
+          );
           return VenireShellScope.maybeOf(routeContext) != null
-              ? host
-              : VenireShellScope(controller: shell, child: host);
+              ? page
+              : VenireShellScope(controller: shell, child: page);
         },
       ),
     );

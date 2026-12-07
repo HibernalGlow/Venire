@@ -3,16 +3,15 @@ import 'dart:math' as math;
 import 'package:module_ptilo/i18n/strings.g.dart';
 
 import 'package:flutter/material.dart';
+import 'package:venire_bento_detail/venire_bento_detail.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
 import 'ptilo_manga_reader_view.dart';
-import 'ptilo_navigation_shell.dart';
 import 'ptilo_settings_l10n.dart';
-import 'ptilo_settings_sections.dart';
 import 'ptilo_settings_store.dart';
 import 'ptilo_workspace_controller.dart';
 
-export 'ptilo_settings_sections.dart' show PtiloBentoTileSurface;
+export 'package:venire_bento_detail/venire_bento_detail.dart' show BentoTileSurface;
 
 /// 1:1 复刻原版 `CardsHeroBentoTile`：
 /// `primaryContainer -> secondaryContainer` 竖向渐变底 + 4 张错落迷你画框（含 3P/AI 胶囊与异形装饰）+ 左下角标题。
@@ -41,7 +40,7 @@ class PtiloCardsHeroBentoTile extends StatelessWidget {
           10.0,
         );
 
-    return PtiloBentoTileSurface(
+    return BentoTileSurface(
       selected: selected,
       onTap: onTap,
       cornerRadius: 32,
@@ -272,7 +271,7 @@ class PtiloThemeBentoTile extends StatelessWidget {
         ? 'OLED'
         : (isDark ? t.ptilo.dark : t.ptilo.light);
 
-    return PtiloBentoTileSurface(
+    return BentoTileSurface(
       selected: selected,
       onTap: onTap,
       cornerRadius: 30,
@@ -393,7 +392,7 @@ class PtiloReaderBentoTile extends StatelessWidget {
     };
     final fontSize = settingsStore.intValue('novelReader.fontSizeSp', 17);
 
-    return PtiloBentoTileSurface(
+    return BentoTileSurface(
       selected: selected,
       onTap: onTap,
       cornerRadius: 30,
@@ -515,13 +514,11 @@ class PtiloReaderBentoTile extends StatelessWidget {
 class PtiloNavigationBentoTile extends StatelessWidget {
   const PtiloNavigationBentoTile({
     super.key,
-    required this.sidebarStyle,
     required this.bubblesOn,
     required this.selected,
     required this.onTap,
   });
 
-  final PtiloSidebarStyle sidebarStyle;
   final bool bubblesOn;
   final bool selected;
   final VoidCallback onTap;
@@ -529,7 +526,7 @@ class PtiloNavigationBentoTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return PtiloBentoTileSurface(
+    return BentoTileSurface(
       selected: selected,
       onTap: onTap,
       cornerRadius: 28,
@@ -654,7 +651,7 @@ class PtiloNavigationBentoTile extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${sidebarStyle.label}${bubblesOn ? ' · 气泡开' : ''}',
+                  '${ptiloL10n(context, 'Venire 侧栏', 'Venire Sidebar')}${bubblesOn ? ' · ${ptiloL10n(context, '气泡开', 'Bubbles On')}' : ''}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -706,7 +703,7 @@ class PtiloAppearanceBentoTile extends StatelessWidget {
       _ => t.ptilo.floating_center,
     };
 
-    return PtiloBentoTileSurface(
+    return BentoTileSurface(
       selected: selected,
       onTap: onTap,
       cornerRadius: 28,
@@ -858,7 +855,7 @@ class PtiloQuickReviewBannerBentoTile extends StatelessWidget {
         ? t.ptilo.auto_next_batch_after_completion
         : t.ptilo.manual_batch_switch;
 
-    return PtiloBentoTileSurface(
+    return BentoTileSurface(
       selected: selected,
       onTap: onTap,
       cornerRadius: 36,

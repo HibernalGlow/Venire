@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:module_ptilo/src/ptilo_me_page.dart';
-import 'package:module_ptilo/src/ptilo_navigation_shell.dart';
 import 'package:module_ptilo/src/ptilo_settings_sections.dart';
 import 'package:module_ptilo/src/ptilo_settings_store.dart';
 import 'package:module_ptilo/src/ptilo_settings_view.dart';
@@ -30,9 +29,7 @@ void main() {
           body: PtiloMePage(
             controller: controller,
             settingsStore: store,
-            sidebarStyle: PtiloSidebarStyle.fushiExpressiveRail,
             sidebarExpanded: true,
-            onSelectSidebarStyle: (_) {},
             onToggleSidebarExpanded: () {},
             onNavigateTab: (_) {},
             onOpenDetail: (_) {},
@@ -88,9 +85,7 @@ void main() {
           body: PtiloSettingsView(
             controller: controller,
             settingsStore: store,
-            sidebarStyle: PtiloSidebarStyle.fushiExpressiveRail,
             sidebarExpanded: true,
-            onSelectSidebarStyle: (_) {},
             onToggleSidebarExpanded: () {},
           ),
         ),

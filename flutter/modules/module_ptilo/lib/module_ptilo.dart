@@ -8,6 +8,7 @@ import 'package:venire_shell_ui/venire_shell_ui.dart';
 
 import 'src/ptilo_android_channel_transport.dart';
 import 'src/ptilo_interactive_workspace.dart';
+import 'src/ptilo_settings_store.dart';
 
 export 'package:ptilo_jvm/ptilo_jvm.dart'
     show
@@ -20,6 +21,7 @@ export 'package:ptilo_jvm/ptilo_jvm.dart'
 export 'src/ptilo_android_channel_transport.dart';
 export 'src/ptilo_interactive_workspace.dart';
 export 'src/ptilo_navigation_shell.dart';
+export 'src/ptilo_theme_sync.dart';
 export 'src/ptilo_workspace_controller.dart';
 
 /// Ptilo 隔离模块适配入口（ADR-0011）：
@@ -36,6 +38,7 @@ final class PtiloModule implements VenireUiModule, VenireEmbeddedPanelModule {
       );
 
   final PtiloCoreClient _client;
+  late final settingsStore = PtiloSettingsStore(client: _client);
 
   PtiloCoreClient get client => _client;
 
@@ -48,7 +51,6 @@ final class PtiloModule implements VenireUiModule, VenireEmbeddedPanelModule {
         .pixiv_booru_discovery_pure_kotlin_backend_tri_form_sidebar_bubble_workspace_bento_detail_quick_review,
     capabilities: {
       ModuleCapability.illustDiscovery,
-      ModuleCapability.novelReader,
       ModuleCapability.localTagPool,
     },
   );
@@ -63,6 +65,8 @@ final class PtiloModule implements VenireUiModule, VenireEmbeddedPanelModule {
 
   @override
   Future<void> dispose() async {
+    settingsStore.dispose();
+    await settingsStore.flushSettingsWrites();
     await _client.disconnect();
   }
 
@@ -86,7 +90,11 @@ final class PtiloModule implements VenireUiModule, VenireEmbeddedPanelModule {
 
   @override
   Widget buildWorkspace(BuildContext context, CapabilityDispatcher dispatcher) {
-    return PtiloInteractiveWorkspace(dispatcher: dispatcher, client: _client);
+    return PtiloInteractiveWorkspace(
+      dispatcher: dispatcher,
+      client: _client,
+      settingsStore: settingsStore,
+    );
   }
 
   /// 作为 Rossi 右泳道嵌入式面板运行（ADR-0011 / ADR-0003）：
@@ -99,6 +107,7 @@ final class PtiloModule implements VenireUiModule, VenireEmbeddedPanelModule {
     return PtiloInteractiveWorkspace(
       dispatcher: dispatcher,
       client: _client,
+      settingsStore: settingsStore,
       embedded: true,
     );
   }

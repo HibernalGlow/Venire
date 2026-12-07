@@ -22,7 +22,36 @@ extension PtiloWorkspaceSyncActions on PtiloWorkspaceController {
     _notifyWorkspaceListeners();
   }
 
-  /// 触发真实云端同步（直连纯血 Kotlin `sync.now` / `PtiloSyncCoordinator`），
+  /// 同步或导入完成后，从真实 Rust 后端刷新搜索历史、搜索预设、本地热榜、浏览历史、稍后再看与屏蔽规则。
+  Future<void> refreshLocalStateAfterSync() async {
+    if (!isLiveBackend) return;
+    await hydrateSearchAndPresetsFromBackend();
+    final results = await Future.wait([
+      _safeCall(() => client.listBrowseHistory()),
+      _safeCall(() => client.listWatchLater(accountId: activeAccountId)),
+      _safeCall(() => client.getMutes()),
+      _safeCall(() => client.listLocalPools()),
+    ]);
+    final hist = results[0] as List<PtiloBrowseHistoryItem>?;
+    if (hist != null) browseHistory = hist;
+    final wl = results[1] as List<PtiloWatchLaterItem>?;
+    if (wl != null) watchLaterItems = wl;
+    final mutes = results[2] as PtiloMuteSnapshot?;
+    if (mutes != null) {
+      mutedTags = mutes.tags;
+      mutedUserIds
+        ..clear()
+        ..addAll(mutes.userIds);
+      mutedWorkIds
+        ..clear()
+        ..addAll(mutes.workIds);
+    }
+    final pools = results[3] as List<PtiloLocalPoolSummary>?;
+    if (pools != null) localPools = pools;
+    _notifyWorkspaceListeners();
+  }
+
+  /// 触发真实云端同步（直连 Rust `sync.now`），
   /// 同步完成后自动刷新后端状态与账号/收藏/历史数据。
   Future<void> triggerCloudSync() async {
     if (_cloudSyncing) return;

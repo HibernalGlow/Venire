@@ -12,16 +12,18 @@ extension PtiloWorkspaceBubbleLoads on PtiloWorkspaceController {
     return (token: token, accountId: _activeReviewAccountId);
   }
 
-  bool _acceptBubbleLoad(
+  bool _isCurrentBubbleLoad(
     String workspaceId,
     ({Object token, int accountId}) request,
-  ) {
-    if (_disposed ||
-        !identical(_bubbleRequests[workspaceId]?.token, request.token)) {
-      return false;
+  ) =>
+      !_disposed &&
+      identical(_bubbleRequests[workspaceId]?.token, request.token) &&
+      request.accountId == _activeReviewAccountId;
+
+  void _finishBubbleLoad(String workspaceId, Object token) {
+    if (identical(_bubbleRequests[workspaceId]?.token, token)) {
+      _bubbleRequests.remove(workspaceId);
     }
-    _bubbleRequests.remove(workspaceId);
-    return request.accountId == _activeReviewAccountId;
   }
 
   void _discardClosedBubbleLoads() {
@@ -64,36 +66,42 @@ extension PtiloWorkspaceBubbleLoads on PtiloWorkspaceController {
     if (uid == null || uid <= 0) return;
 
     final request = _beginBubbleLoad(artistId);
-    final results = await Future.wait([
-      _safeCall(() => client.getUserProfile(uid)),
-      _safeCall(() => client.getUserIllustrations(uid, limit: 30)),
-      _safeCall(() => client.getUserManga(uid, limit: 20)),
-      _safeCall(() => client.getUserBookmarks(uid, limit: 20)),
-    ]);
 
-    if (!_acceptBubbleLoad(artistId, request)) return;
-    final profile = results[0] as PtiloUserDetail?;
-    if (profile != null) {
-      artistProfileCache[artistId] = profile;
-      if (profile.isFollowed) {
-        followedArtistIds.add(artistId);
-      } else {
-        followedArtistIds.remove(artistId);
-      }
+    // These independent reads use the existing Rust-first user.* RPCs. Treat
+    // Future.wait as request cleanup, not as a barrier to rendering any section.
+    Future<void> publish<T>(
+      Future<T> Function() fetch,
+      void Function(T) apply,
+    ) async {
+      final data = await _safeCall(fetch);
+      if (data == null || !_isCurrentBubbleLoad(artistId, request)) return;
+      apply(data);
+      _notifyWorkspaceListeners();
     }
-    final illusts = results[1] as PtiloPagedResult<PtiloIllustSummary>?;
-    if (illusts != null) {
-      artistIllustsCache[artistId] = _mapSummaries(illusts.items);
+
+    try {
+      await Future.wait([
+        publish(() => client.getUserProfile(uid), (profile) {
+          artistProfileCache[artistId] = profile;
+          if (profile.isFollowed) {
+            followedArtistIds.add(artistId);
+          } else {
+            followedArtistIds.remove(artistId);
+          }
+        }),
+        publish(() => client.getUserIllustrations(uid, limit: 30), (illusts) {
+          artistIllustsCache[artistId] = _mapSummaries(illusts.items);
+        }),
+        publish(() => client.getUserManga(uid, limit: 20), (manga) {
+          artistMangaCache[artistId] = _mapSummaries(manga.items);
+        }),
+        publish(() => client.getUserBookmarks(uid, limit: 20), (bookmarks) {
+          artistBookmarksCache[artistId] = _mapSummaries(bookmarks.items);
+        }),
+      ]);
+    } finally {
+      _finishBubbleLoad(artistId, request.token);
     }
-    final manga = results[2] as PtiloPagedResult<PtiloIllustSummary>?;
-    if (manga != null) {
-      artistMangaCache[artistId] = _mapSummaries(manga.items);
-    }
-    final bookmarks = results[3] as PtiloPagedResult<PtiloIllustSummary>?;
-    if (bookmarks != null) {
-      artistBookmarksCache[artistId] = _mapSummaries(bookmarks.items);
-    }
-    _notifyWorkspaceListeners();
   }
 
   Future<void> loadNovelContent(String workspaceId) async {
@@ -104,8 +112,9 @@ extension PtiloWorkspaceBubbleLoads on PtiloWorkspaceController {
     if (nid == null || nid <= 0) return;
     final request = _beginBubbleLoad(workspaceId);
     final read = await _safeCall(() => client.readNovel(nid));
-    if (!_acceptBubbleLoad(workspaceId, request)) return;
-    if (read != null) {
+    final isCurrent = _isCurrentBubbleLoad(workspaceId, request);
+    _finishBubbleLoad(workspaceId, request.token);
+    if (isCurrent && read != null) {
       novelReadCache[workspaceId] = read;
       _notifyWorkspaceListeners();
     }

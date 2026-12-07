@@ -51,6 +51,9 @@ Future<({bool ok, String message})> executePtiloJsonImport({
   final refreshToken = outcome.accountRefreshToken;
   if (refreshToken != null && refreshToken.isNotEmpty) {
     final loginErr = await controller.loginWithRefreshToken(refreshToken);
+    if (loginErr != null) {
+      await controller.refreshLocalStateAfterSync();
+    }
     accountNote = loginErr == null
         ? ' · Pixiv account restored in sync'
         : t.ptilo.settings_imported_but_account_restore_failed_loginerr(

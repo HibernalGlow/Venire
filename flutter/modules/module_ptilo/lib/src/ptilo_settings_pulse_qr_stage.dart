@@ -6,7 +6,6 @@ import 'package:module_ptilo/i18n/strings.g.dart';
 
 import 'package:venire_design_system/venire_design_system.dart';
 
-import 'ptilo_settings_preview_kit.dart';
 import 'ptilo_settings_store.dart';
 
 /// 通知试弹舞台：
@@ -97,7 +96,7 @@ class _PtiloPulseNotificationStageState
           spacing: 6,
           runSpacing: 6,
           children: [
-            PtiloStageStatusChip(
+            VenireStageStatusChip(
               label: switch (position) {
                 'BELOW_TOP_BAR' => t.ptilo.stage_notif_pos_below,
                 'TOP_END' => t.ptilo.stage_notif_pos_top_end,
@@ -106,7 +105,7 @@ class _PtiloPulseNotificationStageState
               icon: Icons.place_rounded,
               emphasized: true,
             ),
-            PtiloStageStatusChip(
+            VenireStageStatusChip(
               label: seconds <= 0
                   ? t.ptilo.pulse_stage_sticky
                   : t.ptilo.pulse_stage_dismiss_in(ph1: seconds),
@@ -148,7 +147,7 @@ class _PtiloPulseNotificationStageState
                       for (var i = 0; i < 3; i++) ...[
                         if (i > 0) const SizedBox(width: 6),
                         Expanded(
-                          child: PtiloStageArtworkTile(seed: i, radius: 10),
+                          child: VenireStageArtworkTile(seed: i, radius: 10),
                         ),
                       ],
                     ],
@@ -220,7 +219,7 @@ class _PtiloPulseNotificationStageState
       ],
     );
 
-    return PtiloPreviewStage(
+    return VenirePreviewStage(
       key: const ValueKey('pulse_notification_stage'),
       title: t.ptilo.pulse_stage_title,
       subtitle: t.ptilo.pulse_stage_subtitle,
@@ -269,7 +268,7 @@ class PtiloQuickReviewBatchStage extends StatelessWidget {
           spacing: 6,
           runSpacing: 6,
           children: [
-            PtiloStageStatusChip(
+            VenireStageStatusChip(
               label: switch (layout) {
                 'MASONRY' => t.ptilo.waterfall,
                 'STACK' => t.ptilo.card_stack,
@@ -278,11 +277,11 @@ class PtiloQuickReviewBatchStage extends StatelessWidget {
               icon: Icons.grid_view_rounded,
               emphasized: true,
             ),
-            PtiloStageStatusChip(
+            VenireStageStatusChip(
               label: t.ptilo.qr_stage_batch_of(ph1: count, ph2: unread),
               icon: Icons.layers_rounded,
             ),
-            PtiloStageStatusChip(
+            VenireStageStatusChip(
               label: filterRead ? t.ptilo.qr_stage_unread : t.ptilo.qr_stage_read,
               icon: filterRead
                   ? Icons.mark_email_unread_rounded
@@ -297,7 +296,7 @@ class PtiloQuickReviewBatchStage extends StatelessWidget {
 
     final controls = Row(
       children: [
-        PtiloVisualOptionCard<String>(
+        VenireVisualOptionCard<String>(
           key: const ValueKey('qr_stage_layout_masonry'),
           value: 'MASONRY',
           selectedValue: layout,
@@ -306,7 +305,7 @@ class PtiloQuickReviewBatchStage extends StatelessWidget {
           preview: (ctx) => const _QrLayoutPreview(kind: 'MASONRY'),
         ),
         const SizedBox(width: 8),
-        PtiloVisualOptionCard<String>(
+        VenireVisualOptionCard<String>(
           key: const ValueKey('qr_stage_layout_feed'),
           value: 'FEED',
           selectedValue: layout,
@@ -315,7 +314,7 @@ class PtiloQuickReviewBatchStage extends StatelessWidget {
           preview: (ctx) => const _QrLayoutPreview(kind: 'FEED'),
         ),
         const SizedBox(width: 8),
-        PtiloVisualOptionCard<String>(
+        VenireVisualOptionCard<String>(
           key: const ValueKey('qr_stage_layout_stack'),
           value: 'STACK',
           selectedValue: layout,
@@ -326,7 +325,7 @@ class PtiloQuickReviewBatchStage extends StatelessWidget {
       ],
     );
 
-    return PtiloPreviewStage(
+    return VenirePreviewStage(
       key: const ValueKey('quick_review_batch_stage'),
       title: t.ptilo.qr_stage_title,
       subtitle: t.ptilo.qr_stage_subtitle,
@@ -349,7 +348,7 @@ class PtiloQuickReviewBatchStage extends StatelessWidget {
             mainAxisSpacing: 6,
             crossAxisSpacing: 6,
           ),
-          itemBuilder: (context, index) => PtiloStageArtworkTile(
+          itemBuilder: (context, index) => VenireStageArtworkTile(
             seed: index,
             radius: 10,
             overlay: index < unread ? null : const _ReadDimOverlay(),
@@ -366,7 +365,7 @@ class PtiloQuickReviewBatchStage extends StatelessWidget {
                 for (var i = 0; i < 3; i++)
                   Transform.translate(
                     offset: Offset(i * 8.0 - 8, i * 5.0 - 5),
-                    child: PtiloStageArtworkTile(
+                    child: VenireStageArtworkTile(
                       seed: i,
                       width: 84,
                       height: 92,
@@ -389,7 +388,7 @@ class PtiloQuickReviewBatchStage extends StatelessWidget {
             height: 46,
             child: Row(
               children: [
-                PtiloStageArtworkTile(
+                VenireStageArtworkTile(
                   seed: index,
                   width: 64,
                   radius: 10,

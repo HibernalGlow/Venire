@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:module_ptilo/src/ptilo_navigation_shell.dart';
 import 'package:module_ptilo/src/ptilo_settings_sections.dart';
 import 'package:module_ptilo/src/ptilo_settings_store.dart';
 import 'package:module_ptilo/src/ptilo_settings_view.dart';
@@ -36,9 +35,7 @@ void main() {
             child: PtiloSettingsView(
               controller: controller,
               settingsStore: store,
-              sidebarStyle: PtiloSidebarStyle.values.first,
               sidebarExpanded: true,
-              onSelectSidebarStyle: (_) {},
               onToggleSidebarExpanded: () {},
               initialSection: PtiloSettingSection.backup,
             ),

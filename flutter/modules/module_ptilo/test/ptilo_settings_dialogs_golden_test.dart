@@ -10,7 +10,6 @@ import 'package:module_ptilo/src/ptilo_context_menu_and_ugoira.dart';
 import 'package:module_ptilo/src/ptilo_direct_test_pane.dart';
 import 'package:module_ptilo/src/ptilo_extra_dialogs.dart';
 import 'package:module_ptilo/src/ptilo_feature_dialogs.dart';
-import 'package:module_ptilo/src/ptilo_navigation_shell.dart';
 import 'package:module_ptilo/src/ptilo_settings_panes_system.dart';
 import 'package:module_ptilo/src/ptilo_settings_panes_visual.dart';
 import 'package:module_ptilo/src/ptilo_settings_sections.dart';
@@ -182,9 +181,7 @@ void main() {
           PtiloSettingsView(
             controller: controller,
             settingsStore: store,
-            sidebarStyle: PtiloSidebarStyle.fushiExpressiveRail,
             sidebarExpanded: true,
-            onSelectSidebarStyle: (_) {},
             onToggleSidebarExpanded: () {},
             initialSection: PtiloSettingSection.cards,
           ),
@@ -274,9 +271,7 @@ void main() {
               section: entry.sec,
               controller: controller,
               settingsStore: store,
-              sidebarStyle: PtiloSidebarStyle.fushiExpressiveRail,
               sidebarExpanded: true,
-              onSelectSidebarStyle: (_) {},
               onToggleSidebarExpanded: () {},
               onBack: () {},
             ),
@@ -400,10 +395,8 @@ void main() {
         '62_dialog_dock_customize',
         (ctx) => showPtiloDockCustomizeDialog(
           ctx,
-          currentStyle: PtiloSidebarStyle.fushiExpressiveRail,
           expanded: false,
           settingsStore: store,
-          onSelectStyle: (_) {},
           onToggleExpanded: () {},
         ),
       );

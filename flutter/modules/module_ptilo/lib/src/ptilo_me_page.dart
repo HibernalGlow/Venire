@@ -23,9 +23,7 @@ class PtiloMePage extends StatefulWidget {
     super.key,
     required this.controller,
     required this.settingsStore,
-    required this.sidebarStyle,
     required this.sidebarExpanded,
-    required this.onSelectSidebarStyle,
     required this.onToggleSidebarExpanded,
     required this.onNavigateTab,
     required this.onOpenDetail,
@@ -33,9 +31,7 @@ class PtiloMePage extends StatefulWidget {
 
   final PtiloWorkspaceController controller;
   final PtiloSettingsStore settingsStore;
-  final PtiloSidebarStyle sidebarStyle;
   final bool sidebarExpanded;
-  final ValueChanged<PtiloSidebarStyle> onSelectSidebarStyle;
   final VoidCallback onToggleSidebarExpanded;
   final ValueChanged<PtiloTab> onNavigateTab;
   final ValueChanged<PtiloArtworkItem> onOpenDetail;
@@ -309,9 +305,7 @@ class _PtiloMePageState extends State<PtiloMePage> {
       ),
       PtiloMeWidgetIds.dockNav => MeDockNavWidget(
         scope: scope,
-        sidebarStyle: widget.sidebarStyle,
         sidebarExpanded: widget.sidebarExpanded,
-        onSelectSidebarStyle: widget.onSelectSidebarStyle,
         onToggleSidebarExpanded: widget.onToggleSidebarExpanded,
         settingsStore: widget.settingsStore,
         onOpenNavSettings: () => widget.onNavigateTab(PtiloTab.settings),

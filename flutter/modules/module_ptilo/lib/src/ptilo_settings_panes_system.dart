@@ -16,6 +16,7 @@ import 'ptilo_settings_sections.dart';
 import 'ptilo_settings_store.dart';
 import 'ptilo_settings_topic_dialogs.dart';
 import 'ptilo_sync_settings_pane.dart';
+import 'ptilo_vector_icons.dart';
 import 'ptilo_workspace_controller.dart';
 
 part 'ptilo_settings_panes_system_more.dart';
@@ -250,7 +251,7 @@ class _PtiloSystemSettingsDetailPaneState
                               ],
                             ),
                           ),
-                          M3ESwitch(
+                          VenireSwitch(
                             value: widget.controller.sourceRegistry
                                 .credentialsFor(sources[i].descriptor.id)
                                 .enabled,

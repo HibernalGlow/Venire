@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:module_ptilo/src/ptilo_p2_helpers.dart';
+import 'package:module_ptilo/src/ptilo_reader_handoff.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 
 class _FakeP2Transport implements PtiloCoreTransport {
@@ -267,6 +270,36 @@ void main() {
         'search.unified_merge',
         'ranking.collected_snapshot',
       ]));
+    });
+
+    test('Pixiv ugoira coordinator resolves GIF once via Rust RPC and caches path', () async {
+      PtiloUgoiraGifCoordinator.instance.resetForTest();
+      final tmpDir = await Directory.systemTemp.createTemp('ptilo_ugoira_p2_');
+      final gifFile = File('${tmpDir.path}/ugoira_987654.gif');
+      await gifFile.writeAsBytes(const [0x47, 0x49, 0x46, 0x38, 0x39, 0x61]);
+
+      var calls = 0;
+      final transport = _FakeP2Transport();
+      transport.handlers['illustration.ugoira_resolve_gif'] = (p) {
+        calls++;
+        return {
+          'data': {
+            'illustId': p['illustId'],
+            'gifPath': gifFile.path,
+            'cached': false,
+          },
+        };
+      };
+      final client = PtiloCoreClient(transport: transport);
+      expect(ptiloUgoiraPageUrl(987654), 'ptilo-ugoira://987654');
+
+      final first = await PtiloUgoiraGifCoordinator.instance.resolveToLocalGifPath(client, 987654);
+      final second = await PtiloUgoiraGifCoordinator.instance.resolveToLocalGifPath(client, 987654);
+      expect(first, gifFile.path);
+      expect(second, gifFile.path);
+      expect(calls, 1);
+
+      await tmpDir.delete(recursive: true);
     });
   });
 }

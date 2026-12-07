@@ -3,13 +3,14 @@ import 'package:module_ptilo/i18n/strings.g.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 import 'package:venire_widget_board/venire_widget_board.dart';
+import 'package:venire_widget_grid/venire_widget_grid.dart';
 
 import 'ptilo_action_controls.dart';
 
 export 'ptilo_me_content_widgets.dart';
 export 'ptilo_me_control_widgets.dart';
 
-/// 通用「我的」小组件卡片外框（1:1 对齐 `PtiloWidgetCardShell`）。
+/// 「我的」小组件卡片外框适配器：委托给公共包 [VenireWidgetCardShell]。
 class PtiloMeWidgetCardShell extends StatelessWidget {
   const PtiloMeWidgetCardShell({
     super.key,
@@ -41,123 +42,41 @@ class PtiloMeWidgetCardShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final (accentBg, accentFg) = switch (accentRole) {
-      WidgetAccentRole.primary => (
-        scheme.primaryContainer,
-        scheme.onPrimaryContainer,
-      ),
-      WidgetAccentRole.secondary => (
-        scheme.secondaryContainer,
-        scheme.onSecondaryContainer,
-      ),
-      WidgetAccentRole.tertiary => (
-        scheme.tertiaryContainer,
-        scheme.onTertiaryContainer,
-      ),
-      WidgetAccentRole.neutral => (
-        scheme.surfaceContainerHighest,
-        scheme.onSurfaceVariant,
-      ),
-    };
+    final trailing = scope.isEditing && editControls != null
+        ? editControls
+        : (onOpenFullView != null
+              ? IconButton.filledTonal(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 28,
+                    height: 28,
+                  ),
+                  style: IconButton.styleFrom(
+                    backgroundColor: scheme.surfaceContainerHigh,
+                    foregroundColor: scheme.onSurfaceVariant,
+                  ),
+                  tooltip: t.ptilo.expand_full_page,
+                  onPressed: onOpenFullView,
+                  icon: const Icon(Icons.chevron_right_rounded, size: 18),
+                )
+              : null);
 
-    return Material(
-      key: ValueKey('me_widget_${scope.id}'),
-      color: scheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-        side: BorderSide(
-          color: scope.isEditing
-              ? scheme.primary.withValues(alpha: 0.6)
-              : scheme.outlineVariant.withValues(alpha: 0.32),
-          width: scope.isEditing ? 1.5 : 1.0,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: scope.isEditing ? null : onCardTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  M3EShapeContainer(
-                    kind: iconShape,
-                    width: 32,
-                    height: 32,
-                    color: accentBg,
-                    child: Center(child: Icon(icon, size: 16, color: accentFg)),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleSmall
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        if (subtitle != null)
-                          Text(
-                            subtitle!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(color: scheme.onSurfaceVariant),
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (badgeText != null && !scope.isEditing) ...[
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        badgeText!,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                  ],
-                  if (scope.isEditing && editControls != null)
-                    editControls!
-                  else if (onOpenFullView != null)
-                    IconButton.filledTonal(
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints.tightFor(
-                        width: 28,
-                        height: 28,
-                      ),
-                      style: IconButton.styleFrom(
-                        backgroundColor: scheme.surfaceContainerHigh,
-                        foregroundColor: scheme.onSurfaceVariant,
-                      ),
-                      tooltip: t.ptilo.expand_full_page,
-                      onPressed: onOpenFullView,
-                      icon: const Icon(Icons.chevron_right_rounded, size: 18),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Expanded(child: child),
-            ],
-          ),
-        ),
-      ),
+    return VenireWidgetCardShell(
+      cardKey: ValueKey('me_widget_${scope.id}'),
+      icon: icon,
+      title: title,
+      subtitle: subtitle,
+      badgeText: badgeText,
+      accentRole: accentRole,
+      iconShape: iconShape,
+      isEditing: scope.isEditing,
+      onCardTap: onCardTap,
+      trailing: trailing,
+      badgeUsesAccent: false,
+      hideBadgeWhenEditing: true,
+      expandBody: true,
+      child: child,
     );
   }
 }
@@ -328,7 +247,7 @@ class MeMiniToggle extends StatelessWidget {
         trailing: SizedBox(
           height: 36,
           child: FittedBox(
-            child: M3ESwitch(
+            child: VenireSwitch(
               value: checked,
               onChanged: onToggle,
               semanticLabel: label,

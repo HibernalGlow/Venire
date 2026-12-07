@@ -4,7 +4,6 @@ import 'package:module_ptilo/i18n/strings.g.dart';
 
 import 'package:venire_design_system/venire_design_system.dart';
 
-import 'ptilo_settings_preview_kit.dart';
 import 'ptilo_settings_store.dart';
 
 /// 浏览行为沙盒：
@@ -107,14 +106,14 @@ class _PtiloBrowseSandboxStageState extends State<PtiloBrowseSandboxStage> {
           spacing: 6,
           runSpacing: 6,
           children: [
-            PtiloStageStatusChip(
+            VenireStageStatusChip(
               label: _recordHistory
                   ? t.ptilo.browse_stage_footprint
                   : t.ptilo.browse_stage_footprint_off,
               icon: Icons.history_rounded,
               emphasized: _recordHistory,
             ),
-            PtiloStageStatusChip(
+            VenireStageStatusChip(
               label: _privateByDefault
                   ? t.ptilo.browse_stage_private
                   : t.ptilo.browse_stage_public,
@@ -123,12 +122,12 @@ class _PtiloBrowseSandboxStageState extends State<PtiloBrowseSandboxStage> {
                   : Icons.public_rounded,
             ),
             if (_followOnBookmark)
-              PtiloStageStatusChip(
+              VenireStageStatusChip(
                 label: t.ptilo.browse_stage_followed,
                 icon: Icons.person_add_alt_1_rounded,
               ),
             if (_insertRelated)
-              PtiloStageStatusChip(
+              VenireStageStatusChip(
                 label: t.ptilo.browse_stage_related_inserted,
                 icon: Icons.auto_awesome_rounded,
               ),
@@ -222,7 +221,7 @@ class _PtiloBrowseSandboxStageState extends State<PtiloBrowseSandboxStage> {
         const SizedBox(height: 6),
         Row(
           children: [
-            PtiloVisualOptionCard<String>(
+            VenireVisualOptionCard<String>(
               key: const ValueKey('browse_stage_scene_rank'),
               value: 'rank',
               selectedValue: _scene,
@@ -231,7 +230,7 @@ class _PtiloBrowseSandboxStageState extends State<PtiloBrowseSandboxStage> {
               preview: (ctx) => const _ScenePreview(kind: 'rank'),
             ),
             const SizedBox(width: 8),
-            PtiloVisualOptionCard<String>(
+            VenireVisualOptionCard<String>(
               key: const ValueKey('browse_stage_scene_recommend'),
               value: 'recommend',
               selectedValue: _scene,
@@ -240,7 +239,7 @@ class _PtiloBrowseSandboxStageState extends State<PtiloBrowseSandboxStage> {
               preview: (ctx) => const _ScenePreview(kind: 'recommend'),
             ),
             const SizedBox(width: 8),
-            PtiloVisualOptionCard<String>(
+            VenireVisualOptionCard<String>(
               key: const ValueKey('browse_stage_scene_search'),
               value: 'search',
               selectedValue: _scene,
@@ -253,7 +252,7 @@ class _PtiloBrowseSandboxStageState extends State<PtiloBrowseSandboxStage> {
       ],
     );
 
-    return PtiloPreviewStage(
+    return VenirePreviewStage(
       key: const ValueKey('browse_sandbox_stage'),
       title: t.ptilo.browse_stage_title,
       subtitle: t.ptilo.browse_stage_subtitle,
@@ -322,7 +321,7 @@ class _SandboxCard extends StatelessWidget {
               padding: EdgeInsets.zero,
               onPressed: onView,
               semanticLabel: t.ptilo.stage_sample_artwork,
-              child: PtiloStageArtworkTile(
+              child: VenireStageArtworkTile(
                 seed: seed,
                 radius: 16,
                 overlay: Stack(
@@ -331,7 +330,7 @@ class _SandboxCard extends StatelessWidget {
                       Positioned(
                         top: 6,
                         left: 6,
-                        child: PtiloStageStatusChip(
+                        child: VenireStageStatusChip(
                           label: t.ptilo.browse_stage_footprint,
                           icon: Icons.history_rounded,
                         ),
@@ -340,7 +339,7 @@ class _SandboxCard extends StatelessWidget {
                       Positioned(
                         top: 6,
                         right: 6,
-                        child: PtiloStageStatusChip(
+                        child: VenireStageStatusChip(
                           label: t.ptilo.browse_stage_private,
                           icon: Icons.lock_rounded,
                         ),
@@ -349,7 +348,7 @@ class _SandboxCard extends StatelessWidget {
                       Positioned(
                         bottom: 6,
                         left: 6,
-                        child: PtiloStageStatusChip(
+                        child: VenireStageStatusChip(
                           label: t.ptilo.browse_stage_followed,
                           icon: Icons.person_add_alt_1_rounded,
                         ),

@@ -769,7 +769,7 @@ class _PtiloSyncSettingsPaneState extends State<PtiloSyncSettingsPane> {
                 children: [
                   Text(t.ptilo.periodic_sync_interval),
                   Expanded(
-                    child: M3ESlider(
+                    child: VenireSlider(
                       value: _intervalMinutes.toDouble().clamp(15, 360),
                       min: 15,
                       max: 360,

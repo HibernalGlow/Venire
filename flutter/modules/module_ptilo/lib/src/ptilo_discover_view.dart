@@ -172,20 +172,7 @@ class _PtiloDiscoverViewState extends State<PtiloDiscoverView> {
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         children: [
-          Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              color: scheme.primaryContainer,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            alignment: Alignment.center,
-            child: PtiloVectorIcon(
-              PtiloVectorIconData.icLauncherMonochrome,
-              size: 20,
-              color: scheme.onPrimaryContainer,
-            ),
-          ),
+          const PtiloBrandLogo(size: 30),
           const SizedBox(width: 8),
           Text(
             'Ptilo',
@@ -607,20 +594,7 @@ class _PtiloDiscoverViewState extends State<PtiloDiscoverView> {
                 if (isCompact) ...[
                   Row(
                     children: [
-                      Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: scheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        alignment: Alignment.center,
-                        child: PtiloVectorIcon(
-                          PtiloVectorIconData.icLauncherMonochrome,
-                          size: 20,
-                          color: scheme.onPrimaryContainer,
-                        ),
-                      ),
+                      const PtiloBrandLogo(size: 30),
                       const SizedBox(width: 8),
                       Text(
                         'Ptilo',

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:venire_bento_detail/venire_bento_detail.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
 import 'ptilo_async_image.dart';
@@ -7,34 +8,6 @@ import 'ptilo_detail_presentation.dart';
 import 'ptilo_workspace_controller.dart';
 
 export 'ptilo_detail_bento_sections.dart';
-
-/// 1:1 复刻 CMP 基线截图中的圆角 Bento 信息卡外框（柔和 tonal 底色 + 细描边 + 20dp 圆角）。
-class PtiloDetailBentoSurface extends StatelessWidget {
-  const PtiloDetailBentoSurface({
-    super.key,
-    required this.child,
-    this.padding = const EdgeInsets.all(14),
-    this.radius = 20,
-  });
-
-  final Widget child;
-  final EdgeInsetsGeometry padding;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.surfaceContainer,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(radius),
-        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.22)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(padding: padding, child: child),
-    );
-  }
-}
 
 /// CMP 基线 `作品详情` 顶部标题条（用于侧栏 46a-d 与圆顶 47d）。
 class PtiloDetailPaneHeaderBar extends StatelessWidget {
@@ -562,7 +535,7 @@ class PtiloDetailIdentityActionCard extends StatelessWidget {
       ],
     );
 
-    return PtiloDetailBentoSurface(
+    return DetailBentoSurface(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -685,133 +658,6 @@ class _CircleActionBtn extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// CMP 基线通用 Bento 区块标题头（左侧 3×14 竖色条 + 标题 + 计数徽章 + 右侧控制胶囊）。
-class PtiloDetailBentoSectionHeader extends StatelessWidget {
-  const PtiloDetailBentoSectionHeader({
-    super.key,
-    required this.title,
-    this.countText,
-    this.trailing = const [],
-  });
-
-  final String title;
-  final String? countText;
-  final List<Widget> trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        Container(
-          width: 4,
-          height: 14,
-          decoration: BoxDecoration(
-            color: scheme.primary,
-            borderRadius: BorderRadius.circular(99),
-          ),
-        ),
-        const SizedBox(width: 7),
-        Flexible(
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(
-              context,
-            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
-          ),
-        ),
-        if (countText != null) ...[
-          const SizedBox(width: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              countText!,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-        const Spacer(),
-        for (var i = 0; i < trailing.length; i++) ...[
-          if (i > 0) const SizedBox(width: 5),
-          trailing[i],
-        ],
-      ],
-    );
-  }
-}
-
-/// CMP 基线微缩胶囊标签（多选 / 收起 / 放大 / 自动 / 全部）。
-class PtiloDetailMiniPill extends StatelessWidget {
-  const PtiloDetailMiniPill({
-    super.key,
-    required this.label,
-    this.leadingIcon,
-    this.trailingIcon,
-    this.highlighted = false,
-    this.onTap,
-  });
-
-  final String label;
-  final IconData? leadingIcon;
-  final IconData? trailingIcon;
-  final bool highlighted;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final fg = highlighted
-        ? scheme.onPrimaryContainer
-        : scheme.onSurfaceVariant;
-    return Material(
-      color: highlighted
-          ? scheme.primaryContainer
-          : scheme.surfaceContainerHigh,
-      shape: const StadiumBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (leadingIcon != null) ...[
-                Icon(leadingIcon, size: 12, color: fg),
-                const SizedBox(width: 3),
-              ],
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: fg,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              if (trailingIcon != null) ...[
-                const SizedBox(width: 2),
-                Icon(trailingIcon, size: 13, color: fg),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// 居中悬浮详情页（47a / 47b）右侧顶栏迷你标题条。

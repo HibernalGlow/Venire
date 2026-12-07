@@ -557,89 +557,6 @@ class PtiloSettingsGroupCard extends StatelessWidget {
   }
 }
 
-/// 1:1 复刻原版 `PtiloSettingsBentoHome.kt` 中的 `BentoTileSurface`：
-/// - 无边框纯色调层级（默认 `surfaceContainerHigh`），仅选中态显示 `2.5dp primary` 描边 + `primaryContainer`；
-/// - 按压态平滑形变圆角（如 `28dp -> 16dp`）+ `0.965` 弹簧缩放。
-///
-/// 由 `M3ECard` 承载卡片容器、点击/键盘焦点/悬停水波纹与圆角插值；
-/// 因 `material_3_expressive` 1.2.3 的 `M3ECard` 尚无原生 `selected` 语义与按压缩放/按压圆角参数，
-/// 此处仅通过 `onStateChanged` 做最小适配（`Semantics(selected:)` + `AnimatedScale`）。
-class PtiloBentoTileSurface extends StatefulWidget {
-  const PtiloBentoTileSurface({
-    super.key,
-    required this.selected,
-    required this.onTap,
-    required this.child,
-    this.enabled = true,
-    this.cornerRadius = 28,
-    this.pressedCornerRadius = 16,
-    this.containerColor,
-    this.semanticLabel,
-  });
-
-  final bool selected;
-  final VoidCallback? onTap;
-  final Widget child;
-  final bool enabled;
-  final double cornerRadius;
-  final double pressedCornerRadius;
-  final Color? containerColor;
-  final String? semanticLabel;
-
-  @override
-  State<PtiloBentoTileSurface> createState() => _PtiloBentoTileSurfaceState();
-}
-
-class _PtiloBentoTileSurfaceState extends State<PtiloBentoTileSurface> {
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final actionable = widget.enabled && widget.onTap != null;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final radius = (actionable && _pressed)
-        ? widget.pressedCornerRadius
-        : widget.cornerRadius;
-    final bg = widget.selected
-        ? scheme.primaryContainer
-        : (widget.containerColor ?? scheme.surfaceContainerHigh);
-    final duration = reduceMotion ? Duration.zero : VenireMotion.fastEffects;
-
-    return Semantics(
-      selected: widget.selected,
-      enabled: actionable,
-      child: AnimatedScale(
-        scale: (actionable && _pressed) ? 0.965 : 1.0,
-        duration: duration,
-        curve: VenireMotion.fastSpatialCurve,
-        child: M3ECard(
-          variant: M3ECardVariant.filled,
-          color: bg,
-          elevation: 0,
-          padding: EdgeInsets.zero,
-          enabled: actionable,
-          borderRadius: BorderRadius.circular(radius),
-          border: widget.selected
-              ? BorderSide(color: scheme.primary, width: 2.5)
-              : null,
-          animationDuration: duration,
-          animationCurve: VenireMotion.fastSpatialCurve,
-          semanticLabel: widget.semanticLabel,
-          onPressed: widget.onTap,
-          onStateChanged: (state) {
-            final nextPressed = actionable && state.pressed;
-            if (_pressed != nextPressed) {
-              setState(() => _pressed = nextPressed);
-            }
-          },
-          child: Semantics(selected: widget.selected, child: widget.child),
-        ),
-      ),
-    );
-  }
-}
-
 /// 原版设置详情页分段标题行（左侧主色加粗标题 + 可选副标题/右侧操作或状态胶囊）。
 class PtiloSettingsSectionHeading extends StatelessWidget {
   const PtiloSettingsSectionHeading({
@@ -789,7 +706,7 @@ class PtiloConnectedPillGroup<T> extends StatelessWidget {
   }
 }
 
-/// 1:1 复刻原版 `SegmentedListItem` 开关行（可选左侧图标 + 标题/副标题 + `M3ESwitch`）。
+/// 1:1 复刻原版 `SegmentedListItem` 开关行（可选左侧图标 + 标题/副标题 + `VenireSwitch`）。
 class PtiloSegmentedSwitchTile extends StatelessWidget {
   const PtiloSegmentedSwitchTile({
     super.key,
@@ -847,7 +764,7 @@ class PtiloSegmentedSwitchTile extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          M3ESwitch(value: value, onChanged: onChanged, semanticLabel: title),
+          VenireSwitch(value: value, onChanged: onChanged, semanticLabel: title),
         ],
       ),
     );

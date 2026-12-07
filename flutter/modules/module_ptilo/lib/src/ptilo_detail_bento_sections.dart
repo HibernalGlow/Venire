@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:venire_bento_detail/venire_bento_detail.dart';
 
 import 'ptilo_async_image.dart';
-import 'ptilo_detail_bento_cards.dart';
 import 'ptilo_tag_action_menu.dart';
 import 'ptilo_workspace_controller.dart';
 
@@ -117,17 +117,17 @@ class _PtiloDetailTagsBentoCardState extends State<PtiloDetailTagsBentoCard> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return PtiloDetailBentoSurface(
+    return DetailBentoSurface(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          PtiloDetailBentoSectionHeader(
+          DetailBentoSectionHeader(
             title: widget.title,
             countText: _multiSelectMode && _selectedTags.isNotEmpty
                 ? '${_selectedTags.length}/${widget.tags.length}'
                 : '${widget.tags.length}',
             trailing: [
-              PtiloDetailMiniPill(
+              DetailMiniPill(
                 key: const ValueKey('ptilo_detail_tags_multiselect_pill'),
                 label: _multiSelectMode ? '完成' : '多选',
                 highlighted: _multiSelectMode,
@@ -136,7 +136,7 @@ class _PtiloDetailTagsBentoCardState extends State<PtiloDetailTagsBentoCard> {
                   if (!_multiSelectMode) _selectedTags.clear();
                 }),
               ),
-              PtiloDetailMiniPill(
+              DetailMiniPill(
                 key: const ValueKey('ptilo_detail_tags_collapse_pill'),
                 label: _collapsed ? '展开' : '收起',
                 trailingIcon: _collapsed
@@ -155,14 +155,14 @@ class _PtiloDetailTagsBentoCardState extends State<PtiloDetailTagsBentoCard> {
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  PtiloDetailMiniPill(
+                  DetailMiniPill(
                     label: '批量收藏',
                     highlighted: true,
                     onTap: _batchFavorite,
                   ),
-                  PtiloDetailMiniPill(label: '批量屏蔽', onTap: _batchMute),
-                  PtiloDetailMiniPill(label: '批量复制', onTap: _batchCopy),
-                  PtiloDetailMiniPill(label: '合并搜索', onTap: _batchSearch),
+                  DetailMiniPill(label: '批量屏蔽', onTap: _batchMute),
+                  DetailMiniPill(label: '批量复制', onTap: _batchCopy),
+                  DetailMiniPill(label: '合并搜索', onTap: _batchSearch),
                 ],
               ),
             ],
@@ -255,7 +255,7 @@ class PtiloDetailStatsCaptionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return PtiloDetailBentoSurface(
+    return DetailBentoSurface(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -263,15 +263,15 @@ class PtiloDetailStatsCaptionCard extends StatelessWidget {
             spacing: 6,
             runSpacing: 6,
             children: [
-              PtiloDetailMiniPill(
+              DetailMiniPill(
                 label: '收藏 ${artwork.bookmarkCount}',
                 highlighted: true,
               ),
               if (artwork.totalViews > 0)
-                PtiloDetailMiniPill(label: '浏览 ${artwork.totalViews}'),
-              PtiloDetailMiniPill(label: '${totalPages}P', highlighted: true),
-              PtiloDetailMiniPill(label: '${artwork.width}×${artwork.height}'),
-              PtiloDetailMiniPill(label: '#${artwork.id}'),
+                DetailMiniPill(label: '浏览 ${artwork.totalViews}'),
+              DetailMiniPill(label: '${totalPages}P', highlighted: true),
+              DetailMiniPill(label: '${artwork.width}×${artwork.height}'),
+              DetailMiniPill(label: '#${artwork.id}'),
             ],
           ),
           if (caption.trim().isNotEmpty) ...[
@@ -309,7 +309,7 @@ class PtiloDetailCommentsBentoCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     if (compactTeaser) {
       final first = comments.firstOrNull;
-      return PtiloDetailBentoSurface(
+      return DetailBentoSurface(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: InkWell(
           onTap: onOpenAll,
@@ -353,11 +353,11 @@ class PtiloDetailCommentsBentoCard extends StatelessWidget {
       );
     }
 
-    return PtiloDetailBentoSurface(
+    return DetailBentoSurface(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          PtiloDetailBentoSectionHeader(
+          DetailBentoSectionHeader(
             title: '作品评论',
             countText: '${comments.length}',
             trailing: [
@@ -507,25 +507,25 @@ class PtiloDetailPreviewWorksCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return PtiloDetailBentoSurface(
+    return DetailBentoSurface(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          PtiloDetailBentoSectionHeader(
+          DetailBentoSectionHeader(
             title: title,
             countText: '${items.length}',
             trailing: showExpandControls
                 ? const [
-                    PtiloDetailMiniPill(label: '放大', highlighted: true),
-                    PtiloDetailMiniPill(label: '自动'),
-                    PtiloDetailMiniPill(
+                    DetailMiniPill(label: '放大', highlighted: true),
+                    DetailMiniPill(label: '自动'),
+                    DetailMiniPill(
                       label: '收起',
                       trailingIcon: Icons.keyboard_arrow_up_rounded,
                       highlighted: true,
                     ),
                   ]
                 : [
-                    const PtiloDetailMiniPill(label: '自动'),
+                    const DetailMiniPill(label: '自动'),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

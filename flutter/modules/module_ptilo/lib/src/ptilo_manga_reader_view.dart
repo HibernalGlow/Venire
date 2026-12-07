@@ -97,7 +97,9 @@ class _PtiloMangaReaderViewState extends State<PtiloMangaReaderView> {
     final shell = VenireShellScope.maybeOf(context);
     final hasEmbeddedRossi =
         shell != null &&
-        shell.modules.any((m) => m is VenireEmbeddedImageReaderProvider) &&
+        shell.registeredModules.any(
+          (m) => m is VenireEmbeddedImageReaderProvider,
+        ) &&
         widget.pageUrls.isNotEmpty;
     if (hasEmbeddedRossi) {
       return VenireImageReaderHost(
@@ -283,7 +285,7 @@ class _PtiloMangaReaderViewState extends State<PtiloMangaReaderView> {
                           ),
                         ),
                         Expanded(
-                          child: M3ESlider(
+                          child: VenireSlider(
                             value: _currentPage.toDouble(),
                             min: 0,
                             max: (total - 1).toDouble(),

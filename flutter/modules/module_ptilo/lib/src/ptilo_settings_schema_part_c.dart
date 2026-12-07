@@ -778,10 +778,35 @@ const List<PtiloSettingFieldSpec> kPtiloSettingsSchemaPartC = [
     groupKey: 'navigation',
     sectionName: 'navigation',
     fieldName: 'dockStyle',
+    label: 'Dock Style (legacy)',
+    ktType: 'DockStyle',
+    kind: PtiloSettingFieldKind.choice,
+    defaultValue: 'FLOATING_BOTTOM',
+  ),
+  // ADR-0022：`navigation.dockStyle` 历史上被写入 PtiloSidebarStyle 值，
+  // 与 schema 声明的 DockStyle 语义错位。拆成两个键：
+  // - `navigation.dock.style` 存 DockStyle（底栏风格）；
+  // - `navigation.sidebar.style` 存 SidebarStyle（侧栏形态）。
+  // 旧键仅作迁移回退读取，不再写入。
+  PtiloSettingFieldSpec(
+    key: 'navigation.dock.style',
+    groupKey: 'navigation',
+    sectionName: 'navigation',
+    fieldName: 'dockStyle',
     label: 'Dock Style',
     ktType: 'DockStyle',
     kind: PtiloSettingFieldKind.choice,
     defaultValue: 'FLOATING_BOTTOM',
+  ),
+  PtiloSettingFieldSpec(
+    key: 'navigation.sidebar.style',
+    groupKey: 'navigation',
+    sectionName: 'navigation',
+    fieldName: 'sidebarStyle',
+    label: 'Sidebar Style',
+    ktType: 'SidebarStyle',
+    kind: PtiloSettingFieldKind.choice,
+    defaultValue: 'FLOATING_ISLANDS',
   ),
   PtiloSettingFieldSpec(
     key: 'navigation.dockLabelMode',

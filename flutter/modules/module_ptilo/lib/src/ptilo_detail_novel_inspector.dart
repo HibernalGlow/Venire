@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
+import 'package:venire_bento_detail/venire_bento_detail.dart';
 
 import 'ptilo_async_image.dart';
 import 'ptilo_detail_bento_cards.dart';
@@ -51,7 +52,7 @@ class PtiloNovelInspectorPane extends StatelessWidget {
         ? novel.caption.trim()
         : '傍晚六点的防波堤，风声穿过旧灯塔。';
 
-    final heroCard = PtiloDetailBentoSurface(
+    final heroCard = DetailBentoSurface(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -206,12 +207,12 @@ class PtiloNovelInspectorPane extends StatelessWidget {
                       spacing: 6,
                       runSpacing: 6,
                       children: [
-                        PtiloDetailMiniPill(label: '$textLength 字'),
-                        PtiloDetailMiniPill(
+                        DetailMiniPill(label: '$textLength 字'),
+                        DetailMiniPill(
                           label: '收藏 ${novel.bookmarkCount}',
                           highlighted: true,
                         ),
-                        PtiloDetailMiniPill(label: '#${novel.id}'),
+                        DetailMiniPill(label: '#${novel.id}'),
                       ],
                     ),
                   ],
@@ -323,13 +324,13 @@ class PtiloNovelInspectorPane extends StatelessWidget {
       onTapTag: onTapTag,
     );
 
-    final captionCard = PtiloDetailBentoSurface(
+    final captionCard = DetailBentoSurface(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          PtiloDetailBentoSectionHeader(
+          DetailBentoSectionHeader(
             title: '简介',
-            trailing: [PtiloDetailMiniPill(label: '${caption.length} 字')],
+            trailing: [DetailMiniPill(label: '${caption.length} 字')],
           ),
           const SizedBox(height: 8),
           Text(caption, style: Theme.of(context).textTheme.bodyMedium),

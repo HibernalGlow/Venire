@@ -5,12 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:module_ptilo/i18n/strings.g.dart';
 import 'package:module_ptilo/ptilo_locale_host.dart';
 import 'package:module_ptilo/src/ptilo_feature_dialogs.dart';
-import 'package:module_ptilo/src/ptilo_navigation_shell.dart';
 import 'package:module_ptilo/src/ptilo_settings_panes_system.dart';
 import 'package:module_ptilo/src/ptilo_settings_sections.dart';
 import 'package:module_ptilo/src/ptilo_settings_store.dart';
 import 'package:module_ptilo/src/ptilo_settings_topic_dialogs.dart';
 import 'package:module_ptilo/src/ptilo_settings_view.dart';
+import 'package:module_ptilo/src/ptilo_theme_sync.dart';
 import 'package:module_ptilo/src/ptilo_workspace_controller.dart';
 import 'package:ptilo_jvm/ptilo_jvm.dart';
 import 'package:venire_design_system/venire_design_system.dart';
@@ -137,9 +137,7 @@ void main() {
           child: PtiloSettingsView(
             controller: controller,
             settingsStore: store,
-            sidebarStyle: PtiloSidebarStyle.fushiExpressiveRail,
             sidebarExpanded: false,
-            onSelectSidebarStyle: (_) {},
             onToggleSidebarExpanded: () {},
           ),
         ),
@@ -292,15 +290,30 @@ void main() {
       final store = PtiloSettingsStore(client: client);
       addTearDown(store.dispose);
       await store.hydrate();
-      await store.setValue('download.concurrent', 7);
-      expect(await client.getSetting('download.concurrent'), '7');
+      await store.setValue('download.concurrent', 5);
+      expect(await client.getSetting('download.concurrent'), '5');
+      expect(
+        await store.updateAppearance(
+          preset: VenirePalettePreset.sakuraClay,
+          mode: ThemeMode.system,
+          amoledBlack: true,
+        ),
+        isTrue,
+        reason: store.lastError,
+      );
       await transport.disconnect();
-      expect(await client.getSetting('download.concurrent'), '7');
+      expect(await client.getSetting('download.concurrent'), '5');
+      expect(await loadSavedPtiloAppearance(client: client), (
+        preset: VenirePalettePreset.sakuraClay,
+        themeMode: ThemeMode.system,
+        amoledBlack: true,
+        motionTier: VenireMotionTier.rich,
+      ));
       final backup = await store.exportFullJson();
       await store.setValue('download.concurrent', 4);
       expect(await client.getSetting('download.concurrent'), '4');
       expect(await store.importFullJson(backup), isTrue);
-      expect(await client.getSetting('download.concurrent'), '7');
+      expect(await client.getSetting('download.concurrent'), '5');
     },
     skip: installed == null
         ? 'Set VENIRE_PTILO_TEST_DAEMON to the installed JVM bridge'

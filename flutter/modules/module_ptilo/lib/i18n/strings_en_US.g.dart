@@ -49,6 +49,9 @@ class _Translations$ptilo$en_US extends Translations$ptilo$zh_CN {
 	final TranslationsEnUs _root; // ignore: unused_field
 
 	// Translations
+	@override String get current_appearance_saved => 'Current appearance saved';
+	@override String get current_appearance_save_failed => 'Could not save appearance. Please try again.';
+	@override String get save_current_appearance => 'Save current appearance';
 	@override String get a_plaintext_http_address_was_detected_credentials_could_leak_https_is_strongly_recommended => 'A plaintext HTTP address was detected; credentials could leak. HTTPS is strongly recommended.';
 	@override String get about_ptilo => 'About Ptilo';
 	@override String get account_saved_direct_kotlin_accountrepository => 'Account saved (direct Kotlin AccountRepository)';
@@ -281,6 +284,8 @@ class _Translations$ptilo$en_US extends Translations$ptilo$zh_CN {
 	@override String get enable_automatic_background_sync => 'Enable automatic background sync';
 	@override String get enable_card_stack_spatial_review_mode => 'Enable card-stack spatial review mode';
 	@override String get enable_doh_secure_dns_resolution_usesecuredns => 'Enable DoH secure DNS resolution (useSecureDns)';
+	@override String get bypass_system_proxy_bypasssystemproxy => 'Bypass system proxy for direct connections (bypassSystemProxy)';
+	@override String get bypass_system_proxy_desc => 'When on, ECH / No-SNI direct connections skip system and environment proxies to avoid TUN fake IPs; when off, traffic tunnels through the system proxy, which resolves hostnames';
 	@override String get enable_global_single_stroke_gesture_command => 'Enable global single-stroke gesture command';
 	@override String get enable_lightweight_on_device_translation => 'Enable lightweight on-device translation';
 	@override String get enable_predictive_back_gesture_predictive_back => 'Enable predictive back gesture (Predictive Back)';
@@ -949,6 +954,46 @@ class _Translations$ptilo$en_US extends Translations$ptilo$zh_CN {
 	@override String get stage_notif_pos_overlay => 'Overlay top bar';
 	@override String get stage_notif_pos_below => 'Below top bar';
 	@override String get stage_notif_pos_top_end => 'Top right';
+	@override String get expand => 'Expand';
+	@override String get nav_customize_title => 'Customize Dock & Navigation';
+	@override String get nav_customize_hint => 'Drag to reorder, or hide and move quick actions.';
+	@override String get nav_customize_desktop_tab => 'Desktop Sidebar';
+	@override String get nav_customize_mobile_tab => 'Mobile Dock';
+	@override String get nav_customize_main_section => 'Main Navigation';
+	@override String get nav_customize_actions_section => 'Quick Actions';
+	@override String get nav_customize_actions_hint => 'Quick actions only; all items can be hidden.';
+	@override String get nav_customize_available => 'Available to Add';
+	@override String get nav_customize_action_tag => 'Action';
+	@override String get nav_customize_move_to_actions => 'Move to quick actions';
+	@override String get nav_customize_move_to_main => 'Move to main navigation';
+	@override String get nav_customize_hide => 'Hide';
+	@override String get nav_customize_reset => 'Reset Defaults';
+	@override String get nav_customize_save => 'Save';
+	@override String get nav_customize_save_failed => 'Could not save navigation settings. Please try again.';
+	@override String get nav_action_quick_hub => 'Quick Hub';
+	@override String get nav_action_customize => 'Customize Navigation';
+	@override String get nav_action_switch_style => 'Switch Sidebar Style';
+	@override String get confirm => 'Confirm';
+	@override String get select_all => 'Select all';
+	@override String get deselect_all => 'Deselect all';
+	@override String get load_failed => 'Failed to load';
+	@override String get no_more => 'No more items';
+	@override String get quick_actions => 'Quick actions';
+	@override String get selected_count => '{count} selected';
+	@override String get selected_ratio => '{selected} / {total} selected';
+	@override String get refresh_retry => 'Refresh and retry';
+	@override String get test_hint => 'Tap the stage to test';
+	@override String get live_badge => 'Live';
+	@override String get motion_tier_title => 'Motion Tier (Performance & Feel)';
+	@override String get motion_tier_subtitle => 'Lower tiers skip mounting heavy springs, elastic press, and shaders to save CPU & RAM';
+	@override String get motion_tier_off => 'Off';
+	@override String get motion_tier_reduced => 'Reduced';
+	@override String get motion_tier_standard => 'Standard';
+	@override String get motion_tier_rich => 'Rich';
+	@override String get motion_tier_desc_off => 'Zero motion controllers or shaders for lowest CPU & RAM';
+	@override String get motion_tier_desc_reduced => 'Essential transitions only; no elastic press or shaders';
+	@override String get motion_tier_desc_standard => 'Spring physics & draggable controls without GPU shaders or frame snapshots';
+	@override String get motion_tier_desc_rich => 'Full FlClash physics: draggable switches, elastic press, sparkle shader & theme cross-fade';
 }
 
 /// The flat map containing all translations for locale <en-US>.
@@ -959,6 +1004,9 @@ class _Translations$ptilo$en_US extends Translations$ptilo$zh_CN {
 extension on TranslationsEnUs {
 	dynamic _flatMapFunction(String path) {
 		return switch (path) {
+			'ptilo.current_appearance_saved' => 'Current appearance saved',
+			'ptilo.current_appearance_save_failed' => 'Could not save appearance. Please try again.',
+			'ptilo.save_current_appearance' => 'Save current appearance',
 			'ptilo.a_plaintext_http_address_was_detected_credentials_could_leak_https_is_strongly_recommended' => 'A plaintext HTTP address was detected; credentials could leak. HTTPS is strongly recommended.',
 			'ptilo.about_ptilo' => 'About Ptilo',
 			'ptilo.account_saved_direct_kotlin_accountrepository' => 'Account saved (direct Kotlin AccountRepository)',
@@ -1191,6 +1239,8 @@ extension on TranslationsEnUs {
 			'ptilo.enable_automatic_background_sync' => 'Enable automatic background sync',
 			'ptilo.enable_card_stack_spatial_review_mode' => 'Enable card-stack spatial review mode',
 			'ptilo.enable_doh_secure_dns_resolution_usesecuredns' => 'Enable DoH secure DNS resolution (useSecureDns)',
+			'ptilo.bypass_system_proxy_bypasssystemproxy' => 'Bypass system proxy for direct connections (bypassSystemProxy)',
+			'ptilo.bypass_system_proxy_desc' => 'When on, ECH / No-SNI direct connections skip system and environment proxies to avoid TUN fake IPs; when off, traffic tunnels through the system proxy, which resolves hostnames',
 			'ptilo.enable_global_single_stroke_gesture_command' => 'Enable global single-stroke gesture command',
 			'ptilo.enable_lightweight_on_device_translation' => 'Enable lightweight on-device translation',
 			'ptilo.enable_predictive_back_gesture_predictive_back' => 'Enable predictive back gesture (Predictive Back)',
@@ -1466,13 +1516,13 @@ extension on TranslationsEnUs {
 			'ptilo.post_a_comment_and_sync_danmaku' => 'Post a comment and sync danmaku...',
 			'ptilo.prefer_cloud' => 'Prefer cloud',
 			'ptilo.prefer_local' => 'Prefer local',
+			_ => null,
+		} ?? switch (path) {
 			'ptilo.primary_secondary_tertiary_semantic_swatches_update_live' => 'Primary / Secondary / Tertiary semantic swatches update live',
 			'ptilo.prisma_cross_site_aggregation' => 'Prisma cross-site aggregation',
 			'ptilo.prisma_extension_sites_multi_source_adapters_sources_length_sites_inherited' => ({required Object ph1}) => 'Prisma extension sites & multi-source adapters (${ph1} sites inherited)',
 			'ptilo.prisma_inherited_site_results_c_activeexternalworks_length' => ({required Object ph1}) => 'Prisma inherited site results (${ph1})',
 			'ptilo.private_follow' => 'Private follow',
-			_ => null,
-		} ?? switch (path) {
 			'ptilo.private_repo_creation_failed_e' => ({required Object ph1}) => 'Private repo creation failed: ${ph1}',
 			'ptilo.probe_app_api_web_api_image_host_handshake_and_real_sample_download_throughput_in_order' => 'Probe App API, Web API, image-host handshake and real-sample download throughput in order',
 			'ptilo.probe_failed' => 'Probe failed',
@@ -1861,6 +1911,46 @@ extension on TranslationsEnUs {
 			'ptilo.stage_notif_pos_overlay' => 'Overlay top bar',
 			'ptilo.stage_notif_pos_below' => 'Below top bar',
 			'ptilo.stage_notif_pos_top_end' => 'Top right',
+			'ptilo.expand' => 'Expand',
+			'ptilo.nav_customize_title' => 'Customize Dock & Navigation',
+			'ptilo.nav_customize_hint' => 'Drag to reorder, or hide and move quick actions.',
+			'ptilo.nav_customize_desktop_tab' => 'Desktop Sidebar',
+			'ptilo.nav_customize_mobile_tab' => 'Mobile Dock',
+			'ptilo.nav_customize_main_section' => 'Main Navigation',
+			'ptilo.nav_customize_actions_section' => 'Quick Actions',
+			'ptilo.nav_customize_actions_hint' => 'Quick actions only; all items can be hidden.',
+			'ptilo.nav_customize_available' => 'Available to Add',
+			'ptilo.nav_customize_action_tag' => 'Action',
+			'ptilo.nav_customize_move_to_actions' => 'Move to quick actions',
+			'ptilo.nav_customize_move_to_main' => 'Move to main navigation',
+			'ptilo.nav_customize_hide' => 'Hide',
+			'ptilo.nav_customize_reset' => 'Reset Defaults',
+			'ptilo.nav_customize_save' => 'Save',
+			'ptilo.nav_customize_save_failed' => 'Could not save navigation settings. Please try again.',
+			'ptilo.nav_action_quick_hub' => 'Quick Hub',
+			'ptilo.nav_action_customize' => 'Customize Navigation',
+			'ptilo.nav_action_switch_style' => 'Switch Sidebar Style',
+			'ptilo.confirm' => 'Confirm',
+			'ptilo.select_all' => 'Select all',
+			'ptilo.deselect_all' => 'Deselect all',
+			'ptilo.load_failed' => 'Failed to load',
+			'ptilo.no_more' => 'No more items',
+			'ptilo.quick_actions' => 'Quick actions',
+			'ptilo.selected_count' => '{count} selected',
+			'ptilo.selected_ratio' => '{selected} / {total} selected',
+			'ptilo.refresh_retry' => 'Refresh and retry',
+			'ptilo.test_hint' => 'Tap the stage to test',
+			'ptilo.live_badge' => 'Live',
+			'ptilo.motion_tier_title' => 'Motion Tier (Performance & Feel)',
+			'ptilo.motion_tier_subtitle' => 'Lower tiers skip mounting heavy springs, elastic press, and shaders to save CPU & RAM',
+			'ptilo.motion_tier_off' => 'Off',
+			'ptilo.motion_tier_reduced' => 'Reduced',
+			'ptilo.motion_tier_standard' => 'Standard',
+			'ptilo.motion_tier_rich' => 'Rich',
+			'ptilo.motion_tier_desc_off' => 'Zero motion controllers or shaders for lowest CPU & RAM',
+			'ptilo.motion_tier_desc_reduced' => 'Essential transitions only; no elastic press or shaders',
+			'ptilo.motion_tier_desc_standard' => 'Spring physics & draggable controls without GPU shaders or frame snapshots',
+			'ptilo.motion_tier_desc_rich' => 'Full FlClash physics: draggable switches, elastic press, sparkle shader & theme cross-fade',
 			_ => null,
 		};
 	}

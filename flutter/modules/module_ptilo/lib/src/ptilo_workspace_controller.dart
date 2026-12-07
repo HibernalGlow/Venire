@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:module_ptilo/i18n/strings.g.dart';
@@ -20,6 +22,7 @@ part 'ptilo_workspace_sync_actions.dart';
 part 'ptilo_workspace_quick_review_actions.dart';
 part 'ptilo_workspace_search_actions.dart';
 part 'ptilo_workspace_bubble_loads.dart';
+part 'ptilo_workspace_rust_review_bubbles.dart';
 
 final class PtiloWorkspaceController extends ChangeNotifier
     with PtiloExternalSourcesMixin {
@@ -30,6 +33,7 @@ final class PtiloWorkspaceController extends ChangeNotifier
        sourceRegistry = sourceRegistry ?? ContentSourceRegistry.instance {
     attachExternalSourceListener();
     bubbles.addListener(_discardClosedBubbleLoads);
+    bubbles.addListener(() => this._scheduleBubbleSave());
     quickReview.onPersistError = (accountId, error) {
       if (!_disposed && _activeReviewAccountId == accountId) {
         lastBackendError = '$error';
@@ -40,6 +44,44 @@ final class PtiloWorkspaceController extends ChangeNotifier
       bookmarkedIds.addAll([
         for (final art in catalog)
           if (art.initialBookmarked) art.id,
+      ]);
+      keptIds.add(120002);
+      keptKeys.add('pixiv:120002');
+      mutedTags = ['R-18G'];
+      followedArtistIds.addAll(const [
+        'artist:ptilopsis',
+        'artist:ink_leaf',
+        'artist:maki',
+      ]);
+      favoriteTags.addAll([
+        t.ptilo.ptilopsis,
+        t.ptilo.impasto,
+        t.ptilo.landscape_2,
+      ]);
+      pinnedKeywords.addAll([
+        t.ptilo.ptilopsis,
+        t.ptilo.impasto,
+        t.ptilo.rainy_night,
+      ]);
+      searchHistory.addAll([
+        t.ptilo.arknights,
+        t.ptilo.landscape_2,
+        t.ptilo.manga,
+      ]);
+      searchPresets.addAll(const [
+        PtiloSearchPreset(
+          id: 'preset_ptilopsis',
+          name: '白面鸮 · 1000+',
+          query: '白面鸮',
+          unreadNewCount: 3,
+          collectedCount: 128,
+        ),
+        PtiloSearchPreset(
+          id: 'preset_arknights_landscape',
+          name: '明日方舟 风景',
+          query: '明日方舟 风景',
+          autoCheckEnabled: false,
+        ),
       ]);
       bubbles.openOrFocus(
         WorkspaceBubbleItem(
@@ -64,6 +106,12 @@ final class PtiloWorkspaceController extends ChangeNotifier
   final PtiloCoreClient client;
   bool _disposed = false;
   int _quickReviewLoadGeneration = 0;
+  int _bubbleLoadGeneration = 0;
+  int? _bubblePersistAccountId;
+  bool _restoringBubbles = false;
+  bool restoreBubblesOnStartup = true;
+  Timer? _bubbleSaveTimer;
+  List<PtiloArtworkItem> quickReviewWorks = const [];
   final _bubbleRequests = <String, ({Object token, bool inBubble})>{};
   final _bubbleDetails =
       <(String, String), ({PtiloArtworkItem artwork, int page})>{};
@@ -102,7 +150,7 @@ final class PtiloWorkspaceController extends ChangeNotifier
   bool loadingRanking = false;
   List<PtiloArtworkItem> localRankingItems = [];
   int localRankingTotalCount = 0;
-  String localRankingSort = 'bookmarks_desc';
+  String localRankingSort = 'bookmarks';
   String localRankingKeyword = '';
   bool loadingLocalRanking = false;
   bool collectingLocalRanking = false;
@@ -118,6 +166,8 @@ final class PtiloWorkspaceController extends ChangeNotifier
   List<PtiloArtworkItem> remoteSearchItems = [];
   String? searchNextCursor;
   bool loadingSearch = false;
+  String? lastSearchError;
+  int _searchGeneration = 0;
   List<String> autocompleteSuggestions = [];
 
   List<PtiloArtworkItem> remoteBookmarkItems = [];
@@ -145,26 +195,18 @@ final class PtiloWorkspaceController extends ChangeNotifier
 
   // ── 收藏 / Keep / 稍后再看 / 屏蔽 / 本地标签池 / 账号 / 手势 ──
   final Set<String> bookmarkedIds = {};
-  final Set<int> keptIds = {120002};
-  final Set<String> keptKeys = {'pixiv:120002'};
+  final Set<int> keptIds = {};
+  final Set<String> keptKeys = {};
   List<PtiloWatchLaterItem> watchLaterItems = [];
-  List<String> mutedTags = ['R-18G'];
+  List<String> mutedTags = [];
   final Set<int> mutedUserIds = {};
   final Set<int> mutedWorkIds = {};
   List<PtiloLocalPoolSummary> localPools = [];
   List<PtiloAccountSummary> accounts = [];
   List<PtiloGestureTemplate> gestureTemplates = [];
   PtiloGestureRecognition? lastGestureResult;
-  final Set<String> followedArtistIds = {
-    'artist:ptilopsis',
-    'artist:ink_leaf',
-    'artist:maki',
-  };
-  final Set<String> favoriteTags = {
-    t.ptilo.ptilopsis,
-    t.ptilo.impasto,
-    t.ptilo.landscape_2,
-  };
+  final Set<String> followedArtistIds = {};
+  final Set<String> favoriteTags = {};
 
   PtiloMediaLens mediaLens = PtiloMediaLens.all;
   PtiloRankingDimension activeRanking = PtiloRankingDimension.day;
@@ -183,31 +225,9 @@ final class PtiloWorkspaceController extends ChangeNotifier
       PtiloSearchProviderOverride.autoFollowWorkspace;
   PtiloSearchProviderOverride searchHistoryOverride =
       PtiloSearchProviderOverride.autoFollowWorkspace;
-  final List<String> pinnedKeywords = [
-    t.ptilo.ptilopsis,
-    t.ptilo.impasto,
-    t.ptilo.rainy_night,
-  ];
-  final List<String> searchHistory = [
-    t.ptilo.arknights,
-    t.ptilo.landscape_2,
-    t.ptilo.manga,
-  ];
-  final List<PtiloSearchPreset> searchPresets = [
-    const PtiloSearchPreset(
-      id: 'preset_ptilopsis',
-      name: '白面鸮 · 1000+',
-      query: '白面鸮',
-      unreadNewCount: 3,
-      collectedCount: 128,
-    ),
-    const PtiloSearchPreset(
-      id: 'preset_arknights_landscape',
-      name: '明日方舟 风景',
-      query: '明日方舟 风景',
-      autoCheckEnabled: false,
-    ),
-  ];
+  final List<String> pinnedKeywords = [];
+  final List<String> searchHistory = [];
+  final List<PtiloSearchPreset> searchPresets = [];
   String? activeSearchPresetId;
 
   String downloadPathTemplate = '{source}/{artist}/{id}_{title}_p{page}.{ext}';
@@ -334,6 +354,7 @@ final class PtiloWorkspaceController extends ChangeNotifier
           await _safeCall(() => client.listDownloadTasks()) ?? downloadTasks;
       browseHistory =
           await _safeCall(() => client.listBrowseHistory()) ?? browseHistory;
+      await hydrateSearchAndPresetsFromBackend();
       if (loadedAccounts != null) await syncQuickReviewForActiveAccount();
 
       if (isLiveBackend) {
@@ -505,21 +526,29 @@ final class PtiloWorkspaceController extends ChangeNotifier
   }
 
   Future<void> executeRemoteSearch({bool refresh = true}) async {
+    if (!refresh && loadingSearch) return;
+    final gen = ++_searchGeneration;
     if (activeSearchSourceId != 'pixiv') {
-      if (loadingSearch) return;
       loadingSearch = true;
+      lastSearchError = null;
       notifyListeners();
       try {
         await refreshExternalSearch(loadMore: !refresh);
       } finally {
-        loadingSearch = false;
-        notifyListeners();
+        if (!_disposed && gen == _searchGeneration) {
+          loadingSearch = false;
+          notifyListeners();
+        }
       }
       return;
     }
-    final kw = searchQuery.trim();
-    if (!isLiveBackend || kw.isEmpty || loadingSearch) return;
+    final kw = searchQuery.trim().replaceFirst(RegExp(r'^#+'), '').trim();
+    if (!isLiveBackend || kw.isEmpty) return;
     loadingSearch = true;
+    lastSearchError = null;
+    if (refresh) {
+      searchNextCursor = null;
+    }
     notifyListeners();
     try {
       final page = await client.searchIllustrations(
@@ -531,6 +560,7 @@ final class PtiloWorkspaceController extends ChangeNotifier
         limit: 30,
         cursor: refresh ? null : searchNextCursor,
       );
+      if (_disposed || gen != _searchGeneration) return;
       final mapped = _mapSummaries(page.items);
       if (refresh) {
         final seen = <String>{};
@@ -556,11 +586,16 @@ final class PtiloWorkspaceController extends ChangeNotifier
               nextCursor == prevCursor)
           ? null
           : nextCursor;
+      lastSearchError = null;
     } catch (e) {
+      if (_disposed || gen != _searchGeneration) return;
+      lastSearchError = '$e';
       lastBackendError = '$e';
     } finally {
-      loadingSearch = false;
-      notifyListeners();
+      if (!_disposed && gen == _searchGeneration) {
+        loadingSearch = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -925,13 +960,23 @@ final class PtiloWorkspaceController extends ChangeNotifier
     }
   }
 
-  void toggleFavoriteTag(String tag) {
-    if (favoriteTags.contains(tag)) {
-      favoriteTags.remove(tag);
+  @override
+  Future<void> onSearchSourceSelected(String sourceId) async {
+    await reloadSearchHistoryForActiveSource();
+  }
+
+  Future<void> toggleFavoriteTag(String tag) async {
+    final clean = tag.trim();
+    if (clean.isEmpty) return;
+    if (favoriteTags.contains(clean)) {
+      favoriteTags.remove(clean);
     } else {
-      favoriteTags.add(tag);
+      favoriteTags.add(clean);
     }
     notifyListeners();
+    if (isLiveBackend) {
+      await _safeCall(() => client.toggleFavoriteTagRust(clean));
+    }
   }
 
   void setMediaLens(PtiloMediaLens lens) {
@@ -957,6 +1002,7 @@ final class PtiloWorkspaceController extends ChangeNotifier
   @override
   void dispose() {
     _disposed = true;
+    _bubbleSaveTimer?.cancel();
     detachExternalSourceListener();
     bubbles.removeListener(_discardClosedBubbleLoads);
     bubbles.dispose();

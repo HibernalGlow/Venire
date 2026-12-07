@@ -5,7 +5,6 @@ import 'package:module_ptilo/i18n/strings.g.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 
-import 'ptilo_navigation_shell.dart';
 import 'ptilo_settings_bento_home.dart';
 import 'ptilo_settings_l10n.dart';
 import 'ptilo_settings_panes_system.dart';
@@ -23,9 +22,7 @@ class PtiloSettingsView extends StatefulWidget {
     super.key,
     required this.controller,
     this.settingsStore,
-    required this.sidebarStyle,
     required this.sidebarExpanded,
-    required this.onSelectSidebarStyle,
     required this.onToggleSidebarExpanded,
     this.initialSection = PtiloSettingSection.cards,
     this.showBackButton = false,
@@ -34,9 +31,7 @@ class PtiloSettingsView extends StatefulWidget {
 
   final PtiloWorkspaceController controller;
   final PtiloSettingsStore? settingsStore;
-  final PtiloSidebarStyle sidebarStyle;
   final bool sidebarExpanded;
-  final ValueChanged<PtiloSidebarStyle> onSelectSidebarStyle;
   final VoidCallback onToggleSidebarExpanded;
   final PtiloSettingSection initialSection;
   final bool showBackButton;
@@ -276,7 +271,6 @@ class _PtiloSettingsViewState extends State<PtiloSettingsView> {
               : PtiloSettingsBentoHome(
                   controller: widget.controller,
                   settingsStore: _store,
-                  sidebarStyle: widget.sidebarStyle,
                   selectedSection: _selectedSection,
                   showSelectionHighlight: !isCompact,
                   onSelectSection: (sec) =>
@@ -297,9 +291,7 @@ class _PtiloSettingsViewState extends State<PtiloSettingsView> {
             section: _selectedSection,
             controller: widget.controller,
             settingsStore: _store,
-            sidebarStyle: widget.sidebarStyle,
             sidebarExpanded: widget.sidebarExpanded,
-            onSelectSidebarStyle: widget.onSelectSidebarStyle,
             onToggleSidebarExpanded: widget.onToggleSidebarExpanded,
             onBack: onCompactBack,
           )

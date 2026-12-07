@@ -6,7 +6,6 @@ import 'package:venire_design_system/venire_design_system.dart';
 
 import 'ptilo_manga_reader_view.dart';
 import 'ptilo_settings_l10n.dart';
-import 'ptilo_settings_preview_kit.dart';
 import 'ptilo_settings_store.dart';
 
 /// 多图阅读试读台：
@@ -57,12 +56,12 @@ class _PtiloReaderTestStageState extends State<PtiloReaderTestStage> {
           runSpacing: 6,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            PtiloStageStatusChip(
+            VenireStageStatusChip(
               label: viewerLabel,
               icon: Icons.visibility_rounded,
               emphasized: true,
             ),
-            PtiloStageStatusChip(
+            VenireStageStatusChip(
               label: isPaged
                   ? t.ptilo.reader_stage_paged
                   : t.ptilo.reader_stage_adaptive,
@@ -70,7 +69,7 @@ class _PtiloReaderTestStageState extends State<PtiloReaderTestStage> {
                   ? Icons.view_carousel_rounded
                   : Icons.view_agenda_rounded,
             ),
-            PtiloStageStatusChip(
+            VenireStageStatusChip(
               label: rtl ? t.ptilo.right_open_rtl : t.ptilo.left_open_ltr,
               icon: rtl
                   ? Icons.keyboard_double_arrow_left_rounded
@@ -103,7 +102,7 @@ class _PtiloReaderTestStageState extends State<PtiloReaderTestStage> {
         const SizedBox(height: 6),
         Row(
           children: [
-            PtiloVisualOptionCard<String>(
+            VenireVisualOptionCard<String>(
               key: const ValueKey('reader_stage_mode_paged'),
               value: 'paged',
               selectedValue: mode,
@@ -112,7 +111,7 @@ class _PtiloReaderTestStageState extends State<PtiloReaderTestStage> {
               preview: (ctx) => const _PagedModePreview(),
             ),
             const SizedBox(width: 8),
-            PtiloVisualOptionCard<String>(
+            VenireVisualOptionCard<String>(
               key: const ValueKey('reader_stage_mode_adaptive'),
               value: 'adaptive',
               selectedValue: mode,
@@ -130,7 +129,7 @@ class _PtiloReaderTestStageState extends State<PtiloReaderTestStage> {
         const SizedBox(height: 6),
         Row(
           children: [
-            PtiloVisualOptionCard<bool>(
+            VenireVisualOptionCard<bool>(
               key: const ValueKey('reader_stage_dir_ltr'),
               value: false,
               selectedValue: rtl,
@@ -139,7 +138,7 @@ class _PtiloReaderTestStageState extends State<PtiloReaderTestStage> {
               preview: (ctx) => const _DirectionPreview(rtl: false),
             ),
             const SizedBox(width: 8),
-            PtiloVisualOptionCard<bool>(
+            VenireVisualOptionCard<bool>(
               key: const ValueKey('reader_stage_dir_rtl'),
               value: true,
               selectedValue: rtl,
@@ -152,7 +151,7 @@ class _PtiloReaderTestStageState extends State<PtiloReaderTestStage> {
       ],
     );
 
-    return PtiloPreviewStage(
+    return VenirePreviewStage(
       key: const ValueKey('reader_test_stage'),
       title: t.ptilo.reader_stage_title,
       subtitle: t.ptilo.reader_stage_subtitle,
@@ -228,7 +227,7 @@ class _PtiloReaderTestStageState extends State<PtiloReaderTestStage> {
         ),
         AnimatedSwitcher(
           duration: VenireMotion.defaultEffects,
-          child: PtiloStageArtworkTile(
+          child: VenireStageArtworkTile(
             key: ValueKey('reader_stage_page_$_page'),
             seed: _page,
             width: 96,
@@ -265,7 +264,7 @@ class _PtiloReaderTestStageState extends State<PtiloReaderTestStage> {
       key: const ValueKey('reader_stage_strip'),
       itemCount: _pageCount,
       separatorBuilder: (_, _) => const SizedBox(height: 6),
-      itemBuilder: (context, index) => PtiloStageArtworkTile(
+      itemBuilder: (context, index) => VenireStageArtworkTile(
         seed: index,
         height: 54,
         radius: 12,
@@ -412,16 +411,16 @@ class PtiloNovelTypographyStage extends StatelessWidget {
           spacing: 6,
           runSpacing: 6,
           children: [
-            PtiloStageStatusChip(
+            VenireStageStatusChip(
               label: '$fontSize sp',
               icon: Icons.format_size_rounded,
               emphasized: true,
             ),
-            PtiloStageStatusChip(
+            VenireStageStatusChip(
               label: '${lineHeight.toStringAsFixed(1)}×',
               icon: Icons.format_line_spacing_rounded,
             ),
-            PtiloStageStatusChip(
+            VenireStageStatusChip(
               label: autoRestore
                   ? t.ptilo.stage_auto_restore
                   : t.ptilo.stage_manual_restore,
@@ -471,7 +470,7 @@ class PtiloNovelTypographyStage extends StatelessWidget {
       ],
     );
 
-    return PtiloPreviewStage(
+    return VenirePreviewStage(
       key: const ValueKey('novel_typography_stage'),
       title: t.ptilo.novel_stage_title,
       subtitle: t.ptilo.novel_stage_subtitle,

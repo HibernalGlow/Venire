@@ -43,8 +43,14 @@ extension PtiloWorkspaceSearchActions on PtiloWorkspaceController {
           lastId.isNotEmpty &&
           searchPresets.any((p) => p.id == lastId)) {
         activeSearchPresetId = lastId;
-      } else if (activeSearchPresetId == null && searchPresets.isNotEmpty) {
+      } else if ((activeSearchPresetId == null ||
+              !searchPresets.any((p) => p.id == activeSearchPresetId)) &&
+          searchPresets.isNotEmpty) {
         activeSearchPresetId = searchPresets.first.id;
+      } else if (searchPresets.isEmpty) {
+        activeSearchPresetId = null;
+        localRankingItems = [];
+        localRankingTotalCount = 0;
       }
     }
 
@@ -92,9 +98,14 @@ extension PtiloWorkspaceSearchActions on PtiloWorkspaceController {
     _notifyWorkspaceListeners();
   }
 
-  void setSearchQuery(String query, {bool recordHistory = true}) {
-    searchQuery = query;
-    final trimmed = query.trim();
+  void setSearchQuery(
+    String query, {
+    bool recordHistory = true,
+    bool triggerExternal = true,
+  }) {
+    final normalized = query.trim().replaceFirst(RegExp(r'^#+'), '').trim();
+    searchQuery = normalized.isEmpty ? query.trim() : normalized;
+    final trimmed = searchQuery.trim();
     if (recordHistory && trimmed.isNotEmpty) {
       searchHistory.remove(trimmed);
       searchHistory.insert(0, trimmed);
@@ -108,7 +119,7 @@ extension PtiloWorkspaceSearchActions on PtiloWorkspaceController {
       }
     }
     _notifyWorkspaceListeners();
-    if (activeSearchSourceId != 'pixiv') {
+    if (triggerExternal && activeSearchSourceId != 'pixiv') {
       refreshExternalSearch();
     }
   }

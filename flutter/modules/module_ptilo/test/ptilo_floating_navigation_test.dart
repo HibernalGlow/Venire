@@ -54,10 +54,9 @@ Future<void> _mount(
             route.value = next;
           },
           sidebarExpanded: false,
-          sidebarStyle: PtiloSidebarStyle.fushiExpressiveRail,
           bubbleController: bubbles,
           onToggleSidebarExpand: () {},
-          onToggleSidebarStyle: () {},
+          onCustomizeNavigation: () {},
           onSelectBubble: (_) {},
           onDismissBubble: (_) {},
           body: const SizedBox.expand(),

@@ -6,6 +6,7 @@ import 'package:venire_bento_detail/venire_bento_detail.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 
+import 'ptilo_dock_customization_dialog.dart';
 import 'ptilo_extra_dialogs.dart';
 import 'ptilo_extra_pages_and_panes.dart';
 import 'ptilo_masonry_grid.dart';
@@ -18,7 +19,9 @@ import 'ptilo_settings_schema_catalog.dart';
 import 'ptilo_settings_schema_model.dart';
 import 'ptilo_settings_sections.dart';
 import 'ptilo_settings_store.dart';
+import 'ptilo_theme_sync.dart';
 import 'ptilo_settings_topic_dialogs.dart';
+import 'ptilo_vector_icons.dart';
 import 'ptilo_workspace_controller.dart';
 
 part 'ptilo_settings_panes_visual_reading.dart';
@@ -33,9 +36,7 @@ class PtiloVisualSettingsDetailPane extends StatefulWidget {
     required this.section,
     required this.controller,
     required this.settingsStore,
-    required this.sidebarStyle,
     required this.sidebarExpanded,
-    required this.onSelectSidebarStyle,
     required this.onToggleSidebarExpanded,
     this.onBack,
   });
@@ -43,9 +44,7 @@ class PtiloVisualSettingsDetailPane extends StatefulWidget {
   final PtiloSettingSection section;
   final PtiloWorkspaceController controller;
   final PtiloSettingsStore settingsStore;
-  final PtiloSidebarStyle sidebarStyle;
   final bool sidebarExpanded;
-  final ValueChanged<PtiloSidebarStyle> onSelectSidebarStyle;
   final VoidCallback onToggleSidebarExpanded;
   final VoidCallback? onBack;
 
@@ -64,10 +63,7 @@ class _PtiloVisualSettingsDetailPaneState
 
   PtiloWorkspaceController get controller => widget.controller;
   PtiloSettingsStore get settingsStore => widget.settingsStore;
-  PtiloSidebarStyle get sidebarStyle => widget.sidebarStyle;
   bool get sidebarExpanded => widget.sidebarExpanded;
-  ValueChanged<PtiloSidebarStyle> get onSelectSidebarStyle =>
-      widget.onSelectSidebarStyle;
   VoidCallback get onToggleSidebarExpanded => widget.onToggleSidebarExpanded;
 
   @override
