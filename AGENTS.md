@@ -13,7 +13,8 @@
   - **Flutter → Rust 优先走 FRB 生成绑定**：Ptilo 经 `PtiloBackendRouter` 接 FRB，业务与 UI 不直接调用 `dart:ffi`、手写 C ABI 或动态库符号。网络、文件、数据库及耗时计算走异步绑定，不得在 UI isolate 阻塞；`async` / `Future` 包装同步原生调用不算异步边界。
   - **Kotlin/CMP → Rust 优先走 Gobley + UniFFI 生成绑定**：Android 与 Desktop 共用 UniFFI 契约，不新增手写 JNI/JNA 业务绑定；底层由生成器管理的 FFI 不在限制范围内。耗时调用不得阻塞主线程。
   - 现有手写原生桥只作为过渡兼容，不作为新能力接入模板。确有生成绑定无法覆盖的平台或 ABI 缺口，须在评审记录理由、隔离层、线程验证及退役条件；切流须证明实际命中生成绑定，不能以回退通过替代。
-  - Kotlin 后端与 `core_jvm/ptilo_bridge` / `bridges/ptilo_bridge` 在 M0–M4 过渡期保留为兼容回退路径，不再承载新增业务逻辑；严禁在 Dart 或 Kotlin 适配层再写一份平行真源。Room 数据原地接管、单写入权与四象限验证按 ADR-0018 执行。
+  - Kotlin 后端与 `core_jvm/ptilo_bridge` / `bridges/ptilo_bridge` 在 M0–M4 过渡期保留为兼容回退路径，仅由 Venire `unified` 装配；独立版 Ptilo（`vendor/ptilo/flutter`）已移除 Kotlin 业务后端与 `vendor/ptilo` Gradle 复合构建。两者都不再承载新增业务逻辑；严禁在 Dart 或 Kotlin 适配层再写一份平行真源。Room 数据原地接管、单写入权与四象限验证按 ADR-0018 执行。
+  - 独立版 Ptilo Android 宿主只保留平台薄壳 Kotlin：`MainActivity`、`FreyaStoreHost` / `RossiFilePickerHost` 的权限与 SAF 文件选择、`PtiloRefreshRateHost` 高刷、rustls-platform-verifier 的 Context 初始化、`PtiloAndroidBridgeHost` 的 FRB 宿主初始化。这是 Flutter Android 平台机制必需的薄壳，不承载业务逻辑，不得再引入 Kotlin 业务模块或 `includeBuild("vendor/ptilo")`。
 - **Ptilo 前端 1:1 UI 复刻 + 公共组件复用**：
   - `flutter/modules/module_ptilo` 1:1 复刻原版 Ptilo 的 UI 交互与信息密度，但必须复用 Venire 公共组件（`venire_design_system`、`venire_shell_ui`、`venire_workspace_bubbles`、`venire_bento_detail`、`venire_quick_review`、`venire_network_direct`、`venire_contracts`、`venire_widget_board`），不得重复造轮子。
   - **阅读器组件原地复用红线（[ADR-0004](docs/adr/0004-source-contracts-prisma-and-engines.md)）**：不是跨模块跳转移交，而是通过 `venire_shell_ui` 的 `VenireImageReaderHost` 原地直接内嵌 **Rossi** 的 `ComicReadPage` 组件、通过 `VenireNovelReaderHost` 原地直接内嵌 **Fushi** 的小说阅读器组件（保持 4 层隔离，不跨模块 import），严禁在 `module_ptilo` 重复重写 Ptilo CMP 的图片/漫画/小说阅读器界面。
@@ -52,6 +53,7 @@
 
 - Rust 构建缓存统一指向 `/Volumes/BOX/rossi-target`（含 `vendor/rossi/rust/target` 软链）；Gradle 缓存留在 APFS `~/.gradle/caches`（严禁放到 `/Volumes/BOX`）。
 - 任何功能迁移必须遵循 [ADR-0006](docs/adr/0006-parity-and-verification-gates.md)：同时通过后端引擎测试 + 桥接测试 + Flutter UI/比例门禁测试，拒绝仅交付静态画皮。
+- Android release APK 只打包 `--target-platform` 请求的 ABI，默认 `arm64-v8a`，并开启 R8（`isMinifyEnabled` + `isShrinkResources`）与 native 库压缩。Flutter 的 target-platform 仅约束 Dart AOT，第三方预编译 `.so` 由各 `android/app/build.gradle.kts` 按同一参数重建 `defaultConfig.ndk.abiFilters` 裁剪；`task build:ptilo:apk` / `task build:rossi:apk` / `task build:apk` 会在产物上校验不存在 `armeabi-v7a` / `x86_64` 目录。
 
 ## 4. 防幻觉迁移账本与汇报红线
 
