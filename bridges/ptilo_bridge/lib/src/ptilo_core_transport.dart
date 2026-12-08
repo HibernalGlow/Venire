@@ -244,31 +244,28 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
     },
   ];
 
+  Map<String, Object?> _gestureConfig = {
+    'formatVersion': 1,
+    'customTemplates': <Object?>[],
+    'bindings': <Object?>[],
+    'minScoreThreshold': 0.78,
+  };
+
   static const _builtInTemplates = [
-    {
-      'id': 'gesture.circle_cw',
-      'displayName': 'Circle (CW)',
-      'symbol': '○',
-      'isBuiltIn': true,
-    },
-    {
-      'id': 'gesture.chevron_right',
-      'displayName': 'Chevron Right',
-      'symbol': '>',
-      'isBuiltIn': true,
-    },
-    {
-      'id': 'gesture.v_down',
-      'displayName': 'V Shape',
-      'symbol': 'V',
-      'isBuiltIn': true,
-    },
-    {
-      'id': 'gesture.swipe_left',
-      'displayName': 'Swipe Left',
-      'symbol': '←',
-      'isBuiltIn': true,
-    },
+    {'id': 'gesture.circle_cw', 'displayName': 'Circle (CW)', 'symbol': '○', 'isBuiltIn': true},
+    {'id': 'gesture.circle_ccw', 'displayName': 'Circle (CCW)', 'symbol': '↺', 'isBuiltIn': true},
+    {'id': 'gesture.chevron_right', 'displayName': 'Chevron Right', 'symbol': '>', 'isBuiltIn': true},
+    {'id': 'gesture.chevron_left', 'displayName': 'Chevron Left', 'symbol': '<', 'isBuiltIn': true},
+    {'id': 'gesture.caret_up', 'displayName': 'Caret Up', 'symbol': '^', 'isBuiltIn': true},
+    {'id': 'gesture.v_down', 'displayName': 'V Shape', 'symbol': 'V', 'isBuiltIn': true},
+    {'id': 'gesture.check', 'displayName': 'Check', 'symbol': '✓', 'isBuiltIn': true},
+    {'id': 'gesture.swipe_left', 'displayName': 'Swipe Left', 'symbol': '←', 'isBuiltIn': true},
+    {'id': 'gesture.swipe_right', 'displayName': 'Swipe Right', 'symbol': '→', 'isBuiltIn': true},
+    {'id': 'gesture.swipe_up', 'displayName': 'Swipe Up', 'symbol': '↑', 'isBuiltIn': true},
+    {'id': 'gesture.swipe_down', 'displayName': 'Swipe Down', 'symbol': '↓', 'isBuiltIn': true},
+    {'id': 'gesture.l_down_right', 'displayName': 'Down then Right', 'symbol': '└', 'isBuiltIn': true},
+    {'id': 'gesture.l_up_right', 'displayName': 'Up then Right', 'symbol': '┌', 'isBuiltIn': true},
+    {'id': 'gesture.z_shape', 'displayName': 'Z Shape', 'symbol': 'Z', 'isBuiltIn': true},
   ];
 
   @override
@@ -589,32 +586,89 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
           result: {'poolId': pid, 'deleted': 'true'},
         );
       case 'gesture.templates':
+        final custom = (_gestureConfig['customTemplates'] as List<Object?>? ?? const [])
+            .whereType<Map<String, Object?>>()
+            .map((t) => {
+              'id': t['id'],
+              'displayName': t['displayName'],
+              'symbol': t['symbol'],
+              'isBuiltIn': false,
+            });
         return PtiloBridgeResponse(
           id: id,
           ok: true,
-          result: _builtInTemplates,
+          result: [..._builtInTemplates, ...custom],
         );
-      case 'gesture.recognize':
-        final pts = params['points'] as List<Object?>? ?? const [];
-        if (pts.length < 5) {
-          return PtiloBridgeResponse(
-            id: id,
-            ok: true,
-            result: {'matched': false, 'rejectionReason': 'TooFewPoints'},
-          );
+      case 'gesture.config.get':
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: Map<String, Object?>.from(_gestureConfig),
+        );
+      case 'gesture.config.set':
+        final cfg = params['config'];
+        if (cfg is Map) {
+          _gestureConfig = cfg.cast<String, Object?>();
         }
         return PtiloBridgeResponse(
           id: id,
           ok: true,
-          result: {
-            'matched': true,
-            'templateId': 'gesture.circle_cw',
-            'displayName': 'Circle (CW)',
-            'symbol': '○',
-            'score': 0.94,
-            'channel': 'Protractor',
-            'directionChain': ['Right', 'Down', 'Left', 'Up'],
-          },
+          result: Map<String, Object?>.from(_gestureConfig),
+        );
+      case 'gesture.preview':
+      case 'gesture.recognize':
+        final pts = params['points'] as List<Object?>? ?? const [];
+        final scopes = (params['activeScopes'] as List<Object?>? ?? const ['global'])
+            .map((e) => '$e')
+            .toList(growable: false);
+        if (pts.length < 5) {
+          final rec = {
+            'status': 'no_match',
+            'reason': 'TooFewPoints',
+            'bestScore': 0.0,
+            'bestCandidateId': null,
+            'directionChain': const <String>[],
+          };
+          return PtiloBridgeResponse(
+            id: id,
+            ok: true,
+            result: method == 'gesture.preview'
+                ? {'recognition': rec, 'binding': null}
+                : {'outcome': 'not_recognized', 'recognition': rec},
+          );
+        }
+        final rec = {
+          'status': 'matched',
+          'templateId': 'gesture.circle_cw',
+          'displayName': 'Circle (CW)',
+          'symbol': '○',
+          'score': 0.94,
+          'channel': 'Protractor',
+          'directionChain': ['Right', 'Down', 'Left', 'Up'],
+          'runnerUpScore': 0.21,
+        };
+        Map<String, Object?>? binding;
+        final bindings = (_gestureConfig['bindings'] as List<Object?>? ?? const [])
+            .whereType<Map<String, Object?>>();
+        for (final scope in [...scopes, if (!scopes.contains('global')) 'global']) {
+          for (final b in bindings) {
+            if ((b['enabled'] ?? true) == true &&
+                b['gestureId'] == 'gesture.circle_cw' &&
+                (b['scope'] ?? 'global') == scope) {
+              binding = b;
+              break;
+            }
+          }
+          if (binding != null) break;
+        }
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: method == 'gesture.preview'
+              ? {'recognition': rec, 'binding': binding}
+              : binding != null
+                  ? {'outcome': 'executed', 'recognition': rec, 'binding': binding, 'handled': true}
+                  : {'outcome': 'unbound_gesture', 'recognition': rec, 'activeScopes': scopes},
         );
       case 'auth.status':
         final active = _accounts.firstWhere(
