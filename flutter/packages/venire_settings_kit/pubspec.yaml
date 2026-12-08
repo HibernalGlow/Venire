@@ -1,0 +1,18 @@
+name: venire_settings_kit
+description: Venire 统一设置基础设施包（提取自 Rossi：响应式设置搜索、Scroll Spy、吸顶顶部导航条与分组跳转高亮，供 Rossi / Ptilo / Unified 共享）
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  venire_design_system: any
+  scroll_spy:
+    path: ../../../vendor/rossi/vendor/scroll_spy
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

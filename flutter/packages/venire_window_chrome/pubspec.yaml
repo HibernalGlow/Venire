@@ -1,0 +1,19 @@
+name: venire_window_chrome
+description: Venire 桌面窗口外观原语：原生 / 透明 / 内嵌三档标题栏、红绿灯安全区与可拖拽标题栏区域（macOS / Windows / Linux）
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # 桌面窗口控制：macOS 侧由 nativeapi 直接配置 NSWindow
+  # （titleVisibility = .hidden + titlebarAppearsTransparent + fullSizeContentView），
+  # 与 Rossi / FlClash 同一套口径，不需要在 Runner 里手写 Swift。
+  window_manager: ^0.7.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
