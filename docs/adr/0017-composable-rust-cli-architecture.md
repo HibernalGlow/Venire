@@ -57,3 +57,18 @@
 - **M1**：打通 `venire-cli-ptilo` 与真实 `core_jvm/ptilo_bridge` NDJSON v1.1 进程/Socket 通信与流式下载进度条。
 - **M2**：`venire-cli-rossi` 直连 `rossi_local_core` / `rossi_ocr_core` 实现真实漫画扫描、归档检视与 OCR 管线，并打通 `venire-cli-cross` 跨源并发搜索。
 - **M3**：新增 `venire-cli-mcp`（`venire mcp serve`），自动从 `CommandDescriptor` 暴露统一 MCP 工具集。
+
+## 从 CMP 恢复快速回顾已读标记
+
+先关闭正在使用目标库的 Venire/Ptilo，再预演和导入：
+
+```sh
+venire --format json ptilo storage import-read-marks --with-history --dry-run
+venire --format json ptilo storage import-read-marks --with-history
+```
+
+不指定路径时，从 Freya 项目目录及旧 `~/.ptilo` 位置查找 CMP 的 `quick-review-v1/state.json` 和 `ptilo_room.db`。也可用 `--snapshot`、`--room-db` 指定一个或两个来源，或用全局 `--ptilo-db` 选择目标 Rust 库。独立 CLI 对应 `ptilo storage import-read-marks`。
+
+- 按账号合并 CMP 的明确已读及看图进度。Room 的 `RECALL_READ` 视为已读，`WORK_VIEW` 仅补封面页进度，不会把多页作品整部标记为已读。已有回顾批次、偏好和重置决定不覆盖。
+- `--with-history` 另外补入 Room 浏览历史，供「浏览历史」来源回顾；它不将整张历史表标记为已读，也不覆盖目标库已有记录。要重看已读作品，在回顾设置中关闭「过滤已读」。
+- 源文件只读，目标库使用一个事务；`--dry-run` 不写目标库，重复执行不会再增加同一记录。

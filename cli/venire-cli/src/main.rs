@@ -44,6 +44,7 @@ mod tests {
         assert!(ids.contains(&"ptilo.preset.import"));
         assert!(ids.contains(&"ptilo.storage.status"));
         assert!(ids.contains(&"ptilo.storage.import_room"));
+        assert!(ids.contains(&"ptilo.storage.import_read_marks"));
         assert!(ids.contains(&"ptilo.backup.export"));
         assert!(ids.contains(&"ptilo.backup.import"));
         assert!(ids.contains(&"ptilo.sync.status"));
