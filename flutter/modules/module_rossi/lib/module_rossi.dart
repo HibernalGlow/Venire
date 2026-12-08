@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:module_rossi/src/reader_profile_origin.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
@@ -42,6 +43,7 @@ final class RossiModule
     const [],
   );
   Widget? _embeddedRossiApp;
+  EmbeddedReaderSettingsCubit? _ptiloReaderSettings;
   WorkspaceReaderTarget? _pendingReaderTarget;
   bool _ptiloPanelRegistered = false;
   int _readerSessionSerial = 0;
@@ -61,6 +63,7 @@ final class RossiModule
   Future<void> initialize(CapabilityDispatcher dispatcher) async {
     if (!embeddedFullRossi) return;
     _embeddedRossiApp = await full_rossi.bootstrapEmbeddedRossiWidget();
+    _ptiloReaderSettings = await full_rossi.openEmbeddedPtiloReaderSettings();
   }
 
   @override
@@ -71,6 +74,7 @@ final class RossiModule
       _ptiloPanelRegistered = false;
     }
     _handoffQueue.dispose();
+    await _ptiloReaderSettings?.close();
   }
 
   ExternalReaderMediaEntry _toExternalEntry(OpenMediaRequest request) {
@@ -135,6 +139,7 @@ final class RossiModule
       colorScheme: colorScheme,
       isolateNavigator: true,
       navigatorIdentityKey: target.identityKey,
+      readerSettings: target.readerSettings,
     );
   }
 
@@ -153,6 +158,9 @@ final class RossiModule
     return ExternalReaderMediaRegistry.instance.buildReaderTarget(
       first,
       sessionKey: ++_readerSessionSerial,
+      readerSettings: usesPtiloReaderProfile(request)
+          ? _ptiloReaderSettings
+          : null,
       collection: collection == null || collection.chapters.isEmpty
           ? null
           : ExternalReaderChapterCollection(
@@ -189,21 +197,24 @@ final class RossiModule
   );
 
   @override
-  Widget? buildImageReaderSettings(BuildContext context) {
+  Widget? buildImageReaderSettings(
+    BuildContext context, {
+    String? consumerModuleId,
+  }) {
     if (!embeddedFullRossi) {
       return const Card(
         margin: EdgeInsets.zero,
         child: ListTile(
           leading: Icon(Icons.menu_book_rounded),
           title: Text('Rossi 图片与漫画阅读器设置（测试桩）'),
-          subtitle: Text(
-            '直接复用 Rossi GlobalSettingCubit 与 operation_binding_core',
-          ),
         ),
       );
     }
     return full_rossi.buildEmbeddedRossiReaderWidget(
       const EmbeddedReaderSettingsPanel(),
+      readerSettings: consumerModuleId == WorkspacePanelId.ptilo
+          ? _ptiloReaderSettings
+          : null,
     );
   }
 
@@ -267,7 +278,8 @@ final class RossiModule
   }
 
   bool _isStructuredExternalMedia(OpenMediaRequest request) {
-    return request.sourceId == WorkspacePanelId.ptilo ||
+    return usesPtiloReaderProfile(request) ||
+        request.sourceId == WorkspacePanelId.ptilo ||
         request.pageUrls.isNotEmpty ||
         request.imageFileResolver != null ||
         request.headers.isNotEmpty;
@@ -294,6 +306,21 @@ final class RossiModule
     }
     if (full_rossi.appRouter.navigatorKey.currentContext != null) {
       _pendingReaderTarget = null;
+      if (target.readerSettings != null) {
+        unawaited(
+          full_rossi.appRouter.pushNativeRoute<void>(
+            MaterialPageRoute<void>(
+              builder: (_) => full_rossi.buildEmbeddedRossiReaderWidget(
+                _readerPage(target),
+                isolateNavigator: true,
+                navigatorIdentityKey: target.identityKey,
+                readerSettings: target.readerSettings,
+              )!,
+            ),
+          ),
+        );
+        return;
+      }
       unawaited(
         full_rossi.appRouter.push(
           ComicReadRoute(

@@ -387,7 +387,13 @@ class _VenireNovelReaderHostState extends State<VenireNovelReaderHost> {
 
 /// 直接在 Ptilo 等模块的设置页中原地渲染 Rossi 图片/漫画阅读器设置与操作绑定面板（ADR-0015 阶段 4）。
 class VenireImageReaderSettingsHost extends StatefulWidget {
-  const VenireImageReaderSettingsHost({super.key, this.fallback});
+  const VenireImageReaderSettingsHost({
+    super.key,
+    this.fallback,
+    this.consumerModuleId,
+  });
+
+  final String? consumerModuleId;
 
   final WidgetBuilder? fallback;
 
@@ -420,8 +426,8 @@ class _VenireImageReaderSettingsHostState
         if (mounted) setState(() {});
       });
       setState(() {
-      _initFuture = fut;
-    });
+        _initFuture = fut;
+      });
     });
   }
 
@@ -452,7 +458,10 @@ class _VenireImageReaderSettingsHostState
       return widget.fallback?.call(context) ?? const SizedBox.shrink();
     }
 
-    return provider.buildImageReaderSettings(context) ??
+    return provider.buildImageReaderSettings(
+          context,
+          consumerModuleId: widget.consumerModuleId,
+        ) ??
         widget.fallback?.call(context) ??
         const SizedBox.shrink();
   }

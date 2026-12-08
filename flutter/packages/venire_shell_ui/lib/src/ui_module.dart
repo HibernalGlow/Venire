@@ -39,8 +39,11 @@ abstract interface class VenireEmbeddedImageReaderProvider
     ColorScheme? colorScheme,
   });
 
-  /// 提供原地内嵌的图片/漫画阅读器设置与操作绑定面板（直接读写 Rossi 配置源）。
-  Widget? buildImageReaderSettings(BuildContext context);
+  /// Provides the settings panel for the calling module's reader, when scoped.
+  Widget? buildImageReaderSettings(
+    BuildContext context, {
+    String? consumerModuleId,
+  });
 }
 
 /// 可选契约：向其他模块直接提供可原地内嵌的小说阅读器组件及排版设置面板（由 Fushi 实现）。
@@ -79,4 +82,3 @@ final class VenireSharedWebDavCredentials {
 abstract interface class VenireWebDavAccountProvider implements VenireUiModule {
   VenireSharedWebDavCredentials? readSharedWebDavAccount();
 }
-
