@@ -8,15 +8,44 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `facade`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `fmt`
 
-/// FRB schedules this normal (non-sync) binding on a worker thread. The
-/// engine owns its Tokio runtime and the same dispatch contract used by CMP.
+/// Initializes writable SQLite / Freya storage spec before the first RPC or direct call.
+/// Allows pure-Rust Flutter hosts (Android/Desktop) to skip Kotlin/Gobley database bootstrap.
+void ptiloFrbInitStorageSpec({required String specOrPath}) => PtiloRustLib
+    .instance
+    .api
+    .crateApiPtiloFrbInitStorageSpec(specOrPath: specOrPath);
+
+/// Mode 1 (Generic JSON-RPC): runs on FRB's worker pool backed by `ptilo-engine`'s
+/// multi-threaded Tokio runtime (4–8 workers) across all 41 domains.
 Future<String> ptiloFrbDispatchJson({
   required String method,
   required String paramsJson,
 }) => PtiloRustLib.instance.api.crateApiPtiloFrbDispatchJson(
   method: method,
   paramsJson: paramsJson,
+);
+
+/// Mode 2 (Direct Fast-Path): zero-JSON typed async image fetch with Rust singleflight
+/// deduplication, 12-way foreground concurrency, and HTTP/2 ECH/DirectTLS routing.
+Future<PtiloDirectImageResult> ptiloFrbFetchImageDirect({
+  required String url,
+  String? cacheDir,
+}) => PtiloRustLib.instance.api.crateApiPtiloFrbFetchImageDirect(
+  url: url,
+  cacheDir: cacheDir,
+);
+
+/// Mode 2 (Direct Fast-Path): zero-JSON batch thumbnail prefetch for Discover/Feed scrolling.
+Future<int> ptiloFrbPrefetchImagesDirect({
+  required List<String> urls,
+  String? cacheDir,
+  required int maxCount,
+}) => PtiloRustLib.instance.api.crateApiPtiloFrbPrefetchImagesDirect(
+  urls: urls,
+  cacheDir: cacheDir,
+  maxCount: maxCount,
 );
 
 String ptiloFrbPing() => PtiloRustLib.instance.api.crateApiPtiloFrbPing();
@@ -49,3 +78,32 @@ String ptiloFrbPlanBooruQueryJson({
 
 String ptiloFrbInspectSqliteJson({required String dbPath}) =>
     PtiloRustLib.instance.api.crateApiPtiloFrbInspectSqliteJson(dbPath: dbPath);
+
+/// Direct typed image cache result returned by `ptilo_frb_fetch_image_direct`.
+class PtiloDirectImageResult {
+  final String url;
+  final String path;
+  final BigInt sizeBytes;
+  final bool cached;
+
+  const PtiloDirectImageResult({
+    required this.url,
+    required this.path,
+    required this.sizeBytes,
+    required this.cached,
+  });
+
+  @override
+  int get hashCode =>
+      url.hashCode ^ path.hashCode ^ sizeBytes.hashCode ^ cached.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PtiloDirectImageResult &&
+          runtimeType == other.runtimeType &&
+          url == other.url &&
+          path == other.path &&
+          sizeBytes == other.sizeBytes &&
+          cached == other.cached;
+}

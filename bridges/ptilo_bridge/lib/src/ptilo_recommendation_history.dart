@@ -17,13 +17,18 @@ final class PtiloRecommendationBatch {
       ),
       count = json['itemCount'] as int,
       complete = json['status'] == 'COMPLETE',
-      canContinue = json['nextCursor'] is String;
+      pageCount = json['pageCount'] as int? ?? 0,
+      source = json['source'] as String? ?? '',
+      canContinue =
+          json['nextCursor'] is String && json['recommendationType'] != 'manga';
 
   final String id;
   final PtiloRecommendationType type;
   final DateTime createdAt;
   final int count;
   final bool complete;
+  final int pageCount;
+  final String source;
   final bool canContinue;
 }
 
@@ -82,6 +87,7 @@ extension PtiloRecommendationHistoryClient on PtiloCoreClient {
     int? offset,
     bool refresh = false,
     bool onEnter = false,
+    bool continueHistory = false,
   }) async => PtiloRecommendationPage.fromJson(
     await recommendationHistory(accountId, 'feed', {
       'recommendationType': type.name,
@@ -89,6 +95,7 @@ extension PtiloRecommendationHistoryClient on PtiloCoreClient {
       if (offset != null) 'offset': offset,
       'refresh': refresh,
       'onEnter': onEnter,
+      if (continueHistory) 'continueHistory': true,
     }),
   );
 
@@ -98,12 +105,17 @@ extension PtiloRecommendationHistoryClient on PtiloCoreClient {
     List<PtiloRecommendationType> types = const [],
     String? query,
     int offset = 0,
+    bool applyRetention = false,
   }) async {
-    final result = await recommendationHistory(accountId, 'list', {
-      'types': types.map((type) => type.name).toList(growable: false),
-      if (query != null) 'query': query,
-      'offset': offset,
-    });
+    final result = await recommendationHistory(
+      accountId,
+      applyRetention ? 'open' : 'list',
+      {
+        'types': types.map((type) => type.name).toList(growable: false),
+        if (query != null) 'query': query,
+        'offset': offset,
+      },
+    );
     return (
       entries: _maps(result['entries'])
           .map(

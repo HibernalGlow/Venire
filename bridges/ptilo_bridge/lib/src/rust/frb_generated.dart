@@ -71,7 +71,7 @@ class PtiloRustLib
   String get codegenVersion => '2.12.0';
 
   @override
-  int get rustContentHash => -1584342965;
+  int get rustContentHash => 411845267;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -91,6 +91,13 @@ abstract class PtiloRustLibApi extends BaseApi {
     required String paramsJson,
   });
 
+  Future<PtiloDirectImageResult> crateApiPtiloFrbFetchImageDirect({
+    required String url,
+    String? cacheDir,
+  });
+
+  void crateApiPtiloFrbInitStorageSpec({required String specOrPath});
+
   String crateApiPtiloFrbInspectSqliteJson({required String dbPath});
 
   String crateApiPtiloFrbPing();
@@ -98,6 +105,12 @@ abstract class PtiloRustLibApi extends BaseApi {
   String crateApiPtiloFrbPlanBooruQueryJson({
     required String engine,
     required List<String> rawTags,
+  });
+
+  Future<int> crateApiPtiloFrbPrefetchImagesDirect({
+    required List<String> urls,
+    String? cacheDir,
+    required int maxCount,
   });
 
   String crateApiPtiloFrbRecognizeGestureJson({
@@ -184,13 +197,74 @@ class PtiloRustLibApiImpl extends PtiloRustLibApiImplPlatform
       );
 
   @override
+  Future<PtiloDirectImageResult> crateApiPtiloFrbFetchImageDirect({
+    required String url,
+    String? cacheDir,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(url, serializer);
+          sse_encode_opt_String(cacheDir, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 3,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_ptilo_direct_image_result,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiPtiloFrbFetchImageDirectConstMeta,
+        argValues: [url, cacheDir],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPtiloFrbFetchImageDirectConstMeta =>
+      const TaskConstMeta(
+        debugName: "ptilo_frb_fetch_image_direct",
+        argNames: ["url", "cacheDir"],
+      );
+
+  @override
+  void crateApiPtiloFrbInitStorageSpec({required String specOrPath}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(specOrPath, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 4)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiPtiloFrbInitStorageSpecConstMeta,
+        argValues: [specOrPath],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPtiloFrbInitStorageSpecConstMeta =>
+      const TaskConstMeta(
+        debugName: "ptilo_frb_init_storage_spec",
+        argNames: ["specOrPath"],
+      );
+
+  @override
   String crateApiPtiloFrbInspectSqliteJson({required String dbPath}) {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(dbPath, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 3)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 5)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -215,7 +289,7 @@ class PtiloRustLibApiImpl extends PtiloRustLibApiImplPlatform
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 4)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -242,7 +316,7 @@ class PtiloRustLibApiImpl extends PtiloRustLibApiImplPlatform
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(engine, serializer);
           sse_encode_list_String(rawTags, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 5)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 7)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -262,6 +336,43 @@ class PtiloRustLibApiImpl extends PtiloRustLibApiImplPlatform
       );
 
   @override
+  Future<int> crateApiPtiloFrbPrefetchImagesDirect({
+    required List<String> urls,
+    String? cacheDir,
+    required int maxCount,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_String(urls, serializer);
+          sse_encode_opt_String(cacheDir, serializer);
+          sse_encode_u_32(maxCount, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 8,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_32,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiPtiloFrbPrefetchImagesDirectConstMeta,
+        argValues: [urls, cacheDir, maxCount],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPtiloFrbPrefetchImagesDirectConstMeta =>
+      const TaskConstMeta(
+        debugName: "ptilo_frb_prefetch_images_direct",
+        argNames: ["urls", "cacheDir", "maxCount"],
+      );
+
+  @override
   String crateApiPtiloFrbRecognizeGestureJson({
     required String strokeJson,
     required List<String> activeScopes,
@@ -272,7 +383,7 @@ class PtiloRustLibApiImpl extends PtiloRustLibApiImplPlatform
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(strokeJson, serializer);
           sse_encode_list_String(activeScopes, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -304,7 +415,7 @@ class PtiloRustLibApiImpl extends PtiloRustLibApiImplPlatform
           sse_encode_String(worksJson, serializer);
           sse_encode_String(filterJson, serializer);
           sse_encode_bool(aiTagAssist, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 7)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -345,6 +456,38 @@ class PtiloRustLibApiImpl extends PtiloRustLibApiImplPlatform
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as Uint8List;
+  }
+
+  @protected
+  String? dco_decode_opt_String(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_String(raw);
+  }
+
+  @protected
+  PtiloDirectImageResult dco_decode_ptilo_direct_image_result(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return PtiloDirectImageResult(
+      url: dco_decode_String(arr[0]),
+      path: dco_decode_String(arr[1]),
+      sizeBytes: dco_decode_u_64(arr[2]),
+      cached: dco_decode_bool(arr[3]),
+    );
+  }
+
+  @protected
+  int dco_decode_u_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
+  }
+
+  @protected
+  BigInt dco_decode_u_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dcoDecodeU64(raw);
   }
 
   @protected
@@ -389,6 +532,46 @@ class PtiloRustLibApiImpl extends PtiloRustLibApiImplPlatform
     // Codec=Sse (Serialization based), see doc to use other codecs
     var len_ = sse_decode_i_32(deserializer);
     return deserializer.buffer.getUint8List(len_);
+  }
+
+  @protected
+  String? sse_decode_opt_String(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_String(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  PtiloDirectImageResult sse_decode_ptilo_direct_image_result(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_url = sse_decode_String(deserializer);
+    var var_path = sse_decode_String(deserializer);
+    var var_sizeBytes = sse_decode_u_64(deserializer);
+    var var_cached = sse_decode_bool(deserializer);
+    return PtiloDirectImageResult(
+      url: var_url,
+      path: var_path,
+      sizeBytes: var_sizeBytes,
+      cached: var_cached,
+    );
+  }
+
+  @protected
+  int sse_decode_u_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getUint32();
+  }
+
+  @protected
+  BigInt sse_decode_u_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getBigUint64();
   }
 
   @protected
@@ -437,6 +620,40 @@ class PtiloRustLibApiImpl extends PtiloRustLibApiImplPlatform
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     serializer.buffer.putUint8List(self);
+  }
+
+  @protected
+  void sse_encode_opt_String(String? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_String(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_ptilo_direct_image_result(
+    PtiloDirectImageResult self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.url, serializer);
+    sse_encode_String(self.path, serializer);
+    sse_encode_u_64(self.sizeBytes, serializer);
+    sse_encode_bool(self.cached, serializer);
+  }
+
+  @protected
+  void sse_encode_u_32(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putUint32(self);
+  }
+
+  @protected
+  void sse_encode_u_64(BigInt self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putBigUint64(self);
   }
 
   @protected

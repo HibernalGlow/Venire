@@ -5,7 +5,9 @@ import 'package:ptilo_bridge/ptilo_bridge.dart';
 import 'package:test/test.dart';
 
 void main() {
-  final library = PtiloDaemonLocator.locateRustLibrary();
+  final library =
+      Platform.environment['PTILO_RUST_LIB'] ??
+      PtiloDaemonLocator.locateRustLibrary();
   group(
     'Ptilo generated FRB runtime',
     skip: library == null ? 'Build the Ptilo Rust library first' : false,
@@ -55,6 +57,71 @@ void main() {
           expect(loaded, contains('state'));
           expect(fallback.invocations, 0);
         },
+      );
+
+      test(
+        'Quick Review saves six and advances with real FRB',
+        () async {
+          // Run against an explicitly isolated database; never seed user history.
+          final fallback = _UnexpectedFallback();
+          final selected = PtiloBackendRouter(
+            kotlinTransport: fallback,
+            rustTransport: transport,
+            config: PtiloBackendRoutingConfig.singleRustFirst,
+          );
+          final client = PtiloCoreClient(transport: selected);
+          for (var id = 900000001; id <= 900000012; id++) {
+            final history = await selected.invoke('history.add', {
+              'workId': id,
+              'title': 'Quick Review fixture $id',
+            });
+            expect(history.ok, isTrue, reason: history.error?.message);
+            expect(history.backend, 'rust-frb-2.12.0');
+          }
+          const key = 'ptiloExtensions.completeBatchAdvances';
+          await client.setSetting(key, 'true');
+          await client.quickReviewSavePreferencesRust(
+            preferences: {
+              'batchSize': 6,
+              'source': 'history',
+              'filterRead': true,
+            },
+          );
+          final first = await client.quickReviewStartRust(refresh: true);
+          expect(first['error'], isNull);
+          final firstIds = (first['currentBatch'] as Map)['workIds'] as List;
+          expect(firstIds, hasLength(6));
+          expect(first['works'], hasLength(6));
+
+          await selected.disconnect();
+          await selected.connect();
+          expect(await client.getSetting(key), 'true');
+          expect(
+            await client.exportSettingsJson(),
+            contains('"completeBatchAdvances": true'),
+          );
+          final loaded = await client.loadQuickReviewStateRust();
+          expect(
+            (loaded['state'] as Map)['preferences'],
+            containsPair('batchSize', 6),
+          );
+          await client.quickReviewMarkBatchReadRust();
+          final next = await client.quickReviewAdvanceRust();
+          expect(next['error'], isNull);
+          final nextIds = (next['currentBatch'] as Map)['workIds'] as List;
+          expect(nextIds, hasLength(6));
+          expect(next['works'], hasLength(6));
+          expect(nextIds.toSet().intersection(firstIds.toSet()), isEmpty);
+          final advanced = await client.loadQuickReviewStateRust();
+          expect(
+            (advanced['state'] as Map)['statuses'],
+            containsPair(firstIds.first, 'read'),
+          );
+          expect(fallback.invocations, 0);
+        },
+        skip: (Platform.environment['PTILO_RUST_DB_PATH'] ?? '').isEmpty
+            ? 'Set PTILO_RUST_DB_PATH to a disposable test database'
+            : false,
       );
 
       test(
