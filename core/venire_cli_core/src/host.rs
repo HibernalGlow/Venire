@@ -110,6 +110,20 @@ impl CliHost {
                     .value_parser(["human", "json", "ndjson"])
                     .default_value("human")
                     .help("输出格式：human | json | ndjson"),
+            )
+            .arg(
+                Arg::new("freya_root")
+                    .long("freya-root")
+                    .global(true)
+                    .value_name("PATH")
+                    .help("覆盖共享 Freya 根目录（默认 $HOME/.freya 或 $FREYA_ROOT）"),
+            )
+            .arg(
+                Arg::new("ptilo_db")
+                    .long("ptilo-db")
+                    .global(true)
+                    .value_name("PATH")
+                    .help("覆盖 Ptilo Rust SQLite 数据库路径（默认 <freya-root>/projects/ptilo/database/ptilo_rust.db）"),
             );
 
         // 内置 schema 导出命令
@@ -241,8 +255,18 @@ impl CliHost {
             .ok_or_else(|| CliError::NotFound(path.join(" ")))?;
 
         let input = extract_args_to_json(&mounted.descriptor, current)?;
+        let freya_root = matches
+            .get_one::<String>("freya_root")
+            .map(std::path::PathBuf::from);
+        let ptilo_db = matches
+            .get_one::<String>("ptilo_db")
+            .map(std::path::PathBuf::from);
         let ctx = RuntimeContext::new(
-            VenireProfile::default_for_host(&self.bin_name),
+            VenireProfile::resolve(
+                &self.bin_name,
+                freya_root.as_deref(),
+                ptilo_db.as_deref(),
+            ),
             Arc::new(self.capabilities),
         );
         mounted.handler.execute(&ctx, input, sink).await

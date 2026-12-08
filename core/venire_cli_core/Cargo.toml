@@ -1,0 +1,17 @@
+[package]
+name = "venire-cli-core"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Shared composable CLI host, CommandDescriptor single source of truth, and ADR-0023 Freya runtime context for Venire, Ptilo, and Rossi."
+
+[dependencies]
+async-trait = "0.1"
+clap = { version = "4.6.7", features = ["derive", "string", "env"] }
+freya_core = { path = "../freya_core" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+
+[dev-dependencies]
+tokio = { version = "1.44", features = ["rt-multi-thread", "macros"] }
