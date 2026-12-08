@@ -7,8 +7,8 @@ description = "Framework-agnostic Rust native source, virtual book, download tra
 
 [dependencies]
 async-trait = "0.1"
-ptilo-contracts = { path = "../ptilo_rust/crates/ptilo-contracts" }
-ptilo-network = { path = "../ptilo_rust/crates/ptilo-network" }
+ptilo-contracts = { path = "../../vendor/ptilo/rust/crates/ptilo-contracts" }
+ptilo-network = { path = "../../vendor/ptilo/rust/crates/ptilo-network" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "2.0"
