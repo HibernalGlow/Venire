@@ -34,3 +34,6 @@
 	path = vendor/Fushi
 	url = https://github.com/HibernalGlow/Fushi.git
 	branch = venire
+[submodule "vendor/Night-Reader"]
+	path = vendor/Night-Reader
+	url = https://github.com/bennytsai1234/Night-Reader.git
