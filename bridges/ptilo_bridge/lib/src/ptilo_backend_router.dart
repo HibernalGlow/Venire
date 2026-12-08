@@ -61,6 +61,7 @@ final class PtiloBackendRoutingConfig {
           'cache',
         },
         rustOnlyCapabilityPrefixes: {
+          'translation',
           'recommendation_history',
           'quick_review',
           'feed_progress',
