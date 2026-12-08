@@ -69,14 +69,28 @@ class VenireRetainedTabSwitcher extends StatefulWidget {
 
 class _VenireRetainedTabSwitcherState extends State<VenireRetainedTabSwitcher>
     with TickerProviderStateMixin {
+  static const Animation<Offset> _kZeroOffset = AlwaysStoppedAnimation<Offset>(
+    Offset.zero,
+  );
+
   late int _activeIndex;
   int? _exitingIndex;
   double _direction = 1.0;
 
   late final AnimationController _controller;
   late final Animation<double> _fadeIn;
-  late final Animation<double> _fadeOut;
+  late final Animation<double> _fadeOutOpacity;
   late final Animation<double> _spatial;
+  final Tween<Offset> _enterSlideTween = Tween<Offset>(
+    begin: Offset.zero,
+    end: Offset.zero,
+  );
+  final Tween<Offset> _exitSlideTween = Tween<Offset>(
+    begin: Offset.zero,
+    end: Offset.zero,
+  );
+  late final Animation<Offset> _enterSlide;
+  late final Animation<Offset> _exitSlide;
 
   @override
   void initState() {
@@ -95,10 +109,14 @@ class _VenireRetainedTabSwitcherState extends State<VenireRetainedTabSwitcher>
       parent: _controller,
       curve: const Interval(0.08, 1.0, curve: Curves.easeOut),
     );
-    _fadeOut = CurvedAnimation(
-      parent: _controller,
-      curve: const Interval(0.0, 0.55, curve: Curves.easeIn),
+    _fadeOutOpacity = Tween<double>(begin: 1.0, end: 0.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.0, 0.55, curve: Curves.easeIn),
+      ),
     );
+    _enterSlide = _enterSlideTween.animate(_spatial);
+    _exitSlide = _exitSlideTween.animate(_spatial);
   }
 
   void _handleStatus(AnimationStatus status) {
@@ -127,6 +145,12 @@ class _VenireRetainedTabSwitcherState extends State<VenireRetainedTabSwitcher>
 
     _controller.duration = tier.resolveDuration(VenireMotion.defaultEffects);
     _direction = nextIndex >= _activeIndex ? 1.0 : -1.0;
+    _enterSlideTween
+      ..begin = _offsetFor(widget.slideFraction * _direction)
+      ..end = Offset.zero;
+    _exitSlideTween
+      ..begin = Offset.zero
+      ..end = _offsetFor(-widget.slideFraction * 0.65 * _direction);
     _exitingIndex = _activeIndex;
     _activeIndex = nextIndex;
     _controller.forward(from: 0.0);
@@ -146,48 +170,36 @@ class _VenireRetainedTabSwitcherState extends State<VenireRetainedTabSwitcher>
 
   @override
   Widget build(BuildContext context) {
-    final slide = widget.slideFraction;
     return ClipRect(
       child: Stack(
         fit: StackFit.expand,
         children: [
           for (var i = 0; i < widget.children.length; i++)
-            _buildTabSlot(i, widget.children[i], slide),
+            _buildTabSlot(i, widget.children[i]),
         ],
       ),
     );
   }
 
-  Widget _buildTabSlot(int index, Widget child, double slide) {
+  Widget _buildTabSlot(int index, Widget child) {
     final isActive = index == _activeIndex;
     final isExiting = index == _exitingIndex;
     final isVisible = isActive || isExiting;
 
-    Widget content = RepaintBoundary(child: child);
+    // 保持恒定的子树拓扑结构（SlideTransition -> FadeTransition -> RepaintBoundary），
+    // 防止切页起止时改变父节点类型导致页面 State 被卸载重建，并让位移与透明度直接走
+    // GPU 合成层（TransformLayer / OpacityLayer），切页期间零 Dart rebuild 与零 saveLayer 抖动。
+    final Animation<Offset> position;
+    final Animation<double> opacity;
     if (isActive && _exitingIndex != null) {
-      content = AnimatedBuilder(
-        animation: _controller,
-        builder: (context, child) {
-          final t = _spatial.value;
-          return FractionalTranslation(
-            translation: _offsetFor((1.0 - t) * slide * _direction),
-            child: Opacity(opacity: _fadeIn.value, child: child),
-          );
-        },
-        child: content,
-      );
+      position = _enterSlide;
+      opacity = _fadeIn;
     } else if (isExiting) {
-      content = AnimatedBuilder(
-        animation: _controller,
-        builder: (context, child) {
-          final t = _spatial.value;
-          return FractionalTranslation(
-            translation: _offsetFor(-t * slide * 0.65 * _direction),
-            child: Opacity(opacity: 1.0 - _fadeOut.value, child: child),
-          );
-        },
-        child: content,
-      );
+      position = _exitSlide;
+      opacity = _fadeOutOpacity;
+    } else {
+      position = _kZeroOffset;
+      opacity = kAlwaysCompleteAnimation;
     }
 
     return Offstage(
@@ -196,7 +208,16 @@ class _VenireRetainedTabSwitcherState extends State<VenireRetainedTabSwitcher>
         enabled: isActive,
         child: IgnorePointer(
           ignoring: !isActive,
-          child: ExcludeSemantics(excluding: !isActive, child: content),
+          child: ExcludeSemantics(
+            excluding: !isActive,
+            child: SlideTransition(
+              position: position,
+              child: FadeTransition(
+                opacity: opacity,
+                child: RepaintBoundary(child: child),
+              ),
+            ),
+          ),
         ),
       ),
     );

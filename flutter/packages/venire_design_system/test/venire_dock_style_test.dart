@@ -239,7 +239,7 @@ void main() {
       );
       expect(
         unselectedShape.borderRadius.resolve(TextDirection.ltr).topLeft.x,
-        closeTo(VenireShapes.medium, 0.1),
+        closeTo(24.0, 0.1),
       );
 
       await tester.tap(item(1));
@@ -257,12 +257,13 @@ void main() {
         inExclusiveRange(initialWidths[1], initialWidths[0]),
       );
 
+      // 切换中段保持全圆角药丸（不再退化为 8dp/12dp 圆角矩形）。
       final midRadius = (itemMaterial(1).shape! as RoundedSuperellipseBorder)
           .borderRadius
           .resolve(TextDirection.ltr)
           .topLeft
           .x;
-      expect(midRadius, inExclusiveRange(VenireShapes.medium, 24.0));
+      expect(midRadius, closeTo(24.0, 0.1));
 
       // 中途反切回第 0 项，无点击锁且平滑回弹收敛。
       await tester.tap(item(0));

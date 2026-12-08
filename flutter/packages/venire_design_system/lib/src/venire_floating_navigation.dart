@@ -141,9 +141,11 @@ class VenireFloatingNavigation extends StatelessWidget {
     if (reduceMotion && !visible) {
       return const SizedBox.shrink();
     }
-    return prism_vis.AnimatedVisibility.bottomNavigation(
-      visible: visible,
-      child: bar,
+    return RepaintBoundary(
+      child: prism_vis.AnimatedVisibility.bottomNavigation(
+        visible: visible,
+        child: bar,
+      ),
     );
   }
 

@@ -13,6 +13,8 @@ import 'package:prism_ui/scroll_behavior.dart' as prism_scroll;
 import 'package:prism_ui/shape.dart' as prism_shape;
 import 'package:prism_ui/surface.dart' as prism_surface;
 
+import '../energy/venire_energy_theme.dart';
+import '../energy/widgets/energy_decorators.dart';
 import '../expressive_motion.dart';
 import '../venire_prism_bridge.dart';
 import '../venire_prism_motion_wrappers.dart';
@@ -20,6 +22,7 @@ import 'venire_action_group.dart';
 
 part 'venire_sidebar_panes.dart';
 part 'venire_sidebar_rows.dart';
+part 'venire_sidebar_workspace.dart';
 
 /// 侧栏展开态文字标签显示策略。
 enum VenireSidebarLabelMode { always, selected, none }
@@ -109,6 +112,7 @@ class VenireSidebar extends StatefulWidget {
     this.actions = const [],
     this.onCustomize,
     this.customizeLabel,
+    this.workspaceConfig,
     this.headerBuilder,
     this.footerBuilder,
   });
@@ -135,6 +139,7 @@ class VenireSidebar extends StatefulWidget {
   final List<VenireSidebarAction> actions;
   final VoidCallback? onCustomize;
   final String? customizeLabel;
+  final VenireSidebarWorkspaceConfig? workspaceConfig;
   final Widget Function(BuildContext context, double progress)? headerBuilder;
   final Widget Function(BuildContext context, double progress)? footerBuilder;
 

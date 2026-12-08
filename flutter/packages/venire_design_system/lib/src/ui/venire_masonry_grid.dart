@@ -1,20 +1,12 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 
 /// 瀑布流卡片宽高比模式（领域无关版本）。
-enum VenireCardAspectMode {
-  masonry,
-  square,
-  portrait,
-  landscape,
-}
+enum VenireCardAspectMode { masonry, square, portrait, landscape }
 
 /// 瀑布流 / 信息流排布模式（领域无关版本）。
-enum VenireFeedLayoutMode {
-  masonry,
-  grid,
-  stream,
-}
+enum VenireFeedLayoutMode { masonry, grid, stream }
 
 const double _kMasonryMinAspectRatio = 0.60;
 const double _kMasonryMaxAspectRatio = 1.25;
@@ -92,9 +84,42 @@ class VenireMasonryGrid<T> extends StatelessWidget {
       mainAxisSpacing: mainAxisSpacing,
       crossAxisSpacing: crossAxisSpacing,
       itemCount: items.length,
-      itemBuilder: (context, index) => itemBuilder(context, items[index], index),
+      itemBuilder: (context, index) =>
+          itemBuilder(context, items[index], index),
     );
   }
+}
+
+/// 均匀网格在布局阶段按可用宽度取列数，不依赖滚动位置。
+class VenireAdaptiveSliverGridDelegate extends SliverGridDelegate {
+  const VenireAdaptiveSliverGridDelegate({
+    this.densityOffset = 0,
+    this.mainAxisSpacing = 8,
+    this.crossAxisSpacing = 8,
+  });
+
+  final int densityOffset;
+  final double mainAxisSpacing;
+  final double crossAxisSpacing;
+
+  @override
+  SliverGridLayout getLayout(SliverConstraints constraints) {
+    return SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: computeVenireAdaptiveColumnCount(
+        viewportWidth: constraints.crossAxisExtent,
+        layoutMode: VenireFeedLayoutMode.grid,
+        densityOffset: densityOffset,
+      ),
+      mainAxisSpacing: mainAxisSpacing,
+      crossAxisSpacing: crossAxisSpacing,
+    ).getLayout(constraints);
+  }
+
+  @override
+  bool shouldRelayout(VenireAdaptiveSliverGridDelegate oldDelegate) =>
+      oldDelegate.densityOffset != densityOffset ||
+      oldDelegate.mainAxisSpacing != mainAxisSpacing ||
+      oldDelegate.crossAxisSpacing != crossAxisSpacing;
 }
 
 /// Sliver 瀑布流适配器（直接用于 `CustomScrollView` 增量回收构建）。
@@ -102,15 +127,31 @@ class VenireSliverMasonryGrid<T> extends StatelessWidget {
   const VenireSliverMasonryGrid({
     super.key,
     required this.items,
-    required this.columnCount,
+    required int columnCount,
     required this.itemBuilder,
     this.mainAxisSpacing = 12,
     this.crossAxisSpacing = 12,
-  }) : assert(mainAxisSpacing >= 0),
+  }) : columnCount = columnCount,
+       _densityOffset = null,
+       assert(mainAxisSpacing >= 0),
+       assert(crossAxisSpacing >= 0);
+
+  /// 在 sliver 布局阶段读取宽度，避免滚动时用新的委托重建已挂载的卡片。
+  const VenireSliverMasonryGrid.adaptive({
+    super.key,
+    required this.items,
+    required this.itemBuilder,
+    int densityOffset = 0,
+    this.mainAxisSpacing = 12,
+    this.crossAxisSpacing = 12,
+  }) : columnCount = null,
+       _densityOffset = densityOffset,
+       assert(mainAxisSpacing >= 0),
        assert(crossAxisSpacing >= 0);
 
   final List<T> items;
-  final int columnCount;
+  final int? columnCount;
+  final int? _densityOffset;
   final Widget Function(BuildContext context, T item, int index) itemBuilder;
   final double mainAxisSpacing;
   final double crossAxisSpacing;
@@ -120,13 +161,39 @@ class VenireSliverMasonryGrid<T> extends StatelessWidget {
     if (items.isEmpty) {
       return const SliverToBoxAdapter(child: SizedBox.shrink());
     }
-    final cols = columnCount.clamp(1, 7);
-    return SliverMasonryGrid.count(
-      crossAxisCount: cols,
+    final densityOffset = _densityOffset;
+    return SliverMasonryGrid(
+      gridDelegate: densityOffset != null
+          ? _AdaptiveMasonryDelegate(densityOffset)
+          : SliverSimpleGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columnCount!.clamp(1, 7),
+            ),
       mainAxisSpacing: mainAxisSpacing,
       crossAxisSpacing: crossAxisSpacing,
-      childCount: items.length,
-      itemBuilder: (context, index) => itemBuilder(context, items[index], index),
+      delegate: SliverChildBuilderDelegate(
+        (context, index) => itemBuilder(context, items[index], index),
+        childCount: items.length,
+      ),
     );
   }
+}
+
+class _AdaptiveMasonryDelegate extends SliverSimpleGridDelegate {
+  const _AdaptiveMasonryDelegate(this.densityOffset);
+
+  final int densityOffset;
+
+  @override
+  int getCrossAxisCount(
+    SliverConstraints constraints,
+    double crossAxisSpacing,
+  ) => computeVenireAdaptiveColumnCount(
+    viewportWidth: constraints.crossAxisExtent,
+    layoutMode: VenireFeedLayoutMode.masonry,
+    densityOffset: densityOffset,
+  );
+
+  @override
+  bool shouldRelayout(_AdaptiveMasonryDelegate oldDelegate) =>
+      oldDelegate.densityOffset != densityOffset;
 }

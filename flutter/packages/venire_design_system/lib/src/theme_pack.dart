@@ -45,6 +45,19 @@ final class VenireDesignTokens extends ThemeExtension<VenireDesignTokens> {
     enableHoverBounce: false,
   );
 
+  static const VenireDesignTokens energy = VenireDesignTokens(
+    styleId: 'venire_energy',
+    islandRadius: VenireShapes.islandRadius,
+    cardRadius: VenireShapes.cardRadius,
+    stackCardRadius: VenireShapes.stackCardRadius,
+    islandSurfaceAlpha: 0.96,
+    defaultSpatial: VenireMotion.defaultSpatial,
+    fastSpatial: VenireMotion.fastSpatial,
+    effectsDuration: VenireMotion.defaultEffects,
+    sidebarDuration: VenireMotion.sidebarTransition,
+    enableHoverBounce: false,
+  );
+
   @override
   VenireDesignTokens copyWith({
     String? styleId,
@@ -120,6 +133,7 @@ final class VenireThemeRegistry {
 
   final Map<String, VenireThemePack> _packs = {
     ExpressiveThemePack.packId: const ExpressiveThemePack(),
+    EnergyThemePack.packId: const EnergyThemePack(),
   };
 
   List<VenireThemePack> get packs => List.unmodifiable(_packs.values);

@@ -39,6 +39,7 @@ class _DestinationListWithIndicator extends StatelessWidget {
     String? lastGroup;
     double y = 0.0;
     double? activeIndicatorTop;
+    VenireEnergyAccentFamily? activeFamily;
     final stride = geo.itemHeight + _kSidebarItemGap;
 
     for (final entry in entries) {
@@ -57,8 +58,12 @@ class _DestinationListWithIndicator extends StatelessWidget {
       }
 
       final isSelected = !dest.isAction && entry.index == selectedIndex;
+      final family = colors.isEnergy
+          ? VenireEnergyAccentFamily.forIndex(entry.index)
+          : null;
       if (isSelected) {
         activeIndicatorTop = y + (stride - _kSidebarIndicatorHeight) / 2;
+        activeFamily = family;
       }
 
       final rowLabelOpacity = switch (labelMode) {
@@ -78,6 +83,7 @@ class _DestinationListWithIndicator extends StatelessWidget {
         _SidebarRowButton(
           key: ValueKey('venire_sidebar_item_${dest.id}'),
           colors: colors,
+          accentFamily: family,
           height: geo.itemHeight,
           sideInset: geo.sideInset,
           selected: dest.isAction ? null : isSelected,
@@ -90,6 +96,9 @@ class _DestinationListWithIndicator extends StatelessWidget {
             iconInset: geo.iconInset,
             style: isSelected ? selectedLabelStyle : labelStyle,
             labelOpacity: rowLabelOpacity,
+            badgeAccent: family == null
+                ? null
+                : (colors.isDark ? family.midColor : family.topColor),
           ),
         ),
       );
@@ -104,7 +113,11 @@ class _DestinationListWithIndicator extends StatelessWidget {
         ),
         if (activeIndicatorTop != null)
           _VenireSelectionIndicator(
-            color: colors.indicator,
+            color: activeFamily?.topColor ?? colors.indicator,
+            highlightColor:
+                activeFamily?.highlightColor ?? colors.energyHighlight,
+            glowColor: activeFamily?.ambientGlow ?? colors.indicator,
+            isEnergy: colors.isEnergy,
             selectedIndex: selectedIndex,
             targetTop: activeIndicatorTop,
             start: geo.sideInset,
@@ -299,11 +312,13 @@ class _SidebarRowButton extends StatelessWidget {
     required this.tooltip,
     required this.onTap,
     required this.child,
+    this.accentFamily,
     this.selected,
     this.tooltipIsLabel = false,
   });
 
   final _SidebarColors colors;
+  final VenireEnergyAccentFamily? accentFamily;
   final double height;
   final double sideInset;
   final bool? selected;
@@ -314,11 +329,20 @@ class _SidebarRowButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isEnergySelected = colors.isEnergy && selected == true;
+    final accent = accentFamily?.topColor ?? colors.energyAccent;
+    final highlight = accentFamily?.highlightColor ?? colors.energyHighlight;
+    final iconColor = colors.isEnergy && accentFamily != null
+        ? (selected == true
+              ? (colors.isDark ? accentFamily!.midColor : accentFamily!.topColor)
+              : accentFamily!.restingTint(
+                  colors.icon,
+                  colors.isDark ? Brightness.dark : Brightness.light,
+                ))
+        : (selected == true ? colors.selectedForeground : colors.icon);
+
     Widget body = IconTheme.merge(
-      data: IconThemeData(
-        size: _kSidebarIconSize,
-        color: selected == true ? colors.selectedForeground : colors.icon,
-      ),
+      data: IconThemeData(size: _kSidebarIconSize, color: iconColor),
       child: SizedBox(height: height, child: child),
     );
     if (tooltip.isNotEmpty) {
@@ -326,6 +350,37 @@ class _SidebarRowButton extends StatelessWidget {
         message: tooltip,
         excludeFromSemantics: !tooltipIsLabel,
         child: body,
+      );
+    }
+
+    Widget interactive = prism_press.PressRegion(
+      onTap: onTap,
+      shape: colors.itemShape,
+      fill: selected == true ? colors.selectedFill : null,
+      overlay: colors.overlay,
+      mouseCursor: SystemMouseCursors.basic,
+      child: body,
+    );
+
+    if (isEnergySelected) {
+      interactive = DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          gradient: LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: [
+              accent.withValues(alpha: colors.isDark ? 0.24 : 0.16),
+              highlight.withValues(alpha: colors.isDark ? 0.10 : 0.06),
+              Colors.transparent,
+            ],
+            stops: const [0.0, 0.58, 1.0],
+          ),
+          border: Border.all(
+            color: accent.withValues(alpha: colors.isDark ? 0.44 : 0.30),
+          ),
+        ),
+        child: interactive,
       );
     }
 
@@ -340,14 +395,7 @@ class _SidebarRowButton extends StatelessWidget {
         selected: selected,
         child: prism_surface.FocusRing(
           shape: colors.itemShape,
-          child: prism_press.PressRegion(
-            onTap: onTap,
-            shape: colors.itemShape,
-            fill: selected == true ? colors.selectedFill : null,
-            overlay: colors.overlay,
-            mouseCursor: SystemMouseCursors.basic,
-            child: body,
-          ),
+          child: interactive,
         ),
       ),
     );
@@ -380,6 +428,7 @@ class _DestinationRowContent extends StatelessWidget {
     required this.iconInset,
     required this.style,
     required this.labelOpacity,
+    this.badgeAccent,
   });
 
   final VenireSidebarDestination destination;
@@ -388,6 +437,7 @@ class _DestinationRowContent extends StatelessWidget {
   final double iconInset;
   final TextStyle? style;
   final double labelOpacity;
+  final Color? badgeAccent;
 
   @override
   Widget build(BuildContext context) {
@@ -436,7 +486,10 @@ class _DestinationRowContent extends StatelessWidget {
                     if (destination.badgeText != null &&
                         destination.badgeText!.isNotEmpty) ...[
                       const SizedBox(width: 6),
-                      _SidebarBadge(text: destination.badgeText!),
+                      _SidebarBadge(
+                        text: destination.badgeText!,
+                        accentColor: badgeAccent,
+                      ),
                     ],
                   ],
                 ),
@@ -451,23 +504,24 @@ class _DestinationRowContent extends StatelessWidget {
 }
 
 class _SidebarBadge extends StatelessWidget {
-  const _SidebarBadge({required this.text});
+  const _SidebarBadge({required this.text, this.accentColor});
 
   final String text;
+  final Color? accentColor;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final accent = accentColor ?? Theme.of(context).colorScheme.primary;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(
-        color: scheme.primary.withValues(alpha: 0.16),
+        color: accent.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         text,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: scheme.primary,
+          color: accent,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -478,6 +532,9 @@ class _SidebarBadge extends StatelessWidget {
 class _VenireSelectionIndicator extends StatefulWidget {
   const _VenireSelectionIndicator({
     required this.color,
+    required this.highlightColor,
+    required this.glowColor,
+    required this.isEnergy,
     required this.selectedIndex,
     required this.targetTop,
     required this.start,
@@ -485,6 +542,9 @@ class _VenireSelectionIndicator extends StatefulWidget {
   });
 
   final Color color;
+  final Color highlightColor;
+  final Color glowColor;
+  final bool isEnergy;
   final int selectedIndex;
   final double targetTop;
   final double start;
@@ -503,6 +563,9 @@ class _VenireSelectionIndicatorState extends State<_VenireSelectionIndicator>
     value: 1,
   );
   late double _fromTop = widget.targetTop;
+  late Color _fromColor = widget.color;
+  late Color _fromHighlight = widget.highlightColor;
+  late Color _fromGlow = widget.glowColor;
 
   @override
   void didUpdateWidget(covariant _VenireSelectionIndicator oldWidget) {
@@ -510,13 +573,22 @@ class _VenireSelectionIndicatorState extends State<_VenireSelectionIndicator>
     if (oldWidget.selectedIndex != widget.selectedIndex) {
       if (widget.reduceMotion) {
         _fromTop = widget.targetTop;
+        _fromColor = widget.color;
+        _fromHighlight = widget.highlightColor;
+        _fromGlow = widget.glowColor;
         _controller.value = 1;
       } else {
         _fromTop = oldWidget.targetTop;
+        _fromColor = oldWidget.color;
+        _fromHighlight = oldWidget.highlightColor;
+        _fromGlow = oldWidget.glowColor;
         _controller.forward(from: 0);
       }
     } else if (_controller.isCompleted) {
       _fromTop = widget.targetTop;
+      _fromColor = widget.color;
+      _fromHighlight = widget.highlightColor;
+      _fromGlow = widget.glowColor;
     }
   }
 
@@ -530,7 +602,7 @@ class _VenireSelectionIndicatorState extends State<_VenireSelectionIndicator>
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: _controller,
-      builder: (context, child) {
+      builder: (context, _) {
         final t = _controller.value;
         final from = _fromTop;
         final to = widget.targetTop;
@@ -541,22 +613,41 @@ class _VenireSelectionIndicatorState extends State<_VenireSelectionIndicator>
         final (top, bottom) = to >= from
             ? (lerpDouble(from, to, trail)!, lerpDouble(from, to, lead)!)
             : (lerpDouble(from, to, lead)!, lerpDouble(from, to, trail)!);
+        final color = Color.lerp(_fromColor, widget.color, t)!;
+        final highlight = Color.lerp(_fromHighlight, widget.highlightColor, t)!;
+        final glow = Color.lerp(_fromGlow, widget.glowColor, t)!;
+
         return PositionedDirectional(
           start: widget.start,
           top: top,
-          width: _kSidebarIndicatorWidth,
+          width: widget.isEnergy ? 3.5 : _kSidebarIndicatorWidth,
           height: bottom - top + _kSidebarIndicatorHeight,
-          child: child!,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: widget.isEnergy
+                  ? BoxDecoration(
+                      borderRadius: BorderRadius.circular(999),
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [highlight, color],
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: glow.withValues(alpha: 0.76),
+                          blurRadius: 10,
+                          spreadRadius: 0.5,
+                        ),
+                      ],
+                    )
+                  : ShapeDecoration(
+                      color: color,
+                      shape: prism_shape.AppShape.full,
+                    ),
+            ),
+          ),
         );
       },
-      child: IgnorePointer(
-        child: DecoratedBox(
-          decoration: ShapeDecoration(
-            color: widget.color,
-            shape: prism_shape.AppShape.full,
-          ),
-        ),
-      ),
     );
   }
 }

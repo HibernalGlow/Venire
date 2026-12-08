@@ -49,6 +49,7 @@ export 'src/venire_theme.dart';
 export 'src/venire_ui_strings.dart';
 
 export 'src/calm/calm.dart';
+export 'src/energy/energy.dart';
 
 export 'src/expressive_settings_list.dart';
 export 'src/expressive_control_tokens.dart';
@@ -71,9 +72,12 @@ export 'src/navigation/venire_navigation_entries.dart';
 export 'src/navigation/venire_page_transitions.dart';
 export 'src/navigation/venire_predictive_back.dart';
 export 'src/navigation/venire_sidebar.dart';
+export 'src/ui/venire_carousel.dart';
 export 'src/ui/venire_chips_and_badges.dart';
+export 'src/ui/venire_connected_button_group.dart';
 export 'src/ui/venire_dialog.dart';
 export 'src/ui/venire_feedback.dart';
 export 'src/ui/venire_masonry_grid.dart';
 export 'src/ui/venire_preview_stage.dart';
 export 'src/ui/venire_surface.dart';
+export 'src/ui/venire_top_edge_refresh.dart';

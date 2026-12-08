@@ -13,15 +13,21 @@ const double _kSidebarIndicatorHeight = 16.0;
 const Duration _kSidebarIndicatorDuration = Duration(milliseconds: 320);
 
 class _SidebarColors {
-  _SidebarColors(ColorScheme scheme)
-    // 统一口径：Rossi 结构 + FlClash prism_ui/sidebar.dart 新版视觉（淡底色、
-    // 小圆角、选中不改前景色，靠底色与左侧指示条区分）。
-    : selectedFill = scheme.onSurface.withValues(alpha: 0.08),
+  _SidebarColors(ColorScheme scheme, {VenireEnergyTheme? energy})
+    : isEnergy = energy != null,
+      isDark = scheme.brightness == Brightness.dark,
+      energyAccent = energy?.primaryAccent ?? scheme.primary,
+      energyHighlight = energy?.primaryHighlight ?? scheme.primary,
+      selectedFill = energy != null
+          ? Colors.transparent
+          : scheme.onSurface.withValues(alpha: 0.08),
       selectedForeground = scheme.onSurface,
       label = scheme.onSurface,
       icon = scheme.onSurfaceVariant,
-      indicator = scheme.primary,
-      itemShape = prism_shape.AppShape.all(10),
+      indicator = energy?.primaryAccent ?? scheme.primary,
+      itemShape = energy != null
+          ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))
+          : prism_shape.AppShape.all(10),
       overlay = WidgetStateProperty.fromMap({
         WidgetState.pressed: scheme.onSurface.withValues(alpha: 0.06),
         WidgetState.focused: scheme.onSurface.withValues(alpha: 0.1),
@@ -29,6 +35,10 @@ class _SidebarColors {
         WidgetState.any: Colors.transparent,
       });
 
+  final bool isEnergy;
+  final bool isDark;
+  final Color energyAccent;
+  final Color energyHighlight;
   final Color selectedFill;
   final Color selectedForeground;
   final Color label;
@@ -103,12 +113,13 @@ class _RailSidebarPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final energy = Theme.of(context).extension<VenireEnergyTheme>();
     final geo = _SidebarGeometry(
       context: context,
       widget: widget,
       progress: progress,
     );
-    final colors = _SidebarColors(scheme);
+    final colors = _SidebarColors(scheme, energy: energy);
     final indexed = [
       for (var i = 0; i < widget.destinations.length; i++)
         (index: i, dest: widget.destinations[i]),
@@ -120,7 +131,14 @@ class _RailSidebarPane extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(height: widget.windowControls.height + _kSidebarVerticalInset),
-          if (widget.headerBuilder != null)
+          if (widget.workspaceConfig != null)
+            _VenireSidebarWorkspaceHeader(
+              config: widget.workspaceConfig!,
+              geo: geo,
+              colors: colors,
+              progress: progress,
+            )
+          else if (widget.headerBuilder != null)
             widget.headerBuilder!(context, progress),
           if (widget.togglePlacement == VenireSidebarTogglePlacement.top) ...[
             _buildToggle(context, geo, colors),
@@ -146,6 +164,13 @@ class _RailSidebarPane extends StatelessWidget {
           ),
           if (widget.footerBuilder != null)
             widget.footerBuilder!(context, progress),
+          if (widget.workspaceConfig != null)
+            _VenireSidebarWorkspaceQuickStrip(
+              config: widget.workspaceConfig!,
+              geo: geo,
+              colors: colors,
+              progress: progress,
+            ),
           if (widget.actions.isNotEmpty) ...[
             const SizedBox(height: _kSidebarToggleGap),
             _SidebarActionWell(
@@ -166,7 +191,22 @@ class _RailSidebarPane extends StatelessWidget {
     );
 
     if (!inOverlay) {
-      pane = ColoredBox(color: scheme.surfaceContainer, child: pane);
+      if (energy != null) {
+        final bg = energy.brightness == Brightness.dark
+            ? const Color(0xFF07080B)
+            : const Color(0xFFF8F9FC);
+        pane = DecoratedBox(
+          decoration: BoxDecoration(
+            color: bg,
+            border: BorderDirectional(
+              end: BorderSide(color: energy.outlineVariant),
+            ),
+          ),
+          child: pane,
+        );
+      } else {
+        pane = ColoredBox(color: scheme.surfaceContainer, child: pane);
+      }
     }
     return pane;
   }

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:m3e_collection/m3e_collection.dart';
 
+import 'energy/venire_energy_theme_pack.dart';
+import 'energy/venire_energy_tokens.dart';
 import 'expressive_motion.dart';
 import 'expressive_shapes.dart';
 import 'motion/venire_motion_theme.dart';
@@ -9,6 +11,8 @@ import 'navigation/venire_predictive_back.dart';
 import 'theme_pack.dart';
 import 'venire_motion_tier.dart';
 import 'venire_ui_strings.dart';
+
+export 'energy/venire_energy_theme_pack.dart';
 
 /// 可选的系统动态色和手动色板预设。
 enum VenirePalettePreset {
@@ -30,6 +34,9 @@ enum VenirePalettePreset {
   /// 深空靛蓝
   indigoNight(Color(0xFF3E5BA9)),
 
+  /// Venire EnergyUI（极简中性灰度基底 + Hue-Shifting 能量光效）
+  energy(VenireEnergyTokens.blueBase),
+
   /// 系统色不可用时使用苔青绿。
   system(Color(0xFF5D7A44));
 
@@ -45,6 +52,7 @@ enum VenirePalettePreset {
     VenirePalettePreset.emeraldMist => s.paletteEmeraldMist,
     VenirePalettePreset.sakuraClay => s.paletteSakuraClay,
     VenirePalettePreset.indigoNight => s.paletteIndigoNight,
+    VenirePalettePreset.energy => s.paletteEnergy,
     VenirePalettePreset.system => s.paletteSystem,
   };
 }
@@ -188,7 +196,8 @@ final class ExpressiveThemePack implements VenireThemePack {
   }
 }
 
-/// 便捷入口：默认通过 `VenireThemeRegistry` 构建指定风格主题包（默认 MD3E）。
+
+/// 便捷入口：默认通过 `VenireThemeRegistry` 构建指定风格主题包（默认 MD3E；选择 energy 预设时自动启用 EnergyThemePack）。
 abstract final class VenireTheme {
   static ThemeData build({
     required Brightness brightness,
@@ -199,7 +208,10 @@ abstract final class VenireTheme {
     ColorScheme? systemScheme,
     VenireMotionTier motionTier = VenireMotionTier.rich,
   }) {
-    final pack = VenireThemeRegistry.I.resolve(themePackId);
+    final effectivePackId =
+        themePackId ??
+        (preset == VenirePalettePreset.energy ? EnergyThemePack.packId : null);
+    final pack = VenireThemeRegistry.I.resolve(effectivePackId);
     final theme = pack.buildTheme(
       brightness: brightness,
       preset: preset,

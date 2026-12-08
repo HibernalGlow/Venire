@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../energy/venire_energy_theme.dart';
+import '../energy/widgets/energy_decorators.dart';
 import '../expressive_motion.dart';
 import '../expressive_shapes.dart';
 import '../motion/venire_motion_theme.dart';
@@ -25,8 +27,25 @@ class VenireBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final energy = Theme.of(context).extension<VenireEnergyTheme>();
+    final isDark = scheme.brightness == Brightness.dark;
     final colors = resolveVenireToneColors(scheme, tone);
+    final energyFamily = energy != null
+        ? resolveVenireEnergyToneFamily(tone)
+        : null;
     final textTheme = Theme.of(context).textTheme;
+
+    final bgColor = energyFamily != null
+        ? energyFamily.topColor.withValues(alpha: isDark ? 0.22 : 0.13)
+        : colors.container;
+    final fgColor = energyFamily != null
+        ? (isDark ? energyFamily.highlightColor : energyFamily.topColor)
+        : colors.onContainer;
+    final border = energyFamily != null
+        ? Border.all(
+            color: energyFamily.topColor.withValues(alpha: isDark ? 0.44 : 0.30),
+          )
+        : (energy != null ? Border.all(color: scheme.outlineVariant) : null);
 
     return Container(
       padding: EdgeInsets.symmetric(
@@ -34,8 +53,9 @@ class VenireBadge extends StatelessWidget {
         vertical: compact ? 2 : 4,
       ),
       decoration: BoxDecoration(
-        color: colors.container,
+        color: bgColor,
         borderRadius: BorderRadius.circular(VenireShapes.full),
+        border: border,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -44,14 +64,14 @@ class VenireBadge extends StatelessWidget {
             Icon(
               icon,
               size: compact ? 12 : 14,
-              color: colors.onContainer,
+              color: fgColor,
             ),
             SizedBox(width: compact ? 3 : 4),
           ],
           Text(
             label,
             style: textTheme.labelSmall?.copyWith(
-              color: colors.onContainer,
+              color: fgColor,
               fontWeight: FontWeight.w700,
               fontSize: compact ? 11 : null,
             ),
@@ -79,6 +99,7 @@ class VenireSegmentItem<T> {
 
 /// M3E 分段胶囊切换器（参考 Rossi `CalmPillTabs` / `CalmSegmentedControl`）：
 /// - 选中项呈现 M3E `primaryContainer` 胶囊底色与平滑过渡；
+/// - EnergyUI 主题下按分段索引分配多色能量渐变胶囊（4 官方主色 + 2 辅色）；
 /// - 兼顾触屏与桌面高密度点击热区。
 class VenireSegmentedTabs<T> extends StatelessWidget {
   const VenireSegmentedTabs({
@@ -101,19 +122,22 @@ class VenireSegmentedTabs<T> extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final duration = context.venireMotionDuration(VenireMotion.fastEffects);
+    final isEnergy = Theme.of(context).extension<VenireEnergyTheme>() != null;
 
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
+        color: isEnergy ? scheme.surfaceContainer : scheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(VenireShapes.full),
+        border: isEnergy ? Border.all(color: scheme.outlineVariant) : null,
       ),
       child: Row(
         mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
         children: [
-          for (final item in items)
+          for (final (index, item) in items.indexed)
             _buildTab(
               context: context,
+              index: index,
               item: item,
               isSelected: item.value == selected,
               scheme: scheme,
@@ -127,13 +151,26 @@ class VenireSegmentedTabs<T> extends StatelessWidget {
 
   Widget _buildTab({
     required BuildContext context,
+    required int index,
     required VenireSegmentItem<T> item,
     required bool isSelected,
     required ColorScheme scheme,
     required TextTheme textTheme,
     required Duration duration,
   }) {
-    final fg = isSelected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant;
+    final energy = Theme.of(context).extension<VenireEnergyTheme>();
+    final family = energy != null
+        ? VenireEnergyAccentFamily.forIndex(index)
+        : null;
+    final isEnergySelected = family != null && isSelected;
+    final fg = isEnergySelected
+        ? family.onPillForeground
+        : (isSelected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant);
+    final iconColor = isEnergySelected
+        ? family.onPillForeground
+        : (family != null
+              ? family.restingTint(scheme.onSurfaceVariant, energy!.brightness)
+              : fg);
     final child = InkWell(
       onTap: () => onSelected(item.value),
       borderRadius: BorderRadius.circular(VenireShapes.full),
@@ -145,7 +182,25 @@ class VenireSegmentedTabs<T> extends StatelessWidget {
           vertical: compact ? 6 : 8,
         ),
         decoration: BoxDecoration(
-          color: isSelected ? scheme.primaryContainer : Colors.transparent,
+          color: isEnergySelected
+              ? null
+              : (isSelected ? scheme.primaryContainer : Colors.transparent),
+          gradient: isEnergySelected
+              ? LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: family.pillGradient,
+                )
+              : null,
+          boxShadow: isEnergySelected
+              ? [
+                  BoxShadow(
+                    color: family.ambientGlow.withValues(alpha: 0.36),
+                    blurRadius: 11,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
           borderRadius: BorderRadius.circular(VenireShapes.full),
         ),
         child: Row(
@@ -153,7 +208,7 @@ class VenireSegmentedTabs<T> extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (item.icon != null) ...[
-              Icon(item.icon, size: compact ? 15 : 16, color: fg),
+              Icon(item.icon, size: compact ? 15 : 16, color: iconColor),
               const SizedBox(width: 5),
             ],
             Flexible(
@@ -211,11 +266,15 @@ class VenireAnimatedPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final energy = Theme.of(context).extension<VenireEnergyTheme>();
     final duration = context.venireMotionDuration(VenireMotion.fastEffects);
+    final isEnergySelected = energy != null && selected;
     final shape = VenireShapes.allShape(
-      selected ? minHeight / 2 : unselectedRadius,
+      (energy != null || selected) ? minHeight / 2 : unselectedRadius,
     );
-    final fg = selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant;
+    final fg = isEnergySelected
+        ? scheme.onPrimary
+        : (selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant);
 
     return Material(
       type: MaterialType.transparency,
@@ -229,10 +288,20 @@ class VenireAnimatedPill extends StatelessWidget {
           curve: VenireMotion.standardSpatialCurve,
           constraints: BoxConstraints(minHeight: minHeight),
           decoration: ShapeDecoration(
-            color: selected
-                ? scheme.primaryContainer
-                : scheme.surfaceContainerHigh,
-            shape: shape,
+            color: isEnergySelected
+                ? scheme.primary
+                : (selected
+                      ? scheme.primaryContainer
+                      : (energy != null
+                            ? scheme.surfaceContainer
+                            : scheme.surfaceContainerHigh)),
+            shape: energy != null
+                ? StadiumBorder(
+                    side: isEnergySelected
+                        ? BorderSide.none
+                        : BorderSide(color: scheme.outlineVariant),
+                  )
+                : shape,
           ),
           padding: padding,
           child: Row(

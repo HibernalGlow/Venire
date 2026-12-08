@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../energy/venire_energy_theme.dart';
 import '../expressive_motion.dart';
 import '../expressive_shapes.dart';
 import '../motion/venire_motion_theme.dart';
@@ -46,34 +47,54 @@ class VenireSurfaceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final energy = Theme.of(context).extension<VenireEnergyTheme>();
+    final isEnergy = energy != null;
+    final isDark = scheme.brightness == Brightness.dark;
     final isInteractive = onTap != null || onLongPress != null;
     final duration = context.venireMotionDuration(VenireMotion.fastEffects);
 
-    final Color bg = switch (variant) {
-      VenireSurfaceVariant.tonal =>
-        selected ? scheme.secondaryContainer : scheme.surfaceContainerLow,
-      VenireSurfaceVariant.elevated =>
-        selected ? scheme.secondaryContainer : scheme.surfaceContainerHigh,
-      VenireSurfaceVariant.outlined =>
-        selected ? scheme.secondaryContainer : scheme.surface,
-      VenireSurfaceVariant.filled =>
-        selected ? scheme.primaryContainer : scheme.surfaceContainerHighest,
-    };
+    final Color bg = isEnergy
+        ? switch (variant) {
+            VenireSurfaceVariant.tonal =>
+              selected
+                  ? scheme.primaryContainer
+                  : (isDark ? const Color(0xFF0A0B0E) : Colors.white),
+            VenireSurfaceVariant.elevated =>
+              selected ? scheme.primaryContainer : scheme.surfaceContainer,
+            VenireSurfaceVariant.outlined =>
+              selected ? scheme.primaryContainer : scheme.surface,
+            VenireSurfaceVariant.filled =>
+              selected ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+          }
+        : switch (variant) {
+            VenireSurfaceVariant.tonal =>
+              selected ? scheme.secondaryContainer : scheme.surfaceContainerLow,
+            VenireSurfaceVariant.elevated =>
+              selected ? scheme.secondaryContainer : scheme.surfaceContainerHigh,
+            VenireSurfaceVariant.outlined =>
+              selected ? scheme.secondaryContainer : scheme.surface,
+            VenireSurfaceVariant.filled =>
+              selected ? scheme.primaryContainer : scheme.surfaceContainerHighest,
+          };
 
     final BorderSide side =
         this.side ??
         switch (variant) {
           VenireSurfaceVariant.outlined => BorderSide(
-            color: selected ? scheme.primary : scheme.outlineVariant,
+            color: selected ? scheme.outline : scheme.outlineVariant,
             width: selected ? 1.5 : 1.0,
           ),
           _ =>
             selected
                 ? BorderSide(
-                    color: scheme.primary.withValues(alpha: 0.45),
+                    color: isEnergy
+                        ? scheme.outline
+                        : scheme.primary.withValues(alpha: 0.45),
                     width: 1.2,
                   )
-                : BorderSide.none,
+                : (isEnergy
+                      ? BorderSide(color: scheme.outlineVariant, width: 1.0)
+                      : BorderSide.none),
         };
 
     final shape = RoundedSuperellipseBorder(
@@ -81,12 +102,17 @@ class VenireSurfaceCard extends StatelessWidget {
       side: side,
     );
 
+    // 装饰层在 Material 之下，后代 InkWell / 选中 ListTile 的水波与底色必须
+    // 落在装饰层之上的透明 Material 才可见（否则 Flutter 会断言 ink 被遮住）。
     Widget body = AnimatedContainer(
       duration: duration,
       curve: VenireMotion.standardSpatialCurve,
-      decoration: ShapeDecoration(color: bg, shape: shape),
+      decoration: ShapeDecoration(
+        color: bg,
+        shape: shape,
+      ),
       padding: padding,
-      child: child,
+      child: Material(type: MaterialType.transparency, child: child),
     );
     if (isInteractive) {
       body = InkWell(

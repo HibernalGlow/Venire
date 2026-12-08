@@ -101,7 +101,7 @@ export 'package:prism_ui/theme_cross_fade.dart' show ThemeCrossFade;
 export 'package:prism_ui/bar_item_presence.dart'
     show BarItemGlyph, BarItemPresence;
 export 'package:prism_ui/connected_button.dart'
-    show ConnectedButton, ConnectedButtonBar, ConnectedButtonGroup;
+    show ConnectedButton, ConnectedButtonBar;
 export 'package:prism_ui/foot_bar.dart' show FloatingFootBar;
 export 'package:prism_ui/search_field.dart' show SearchField;
 export 'package:prism_ui/segmented_control.dart' show SegmentedControl;
