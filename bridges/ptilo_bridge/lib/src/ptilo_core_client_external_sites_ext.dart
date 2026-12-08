@@ -410,4 +410,98 @@ extension PtiloCoreClientExternalSitesExtensions on PtiloCoreClient {
     if (login != null && login.isNotEmpty) 'login': login,
     if (proxyUrl != null && proxyUrl.isNotEmpty) 'proxyUrl': proxyUrl,
   });
+
+  // ── Wave 4: Canonical Web Links, Bulk Download Orchestrator, WebView Session Sync ──
+
+  Future<Map<String, Object?>> fetchCanonicalWebLinksRust({
+    required String engine,
+    String? sourceId,
+    String? baseUrl,
+    String? postId,
+    String? tag,
+    String? artist,
+    String? creatorService,
+  }) => _invokeExternalDataMap('booru.web_links', {
+    'engine': engine,
+    if (sourceId != null && sourceId.isNotEmpty) 'sourceId': sourceId,
+    if (baseUrl != null && baseUrl.isNotEmpty) 'baseUrl': baseUrl,
+    if (postId != null && postId.isNotEmpty) 'postId': postId,
+    if (tag != null && tag.isNotEmpty) 'tag': tag,
+    if (artist != null && artist.isNotEmpty) 'artist': artist,
+    if (creatorService != null && creatorService.isNotEmpty)
+      'creatorService': creatorService,
+  });
+
+  Future<Map<String, Object?>> planBulkDownloadRust({
+    required List<Map<String, Object?>> items,
+    String? rootDir,
+    String? template,
+    String conflictPolicy = 'skip',
+  }) => _invokeExternalDataMap('booru_download.plan_bulk', {
+    'items': items,
+    if (rootDir != null && rootDir.isNotEmpty) 'rootDir': rootDir,
+    if (template != null && template.isNotEmpty) 'template': template,
+    'conflictPolicy': conflictPolicy,
+  });
+
+  Future<Map<String, Object?>> executeBulkDownloadBatchRust({
+    List<Map<String, Object?>>? items,
+    String? sourceId,
+    String? rootDir,
+    String? template,
+    String conflictPolicy = 'skip',
+    int concurrency = 3,
+    int maxTasks = 20,
+    String? proxyUrl,
+  }) => _invokeExternalDataMap('booru_download.execute_batch', {
+    if (items != null && items.isNotEmpty) 'items': items,
+    if (sourceId != null && sourceId.isNotEmpty) 'sourceId': sourceId,
+    if (rootDir != null && rootDir.isNotEmpty) 'rootDir': rootDir,
+    if (template != null && template.isNotEmpty) 'template': template,
+    'conflictPolicy': conflictPolicy,
+    'concurrency': concurrency,
+    'maxTasks': maxTasks,
+    if (proxyUrl != null && proxyUrl.isNotEmpty) 'proxyUrl': proxyUrl,
+  });
+
+  Future<Map<String, Object?>> saveExternalSiteSessionRust({
+    required String sourceId,
+    required String cookie,
+    String? userAgent,
+    String? referer,
+    int? ttlSeconds,
+    bool? challengeCleared,
+  }) => _invokeExternalDataMap('booru.session.save', {
+    'sourceId': sourceId,
+    'cookie': cookie,
+    if (userAgent != null && userAgent.isNotEmpty) 'userAgent': userAgent,
+    if (referer != null && referer.isNotEmpty) 'referer': referer,
+    if (ttlSeconds != null) 'ttlSeconds': ttlSeconds,
+    if (challengeCleared != null) 'challengeCleared': challengeCleared,
+  });
+
+  Future<Map<String, Object?>> getExternalSiteSessionRust({
+    required String sourceId,
+  }) => _invokeExternalDataMap('booru.session.get', {
+    'sourceId': sourceId,
+  });
+
+  Future<Map<String, Object?>> clearExternalSiteSessionRust({
+    required String sourceId,
+  }) => _invokeExternalDataMap('booru.session.clear', {
+    'sourceId': sourceId,
+  });
+
+  Future<Map<String, Object?>> listExternalSiteSessionsRust() =>
+      _invokeExternalDataMap('booru.session.list');
+
+  Future<Map<String, Object?>> planWebChallengeRust({
+    required String engine,
+    String? sourceId,
+    String? baseUrl,
+  }) => _invokeExternalDataMap('booru.challenge_plan', {
+    'engine': engine,
+    if (sourceId != null && sourceId.isNotEmpty) 'sourceId': sourceId,
+    if (baseUrl != null && baseUrl.isNotEmpty) 'baseUrl': baseUrl,
+  });
 }

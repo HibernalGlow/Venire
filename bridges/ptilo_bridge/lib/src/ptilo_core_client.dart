@@ -1,14 +1,18 @@
+import 'ptilo_backend_router.dart';
 import 'ptilo_bridge_models.dart';
 import 'ptilo_content_models.dart';
 import 'ptilo_core_transport.dart';
 import 'ptilo_daemon_locator.dart';
+import 'ptilo_rust_frb_transport.dart';
 
+part 'ptilo_core_client_downloads.dart';
 part 'ptilo_core_client_settings.dart';
 
 /// Ptilo 纯血 Kotlin 后端强类型薄客户端（ADR-0011）。
 /// 统一封装发现/推荐/榜单/关注/搜索/详情/评论/收藏/画师/小说/Keep/稍后再看/屏蔽/
 /// 多账号/按需标签池/手势识别与图片直连缓存代理。
-final class PtiloCoreClient with _PtiloCoreClientSettings {
+final class PtiloCoreClient
+    with _PtiloCoreClientSettings, _PtiloCoreClientDownloads {
   PtiloCoreClient({PtiloCoreTransport? transport})
     : transport = transport ?? PtiloDaemonLocator.createDefaultTransport();
 
@@ -353,21 +357,36 @@ final class PtiloCoreClient with _PtiloCoreClientSettings {
 
   // ── User / Artist ──
 
-  Future<PtiloUserDetail> getUserProfile(int userId) async {
-    final resp = await transport.invoke('user.detail', {'userId': userId});
+  Future<PtiloUserDetail> getUserProfile(
+    int userId, {
+    bool forceRefresh = false,
+  }) async {
+    final resp = await transport.invoke('user.detail', {
+      'userId': userId,
+      if (forceRefresh) 'forceRefresh': true,
+    });
     _ensureOk(resp);
     return PtiloUserDetail.fromJson(_unwrapDataMap(resp));
   }
 
+  // The legacy RPC accepts `cursor`; Rust user.* currently reads the offset
+  // carried inside the same Pixiv continuation URL.
+  int? _artistCursorOffset(String? cursor) => cursor == null
+      ? null
+      : int.tryParse(Uri.tryParse(cursor)?.queryParameters['offset'] ?? '');
+
   Future<PtiloPagedResult<PtiloIllustSummary>> getUserIllustrations(
     int userId, {
     int limit = 30,
+    bool forceRefresh = false,
     String? cursor,
   }) async {
     final resp = await transport.invoke('user.illustrations', {
       'userId': userId,
       'limit': limit,
+      if (forceRefresh) 'forceRefresh': true,
       if (cursor != null) 'cursor': cursor,
+      if (_artistCursorOffset(cursor) case final offset?) 'offset': offset,
     });
     _ensureOk(resp);
     return _unwrapPagedIllusts(resp);
@@ -376,12 +395,15 @@ final class PtiloCoreClient with _PtiloCoreClientSettings {
   Future<PtiloPagedResult<PtiloIllustSummary>> getUserManga(
     int userId, {
     int limit = 30,
+    bool forceRefresh = false,
     String? cursor,
   }) async {
     final resp = await transport.invoke('user.manga', {
       'userId': userId,
       'limit': limit,
+      if (forceRefresh) 'forceRefresh': true,
       if (cursor != null) 'cursor': cursor,
+      if (_artistCursorOffset(cursor) case final offset?) 'offset': offset,
     });
     _ensureOk(resp);
     return _unwrapPagedIllusts(resp);
@@ -390,11 +412,13 @@ final class PtiloCoreClient with _PtiloCoreClientSettings {
   Future<PtiloPagedResult<PtiloNovelSummary>> getUserNovels(
     int userId, {
     int limit = 30,
+    bool forceRefresh = false,
     String? cursor,
   }) async {
     final resp = await transport.invoke('user.novels', {
       'userId': userId,
       'limit': limit,
+      if (forceRefresh) 'forceRefresh': true,
       if (cursor != null) 'cursor': cursor,
     });
     _ensureOk(resp);
@@ -404,11 +428,13 @@ final class PtiloCoreClient with _PtiloCoreClientSettings {
   Future<PtiloPagedResult<PtiloIllustSummary>> getUserBookmarks(
     int userId, {
     int limit = 30,
+    bool forceRefresh = false,
     int? maxBookmarkId,
   }) async {
     final resp = await transport.invoke('user.bookmarks', {
       'userId': userId,
       'limit': limit,
+      if (forceRefresh) 'forceRefresh': true,
       if (maxBookmarkId != null) 'maxBookmarkId': maxBookmarkId,
     });
     _ensureOk(resp);
@@ -578,7 +604,7 @@ final class PtiloCoreClient with _PtiloCoreClientSettings {
     return _unwrapDataMap(resp);
   }
 
-  // ── History & Downloads ──
+  // ── History ──
 
   Future<List<PtiloBrowseHistoryItem>> listBrowseHistory({
     int limit = 60,
@@ -592,49 +618,6 @@ final class PtiloCoreClient with _PtiloCoreClientSettings {
 
   Future<void> clearBrowseHistory() async {
     final resp = await transport.invoke('history.clear');
-    _ensureOk(resp);
-  }
-
-  Future<void> downloadIllustration(int illustId, {String? outputDir}) async {
-    final resp = await transport.invoke('download.illust', {
-      'illustId': illustId,
-      if (outputDir != null) 'outputDir': outputDir,
-    });
-    _ensureOk(resp);
-    _ensureEnvelopeOk(resp);
-  }
-
-  Future<List<PtiloDownloadTaskSummary>> listDownloadTasks() async {
-    final resp = await transport.invoke('tasks.list');
-    _ensureOk(resp);
-    final env = resp.result as Map<String, Object?>?;
-    final data = env?['data'];
-    final rawList = switch (data) {
-      List<Object?> list => list,
-      Map<String, Object?> map => map['items'] as List<Object?>? ?? const [],
-      _ => const <Object?>[],
-    };
-    return [
-      for (final m in rawList.whereType<Map<String, Object?>>())
-        PtiloDownloadTaskSummary(
-          taskId: (m['taskId'] as String?) ?? '',
-          title: (m['title'] as String?) ?? '',
-          workId: (m['workId'] as num?)?.toInt() ?? 0,
-          status: ((m['state'] ?? m['status']) as String? ?? 'pending')
-              .toLowerCase(),
-          outputPath: (m['destFilePath'] as String?) ?? '',
-          progress: _calcProgress(
-            (m['downloadedBytes'] as num?)?.toDouble() ?? 0,
-            (m['totalBytes'] as num?)?.toDouble() ?? 0,
-            (m['state'] as String?) ?? '',
-          ),
-          totalBytes: (m['totalBytes'] as num?)?.toInt() ?? 0,
-        ),
-    ];
-  }
-
-  Future<void> cancelDownloadTask(String taskId) async {
-    final resp = await transport.invoke('tasks.cancel', {'taskId': taskId});
     _ensureOk(resp);
   }
 
@@ -894,11 +877,41 @@ final class PtiloCoreClient with _PtiloCoreClientSettings {
     );
   }
 
-  /// 经纯血 Kotlin 图片缓存代理下载并落盘图片（继承 ECH / DirectSocket / Referer）。
+  PtiloRustFrbTransport? get _directRustTransport {
+    final current = transport;
+    if (current is PtiloRustFrbTransport) return current;
+    if (current is PtiloBackendRouter &&
+        current.rustTransport is PtiloRustFrbTransport) {
+      return current.rustTransport as PtiloRustFrbTransport;
+    }
+    return null;
+  }
+
+  /// 优先走 Rust 直连快速通道（零 JSON 编解码 + 12 路并发 + Singleflight 去重），
+  /// 非 Rust 传输层（如单测回环桩）自动走统一 RPC 通道。
   Future<PtiloCachedImage> fetchImageToCache(String url) async {
+    final direct = _directRustTransport;
+    if (direct != null) {
+      return direct.fetchImageDirect(url);
+    }
     final resp = await transport.invoke('media.fetch_image', {'url': url});
     _ensureOk(resp);
     return PtiloCachedImage.fromJson(resp.result! as Map<String, Object?>);
+  }
+
+  /// 批量预取发现页/瀑布流缩略图（零 JSON 直连优先，自动回退 RPC）。
+  Future<int> prefetchImagesToCache(List<String> urls, {int maxCount = 12}) async {
+    if (urls.isEmpty) return 0;
+    final direct = _directRustTransport;
+    if (direct != null) {
+      return direct.prefetchImagesDirect(urls, maxCount: maxCount);
+    }
+    final resp = await transport.invoke('media.prefetch_images', {
+      'urls': urls,
+      'maxCount': maxCount,
+    });
+    if (!resp.ok) return 0;
+    return (_unwrapDataMap(resp)['scheduled'] as num?)?.toInt() ?? 0;
   }
 
   // ── Internal helpers ──
@@ -966,11 +979,5 @@ final class PtiloCoreClient with _PtiloCoreClientSettings {
           .toList(growable: false),
       nextCursor: data['nextCursor'] as String?,
     );
-  }
-
-  static double _calcProgress(double done, double total, String state) {
-    if (state.toLowerCase() == 'completed') return 1.0;
-    if (total <= 0) return 0.0;
-    return (done / total).clamp(0.0, 1.0);
   }
 }

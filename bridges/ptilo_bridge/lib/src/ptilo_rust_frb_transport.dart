@@ -5,30 +5,50 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'ptilo_bridge_models.dart';
+import 'ptilo_content_models.dart';
 import 'ptilo_core_transport.dart';
 import 'rust/api.dart';
 import 'rust/frb_generated.dart';
 
-/// The generated FRB 2.12 binding is the only Flutter entry to the Rust engine.
-/// All RPCs, including IO, dispatch on FRB workers rather than the UI isolate.
+/// Host bootstrap result returned by Android/platform hosts before first FRB call.
+typedef PtiloFrbHostBootstrap = ({String cacheDir, String? storageSpec});
+
+/// Dual-mode FRB 2.12.0 transport for the unified Ptilo Rust engine:
+/// - **Direct Mode** (`fetchImageDirect` / `prefetchImagesDirect`): zero-JSON typed async FRB
+///   fast-path for high-concurrency Discover/Feed image loading and batch prefetch.
+/// - **Async RPC Mode** (`invoke`): true async JSON-RPC dispatched natively on FRB's Tokio
+///   executor (zero `block_on` OS thread blocking across all 41 domains).
 final class PtiloRustFrbTransport implements PtiloCoreTransport {
   PtiloRustFrbTransport({
     this.libraryPath,
     this.prepareImageCache,
+    this.prepareHost,
     this.connectTimeout = const Duration(seconds: 8),
     this.connectFailureCooldown = const Duration(seconds: 5),
   });
 
   final String? libraryPath;
 
-  /// Android prepares the shared process storage and supplies its private
-  /// image cache directory before the first generated Rust call.
+  /// Legacy Android callback returning only the private image cache directory.
   final Future<String> Function()? prepareImageCache;
+
+  /// Pure-Rust Android host bootstrap returning both image cache dir and Freya/SQLite storage spec.
+  final Future<PtiloFrbHostBootstrap> Function()? prepareHost;
   final Duration connectTimeout;
   final Duration connectFailureCooldown;
   static Future<String?>? _initializing;
   static DateTime? _connectBlockedUntil;
   static Object? _lastConnectError;
+
+  /// Optional telemetry hook invoked on every Rust RPC / Direct call (for Release diagnostics & perf monitoring).
+  static void Function({
+    required String method,
+    required int durationMs,
+    required bool ok,
+    String? errorCode,
+    String? errorMessage,
+  })? onRpcTelemetry;
+
   String? _imageCacheDirectory;
   bool _connected = false;
   int _seq = 0;
@@ -56,13 +76,23 @@ final class PtiloRustFrbTransport implements PtiloCoreTransport {
       );
     }
     final initialization = _initializing ??= Future.sync(() async {
-      final cacheDirectory = await prepareImageCache?.call();
-      if (PtiloRustLib.instance.initialized) return cacheDirectory;
-      final path = libraryPath;
-      // Opening the library is handled by the FRB runtime. No symbols are
-      // looked up or invoked here outside the generated bindings.
-      final library = path == null ? null : ExternalLibrary.open(path);
-      await PtiloRustLib.init(externalLibrary: library);
+      String? cacheDirectory;
+      String? storageSpec;
+      if (prepareHost != null) {
+        final host = await prepareHost!();
+        cacheDirectory = host.cacheDir;
+        storageSpec = host.storageSpec;
+      } else if (prepareImageCache != null) {
+        cacheDirectory = await prepareImageCache!();
+      }
+      if (!PtiloRustLib.instance.initialized) {
+        final path = libraryPath;
+        final library = path == null ? null : ExternalLibrary.open(path);
+        await PtiloRustLib.init(externalLibrary: library);
+      }
+      if (storageSpec != null && storageSpec.isNotEmpty) {
+        ptiloFrbInitStorageSpec(specOrPath: storageSpec);
+      }
       return cacheDirectory;
     }).timeout(connectTimeout);
     try {
@@ -83,8 +113,43 @@ final class PtiloRustFrbTransport implements PtiloCoreTransport {
 
   @override
   Future<void> disconnect() async {
-    // FRB is process-scoped, shared by all Ptilo hosts in this isolate.
     _connected = false;
+  }
+
+  /// Direct Fast-Path: zero-JSON typed async image fetch with Rust singleflight
+  /// deduplication, 12-way foreground concurrency, and HTTP/2 ECH/DirectTLS.
+  Future<PtiloCachedImage> fetchImageDirect(
+    String url, {
+    String? cacheDir,
+  }) async {
+    await connect();
+    final effectiveDir = cacheDir ?? _imageCacheDirectory;
+    final res = await ptiloFrbFetchImageDirect(
+      url: url,
+      cacheDir: effectiveDir,
+    );
+    return PtiloCachedImage(
+      url: res.url,
+      path: res.path,
+      sizeBytes: res.sizeBytes.toInt(),
+      cached: res.cached,
+    );
+  }
+
+  /// Direct Fast-Path: zero-JSON batch thumbnail prefetch for Discover/Feed scrolling.
+  Future<int> prefetchImagesDirect(
+    List<String> urls, {
+    String? cacheDir,
+    int maxCount = 12,
+  }) async {
+    if (urls.isEmpty) return 0;
+    await connect();
+    final effectiveDir = cacheDir ?? _imageCacheDirectory;
+    return ptiloFrbPrefetchImagesDirect(
+      urls: urls,
+      cacheDir: effectiveDir,
+      maxCount: maxCount,
+    );
   }
 
   @override
@@ -93,11 +158,71 @@ final class PtiloRustFrbTransport implements PtiloCoreTransport {
     Map<String, Object?> params = const {},
   ]) async {
     final id = 'frb_${++_seq}';
+    final sw = Stopwatch()..start();
     try {
       await connect();
+      // Hot-path media methods transparently take the Direct Fast-Path even when called via RPC.
+      if (method == 'media.fetch_image') {
+        final url = params['url'] as String?;
+        if (url != null && url.isNotEmpty) {
+          final cached = await fetchImageDirect(
+            url,
+            cacheDir: params['cacheDir'] as String?,
+          );
+          onRpcTelemetry?.call(
+            method: method,
+            durationMs: sw.elapsedMilliseconds,
+            ok: true,
+          );
+          return PtiloBridgeResponse(
+            id: id,
+            ok: true,
+            result: {
+              'url': cached.url,
+              'path': cached.path,
+              'sizeBytes': cached.sizeBytes,
+              'cached': cached.cached,
+            },
+            backend: '$transportName:direct',
+          );
+        }
+      }
+      if (method == 'media.prefetch_images') {
+        final rawUrls = params['urls'];
+        if (rawUrls is List) {
+          final urls = rawUrls.whereType<String>().toList(growable: false);
+          final maxCount = (params['maxCount'] as num?)?.toInt() ?? 12;
+          final scheduled = await prefetchImagesDirect(
+            urls,
+            cacheDir: params['cacheDir'] as String?,
+            maxCount: maxCount,
+          );
+          onRpcTelemetry?.call(
+            method: method,
+            durationMs: sw.elapsedMilliseconds,
+            ok: true,
+          );
+          return PtiloBridgeResponse(
+            id: id,
+            ok: true,
+            result: {
+              'ok': true,
+              'data': {'scheduled': scheduled},
+            },
+            backend: '$transportName:direct',
+          );
+        }
+      }
+
       final imageCacheDirectory = _imageCacheDirectory;
+      final needsCacheDir =
+          method == 'media.fetch_image' ||
+          method == 'illustration.ugoira_resolve_gif' ||
+          method == 'media.cache_stats' ||
+          method == 'media.cache_clear' ||
+          method == 'media.cache_prune';
       final rpcParams =
-          method == 'media.fetch_image' &&
+          needsCacheDir &&
               imageCacheDirectory != null &&
               !params.containsKey('cacheDir')
           ? {...params, 'cacheDir': imageCacheDirectory}
@@ -109,17 +234,31 @@ final class PtiloRustFrbTransport implements PtiloCoreTransport {
       final decoded = jsonDecode(raw);
       if (decoded is Map<String, Object?> && decoded['ok'] == false) {
         final err = decoded['error'] as Map<String, Object?>?;
+        final code = (err?['code'] as String?) ?? 'RUST_FRB_ERROR';
+        final message = (err?['message'] as String?) ?? 'Rust dispatch failed';
+        onRpcTelemetry?.call(
+          method: method,
+          durationMs: sw.elapsedMilliseconds,
+          ok: false,
+          errorCode: code,
+          errorMessage: message,
+        );
         return PtiloBridgeResponse(
           id: id,
           ok: false,
           backend: transportName,
           error: PtiloBridgeError(
-            code: (err?['code'] as String?) ?? 'RUST_FRB_ERROR',
-            message: (err?['message'] as String?) ?? 'Rust dispatch failed',
+            code: code,
+            message: message,
             retryable: (err?['retryable'] as bool?) ?? false,
           ),
         );
       }
+      onRpcTelemetry?.call(
+        method: method,
+        durationMs: sw.elapsedMilliseconds,
+        ok: true,
+      );
       return PtiloBridgeResponse(
         id: id,
         ok: true,
@@ -127,6 +266,13 @@ final class PtiloRustFrbTransport implements PtiloCoreTransport {
         backend: transportName,
       );
     } catch (e) {
+      onRpcTelemetry?.call(
+        method: method,
+        durationMs: sw.elapsedMilliseconds,
+        ok: false,
+        errorCode: 'RUST_FRB_ERROR',
+        errorMessage: e.toString(),
+      );
       return PtiloBridgeResponse(
         id: id,
         ok: false,

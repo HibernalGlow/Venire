@@ -169,10 +169,7 @@ final class PtiloIllustDetail {
 }
 
 final class PtiloPagedResult<T> {
-  const PtiloPagedResult({
-    required this.items,
-    this.nextCursor,
-  });
+  const PtiloPagedResult({required this.items, this.nextCursor});
 
   final List<T> items;
   final String? nextCursor;
@@ -315,9 +312,10 @@ final class PtiloUserSearchSummary {
         account: (json['account'] as String?) ?? '',
         avatarUrl: (json['avatarUrl'] as String?) ?? '',
         isFollowed: (json['isFollowed'] as bool?) ?? false,
-        sampleIllustUrls: (json['sampleIllustUrls'] as List<Object?>? ?? const [])
-            .whereType<String>()
-            .toList(growable: false),
+        sampleIllustUrls:
+            (json['sampleIllustUrls'] as List<Object?>? ?? const [])
+                .whereType<String>()
+                .toList(growable: false),
       );
 
   final int id;
@@ -390,6 +388,7 @@ final class PtiloNovelRead {
     this.isBookmarked = false,
     this.seriesId,
     this.seriesTitle,
+    this.embeddedImageUrls = const {},
   });
 
   factory PtiloNovelRead.fromJson(Map<String, Object?> json) => PtiloNovelRead(
@@ -402,6 +401,11 @@ final class PtiloNovelRead {
     isBookmarked: (json['isBookmarked'] as bool?) ?? false,
     seriesId: (json['seriesId'] as num?)?.toInt(),
     seriesTitle: json['seriesTitle'] as String?,
+    embeddedImageUrls: {
+      if (json['images'] case final Map<String, Object?> images)
+        for (final entry in images.entries)
+          if (entry.value case final String url) entry.key: url,
+    },
   );
 
   final int id;
@@ -413,6 +417,7 @@ final class PtiloNovelRead {
   final bool isBookmarked;
   final int? seriesId;
   final String? seriesTitle;
+  final Map<String, String> embeddedImageUrls;
 }
 
 final class PtiloBrowseHistoryItem {
