@@ -36,4 +36,5 @@
 	branch = venire
 [submodule "vendor/Night-Reader"]
 	path = vendor/Night-Reader
-	url = https://github.com/bennytsai1234/Night-Reader.git
+	url = https://github.com/HibernalGlow/Night-Reader.git
+	branch = venire
