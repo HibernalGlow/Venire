@@ -1,0 +1,21 @@
+[package]
+name = "venire-sync-core"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Framework-agnostic WebDAV sync transport shared by Rossi and Ptilo (no FRB/JVM deps)."
+
+[lib]
+name = "venire_sync_core"
+
+[dependencies]
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+reqwest-middleware = "0.5"
+reqwest_dav = "0.3.3"
+serde-xml-rs = "0.8"
+url = "2.5"
+thiserror = "2"
+tokio = { version = "1", features = ["time"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util"] }
