@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:module_fushi/module_fushi.dart';
+import 'package:module_novel/module_novel.dart';
 import 'package:module_prisma/module_prisma.dart';
 import 'package:module_ptilo/module_ptilo.dart';
 import 'package:module_ptilo/ptilo_locale_host.dart';
@@ -134,7 +135,7 @@ Widget buildUnifiedApp({
   List<String> entrypointArguments = const [],
 }) {
   final modules = [rossiModule ?? RossiModule(), ptiloModule];
-  final embeddedModules = [FushiModule()];
+  final embeddedModules = [NovelModule(), FushiModule()];
   // Android shortcut Activities select their workspace independently of the
   // Navigator's initial route and the launcher's build-time default.
   final taskModuleId = parseVenireEntry(entrypointArguments.firstOrNull)?.name;

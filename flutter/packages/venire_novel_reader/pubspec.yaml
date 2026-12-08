@@ -10,6 +10,8 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_rust_bridge: 2.12.0
+  night_reader_kernel:
+    path: ../../../vendor/Night-Reader/packages/night_reader_kernel
 
 dev_dependencies:
   flutter_test:

@@ -30,6 +30,7 @@ workspace:
   - flutter/modules/module_rossi
   - flutter/modules/module_ptilo
   - flutter/modules/module_fushi
+  - flutter/modules/module_novel
   - flutter/modules/module_prisma
   - flutter/apps/unified
   - vendor/rossi
