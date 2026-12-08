@@ -24,11 +24,7 @@ enum MediaWorkKind {
 }
 
 /// 能力支持程度声明。
-enum CapabilitySupport {
-  native,
-  emulated,
-  unsupported,
-}
+enum CapabilitySupport { native, emulated, unsupported }
 
 /// 创作者归档平台筛选（适用于 Pawchive / Kemono / Coomer）。
 enum CreatorArchiveService {
@@ -91,6 +87,7 @@ final class SourceSiteCredentials {
     this.apiKey = '',
     this.userId = '',
     this.username = '',
+    this.cookie = '',
     this.allowNsfw = false,
   });
 
@@ -99,12 +96,16 @@ final class SourceSiteCredentials {
   final String apiKey;
   final String userId;
   final String username;
+
+  /// 站点会话或过盾 Cookie（仅存钥匙串，不落 SQLite）。
+  final String cookie;
   final bool allowNsfw;
 
   bool get hasCredentials =>
       apiKey.trim().isNotEmpty ||
       userId.trim().isNotEmpty ||
-      username.trim().isNotEmpty;
+      username.trim().isNotEmpty ||
+      cookie.trim().isNotEmpty;
 
   SourceSiteCredentials copyWith({
     bool? enabled,
@@ -112,6 +113,7 @@ final class SourceSiteCredentials {
     String? apiKey,
     String? userId,
     String? username,
+    String? cookie,
     bool? allowNsfw,
   }) {
     return SourceSiteCredentials(
@@ -120,6 +122,7 @@ final class SourceSiteCredentials {
       apiKey: apiKey ?? this.apiKey,
       userId: userId ?? this.userId,
       username: username ?? this.username,
+      cookie: cookie ?? this.cookie,
       allowNsfw: allowNsfw ?? this.allowNsfw,
     );
   }
@@ -223,10 +226,7 @@ final class SourceCreatorProfile {
 
 /// 创作者标签统计（对应 /api/v1/{service}/user/{id}/tags）。
 final class SourceCreatorTag {
-  const SourceCreatorTag({
-    required this.tag,
-    this.postCount = 0,
-  });
+  const SourceCreatorTag({required this.tag, this.postCount = 0});
 
   final String tag;
   final int postCount;
