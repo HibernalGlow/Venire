@@ -1,0 +1,15 @@
+name: venire_novel_reader
+description: Venire 领域无关小说阅读器（ADR-0025）：FRB 绑定 venire_novel_core + NovelReaderController + UI 组件
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_rust_bridge: 2.12.0
+
+dev_dependencies:
+  test: ^1.25.0

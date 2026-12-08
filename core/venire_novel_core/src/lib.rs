@@ -3,6 +3,8 @@
 
 pub mod anchor;
 pub mod document;
+pub mod frb_api;
+mod frb_generated;
 pub mod layout;
 pub mod marks;
 pub mod model;
