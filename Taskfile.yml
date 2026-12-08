@@ -220,6 +220,17 @@ tasks:
     cmds:
       - cargo test --offline --manifest-path core/venire_bubbles_core/Cargo.toml
 
+  rust:novel:
+    desc: 编译领域无关小说阅读器核心 libvenire_novel_core（ADR-0025）
+    dir: core/venire_novel_core
+    cmds:
+      - cargo build --release
+
+  test:novel-rust:
+    desc: 运行 core/venire_novel_core 全部 Rust 单元测试
+    cmds:
+      - cargo test --offline --manifest-path core/venire_novel_core/Cargo.toml
+
   test:ptilo-rust:
     desc: 运行 vendor/ptilo/rust 统一工作区全部单元测试（含 ptilo-engine 与 ptilo-uniffi）
     cmds:
