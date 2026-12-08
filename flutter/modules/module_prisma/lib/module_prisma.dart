@@ -1,4 +1,5 @@
 export 'src/pawchive_models.dart';
+export 'src/pawchive_account_service.dart';
 export 'src/pawchive_source_adapter.dart';
 export 'src/prisma_cloud_link_extractor.dart';
 export 'src/prisma_http_transport.dart';
