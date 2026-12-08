@@ -1,5 +1,5 @@
 name: module_ptilo
-description: Ptilo 插画/小说发现隔离模块（1:1 复刻悬浮岛/经典轨/底栏、气泡工作区、便当详情与快速回顾 UI）
+description: Ptilo 聚合适配薄层（具体 Flutter UI 源码位于 vendor/ptilo/flutter，本模块仅负责与 Venire 聚合壳对接）
 publish_to: none
 resolution: workspace
 
@@ -9,24 +9,11 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter_staggered_grid_view: ^0.7.0
-  file_selector: ^1.1.0
-  flutter_svg: ^2.3.0
-  venire_contracts: any
-  venire_design_system: any
-  venire_shell_ui: any
-  venire_workspace_bubbles: any
-  venire_bento_detail: any
-  venire_quick_review: any
-  venire_network_direct: any
-  venire_source_contracts: any
-  venire_widget_board: any
-  venire_widget_grid: any
   ptilo_bridge: any
-  slang: ^4.6.0
-  slang_flutter: ^4.6.0
+  ptilo_flutter: any
+  venire_contracts: any
+  venire_shell_ui: any
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  venire_ui_parity: any
