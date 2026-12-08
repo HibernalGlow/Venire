@@ -60,7 +60,7 @@ void main() {
       );
 
       test(
-        'Quick Review saves six and advances with real FRB',
+        'Quick Review opens two batches beyond 500 read entries with real FRB',
         () async {
           // Run against an explicitly isolated database; never seed user history.
           final fallback = _UnexpectedFallback();
@@ -70,7 +70,11 @@ void main() {
             config: PtiloBackendRoutingConfig.singleRustFirst,
           );
           final client = PtiloCoreClient(transport: selected);
-          for (var id = 900000001; id <= 900000012; id++) {
+          const oldest = 900000001;
+          const batchItems = 12;
+          const alreadyRead = 520;
+          for (var i = 0; i < batchItems + alreadyRead; i++) {
+            final id = oldest + i;
             final history = await selected.invoke('history.add', {
               'workId': id,
               'title': 'Quick Review fixture $id',
@@ -78,6 +82,15 @@ void main() {
             expect(history.ok, isTrue, reason: history.error?.message);
             expect(history.backend, 'rust-frb-2.12.0');
           }
+          await client.saveQuickReviewStateRust(
+            accountId: 0,
+            state: {
+              'statuses': {
+                for (var i = batchItems; i < batchItems + alreadyRead; i++)
+                  '${oldest + i}': 'read',
+              },
+            },
+          );
           const key = 'ptiloExtensions.completeBatchAdvances';
           await client.setSetting(key, 'true');
           await client.quickReviewSavePreferencesRust(
@@ -112,6 +125,12 @@ void main() {
           expect(nextIds, hasLength(6));
           expect(next['works'], hasLength(6));
           expect(nextIds.toSet().intersection(firstIds.toSet()), isEmpty);
+          expect(
+            [...firstIds, ...nextIds],
+            unorderedEquals([
+              for (var i = 0; i < batchItems; i++) '${oldest + i}',
+            ]),
+          );
           final advanced = await client.loadQuickReviewStateRust();
           expect(
             (advanced['state'] as Map)['statuses'],

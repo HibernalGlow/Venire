@@ -39,6 +39,8 @@ on:
       - "vendor/Fushi"
       - "vendor/FlClash"
       - ".github/workflows/android.yml"
+      - ".github/workflows/ptilo-persistence.yml"
+      - "tools/ptilo_native/verify_persistence.sh"
 
 permissions:
   contents: read
@@ -59,7 +61,13 @@ defaults:
     working-directory: flutter/apps/unified
 
 jobs:
+  ptilo-persistence:
+    uses: ./.github/workflows/ptilo-persistence.yml
+    permissions:
+      contents: read
+
   build-android:
+    needs: ptilo-persistence
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
