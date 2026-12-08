@@ -1922,9 +1922,22 @@
       "kotlin_sources": [
         "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/settingsScreen/components/LicenseBottomSheet.kt"
       ],
-      "dart_files": [],
+      "dart_files": [
+        "vendor/ptilo/flutter/lib/features/settings/ptilo_settings_topic_dialogs.dart",
+        "vendor/ptilo/flutter/lib/features/settings/ptilo_license_text.g.dart"
+      ],
       "requires_backend": false,
-      "status": "NOT_STARTED"
+      "status": "PARTIAL",
+      "required_dart_symbols": [
+        "showPtiloLicenseBottomSheet",
+        "ptiloLicenseParagraphs"
+      ],
+      "test_files": [
+        "vendor/ptilo/flutter/test/ptilo_settings_dialogs_golden_test.dart"
+      ],
+      "required_test_anchors": [
+        "ptilo_license_bottom_sheet"
+      ]
     },
     {
       "id": "ui.widget.binding_record_widgets",
