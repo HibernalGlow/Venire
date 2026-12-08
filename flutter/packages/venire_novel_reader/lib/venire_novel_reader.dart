@@ -4,3 +4,4 @@ library;
 export 'src/rust_novel_native.dart'
     show ensureVenireNovelRustInitialized, isVenireNovelRustAvailable;
 export 'src/novel_reader_controller.dart';
+export 'src/paragraph_measurer.dart';

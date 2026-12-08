@@ -64,6 +64,12 @@ class NovelReaderController {
     );
   }
 
+  /// 各块显示文本（键为 block_index），供宿主测量器使用。
+  Future<Map<int, String>> blockTexts() async {
+    final m = _obj(await rust.blockTexts(handle: _h));
+    return {for (final e in m.entries) int.parse(e.key): '${e.value}'};
+  }
+
   Future<Map<String, Object?>> search(
     String query, {
     bool regex = false,

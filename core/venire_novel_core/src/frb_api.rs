@@ -73,6 +73,21 @@ pub fn document_info(handle: u64) -> String {
     })
 }
 
+/// 宿主测量所需的块显示文本：`{"<block_index>": "<text>"}`（跳过分页符/图片块）。
+pub fn block_texts(handle: u64) -> String {
+    with_entry(handle, |e| {
+        let m: HashMap<String, String> = e
+            .doc
+            .blocks
+            .iter()
+            .enumerate()
+            .filter(|(_, b)| !matches!(b.kind, BlockKind::PageBreak | BlockKind::Image))
+            .map(|(i, b)| (i.to_string(), String::from_utf16_lossy(&b.text)))
+            .collect();
+        serde_json::to_string(&m).unwrap_or_else(|_| "{}".into())
+    })
+}
+
 /// 增量测量协议第 1 步：返回缓存中尚缺的 `MeasureRequest[]`（JSON）。
 pub fn layout_measure_requests(handle: u64, width: f32, style_key: u64) -> String {
     with_entry(handle, |e| {
