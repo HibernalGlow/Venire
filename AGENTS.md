@@ -16,6 +16,7 @@
   - Kotlin 后端与 `core_jvm/ptilo_bridge` / `bridges/ptilo_bridge` 在 M0–M4 过渡期保留为兼容回退路径，仅由 Venire `unified` 装配；独立版 Ptilo（`vendor/ptilo/flutter`）已移除 Kotlin 业务后端与 `vendor/ptilo` Gradle 复合构建。两者都不再承载新增业务逻辑；严禁在 Dart 或 Kotlin 适配层再写一份平行真源。Room 数据原地接管、单写入权与四象限验证按 ADR-0018 执行。
   - 独立版 Ptilo Android 宿主只保留平台薄壳 Kotlin：`MainActivity`、`FreyaStoreHost` / `RossiFilePickerHost` 的权限与 SAF 文件选择、`PtiloRefreshRateHost` 高刷、rustls-platform-verifier 的 Context 初始化、`PtiloAndroidBridgeHost` 的 FRB 宿主初始化。这是 Flutter Android 平台机制必需的薄壳，不承载业务逻辑，不得再引入 Kotlin 业务模块或 `includeBuild("vendor/ptilo")`。
 - **Ptilo 前端 1:1 UI 复刻 + 公共组件复用**：
+  - **真实 UI 代码位置（当前现状）**：`flutter/modules/module_ptilo/lib` 目前基本没有业务代码（仅 `module_ptilo.dart`、`ptilo_locale_host.dart`、生成的 `i18n/strings.g.dart`）。画师页等真实 Ptilo Flutter UI 实现位于子模块 `vendor/ptilo/flutter/lib`，画师页核心文件集中在 `features/detail/`：`ptilo_artist_workspace.dart`、`ptilo_artist_workspace_profile.dart`、`ptilo_artist_related_sheet.dart`、`ptilo_artist_selection_bar.dart`、`ptilo_artist_and_tag_badges.dart`。排查/修改画师页等 Ptilo UI 时先到该子模块查找，不要在空的 `module_ptilo/lib` 里找实现，也不要在 Venire 主仓再复制一份；改动遵循「先子后主」（ADR-0003），在 `vendor/ptilo` 的 `venire` 分支提交后回主仓更新 gitlink。
   - `flutter/modules/module_ptilo` 1:1 复刻原版 Ptilo 的 UI 交互与信息密度，但必须复用 Venire 公共组件（`venire_design_system`、`venire_shell_ui`、`venire_workspace_bubbles`、`venire_bento_detail`、`venire_quick_review`、`venire_network_direct`、`venire_contracts`、`venire_widget_board`），不得重复造轮子。
   - **阅读器组件原地复用红线（[ADR-0004](docs/adr/0004-source-contracts-prisma-and-engines.md)）**：不是跨模块跳转移交，而是通过 `venire_shell_ui` 的 `VenireImageReaderHost` 原地直接内嵌 **Rossi** 的 `ComicReadPage` 组件、通过 `VenireNovelReaderHost` 原地直接内嵌 **Fushi** 的小说阅读器组件（保持 4 层隔离，不跨模块 import），严禁在 `module_ptilo` 重复重写 Ptilo CMP 的图片/漫画/小说阅读器界面。
 
@@ -76,3 +77,8 @@
 - **禁止 UI 层硬编码中文**：所有面向用户的字符串（含带插值的，如「稍后 N」）必须走 `context.t.xxx` 占位符语法，不得在 `lib/` 下写中文字面量；测试断言中的中文文本必须跟随 key，不得依赖语言环境假设。
 - **外壳接线**：Flutter 分发壳（如 `flutter/apps/unified`）`main.dart` 必须接 `LocaleSettings` 初始化与 `localizationsDelegates`（含 `flutter_localizations` 的 Material/Cupertino 委托），系统 locale 解析复用 rossi 的 ICU4X 方案（`system_locale_service.dart` 模式）。
 - **原版对照**：原版 Ptilo（`vendor/ptilo`）带多语言 strings.xml，Venire 侧不强制全量移植；1:1 视觉对账以 `zh_CN` 为基线语言进行。
+
+## 6. 代码复用与许可证
+
+- **Venire 自有代码目前仍在开发、尚未确定对外许可证**：在 Venire 自有代码、模块与公共包之间复用、拷贝实现不受许可证顾虑约束，不必为「未来 License 会是什么」提前做隔离或抽象。
+- 该豁免仅限 Venire 自有代码。`vendor/` 下真实 git submodule（rossi、ptilo 及其嵌套的 pipixiv、pixiv-shaft 等）来自第三方上游，仍受各自上游许可证约束：从这些上游拷贝代码进 Venire 自有目录仍按上游许可证执行；venire 分支向上游反补/合并按 ADR-0003 处理。
