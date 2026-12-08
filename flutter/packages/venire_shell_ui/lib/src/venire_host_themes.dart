@@ -10,10 +10,12 @@ class VenireHostThemes {
     required VenireColorSchemes? systemColors,
     required Color? customSeedColor,
     required bool amoledBlack,
+    String? themePackId,
   }) {
     ThemeData build(Brightness brightness, ColorScheme? systemScheme) =>
         VenireTheme.build(
           brightness: brightness,
+          themePackId: themePackId,
           preset: preset,
           systemScheme: systemScheme,
           customSeedColor: customSeedColor,

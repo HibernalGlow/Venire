@@ -17,24 +17,30 @@ class VenireShellController extends ChangeNotifier {
     required VenirePalettePreset preset,
     required ValueChanged<ThemeMode> setThemeMode,
     required ValueChanged<VenirePalettePreset> setPreset,
+    String themePackId = ExpressiveThemePack.packId,
+    ValueChanged<String>? setThemePackId,
     bool amoledBlack = false,
     ValueChanged<bool>? setAmoledBlack,
     VenireMotionTier motionTier = VenireMotionTier.rich,
     ValueChanged<VenireMotionTier>? setMotionTier,
     VenireWindowService? windowService,
     Future<void> Function(String moduleId)? ensureModuleInitialized,
+    Object? Function(String moduleId)? lastErrorOf,
     CapabilityDispatcher? dispatcher,
   }) : _modules = modules,
        _embeddedModules = List.unmodifiable(embeddedModules),
        _activeModuleId = activeModuleId,
        _statusOf = statusOf,
+       _lastErrorOf = lastErrorOf,
        _switchToModule = switchToModule,
        _themeMode = themeMode,
        _preset = preset,
+       _themePackId = themePackId,
        _amoledBlack = amoledBlack,
        _motionTier = motionTier,
        _setThemeMode = setThemeMode,
        _setPreset = setPreset,
+       _setThemePackId = setThemePackId,
        _setAmoledBlack = setAmoledBlack,
        _setMotionTier = setMotionTier,
        _windowService = windowService,
@@ -45,13 +51,16 @@ class VenireShellController extends ChangeNotifier {
   final List<VenireUiModule> _embeddedModules;
   String _activeModuleId;
   ModuleStatus Function(String moduleId) _statusOf;
+  Object? Function(String moduleId)? _lastErrorOf;
   Future<void> Function(String moduleId) _switchToModule;
   ThemeMode _themeMode;
   VenirePalettePreset _preset;
+  String _themePackId;
   bool _amoledBlack;
   VenireMotionTier _motionTier;
   ValueChanged<ThemeMode> _setThemeMode;
   ValueChanged<VenirePalettePreset> _setPreset;
+  ValueChanged<String>? _setThemePackId;
   ValueChanged<bool>? _setAmoledBlack;
   ValueChanged<VenireMotionTier>? _setMotionTier;
   final VenireWindowService? _windowService;
@@ -67,6 +76,7 @@ class VenireShellController extends ChangeNotifier {
   String get activeModuleId => _activeModuleId;
   ThemeMode get themeMode => _themeMode;
   VenirePalettePreset get preset => _preset;
+  String get themePackId => _themePackId;
   bool get amoledBlack => _amoledBlack;
   VenireMotionTier get motionTier => _motionTier;
   bool get isDarkMode => _themeMode == ThemeMode.dark;
@@ -74,6 +84,8 @@ class VenireShellController extends ChangeNotifier {
   CapabilityDispatcher? get dispatcher => _dispatcher;
 
   ModuleStatus statusOf(String moduleId) => _statusOf(moduleId);
+
+  Object? lastErrorOf(String moduleId) => _lastErrorOf?.call(moduleId);
 
   Future<void> switchToModule(String moduleId) => _switchToModule(moduleId);
 
@@ -96,6 +108,8 @@ class VenireShellController extends ChangeNotifier {
 
   void setPreset(VenirePalettePreset preset) => _setPreset(preset);
 
+  void setThemePackId(String packId) => _setThemePackId?.call(packId);
+
   void setAmoledBlack(bool enabled) => _setAmoledBlack?.call(enabled);
 
   void setMotionTier(VenireMotionTier tier) => _setMotionTier?.call(tier);
@@ -114,14 +128,18 @@ class VenireShellController extends ChangeNotifier {
     required VenirePalettePreset preset,
     required ValueChanged<ThemeMode> setThemeMode,
     required ValueChanged<VenirePalettePreset> setPreset,
+    String? themePackId,
+    ValueChanged<String>? setThemePackId,
     bool? amoledBlack,
     ValueChanged<bool>? setAmoledBlack,
     VenireMotionTier? motionTier,
     ValueChanged<VenireMotionTier>? setMotionTier,
     Future<void> Function(String moduleId)? ensureModuleInitialized,
+    Object? Function(String moduleId)? lastErrorOf,
     CapabilityDispatcher? dispatcher,
     bool forceNotify = false,
   }) {
+    final nextThemePackId = themePackId ?? _themePackId;
     final nextAmoled = amoledBlack ?? _amoledBlack;
     final nextMotionTier = motionTier ?? _motionTier;
     final changed =
@@ -129,19 +147,27 @@ class VenireShellController extends ChangeNotifier {
         _activeModuleId != activeModuleId ||
         _themeMode != themeMode ||
         _preset != preset ||
+        _themePackId != nextThemePackId ||
         _amoledBlack != nextAmoled ||
         _motionTier != nextMotionTier ||
         _modules.length != modules.length;
     _modules = modules;
     _activeModuleId = activeModuleId;
     _statusOf = statusOf;
+    if (lastErrorOf != null) {
+      _lastErrorOf = lastErrorOf;
+    }
     _switchToModule = switchToModule;
     _themeMode = themeMode;
     _preset = preset;
+    _themePackId = nextThemePackId;
     _amoledBlack = nextAmoled;
     _motionTier = nextMotionTier;
     _setThemeMode = setThemeMode;
     _setPreset = setPreset;
+    if (setThemePackId != null) {
+      _setThemePackId = setThemePackId;
+    }
     if (setAmoledBlack != null) {
       _setAmoledBlack = setAmoledBlack;
     }

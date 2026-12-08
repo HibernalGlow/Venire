@@ -141,7 +141,9 @@ final class _MultiWindowCapabilityDispatcher implements CapabilityDispatcher {
   Future<CapabilityResult> dispatch(CapabilityRequest request) async {
     final result = await registry.dispatch(request);
     final handledBy = result.handledByModuleId;
-    if (result.success && handledBy != null) {
+    if (request is! DownloadMediaRequest &&
+        result.success &&
+        handledBy != null) {
       await onModuleActivated(handledBy);
     }
     return result;
