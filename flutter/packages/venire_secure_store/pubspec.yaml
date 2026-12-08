@@ -1,0 +1,16 @@
+name: venire_secure_store
+description: Venire 公共安全凭据存储（钥匙串 / Android Keystore / libsecret / DPAPI），供各模块保存会话 cookie、token 等敏感值，不落入设置 KV 明文。
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_secure_storage: ^10.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
