@@ -34,3 +34,14 @@
 - 检查 `material_3_expressive` 1.2.3 与 `ref/morph_expressive` 的宽版导航：允许选中才显示标签，仍为各目的地预留同宽槽位。`expressive_ui_kit` 0.3.2 的 `MENavigationBar` 同样不是选中项让位伸缩；其悬浮工具栏不是这类导航。`google_nav_bar` 5.0.7 有展开，却在切换动画期间显式锁定点击，不能用于快速反向切换。
 - `venire_design_system` 采用 MIT 授权的 `salomon_bottom_bar` 3.3.2。它以外部索引驱动同一行中各项的宽度和标签透明度，不锁点击，不接管路由。公共包装只提供悬浮表面、安全区、主题角色、无障碍标签和窄屏适配；动画由库执行。标签槽在超大文字下无法容纳内容时回退到 SDK `NavigationBar`，非底栏路由用无选中态的 SDK 图标按钮。
 - 验收覆盖 360/390 dp 下展开与收拢的中间帧、相邻项位置、动画中反向点击、非底栏路由、键盘与读屏语义、减少动效及放大文字。该版本用缓动和 tonal 选中背景，不是 Compose 的弹簧与按压变形；发布较久且标签槽高度固定，因此锁定版本，不在业务模块复制其实现。实机动效与原版视觉对账尚未完成。
+
+### 发现页下拉刷新
+
+- `m3_expressive` 的 `M3RefreshIndicator` 可设距离，却没有通知过滤或从顶部起手的选项；Flutter `RefreshIndicator` 支持从边缘起手，距离随视口计算，不可单独配置。发现页改用现有 `material_3_expressive` 1.2.3 的 `M3ERefreshIndicator.contained`，由组件负责拖拽反馈、动画和刷新周期。
+- 上游的 `onEdge` 仍允许在普通拖拽中途越过顶部后才开始刷新。公共包 `VenireTopEdgeRefresh` 只放行主滚动区从顶部开始的拖拽，保留宿主滚动物理和输入设备；发现页把组件的有效拉距设为 160 逻辑像素。`ptilo_discover_refresh_test.dart` 验证回顶后须重新下拉、短拉和反向收手取消、桌面滚轮不触发，以及达标松手才调用原后端刷新路径。
+
+### 艺术作品详情画布与底栏滚动交接
+
+- CMP 的 `SpatialAdaptiveGestures.kt` 在底栏展开后，将上推和从列表非顶端起手的纵拖交给列表；从顶端下拉则还原画布。同一拖动锁定后，每次增量作用于当前夹紧位置。
+- Flutter `SingleChildScrollView` 负责原生手势识别、滚动物理和惯性。`NestedScrollView` 用于协调两个滚动位置，刷新指示器则在达标时触发操作；两者都不能把这一整段顶端拖动交给非滚动的主图几何。`venire_bento_detail` 的 `DetailEdgeDragScrollController` 仅在手势从顶端向外起步时转发 `Drag` 生命周期，仍由原来的 `SpatialAdaptiveEngine` 和 `VenireMotion` 决定状态与吸附，不新增识别器或重写列表控件。
+- `ptilo_detail_vertical_drag_test.dart` 覆盖解码缓存键稳定、主图淡出后同手反向、点图打开阅读器以及列表滚动与顶端还原的交接。Widget 测试不替代双端实机帧时间对照。

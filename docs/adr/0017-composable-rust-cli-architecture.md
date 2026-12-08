@@ -42,6 +42,15 @@
 - 执行 `venire ptilo ...` 不加载 Rossi 本地推理引擎；
 - Ptilo 连接优先探测已运行的本机 Daemon Socket，未运行时再按需拉起短生命周期 `PtiloDaemonMain` 子进程，避免 SQLite 锁竞争与双倍内存开销。
 
+## 2026-12-08 修订（对齐 ADR-0018 / ADR-0021 / ADR-0023）
+
+随着 Ptilo 后端完成单 Rust 化（ADR-0018）、独立发行壳收归各自子模块（ADR-0021）以及共享 `.freya` 数据目录落地（ADR-0023），CLI Workspace 按以下四段重组，使各子模块可独立编译、测试与发行自己的 CLI 二进制，同时继续被 Venire 统一宿主零重复挂载：
+
+1. **共享协议层 `core/venire_cli_core`**：从 `cli/` 提升至 `core/`（与 `core/freya_core` 同级），承载 `CommandDescriptor`、`CliModule`、`CliHost`、`CapabilityRegistry` 与基于 `freya_core` 的 `VenireProfile`（支持 `--freya-root`、`--ptilo-db`）。
+2. **Ptilo 子模块自有 CLI `vendor/ptilo/rust/crates/ptilo-cli`**：同时输出 `ptilo_cli` 库（`PtiloCliModule`）与独立二进制 `ptilo`（`MountMode::RootPromoted`），直连同工作区 `ptilo-engine`，移除旧版 Kotlin NDJSON Daemon 占位代码，支持本地采集预设与采集数据导出导入、老版 `ptilo_room.db` 直导、ZIP 备份与三路云同步。
+3. **Rossi 子模块自有 CLI `vendor/rossi/rust/rossi_cli`**：纳入 `vendor/rossi/rust` Workspace `members`（保持 `default-members = ["."]` 不影响 `windcore` 构建），同时输出 `rossi_cli` 库（`RossiCliModule`）与独立二进制 `rossi`，零依赖 `windcore` FRB 胶水。
+4. **Venire 薄装配层 `cli/`**：收敛为 `venire-cli-cross` + `venire-cli`（`venire` 二进制），直接 path 依赖 `core/venire_cli_core`、`vendor/ptilo/rust/crates/ptilo-cli` 与 `vendor/rossi/rust/rossi_cli`，移除主仓冗余的 `rossi-cli`。
+
 ## 分阶段实施与验收
 
 - **M0（本阶段）**：落地 `cli/` Workspace、`venire-cli-core`、`venire-cli-rossi`、`venire-cli-ptilo`、`venire-cli-cross`、`venire-cli`、`rossi-cli` 完整骨架与单元测试，`venire` / `rossi` 双入口共享同一命令与能力注册表。
