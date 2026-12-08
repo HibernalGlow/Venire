@@ -39,6 +39,12 @@
 - **泳道模式（Ptilo 嵌在 Rossi 泳道面板内）**：点击作品后通过 `WorkspaceNavigationBridge.openReaderInLane(target)` 直接在中央阅读器泳道打开，保持左侧 Ptilo 浏览面板不被遮挡。
 - **独立模式（手机端 / 独立 Ptilo 窗口）**：通过 `venire_shell_ui` 的 `VenireImageReaderHost` / `VenireNovelReaderHost` 原地直接渲染 Rossi `ComicReadPage` / Fushi 小说阅读器组件，保持 4 层隔离（`module_ptilo` 不直接 import `module_rossi` 或 `module_fushi`）。
 
+### Ptilo 图片阅读器配置隔离与手动同步
+
+- Ptilo 全屏、泳道和「阅读器与操作」设置页使用同一份本机配置。配置与 Rossi 原生阅读器独立落盘，首次使用以当前 Rossi 配置为初值，之后互不跟随。
+- 配置复用 Rossi 的 `ReadSettingState` 和 `OperationBindingSettingState`，包括阅读模式、画面偏好、快捷键、手势与轮盘。Ptilo 不实现第二套设置模型或绑定引擎。
+- 「从 Rossi 导入」与「导出到 Rossi」是一次性、单向覆盖，先确认，再写入目标。不同步阅读历史、单本覆写、主题、账户或 OCR 服务配置等应用级数据。
+
 ### 5. 容器宽度驱动响应式（`VenireViewportScope`）
 
 - 禁止在可入泳道的业务模块中用 `MediaQuery.sizeOf(context).width` 判定手机/平板/桌面布局；

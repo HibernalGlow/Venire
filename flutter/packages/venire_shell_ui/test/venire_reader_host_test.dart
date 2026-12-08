@@ -9,6 +9,7 @@ final class _FakeReaderProviderModule
     implements VenireUiModule, VenireEmbeddedImageReaderProvider {
   int initCount = 0;
   int buildReaderCount = 0;
+  String? settingsConsumer;
 
   @override
   ModuleDescriptor get descriptor => const ModuleDescriptor(
@@ -61,7 +62,13 @@ final class _FakeReaderProviderModule
   }
 
   @override
-  Widget? buildImageReaderSettings(BuildContext context) => null;
+  Widget? buildImageReaderSettings(
+    BuildContext context, {
+    String? consumerModuleId,
+  }) {
+    settingsConsumer = consumerModuleId;
+    return const Text('Embedded image reader settings');
+  }
 }
 
 final class _FakeNovelProviderModule
@@ -184,6 +191,34 @@ final class _FakeCallerModule implements VenireUiModule {
 }
 
 void main() {
+  testWidgets('image reader settings host forwards the caller identity', (
+    tester,
+  ) async {
+    final rossi = _FakeReaderProviderModule();
+    await tester.pumpWidget(
+      VenireApp(
+        title: 'Venire',
+        preferredEntryModuleId: 'ptilo',
+        enablePlatformMenuBar: false,
+        modules: [rossi, _FakeCallerModule()],
+      ),
+    );
+    await tester.pumpAndSettle();
+    final launcher = tester.element(
+      find.byKey(const ValueKey('open_pushed_reader')),
+    );
+    Navigator.of(launcher).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(
+          body: VenireImageReaderSettingsHost(consumerModuleId: 'ptilo'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Embedded image reader settings'), findsOneWidget);
+    expect(rossi.settingsConsumer, 'ptilo');
+  });
+
   testWidgets('VenireApp resolves system and manual colors above all routes', (
     tester,
   ) async {
