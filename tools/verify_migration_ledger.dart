@@ -230,7 +230,13 @@ _KotlinTruth _discoverKotlinTruth(Directory root) {
     if (rel.contains('/timerScreen/') ||
         rel.contains('/motionshowcase/') ||
         rel.contains('/comic/') ||
-        rel.contains('/reader/')) {
+        rel.contains('/reader/') ||
+        // 番茄钟外壳与设置/统计页（Ptilo 未引用）；LicenseBottomSheet 由 PtiloAboutDetailPane 复用，保留
+        (rel.contains('/settingsScreen/') &&
+            !rel.endsWith('/LicenseBottomSheet.kt')) ||
+        rel.contains('/statsScreen/') ||
+        rel.endsWith('/ui/AppScreen.kt') ||
+        rel.endsWith('/ui/Screen.kt')) {
       continue;
     }
 
@@ -405,6 +411,17 @@ void _syncLedger(
       item.putIfAbsent('kind', () => _inferKindFromId(id));
     }
   }
+
+  // 剪除不再被发现、且尚无进展的 ui.* 陈旧条目（硬编码/有进展条目不动）
+  final before = orderedExisting.length;
+  orderedExisting.removeWhere((item) {
+    final id = item['id'] as String;
+    return id.startsWith('ui.') &&
+        !truth.items.containsKey(id) &&
+        item['status'] == 'NOT_STARTED';
+  });
+  final pruned = before - orderedExisting.length;
+  stdout.writeln('[sync] 剪除陈旧条目 $pruned 项。');
 
   var added = 0;
   for (final entry in truth.items.entries) {
