@@ -1,0 +1,6 @@
+/// Venire 领域无关小说阅读器（ADR-0025）。
+library;
+
+export 'src/rust_novel_native.dart'
+    show ensureVenireNovelRustInitialized, isVenireNovelRustAvailable;
+export 'src/novel_reader_controller.dart';
