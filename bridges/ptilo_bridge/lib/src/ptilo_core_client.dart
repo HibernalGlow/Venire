@@ -862,16 +862,67 @@ final class PtiloCoreClient
         .toList(growable: false);
   }
 
+  Future<Map<String, Object?>> getGestureConfig() async {
+    final resp = await transport.invoke('gesture.config.get');
+    _ensureOk(resp);
+    final res = resp.result;
+    if (res is Map) return res.cast<String, Object?>();
+    return const <String, Object?>{};
+  }
+
+  Future<Map<String, Object?>> setGestureConfig(
+    Map<String, Object?> config,
+  ) async {
+    final resp = await transport.invoke('gesture.config.set', {
+      'config': config,
+    });
+    _ensureOk(resp);
+    final res = resp.result;
+    if (res is Map) return res.cast<String, Object?>();
+    return const <String, Object?>{};
+  }
+
+  Future<Map<String, Object?>> previewGesturePoints(
+    List<Map<String, Object?>> points, {
+    List<String> activeScopes = const ['global'],
+  }) async {
+    final resp = await transport.invoke('gesture.preview', {
+      'points': points,
+      'activeScopes': activeScopes,
+    });
+    _ensureOk(resp);
+    final res = resp.result;
+    if (res is Map) return res.cast<String, Object?>();
+    return const <String, Object?>{};
+  }
+
+  Future<Map<String, Object?>> recognizeGesturePoints(
+    List<Map<String, Object?>> points, {
+    List<String> activeScopes = const ['global'],
+  }) async {
+    final resp = await transport.invoke('gesture.recognize', {
+      'points': points,
+      'activeScopes': activeScopes,
+    });
+    _ensureOk(resp);
+    final res = resp.result;
+    if (res is Map) return res.cast<String, Object?>();
+    return const <String, Object?>{};
+  }
+
   Future<PtiloGestureRecognition> recognizeGesture(
     List<({double x, double y})> points, {
     bool preview = false,
   }) async {
-    final resp = await transport.invoke('gesture.recognize', {
-      'preview': preview,
-      'points': [
-        for (final p in points) {'x': p.x, 'y': p.y, 'timestampMs': 0},
-      ],
-    });
+    final resp = await transport.invoke(
+      preview ? 'gesture.preview' : 'gesture.recognize',
+      {
+        'preview': preview,
+        'points': [
+          for (final p in points) {'x': p.x, 'y': p.y, 'timestampMs': 0},
+        ],
+      },
+    );
     _ensureOk(resp);
     return PtiloGestureRecognition.fromJson(
       resp.result! as Map<String, Object?>,

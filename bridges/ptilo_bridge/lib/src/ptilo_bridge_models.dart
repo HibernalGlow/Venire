@@ -234,22 +234,59 @@ final class PtiloGestureRecognition {
     this.channel,
     this.rejectionReason,
     this.directionChain = const [],
+    this.outcome,
+    this.bindingActionId,
+    this.bindingLabel,
+    this.bestScore = 0.0,
   });
 
-  factory PtiloGestureRecognition.fromJson(Map<String, Object?> json) =>
-      PtiloGestureRecognition(
-        matched: (json['matched'] as bool?) ?? false,
-        templateId: json['templateId'] as String?,
-        displayName: json['displayName'] as String?,
-        symbol: json['symbol'] as String?,
-        score: (json['score'] as num?)?.toDouble() ?? 0.0,
-        channel: json['channel'] as String?,
-        rejectionReason: json['rejectionReason'] as String?,
-        directionChain:
-            (json['directionChain'] as List<Object?>? ?? const [])
-                .whereType<String>()
-                .toList(growable: false),
+  factory PtiloGestureRecognition.fromJson(Map<String, Object?> json) {
+    final recMap = json['recognition'];
+    final bindingMap = json['binding'];
+    final outcome = json['outcome'] as String?;
+    if (recMap is Map) {
+      final rec = recMap.cast<String, Object?>();
+      final status = (rec['status'] as String?) ?? '';
+      final isMatched = status == 'matched' || (rec['matched'] as bool?) == true;
+      final binding = bindingMap is Map ? bindingMap.cast<String, Object?>() : null;
+      return PtiloGestureRecognition(
+        matched: isMatched,
+        templateId: (rec['templateId'] ?? rec['bestCandidateId']) as String?,
+        displayName: rec['displayName'] as String?,
+        symbol: rec['symbol'] as String?,
+        score: (rec['score'] as num?)?.toDouble() ??
+            (rec['bestScore'] as num?)?.toDouble() ??
+            0.0,
+        channel: rec['channel'] as String?,
+        rejectionReason: (rec['reason'] ?? rec['rejectionReason']) as String?,
+        directionChain: (rec['directionChain'] as List<Object?>? ?? const [])
+            .map((e) => '$e')
+            .toList(growable: false),
+        outcome: outcome,
+        bindingActionId: binding?['actionId'] as String?,
+        bindingLabel: binding?['label'] as String?,
+        bestScore: (rec['bestScore'] as num?)?.toDouble() ??
+            (rec['score'] as num?)?.toDouble() ??
+            0.0,
       );
+    }
+    return PtiloGestureRecognition(
+      matched: (json['matched'] as bool?) ?? false,
+      templateId: json['templateId'] as String?,
+      displayName: json['displayName'] as String?,
+      symbol: json['symbol'] as String?,
+      score: (json['score'] as num?)?.toDouble() ?? 0.0,
+      channel: json['channel'] as String?,
+      rejectionReason: (json['rejectionReason'] ?? json['reason']) as String?,
+      directionChain: (json['directionChain'] as List<Object?>? ?? const [])
+          .whereType<String>()
+          .toList(growable: false),
+      outcome: outcome,
+      bestScore: (json['bestScore'] as num?)?.toDouble() ??
+          (json['score'] as num?)?.toDouble() ??
+          0.0,
+    );
+  }
 
   final bool matched;
   final String? templateId;
@@ -259,6 +296,10 @@ final class PtiloGestureRecognition {
   final String? channel;
   final String? rejectionReason;
   final List<String> directionChain;
+  final String? outcome;
+  final String? bindingActionId;
+  final String? bindingLabel;
+  final double bestScore;
 }
 
 final class PtiloDownloadTaskSummary {

@@ -1,0 +1,16 @@
+name: venire_gesture_commands
+description: Venire 通用单笔手势命令引擎 Flutter 适配层（无冲突跨平台触发、轨迹渲染、实时 HUD、录制测试画板与设置面板，供 Ptilo / Rossi / Unified 共享）
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  venire_design_system: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
