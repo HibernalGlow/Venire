@@ -159,6 +159,7 @@ Widget buildUnifiedApp({
           initialThemePackId: savedAppearance.themePackId,
           initialThemeMode: savedAppearance.themeMode,
           amoledBlack: savedAppearance.amoledBlack,
+          initialUseDynamicColor: savedAppearance.useDynamicColor,
           initialMotionTier: savedAppearance.motionTier,
           onPresetChanged: ptiloModule.settingsStore.persistShellPreset,
           onThemePackIdChanged:
@@ -166,6 +167,8 @@ Widget buildUnifiedApp({
           onThemeModeChanged: ptiloModule.settingsStore.persistShellThemeMode,
           onAmoledBlackChanged:
               ptiloModule.settingsStore.persistShellAmoledBlack,
+          onUseDynamicColorChanged:
+              ptiloModule.settingsStore.persistShellUseDynamicColor,
           onMotionTierChanged: ptiloModule.settingsStore.persistShellMotionTier,
           locale: locale,
           supportedLocales: PtiloLocaleHost.supportedLocales,

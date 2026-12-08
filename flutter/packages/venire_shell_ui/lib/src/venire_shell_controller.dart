@@ -21,6 +21,8 @@ class VenireShellController extends ChangeNotifier {
     ValueChanged<String>? setThemePackId,
     bool amoledBlack = false,
     ValueChanged<bool>? setAmoledBlack,
+    bool useDynamicColor = true,
+    ValueChanged<bool>? setUseDynamicColor,
     VenireMotionTier motionTier = VenireMotionTier.rich,
     ValueChanged<VenireMotionTier>? setMotionTier,
     VenireWindowService? windowService,
@@ -37,11 +39,13 @@ class VenireShellController extends ChangeNotifier {
        _preset = preset,
        _themePackId = themePackId,
        _amoledBlack = amoledBlack,
+       _useDynamicColor = useDynamicColor,
        _motionTier = motionTier,
        _setThemeMode = setThemeMode,
        _setPreset = setPreset,
        _setThemePackId = setThemePackId,
        _setAmoledBlack = setAmoledBlack,
+       _setUseDynamicColor = setUseDynamicColor,
        _setMotionTier = setMotionTier,
        _windowService = windowService,
        _ensureModuleInitialized = ensureModuleInitialized,
@@ -57,11 +61,13 @@ class VenireShellController extends ChangeNotifier {
   VenirePalettePreset _preset;
   String _themePackId;
   bool _amoledBlack;
+  bool _useDynamicColor;
   VenireMotionTier _motionTier;
   ValueChanged<ThemeMode> _setThemeMode;
   ValueChanged<VenirePalettePreset> _setPreset;
   ValueChanged<String>? _setThemePackId;
   ValueChanged<bool>? _setAmoledBlack;
+  ValueChanged<bool>? _setUseDynamicColor;
   ValueChanged<VenireMotionTier>? _setMotionTier;
   final VenireWindowService? _windowService;
   Future<void> Function(String moduleId)? _ensureModuleInitialized;
@@ -78,6 +84,9 @@ class VenireShellController extends ChangeNotifier {
   VenirePalettePreset get preset => _preset;
   String get themePackId => _themePackId;
   bool get amoledBlack => _amoledBlack;
+
+  /// 系统动态取色是否启用（Expressive 与 Energy 共用）。
+  bool get useDynamicColor => _useDynamicColor;
   VenireMotionTier get motionTier => _motionTier;
   bool get isDarkMode => _themeMode == ThemeMode.dark;
   VenireWindowService? get windowService => _windowService;
@@ -112,6 +121,9 @@ class VenireShellController extends ChangeNotifier {
 
   void setAmoledBlack(bool enabled) => _setAmoledBlack?.call(enabled);
 
+  void setUseDynamicColor(bool enabled) =>
+      _setUseDynamicColor?.call(enabled);
+
   void setMotionTier(VenireMotionTier tier) => _setMotionTier?.call(tier);
 
   void cyclePreset() {
@@ -132,6 +144,8 @@ class VenireShellController extends ChangeNotifier {
     ValueChanged<String>? setThemePackId,
     bool? amoledBlack,
     ValueChanged<bool>? setAmoledBlack,
+    bool? useDynamicColor,
+    ValueChanged<bool>? setUseDynamicColor,
     VenireMotionTier? motionTier,
     ValueChanged<VenireMotionTier>? setMotionTier,
     Future<void> Function(String moduleId)? ensureModuleInitialized,
@@ -141,6 +155,7 @@ class VenireShellController extends ChangeNotifier {
   }) {
     final nextThemePackId = themePackId ?? _themePackId;
     final nextAmoled = amoledBlack ?? _amoledBlack;
+    final nextDynamic = useDynamicColor ?? _useDynamicColor;
     final nextMotionTier = motionTier ?? _motionTier;
     final changed =
         forceNotify ||
@@ -149,6 +164,7 @@ class VenireShellController extends ChangeNotifier {
         _preset != preset ||
         _themePackId != nextThemePackId ||
         _amoledBlack != nextAmoled ||
+        _useDynamicColor != nextDynamic ||
         _motionTier != nextMotionTier ||
         _modules.length != modules.length;
     _modules = modules;
@@ -162,6 +178,7 @@ class VenireShellController extends ChangeNotifier {
     _preset = preset;
     _themePackId = nextThemePackId;
     _amoledBlack = nextAmoled;
+    _useDynamicColor = nextDynamic;
     _motionTier = nextMotionTier;
     _setThemeMode = setThemeMode;
     _setPreset = setPreset;
@@ -170,6 +187,9 @@ class VenireShellController extends ChangeNotifier {
     }
     if (setAmoledBlack != null) {
       _setAmoledBlack = setAmoledBlack;
+    }
+    if (setUseDynamicColor != null) {
+      _setUseDynamicColor = setUseDynamicColor;
     }
     if (setMotionTier != null) {
       _setMotionTier = setMotionTier;
