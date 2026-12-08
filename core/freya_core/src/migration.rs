@@ -77,6 +77,10 @@ pub struct FreyaProjectPrepareResult {
     pub plugins_dir: Option<String>,
     pub models_dir: Option<String>,
     pub shared_models_dir: Option<String>,
+    #[serde(default)]
+    pub shared_metadata_dir: Option<String>,
+    #[serde(default)]
+    pub shared_downloads_dir: Option<String>,
     pub cache_dir: Option<String>,
     pub config_dir: Option<String>,
     pub logs_dir: Option<String>,
@@ -111,6 +115,8 @@ impl FreyaProjectPrepareResult {
             plugins_dir: Some(layout.project_plugins_dir(project).display().to_string()),
             models_dir: Some(layout.project_models_dir(project).display().to_string()),
             shared_models_dir: Some(layout.shared_models_dir().display().to_string()),
+            shared_metadata_dir: Some(layout.shared_metadata_dir().display().to_string()),
+            shared_downloads_dir: Some(layout.shared_downloads_dir().display().to_string()),
             cache_dir: Some(layout.project_cache_dir(project).display().to_string()),
             config_dir: Some(layout.project_config_dir(project).display().to_string()),
             logs_dir: Some(layout.project_logs_dir(project).display().to_string()),
@@ -144,6 +150,8 @@ impl FreyaProjectPrepareResult {
             plugins_dir: None,
             models_dir: None,
             shared_models_dir: None,
+            shared_metadata_dir: None,
+            shared_downloads_dir: None,
             cache_dir: None,
             config_dir: None,
             logs_dir: None,
