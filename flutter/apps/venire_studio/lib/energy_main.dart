@@ -1,0 +1,45 @@
+import 'package:flutter/material.dart';
+import 'package:venire_design_system/energy.dart';
+
+import 'src/energy_playground_page.dart';
+
+void main() {
+  runApp(const VenireEnergyStandaloneApp());
+}
+
+class VenireEnergyStandaloneApp extends StatefulWidget {
+  const VenireEnergyStandaloneApp({super.key});
+
+  @override
+  State<VenireEnergyStandaloneApp> createState() =>
+      _VenireEnergyStandaloneAppState();
+}
+
+class _VenireEnergyStandaloneAppState extends State<VenireEnergyStandaloneApp> {
+  Brightness _brightness = Brightness.dark;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = VenireEnergyTheme.buildThemeData(brightness: _brightness);
+    return MaterialApp(
+      title: 'Venire EnergyUI · Flutter Playground',
+      debugShowCheckedModeBanner: false,
+      theme: theme,
+      home: VenireEnergyPlaygroundPage(
+        brightness: _brightness,
+        onToggleBrightness: () => setState(() {
+          _brightness = _brightness == Brightness.dark
+              ? Brightness.light
+              : Brightness.dark;
+        }),
+        onOpenStudioCatalog: () {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('当前运行于独立 EnergyUI 预览入口 (lib/energy_main.dart)'),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
