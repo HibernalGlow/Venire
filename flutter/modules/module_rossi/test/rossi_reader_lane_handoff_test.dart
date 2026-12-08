@@ -1,0 +1,82 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:module_rossi/module_rossi.dart';
+import 'package:venire_contracts/venire_contracts.dart';
+import 'package:zephyr/service/reader/external_reader_chapters.dart';
+import 'package:zephyr/service/reader/external_reader_media.dart';
+import 'package:zephyr/workspace/workspace.dart';
+
+void main() {
+  test('Ptilo media reaches the real Rossi reader lane and preserves page identity', () async {
+    final rossi = RossiModule();
+    final workspace = WorkspaceCubit()..activateLane(LaneId.right);
+    final bridge = WorkspaceNavigationBridge.instance;
+    final open = workspace.openReader;
+    bridge.attachReader(open);
+    addTearDown(() async {
+      bridge.detachReader(open);
+      await workspace.close();
+      await rossi.dispose();
+    });
+
+    const urls = [
+      'https://example.invalid/first.png',
+      'https://example.invalid/second.png',
+    ];
+    OpenMediaRequest request(int page, {MediaReaderCollection? collection}) =>
+        OpenMediaRequest(
+          sourceId: 'pixiv',
+          uri: 'ptilo://illust/5314',
+          title: 'Work',
+          pageUrls: urls,
+          initialPage: page,
+          collection: collection,
+        );
+    expect((await rossi.handleCapability(request(0))).success, isTrue);
+    final first = workspace.state.readerTarget!;
+    expect(workspace.state.activeLaneId, LaneId.reader);
+    expect(first.comicId, '5314');
+    expect(
+      ExternalReaderMediaRegistry.instance.lookup('pixiv', '5314')?.pageUrls,
+      urls,
+    );
+
+    final group = MediaReaderCollection(
+      title: 'Group',
+      chapters: [
+        MediaReaderChapter(
+          key: 'pixiv/5314',
+          title: 'Work',
+          resolve: () async => request(0),
+        ),
+        MediaReaderChapter(
+          key: 'pixiv/5315',
+          title: 'Another work',
+          resolve: () async => const OpenMediaRequest(
+            sourceId: 'pixiv',
+            uri: 'ptilo://illust/5315',
+            pageUrls: ['https://example.invalid/other.png'],
+          ),
+        ),
+      ],
+      loadFailedLabel: 'Failed',
+    );
+    expect(
+      (await rossi.handleCapability(request(1, collection: group))).success,
+      isTrue,
+    );
+    final second = workspace.state.readerTarget!;
+    expect(second.identityKey, isNot(first.identityKey));
+    expect(second.chapterExtern[ExternalReaderMediaRegistry.initialPageKey], 1);
+    expect(second.displayTitle, 'Group');
+    final collection = second.comicInfo as ExternalReaderChapterCollection;
+    final session = ExternalReaderChapterSession(collection);
+    addTearDown(session.dispose);
+    expect(session.entry.initialPage, 1);
+    expect(session.launch.snapshot.chapter.pages, hasLength(2));
+    await session.openAdjacent(previous: false);
+    expect(session.launch.snapshot.chapter.pages, hasLength(1));
+    expect(session.entry.comicId, '5315');
+    expect(workspace.state.readerTarget, same(second));
+    expect(workspace.state.activeLaneId, LaneId.reader);
+  });
+}

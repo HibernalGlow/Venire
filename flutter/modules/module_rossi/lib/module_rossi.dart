@@ -11,6 +11,8 @@ import 'package:zephyr/main.dart' as full_rossi;
 import 'package:zephyr/page/comic_read/view/comic_read.dart';
 import 'package:zephyr/page/setting/embedded_reader_settings_panel.dart';
 import 'package:zephyr/service/open_intent/open_intents.dart';
+import 'package:zephyr/service/download/external_comic_download.dart';
+import 'package:zephyr/service/reader/external_reader_chapters.dart';
 import 'package:zephyr/service/reader/external_reader_media.dart';
 import 'package:zephyr/service/venire_workspace_scope.dart';
 import 'package:zephyr/workspace/workspace.dart';
@@ -42,16 +44,14 @@ final class RossiModule
   Widget? _embeddedRossiApp;
   WorkspaceReaderTarget? _pendingReaderTarget;
   bool _ptiloPanelRegistered = false;
+  int _readerSessionSerial = 0;
 
   @override
   ModuleDescriptor get descriptor => const ModuleDescriptor(
     id: 'rossi',
     displayName: 'Rossi',
     summary: '漫画阅读器 · 泳道工作区 · Rust 解码与成品页 OCR 翻译',
-    capabilities: {
-      ModuleCapability.mangaReader,
-      ModuleCapability.ocrTranslate,
-    },
+    capabilities: {ModuleCapability.mangaReader, ModuleCapability.ocrTranslate},
   );
 
   @override
@@ -75,7 +75,8 @@ final class RossiModule
 
   ExternalReaderMediaEntry _toExternalEntry(OpenMediaRequest request) {
     final delegate = request.sessionDelegate;
-    return ExternalReaderMediaEntry(
+    late final ExternalReaderMediaEntry entry;
+    entry = ExternalReaderMediaEntry(
       sourceId: request.sourceId,
       comicId: _extractExternalComicId(request),
       title: (request.title?.trim().isNotEmpty ?? false)
@@ -96,10 +97,13 @@ final class RossiModule
       onToggleBookmark: delegate?.onToggleBookmark,
       onToggleKeep: delegate?.onToggleKeep,
       onToggleWatchLater: delegate?.onToggleWatchLater,
-      onDownload: delegate?.onDownload,
+      onDownload: request.pageUrls.isNotEmpty
+          ? () => ExternalComicDownload.enqueue(entry)
+          : delegate?.onDownload,
       onOpenAuthor: delegate?.onOpenAuthor,
       onOpenTag: delegate?.onOpenTag,
     );
+    return entry;
   }
 
   @override
@@ -125,29 +129,64 @@ final class RossiModule
     ColorScheme? colorScheme,
   }) {
     if (!embeddedFullRossi) return null;
-    final target = ExternalReaderMediaRegistry.instance.buildReaderTarget(
-      _toExternalEntry(request),
-    );
+    final target = _targetFor(request);
     return full_rossi.buildEmbeddedRossiReaderWidget(
-      ComicReadPage(
-        comicId: target.comicId,
-        order: target.order,
-        epsNumber: target.epsNumber,
-        chapterId: target.chapterId,
-        requestId: target.requestId,
-        storageChapterId: target.storageChapterId,
-        logicalKey: target.logicalKey,
-        chapterExtern: target.chapterExtern,
-        from: target.from,
-        type: target.type,
-        comicInfo: target.comicInfo,
-        stringSelectCubit: target.stringSelectCubit,
-      ),
+      _readerPage(target),
       colorScheme: colorScheme,
       isolateNavigator: true,
       navigatorIdentityKey: target.identityKey,
     );
   }
+
+  WorkspaceReaderTarget _targetFor(OpenMediaRequest request) {
+    final first = _toExternalEntry(request);
+    final collection = request.collection;
+
+    ExternalReaderChapter toChapter(MediaReaderChapter chapter) =>
+        ExternalReaderChapter(
+          key: chapter.key,
+          title: chapter.title,
+          resolve: () async => _toExternalEntry(await chapter.resolve()),
+        );
+
+    final loadMore = collection?.loadMore;
+    return ExternalReaderMediaRegistry.instance.buildReaderTarget(
+      first,
+      sessionKey: ++_readerSessionSerial,
+      collection: collection == null || collection.chapters.isEmpty
+          ? null
+          : ExternalReaderChapterCollection(
+              title: collection.title,
+              chapters: collection.chapters.map(toChapter).toList(),
+              first: first,
+              loadFailedLabel: collection.loadFailedLabel,
+              loadMore: loadMore == null
+                  ? null
+                  : () async {
+                      final page = await loadMore();
+                      return (
+                        chapters: page.chapters.map(toChapter).toList(),
+                        hasMore: page.hasMore,
+                      );
+                    },
+            ),
+    );
+  }
+
+  Widget _readerPage(WorkspaceReaderTarget target) => ComicReadPage(
+    comicId: target.comicId,
+    order: target.order,
+    epsNumber: target.epsNumber,
+    chapterId: target.chapterId,
+    requestId: target.requestId,
+    storageChapterId: target.storageChapterId,
+    logicalKey: target.logicalKey,
+    chapterExtern: target.chapterExtern,
+    from: target.from,
+    type: target.type,
+    comicInfo: target.comicInfo,
+    stringSelectCubit: target.stringSelectCubit,
+  );
 
   @override
   Widget? buildImageReaderSettings(BuildContext context) {
@@ -157,7 +196,9 @@ final class RossiModule
         child: ListTile(
           leading: Icon(Icons.menu_book_rounded),
           title: Text('Rossi 图片与漫画阅读器设置（测试桩）'),
-          subtitle: Text('直接复用 Rossi GlobalSettingCubit 与 operation_binding_core'),
+          subtitle: Text(
+            '直接复用 Rossi GlobalSettingCubit 与 operation_binding_core',
+          ),
         ),
       );
     }
@@ -192,12 +233,22 @@ final class RossiModule
 
   @override
   Future<CapabilityResult> handleCapability(CapabilityRequest request) async {
+    if (request is DownloadMediaRequest) {
+      if (!embeddedFullRossi)
+        return CapabilityResult.unhandled('Rossi download queue unavailable');
+      final entry = _toExternalEntry(request.media);
+      if (!await ExternalComicDownload.enqueue(entry)) {
+        return CapabilityResult.failed(
+          handledByModuleId: descriptor.id,
+          error: 'No downloadable pages',
+        );
+      }
+      return CapabilityResult.ok(handledByModuleId: descriptor.id);
+    }
     if (request is OpenMediaRequest) {
       if (embeddedFullRossi) {
         if (_isStructuredExternalMedia(request)) {
-          final target = ExternalReaderMediaRegistry.instance.buildReaderTarget(
-            _toExternalEntry(request),
-          );
+          final target = _targetFor(request);
           _handoffQueue.value = const [];
           _openExternalMediaTarget(target);
         } else {

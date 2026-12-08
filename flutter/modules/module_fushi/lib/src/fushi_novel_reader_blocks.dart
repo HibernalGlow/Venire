@@ -1,6 +1,80 @@
 part of 'fushi_novel_reader_view.dart';
 
 extension _FushiNovelReaderBlocks on _FushiEmbeddedNovelReaderViewState {
+  Widget _buildPageSlivers(
+    BuildContext context,
+    FushiNovelPage page,
+    Color fg,
+    ColorScheme scheme,
+  ) {
+    final req = widget.request;
+    final delegate = req.sessionDelegate;
+    final chapterTitle = page.chapterTitle;
+    final lastPage = _currentPage == _pages.length - 1;
+    return SliverMainAxisGroup(
+      slivers: [
+        if (_currentPage == 0 &&
+            ((req.description ?? '').trim().isNotEmpty || req.tags.isNotEmpty))
+          SliverToBoxAdapter(
+            child: _buildIntroMetaCard(
+              context,
+              req: req,
+              delegate: delegate,
+              fg: fg,
+              scheme: scheme,
+            ),
+          ),
+        if (chapterTitle != null && chapterTitle.isNotEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Text(
+                chapterTitle,
+                style: Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(color: fg, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+        SliverList.builder(
+          key: ValueKey(_currentPage),
+          itemCount: page.paragraphs.length,
+          itemBuilder: (context, index) => _buildParagraphBlock(
+            context,
+            page.paragraphs[index],
+            index: index,
+            fg: fg,
+            scheme: scheme,
+          ),
+        ),
+        if (lastPage &&
+            (req.onOpenPrevChapter != null || req.onOpenNextChapter != null))
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 20),
+              child: _buildChapterNavRow(context, req, scheme),
+            ),
+          ),
+        if (lastPage && req.tags.isNotEmpty && delegate?.onOpenTag != null)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final tag in req.tags.take(12))
+                    ActionChip(
+                      label: Text('#$tag'),
+                      onPressed: () => delegate!.onOpenTag!(tag),
+                    ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _buildIntroMetaCard(
     BuildContext context, {
     required OpenNovelRequest req,
@@ -46,10 +120,8 @@ extension _FushiNovelReaderBlocks on _FushiEmbeddedNovelReaderViewState {
                 overflow: _introExpanded
                     ? TextOverflow.visible
                     : TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: fg.withValues(alpha: 0.78),
-                  height: 1.55,
-                ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: fg.withValues(alpha: 0.78), height: 1.55),
               ),
             ),
         ],
@@ -134,9 +206,7 @@ extension _FushiNovelReaderBlocks on _FushiEmbeddedNovelReaderViewState {
       future: future,
       builder: (context, snapshot) {
         final localPath = snapshot.data;
-        if (localPath != null &&
-            localPath.isNotEmpty &&
-            File(localPath).existsSync()) {
+        if (localPath != null && localPath.isNotEmpty) {
           return Image.file(
             File(localPath),
             fit: BoxFit.contain,
@@ -225,7 +295,10 @@ extension _FushiNovelReaderBlocks on _FushiEmbeddedNovelReaderViewState {
         child: Align(
           alignment: Alignment.centerLeft,
           child: ActionChip(
-            avatar: const Icon(Icons.subdirectory_arrow_right_rounded, size: 16),
+            avatar: const Icon(
+              Icons.subdirectory_arrow_right_rounded,
+              size: 16,
+            ),
             label: Text('跳转到第 $pageNumber 页'),
             onPressed: () => _goToPage(pageNumber - 1),
           ),
@@ -237,7 +310,9 @@ extension _FushiNovelReaderBlocks on _FushiEmbeddedNovelReaderViewState {
         .firstMatch(text);
     if (imgMatch != null) {
       final key = imgMatch.group(2)?.trim() ?? '';
-      final url = widget.request.embeddedImageUrls[key];
+      final kind = imgMatch.group(1)!.toLowerCase();
+      final urls = widget.request.embeddedImageUrls;
+      final url = urls['$kind:$key'] ?? urls[key];
       if (url != null && url.isNotEmpty) {
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),
