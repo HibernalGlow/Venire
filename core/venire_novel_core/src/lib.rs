@@ -3,6 +3,7 @@
 
 pub mod anchor;
 pub mod document;
+pub mod layout;
 pub mod marks;
 pub mod model;
 pub mod parse;
@@ -11,11 +12,14 @@ pub mod search;
 
 pub use anchor::Anchor;
 pub use document::Document;
+pub use layout::{LayoutCache, Line, MeasureRequest, MeasureResult, Measurer, Page, Viewport};
 pub use marks::Mark;
 pub use model::{Block, BlockKind, Chapter, ImageMarker, Span, U16Off, Utterance};
 pub use parse::{parse, parse_str};
 pub use prefs::Preferences;
 pub use search::{SearchHit, SearchResult};
 
+#[cfg(test)]
+mod layout_tests;
 #[cfg(test)]
 mod tests;
