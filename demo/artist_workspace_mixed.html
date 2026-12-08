@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ptilo 多站混合画师工作区 Demo v2</title>
+<style>
+:root{--bg:#f6f3f8;--card:#fff;--fg:#1d1b20;--mut:#6b6573;--pri:#6750a4;--pri-c:#e9ddff;--err:#b3261e;--line:#e4dfe9;--star:#f5a400}
+@media(prefers-color-scheme:dark){:root{--bg:#141218;--card:#1d1b20;--fg:#e6e0e9;--mut:#a59fae;--pri:#d0bcff;--pri-c:#4a4458;--line:#332f39}}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,"PingFang SC",sans-serif;background:var(--bg);color:var(--fg)}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.av{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#8e7cc3,#e6a1c4);display:grid;place-items:center;color:#fff;font-weight:700}
+.name{font-weight:600}.sub{color:var(--mut);font-size:12px}
+.grp{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;user-select:none}
+.grp button{border:0;background:transparent;color:var(--fg);padding:6px 12px;cursor:pointer;font:inherit;display:flex;gap:6px;align-items:center}
+.grp button+button{border-left:1px solid var(--line)}
+.grp button[aria-pressed=true]{background:var(--pri-c);font-weight:600}
+.grp button.focus{outline:2px solid var(--pri);outline-offset:-2px}
+.dot{width:8px;height:8px;border-radius:50%}.st-err{color:var(--err)}
+.spacer{flex:1}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:6px 12px;cursor:pointer;font:inherit}
+.btn.on{background:var(--pri-c);font-weight:600}.btn.pri{background:var(--pri);color:var(--card);border-color:var(--pri)}
+.btn:disabled{opacity:.4;cursor:default}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 14px 0}
+.search{flex:1;min-width:200px;display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;background:var(--card);padding:4px 12px}
+.search input{border:0;outline:0;background:transparent;color:var(--fg);font:inherit;flex:1}
+select{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:6px 10px;font:inherit}
+nav{display:flex;gap:6px;padding:8px 14px;flex-wrap:wrap}
+nav button{border:0;border-radius:999px;padding:6px 14px;background:transparent;color:var(--mut);cursor:pointer;font:inherit}
+nav button.on{background:var(--pri-c);color:var(--fg);font-weight:600}
+main{padding:4px 14px 90px}
+.banner{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:6px 0 10px;font-size:12px;color:var(--mut);display:flex;gap:12px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.card{background:var(--card);border-radius:14px;overflow:hidden;border:1px solid var(--line);position:relative}
+.thumb{aspect-ratio:3/4;display:grid;place-items:center;color:#fff;font-size:28px;font-weight:700}
+.fav{position:absolute;top:6px;right:6px;border:0;border-radius:50%;width:30px;height:30px;background:rgba(0,0,0,.35);color:#fff;cursor:pointer;font-size:16px}
+.fav.on{color:var(--star)}
+.meta{padding:8px}.t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+mark{background:var(--pri-c);color:inherit;border-radius:3px}
+.badges{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.bd{font-size:11px;padding:1px 7px;border-radius:999px;color:#fff}
+.also{font-size:11px;color:var(--mut);margin-top:3px}
+.list{display:flex;flex-direction:column;gap:8px}
+.row{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center}
+.conf{font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:3px 10px;cursor:pointer;background:var(--card);color:var(--fg);font:inherit}
+.chip.on{background:var(--pri-c);font-weight:600}
+.errbox{background:color-mix(in srgb,var(--err) 12%,var(--card));border:1px solid var(--err);border-radius:12px;padding:8px 12px;margin-bottom:8px;font-size:12px}
+.empty{text-align:center;color:var(--mut);padding:40px}
+.pagebar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:var(--card);border:1px solid var(--line);border-radius:999px;box-shadow:0 4px 18px rgba(0,0,0,.15);padding:6px;display:flex;gap:4px;align-items:center;z-index:6}
+.pagebar .cur{padding:0 12px;cursor:pointer;font-weight:600}
+dialog{border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--fg);padding:16px;width:min(360px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+.pgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:10px 0}
+.pgrid button{padding:8px 0}
+section h3{margin:14px 0 6px;font-size:13px;color:var(--mut)}
+kbd{border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
+</style>
+</head>
+<body>
+<header>
+  <div class="av">鸮</div>
+  <div><div class="name">alpha_owl</div><div class="sub" id="idsub"></div></div>
+  <div class="grp" id="srcs" role="group" aria-label="来源筛选（单击多选，双击聚焦）" title="单击：多选切换 · 双击：只看该站 / 再双击恢复"></div>
+  <div class="spacer"></div>
+  <label class="sub"><input type="checkbox" id="failToggle"> 模拟 e621 超时</label>
+  <button class="btn" id="followBtn">☆ 关注…</button>
+</header>
+<div class="toolbar">
+  <div class="search">🔍<input id="q" placeholder="在当前画师内搜索标题 / 标签（按 / 聚焦，Esc 清空）" autocomplete="off"><span class="sub" id="qcount"></span></div>
+  <select id="sort" aria-label="排序"></select>
+  <button class="btn" id="favOnly" aria-pressed="false">★ 只看收藏</button>
+</div>
+<nav id="tabs"></nav>
+<main id="main"></main>
+<div class="pagebar" id="pagebar">
+  <button class="btn" id="pFirst" title="首页">«</button>
+  <button class="btn" id="pPrev" title="上一页">‹</button>
+  <span class="cur" id="pCur" title="点击跳页"></span>
+  <button class="btn" id="pNext" title="下一页">›</button>
+  <button class="btn" id="pLast" title="末页">»</button>
+</div>
+<dialog id="picker">
+  <b>跳转到页</b>
+  <div class="pgrid" id="pgrid"></div>
+  <div style="display:flex;gap:6px"><input id="pInput" type="number" min="1" style="flex:1;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--fg)"><button class="btn pri" id="pGo">跳转</button><button class="btn" id="pClose">取消</button></div>
+</dialog>
+<script>
+const SOURCES={
+ pixiv:{name:'Pixiv',color:'#0096fa',caps:['works','manga','novels','tags','info'],sorts:['date_desc','date_asc','popular','title']},
+ fanbox:{name:'Fanbox·Pawchive',color:'#f4a300',caps:['works','attachments','tags','links','announcements','info'],sorts:['date_desc','date_asc','popular','title']},
+ patreon:{name:'Patreon·Kemono',color:'#e8533f',caps:['works','attachments','links','info'],sorts:['date_desc','date_asc','title']},
+ danbooru:{name:'Danbooru',color:'#7b5cd6',caps:['works','tags','info'],sorts:['date_desc','date_asc','popular','score']},
+ e621:{name:'e621',color:'#1f3c6e',caps:['works','tags'],sorts:['date_desc','date_asc','popular','score']}
+};
+const SORTS={date_desc:'最新优先',date_asc:'最早优先',popular:'收藏数',score:'评分（booru）',title:'标题 A→Z'};
+const TABS={works:'作品',manga:'漫画',novels:'小说',attachments:'附件/云盘',tags:'标签',links:'链接与身份',announcements:'公告',info:'信息'};
+const IDENTITY=[
+ {src:'pixiv',kind:'用户',id:'pixiv:123456',conf:'主身份',via:'—'},
+ {src:'fanbox',kind:'创作者',id:'pawchive:fanbox:456',conf:'高 0.97',via:'creator_links → pixiv.net/users/123456'},
+ {src:'patreon',kind:'创作者',id:'kemono:patreon:789',conf:'中 0.71',via:'同名 + twitter 链接'},
+ {src:'danbooru',kind:'标签',id:'danbooru:tag:alpha_owl',conf:'高 0.93',via:'画师 wiki URL 列表'},
+ {src:'e621',kind:'标签',id:'e621:tag:alpha_owl',conf:'低 0.42 · 建议',via:'仅同名，未自动合并'}
+];
+const ALL=Object.keys(SOURCES);
+const PER=18;
+const state={on:new Set(ALL),focused:null,saved:null,tab:'works',fail:false,tag:null,page:1,q:'',sort:'date_desc',favOnly:false,favs:new Set(),followed:new Set(['pixiv','local'])};
+const rnd=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)};
+const TAGS=['原创','猫头鹰','少女','风景','R-18','线稿','厚涂','月夜'];
+const TITLES=['月下猫头鹰','冬日小镇','夜行','羽毛习作','星空','雪原','灯塔','森林来信','窗边少女','晨雾'];
+function makeWorks(){const out=[];const t0=Date.parse('2026-12-08T12:00:00Z');
+ for(let i=0;i<140;i++){const src=ALL[rnd('s'+i)%ALL.length];
+  const w={id:src+':'+i,src,title:`${TITLES[rnd('n'+i)%TITLES.length]} #${i}`,time:t0-i*36e5*(5+rnd('t'+i)%20),pop:rnd('p'+i)%3000,score:rnd('c'+i)%500,tags:[...new Set([TAGS[rnd('a'+i)%8],TAGS[rnd('b'+i)%8]])],also:[]};
+  if(src==='pixiv'&&i%3===0)w.also=['danbooru'];if(src==='pixiv'&&i%5===0)w.also.push('e621');
+  if(src==='fanbox'&&i%4===0)w.cloud=true;out.push(w)}
+ [3,7,12,20,33].forEach(i=>state.favs.add(out[i].id));return out}
+const WORKS=makeWorks();
+const $=s=>document.querySelector(s);
+const live=k=>state.on.has(k)&&!(state.fail&&k==='e621');
+function activeCaps(){const c=new Set();for(const k of state.on)if(live(k))SOURCES[k].caps.forEach(x=>c.add(x));if(!c.size)c.add('works');return c}
+function activeSorts(){const s=new Set();for(const k of state.on)SOURCES[k].sorts.forEach(x=>s.add(x));return [...s]}
+/* ---- 来源：单击多选 / 双击聚焦 ---- */
+let clickTimer=null;
+function toggleSrc(k){if(state.focused){state.focused=null;state.saved=null}
+ state.on.has(k)?state.on.delete(k):state.on.add(k);if(!state.on.size)state.on.add(k);state.page=1;render()}
+function focusSrc(k){if(state.focused===k){state.on=new Set(state.saved||ALL);state.focused=null;state.saved=null}
+ else{if(!state.focused)state.saved=[...state.on];state.focused=k;state.on=new Set([k])}state.page=1;render()}
+function renderSrcs(){const g=$('#srcs');g.innerHTML='';
+ const all=document.createElement('button');all.textContent='全部';all.setAttribute('aria-pressed',state.on.size===ALL.length);
+ all.onclick=()=>{state.on=new Set(ALL);state.focused=null;state.saved=null;state.page=1;render()};g.append(all);
+ for(const[k,s]of Object.entries(SOURCES)){const b=document.createElement('button');const failed=state.fail&&k==='e621';
+  b.innerHTML=`<span class=dot style="background:${s.color}"></span>${s.name}${failed?' <span class=st-err title="超时，其他来源不受影响">⚠</span>':''}${state.focused===k?' 🎯':''}`;
+  b.setAttribute('aria-pressed',state.on.has(k));if(state.focused===k)b.classList.add('focus');
+  b.onclick=()=>{clearTimeout(clickTimer);clickTimer=setTimeout(()=>toggleSrc(k),220)};
+  b.ondblclick=()=>{clearTimeout(clickTimer);focusSrc(k)};g.append(b)}
+ $('#idsub').textContent=state.focused?`已聚焦 ${SOURCES[state.focused].name} · 再双击恢复之前的选择`:`统一身份 · 4 个来源已关联 · 1 条待确认`}
+function renderTabs(){const caps=activeCaps();const n=$('#tabs');n.innerHTML='';
+ if(!caps.has(state.tab))state.tab='works';
+ for(const[k,l]of Object.entries(TABS)){if(!caps.has(k))continue;const b=document.createElement('button');b.textContent=l;b.className=state.tab===k?'on':'';b.onclick=()=>{state.tab=k;state.page=1;render()};n.append(b)}}
+function renderSort(){const s=$('#sort');const opts=activeSorts();if(!opts.includes(state.sort))state.sort='date_desc';
+ s.innerHTML=opts.map(o=>`<option value=${o} ${o===state.sort?'selected':''}>${SORTS[o]}</option>`).join('');
+ $('#favOnly').classList.toggle('on',state.favOnly);$('#favOnly').setAttribute('aria-pressed',state.favOnly);
+ $('#followBtn').textContent=state.followed.size?`★ 已关注 ${state.followed.size}`:'☆ 关注…'}
+function badge(k){const s=SOURCES[k];return `<span class=bd style="background:${s.color}">${s.name}</span>`}
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function hl(s){const e=esc(s);if(!state.q)return e;const q=esc(state.q).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');return e.replace(new RegExp(q,'gi'),m=>`<mark>${m}</mark>`)}
+function query(extra){const q=state.q.trim().toLowerCase();
+ let ws=WORKS.filter(w=>live(w.src)&&(!state.tag||w.tags.includes(state.tag))&&(!state.favOnly||state.favs.has(w.id))&&(!q||w.title.toLowerCase().includes(q)||w.tags.some(t=>t.toLowerCase().includes(q))));
+ if(extra)ws=ws.filter(extra);
+ const cmp={date_desc:(a,b)=>b.time-a.time,date_asc:(a,b)=>a.time-b.time,popular:(a,b)=>b.pop-a.pop,score:(a,b)=>b.score-a.score,title:(a,b)=>a.title.localeCompare(b.title,'zh')}[state.sort];
+ return ws.sort(cmp)}
+let lastTotalPages=1;
+function renderWorks(m,filter,head=''){const ws=query(filter);const pages=Math.max(1,Math.ceil(ws.length/PER));lastTotalPages=pages;
+ if(state.page>pages)state.page=pages;const slice=ws.slice((state.page-1)*PER,state.page*PER);
+ $('#qcount').textContent=state.q?`${ws.length} 条`:'';
+ const chips=[state.tag&&`标签：${esc(state.tag)} <a href=# data-clear=tag>清除</a>`,state.q&&`搜索：「${esc(state.q)}」 <a href=# data-clear=q>清除</a>`,state.favOnly&&`只看收藏 <a href=# data-clear=fav>关闭</a>`].filter(Boolean);
+ m.innerHTML=head+(state.fail&&state.on.has('e621')?`<div class=errbox>e621 请求超时（已隔离），其余来源正常显示。 <button class=btn data-retry>重试</button></div>`:'')+
+ `<div class=banner><span>复合游标：${[...state.on].filter(live).map(k=>`${k}@p${state.page}`).join(' · ')}</span><span>排序：${SORTS[state.sort]}（各站服务端排序后归并）</span><span>共 ${ws.length} 条 · ${pages} 页</span>${chips.map(c=>`<span>${c}</span>`).join('')}</div>`+
+ (slice.length?`<div class=grid>${slice.map(w=>`<div class=card><div class=thumb style="background:linear-gradient(160deg,${SOURCES[w.src].color},#222)">${w.id.split(':')[1]}</div><button class="fav ${state.favs.has(w.id)?'on':''}" data-fav="${w.id}" title="收藏">${state.favs.has(w.id)?'★':'☆'}</button><div class=meta><div class=t>${hl(w.title)}${w.cloud?' ☁':''}</div><div class=sub>${new Date(w.time).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} · ♥${w.pop}${w.src==='danbooru'||w.src==='e621'?' · ▲'+w.score:''}</div><div class=sub>${w.tags.map(hl).join(' · ')}</div><div class=badges>${badge(w.src)}</div>${w.also.length?`<div class=also>也见于 ${w.also.map(a=>SOURCES[a].name).join(' / ')}</div>`:''}</div></div>`).join('')}</div>`:`<div class=empty>${state.favOnly?'当前条件下没有收藏的作品':'没有匹配的作品'}</div>`);
+ renderPagebar(true)}
+function renderPagebar(show){const pb=$('#pagebar');pb.style.display=show?'flex':'none';if(!show)return;
+ $('#pCur').textContent=`${state.page} / ${lastTotalPages}`;
+ $('#pFirst').disabled=$('#pPrev').disabled=state.page<=1;$('#pNext').disabled=$('#pLast').disabled=state.page>=lastTotalPages}
+function gotoPage(p){state.page=Math.min(Math.max(1,p|0),lastTotalPages);render();scrollTo({top:0})}
+function render(){renderSrcs();renderTabs();renderSort();const m=$('#main');
+ switch(state.tab){
+  case 'works':renderWorks(m);break;
+  case 'manga':case 'novels':renderWorks(m,w=>w.src==='pixiv',`<div class=banner>仅 Pixiv 提供此能力。</div>`);break;
+  case 'attachments':renderWorks(m,w=>w.cloud||w.src==='patreon');break;
+  case 'tags':{renderPagebar(false);const by={};query().forEach(w=>w.tags.forEach(t=>{by[t]=by[t]||{};by[t][w.src]=(by[t][w.src]||0)+1}));
+   m.innerHTML=`<section><h3>合并标签（点击筛选作品流）</h3><div class=chips>${Object.entries(by).map(([t,o])=>`<button class="chip ${state.tag===t?'on':''}" data-tag="${esc(t)}">${hl(t)} · ${Object.values(o).reduce((a,b)=>a+b,0)} <span class=sub>${Object.keys(o).join('/')}</span></button>`).join('')||'<span class=sub>无</span>'}</div></section>`;break}
+  case 'links':renderPagebar(false);m.innerHTML=`<section><h3>身份关联（Rust ArtistIdentity）</h3><div class=list>${IDENTITY.filter(x=>state.on.has(x.src)).map(x=>`<div class=row>${badge(x.src)}<div style="flex:1"><div>${x.kind} · <code>${x.id}</code></div><div class=sub>依据：${x.via}</div></div><span class=conf>${x.conf}</span>${x.conf.includes('建议')?'<button class="btn pri" data-merge>确认合并</button>':'<button class=btn>拆分</button>'}</div>`).join('')}</div></section><section><h3>外链（creator_links）</h3><div class=chips><span class=chip>pixiv.net/users/123456</span><span class=chip>x.com/alpha_owl</span><span class=chip>fanbox.cc/@alpha_owl</span></div></section>`;break;
+  case 'announcements':renderPagebar(false);m.innerHTML=`<div class=list>${['12月合集已上传，含 PSD','冬季休刊通知','新连载《月夜猫头鹰》预告'].filter(a=>!state.q||a.includes(state.q)).map((a,i)=>`<div class=row>${badge('fanbox')}<div style="flex:1">${hl(a)}<div class=sub>2026-12-0${7-i*2}</div></div></div>`).join('')||'<div class=empty>没有匹配的公告</div>'}</div>`;break;
+  case 'info':renderPagebar(false);m.innerHTML=`<div class=list>${[['简介','插画师，主画猫头鹰与夜景','pixiv'],['作品数','Pixiv 312 · Fanbox 88 · Danbooru 540','danbooru'],['赞助档位','¥500 / ¥1500','fanbox'],['Patreon 档位','$5 / $15','patreon']].filter(r=>state.on.has(r[2])).map(r=>`<div class=row><b style="width:90px">${r[0]}</b><div style="flex:1">${r[1]}</div>${badge(r[2])}</div>`).join('')}</div>`;break}}
+/* ---- 事件 ---- */
+$('#main').addEventListener('click',e=>{const t=e.target.closest('[data-fav],[data-tag],[data-clear],[data-retry],[data-merge]');if(!t)return;e.preventDefault();
+ if(t.dataset.fav){const id=t.dataset.fav;state.favs.has(id)?state.favs.delete(id):state.favs.add(id)}
+ else if(t.dataset.tag!==undefined){state.tag=t.dataset.tag;state.tab='works';state.page=1}
+ else if(t.dataset.clear){({tag:()=>state.tag=null,q:()=>{state.q='';$('#q').value=''},fav:()=>state.favOnly=false})[t.dataset.clear]();state.page=1}
+ else if(t.hasAttribute('data-retry')){state.fail=false;$('#failToggle').checked=false}
+ else if(t.hasAttribute('data-merge')){t.textContent='已合并';t.disabled=true;return}
+ render()});
+let qTimer;$('#q').oninput=e=>{clearTimeout(qTimer);qTimer=setTimeout(()=>{state.q=e.target.value;state.page=1;render()},180)};
+$('#q').onkeydown=e=>{if(e.key==='Escape'){e.target.value='';state.q='';state.page=1;render();e.target.blur()}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
+ if(e.key==='/'){e.preventDefault();$('#q').focus()}else if(e.key==='ArrowLeft')gotoPage(state.page-1);else if(e.key==='ArrowRight')gotoPage(state.page+1)});
+$('#sort').onchange=e=>{state.sort=e.target.value;state.page=1;render()};
+$('#favOnly').onclick=()=>{state.favOnly=!state.favOnly;state.page=1;render()};
+$('#failToggle').onchange=e=>{state.fail=e.target.checked;render()};
+$('#pFirst').onclick=()=>gotoPage(1);$('#pPrev').onclick=()=>gotoPage(state.page-1);
+$('#pNext').onclick=()=>gotoPage(state.page+1);$('#pLast').onclick=()=>gotoPage(lastTotalPages);
+$('#pCur').onclick=()=>{const g=$('#pgrid');g.innerHTML='';for(let i=1;i<=lastTotalPages;i++){const b=document.createElement('button');b.className='btn'+(i===state.page?' on':'');b.textContent=i;b.onclick=()=>{$('#picker').close();gotoPage(i)};g.append(b)}
+ $('#pInput').max=lastTotalPages;$('#pInput').value=state.page;$('#picker').showModal()};
+$('#pGo').onclick=()=>{$('#picker').close();gotoPage(+$('#pInput').value)};
+$('#pInput').onkeydown=e=>{if(e.key==='Enter')$('#pGo').click()};
+$('#pClose').onclick=()=>$('#picker').close();
+$('#followBtn').onclick=()=>{const opts=[['pixiv','Pixiv 关注'],['fanbox','Pawchive 收藏（同步账号）'],['patreon','Kemono 收藏'],['local','本地关注']];
+ const ans=prompt('按来源关注，输入要开启的序号（逗号分隔，留空=全部）：\n'+opts.map((o,i)=>`${i+1}. ${state.followed.has(o[0])?'☑':'☐'} ${o[1]}`).join('\n'),'');
+ if(ans===null)return;state.followed=new Set(ans.trim()?ans.split(/[,，\s]+/).map(n=>opts[n-1]?.[0]).filter(Boolean):opts.map(o=>o[0]));render()};
+render();
+</script>
+</body>
+</html>
