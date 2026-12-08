@@ -1,0 +1,10 @@
+---
+source: src/layout_tests.rs
+expression: summary
+---
+[
+    "[0, 257) lines=21",
+    "[257, 435) lines=16",
+    "[435, 462) lines=1",
+    "[462, 681) lines=14",
+]
