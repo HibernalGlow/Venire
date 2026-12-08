@@ -81,6 +81,18 @@ pub struct LayoutCache {
 }
 
 impl LayoutCache {
+    /// 该块在 (文档哈希, 版面参数, 宽度) 下是否已有测量结果。
+    pub fn has_measure(
+        &self,
+        doc_hash: u64,
+        style_key: u64,
+        width: f32,
+        block_index: usize,
+    ) -> bool {
+        self.measures
+            .contains_key(&(doc_hash, style_key, width.to_bits(), block_index as u32))
+    }
+
     pub fn clear(&mut self) {
         self.measures.clear();
         self.pages.clear();
@@ -262,4 +274,17 @@ pub fn paginate(
 /// 偏移所在页（0 起）：`start <= offset` 的最后一页；页区间首尾相接，故误差恒为 0。
 pub fn page_index_of(pages: &[Page], offset: U16Off) -> usize {
     pages.iter().rposition(|p| p.start <= offset).unwrap_or(0)
+}
+
+/// 宿主一次性提交的测量结果（两步协议第 2 步），缺失块按空测量处理。
+pub struct HostResults(pub HashMap<u32, MeasureResult>);
+
+impl Measurer for HostResults {
+    fn measure(&mut self, req: &MeasureRequest) -> MeasureResult {
+        self.0.remove(&req.block_index).unwrap_or(MeasureResult {
+            line_breaks: Vec::new(),
+            line_heights: Vec::new(),
+            height: 0.0,
+        })
+    }
 }
