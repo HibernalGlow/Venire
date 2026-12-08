@@ -27,6 +27,7 @@ abstract class VenireModuleActivity : FlutterActivity() {
     protected open val entryModuleId: String? get() = moduleId
 
     private val rossiFilePicker by lazy { RossiFilePickerHost(this) }
+    private var ptiloRefreshRateHost: PtiloRefreshRateHost? = null
 
     override fun provideFlutterEngine(context: Context): FlutterEngine {
         return venireApp.createModuleEngine(context, entryModuleId)
@@ -41,6 +42,7 @@ abstract class VenireModuleActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        ptiloRefreshRateHost = PtiloRefreshRateHost(this, flutterEngine.dartExecutor.binaryMessenger)
         venireApp.ptiloBridgeHost.attachTo(flutterEngine)
         rossiFilePicker.attachTo(flutterEngine)
         venireApp.freyaStoreHost.attachTo(flutterEngine)
@@ -99,6 +101,12 @@ abstract class VenireModuleActivity : FlutterActivity() {
         if (rossiFilePicker.onActivityResult(requestCode, resultCode, data)) return
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        ptiloRefreshRateHost?.detach()
+        ptiloRefreshRateHost = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onDestroy() {

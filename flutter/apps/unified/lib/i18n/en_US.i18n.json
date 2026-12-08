@@ -1,0 +1,8 @@
+{
+  "host": {
+    "startupEntry": "Default workspace",
+    "startupHint": "Applies the next time you launch Venire. Rossi and Ptilo shortcuts are unchanged.",
+    "saveFailed": "Couldn't save Venire settings. Please try again.",
+    "startupConfigFile": "Config file: ${path}"
+  }
+}
