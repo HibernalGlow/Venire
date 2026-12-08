@@ -1,0 +1,16 @@
+name: venire_translation
+description: Shared Flutter translation contract and adapter for the Rossi Apple system bridge.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

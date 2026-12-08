@@ -6,13 +6,14 @@ import 'ptilo_daemon_locator.dart';
 import 'ptilo_rust_frb_transport.dart';
 
 part 'ptilo_core_client_downloads.dart';
+part 'ptilo_core_client_translation.dart';
 part 'ptilo_core_client_settings.dart';
 
 /// Ptilo 纯血 Kotlin 后端强类型薄客户端（ADR-0011）。
 /// 统一封装发现/推荐/榜单/关注/搜索/详情/评论/收藏/画师/小说/Keep/稍后再看/屏蔽/
 /// 多账号/按需标签池/手势识别与图片直连缓存代理。
 final class PtiloCoreClient
-    with _PtiloCoreClientSettings, _PtiloCoreClientDownloads {
+    with _PtiloCoreClientSettings, _PtiloCoreClientDownloads, _PtiloCoreClientTranslation {
   PtiloCoreClient({PtiloCoreTransport? transport})
     : transport = transport ?? PtiloDaemonLocator.createDefaultTransport();
 
