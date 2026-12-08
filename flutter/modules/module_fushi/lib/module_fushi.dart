@@ -5,7 +5,6 @@ import 'package:venire_shell_ui/venire_shell_ui.dart';
 import 'src/fushi_novel_reader_preferences.dart';
 import 'src/fushi_novel_reader_settings_panel.dart';
 import 'src/fushi_novel_reader_view.dart';
-import 'src/fushi_rust_novel_reader_view.dart';
 
 export 'src/fushi_novel_reader_preferences.dart';
 export 'src/fushi_novel_reader_view.dart'
@@ -55,15 +54,9 @@ final class FushiModule
     return ListenableBuilder(
       listenable: _novelPreferences,
       builder: (context, _) {
-        final engine = _novelPreferences.engine;
-        return KeyedSubtree(
-          key: ValueKey(engine),
-          child: engine == FushiNovelReaderEngine.rust
-              ? FushiRustNovelReaderView(request: request)
-              : FushiEmbeddedNovelReaderView(
-                  request: request,
-                  preferences: _novelPreferences,
-                ),
+        return FushiEmbeddedNovelReaderView(
+          request: request,
+          preferences: _novelPreferences,
         );
       },
     );

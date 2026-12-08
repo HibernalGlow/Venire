@@ -31,9 +31,6 @@ enum FushiNovelThemePreset {
       foregroundColor(scheme) ?? scheme.onSurface;
 }
 
-/// 小说阅读引擎开关 `novelReader.engine`（ADR-0025 §2.4），未配置默认 legacy。
-enum FushiNovelReaderEngine { legacy, rust }
-
 /// 兼容 `fushi_novel_reader_panels.dart` 的纸张主题类型别名。
 typedef FushiNovelPaperTheme = FushiNovelThemePreset;
 
@@ -48,7 +45,6 @@ final class FushiNovelReaderPreferences extends ChangeNotifier {
   bool _autoRestoreProgress = true;
   bool _tapToTranslateEnabled = false;
   FushiNovelThemePreset _themePreset = FushiNovelThemePreset.system;
-  FushiNovelReaderEngine _engine = FushiNovelReaderEngine.legacy;
   final Map<String, int> _savedPageByUri = <String, int>{};
 
   double get fontSize => _fontSize;
@@ -60,7 +56,6 @@ final class FushiNovelReaderPreferences extends ChangeNotifier {
   bool get tapToTranslateEnabled => _tapToTranslateEnabled;
   FushiNovelThemePreset get themePreset => _themePreset;
   FushiNovelPaperTheme get paperTheme => _themePreset;
-  FushiNovelReaderEngine get engine => _engine;
 
   int? savedPageFor(String uri) => _savedPageByUri[uri];
 
@@ -124,9 +119,4 @@ final class FushiNovelReaderPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setEngine(FushiNovelReaderEngine value) {
-    if (value == _engine) return;
-    _engine = value;
-    notifyListeners();
-  }
 }
