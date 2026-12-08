@@ -1,29 +1,96 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
+import 'package:night_reader_kernel/night_reader_kernel.dart';
 
-/// 阅读排版偏好（ADR-0025 §2.4，包内自有，不依赖任何 module_*）。
+/// 阅读翻页模式（ADR-0025 §3：滚动 / 仿真分页 / 宽屏双页）。
+enum NovelReadingMode {
+  scroll('连续滚动'),
+  paginated('左右分页'),
+  dualPage('宽屏双页');
+
+  const NovelReadingMode(this.label);
+  final String label;
+}
+
+/// 护眼纸张预设（避免默认纯黑刺眼，跟随主题在深色下使用柔和碳灰纸面）。
+enum NovelPaperPreset {
+  followTheme('跟随主题', null, null),
+  warmPaper('暖白纸', Color(0xFFF6EFE2), Color(0xFF2E261E)),
+  sepia('羊皮纸', Color(0xFFEFE4CE), Color(0xFF3B2F22)),
+  eyeGreen('护眼绿', Color(0xFFE4F0E5), Color(0xFF1E3323)),
+  softNight('柔暗夜', Color(0xFF1B1D24), Color(0xFFD6DAE2)),
+  inkBlack('纯黑墨', Color(0xFF0E0F12), Color(0xFFC9CDD4));
+
+  const NovelPaperPreset(this.label, this.paperColor, this.inkColor);
+
+  final String label;
+  final Color? paperColor;
+  final Color? inkColor;
+
+  Color resolvePaper(ColorScheme scheme) {
+    if (paperColor != null) return paperColor!;
+    if (scheme.brightness == Brightness.dark) {
+      // 避免纯黑背景导致正文孤立难读，提供柔和纸感深色底面。
+      final s = scheme.surface;
+      final lum = s.computeLuminance();
+      return lum < 0.01 ? const Color(0xFF1B1D24) : s;
+    }
+    return scheme.surface;
+  }
+
+  Color resolveInk(ColorScheme scheme) {
+    if (inkColor != null) return inkColor!;
+    return scheme.onSurface;
+  }
+}
+
+/// 阅读排版与超集偏好（ADR-0025 §2.4，包内自有，不依赖任何 module_*）。
 /// 默认值与夹取范围照 Night Reader `reader_prefs_repository.dart` /
 /// `reader_layout_constants.dart`。
 final class NovelReaderTypographyPreferences extends ChangeNotifier {
   static const double minLineHeight = 1.2;
   static const double maxLineHeight = 3.0;
 
+  NovelReadingMode _readingMode = NovelReadingMode.scroll;
+  NovelPaperPreset _themePreset = NovelPaperPreset.followTheme;
   double _fontSize = 18.0;
-  double _lineHeight = 1.2;
-  double _paragraphSpacing = 0.2;
+  double _lineHeight = 1.65;
+  double _paragraphSpacing = 0.6;
   double _letterSpacing = 0.2;
   double _horizontalPadding = 24.0;
+  int _indentChars = 2;
+  double _maxContentWidth = 760.0;
+  double _dimLevel = 0.0;
+  double _ttsSpeed = 1.0;
+  double _autoScrollSpeed = 48.0;
+  bool _tapToTranslateEnabled = false;
+  int _eyeCareMinutes = 0;
   Color? _paper;
   Color? _ink;
 
+  NovelReadingMode get readingMode => _readingMode;
+  NovelPaperPreset get themePreset => _themePreset;
   double get fontSize => _fontSize;
   double get lineHeight => _lineHeight;
   double get paragraphSpacing => _paragraphSpacing;
   double get letterSpacing => _letterSpacing;
   double get horizontalPadding => _horizontalPadding;
+  int get indentChars => _indentChars;
+  double get maxContentWidth => _maxContentWidth;
+  double get dimLevel => _dimLevel;
+  double get ttsSpeed => _ttsSpeed;
+  double get autoScrollSpeed => _autoScrollSpeed;
+  bool get tapToTranslateEnabled => _tapToTranslateEnabled;
+  int get eyeCareMinutes => _eyeCareMinutes;
   Color? get paper => _paper;
   Color? get ink => _ink;
+
+  Color resolvePaper(ColorScheme scheme) =>
+      _paper ?? _themePreset.resolvePaper(scheme);
+
+  Color resolveInk(ColorScheme scheme) =>
+      _ink ?? _themePreset.resolveInk(scheme);
 
   static double normalizeLineHeight(double v) =>
       v.isFinite ? v.clamp(minLineHeight, maxLineHeight).toDouble() : 1.5;
@@ -31,6 +98,28 @@ final class NovelReaderTypographyPreferences extends ChangeNotifier {
   void _set(void Function() apply) {
     apply();
     notifyListeners();
+  }
+
+  void setReadingMode(NovelReadingMode mode) {
+    if (mode != _readingMode) _set(() => _readingMode = mode);
+  }
+
+  void setThemePreset(NovelPaperPreset preset) {
+    if (preset != _themePreset || _paper != null || _ink != null) {
+      _set(() {
+        _themePreset = preset;
+        _paper = null;
+        _ink = null;
+      });
+    }
+  }
+
+  void toggleDayNight(Brightness currentBrightness) {
+    if (currentBrightness == Brightness.dark) {
+      setThemePreset(NovelPaperPreset.warmPaper);
+    } else {
+      setThemePreset(NovelPaperPreset.softNight);
+    }
   }
 
   void setFontSize(double v) {
@@ -45,7 +134,9 @@ final class NovelReaderTypographyPreferences extends ChangeNotifier {
 
   void setParagraphSpacing(double v) {
     final n = v.clamp(0.0, 2.0).toDouble();
-    if ((n - _paragraphSpacing).abs() >= 0.01) _set(() => _paragraphSpacing = n);
+    if ((n - _paragraphSpacing).abs() >= 0.01) {
+      _set(() => _paragraphSpacing = n);
+    }
   }
 
   void setLetterSpacing(double v) {
@@ -55,14 +146,51 @@ final class NovelReaderTypographyPreferences extends ChangeNotifier {
 
   void setHorizontalPadding(double v) {
     final n = v.clamp(0.0, 96.0).toDouble();
-    if ((n - _horizontalPadding).abs() >= 0.5) _set(() => _horizontalPadding = n);
+    if ((n - _horizontalPadding).abs() >= 0.5) {
+      _set(() => _horizontalPadding = n);
+    }
   }
 
-  void setColors({Color? paper, Color? ink}) =>
-      _set(() {
-        _paper = paper;
-        _ink = ink;
-      });
+  void setIndentChars(int chars) {
+    final n = chars.clamp(0, 4);
+    if (n != _indentChars) _set(() => _indentChars = n);
+  }
+
+  void setMaxContentWidth(double v) {
+    final n = v.clamp(420.0, 1200.0).toDouble();
+    if ((n - _maxContentWidth).abs() >= 1.0) _set(() => _maxContentWidth = n);
+  }
+
+  void setDimLevel(double v) {
+    final n = v.clamp(0.0, 0.65).toDouble();
+    if ((n - _dimLevel).abs() >= 0.01) _set(() => _dimLevel = n);
+  }
+
+  void setTtsSpeed(double v) {
+    final n = v.clamp(0.5, 2.5).toDouble();
+    if ((n - _ttsSpeed).abs() >= 0.01) _set(() => _ttsSpeed = n);
+  }
+
+  void setAutoScrollSpeed(double v) {
+    final n = v.clamp(16.0, 180.0).toDouble();
+    if ((n - _autoScrollSpeed).abs() >= 0.5) _set(() => _autoScrollSpeed = n);
+  }
+
+  void setTapToTranslateEnabled(bool enabled) {
+    if (enabled != _tapToTranslateEnabled) {
+      _set(() => _tapToTranslateEnabled = enabled);
+    }
+  }
+
+  void setEyeCareMinutes(int minutes) {
+    final n = minutes.clamp(0, 120);
+    if (n != _eyeCareMinutes) _set(() => _eyeCareMinutes = n);
+  }
+
+  void setColors({Color? paper, Color? ink}) => _set(() {
+    _paper = paper;
+    _ink = ink;
+  });
 
   NovelTypography get typography => NovelTypography(
     fontSize: _fontSize,
@@ -71,8 +199,8 @@ final class NovelReaderTypographyPreferences extends ChangeNotifier {
   );
 }
 
-/// 测量与渲染共用的样式：照 Night Reader `reader_paragraph_layout.dart`
-/// 的 `_paragraphStyle` / `_textStyle`——strut 强制行高、`fwid`、行高夹 1.2～3.0。
+/// 测量与渲染共用的样式：直接复用 Night Reader `AppTextStyles.punctuationFontFamily`
+/// 与 `reader_paragraph_layout.dart` 的 strut 强制行高、`fwid`、行高夹 1.2～3.0。
 final class NovelTypography {
   NovelTypography({
     required double fontSize,
@@ -91,10 +219,18 @@ final class NovelTypography {
 
   int get styleKey => Object.hash(fontSize, lineHeight, letterSpacing);
 
+  BlockTextStyle toKernelBlockStyle({bool bold = false}) => BlockTextStyle(
+    fontSize: fontSize,
+    lineHeight: lineHeight,
+    letterSpacing: letterSpacing,
+    bold: bold,
+  );
+
   ui.ParagraphStyle paragraphStyle() => ui.ParagraphStyle(
     textDirection: ui.TextDirection.ltr,
     fontSize: fontSize,
     height: lineHeight,
+    fontFamily: AppTextStyles.punctuationFontFamily,
     strutStyle: ui.StrutStyle(
       fontSize: fontSize,
       height: lineHeight,
@@ -106,6 +242,7 @@ final class NovelTypography {
     fontSize: fontSize,
     height: lineHeight,
     letterSpacing: letterSpacing,
+    fontFamily: AppTextStyles.punctuationFontFamily,
     fontFeatures: features,
   );
 
@@ -114,6 +251,7 @@ final class NovelTypography {
     fontSize: fontSize,
     height: lineHeight,
     letterSpacing: letterSpacing,
+    fontFamily: AppTextStyles.punctuationFontFamily,
     fontFeatures: features,
   );
 

@@ -3,13 +3,13 @@ import 'dart:convert';
 import 'rust/frb_api.dart' as rust;
 
 /// 宿主测量回调：按 `MeasureRequest` 返回 `{lineBreaks, lineHeights, height}`。
-/// Flutter 侧实现用 `ui.Paragraph`；测试可注入确定性假测量器。
+/// Flutter 侧实现用 `night_reader_kernel`；测试可注入确定性假测量器。
 typedef NovelMeasurer = Map<String, Object?> Function(
   Map<String, Object?> request,
 );
 
 /// 小说阅读状态桥（ADR-0025 §2.4）：handle 持有 Rust 文档，
-/// 解析/分页/搜索均经 FRB 异步入口在 Rust 线程池执行。
+/// 解析/分页/搜索/朗读均经 FRB 异步入口在 Rust 线程池执行。
 class NovelReaderController {
   NovelReaderController._(this._handle);
 
@@ -81,6 +81,19 @@ class NovelReaderController {
           query: query,
           regex: regex,
           caseSensitive: caseSensitive,
+        ),
+      );
+
+  /// 句级朗读切分（ADR-0025 §2.1）：从 [offset] 起切分朗读句子。
+  Future<List<Map<String, Object?>>> speechFrom(
+    int offset, {
+    int limit = 1800,
+  }) async =>
+      _list(
+        await rust.speechFrom(
+          handle: _h,
+          offset: offset < 0 ? 0 : offset,
+          limit: limit,
         ),
       );
 
