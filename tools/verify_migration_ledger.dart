@@ -8,6 +8,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+const _ptiloFlutterLib = 'vendor/ptilo/flutter/lib';
+
 const List<String> _validStatuses = [
   'NOT_STARTED',
   'SKELETON',
@@ -425,7 +427,7 @@ void _syncLedger(
   final out = <String, Object?>{
     'schemaVersion': 2,
     'description':
-        'Venire Ptilo 机器派生全量迁移真源账本（ADR-0006 / ADR-0011 / ADR-0012）。严禁虚报完成：仅允许 NOT_STARTED / SKELETON / PARTIAL / VERIFIED 四态；升为 VERIFIED 必须通过源码映射、真后端接线与行为/视觉对账三道硬校验。',
+        'Venire Ptilo 机器派生全量迁移真源账本（ADR-0006 / ADR-0011 / ADR-0012）。严禁虚报完成：仅允许 NOT_STARTED / SKELETON / PARTIAL / VERIFIED 四态；升为 VERIFIED 必须通过源码映射、真后端接线、行为/视觉对账与 UI 双端截图四道硬校验。',
     'generatedFrom': const [
       'vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui',
       'vendor/ptilo/shared/src/androidJvmMain/kotlin/org/nsh07/pomodoro/ui',
@@ -489,17 +491,17 @@ int _verifyLedger({
     errors.add('[OMISSION] 另有 ${omittedCount - 20} 项机器派生条目未同步到账本');
   }
 
-  // 读取 module_ptilo 与 bridges/ptilo_bridge 全量 Dart 代码用于后端接线核验
-  final modulePtiloDir = Directory('${root.path}/flutter/modules/module_ptilo/lib');
-  final modulePtiloFiles = modulePtiloDir.existsSync()
-      ? modulePtiloDir
+  // 读取 Ptilo Flutter 实现用于后端接线核验
+  final ptiloFlutterDir = Directory('${root.path}/$_ptiloFlutterLib');
+  final ptiloFlutterFiles = ptiloFlutterDir.existsSync()
+      ? ptiloFlutterDir
           .listSync(recursive: true)
           .whereType<File>()
           .where((f) => f.path.endsWith('.dart'))
           .toList()
       : <File>[];
-  final modulePtiloAllText =
-      modulePtiloFiles.map((f) => f.readAsStringSync()).join('\n');
+  final ptiloFlutterAllText =
+      ptiloFlutterFiles.map((f) => f.readAsStringSync()).join('\n');
 
   final statusTotals = <String, int>{for (final s in _validStatuses) s: 0};
   final byKind = <String, Map<String, int>>{};
@@ -559,7 +561,7 @@ int _verifyLedger({
     }
     final combinedDart = dartBuffer.toString();
 
-    // 对所有 VERIFIED 条目执行三道反虚报硬校验
+    // 对所有 VERIFIED 条目执行四道反虚报硬校验
     if (status == 'VERIFIED') {
       // 硬校验 1：源码映射校验（文件 + 符号真实存在）
       final reqSymbols =
@@ -578,7 +580,7 @@ int _verifyLedger({
         }
       }
 
-      // 硬校验 2：真后端接线校验（必须真实调用 PtiloCoreClient / Bridge RPC）
+      // 硬校验 2：真后端接线校验（必须真实调用 PtiloCoreClient / FRB 或兼容 Bridge RPC）
       final reqBridgeCalls =
           (it['required_bridge_calls'] as List<Object?>?)?.cast<String>() ??
               const [];
@@ -588,10 +590,9 @@ int _verifyLedger({
         );
       }
       for (final call in reqBridgeCalls) {
-        if (!combinedDart.contains(call) &&
-            !modulePtiloAllText.contains(call)) {
+        if (!combinedDart.contains(call) && !ptiloFlutterAllText.contains(call)) {
           errors.add(
-            '[CHECK2_BACKEND] $id: 未找到真实 Kotlin 桥接调用 `$call`',
+            '[CHECK2_BACKEND] $id: 未找到真实 Ptilo 后端桥接调用 `$call`',
           );
         }
       }
@@ -700,7 +701,7 @@ int _verifyLedger({
     return '$v/$t';
   }
 
-  final dartLines = _countFileLines(modulePtiloFiles);
+  final dartLines = _countFileLines(ptiloFlutterFiles);
 
   final out = StringBuffer()
     ..writeln('# Venire Ptilo 迁移账本反虚报门禁实测报告')
@@ -716,7 +717,7 @@ int _verifyLedger({
       '- **Kotlin 源码真源**：${discovered.ktUiFiles} UI 文件 / ${discovered.ktUiLines} 行（`PtiloSettingSection` ${discovered.settingSectionCount} 分区、`MeWidgetIds` ${discovered.meWidgetCount} 小组件、`PtiloSettings` ${discovered.settingsFieldCount} 叶子字段）',
     )
     ..writeln(
-      '- **Flutter `module_ptilo/lib` 实测**：${modulePtiloFiles.length} 文件 / $dartLines 行',
+      '- **Flutter `$_ptiloFlutterLib` 实测**：${ptiloFlutterFiles.length} 文件 / $dartLines 行',
     )
     ..writeln('- **门禁校验错误**：${errors.length} 项（警告 ${warnings.length} 项）')
     ..writeln('')

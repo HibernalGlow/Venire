@@ -129,7 +129,7 @@ def main() -> None:
     domain_dir = (
         root / "vendor/ptilo/core/domain/src/commonMain/kotlin/org/ptilo/core/domain"
     )
-    out_dir = root / "flutter/modules/module_ptilo/lib/src"
+    out_dir = root / "vendor/ptilo/flutter/lib/features/settings"
 
     all_entries: List[Dict[str, str]] = []
     for stem, (group_key, section_name, _zh_title) in sorted(GROUP_META.items()):
