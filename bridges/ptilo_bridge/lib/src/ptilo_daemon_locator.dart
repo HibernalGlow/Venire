@@ -38,6 +38,10 @@ final class PtiloDaemonLocator {
       return envLib;
     }
 
+    // Android：.so 位于 APK 的 nativeLibraryDir，文件路径探测必然失败；
+    // 按库名交给系统链接器加载（libptilo_uniffi 已导出 FRB 入口符号）。
+    if (Platform.isAndroid) return 'libptilo_uniffi.so';
+
     final libName = Platform.isWindows
         ? 'ptilo_uniffi.dll'
         : Platform.isMacOS || Platform.isIOS
@@ -207,8 +211,20 @@ final class PtiloDaemonLocator {
     );
   }
 
-  static PtiloCoreTransport _createKotlinOrLoopbackTransport() =>
-      _createKotlinOnlyTransport() ?? LoopbackPtiloTransport();
+  /// Loopback 只是内存桩（sync.* 不发网络请求），仅允许在测试或显式开关下使用，
+  /// 否则直接报错，避免移动端静默“假同步成功”。
+  static PtiloCoreTransport _createKotlinOrLoopbackTransport() {
+    final kotlin = _createKotlinOnlyTransport();
+    if (kotlin != null) return kotlin;
+    final env = Platform.environment;
+    if (env.containsKey('FLUTTER_TEST') || env['PTILO_ALLOW_LOOPBACK'] == '1') {
+      return LoopbackPtiloTransport();
+    }
+    throw StateError(
+      'Ptilo Rust 后端未找到（libptilo_uniffi），且无 Kotlin 兼容后端；'
+      '拒绝回退到内存 Loopback。可设置 PTILO_RUST_LIB 指定库路径。',
+    );
+  }
 
   static String? _findUpwards(String relativePath) {
     final candidates = <String>['${Directory.current.path}/$relativePath'];
