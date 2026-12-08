@@ -233,6 +233,7 @@ extension PtiloCoreClientExternalSitesExtensions on PtiloCoreClient {
     String? apiKey,
     String? userId,
     String? login,
+    String? cookie,
     String? proxyUrl,
   }) => _invokeExternalDataMap('booru.autocomplete', {
     'engine': engine,
@@ -243,6 +244,7 @@ extension PtiloCoreClientExternalSitesExtensions on PtiloCoreClient {
     if (apiKey != null && apiKey.isNotEmpty) 'apiKey': apiKey,
     if (userId != null && userId.isNotEmpty) 'userId': userId,
     if (login != null && login.isNotEmpty) 'login': login,
+    if (cookie != null && cookie.isNotEmpty) 'cookie': cookie,
     if (proxyUrl != null && proxyUrl.isNotEmpty) 'proxyUrl': proxyUrl,
   });
 
@@ -257,6 +259,7 @@ extension PtiloCoreClientExternalSitesExtensions on PtiloCoreClient {
     String? apiKey,
     String? userId,
     String? login,
+    String? cookie,
     String? proxyUrl,
   }) => _invokeExternalDataMap('booru.popular', {
     'engine': engine,
@@ -269,6 +272,7 @@ extension PtiloCoreClientExternalSitesExtensions on PtiloCoreClient {
     if (apiKey != null && apiKey.isNotEmpty) 'apiKey': apiKey,
     if (userId != null && userId.isNotEmpty) 'userId': userId,
     if (login != null && login.isNotEmpty) 'login': login,
+    if (cookie != null && cookie.isNotEmpty) 'cookie': cookie,
     if (proxyUrl != null && proxyUrl.isNotEmpty) 'proxyUrl': proxyUrl,
   });
 
@@ -279,6 +283,7 @@ extension PtiloCoreClientExternalSitesExtensions on PtiloCoreClient {
     String? baseUrl,
     String? apiKey,
     String? login,
+    String? cookie,
     String? proxyUrl,
   }) => _invokeExternalDataMap('booru.post_notes', {
     'engine': engine,
@@ -287,6 +292,7 @@ extension PtiloCoreClientExternalSitesExtensions on PtiloCoreClient {
     if (baseUrl != null && baseUrl.isNotEmpty) 'baseUrl': baseUrl,
     if (apiKey != null && apiKey.isNotEmpty) 'apiKey': apiKey,
     if (login != null && login.isNotEmpty) 'login': login,
+    if (cookie != null && cookie.isNotEmpty) 'cookie': cookie,
     if (proxyUrl != null && proxyUrl.isNotEmpty) 'proxyUrl': proxyUrl,
   });
 
@@ -300,6 +306,7 @@ extension PtiloCoreClientExternalSitesExtensions on PtiloCoreClient {
     String? apiKey,
     String? userId,
     String? login,
+    String? cookie,
     String? proxyUrl,
   }) => _invokeExternalDataMap('booru.related_posts', {
     'engine': engine,
@@ -311,6 +318,7 @@ extension PtiloCoreClientExternalSitesExtensions on PtiloCoreClient {
     if (apiKey != null && apiKey.isNotEmpty) 'apiKey': apiKey,
     if (userId != null && userId.isNotEmpty) 'userId': userId,
     if (login != null && login.isNotEmpty) 'login': login,
+    if (cookie != null && cookie.isNotEmpty) 'cookie': cookie,
     if (proxyUrl != null && proxyUrl.isNotEmpty) 'proxyUrl': proxyUrl,
   });
 
@@ -382,6 +390,7 @@ extension PtiloCoreClientExternalSitesExtensions on PtiloCoreClient {
     String? baseUrl,
     String? apiKey,
     String? login,
+    String? cookie,
     String? proxyUrl,
   }) => _invokeExternalDataMap('booru.artist_commentary', {
     'engine': engine,
@@ -390,6 +399,7 @@ extension PtiloCoreClientExternalSitesExtensions on PtiloCoreClient {
     if (baseUrl != null && baseUrl.isNotEmpty) 'baseUrl': baseUrl,
     if (apiKey != null && apiKey.isNotEmpty) 'apiKey': apiKey,
     if (login != null && login.isNotEmpty) 'login': login,
+    if (cookie != null && cookie.isNotEmpty) 'cookie': cookie,
     if (proxyUrl != null && proxyUrl.isNotEmpty) 'proxyUrl': proxyUrl,
   });
 
@@ -400,6 +410,7 @@ extension PtiloCoreClientExternalSitesExtensions on PtiloCoreClient {
     String? baseUrl,
     String? apiKey,
     String? login,
+    String? cookie,
     String? proxyUrl,
   }) => _invokeExternalDataMap('booru.wiki', {
     'engine': engine,
@@ -408,6 +419,7 @@ extension PtiloCoreClientExternalSitesExtensions on PtiloCoreClient {
     if (baseUrl != null && baseUrl.isNotEmpty) 'baseUrl': baseUrl,
     if (apiKey != null && apiKey.isNotEmpty) 'apiKey': apiKey,
     if (login != null && login.isNotEmpty) 'login': login,
+    if (cookie != null && cookie.isNotEmpty) 'cookie': cookie,
     if (proxyUrl != null && proxyUrl.isNotEmpty) 'proxyUrl': proxyUrl,
   });
 
@@ -482,15 +494,11 @@ extension PtiloCoreClientExternalSitesExtensions on PtiloCoreClient {
 
   Future<Map<String, Object?>> getExternalSiteSessionRust({
     required String sourceId,
-  }) => _invokeExternalDataMap('booru.session.get', {
-    'sourceId': sourceId,
-  });
+  }) => _invokeExternalDataMap('booru.session.get', {'sourceId': sourceId});
 
   Future<Map<String, Object?>> clearExternalSiteSessionRust({
     required String sourceId,
-  }) => _invokeExternalDataMap('booru.session.clear', {
-    'sourceId': sourceId,
-  });
+  }) => _invokeExternalDataMap('booru.session.clear', {'sourceId': sourceId});
 
   Future<Map<String, Object?>> listExternalSiteSessionsRust() =>
       _invokeExternalDataMap('booru.session.list');
