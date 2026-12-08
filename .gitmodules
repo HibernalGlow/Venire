@@ -30,3 +30,7 @@
 [submodule "vendor/Boorusama"]
 	path = vendor/Boorusama
 	url = https://github.com/khoadng/Boorusama.git
+[submodule "vendor/Fushi"]
+	path = vendor/Fushi
+	url = https://github.com/HibernalGlow/Fushi.git
+	branch = venire
