@@ -1,0 +1,15 @@
+name: venire_diagnostics
+description: Venire 跨模块共享诊断与性能监控包（Rust+Flutter 统一日志、实时性能监控中心、全局截图与一键报错反馈，供 Ptilo / Rossi / Unified 共同复用）
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

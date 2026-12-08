@@ -92,6 +92,16 @@ final class QuickReviewPreferences {
   final QuickReviewMedia media;
   final bool openDetailOnImageTap;
 
+  Map<String, Object?> toJson() => {
+    'layout': layout.name,
+    'source': source.name,
+    'batchSize': batchSize,
+    'filterRead': filterRead,
+    'includePartialImages': includePartialImages,
+    'media': media.name,
+    'openDetailOnImageTap': openDetailOnImageTap,
+  };
+
   int get limit =>
       batchSize == 0 ? 0x7fffffff : (batchSize < 1 ? 1 : batchSize);
 
@@ -268,15 +278,7 @@ final class QuickReviewController extends ChangeNotifier {
     'batchHistoryIndex': _batchHistoryIndex,
     'useStackMode': _useStackMode,
     'autoAdvance': _autoAdvance,
-    'preferences': {
-      'layout': _preferences.layout.name,
-      'source': _preferences.source.name,
-      'batchSize': _preferences.batchSize,
-      'filterRead': _preferences.filterRead,
-      'includePartialImages': _preferences.includePartialImages,
-      'media': _preferences.media.name,
-      'openDetailOnImageTap': _preferences.openDetailOnImageTap,
-    },
+    'preferences': _preferences.toJson(),
     'batchHistory': [
       for (final b in _batchHistory)
         {

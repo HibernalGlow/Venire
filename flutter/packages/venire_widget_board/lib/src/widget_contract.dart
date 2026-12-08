@@ -163,3 +163,52 @@ final class VenireWidgetMetadata {
 
   bool get isSupported => supportedHere?.call() ?? true;
 }
+
+/// 单个小组件在 Venire 统一看板上的持久化布局项（Rossi / Ptilo / 全项目共用）。
+final class VenireWidgetPlacement {
+  const VenireWidgetPlacement({
+    required this.id,
+    required this.span,
+    this.visible = true,
+  });
+
+  final String id;
+  final WidgetSpan span;
+  final bool visible;
+
+  VenireWidgetPlacement copyWith({WidgetSpan? span, bool? visible}) {
+    return VenireWidgetPlacement(
+      id: id,
+      span: span ?? this.span,
+      visible: visible ?? this.visible,
+    );
+  }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id,
+    'cols': span.cols,
+    'rows': span.rows,
+    'visible': visible,
+  };
+
+  factory VenireWidgetPlacement.fromJson(Map<String, Object?> json) {
+    return VenireWidgetPlacement(
+      id: (json['id'] as String?) ?? '',
+      span: WidgetSpan(
+        cols: (json['cols'] as num?)?.toInt().clamp(1, 4) ?? 2,
+        rows: (json['rows'] as num?)?.toInt().clamp(1, 3) ?? 1,
+      ),
+      visible: (json['visible'] as bool?) ?? true,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is VenireWidgetPlacement &&
+      other.id == id &&
+      other.span == span &&
+      other.visible == visible;
+
+  @override
+  int get hashCode => Object.hash(id, span, visible);
+}

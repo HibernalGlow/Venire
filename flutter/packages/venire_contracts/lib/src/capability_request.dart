@@ -60,6 +60,40 @@ final class ReaderSessionDelegate {
   final void Function(String tag)? onOpenTag;
 }
 
+/// One work in the directory. Resolve its image pages only when selected.
+final class MediaReaderChapter {
+  const MediaReaderChapter({
+    required this.key,
+    required this.title,
+    required this.resolve,
+  });
+
+  final String key;
+  final String title;
+  final Future<OpenMediaRequest> Function() resolve;
+}
+
+typedef MediaReaderChapterBatch = ({
+  List<MediaReaderChapter> chapters,
+  bool hasMore,
+});
+
+/// An ordered group of chapters, not a flattened list of image pages.
+/// The initial request is for the first chapter.
+final class MediaReaderCollection {
+  const MediaReaderCollection({
+    required this.title,
+    required this.chapters,
+    required this.loadFailedLabel,
+    this.loadMore,
+  });
+
+  final String title;
+  final List<MediaReaderChapter> chapters;
+  final Future<MediaReaderChapterBatch> Function()? loadMore;
+  final String loadFailedLabel;
+}
+
 /// 请求具备阅读能力的模块打开本地压缩包、图片列表或漫画章节。
 final class OpenMediaRequest extends CapabilityRequest {
   const OpenMediaRequest({
@@ -74,6 +108,7 @@ final class OpenMediaRequest extends CapabilityRequest {
     this.coverUrl,
     this.tags = const [],
     this.sessionDelegate,
+    this.collection,
   });
 
   final String sourceId;
@@ -87,6 +122,19 @@ final class OpenMediaRequest extends CapabilityRequest {
   final String? coverUrl;
   final List<String> tags;
   final ReaderSessionDelegate? sessionDelegate;
+
+  final MediaReaderCollection? collection;
+
+  @override
+  ModuleCapability get requiredCapability => ModuleCapability.mangaReader;
+}
+
+/// Queue a structured work using the reader's durable downloads, without
+/// opening the reader or switching the active module.
+final class DownloadMediaRequest extends CapabilityRequest {
+  const DownloadMediaRequest(this.media);
+
+  final OpenMediaRequest media;
 
   @override
   ModuleCapability get requiredCapability => ModuleCapability.mangaReader;
@@ -152,10 +200,7 @@ final class OpenNovelRequest extends CapabilityRequest {
 
 /// 请求具备搜索能力的模块执行聚合搜索。
 final class SearchQueryRequest extends CapabilityRequest {
-  const SearchQueryRequest({
-    required this.query,
-    this.preferredModuleId,
-  });
+  const SearchQueryRequest({required this.query, this.preferredModuleId});
 
   final String query;
   final String? preferredModuleId;
@@ -169,21 +214,21 @@ final class CapabilityResult {
   const CapabilityResult.ok({
     required this.handledByModuleId,
     this.payload = const <String, Object?>{},
-  })  : success = true,
-        errorMessage = null;
+  }) : success = true,
+       errorMessage = null;
 
   const CapabilityResult.unhandled(String reason)
-      : success = false,
-        handledByModuleId = null,
-        payload = const <String, Object?>{},
-        errorMessage = reason;
+    : success = false,
+      handledByModuleId = null,
+      payload = const <String, Object?>{},
+      errorMessage = reason;
 
   const CapabilityResult.failed({
     required this.handledByModuleId,
     required String error,
-  })  : success = false,
-        payload = const <String, Object?>{},
-        errorMessage = error;
+  }) : success = false,
+       payload = const <String, Object?>{},
+       errorMessage = error;
 
   final bool success;
   final String? handledByModuleId;

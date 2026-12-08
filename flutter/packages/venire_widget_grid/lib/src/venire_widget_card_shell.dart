@@ -22,6 +22,10 @@ class VenireWidgetCardShell extends StatelessWidget {
     this.isEditing = false,
     this.onCardTap,
     this.trailing,
+    this.onOpenFullView,
+    this.openFullViewTooltip,
+    this.extraTrailing,
+    this.editControls,
     this.badgeUsesAccent = false,
     this.hideBadgeWhenEditing = true,
     this.expandBody = true,
@@ -40,6 +44,10 @@ class VenireWidgetCardShell extends StatelessWidget {
   final bool isEditing;
   final VoidCallback? onCardTap;
   final Widget? trailing;
+  final VoidCallback? onOpenFullView;
+  final String? openFullViewTooltip;
+  final Widget? extraTrailing;
+  final Widget? editControls;
   final bool badgeUsesAccent;
   final bool hideBadgeWhenEditing;
   final bool expandBody;
@@ -71,6 +79,33 @@ class VenireWidgetCardShell extends StatelessWidget {
     };
   }
 
+  Widget? _resolveTrailing(ColorScheme scheme, bool effectiveEditing) {
+    if (trailing != null) return trailing;
+    if (effectiveEditing && editControls != null) return editControls;
+    if (extraTrailing == null && onOpenFullView == null) return null;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ?extraTrailing,
+        if (extraTrailing != null && onOpenFullView != null)
+          const SizedBox(width: 4),
+        if (onOpenFullView != null)
+          IconButton.filledTonal(
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+            style: IconButton.styleFrom(
+              backgroundColor: scheme.surfaceContainerHigh,
+              foregroundColor: scheme.onSurfaceVariant,
+            ),
+            tooltip: openFullViewTooltip,
+            onPressed: onOpenFullView,
+            icon: const Icon(Icons.chevron_right_rounded, size: 18),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -78,6 +113,7 @@ class VenireWidgetCardShell extends StatelessWidget {
         useCardLayoutScope ? CardLayoutScope.maybeOf(context) : null;
     final effectiveEditing = isEditing || (layoutScope?.editing ?? false);
     final (accentBg, accentFg) = resolveAccentColors(scheme, accentRole);
+    final resolvedTrailing = _resolveTrailing(scheme, effectiveEditing);
 
     final iconBox = iconShape != null
         ? M3EShapeContainer(
@@ -144,9 +180,9 @@ class VenireWidgetCardShell extends StatelessWidget {
               ),
             ),
           ),
-          if (trailing != null) const SizedBox(width: 6),
+          if (resolvedTrailing != null) const SizedBox(width: 6),
         ],
-        if (trailing != null) trailing!,
+        ?resolvedTrailing,
       ],
     );
 
