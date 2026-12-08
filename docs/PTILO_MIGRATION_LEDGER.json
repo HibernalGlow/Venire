@@ -1077,18 +1077,6 @@
       ]
     },
     {
-      "id": "ui.screen.app_screen",
-      "kind": "screen",
-      "category": "screens",
-      "title": "页面：AppScreen",
-      "kotlin_sources": [
-        "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/AppScreen.kt"
-      ],
-      "dart_files": [],
-      "requires_backend": true,
-      "status": "NOT_STARTED"
-    },
-    {
       "id": "ui.dialog.local_ranking_secondary_filter_sheet",
       "kind": "dialog",
       "category": "dialogs",
@@ -1752,18 +1740,6 @@
       ]
     },
     {
-      "id": "ui.screen.screen",
-      "kind": "screen",
-      "category": "screens",
-      "title": "页面：Screen",
-      "kotlin_sources": [
-        "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/Screen.kt"
-      ],
-      "dart_files": [],
-      "requires_backend": true,
-      "status": "NOT_STARTED"
-    },
-    {
       "id": "ui.dialog.ptilo_booru_web_verify_dialog",
       "kind": "dialog",
       "category": "dialogs",
@@ -1939,84 +1915,12 @@
       ]
     },
     {
-      "id": "ui.dialog.reset_data_dialog",
-      "kind": "dialog",
-      "category": "dialogs",
-      "title": "弹窗/抽屉：ResetDataDialog",
-      "kotlin_sources": [
-        "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/settingsScreen/ResetDataDialog.kt"
-      ],
-      "dart_files": [],
-      "requires_backend": false,
-      "status": "NOT_STARTED"
-    },
-    {
-      "id": "ui.screen.settings_screen",
-      "kind": "screen",
-      "category": "screens",
-      "title": "页面：SettingsScreen",
-      "kotlin_sources": [
-        "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/settingsScreen/SettingsScreen.kt"
-      ],
-      "dart_files": [],
-      "requires_backend": true,
-      "status": "NOT_STARTED"
-    },
-    {
-      "id": "ui.dialog.create_topic_bottom_sheet",
-      "kind": "dialog",
-      "category": "dialogs",
-      "title": "弹窗/抽屉：CreateTopicBottomSheet",
-      "kotlin_sources": [
-        "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/settingsScreen/components/CreateTopicBottomSheet.kt"
-      ],
-      "dart_files": [],
-      "requires_backend": false,
-      "status": "NOT_STARTED"
-    },
-    {
-      "id": "ui.dialog.delete_topic_dialog",
-      "kind": "dialog",
-      "category": "dialogs",
-      "title": "弹窗/抽屉：DeleteTopicDialog",
-      "kotlin_sources": [
-        "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/settingsScreen/components/DeleteTopicDialog.kt"
-      ],
-      "dart_files": [],
-      "requires_backend": false,
-      "status": "NOT_STARTED"
-    },
-    {
       "id": "ui.dialog.license_bottom_sheet",
       "kind": "dialog",
       "category": "dialogs",
       "title": "弹窗/抽屉：LicenseBottomSheet",
       "kotlin_sources": [
         "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/settingsScreen/components/LicenseBottomSheet.kt"
-      ],
-      "dart_files": [],
-      "requires_backend": false,
-      "status": "NOT_STARTED"
-    },
-    {
-      "id": "ui.dialog.locale_bottom_sheet",
-      "kind": "dialog",
-      "category": "dialogs",
-      "title": "弹窗/抽屉：LocaleBottomSheet",
-      "kotlin_sources": [
-        "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/settingsScreen/components/LocaleBottomSheet.kt"
-      ],
-      "dart_files": [],
-      "requires_backend": false,
-      "status": "NOT_STARTED"
-    },
-    {
-      "id": "ui.dialog.topic_shape_color_bottom_sheet",
-      "kind": "dialog",
-      "category": "dialogs",
-      "title": "弹窗/抽屉：TopicShapeColorBottomSheet",
-      "kotlin_sources": [
-        "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/settingsScreen/components/TopicShapeColorBottomSheet.kt"
       ],
       "dart_files": [],
       "requires_backend": false,
@@ -2038,42 +1942,6 @@
       "required_dart_symbols": [
         "PtiloBindingRecordWidget"
       ]
-    },
-    {
-      "id": "ui.screen.about_screen",
-      "kind": "screen",
-      "category": "screens",
-      "title": "页面：AboutScreen",
-      "kotlin_sources": [
-        "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/settingsScreen/screens/AboutScreen.kt"
-      ],
-      "dart_files": [],
-      "requires_backend": true,
-      "status": "NOT_STARTED"
-    },
-    {
-      "id": "ui.screen.settings_main_screen",
-      "kind": "screen",
-      "category": "screens",
-      "title": "页面：SettingsMainScreen",
-      "kotlin_sources": [
-        "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/settingsScreen/screens/SettingsMainScreen.kt"
-      ],
-      "dart_files": [],
-      "requires_backend": true,
-      "status": "NOT_STARTED"
-    },
-    {
-      "id": "ui.screen.backup_restore_screen",
-      "kind": "screen",
-      "category": "screens",
-      "title": "页面：BackupRestoreScreen",
-      "kotlin_sources": [
-        "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/settingsScreen/screens/backupRestore/BackupRestoreScreen.kt"
-      ],
-      "dart_files": [],
-      "requires_backend": true,
-      "status": "NOT_STARTED"
     },
     {
       "id": "ui.screen.ptilo_statistics_page",
@@ -2115,66 +1983,6 @@
       "required_dart_symbols": [
         "PtiloStatsSummaryWidgets"
       ]
-    },
-    {
-      "id": "ui.screen.stats_screen",
-      "kind": "screen",
-      "category": "screens",
-      "title": "页面：StatsScreen",
-      "kotlin_sources": [
-        "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/statsScreen/StatsScreen.kt"
-      ],
-      "dart_files": [],
-      "requires_backend": true,
-      "status": "NOT_STARTED"
-    },
-    {
-      "id": "ui.screen.last_month_screen",
-      "kind": "screen",
-      "category": "screens",
-      "title": "页面：LastMonthScreen",
-      "kotlin_sources": [
-        "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/statsScreen/screens/LastMonthScreen.kt"
-      ],
-      "dart_files": [],
-      "requires_backend": true,
-      "status": "NOT_STARTED"
-    },
-    {
-      "id": "ui.screen.last_week_screen",
-      "kind": "screen",
-      "category": "screens",
-      "title": "页面：LastWeekScreen",
-      "kotlin_sources": [
-        "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/statsScreen/screens/LastWeekScreen.kt"
-      ],
-      "dart_files": [],
-      "requires_backend": true,
-      "status": "NOT_STARTED"
-    },
-    {
-      "id": "ui.screen.last_year_screen",
-      "kind": "screen",
-      "category": "screens",
-      "title": "页面：LastYearScreen",
-      "kotlin_sources": [
-        "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/statsScreen/screens/LastYearScreen.kt"
-      ],
-      "dart_files": [],
-      "requires_backend": true,
-      "status": "NOT_STARTED"
-    },
-    {
-      "id": "ui.screen.stats_main_screen",
-      "kind": "screen",
-      "category": "screens",
-      "title": "页面：StatsMainScreen",
-      "kotlin_sources": [
-        "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/statsScreen/screens/StatsMainScreen.kt"
-      ],
-      "dart_files": [],
-      "requires_backend": true,
-      "status": "NOT_STARTED"
     },
     {
       "id": "ui.widget.ptilo_discover_widgets",
