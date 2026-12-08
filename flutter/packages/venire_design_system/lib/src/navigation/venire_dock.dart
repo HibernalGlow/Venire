@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:prism_ui/icons/glyph.dart' show Glyph;
+import 'package:prism_ui/icons/glyph_icon.dart' show GlyphIcon;
+
+import '../icons/animated_glyph_icon.dart';
+import '../venire_motion_tier.dart';
 
 /// 底栏图标来源（sealed，一次覆盖三方底栏的图标类型）。
 ///
-/// - [VenireGlyphIcon]：prism `Glyph`（`NavigationDockDestination` 硬要求）；
+/// - [VenireGlyphIcon]：prism `Glyph`（`NavigationDockDestination` 硬要求，支持未选中描边 / 选中填充双态）；
 /// - [VenireIconDataIcon]：Flutter `IconData`（`CalmNavItem` 用）；
 /// - [VenireWidgetIcon]：任意 Widget（`VenireFloatingDestination` / Ptilo 矢量图标用）。
 sealed class VenireNavIcon {
@@ -16,7 +20,7 @@ sealed class VenireNavIcon {
   bool get supportsPrismDock => this is VenireGlyphIcon;
 }
 
-/// prism `Glyph` 图标（唯一能进 `VenireDockStyle.prismDock` 的形态）。
+/// prism `Glyph` 图标（唯一能进 `VenireDockStyle.prismDock` 的形态，支持未选中描边 ↔ 选中填充双态过渡）。
 final class VenireGlyphIcon extends VenireNavIcon {
   const VenireGlyphIcon(this.glyph, {this.selectedGlyph});
 
@@ -24,12 +28,16 @@ final class VenireGlyphIcon extends VenireNavIcon {
   final Glyph? selectedGlyph;
 
   @override
-  Widget resolve({required bool selected, required double size, Color? color}) =>
-      _PrismGlyphPaint(
-        glyph: selected ? (selectedGlyph ?? glyph) : glyph,
-        size: size,
-        color: color,
-      );
+  Widget resolve({
+    required bool selected,
+    required double size,
+    Color? color,
+  }) => _DockGlyphIcon(
+    glyph: selected ? (selectedGlyph ?? glyph) : glyph,
+    filled: selected,
+    size: size,
+    color: color,
+  );
 
   Glyph glyphFor({required bool selected}) =>
       selected ? (selectedGlyph ?? glyph) : glyph;
@@ -43,12 +51,12 @@ final class VenireIconDataIcon extends VenireNavIcon {
   final IconData? selectedIcon;
 
   @override
-  Widget resolve({required bool selected, required double size, Color? color}) =>
-      Icon(
-        selected ? (selectedIcon ?? icon) : icon,
-        size: size,
-        color: color,
-      );
+  Widget resolve({
+    required bool selected,
+    required double size,
+    Color? color,
+  }) =>
+      Icon(selected ? (selectedIcon ?? icon) : icon, size: size, color: color);
 }
 
 /// 任意 Widget 图标（Ptilo 矢量图标等）。
@@ -71,71 +79,42 @@ final class VenireWidgetIcon extends VenireNavIcon {
   }
 }
 
-/// prism `Glyph` 的最小绘制封装（`prism_ui` 未导出可直接用的 glyph widget）。
-class _PrismGlyphPaint extends StatelessWidget {
-  const _PrismGlyphPaint({
+/// 支持双态填充的底栏 Glyph 渲染器：rich 动效档位走 [AnimatedGlyphIcon] 弹跳填充，
+/// 其余档位走静态 [GlyphIcon]（未选中 `fill: 0.0` 描边 / 选中 `fill: 1.0` 实心填充）。
+class _DockGlyphIcon extends StatelessWidget {
+  const _DockGlyphIcon({
     required this.glyph,
+    required this.filled,
     required this.size,
     this.color,
   });
 
   final Glyph glyph;
+  final bool filled;
   final double size;
   final Color? color;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return CustomPaint(
-      size: Size.square(size),
-      painter: _GlyphPainter(
-        glyph: glyph,
-        color: color ?? scheme.onSurface,
-        scale: size / Glyph.size,
-      ),
+    final resolvedColor =
+        color ??
+        IconTheme.of(context).color ??
+        Theme.of(context).colorScheme.onSurface;
+    if (context.venireMotionTier.enableAnimatedGlyphs) {
+      return AnimatedGlyphIcon(
+        glyph,
+        filled: filled,
+        size: size,
+        color: resolvedColor,
+      );
+    }
+    return GlyphIcon(
+      glyph,
+      fill: filled ? 1.0 : 0.0,
+      size: size,
+      color: resolvedColor,
     );
   }
-}
-
-class _GlyphPainter extends CustomPainter {
-  const _GlyphPainter({
-    required this.glyph,
-    required this.color,
-    required this.scale,
-  });
-
-  final Glyph glyph;
-  final Color color;
-  final double scale;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(scale, scale);
-    for (final shape in glyph.shapes) {
-      final path = shape.path;
-      if (shape.solid) {
-        canvas.drawPath(path, Paint()..color = color);
-      } else {
-        canvas.drawPath(
-          path,
-          Paint()
-            ..color = color
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = Glyph.strokeWidth
-            ..strokeCap = StrokeCap.round
-            ..strokeJoin = StrokeJoin.round,
-        );
-      }
-    }
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _GlyphPainter oldDelegate) =>
-      oldDelegate.glyph != glyph ||
-      oldDelegate.color != color ||
-      oldDelegate.scale != scale;
 }
 
 /// 底栏目的地（超集，兼容 `CalmNavItem` / `NavigationDockDestination` /

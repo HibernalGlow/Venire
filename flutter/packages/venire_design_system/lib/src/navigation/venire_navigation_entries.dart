@@ -234,7 +234,9 @@ VenireNavigationLayoutDraft moveVenireActionBetweenSections({
         for (final item in draft.main)
           if (item != id) item,
       ],
-      actions: draft.actions.contains(id) ? draft.actions : [...draft.actions, id],
+      actions: draft.actions.contains(id)
+          ? draft.actions
+          : [...draft.actions, id],
     );
   }
   return draft.copyWith(

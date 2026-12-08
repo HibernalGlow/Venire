@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:prism_ui/animated_visibility.dart' as prism_vis;
+import 'package:prism_ui/icons/glyph.dart' show Glyph;
 import 'package:salomon_bottom_bar/salomon_bottom_bar.dart';
 
 import 'expressive_motion.dart';
@@ -15,17 +16,25 @@ final class VenireFloatingDestination {
     required this.label,
     required this.icon,
     this.selectedIcon,
+    this.glyph,
   });
 
   final String label;
   final Widget icon;
   final Widget? selectedIcon;
 
-  /// 转成多风格底栏契约的目标（图标包成 [VenireWidgetIcon]）。
+  /// 可选的 FlClash `Glyph`：提供时底栏使用原生双态填充（未选中描边 ↔ 选中实心）。
+  final Glyph? glyph;
+
+  /// 转成多风格底栏契约的目标（优先走 [VenireGlyphIcon]，否则包成 [VenireWidgetIcon]）。
   VenireDockDestination toDockDestination() => VenireDockDestination(
     label: label,
-    icon: VenireWidgetIcon(icon),
-    selectedIcon: selectedIcon == null ? null : VenireWidgetIcon(selectedIcon!),
+    icon: glyph != null
+        ? VenireGlyphIcon(glyph!)
+        : VenireWidgetIcon(icon),
+    selectedIcon: glyph != null
+        ? VenireGlyphIcon(glyph!)
+        : (selectedIcon == null ? null : VenireWidgetIcon(selectedIcon!)),
   );
 }
 

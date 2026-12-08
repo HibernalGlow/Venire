@@ -1,8 +1,11 @@
+import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation;
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:prism_ui/bar_item_presence.dart' as prism_presence;
 import 'package:prism_ui/foot_bar.dart' as prism_foot;
 import 'package:prism_ui/icons/glyph.dart' show Glyph;
@@ -54,7 +57,8 @@ Widget renderExpressiveFloating({
   final safeSelected = _safeIndex(selectedIndex, destinations.length);
   // 窄屏下 `always` 会让全部展开项溢出：仅在 `always` 模式下测量宽度并按需降级，
   // 避免在 `selectedOnly` / `iconOnly` 每次切页时同步分配 TextPainter 布局。
-  final effectiveLabelMode = labelMode == VenireDockLabelMode.always &&
+  final effectiveLabelMode =
+      labelMode == VenireDockLabelMode.always &&
           !_fitsAlwaysLabels(context, destinations)
       ? VenireDockLabelMode.selectedOnly
       : labelMode;
@@ -252,9 +256,7 @@ class _DockedDockItemState extends State<_DockedDockItem>
     _animateTo(
       _pressController,
       highlighted ? 1.0 : 0.0,
-      spring: highlighted
-          ? VenireMotion.snappyPress
-          : VenireMotion.fastSpatial,
+      spring: highlighted ? VenireMotion.snappyPress : VenireMotion.fastSpatial,
     );
   }
 
@@ -493,9 +495,10 @@ bool _fitsAlwaysLabels(
 ) {
   final scaler = MediaQuery.textScalerOf(context);
   final textDirection = Directionality.of(context);
-  final labelStyle = (Theme.of(context).textTheme.labelLarge ??
-          const TextStyle())
-      .copyWith(fontSize: 13);
+  final labelStyle =
+      (Theme.of(context).textTheme.labelLarge ?? const TextStyle()).copyWith(
+        fontSize: 13,
+      );
   final available = MediaQuery.sizeOf(context).width - 24 - 16;
   var required = 0.0;
   for (final destination in destinations) {

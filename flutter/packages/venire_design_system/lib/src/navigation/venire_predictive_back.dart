@@ -20,21 +20,21 @@ import '../venire_motion_tier.dart';
 /// 本实现通过显式状态机 `_holdsGesture` 确保单次手势严格配对一次开始与一次结束，
 /// 并在 `dispose` 时经由 post-frame 回调补齐计数释放；转场视觉沿用 Android 16 默认
 /// [FadeForwardsPageTransitionsBuilder]。
-class VenirePredictiveBackPageTransitionsBuilder extends PageTransitionsBuilder {
+class VenirePredictiveBackPageTransitionsBuilder
+    extends PageTransitionsBuilder {
   const VenirePredictiveBackPageTransitionsBuilder({this.backgroundColor});
 
   final Color? backgroundColor;
 
   @override
-  Duration get transitionDuration => FadeForwardsPageTransitionsBuilder(
-    backgroundColor: backgroundColor,
-  ).transitionDuration;
+  Duration get transitionDuration =>
+      FadeForwardsPageTransitionsBuilder(backgroundColor: backgroundColor)
+          .transitionDuration;
 
   @override
   DelegatedTransitionBuilder? get delegatedTransition =>
-      FadeForwardsPageTransitionsBuilder(
-        backgroundColor: backgroundColor,
-      ).delegatedTransition;
+      FadeForwardsPageTransitionsBuilder(backgroundColor: backgroundColor)
+          .delegatedTransition;
 
   @override
   Widget buildTransitions<T>(
@@ -300,7 +300,10 @@ class _VenirePredictiveBackContainerState
     final reduceMotion = VenireMotionScope.isOff(context);
     final p = _gestureProgress.clamp(0.0, 1.0);
     final active =
-        widget.enabled && widget.predictiveEnabled && !reduceMotion && p > 0.001;
+        widget.enabled &&
+        widget.predictiveEnabled &&
+        !reduceMotion &&
+        p > 0.001;
 
     Widget content = widget.child;
     if (active) {
