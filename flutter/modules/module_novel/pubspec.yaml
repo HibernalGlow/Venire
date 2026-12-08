@@ -1,0 +1,18 @@
+name: module_novel
+description: Venire 小说阅读隔离模块（ADR-0025 §2.4）：薄装配 venire_novel_reader，不依赖 module_fushi
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  venire_contracts: any
+  venire_shell_ui: any
+  venire_novel_reader: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

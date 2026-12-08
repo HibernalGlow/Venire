@@ -19,6 +19,7 @@ dependencies:
   venire_workspace_bubbles: any
   module_rossi: any
   module_ptilo: any
+  module_novel: any
   module_fushi: any
   module_prisma: any
 
