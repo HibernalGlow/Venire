@@ -28,7 +28,9 @@ class FushiNovelPage {
 List<FushiNovelPage> parseFushiNovelPages(String rawText) {
   final normalized = rawText.replaceAll('\r\n', '\n').trim();
   if (normalized.isEmpty) {
-    return const [FushiNovelPage(index: 0, paragraphs: ['（正文为空）'])];
+    return const [
+      FushiNovelPage(index: 0, paragraphs: ['（正文为空）']),
+    ];
   }
   final rawPages = normalized.split(
     RegExp(r'\[newpage\]', caseSensitive: false),
@@ -126,30 +128,37 @@ class _FushiEmbeddedNovelReaderViewState
         oldWidget.request.contentText != widget.request.contentText) {
       _stopTts();
       _imagePathFutures.clear();
+      _introExpanded = false;
+      _ttsActive = false;
+      _ttsParagraphIndex = 0;
       _syncFromRequest();
+      if (_scrollController.hasClients) _scrollController.jumpTo(0);
     }
   }
 
   void _syncFromRequest() {
     _pages = parseFushiNovelPages(widget.request.contentText);
-    final saved = widget.preferences.autoRestoreProgress
+    final delegate = widget.request.sessionDelegate;
+    final hostOwnsProgress = delegate?.onProgressChanged != null;
+    final saved = !hostOwnsProgress && widget.preferences.autoRestoreProgress
         ? widget.preferences.savedPageFor(widget.request.uri)
         : null;
-    final target = saved ?? widget.request.initialPage;
+    final target = widget.preferences.autoRestoreProgress
+        ? saved ?? widget.request.initialPage
+        : 0;
     _currentPage = target.clamp(0, _pages.length - 1);
-    final delegate = widget.request.sessionDelegate;
     _bookmarked = delegate?.initialBookmarked ?? false;
     _kept = delegate?.initialKept ?? false;
     _watchLater = delegate?.initialWatchLater ?? false;
-    _notifyProgress();
   }
 
   void _notifyProgress() {
-    widget.preferences.savePageFor(widget.request.uri, _currentPage);
-    widget.request.sessionDelegate?.onProgressChanged?.call(
-      _currentPage,
-      _pages.length,
-    );
+    final onProgress = widget.request.sessionDelegate?.onProgressChanged;
+    if (onProgress == null) {
+      widget.preferences.savePageFor(widget.request.uri, _currentPage);
+    } else {
+      onProgress(_currentPage, _pages.length);
+    }
   }
 
   void _goToPage(int next) {
@@ -168,7 +177,8 @@ class _FushiEmbeddedNovelReaderViewState
     }
   }
 
-  void _toggleIntroExpanded() => setState(() => _introExpanded = !_introExpanded);
+  void _toggleIntroExpanded() =>
+      setState(() => _introExpanded = !_introExpanded);
 
   void _openTranslatePopup(String text) {
     showDialog<void>(
@@ -452,8 +462,6 @@ class _FushiEmbeddedNovelReaderViewState
               widget.preferences.themePreset.foregroundColor(scheme) ??
               scheme.onSurface;
           final activePage = _pages[_currentPage];
-          final hasChapterNav =
-              req.onOpenPrevChapter != null || req.onOpenNextChapter != null;
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -514,7 +522,9 @@ class _FushiEmbeddedNovelReaderViewState
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: Theme.of(context).textTheme.labelSmall
-                                      ?.copyWith(color: scheme.onSurfaceVariant),
+                                      ?.copyWith(
+                                        color: scheme.onSurfaceVariant,
+                                      ),
                                 ),
                             ],
                           ),
@@ -654,10 +664,7 @@ class _FushiEmbeddedNovelReaderViewState
                           child: ListTile(
                             dense: true,
                             contentPadding: EdgeInsets.zero,
-                            leading: Icon(
-                              Icons.description_outlined,
-                              size: 18,
-                            ),
+                            leading: Icon(Icons.description_outlined, size: 18),
                             title: Text('复制 Markdown 格式全文'),
                           ),
                         ),
@@ -760,71 +767,22 @@ class _FushiEmbeddedNovelReaderViewState
                 child: Card(
                   margin: EdgeInsets.zero,
                   color: bg,
-                  child: SingleChildScrollView(
+                  child: CustomScrollView(
                     controller: _scrollController,
-                    padding: EdgeInsets.symmetric(
-                      horizontal: widget.preferences.horizontalPadding,
-                      vertical: 22,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (_currentPage == 0 &&
-                            ((req.description ?? '').trim().isNotEmpty ||
-                                req.tags.isNotEmpty))
-                          _buildIntroMetaCard(
-                            context,
-                            req: req,
-                            delegate: delegate,
-                            fg: fg,
-                            scheme: scheme,
-                          ),
-                        if ((activePage.chapterTitle ?? '').isNotEmpty) ...[
-                          Text(
-                            activePage.chapterTitle!,
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(
-                                  color: fg,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                          ),
-                          const SizedBox(height: 14),
-                        ],
-                        for (
-                          var idx = 0;
-                          idx < activePage.paragraphs.length;
-                          idx++
-                        )
-                          _buildParagraphBlock(
-                            context,
-                            activePage.paragraphs[idx],
-                            index: idx,
-                            fg: fg,
-                            scheme: scheme,
-                          ),
-                        if (hasChapterNav &&
-                            _currentPage == _pages.length - 1) ...[
-                          const SizedBox(height: 20),
-                          _buildChapterNavRow(context, req, scheme),
-                        ],
-                        if (req.tags.isNotEmpty &&
-                            delegate?.onOpenTag != null &&
-                            _currentPage == _pages.length - 1) ...[
-                          const SizedBox(height: 16),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              for (final tag in req.tags.take(12))
-                                ActionChip(
-                                  label: Text('#$tag'),
-                                  onPressed: () => delegate!.onOpenTag!(tag),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
+                    slivers: [
+                      SliverPadding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: widget.preferences.horizontalPadding,
+                          vertical: 22,
+                        ),
+                        sliver: _buildPageSlivers(
+                          context,
+                          activePage,
+                          fg,
+                          scheme,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

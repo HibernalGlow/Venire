@@ -13,3 +13,7 @@ dependencies:
   venire_design_system: any
   venire_shell_ui: any
   zephyr: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
