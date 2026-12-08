@@ -4,17 +4,17 @@ Venire Ptilo Anti-Hallucination Migration Ledger & Mechanical Verifier.
 
 Prevents false "migration complete" claims by cross-checking
 `docs/PTILO_MIGRATION_LEDGER.json` directly against live Kotlin sources in
-`vendor/ptilo` and live Dart sources/tests in `flutter/`:
+`vendor/ptilo` and live Dart sources/tests in `vendor/ptilo/flutter/`:
   1. Auto-discovers all `PtiloSettingSection` enum entries (17) from
      `PtiloSettingsScreen.kt` and all `MeWidgetIds` (9) from
      `PtiloMeWidgetCatalog.kt`, failing if any are missing from the ledger.
   2. Counts real Kotlin UI files/lines (`commonMain/ui` + `androidJvmMain`)
-     vs Dart `module_ptilo/lib` files/lines.
+     vs Dart `vendor/ptilo/flutter/lib` files/lines.
   3. For every ledger item marked `VERIFIED`, mechanically verifies:
      - All `dart_files` exist and are non-empty.
      - All `required_dart_symbols` exist in the listed Dart files.
      - All `required_bridge_calls` exist in the listed Dart files (or
-       `module_ptilo/lib`), preventing fake local-only UI stubs.
+       `vendor/ptilo/flutter/lib`), preventing fake local-only UI stubs.
      - All `test_files` exist and contain every `required_test_anchors`.
   4. Prints an un-fakeable `VERIFIED / TOTAL` scoreboard by category.
 """
@@ -28,6 +28,7 @@ import sys
 from pathlib import Path
 from typing import Dict, List, Set, Tuple
 
+PTILO_FLUTTER_LIB = "vendor/ptilo/flutter/lib"
 VALID_STATUSES = ("NOT_STARTED", "SKELETON", "PARTIAL", "VERIFIED")
 
 
@@ -90,7 +91,9 @@ def count_settings_domain_fields(domain_dir: Path) -> Tuple[int, int]:
         if f.name == "PtiloSettings.kt":
             continue
         txt = f.read_text(encoding="utf-8", errors="ignore")
-        val_count += len(re.findall(r"^\s*val\s+[a-zA-Z_]\w*\s*:", txt, re.MULTILINE))
+        # Ledger IDs use one entry per (settings file, field name).
+        fields = re.findall(r"^\s*val\s+([a-zA-Z_]\w*)\s*:", txt, re.MULTILINE)
+        val_count += len(set(fields))
     return (max(0, len(files) - 1), val_count)
 
 
@@ -134,11 +137,9 @@ def verify_ledger(root: Path, ledger_path: Path, strict_claims: bool) -> Tuple[i
             )
 
     # 2. Verify every item's schema & claims
-    module_ptilo_dart_files = list(
-        (root / "flutter/modules/module_ptilo/lib").rglob("*.dart")
-    )
-    module_ptilo_all_text = "\n".join(
-        p.read_text(encoding="utf-8", errors="ignore") for p in module_ptilo_dart_files
+    ptilo_flutter_dart_files = list((root / PTILO_FLUTTER_LIB).rglob("*.dart"))
+    ptilo_flutter_all_text = "\n".join(
+        p.read_text(encoding="utf-8", errors="ignore") for p in ptilo_flutter_dart_files
     )
 
     by_category: Dict[str, Dict[str, int]] = {}
@@ -191,16 +192,22 @@ def verify_ledger(root: Path, ledger_path: Path, strict_claims: bool) -> Tuple[i
                         f"[SYMBOL_MISSING] {item_id}: VERIFIED 声明符号 `{sym}` 未出现在 {dart_files}"
                     )
 
-            for call in it.get("required_bridge_calls", []):
-                if call not in combined_dart and call not in module_ptilo_all_text:
+            bridge_calls = it.get("required_bridge_calls", [])
+            if it.get("requires_backend", True) and not bridge_calls:
+                errors.append(
+                    f"[UNWIRED_BRIDGE] {item_id}: 标为 VERIFIED 且需要后端接线，但未声明 required_bridge_calls"
+                )
+            for call in bridge_calls:
+                if call not in combined_dart and call not in ptilo_flutter_all_text:
                     errors.append(
                         f"[UNWIRED_BRIDGE] {item_id}: 未找到后端桥接调用 `{call}`（禁止假 UI 标 VERIFIED）"
                     )
 
             test_files = it.get("test_files", [])
-            if not test_files:
+            test_anchors = it.get("required_test_anchors", [])
+            if not test_files or not test_anchors:
                 errors.append(
-                    f"[NO_TEST] {item_id} 标为 VERIFIED 但未绑定任何 test_files"
+                    f"[NO_TEST] {item_id} 标为 VERIFIED 但未绑定 test_files 与 required_test_anchors"
                 )
             test_text = ""
             for t_rel in test_files:
@@ -209,7 +216,7 @@ def verify_ledger(root: Path, ledger_path: Path, strict_claims: bool) -> Tuple[i
                     errors.append(f"[TEST_MISSING] {item_id}: 找不到测试文件 {t_rel}")
                 else:
                     test_text += "\n" + tp.read_text(encoding="utf-8", errors="ignore")
-            for anchor in it.get("required_test_anchors", []):
+            for anchor in test_anchors:
                 if anchor not in test_text:
                     errors.append(
                         f"[TEST_ANCHOR_MISSING] {item_id}: 测试文件缺少断言锚点 `{anchor}`"
@@ -264,8 +271,8 @@ def verify_ledger(root: Path, ledger_path: Path, strict_claims: bool) -> Tuple[i
     )
     kt_total_files = len(kt_common_ui) + len(kt_android_jvm)
     kt_total_lines = count_lines(kt_common_ui) + count_lines(kt_android_jvm)
-    dart_total_files = len(module_ptilo_dart_files)
-    dart_total_lines = count_lines(module_ptilo_dart_files)
+    dart_total_files = len(ptilo_flutter_dart_files)
+    dart_total_lines = count_lines(ptilo_flutter_dart_files)
 
     total_items = len(items)
     verified_items = status_totals["VERIFIED"]
@@ -278,7 +285,7 @@ def verify_ledger(root: Path, ledger_path: Path, strict_claims: bool) -> Tuple[i
         f"- **总验收进度（仅计 VERIFIED）**：**{verified_items} / {total_items} ({pct:.1f}%)**",
         f"- **状态分布**：`VERIFIED` {status_totals['VERIFIED']} · `PARTIAL` {status_totals['PARTIAL']} · `SKELETON` {status_totals['SKELETON']} · `NOT_STARTED` {status_totals['NOT_STARTED']}",
         f"- **原版 Kotlin UI 实测**：{kt_total_files} 文件 / {kt_total_lines:,} 行（含 `PtiloSettingSection` {len(kt_setting_sections)} 分区、`MeWidgetIds` {len(kt_me_widgets)} 小组件、`PtiloSettings` {settings_group_count} 独立分组文件 / {settings_field_count} 字段）",
-        f"- **Venire `module_ptilo/lib` 实测**：{dart_total_files} 文件 / {dart_total_lines:,} 行",
+        f"- **Venire `{PTILO_FLUTTER_LIB}` 实测**：{dart_total_files} 文件 / {dart_total_lines:,} 行",
         f"- **门禁校验错误**：{len(errors)} 项（警告 {len(warnings)} 项）",
         "",
         "| 模块分类 | VERIFIED | PARTIAL | SKELETON | NOT_STARTED | 小计 |",
