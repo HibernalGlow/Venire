@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
@@ -17,9 +18,17 @@ class CenteredMediaCarousel extends StatefulWidget {
     this.showThumbnailStrip = true,
     this.onPageTap,
     this.onPageChanged,
+    this.activePage,
+    this.focusBeforeOpen = false,
   });
 
   final int pageCount;
+
+  /// 受控页码：父组件（如外部缩略图 dock）改变时，轮播平滑动画到该页。
+  final int? activePage;
+
+  /// 1:1 CMP：点击露边相邻页先聚焦，再点聚焦页才触发 [onPageTap]。
+  final bool focusBeforeOpen;
   final Widget Function(BuildContext context, int index, bool active)
   pageBuilder;
   final int initialPage;
@@ -50,6 +59,19 @@ class _CenteredMediaCarouselState extends State<CenteredMediaCarousel> {
     );
     _carouselController = CarouselController(initialItem: _currentIndex);
     _carouselController.addListener(_syncCurrentIndexFromScroll);
+  }
+
+  @override
+  void didUpdateWidget(covariant CenteredMediaCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final target = widget.activePage;
+    if (target != null &&
+        target != oldWidget.activePage &&
+        target != _currentIndex) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _carouselController.hasClients) _jumpTo(target);
+      });
+    }
   }
 
   @override
@@ -142,7 +164,15 @@ class _CenteredMediaCarouselState extends State<CenteredMediaCarousel> {
             onPointerDown: _handlePointerDown,
             onPointerUp: _handlePointerUp,
             onPointerCancel: _handlePointerCancel,
-            child: CarouselView.weighted(
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(
+                dragDevices: {
+                  ...ScrollConfiguration.of(context).dragDevices,
+                  PointerDeviceKind.mouse,
+                  PointerDeviceKind.trackpad,
+                },
+              ),
+              child: CarouselView.weighted(
               controller: _carouselController,
               flexWeights: count > 1 ? const [1, 8, 1] : const [1],
               consumeMaxWeight: true,
@@ -150,6 +180,12 @@ class _CenteredMediaCarouselState extends State<CenteredMediaCarousel> {
               padding: EdgeInsets.symmetric(horizontal: count > 1 ? 4 : 0),
               shape: RoundedRectangleBorder(borderRadius: tokens.islandRadius),
               onTap: (index) {
+                if (widget.focusBeforeOpen &&
+                    count > 1 &&
+                    index != _currentIndex) {
+                  _jumpTo(index);
+                  return;
+                }
                 if (index != _currentIndex) {
                   setState(() => _currentIndex = index);
                   widget.onPageChanged?.call(index);
@@ -160,6 +196,7 @@ class _CenteredMediaCarouselState extends State<CenteredMediaCarousel> {
                 for (var i = 0; i < count; i++)
                   widget.pageBuilder(context, i, i == _currentIndex),
               ],
+            ),
             ),
           ),
         ),
