@@ -31,7 +31,9 @@
 │   ├── models/
 │   ├── metadata/
 │   ├── dictionaries/
-│   └── resources/
+│   ├── resources/
+│   └── downloads/
+│       └── pixiv/<作品 ID>/     # Ptilo 与 Rossi 共用的逐页原图
 │
 ├── projects/
 │   ├── rossi/
@@ -65,6 +67,7 @@
   - `projects/<name>/` 为对应子项目独立版与 Venire 内嵌版共用的唯一权威落盘目录。新业务（如 `fushi`）按需在 `projects/<name>/` 下建目录，不必强求每个子项目都自带数据库。
   - `system/locks/` 存放跨进程迁移锁与维护屏障（`maintenance`）；`system/migrations/` 存放迁移回执与备份清单；`system/registry/` 存放兼容桥路径登记（如 `ptilo.bridge`）。
   - `shared/` 存放真正跨项目共享的全局资产；`logs/<project>/` 与顶层 `cache/` 用于跨端统一日志和顶层可重建缓存。
+  - 静态原图、Pixiv Ugoira 动图（`gif`/`webp`/`zip`/`mp4`）与通用视频（`mp4`/`webm`/`mov`/`mkv`）统一由纯 Rust 核心 `core/freya_download_core` 与共享 Flutter 包 `flutter/packages/venire_shared_download` 管理。Ptilo 继续完全遵守用户的自定义下载根目录、分类子目录（画师/AI/R-18/日期/模板）、文件命名模板、覆盖策略与 EXIF 标签写入，并将已落盘路径原子登记到 `shared/metadata/downloads/<source>/<work_id>.json`（同时向后兼容 `shared/metadata/pixiv_downloads/<作品 ID>.json`）；无自定义分类规则的队列下载落盘于 `shared/downloads/<source>/<work_id>/`。两边按「通用共享索引优先，其次 `shared/downloads/<source>/<work_id>/`」双向互认复用，合集章节 ID 不参与路径；暂停、取消或删除队列不清除其他应用可见的已发布页，显式选择的导出目录不覆盖共享索引。
   - `.nomedia` 在创建根目录时自动写入，防止 Android 媒体库扫描隐藏数据目录。
 
 ### 2. 三层模型归属划分
