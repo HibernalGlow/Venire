@@ -11,3 +11,4 @@ dependencies:
     sdk: flutter
   venire_contracts: any
   venire_shell_ui: any
+  venire_novel_reader: any
