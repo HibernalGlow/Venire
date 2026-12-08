@@ -1,0 +1,4 @@
+# 原始参考视频与动图不入库：体积大（约 95MB）且可由 .raw.html + scripts/ 重新抓取。
+# 设计结论以 sheets/、tokens/、frames/ 与 article.md 为准。
+*.mp4
+*.gif
