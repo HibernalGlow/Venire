@@ -42,6 +42,7 @@ class VenireUiStrings {
     this.paletteEmeraldMist = 'Emerald',
     this.paletteSakuraClay = 'Sakura Clay',
     this.paletteIndigoNight = 'Indigo Night',
+    this.paletteEnergy = 'Venire Energy',
     this.paletteSystem = 'Follow system',
     this.dragToResize = 'Drag to resize',
     this.dragTitleToReorder = 'Drag title to reorder',
@@ -100,6 +101,7 @@ class VenireUiStrings {
   final String paletteEmeraldMist;
   final String paletteSakuraClay;
   final String paletteIndigoNight;
+  final String paletteEnergy;
   final String paletteSystem;
   final String dragToResize;
   final String dragTitleToReorder;

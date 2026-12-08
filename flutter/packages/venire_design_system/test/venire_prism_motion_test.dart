@@ -52,23 +52,46 @@ void main() {
       expect(find.text('切换形态'), findsNothing);
     });
 
-    testWidgets('VenireRetainedTabSwitcher 保活标签页状态并平滑切换', (tester) async {
+    testWidgets('VenireRetainedTabSwitcher 保活标签页状态且切页动画起止零卸载重建', (
+      tester,
+    ) async {
       var tabIndex = 0;
+      var page1Inits = 0;
+      var page1Disposes = 0;
+      var page2Inits = 0;
+      var page2Disposes = 0;
+
       await tester.pumpWidget(
         _host(
           StatefulBuilder(
             builder: (context, setState) => Column(
               children: [
-                TextButton(
-                  onPressed: () => setState(() => tabIndex = 1),
-                  child: const Text('切到标签2'),
+                Row(
+                  children: [
+                    TextButton(
+                      onPressed: () => setState(() => tabIndex = 0),
+                      child: const Text('切到标签1'),
+                    ),
+                    TextButton(
+                      onPressed: () => setState(() => tabIndex = 1),
+                      child: const Text('切到标签2'),
+                    ),
+                  ],
                 ),
                 Expanded(
                   child: VenireRetainedTabSwitcher(
                     index: tabIndex,
-                    children: const [
-                      Center(child: Text('页面一')),
-                      Center(child: Text('页面二')),
+                    children: [
+                      _LifecycleProbe(
+                        label: '页面一',
+                        onInit: () => page1Inits++,
+                        onDispose: () => page1Disposes++,
+                      ),
+                      _LifecycleProbe(
+                        label: '页面二',
+                        onInit: () => page2Inits++,
+                        onDispose: () => page2Disposes++,
+                      ),
                     ],
                   ),
                 ),
@@ -79,10 +102,24 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('页面一'), findsOneWidget);
+      expect(page1Inits, 1);
+      expect(page2Inits, 1);
 
       await tester.tap(find.text('切到标签2'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
       await tester.pumpAndSettle();
       expect(find.text('页面二'), findsOneWidget);
+
+      await tester.tap(find.text('切到标签1'));
+      await tester.pumpAndSettle();
+      expect(find.text('页面一'), findsOneWidget);
+
+      // 整个来回切换过程中，两个页面的 State 均只初始化 1 次、零 dispose。
+      expect(page1Inits, 1);
+      expect(page1Disposes, 0);
+      expect(page2Inits, 1);
+      expect(page2Disposes, 0);
     });
 
     testWidgets('VenireAdaptiveSheet 在宽屏使用 FlClash SideSheet，在窄屏使用 SnapSheet', (
@@ -155,4 +192,36 @@ void main() {
       expect(find.text('当前:library'), findsOneWidget);
     });
   });
+}
+
+class _LifecycleProbe extends StatefulWidget {
+  const _LifecycleProbe({
+    required this.label,
+    required this.onInit,
+    required this.onDispose,
+  });
+
+  final String label;
+  final VoidCallback onInit;
+  final VoidCallback onDispose;
+
+  @override
+  State<_LifecycleProbe> createState() => _LifecycleProbeState();
+}
+
+class _LifecycleProbeState extends State<_LifecycleProbe> {
+  @override
+  void initState() {
+    super.initState();
+    widget.onInit();
+  }
+
+  @override
+  void dispose() {
+    widget.onDispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Center(child: Text(widget.label));
 }

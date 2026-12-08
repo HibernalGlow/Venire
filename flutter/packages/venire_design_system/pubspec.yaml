@@ -11,6 +11,7 @@ dependencies:
     sdk: flutter
   dynamic_color: ^2.1.0
   flutter_staggered_grid_view: ^0.7.0
+  easy_refresh: ^4.0.0
   salomon_bottom_bar: 3.3.2
   material_3_expressive: ^1.2.3
   material_ui: ^1.11.1
@@ -25,3 +26,10 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+
+flutter:
+  shaders:
+    - shaders/adapters/flutter/energy_ribbon.frag
+    - shaders/adapters/flutter/radial_voice_beacon.frag
+    - shaders/adapters/flutter/borealis_dome.frag
+    - shaders/adapters/flutter/thinking_morph.frag
