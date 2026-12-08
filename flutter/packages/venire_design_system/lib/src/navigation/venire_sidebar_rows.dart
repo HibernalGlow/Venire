@@ -215,10 +215,8 @@ class _SidebarToggleRow extends StatelessWidget {
     final showLabel =
         widget.showToggleLabelWhenExpanded && geo.labelOpacity > 0.01;
     final labelText = expanded ? collapseLabel : expandLabel;
-    final labelStyle = Theme.of(context).textTheme.bodyMedium?.copyWith(
-      color: colors.label,
-      fontWeight: FontWeight.w600,
-    );
+    final labelStyle = Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(color: colors.label, fontWeight: FontWeight.w600);
 
     final rowContent = showLabel
         ? ClipRect(
@@ -334,7 +332,9 @@ class _SidebarRowButton extends StatelessWidget {
     final highlight = accentFamily?.highlightColor ?? colors.energyHighlight;
     final iconColor = colors.isEnergy && accentFamily != null
         ? (selected == true
-              ? (colors.isDark ? accentFamily!.midColor : accentFamily!.topColor)
+              ? (colors.isDark
+                    ? accentFamily!.midColor
+                    : accentFamily!.topColor)
               : accentFamily!.restingTint(
                   colors.icon,
                   colors.isDark ? Brightness.dark : Brightness.light,
@@ -520,10 +520,8 @@ class _SidebarBadge extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: accent,
-          fontWeight: FontWeight.w700,
-        ),
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: accent, fontWeight: FontWeight.w700),
       ),
     );
   }

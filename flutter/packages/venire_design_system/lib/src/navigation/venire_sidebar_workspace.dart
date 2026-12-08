@@ -74,7 +74,8 @@ class _VenireSidebarWorkspaceHeader extends StatelessWidget {
 
   Future<void> _openPopover(BuildContext context) async {
     final box = context.findRenderObject() as RenderBox?;
-    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox?;
+    final overlay =
+        Overlay.of(context).context.findRenderObject() as RenderBox?;
     if (box == null || overlay == null) return;
     final pos = RelativeRect.fromRect(
       Rect.fromPoints(
@@ -160,7 +161,8 @@ class _VenireSidebarWorkspaceHeader extends StatelessWidget {
         ? '${active.name} · ${active.subtitle}'
         : active.name;
 
-    final badge = config.activeLeading ??
+    final badge =
+        config.activeLeading ??
         active.leading ??
         _WorkspaceInitialBadge(
           iconText: active.iconText,
@@ -200,78 +202,78 @@ class _VenireSidebarWorkspaceHeader extends StatelessWidget {
               shape: colors.itemShape,
               clipBehavior: Clip.antiAlias,
               child: InkWell(
-              onTap: () => _openPopover(context),
-              overlayColor: colors.overlay,
-              customBorder: colors.itemShape,
-              child: SizedBox(
-                height: 46,
-                child: ClipRect(
-                  child: OverflowBox(
-                    alignment: AlignmentDirectional.centerStart,
-                    minWidth: geo.rowWidth,
-                    maxWidth: geo.rowWidth,
-                    child: Padding(
-                      padding: EdgeInsetsDirectional.only(
-                        start: math.max(0.0, leftInset),
-                        end: 8,
-                      ),
-                      child: Row(
-                        children: [
-                          SizedBox(
-                            width: badgeSize,
-                            height: badgeSize,
-                            child: Center(child: badge),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Opacity(
-                              opacity: geo.labelOpacity,
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '${active.name}${active.pinned ? ' ★' : ''}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.fade,
-                                    softWrap: false,
-                                    style: textTheme.titleSmall?.copyWith(
-                                      color: colors.isEnergy
-                                          ? scheme.onSurface
-                                          : accent,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  if (active.subtitle.isNotEmpty)
+                onTap: () => _openPopover(context),
+                overlayColor: colors.overlay,
+                customBorder: colors.itemShape,
+                child: SizedBox(
+                  height: 46,
+                  child: ClipRect(
+                    child: OverflowBox(
+                      alignment: AlignmentDirectional.centerStart,
+                      minWidth: geo.rowWidth,
+                      maxWidth: geo.rowWidth,
+                      child: Padding(
+                        padding: EdgeInsetsDirectional.only(
+                          start: math.max(0.0, leftInset),
+                          end: 8,
+                        ),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: badgeSize,
+                              height: badgeSize,
+                              child: Center(child: badge),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Opacity(
+                                opacity: geo.labelOpacity,
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
                                     Text(
-                                      active.subtitle,
+                                      '${active.name}${active.pinned ? ' ★' : ''}',
                                       maxLines: 1,
                                       overflow: TextOverflow.fade,
                                       softWrap: false,
-                                      style: textTheme.labelSmall?.copyWith(
-                                        color: scheme.onSurfaceVariant,
+                                      style: textTheme.titleSmall?.copyWith(
+                                        color: colors.isEnergy
+                                            ? scheme.onSurface
+                                            : accent,
+                                        fontWeight: FontWeight.w800,
                                       ),
                                     ),
-                                ],
+                                    if (active.subtitle.isNotEmpty)
+                                      Text(
+                                        active.subtitle,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.fade,
+                                        softWrap: false,
+                                        style: textTheme.labelSmall?.copyWith(
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                          Opacity(
-                            opacity: geo.labelOpacity,
-                            child: Icon(
-                              Icons.unfold_more_rounded,
-                              size: 16,
-                              color: scheme.onSurfaceVariant,
+                            Opacity(
+                              opacity: geo.labelOpacity,
+                              child: Icon(
+                                Icons.unfold_more_rounded,
+                                size: 16,
+                                color: scheme.onSurfaceVariant,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
           ),
         ),
       ),
@@ -404,7 +406,9 @@ class _QuickWorkspacePill extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 2),
         child: Material(
           color: isActive
-              ? accent.withValues(alpha: isEnergy ? (isDark ? 0.22 : 0.14) : 0.18)
+              ? accent.withValues(
+                  alpha: isEnergy ? (isDark ? 0.22 : 0.14) : 0.18,
+                )
               : Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),

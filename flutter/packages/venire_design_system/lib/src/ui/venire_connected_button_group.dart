@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../expressive_motion.dart';
+import '../venire_more_menu.dart';
 
 /// 按钮在 [ConnectedButtonGroup] 中的拓扑位置（自动推导）。
 enum ConnectedButtonPosition {
@@ -157,16 +158,19 @@ class ConnectedButtonCorners {
   }
 }
 
-/// 单个连接按钮项数据模型（支持稳定 Key、图标、文案、选中态、禁用态与独立自定义四角覆盖）。
+/// 单个连接按钮项数据模型（支持稳定 Key、图标、文案、选中态、禁用态、长按、锚定菜单与独立自定义四角覆盖）。
 class ConnectedButtonItem {
   const ConnectedButtonItem({
     this.key,
     this.label,
     this.icon,
     this.tooltip,
+    this.overflowLabel,
     this.selected = false,
     this.enabled = true,
     this.onPressed,
+    this.onLongPress,
+    this.menuItemsBuilder,
     this.cornersOverride,
   }) : assert(label != null || icon != null);
 
@@ -174,9 +178,18 @@ class ConnectedButtonItem {
   final Widget? label;
   final Widget? icon;
   final String? tooltip;
+
+  /// 当该项因空间不足或 `maxVisibleItems` 溢出到尾部 `⋯` 菜单时显示的文案（未指定时回退到 `tooltip` 或 `label` 文本）。
+  final String? overflowLabel;
+
   final bool selected;
   final bool enabled;
   final VoidCallback? onPressed;
+  final VoidCallback? onLongPress;
+
+  /// 指定后点击该连接按钮直接弹出锚定在当前段上的 [showVenireAnchoredMenu] 菜单。
+  final List<VenireMoreMenuItem> Function(BuildContext context)? menuItemsBuilder;
+
   final ConnectedButtonCorners? cornersOverride;
 }
 
@@ -188,7 +201,9 @@ class ConnectedButtonOption<T> {
     this.label,
     this.icon,
     this.tooltip,
+    this.overflowLabel,
     this.enabled = true,
+    this.onLongPress,
   }) : assert(label != null || icon != null);
 
   final T value;
@@ -196,7 +211,9 @@ class ConnectedButtonOption<T> {
   final Widget? label;
   final Widget? icon;
   final String? tooltip;
+  final String? overflowLabel;
   final bool enabled;
+  final VoidCallback? onLongPress;
 }
 
 /// Material 3 Expressive **Connected Button Group**（独立形状布局系统，Venire 全项目共用）。
@@ -206,7 +223,8 @@ class ConnectedButtonOption<T> {
 /// - 四角圆角独立建模（[ConnectedButtonCorners]），外侧饱满圆润、内侧连接边收缩为 `innerCornerSize`；
 /// - 选中态（Selected）与按压态（Pressed）均参与连续圆角形变动画，且按压态优先于选中态；
 /// - 支持横向 / 纵向、自适应宽度 / 等宽、XS~XL 五档尺寸、Filled / Tonal / Outlined 样式、
-///   单选 / 多选 / 普通动作组，并保留每个子按钮的稳定 [Key]。
+///   单选 / 多选 / 普通动作组、长按（`onLongPress`）、锚定菜单项（`menuItemsBuilder`），
+///   以及内置溢出折叠（`maxVisibleItems` / `autoOverflow` / `overflowMenuItems`）。
 class ConnectedButtonGroup extends StatelessWidget {
   const ConnectedButtonGroup({
     super.key,
@@ -223,6 +241,13 @@ class ConnectedButtonGroup extends StatelessWidget {
     this.pressedInnerCornerSize,
     this.pressedOuterCornerSize = 12.0,
     this.showSelectedCheckmark = false,
+    this.maxVisibleItems,
+    this.autoOverflow = false,
+    this.minOverflowItemWidth,
+    this.overflowMenuItems = const [],
+    this.overflowKey,
+    this.overflowTooltip = '更多',
+    this.overflowIcon = Icons.more_horiz_rounded,
   });
 
   /// 单选连接按钮组（取代旧版单选 `SegmentedButton`）。
@@ -243,6 +268,13 @@ class ConnectedButtonGroup extends StatelessWidget {
     double? pressedInnerCornerSize,
     double pressedOuterCornerSize = 12.0,
     bool showSelectedCheckmark = false,
+    int? maxVisibleItems,
+    bool autoOverflow = false,
+    double? minOverflowItemWidth,
+    List<VenireMoreMenuItem> overflowMenuItems = const [],
+    Key? overflowKey,
+    String overflowTooltip = '更多',
+    IconData overflowIcon = Icons.more_horiz_rounded,
   }) {
     return ConnectedButtonGroup(
       key: key,
@@ -258,6 +290,13 @@ class ConnectedButtonGroup extends StatelessWidget {
       pressedInnerCornerSize: pressedInnerCornerSize,
       pressedOuterCornerSize: pressedOuterCornerSize,
       showSelectedCheckmark: showSelectedCheckmark,
+      maxVisibleItems: maxVisibleItems,
+      autoOverflow: autoOverflow,
+      minOverflowItemWidth: minOverflowItemWidth,
+      overflowMenuItems: overflowMenuItems,
+      overflowKey: overflowKey,
+      overflowTooltip: overflowTooltip,
+      overflowIcon: overflowIcon,
       items: [
         for (final opt in options)
           ConnectedButtonItem(
@@ -265,9 +304,11 @@ class ConnectedButtonGroup extends StatelessWidget {
             label: opt.label,
             icon: opt.icon,
             tooltip: opt.tooltip,
+            overflowLabel: opt.overflowLabel,
             selected: opt.value == selected,
             enabled: opt.enabled,
             onPressed: opt.enabled ? () => onChanged(opt.value) : null,
+            onLongPress: opt.enabled ? opt.onLongPress : null,
           ),
       ],
     );
@@ -292,6 +333,13 @@ class ConnectedButtonGroup extends StatelessWidget {
     double? pressedInnerCornerSize,
     double pressedOuterCornerSize = 12.0,
     bool showSelectedCheckmark = true,
+    int? maxVisibleItems,
+    bool autoOverflow = false,
+    double? minOverflowItemWidth,
+    List<VenireMoreMenuItem> overflowMenuItems = const [],
+    Key? overflowKey,
+    String overflowTooltip = '更多',
+    IconData overflowIcon = Icons.more_horiz_rounded,
   }) {
     return ConnectedButtonGroup(
       key: key,
@@ -307,6 +355,13 @@ class ConnectedButtonGroup extends StatelessWidget {
       pressedInnerCornerSize: pressedInnerCornerSize,
       pressedOuterCornerSize: pressedOuterCornerSize,
       showSelectedCheckmark: showSelectedCheckmark,
+      maxVisibleItems: maxVisibleItems,
+      autoOverflow: autoOverflow,
+      minOverflowItemWidth: minOverflowItemWidth,
+      overflowMenuItems: overflowMenuItems,
+      overflowKey: overflowKey,
+      overflowTooltip: overflowTooltip,
+      overflowIcon: overflowIcon,
       items: [
         for (final opt in options)
           ConnectedButtonItem(
@@ -314,8 +369,10 @@ class ConnectedButtonGroup extends StatelessWidget {
             label: opt.label,
             icon: opt.icon,
             tooltip: opt.tooltip,
+            overflowLabel: opt.overflowLabel,
             selected: selected.contains(opt.value),
             enabled: opt.enabled,
+            onLongPress: opt.enabled ? opt.onLongPress : null,
             onPressed: opt.enabled
                 ? () {
                     final next = Set<T>.of(selected);
@@ -348,6 +405,22 @@ class ConnectedButtonGroup extends StatelessWidget {
   final double pressedOuterCornerSize;
   final bool showSelectedCheckmark;
 
+  /// 最多直接显示的连接按钮数；超出部分自动折叠到尾部 `⋯` 连接按钮菜单中。
+  final int? maxVisibleItems;
+
+  /// 开启后在水平且有界宽度下自动根据容器宽度计算可容纳的按钮数量，超出部分折叠进尾部 `⋯` 菜单。
+  final bool autoOverflow;
+
+  /// 供 `autoOverflow` 估算每颗按钮最小宽度（未指定时图标按钮按 `height + 6`，带文案按钮按 `88`）。
+  final double? minOverflowItemWidth;
+
+  /// 始终附着在尾部 `⋯` 菜单中的低频附加操作（非空时即使主按钮未溢出也会显示尾部 `⋯` 段）。
+  final List<VenireMoreMenuItem> overflowMenuItems;
+
+  final Key? overflowKey;
+  final String overflowTooltip;
+  final IconData overflowIcon;
+
   static ConnectedButtonPosition positionFor(int index, int count) {
     if (count <= 1) return ConnectedButtonPosition.single;
     if (index == 0) return ConnectedButtonPosition.leading;
@@ -355,13 +428,109 @@ class ConnectedButtonGroup extends StatelessWidget {
     return ConnectedButtonPosition.middle;
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (items.isEmpty) return const SizedBox.shrink();
+  static String _resolveOverflowLabel(ConnectedButtonItem item) {
+    if (item.overflowLabel != null && item.overflowLabel!.trim().isNotEmpty) {
+      return item.overflowLabel!.trim();
+    }
+    if (item.tooltip != null && item.tooltip!.trim().isNotEmpty) {
+      return item.tooltip!.trim();
+    }
+    final label = item.label;
+    if (label is Text) {
+      final data = label.data ?? label.textSpan?.toPlainText() ?? '';
+      if (data.trim().isNotEmpty) return data.trim();
+    }
+    return '操作';
+  }
+
+  List<ConnectedButtonItem> _resolveDisplayItems(int? visibleCap) {
+    final hasExtra = overflowMenuItems.isNotEmpty;
+    if (visibleCap == null && !hasExtra) return items;
+
+    final cap = visibleCap == null
+        ? items.length
+        : visibleCap.clamp(0, items.length);
+    final overflowed = cap < items.length
+        ? items.sublist(cap)
+        : const <ConnectedButtonItem>[];
+    if (overflowed.isEmpty && !hasExtra) return items;
+
+    final visible = items.sublist(0, cap);
+    final anyOverflowSelected = overflowed.any((e) => e.selected);
+    final overflowSegment = ConnectedButtonItem(
+      key: overflowKey,
+      icon: Icon(overflowIcon),
+      tooltip: overflowTooltip,
+      selected: anyOverflowSelected,
+      menuItemsBuilder: (popupContext) {
+        final menu = <VenireMoreMenuItem>[];
+        for (final item in overflowed) {
+          if (item.menuItemsBuilder != null) {
+            final nested = item.menuItemsBuilder!(popupContext);
+            if (nested.isNotEmpty) {
+              menu.add(
+                VenireMoreMenuItem(
+                  key: nested.first.key,
+                  label: nested.first.label,
+                  icon: nested.first.icon,
+                  leading: nested.first.leading,
+                  subtitle: nested.first.subtitle,
+                  detail: nested.first.detail,
+                  onPressed: nested.first.onPressed,
+                  danger: nested.first.danger,
+                  checked: nested.first.checked,
+                  dividerBefore: menu.isNotEmpty,
+                  sectionTitle: _resolveOverflowLabel(item),
+                ),
+              );
+              menu.addAll(nested.skip(1));
+            }
+          } else {
+            menu.add(
+              VenireMoreMenuItem(
+                key: item.key,
+                leading: item.icon,
+                label: _resolveOverflowLabel(item),
+                checked: item.selected ? true : null,
+                onPressed: item.enabled ? item.onPressed : null,
+              ),
+            );
+          }
+        }
+        if (overflowMenuItems.isNotEmpty) {
+          for (var i = 0; i < overflowMenuItems.length; i++) {
+            final extra = overflowMenuItems[i];
+            menu.add(
+              i == 0 && menu.isNotEmpty && !extra.dividerBefore
+                  ? VenireMoreMenuItem(
+                      key: extra.key,
+                      label: extra.label,
+                      icon: extra.icon,
+                      leading: extra.leading,
+                      subtitle: extra.subtitle,
+                      detail: extra.detail,
+                      onPressed: extra.onPressed,
+                      danger: extra.danger,
+                      checked: extra.checked,
+                      dividerBefore: true,
+                      sectionTitle: extra.sectionTitle,
+                    )
+                  : extra,
+            );
+          }
+        }
+        return menu;
+      },
+    );
+    return [...visible, overflowSegment];
+  }
+
+  Widget _buildGroup(List<ConnectedButtonItem> displayItems) {
+    if (displayItems.isEmpty) return const SizedBox.shrink();
     final effectiveHeight = height ?? size.height;
     final effectiveInner = innerCornerSize ?? size.innerCorner;
     final effectivePressedInner = pressedInnerCornerSize ?? size.pressedCorner;
-    final count = items.length;
+    final count = displayItems.length;
 
     final children = <Widget>[];
     for (var i = 0; i < count; i++) {
@@ -372,7 +541,7 @@ class ConnectedButtonGroup extends StatelessWidget {
               : SizedBox(height: spacing),
         );
       }
-      final item = items[i];
+      final item = displayItems[i];
       final pos = positionFor(i, count);
       Widget seg = _ConnectedButtonSegment(
         key: item.key,
@@ -405,6 +574,50 @@ class ConnectedButtonGroup extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: children,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty && overflowMenuItems.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    if (!autoOverflow || direction != Axis.horizontal) {
+      return _buildGroup(_resolveDisplayItems(maxVisibleItems));
+    }
+    final effectiveHeight = height ?? size.height;
+    final hasLabels = items.any((e) => e.label != null);
+    final itemWidthBudget =
+        minOverflowItemWidth ?? (hasLabels ? 88.0 : effectiveHeight + 6.0);
+    final overflowBtnWidth = effectiveHeight + 6.0;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (!constraints.hasBoundedWidth || !constraints.maxWidth.isFinite) {
+          return _buildGroup(_resolveDisplayItems(maxVisibleItems));
+        }
+        final available = constraints.maxWidth;
+        final totalSlotsIfNoOverflow =
+            items.length + (overflowMenuItems.isNotEmpty ? 1 : 0);
+        final estimatedFull =
+            items.length * itemWidthBudget +
+            (overflowMenuItems.isNotEmpty ? overflowBtnWidth : 0.0) +
+            (totalSlotsIfNoOverflow > 1
+                ? (totalSlotsIfNoOverflow - 1) * spacing
+                : 0.0);
+
+        int? cap = maxVisibleItems;
+        if (estimatedFull > available) {
+          final budgetForPrimary = (available - overflowBtnWidth - spacing)
+              .clamp(0.0, double.infinity);
+          final fitCount =
+              ((budgetForPrimary + spacing) / (itemWidthBudget + spacing))
+                  .floor()
+                  .clamp(1, items.length);
+          cap = cap == null ? fitCount : (fitCount < cap ? fitCount : cap);
+        }
+        return _buildGroup(_resolveDisplayItems(cap));
+      },
     );
   }
 }
@@ -448,11 +661,33 @@ class _ConnectedButtonSegmentState extends State<_ConnectedButtonSegment> {
   bool _pressed = false;
   bool _hovered = false;
 
+  void _handleTap() {
+    final item = widget.item;
+    if (item.menuItemsBuilder != null) {
+      final menuItems = item.menuItemsBuilder!(context);
+      if (menuItems.isEmpty) return;
+      showVenireAnchoredMenu(
+        context: context,
+        anchorOf: () {
+          final box = context.findRenderObject() as RenderBox?;
+          if (box == null || !box.hasSize) return null;
+          final topLeft = box.localToGlobal(Offset.zero);
+          return topLeft & box.size;
+        },
+        items: menuItems,
+      );
+      return;
+    }
+    item.onPressed?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final item = widget.item;
-    final enabled = item.enabled && item.onPressed != null;
+    final enabled =
+        item.enabled &&
+        (item.onPressed != null || item.menuItemsBuilder != null);
     final selected = item.selected;
 
     final corners =
@@ -519,12 +754,16 @@ class _ConnectedButtonSegmentState extends State<_ConnectedButtonSegment> {
         widget.showSelectedCheckmark && selected && item.icon == null
         ? Icon(Icons.check_rounded, size: widget.size.iconSize)
         : item.icon;
+    final isIconOnly = item.label == null && leadingIcon != null;
+    final horizontalPad = isIconOnly
+        ? ((widget.height - widget.size.iconSize) / 2).clamp(8.0, 14.0)
+        : widget.size.horizontalPadding;
 
     Widget content = AnimatedContainer(
       duration: duration,
       curve: VenireMotion.fastSpatialCurve,
       height: widget.height,
-      padding: EdgeInsets.symmetric(horizontal: widget.size.horizontalPadding),
+      padding: EdgeInsets.symmetric(horizontal: horizontalPad),
       decoration: ShapeDecoration(
         color: effectiveBg,
         shape: RoundedRectangleBorder(borderRadius: radius, side: side),
@@ -563,7 +802,10 @@ class _ConnectedButtonSegmentState extends State<_ConnectedButtonSegment> {
         onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
         onTapUp: enabled ? (_) => setState(() => _pressed = false) : null,
         onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
-        onTap: enabled ? item.onPressed : null,
+        onTap: enabled ? _handleTap : null,
+        onLongPress: enabled && item.onLongPress != null
+            ? item.onLongPress
+            : null,
         child: Semantics(
           button: true,
           selected: selected,

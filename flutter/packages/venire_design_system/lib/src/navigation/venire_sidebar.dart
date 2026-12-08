@@ -197,7 +197,9 @@ class _VenireSidebarState extends State<VenireSidebar>
   }
 
   void _hideIfDismissed() {
-    if (mounted && _overlayExpansion.isDismissed && _overlayController.isShowing) {
+    if (mounted &&
+        _overlayExpansion.isDismissed &&
+        _overlayController.isShowing) {
       _overlayController.hide();
     }
   }

@@ -244,5 +244,58 @@ void main() {
       expect(activePack, EnergyThemePack.packId);
       expect(find.text('4 官方主色 + 2 辅色多色能量家族'), findsOneWidget);
     });
+
+    testWidgets('VenireEnergyScope propagates contextual multi-color family across widgets', (
+      tester,
+    ) async {
+      VenireEnergyAccentFamily? resolvedInside;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: VenireEnergyTheme.buildThemeData(brightness: Brightness.dark),
+          home: Scaffold(
+            body: VenireEnergyScope(
+              family: VenireEnergyAccentFamily.red,
+              child: Builder(
+                builder: (context) {
+                  resolvedInside = VenireEnergyScope.of(context);
+                  return SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        VenireEnergyButton(
+                          onPressed: () {},
+                          label: const Text('发现精选'),
+                        ),
+                        const VenireStatusBanner(
+                          title: '纯中性底 + 锐利前沿光柱',
+                          subtitle: '继承当前功能区红粉能量家族',
+                          icon: Icons.explore_rounded,
+                          animate: false,
+                        ),
+                        const VenireEmptyState(
+                          icon: Icons.favorite_rounded,
+                          title: '暂无发现',
+                        ),
+                        const VenireEnergyVoiceBeacon(
+                          height: 72,
+                          animate: false,
+                          phase: 0.35,
+                          label: 'Spectrum Shift',
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(resolvedInside, VenireEnergyAccentFamily.red);
+      expect(find.text('发现精选'), findsOneWidget);
+      expect(find.text('纯中性底 + 锐利前沿光柱'), findsOneWidget);
+      expect(find.text('暂无发现'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

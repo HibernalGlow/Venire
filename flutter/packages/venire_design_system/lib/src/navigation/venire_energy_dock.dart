@@ -2,7 +2,10 @@ import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 
 import '../energy/venire_energy_theme.dart';
 import '../energy/widgets/energy_decorators.dart';
@@ -41,7 +44,7 @@ class VenireEnergyFloatingDock extends StatefulWidget {
 }
 
 class _VenireEnergyFloatingDockState extends State<VenireEnergyFloatingDock>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   static const Duration _slideDuration = Duration(milliseconds: 340);
 
   late final AnimationController _slideController = AnimationController(
@@ -53,6 +56,105 @@ class _VenireEnergyFloatingDockState extends State<VenireEnergyFloatingDock>
   int? _fromIndex;
   int? _toIndex;
 
+  // ── Liquid drag-to-follow state ──────────────────────────────────────────
+  /// Fractional slot position of the capsule while dragging / settling.
+  late final AnimationController _posController = AnimationController.unbounded(
+    vsync: this,
+  );
+
+  /// 0 → resting, 1 → capsule "lifted" under the finger.
+  late final AnimationController _liftController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 180),
+    reverseDuration: const Duration(milliseconds: 260),
+  );
+  final GlobalKey _hostKey = GlobalKey();
+  bool _dragging = false;
+  bool _settling = false;
+  int? _settleTarget;
+  int _hoverIndex = -1;
+
+  static final SpringDescription _snapSpring = SpringDescription(
+    mass: 1,
+    stiffness: 420,
+    damping: 30, // slightly under-damped → soft liquid overshoot
+  );
+
+  _RenderEnergySlidingIndicator? get _host =>
+      _hostKey.currentContext?.findRenderObject()
+          as _RenderEnergySlidingIndicator?;
+
+  int get _lastIndex => widget.destinations.length - 1;
+
+  void _onDragStart(DragStartDetails details) {
+    final host = _host;
+    if (host == null || widget.destinations.isEmpty) return;
+    _posController.stop();
+    _posController.value = host.fractionForDx(details.localPosition.dx);
+    _hoverIndex = _posController.value.round().clamp(0, _lastIndex);
+    setState(() {
+      _dragging = true;
+      _settling = false;
+    });
+    if (!widget.reduceMotion) _liftController.forward();
+    HapticFeedback.selectionClick();
+  }
+
+  void _onDragUpdate(DragUpdateDetails details) {
+    final host = _host;
+    if (host == null || !_dragging) return;
+    final p = host.fractionForDx(details.localPosition.dx);
+    _posController.value = p;
+    final hover = p.round().clamp(0, _lastIndex);
+    if (hover != _hoverIndex) {
+      HapticFeedback.selectionClick();
+      setState(() => _hoverIndex = hover);
+    }
+  }
+
+  void _onDragEnd(DragEndDetails details) =>
+      _finishDrag(details.velocity.pixelsPerSecond.dx);
+
+  void _onDragCancel() => _finishDrag(0);
+
+  void _finishDrag(double velocityPx) {
+    if (!_dragging) return;
+    final slotWidth = _host?.averageSlotWidth ?? 64.0;
+    final velocitySlots = velocityPx / slotWidth;
+    // Project the fling a little so a flick carries to the next slot.
+    final projected = _posController.value + velocitySlots * 0.08;
+    final target = projected.round().clamp(0, _lastIndex);
+
+    _dragging = false;
+    _settling = true;
+    _settleTarget = target;
+    _fromIndex = target;
+    _toIndex = target;
+    _slideController.value = 1.0;
+    _liftController.reverse();
+
+    if (widget.reduceMotion) {
+      _posController.value = target.toDouble();
+      _settling = false;
+    } else {
+      _posController
+          .animateWith(
+            SpringSimulation(
+              _snapSpring,
+              _posController.value,
+              target.toDouble(),
+              velocitySlots,
+            ),
+          )
+          .whenComplete(() {
+            if (!mounted || _dragging) return;
+            setState(() => _settling = false);
+          });
+    }
+    if (target != widget.selectedIndex) widget.onSelected(target);
+    setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
@@ -63,6 +165,18 @@ class _VenireEnergyFloatingDockState extends State<VenireEnergyFloatingDock>
   @override
   void didUpdateWidget(covariant VenireEnergyFloatingDock oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // The drag gesture owns the capsule while active / settling to its target.
+    if (_dragging || (_settling && widget.selectedIndex == _settleTarget)) {
+      _fromIndex = widget.selectedIndex;
+      _toIndex = widget.selectedIndex;
+      _slideController.value = 1.0;
+      return;
+    }
+    if (_settling) {
+      // A tap (or external change) interrupted the snap → hand back to slide.
+      _posController.stop();
+      _settling = false;
+    }
     if (oldWidget.selectedIndex != widget.selectedIndex) {
       if (widget.reduceMotion) {
         _fromIndex = widget.selectedIndex;
@@ -83,6 +197,8 @@ class _VenireEnergyFloatingDockState extends State<VenireEnergyFloatingDock>
   @override
   void dispose() {
     _slideController.dispose();
+    _posController.dispose();
+    _liftController.dispose();
     super.dispose();
   }
 
@@ -104,45 +220,66 @@ class _VenireEnergyFloatingDockState extends State<VenireEnergyFloatingDock>
             mainAxisSize: MainAxisSize.min,
             children: [
               RepaintBoundary(
-                child: CustomPaint(
-                  painter: _EnergyDockUnderGlowPainter(isDark: isDark),
-                  child: Material(
-                    color: dockBg,
-                    shadowColor: Colors.transparent,
-                    elevation: 0,
-                    shape: StadiumBorder(
-                      side: BorderSide(color: energy.outlineVariant),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: RepaintBoundary(
-                        child: _EnergySlidingIndicatorHost(
-                          fromIndex: _fromIndex,
-                          toIndex: _toIndex,
-                          animation: _slideController,
-                          isDark: isDark,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              for (final (index, destination)
-                                  in widget.destinations.indexed)
-                                _EnergyDockItem(
-                                  index: index,
-                                  destination: destination,
-                                  selected: widget.selectedIndex == index,
-                                  labelMode: widget.labelMode,
-                                  reduceMotion: widget.reduceMotion,
-                                  brightness: energy.brightness,
-                                  unselectedNeutral: energy.onSurfaceVariant,
-                                  labelStyle: textTheme.labelLarge,
-                                  onTap: () => widget.onSelected(index),
-                                ),
-                            ],
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: RepaintBoundary(
+                          child: CustomPaint(
+                            painter: _EnergyDockUnderGlowPainter(
+                              isDark: isDark,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
+                    Material(
+                      color: dockBg,
+                      shadowColor: Colors.transparent,
+                      elevation: 0,
+                      shape: StadiumBorder(
+                        side: BorderSide(color: energy.outlineVariant),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: _EnergyDockDragArea(
+                          onStart: _onDragStart,
+                          onUpdate: _onDragUpdate,
+                          onEnd: _onDragEnd,
+                          onCancel: _onDragCancel,
+                          child: _EnergySlidingIndicatorHost(
+                            key: _hostKey,
+                            dragPosition: _posController,
+                            dragActive: _dragging || _settling,
+                            lift: _liftController,
+                            fromIndex: _fromIndex,
+                            toIndex: _toIndex,
+                            animation: _slideController,
+                            isDark: isDark,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                for (final (index, destination)
+                                    in widget.destinations.indexed)
+                                  _EnergyDockItem(
+                                    index: index,
+                                    destination: destination,
+                                    selected: widget.selectedIndex == index,
+                                    labelMode: widget.labelMode,
+                                    reduceMotion: widget.reduceMotion,
+                                    brightness: energy.brightness,
+                                    unselectedNeutral: energy.onSurfaceVariant,
+                                    labelStyle: textTheme.labelLarge,
+                                    onTap: () => widget.onSelected(index),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (widget.hub != null &&
@@ -292,7 +429,11 @@ class _EnergyDockItemState extends State<_EnergyDockItem>
                     builder: (context, _) {
                       final selectT = _selectController.value.clamp(0.0, 1.0);
                       final labelT = _labelController.value.clamp(0.0, 1.0);
-                      final fg = Color.lerp(restingColor, activeColor, selectT)!;
+                      final fg = Color.lerp(
+                        restingColor,
+                        activeColor,
+                        selectT,
+                      )!;
                       final renderLabel = _showLabel || labelT > 0.005;
                       final horizontalPadding = lerpDouble(
                         12.0,
@@ -341,6 +482,26 @@ class _EnergyDockItemState extends State<_EnergyDockItem>
                                                 color: fg,
                                                 fontSize: 13,
                                                 fontWeight: FontWeight.w700,
+                                                shadows: selectT > 0.05
+                                                    ? [
+                                                        Shadow(
+                                                          color: family
+                                                              .pillForegroundShadowColor
+                                                              .withValues(
+                                                                alpha:
+                                                                    family
+                                                                        .pillForegroundShadowColor
+                                                                        .a *
+                                                                    selectT,
+                                                              ),
+                                                          blurRadius: 3,
+                                                          offset: const Offset(
+                                                            0,
+                                                            1,
+                                                          ),
+                                                        ),
+                                                      ]
+                                                    : null,
                                               ),
                                     ),
                                   ),
@@ -398,35 +559,30 @@ class _EnergyDockItemState extends State<_EnergyDockItem>
   }
 }
 
-/// Subtle 4-color feathered under-glow aura behind the neutral outer dock pill.
-/// Uses layered translucent RRect bands instead of `MaskFilter.blur` to avoid
-/// GPU offscreen Gaussian blur passes whenever dock width morphs.
+/// Subtle 4-color feathered Gaussian under-glow aura behind the neutral outer
+/// dock pill (grounded in `sheet_ai-era_03_Google_in_AI_Era_02`: continuous
+/// atmospheric under-glow with zero stepped rings or hard borders, isolated in
+/// its own [RepaintBoundary] so sliding indicator repaints never re-blur it).
 class _EnergyDockUnderGlowPainter extends CustomPainter {
   const _EnergyDockUnderGlowPainter({required this.isDark});
 
   final bool isDark;
 
-  static const _bands = <(double inflate, double dy, double factor)>[
-    (11.0, 8.0, 0.14),
-    (7.0, 6.0, 0.24),
-    (3.5, 4.5, 0.38),
-    (0.5, 3.0, 0.56),
-  ];
-
   @override
   void paint(Canvas canvas, Size size) {
-    final baseRect = Rect.fromLTWH(
-      8,
-      2,
-      math.max(0, size.width - 16),
+    final rect = Rect.fromLTWH(
+      10,
+      4,
+      math.max(0, size.width - 20),
       size.height,
     );
-    final baseAlpha = isDark ? 0.24 : 0.20;
-    final paint = Paint();
-    for (final (inflate, dy, factor) in _bands) {
-      final bandRect = baseRect.inflate(inflate).shift(Offset(0, dy));
-      final alpha = (baseAlpha * factor).clamp(0.0, 1.0);
-      paint.shader = LinearGradient(
+    final rrect = RRect.fromRectAndRadius(
+      rect,
+      Radius.circular(size.height / 2),
+    );
+    final alpha = isDark ? 0.22 : 0.16;
+    final paint = Paint()
+      ..shader = LinearGradient(
         begin: Alignment.centerLeft,
         end: Alignment.centerRight,
         colors: [
@@ -435,12 +591,9 @@ class _EnergyDockUnderGlowPainter extends CustomPainter {
           VenireEnergyAccentFamily.yellow.ambientGlow.withValues(alpha: alpha),
           VenireEnergyAccentFamily.green.ambientGlow.withValues(alpha: alpha),
         ],
-      ).createShader(bandRect);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(bandRect, Radius.circular(bandRect.height / 2)),
-        paint,
-      );
-    }
+      ).createShader(rect)
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, isDark ? 18.0 : 16.0);
+    canvas.drawRRect(rrect, paint);
   }
 
   @override
@@ -452,12 +605,49 @@ class _EnergyDockUnderGlowPainter extends CustomPainter {
 /// [Row] children using their exact laid-out [RenderBox] rects (zero post-frame
 /// lag, zero per-frame Widget rebuilds via direct [Animation] listener, and
 /// always a pure full-radius stadium pill).
+/// Horizontal drag surface for the liquid drag-to-follow capsule. Taps still
+/// reach the item InkWells; the drag only wins once horizontal slop is passed.
+class _EnergyDockDragArea extends StatelessWidget {
+  const _EnergyDockDragArea({
+    required this.onStart,
+    required this.onUpdate,
+    required this.onEnd,
+    required this.onCancel,
+    required this.child,
+  });
+
+  final GestureDragStartCallback onStart;
+  final GestureDragUpdateCallback onUpdate;
+  final GestureDragEndCallback onEnd;
+  final VoidCallback onCancel;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        dragStartBehavior: DragStartBehavior.down,
+        onHorizontalDragStart: onStart,
+        onHorizontalDragUpdate: onUpdate,
+        onHorizontalDragEnd: onEnd,
+        onHorizontalDragCancel: onCancel,
+        child: child,
+      ),
+    );
+  }
+}
+
 class _EnergySlidingIndicatorHost extends SingleChildRenderObjectWidget {
   const _EnergySlidingIndicatorHost({
+    super.key,
     required this.fromIndex,
     required this.toIndex,
     required this.animation,
     required this.isDark,
+    required this.dragPosition,
+    required this.dragActive,
+    required this.lift,
     required super.child,
   });
 
@@ -465,6 +655,9 @@ class _EnergySlidingIndicatorHost extends SingleChildRenderObjectWidget {
   final int? toIndex;
   final Animation<double> animation;
   final bool isDark;
+  final Animation<double> dragPosition;
+  final bool dragActive;
+  final Animation<double> lift;
 
   @override
   _RenderEnergySlidingIndicator createRenderObject(BuildContext context) {
@@ -473,6 +666,9 @@ class _EnergySlidingIndicatorHost extends SingleChildRenderObjectWidget {
       toIndex: toIndex,
       animation: animation,
       isDark: isDark,
+      dragPosition: dragPosition,
+      dragActive: dragActive,
+      lift: lift,
     );
   }
 
@@ -485,7 +681,10 @@ class _EnergySlidingIndicatorHost extends SingleChildRenderObjectWidget {
       ..fromIndex = fromIndex
       ..toIndex = toIndex
       ..animation = animation
-      ..isDark = isDark;
+      ..isDark = isDark
+      ..dragPosition = dragPosition
+      ..dragActive = dragActive
+      ..lift = lift;
   }
 }
 
@@ -495,10 +694,16 @@ class _RenderEnergySlidingIndicator extends RenderProxyBox {
     required int? toIndex,
     required Animation<double> animation,
     required bool isDark,
+    required Animation<double> dragPosition,
+    required bool dragActive,
+    required Animation<double> lift,
   }) : _fromIndex = fromIndex,
        _toIndex = toIndex,
        _animation = animation,
-       _isDark = isDark;
+       _isDark = isDark,
+       _dragPosition = dragPosition,
+       _dragActive = dragActive,
+       _lift = lift;
 
   int? _fromIndex;
   int? _toIndex;
@@ -535,16 +740,226 @@ class _RenderEnergySlidingIndicator extends RenderProxyBox {
     markNeedsPaint();
   }
 
+  Animation<double> _dragPosition;
+  bool _dragActive;
+  Animation<double> _lift;
+
+  set dragPosition(Animation<double> value) {
+    if (identical(_dragPosition, value)) return;
+    if (attached) _dragPosition.removeListener(markNeedsPaint);
+    _dragPosition = value;
+    if (attached) _dragPosition.addListener(markNeedsPaint);
+    markNeedsPaint();
+  }
+
+  set dragActive(bool value) {
+    if (_dragActive == value) return;
+    _dragActive = value;
+    markNeedsPaint();
+  }
+
+  set lift(Animation<double> value) {
+    if (identical(_lift, value)) return;
+    if (attached) _lift.removeListener(markNeedsPaint);
+    _lift = value;
+    if (attached) _lift.addListener(markNeedsPaint);
+    markNeedsPaint();
+  }
+
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
     _animation.addListener(markNeedsPaint);
+    _dragPosition.addListener(markNeedsPaint);
+    _lift.addListener(markNeedsPaint);
   }
 
   @override
   void detach() {
     _animation.removeListener(markNeedsPaint);
+    _dragPosition.removeListener(markNeedsPaint);
+    _lift.removeListener(markNeedsPaint);
     super.detach();
+  }
+
+  List<Rect> _slotRects() {
+    final flex = child;
+    if (flex is! RenderFlex) return const [];
+    final rects = <Rect>[];
+    var current = flex.firstChild;
+    while (current != null) {
+      final parentData = current.parentData! as FlexParentData;
+      rects.add(parentData.offset & current.size);
+      current = parentData.nextSibling;
+    }
+    return rects;
+  }
+
+  double get averageSlotWidth {
+    final rects = _slotRects();
+    if (rects.isEmpty) return 64.0;
+    return rects.fold<double>(0, (s, r) => s + r.width) / rects.length;
+  }
+
+  /// Maps a local x into a fractional slot index (centre-to-centre), with a
+  /// soft rubber-band of up to ±0.35 slot past either end.
+  double fractionForDx(double dx) {
+    final rects = _slotRects();
+    if (rects.isEmpty) return 0;
+    final first = rects.first.center.dx;
+    final last = rects.last.center.dx;
+    final lastIndex = rects.length - 1;
+    if (dx <= first) {
+      final over = (first - dx) / rects.first.width;
+      return -0.35 * (1 - 1 / (1 + over * 1.6));
+    }
+    if (dx >= last) {
+      final over = (dx - last) / rects.last.width;
+      return lastIndex + 0.35 * (1 - 1 / (1 + over * 1.6));
+    }
+    for (var i = 0; i < lastIndex; i++) {
+      final a = rects[i].center.dx;
+      final b = rects[i + 1].center.dx;
+      if (dx <= b) return i + (b == a ? 0 : (dx - a) / (b - a));
+    }
+    return lastIndex.toDouble();
+  }
+
+  void _paintCapsule(
+    Canvas canvas,
+    Rect pillRect,
+    VenireEnergyAccentFamily fromFamily,
+    VenireEnergyAccentFamily toFamily,
+    double colorT,
+    double pulse,
+  ) {
+    final pillRRect = RRect.fromRectAndRadius(
+      pillRect,
+      Radius.circular(pillRect.height / 2),
+    );
+    final startColor = Color.lerp(
+      fromFamily.pillStartColor,
+      toFamily.pillStartColor,
+      colorT,
+    )!;
+    final endColor = Color.lerp(
+      fromFamily.pillEndColor,
+      toFamily.pillEndColor,
+      colorT,
+    )!;
+    final glowColor = Color.lerp(
+      fromFamily.ambientGlow,
+      toFamily.ambientGlow,
+      colorT,
+    )!;
+
+    // Single continuous feathered bioluminescent wake (constant blur sigma
+    // avoids per-frame kernel churn while keeping zero concentric ripples).
+    canvas.drawRRect(
+      pillRRect.shift(const Offset(0, 2.5)),
+      Paint()
+        ..color = glowColor.withValues(
+          alpha: ((_isDark ? 0.36 : 0.26) + pulse * 0.14).clamp(0.0, 1.0),
+        )
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10.0),
+    );
+
+    canvas.drawRRect(
+      pillRRect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [startColor, endColor],
+        ).createShader(pillRect),
+    );
+
+    // Liquid-glass specular: top sheen + rim, brighter while lifted.
+    canvas.drawRRect(
+      pillRRect.deflate(0.6),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0 + pulse * 0.6
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.white.withValues(alpha: 0.42 + pulse * 0.35),
+            Colors.white.withValues(alpha: 0.06),
+          ],
+        ).createShader(pillRect),
+    );
+    if (pulse > 0.01) {
+      final sheen = Rect.fromLTRB(
+        pillRect.left + pillRect.height * 0.35,
+        pillRect.top + 2,
+        pillRect.right - pillRect.height * 0.35,
+        pillRect.top + pillRect.height * 0.42,
+      );
+      if (sheen.width > 0) {
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(sheen, Radius.circular(sheen.height / 2)),
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Colors.white.withValues(alpha: 0.22 * pulse),
+                Colors.white.withValues(alpha: 0.0),
+              ],
+            ).createShader(sheen),
+        );
+      }
+    }
+  }
+
+  /// Returns true when the drag capsule was painted.
+  bool _paintDragCapsule(Canvas canvas, Offset offset) {
+    if (!_dragActive) return false;
+    final rects = _slotRects();
+    if (rects.isEmpty) return false;
+    final lastIndex = rects.length - 1;
+    final p = _dragPosition.value;
+    int a;
+    int b;
+    double f;
+    Rect base;
+    if (p <= 0) {
+      a = b = 0;
+      f = 0;
+      base = rects.first.shift(Offset(p * rects.first.width * 0.5, 0));
+    } else if (p >= lastIndex) {
+      a = b = lastIndex;
+      f = 0;
+      base = rects[lastIndex].shift(
+        Offset((p - lastIndex) * rects[lastIndex].width * 0.5, 0),
+      );
+    } else {
+      a = p.floor();
+      b = a + 1;
+      f = p - a;
+      base = Rect.lerp(rects[a], rects[b], f)!;
+    }
+    final liftT = Curves.easeOutCubic.transform(_lift.value.clamp(0.0, 1.0));
+    // Liquid stretch: capsule elongates between slots, swells when lifted.
+    final between = math.sin(f * math.pi);
+    final grow = liftT * 3.0;
+    final stretch = between * 7.0;
+    final rect = Rect.fromLTRB(
+      offset.dx + base.left - grow - stretch,
+      offset.dy + base.top - grow + between * 1.5,
+      offset.dx + base.right + grow + stretch,
+      offset.dy + base.bottom + grow - between * 1.5,
+    );
+    _paintCapsule(
+      canvas,
+      rect,
+      VenireEnergyAccentFamily.forIndex(a),
+      VenireEnergyAccentFamily.forIndex(b),
+      Curves.easeInOutCubic.transform(f),
+      math.max(liftT, between * 0.6),
+    );
+    return true;
   }
 
   (Rect? fromRect, Rect? toRect, int count) _resolveSlotRects(
@@ -573,13 +988,16 @@ class _RenderEnergySlidingIndicator extends RenderProxyBox {
 
   @override
   void paint(PaintingContext context, Offset offset) {
+    if (_paintDragCapsule(context.canvas, offset)) {
+      super.paint(context, offset);
+      return;
+    }
     final to = _toIndex;
     if (to != null && to >= 0) {
       final (rawFromRect, toRect, count) = _resolveSlotRects(_fromIndex, to);
       if (toRect != null) {
-        final from = (_fromIndex != null &&
-                _fromIndex! >= 0 &&
-                _fromIndex! < count)
+        final from =
+            (_fromIndex != null && _fromIndex! >= 0 && _fromIndex! < count)
             ? _fromIndex!
             : to;
         final fromRect = rawFromRect ?? toRect;
@@ -588,9 +1006,7 @@ class _RenderEnergySlidingIndicator extends RenderProxyBox {
         // Elastic leading/trailing stretch: leading edge rushes ahead while
         // trailing edge glides smoothly — always staying a true full-radius
         // stadium pill (never a rounded rectangle!).
-        final leadT = Curves.easeOutCubic.transform(
-          (t / 0.62).clamp(0.0, 1.0),
-        );
+        final leadT = Curves.easeOutCubic.transform((t / 0.62).clamp(0.0, 1.0));
         final trailT = Curves.easeInOutCubic.transform(
           ((t - 0.18) / 0.82).clamp(0.0, 1.0),
         );
@@ -617,13 +1033,13 @@ class _RenderEnergySlidingIndicator extends RenderProxyBox {
         final toFamily = VenireEnergyAccentFamily.forIndex(to);
         final colorT = Curves.easeInOutCubic.transform(t);
         final startColor = Color.lerp(
-          fromFamily.topColor,
-          toFamily.topColor,
+          fromFamily.pillStartColor,
+          toFamily.pillStartColor,
           colorT,
         )!;
         final endColor = Color.lerp(
-          fromFamily.highlightColor,
-          toFamily.highlightColor,
+          fromFamily.pillEndColor,
+          toFamily.pillEndColor,
           colorT,
         )!;
         final glowColor = Color.lerp(
@@ -636,30 +1052,19 @@ class _RenderEnergySlidingIndicator extends RenderProxyBox {
         final flightPulse = from == to ? 0.0 : math.sin(t * math.pi);
         final canvas = context.canvas;
 
-        // 1. Soft bioluminescent shadow / wake (3-layer feathered halo, zero
-        // per-frame MaskFilter.blur offscreen GPU pass).
-        final wakeBaseAlpha = (_isDark ? 0.44 : 0.34) + flightPulse * 0.14;
-        final wakeSpread = 1.0 + flightPulse * 0.35;
-        final wakePaint = Paint();
-        for (final (inflate, dy, factor) in const [
-          (7.5, 4.0, 0.16),
-          (4.2, 3.0, 0.30),
-          (1.6, 2.0, 0.48),
-        ]) {
-          final wakeRect = pillRect
-              .inflate(inflate * wakeSpread)
-              .shift(Offset(0, dy));
-          wakePaint.color = glowColor.withValues(
-            alpha: (wakeBaseAlpha * factor).clamp(0.0, 1.0),
-          );
-          canvas.drawRRect(
-            RRect.fromRectAndRadius(
-              wakeRect,
-              Radius.circular(wakeRect.height / 2),
-            ),
-            wakePaint,
-          );
-        }
+        // 1. Single continuous feathered bioluminescent wake (constant blur
+        // sigma avoids per-frame kernel churn while keeping zero ripples).
+        canvas.drawRRect(
+          pillRRect.shift(const Offset(0, 2.5)),
+          Paint()
+            ..color = glowColor.withValues(
+              alpha: ((_isDark ? 0.36 : 0.26) + flightPulse * 0.12).clamp(
+                0.0,
+                1.0,
+              ),
+            )
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10.0),
+        );
 
         // 2. Hue-Shifted luminous capsule body
         canvas.drawRRect(

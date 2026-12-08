@@ -29,7 +29,7 @@ class _ExpressiveFloatingDock extends StatefulWidget {
 }
 
 class _ExpressiveFloatingDockState extends State<_ExpressiveFloatingDock>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _slideController = AnimationController(
     vsync: this,
     value: 1.0,
@@ -37,6 +37,91 @@ class _ExpressiveFloatingDockState extends State<_ExpressiveFloatingDock>
 
   int? _fromIndex;
   int? _toIndex;
+
+  // ── Drag-to-follow (M3 Expressive: critically damped, no overshoot) ──────
+  late final AnimationController _posController = AnimationController.unbounded(
+    vsync: this,
+  );
+  late final AnimationController _liftController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 160),
+    reverseDuration: const Duration(milliseconds: 240),
+  );
+  final GlobalKey _hostKey = GlobalKey();
+  bool _dragging = false;
+  bool _settling = false;
+  int? _settleTarget;
+  int _hoverIndex = -1;
+
+  _RenderExpressiveSlidingPill? get _host =>
+      _hostKey.currentContext?.findRenderObject()
+          as _RenderExpressiveSlidingPill?;
+
+  int get _lastIndex => widget.destinations.length - 1;
+
+  void _onDragStart(DragStartDetails details) {
+    final host = _host;
+    if (host == null || widget.destinations.isEmpty) return;
+    _posController.stop();
+    _posController.value = host.fractionForDx(details.localPosition.dx);
+    _hoverIndex = _posController.value.round().clamp(0, _lastIndex);
+    setState(() {
+      _dragging = true;
+      _settling = false;
+    });
+    if (!widget.reduceMotion) _liftController.forward();
+    HapticFeedback.selectionClick();
+  }
+
+  void _onDragUpdate(DragUpdateDetails details) {
+    final host = _host;
+    if (host == null || !_dragging) return;
+    final p = host.fractionForDx(details.localPosition.dx);
+    _posController.value = p;
+    final hover = p.round().clamp(0, _lastIndex);
+    if (hover != _hoverIndex) {
+      HapticFeedback.selectionClick();
+      setState(() => _hoverIndex = hover);
+    }
+  }
+
+  void _finishDrag(double velocityPx) {
+    if (!_dragging) return;
+    final slotWidth = _host?.averageSlotWidth ?? 64.0;
+    final velocitySlots = velocityPx / slotWidth;
+    final target = (_posController.value + velocitySlots * 0.08).round().clamp(
+      0,
+      _lastIndex,
+    );
+    _dragging = false;
+    _settling = true;
+    _settleTarget = target;
+    _fromIndex = target;
+    _toIndex = target;
+    _slideController.value = 1.0;
+    _liftController.reverse();
+    if (widget.reduceMotion || !widget.useSpring) {
+      _posController.value = target.toDouble();
+      _settling = false;
+    } else {
+      _posController
+          .animateWith(
+            SpringSimulation(
+              VenireMotion.defaultSpatial,
+              _posController.value,
+              target.toDouble(),
+              velocitySlots,
+              snapToEnd: true,
+            ),
+          )
+          .whenComplete(() {
+            if (!mounted || _dragging) return;
+            setState(() => _settling = false);
+          });
+    }
+    if (target != widget.selectedIndex) widget.onSelected(target);
+    setState(() {});
+  }
 
   @override
   void initState() {
@@ -48,6 +133,16 @@ class _ExpressiveFloatingDockState extends State<_ExpressiveFloatingDock>
   @override
   void didUpdateWidget(covariant _ExpressiveFloatingDock oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (_dragging || (_settling && widget.selectedIndex == _settleTarget)) {
+      _fromIndex = widget.selectedIndex;
+      _toIndex = widget.selectedIndex;
+      _slideController.value = 1.0;
+      return;
+    }
+    if (_settling) {
+      _posController.stop();
+      _settling = false;
+    }
     if (oldWidget.selectedIndex != widget.selectedIndex) {
       if (widget.reduceMotion) {
         _fromIndex = widget.selectedIndex;
@@ -84,6 +179,8 @@ class _ExpressiveFloatingDockState extends State<_ExpressiveFloatingDock>
   @override
   void dispose() {
     _slideController.dispose();
+    _posController.dispose();
+    _liftController.dispose();
     super.dispose();
   }
 
@@ -111,30 +208,43 @@ class _ExpressiveFloatingDockState extends State<_ExpressiveFloatingDock>
                   child: Padding(
                     padding: const EdgeInsets.all(8),
                     child: RepaintBoundary(
-                      child: _ExpressiveSlidingPillHost(
-                        fromIndex: _fromIndex,
-                        toIndex: _toIndex,
-                        animation: _slideController,
-                        pillColor: scheme.primary,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (final (index, destination)
-                                in widget.destinations.indexed)
-                              _ExpressiveDockItem(
-                                destination: destination,
-                                selected: widget.selectedIndex == index,
-                                labelMode: widget.labelMode,
-                                reduceMotion: widget.reduceMotion,
-                                useSpring: widget.useSpring,
-                                reducedDuration: widget.reducedDuration,
-                                selectedColor: scheme.primary,
-                                onSelectedColor: scheme.onPrimary,
-                                unselectedColor: scheme.onPrimaryContainer,
-                                labelStyle: textTheme.labelLarge,
-                                onTap: () => widget.onSelected(index),
-                              ),
-                          ],
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        dragStartBehavior: DragStartBehavior.down,
+                        onHorizontalDragStart: _onDragStart,
+                        onHorizontalDragUpdate: _onDragUpdate,
+                        onHorizontalDragEnd: (d) =>
+                            _finishDrag(d.velocity.pixelsPerSecond.dx),
+                        onHorizontalDragCancel: () => _finishDrag(0),
+                        child: _ExpressiveSlidingPillHost(
+                          key: _hostKey,
+                          fromIndex: _fromIndex,
+                          toIndex: _toIndex,
+                          animation: _slideController,
+                          pillColor: scheme.primary,
+                          dragPosition: _posController,
+                          dragActive: _dragging || _settling,
+                          lift: _liftController,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (final (index, destination)
+                                  in widget.destinations.indexed)
+                                _ExpressiveDockItem(
+                                  destination: destination,
+                                  selected: widget.selectedIndex == index,
+                                  labelMode: widget.labelMode,
+                                  reduceMotion: widget.reduceMotion,
+                                  useSpring: widget.useSpring,
+                                  reducedDuration: widget.reducedDuration,
+                                  selectedColor: scheme.primary,
+                                  onSelectedColor: scheme.onPrimary,
+                                  unselectedColor: scheme.onPrimaryContainer,
+                                  labelStyle: textTheme.labelLarge,
+                                  onTap: () => widget.onSelected(index),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -156,10 +266,14 @@ class _ExpressiveFloatingDockState extends State<_ExpressiveFloatingDock>
 
 class _ExpressiveSlidingPillHost extends SingleChildRenderObjectWidget {
   const _ExpressiveSlidingPillHost({
+    super.key,
     required this.fromIndex,
     required this.toIndex,
     required this.animation,
     required this.pillColor,
+    required this.dragPosition,
+    required this.dragActive,
+    required this.lift,
     required super.child,
   });
 
@@ -167,6 +281,9 @@ class _ExpressiveSlidingPillHost extends SingleChildRenderObjectWidget {
   final int? toIndex;
   final Animation<double> animation;
   final Color pillColor;
+  final Animation<double> dragPosition;
+  final bool dragActive;
+  final Animation<double> lift;
 
   @override
   _RenderExpressiveSlidingPill createRenderObject(BuildContext context) {
@@ -175,6 +292,9 @@ class _ExpressiveSlidingPillHost extends SingleChildRenderObjectWidget {
       toIndex: toIndex,
       animation: animation,
       pillColor: pillColor,
+      dragPosition: dragPosition,
+      dragActive: dragActive,
+      lift: lift,
     );
   }
 
@@ -187,7 +307,10 @@ class _ExpressiveSlidingPillHost extends SingleChildRenderObjectWidget {
       ..fromIndex = fromIndex
       ..toIndex = toIndex
       ..animation = animation
-      ..pillColor = pillColor;
+      ..pillColor = pillColor
+      ..dragPosition = dragPosition
+      ..dragActive = dragActive
+      ..lift = lift;
   }
 }
 
@@ -197,10 +320,129 @@ class _RenderExpressiveSlidingPill extends RenderProxyBox {
     required int? toIndex,
     required Animation<double> animation,
     required Color pillColor,
+    required Animation<double> dragPosition,
+    required bool dragActive,
+    required Animation<double> lift,
   }) : _fromIndex = fromIndex,
        _toIndex = toIndex,
        _animation = animation,
-       _pillColor = pillColor;
+       _pillColor = pillColor,
+       _dragPosition = dragPosition,
+       _dragActive = dragActive,
+       _lift = lift;
+
+  Animation<double> _dragPosition;
+  bool _dragActive;
+  Animation<double> _lift;
+
+  set dragPosition(Animation<double> value) {
+    if (identical(_dragPosition, value)) return;
+    if (attached) _dragPosition.removeListener(markNeedsPaint);
+    _dragPosition = value;
+    if (attached) _dragPosition.addListener(markNeedsPaint);
+    markNeedsPaint();
+  }
+
+  set dragActive(bool value) {
+    if (_dragActive == value) return;
+    _dragActive = value;
+    markNeedsPaint();
+  }
+
+  set lift(Animation<double> value) {
+    if (identical(_lift, value)) return;
+    if (attached) _lift.removeListener(markNeedsPaint);
+    _lift = value;
+    if (attached) _lift.addListener(markNeedsPaint);
+    markNeedsPaint();
+  }
+
+  List<Rect> _slotRects() {
+    final flex = child;
+    if (flex is! RenderFlex) return const [];
+    final rects = <Rect>[];
+    var current = flex.firstChild;
+    while (current != null) {
+      final pd = current.parentData! as FlexParentData;
+      rects.add(pd.offset & current.size);
+      current = pd.nextSibling;
+    }
+    return rects;
+  }
+
+  double get averageSlotWidth {
+    final rects = _slotRects();
+    if (rects.isEmpty) return 64.0;
+    return rects.fold<double>(0, (s, r) => s + r.width) / rects.length;
+  }
+
+  /// Local x → fractional slot index, rubber-banded ±0.3 slot past the ends.
+  double fractionForDx(double dx) {
+    final rects = _slotRects();
+    if (rects.isEmpty) return 0;
+    final lastIndex = rects.length - 1;
+    final first = rects.first.center.dx;
+    final last = rects.last.center.dx;
+    if (dx <= first) {
+      final over = (first - dx) / rects.first.width;
+      return -0.3 * (1 - 1 / (1 + over * 1.6));
+    }
+    if (dx >= last) {
+      final over = (dx - last) / rects.last.width;
+      return lastIndex + 0.3 * (1 - 1 / (1 + over * 1.6));
+    }
+    for (var i = 0; i < lastIndex; i++) {
+      final a = rects[i].center.dx;
+      final b = rects[i + 1].center.dx;
+      if (dx <= b) return i + (b == a ? 0 : (dx - a) / (b - a));
+    }
+    return lastIndex.toDouble();
+  }
+
+  bool _paintDragPill(Canvas canvas, Offset offset) {
+    if (!_dragActive) return false;
+    final rects = _slotRects();
+    if (rects.isEmpty) return false;
+    final lastIndex = rects.length - 1;
+    final p = _dragPosition.value;
+    Rect base;
+    double f = 0;
+    if (p <= 0) {
+      base = rects.first.shift(Offset(p * rects.first.width * 0.5, 0));
+    } else if (p >= lastIndex) {
+      base = rects[lastIndex].shift(
+        Offset((p - lastIndex) * rects[lastIndex].width * 0.5, 0),
+      );
+    } else {
+      final a = p.floor();
+      f = p - a;
+      base = Rect.lerp(rects[a], rects[a + 1], f)!;
+    }
+    final liftT = Curves.easeOutCubic.transform(_lift.value.clamp(0.0, 1.0));
+    final between = math.sin(f * math.pi);
+    final grow = liftT * 2.0;
+    final stretch = between * 5.0;
+    final rect = Rect.fromLTRB(
+      offset.dx + base.left - grow - stretch,
+      offset.dy + base.top - grow + between * 1.0,
+      offset.dx + base.right + grow + stretch,
+      offset.dy + base.bottom + grow - between * 1.0,
+    );
+    final rrect = RRect.fromRectAndRadius(
+      rect,
+      Radius.circular(rect.height / 2),
+    );
+    if (liftT > 0.01) {
+      canvas.drawRRect(
+        rrect.shift(const Offset(0, 2)),
+        Paint()
+          ..color = _pillColor.withValues(alpha: 0.28 * liftT)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8.0),
+      );
+    }
+    canvas.drawRRect(rrect, Paint()..color = _pillColor);
+    return true;
+  }
 
   int? _fromIndex;
   int? _toIndex;
@@ -241,16 +483,24 @@ class _RenderExpressiveSlidingPill extends RenderProxyBox {
   void attach(PipelineOwner owner) {
     super.attach(owner);
     _animation.addListener(markNeedsPaint);
+    _dragPosition.addListener(markNeedsPaint);
+    _lift.addListener(markNeedsPaint);
   }
 
   @override
   void detach() {
     _animation.removeListener(markNeedsPaint);
+    _dragPosition.removeListener(markNeedsPaint);
+    _lift.removeListener(markNeedsPaint);
     super.detach();
   }
 
   @override
   void paint(PaintingContext context, Offset offset) {
+    if (_paintDragPill(context.canvas, offset)) {
+      super.paint(context, offset);
+      return;
+    }
     final to = _toIndex;
     final flex = child;
     if (to != null && to >= 0 && flex is RenderFlex) {
@@ -422,9 +672,7 @@ class _ExpressiveDockItemState extends State<_ExpressiveDockItem>
     _animateTo(
       _pressController,
       highlighted ? 1.0 : 0.0,
-      spring: highlighted
-          ? VenireMotion.snappyPress
-          : VenireMotion.fastSpatial,
+      spring: highlighted ? VenireMotion.snappyPress : VenireMotion.fastSpatial,
     );
   }
 

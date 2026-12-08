@@ -20,6 +20,7 @@ class VenireDialogShell extends StatelessWidget {
     required this.child,
     this.subtitle,
     this.icon,
+    this.energyFamily,
     this.actions = const [],
     this.maxWidth = 480,
     this.scrollable = true,
@@ -28,6 +29,7 @@ class VenireDialogShell extends StatelessWidget {
   final String title;
   final String? subtitle;
   final IconData? icon;
+  final VenireEnergyAccentFamily? energyFamily;
   final Widget child;
   final List<Widget> actions;
   final double maxWidth;
@@ -40,6 +42,7 @@ class VenireDialogShell extends StatelessWidget {
     final energy = Theme.of(context).extension<VenireEnergyTheme>();
     final isEnergy = energy != null;
     final isDark = scheme.brightness == Brightness.dark;
+    final resolvedFamily = energyFamily ?? VenireEnergyScope.of(context);
 
     return VenirePrismThemeBridge(
       child: Dialog(
@@ -83,7 +86,7 @@ class VenireDialogShell extends StatelessWidget {
                             if (isEnergy)
                               VenireEnergyOverlapBadge(
                                 icon: icon!,
-                                family: VenireEnergyAccentFamily.blue,
+                                family: resolvedFamily,
                                 size: 36,
                               )
                             else
@@ -166,11 +169,13 @@ Future<T?> showVenireDialog<T>({
   required WidgetBuilder builder,
   String? subtitle,
   IconData? icon,
+  VenireEnergyAccentFamily? energyFamily,
   List<Widget> Function(BuildContext dialogContext)? actionsBuilder,
   double maxWidth = 480,
   bool barrierDismissible = true,
   bool scrollable = true,
 }) {
+  final inheritedFamily = energyFamily ?? VenireEnergyScope.maybeOf(context);
   return showVenireFloatingDialog<T>(
     context: context,
     dismissible: barrierDismissible,
@@ -179,6 +184,7 @@ Future<T?> showVenireDialog<T>({
         title: title,
         subtitle: subtitle,
         icon: icon,
+        energyFamily: inheritedFamily,
         maxWidth: maxWidth,
         scrollable: scrollable,
         actions: actionsBuilder?.call(dialogContext) ?? const [],
@@ -190,16 +196,19 @@ Future<T?> showVenireDialog<T>({
 
 /// 统一浮层入口（适用于自定义面板、快捷中枢、无固定标题壳的悬浮层）：
 /// - 自动包裹 `VenirePrismThemeBridge` 与 `FadeScaleEnterBox`（Ptilo CMP 风格缩放淡入）；
+/// - 自动透传或覆盖 [VenireEnergyScope]，确保弹窗内 EnergyUI 控件与触发功能区色族一致；
 /// - 自动遵循 [VenireMotionTheme] 与 `MediaQuery.disableAnimationsOf`，在 `off` 档位零帧直出。
 Future<T?> showVenireOverlay<T>({
   required BuildContext context,
   required WidgetBuilder builder,
+  VenireEnergyAccentFamily? energyFamily,
   bool barrierDismissible = true,
   Color? barrierColor,
   AlignmentGeometry alignment = Alignment.center,
 }) {
   final motion = VenireMotionTheme.of(context);
   final scheme = Theme.of(context).colorScheme;
+  final inheritedFamily = energyFamily ?? VenireEnergyScope.maybeOf(context);
   final effectiveBarrierColor =
       barrierColor ?? scheme.scrim.withValues(alpha: 0.36);
   final barrierLabel = barrierDismissible
@@ -213,14 +222,17 @@ Future<T?> showVenireOverlay<T>({
     barrierLabel: barrierLabel,
     barrierColor: effectiveBarrierColor,
     transitionDuration: duration,
-    pageBuilder: (overlayContext, _, _) => VenirePrismThemeBridge(
-      child: SafeArea(
-        child: Align(
-          alignment: alignment,
-          child: Builder(builder: builder),
+    pageBuilder: (overlayContext, _, _) {
+      Widget content = Builder(builder: builder);
+      if (inheritedFamily != null) {
+        content = VenireEnergyScope(family: inheritedFamily, child: content);
+      }
+      return VenirePrismThemeBridge(
+        child: SafeArea(
+          child: Align(alignment: alignment, child: content),
         ),
-      ),
-    ),
+      );
+    },
     transitionBuilder: (overlayContext, animation, _, page) {
       if (duration == Duration.zero) {
         return page;

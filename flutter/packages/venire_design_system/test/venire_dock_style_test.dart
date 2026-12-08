@@ -103,6 +103,80 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('按住拖动：胶囊跟手，松手吸附到最近项并切换', (tester) async {
+      final selected = ValueNotifier<int?>(0);
+      addTearDown(selected.dispose);
+      final taps = <int>[];
+      await _mount(
+        tester,
+        selectedIndex: selected,
+        taps: taps,
+        style: VenireDockStyle.expressiveFloating,
+      );
+
+      final start = tester.getCenter(find.bySemanticsLabel('Recommend'));
+      final end = tester.getCenter(find.bySemanticsLabel('Following'));
+      final gesture = await tester.startGesture(start);
+      for (var i = 1; i <= 8; i++) {
+        await gesture.moveTo(Offset.lerp(start, end, i / 8)!);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      // 停住让速度归零，再松手 → 应吸附到手指下的那一项。
+      await tester.pump(const Duration(milliseconds: 300));
+      await gesture.moveTo(end);
+      await tester.pump(const Duration(milliseconds: 300));
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(taps, [2]);
+      expect(selected.value, 2);
+      expect(find.text('Following'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('轻甩：带速度松手会多带一格', (tester) async {
+      final selected = ValueNotifier<int?>(0);
+      addTearDown(selected.dispose);
+      final taps = <int>[];
+      await _mount(
+        tester,
+        selectedIndex: selected,
+        taps: taps,
+        style: VenireDockStyle.expressiveFloating,
+      );
+
+      final start = tester.getCenter(find.bySemanticsLabel('Recommend'));
+      final end = tester.getCenter(find.bySemanticsLabel('Discover'));
+      await tester.flingFrom(start, end - start, 1500);
+      await tester.pumpAndSettle();
+
+      expect(selected.value, greaterThan(1));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('拖过末端有阻尼，松手停在最后一项', (tester) async {
+      final selected = ValueNotifier<int?>(0);
+      addTearDown(selected.dispose);
+      final taps = <int>[];
+      await _mount(
+        tester,
+        selectedIndex: selected,
+        taps: taps,
+        style: VenireDockStyle.expressiveFloating,
+      );
+
+      final start = tester.getCenter(find.bySemanticsLabel('Recommend'));
+      await tester.timedDragFrom(
+        start,
+        const Offset(600, 0),
+        const Duration(milliseconds: 500),
+      );
+      await tester.pumpAndSettle();
+
+      expect(selected.value, 3);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('labelMode: always 在宽屏全部显示文字', (tester) async {
       final selected = ValueNotifier<int?>(0);
       addTearDown(selected.dispose);
