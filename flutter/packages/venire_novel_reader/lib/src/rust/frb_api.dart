@@ -26,6 +26,10 @@ void disposeDocument({required BigInt handle}) =>
 Future<String> documentInfo({required BigInt handle}) =>
     VenireNovelRustLib.instance.api.crateFrbApiDocumentInfo(handle: handle);
 
+/// 宿主测量所需的块显示文本：`{"<block_index>": "<text>"}`（跳过分页符/图片块）。
+Future<String> blockTexts({required BigInt handle}) =>
+    VenireNovelRustLib.instance.api.crateFrbApiBlockTexts(handle: handle);
+
 /// 增量测量协议第 1 步：返回缓存中尚缺的 `MeasureRequest[]`（JSON）。
 Future<String> layoutMeasureRequests({
   required BigInt handle,

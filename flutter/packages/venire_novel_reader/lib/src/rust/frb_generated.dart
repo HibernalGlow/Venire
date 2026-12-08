@@ -74,7 +74,7 @@ class VenireNovelRustLib
   String get codegenVersion => '2.12.0';
 
   @override
-  int get rustContentHash => -12535698;
+  int get rustContentHash => 801932779;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -95,6 +95,8 @@ abstract class VenireNovelRustLibApi extends BaseApi {
     required BigInt handle,
     required String anchorJson,
   });
+
+  Future<String> crateFrbApiBlockTexts({required BigInt handle});
 
   void crateFrbApiDisposeDocument({required BigInt handle});
 
@@ -215,13 +217,41 @@ class VenireNovelRustLibApiImpl extends VenireNovelRustLibApiImplPlatform
   );
 
   @override
+  Future<String> crateFrbApiBlockTexts({required BigInt handle}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(handle, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 3,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateFrbApiBlockTextsConstMeta,
+        argValues: [handle],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateFrbApiBlockTextsConstMeta =>
+      const TaskConstMeta(debugName: "block_texts", argNames: ["handle"]);
+
+  @override
   void crateFrbApiDisposeDocument({required BigInt handle}) {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_u_64(handle, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 3)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 4)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -247,7 +277,7 @@ class VenireNovelRustLibApiImpl extends VenireNovelRustLibApiImplPlatform
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 4,
+            funcId: 5,
             port: port_,
           );
         },
@@ -274,7 +304,7 @@ class VenireNovelRustLibApiImpl extends VenireNovelRustLibApiImplPlatform
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 5,
+            funcId: 6,
             port: port_,
           );
         },
@@ -308,7 +338,7 @@ class VenireNovelRustLibApiImpl extends VenireNovelRustLibApiImplPlatform
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 7,
             port: port_,
           );
         },
@@ -349,7 +379,7 @@ class VenireNovelRustLibApiImpl extends VenireNovelRustLibApiImplPlatform
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 7,
+            funcId: 8,
             port: port_,
           );
         },
@@ -383,7 +413,7 @@ class VenireNovelRustLibApiImpl extends VenireNovelRustLibApiImplPlatform
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 9,
             port: port_,
           );
         },
@@ -410,7 +440,7 @@ class VenireNovelRustLibApiImpl extends VenireNovelRustLibApiImplPlatform
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(json, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -444,7 +474,7 @@ class VenireNovelRustLibApiImpl extends VenireNovelRustLibApiImplPlatform
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 10,
+            funcId: 11,
             port: port_,
           );
         },
@@ -480,7 +510,7 @@ class VenireNovelRustLibApiImpl extends VenireNovelRustLibApiImplPlatform
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 12,
             port: port_,
           );
         },
