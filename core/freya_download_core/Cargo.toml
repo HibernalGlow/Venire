@@ -1,0 +1,15 @@
+[package]
+name = "freya_download_core"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Framework-agnostic Freya shared download index and atomic file publishing core for images, Pixiv Ugoira animations, videos, and multi-source assets (ADR-0023)."
+
+[dependencies]
+freya_core = { path = "../freya_core" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+
+[dev-dependencies]
+tempfile = "3"

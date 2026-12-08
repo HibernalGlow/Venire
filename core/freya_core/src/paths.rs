@@ -272,6 +272,42 @@ impl FreyaLayout {
         self.shared_dir().join("resources")
     }
 
+    pub fn shared_downloads_dir(&self) -> PathBuf {
+        self.shared_dir().join("downloads")
+    }
+
+    pub fn shared_download_source_dir(&self, source: &str, work_id: &str) -> PathBuf {
+        self.shared_downloads_dir()
+            .join(sanitize_segment(source))
+            .join(sanitize_segment(work_id))
+    }
+
+    pub fn shared_download_index_dir(&self, source: &str) -> PathBuf {
+        self.shared_metadata_dir()
+            .join("downloads")
+            .join(sanitize_segment(source))
+    }
+
+    pub fn shared_download_index_path(&self, source: &str, work_id: &str) -> PathBuf {
+        self.shared_download_index_dir(source)
+            .join(format!("{}.json", sanitize_segment(work_id)))
+    }
+
+    pub fn shared_pixiv_download_dir(&self, illustration_id: u64) -> PathBuf {
+        self.shared_downloads_dir()
+            .join("pixiv")
+            .join(illustration_id.to_string())
+    }
+
+    pub fn shared_pixiv_index_dir(&self) -> PathBuf {
+        self.shared_metadata_dir().join("pixiv_downloads")
+    }
+
+    pub fn shared_pixiv_index_path(&self, illustration_id: u64) -> PathBuf {
+        self.shared_pixiv_index_dir()
+            .join(format!("{illustration_id}.json"))
+    }
+
     pub fn projects_dir(&self) -> PathBuf {
         self.root.join("projects")
     }
@@ -336,6 +372,28 @@ fn sanitize_project_name(name: &str) -> &str {
     if valid { name } else { "invalid" }
 }
 
+fn sanitize_segment(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return "unknown".to_string();
+    }
+    let cleaned: String = trimmed
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if cleaned.is_empty() || cleaned == "." || cleaned == ".." || cleaned.contains("..") {
+        "invalid".to_string()
+    } else {
+        cleaned
+    }
+}
+
 /// Ensures the top-level `.freya/` skeleton, `.nomedia` sentinel, and Windows hidden attribute.
 pub fn ensure_root_skeleton(layout: &FreyaLayout) -> Result<(), FreyaError> {
     let dirs = [
@@ -349,6 +407,7 @@ pub fn ensure_root_skeleton(layout: &FreyaLayout) -> Result<(), FreyaError> {
         layout.shared_metadata_dir(),
         layout.shared_dictionaries_dir(),
         layout.shared_resources_dir(),
+        layout.shared_downloads_dir(),
         layout.projects_dir(),
         layout.cache_dir(),
         layout.logs_dir(),
