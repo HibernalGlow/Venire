@@ -10,7 +10,16 @@ version: '3'
 #   task dev:unified         运行全量聚合版（可传 ENTRY=rossi|ptilo 动态指定主入口）
 #   task dev:rossi           从 vendor/rossi 启动独立 Rossi（macOS）
 #   task dev:ptilo           从 vendor/ptilo 启动独立 Ptilo（Compose Desktop）
-#   task hmr                 以 debug + --hot 启动 Ptilo 聚合壳，支持热重载
+#   task dev:ptilo:flutter   从 vendor/ptilo/flutter 启动独立版 Flutter Ptilo（macOS，含 Rossi/Fushi/Prisma/Venire）
+#   task build:ptilo:macos   从 vendor/ptilo/flutter 编译独立版 Ptilo macOS release 应用
+#   task build:ptilo:apk     从 vendor/ptilo/flutter 编译独立版 Ptilo Android release APK
+#   task build:rossi:apk     从 vendor/rossi 编译独立版 Rossi Android release APK
+#   task hmr                 以 debug + --hot 启动聚合壳，支持热重载
+#   task build:macos         编译 macOS release 版 AOT 应用（含 Ptilo FRB 嵌入校验）
+#   task build:macos:dmg     出 macOS release DMG → build/dist/Venire-macOS.dmg
+#   task build:apk           出 Android release APK（arm64，发布 key 签名）
+#   task build:release       一次出 macOS DMG + Android APK
+#   task install:macos       把 release 版同步到 /Applications/Venire.app
 
 vars:
   SDK_EXEC:
@@ -31,8 +40,11 @@ vars:
       fi
   FLUTTER: '{{.SDK_EXEC}} flutter'
   DART: '{{.SDK_EXEC}} dart'
-  ENTRY: 'ptilo'
+  ENTRY: ''
   MODE: 'profile'
+  # release 包默认不烧死入口：留空时沿用用户已存的启动入口偏好（设置里可切 Rossi/Ptilo）。
+  # 需要出厂固定入口时才显式传：task build:macos RELEASE_ENTRY=ptilo
+  RELEASE_ENTRY: ''
   XCODE_DEVELOPER: /Applications/Xcode.app/Contents/Developer
   JDK21_HOME: /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
 
@@ -46,7 +58,7 @@ env:
 
 tasks:
   default:
-    desc: 默认启动 Ptilo（等价于 task dev，聚合壳 ENTRY=ptilo，--profile）
+    desc: 按已保存的入口启动聚合壳（等价于 task dev，--profile）
     cmds:
       - task: dev
 
@@ -58,7 +70,7 @@ tasks:
   analyze:
     desc: 对全工作区 Flutter/Dart 代码执行静态分析
     cmds:
-      - '{{.DART}} analyze flutter/packages flutter/modules flutter/apps'
+      - '{{.DART}} analyze flutter/packages flutter/modules flutter/apps vendor/ptilo/flutter'
 
   test:
     desc: 运行核心契约、运行时、小组件、泳道、气泡、便当与快速回顾全部判据
@@ -93,7 +105,7 @@ tasks:
       - '{{.FLUTTER}} test test/expressive_settings_list_test.dart test/expressive_theme_bridge_test.dart test/venire_system_colors_test.dart'
 
   test:ptilo-visual-parity:
-    dir: flutter/modules/module_ptilo
+    dir: vendor/ptilo/flutter
     cmds:
       - '{{.FLUTTER}} test test/ptilo_ui_parity_test.dart test/ptilo_library_controls_test.dart test/ptilo_floating_navigation_test.dart --exclude-tags golden'
 
@@ -121,13 +133,13 @@ tasks:
       - '{{.DART}} run flutter/packages/venire_ui_parity/bin/parity_diff.dart tools/ui_parity/baselines/ptilo_cmp build/parity_traces/flutter --report build/parity_report.md'
 
   test:ptilo-behavioral-traces:
-    dir: flutter/modules/module_ptilo
+    dir: vendor/ptilo/flutter
     cmds:
       - '{{.FLUTTER}} test --dart-define="VENIRE_PARITY_TRACE_DIR={{.ROOT_DIR}}/build/parity_traces/flutter" test/ptilo_behavioral_parity_test.dart'
 
   test:ptilo-golden:
     desc: 生成/比对 Ptilo Flutter 双端 Golden 截图（与原版 Ptilo/assets/readme/showcase-hero-zh.png 对照）
-    dir: flutter/modules/module_ptilo
+    dir: vendor/ptilo/flutter
     cmds:
       - '{{.FLUTTER}} test --update-goldens --tags golden test/ptilo_ui_parity_test.dart'
 
@@ -137,7 +149,7 @@ tasks:
       - task: dev:unified
 
   hmr:
-    desc: 以 debug + --hot 启动 Ptilo 聚合壳，支持热重载（终端按 r 热重载 / R 热重启）
+    desc: 以 debug + --hot 启动聚合壳，支持热重载（终端按 r 热重载 / R 热重启）
     dir: flutter/apps/unified
     cmds:
       - '{{.FLUTTER}} run --debug --hot -d macos --dart-define=VENIRE_ENTRY={{.ENTRY}}'
@@ -200,19 +212,286 @@ tasks:
       - '{{.FLUTTER}} run --{{.MODE}} -d macos'
 
   dev:ptilo:
-    desc: 从 vendor/ptilo 运行独立 Ptilo Compose Desktop（不安装到 /Applications；Flutter 版用 task dev ENTRY=ptilo）
+    desc: 从 vendor/ptilo 运行独立 Ptilo Compose Desktop（不安装到 /Applications；Flutter 独立版用 task dev:ptilo:flutter）
     dir: vendor/ptilo
     cmds:
       - ./gradlew --no-daemon :desktopApp:run
 
-  cli:build:
-    desc: 编译 Venire 统一 CLI（venire）与 Rossi 独立 CLI（rossi）（复用 /Volumes/BOX/rossi-target）
-    dir: cli
+  dev:ptilo:flutter:
+    desc: 从 vendor/ptilo/flutter 运行独立版 Flutter Ptilo（macOS；完整内置 Rossi/Fushi/Prisma/Venire 组件）
+    dir: vendor/ptilo/flutter
     cmds:
-      - cargo build --workspace
+      - '{{.FLUTTER}} run --{{.MODE}} -d macos'
+
+  test:ptilo-standalone:
+    desc: 运行 vendor/ptilo/flutter 独立版跨模块集成测试
+    dir: vendor/ptilo/flutter
+    cmds:
+      - '{{.FLUTTER}} test'
+
+  build:ptilo:macos:
+    desc: 从 vendor/ptilo/flutter 编译独立版 Ptilo macOS release 应用（含 Ptilo FRB 与 Rossi GPU Presenter）
+    dir: vendor/ptilo/flutter
+    cmds:
+      - |
+        set -euo pipefail
+        {{.FLUTTER}} build macos --release
+
+        APP=$(find build/macos/Build/Products/Release -maxdepth 1 -name '*.app' -print -quit)
+        [ -n "$APP" ] || { echo "构建报成功但没有 .app 产物" >&2; exit 1; }
+        [ -f "$APP/Contents/Frameworks/libptilo_uniffi.dylib" ] || {
+          echo "缺少 libptilo_uniffi.dylib：Ptilo Rust 后端未嵌入" >&2
+          exit 1
+        }
+        echo "✅ 产物：$(pwd)/$APP"
+
+  build:ptilo:macos:dmg:
+    desc: 从 vendor/ptilo/flutter 打包独立版 Ptilo macOS DMG → build/dist/Ptilo-macOS.dmg
+    cmds:
+      - task: build:ptilo:macos
+      - |
+        set -euo pipefail
+        command -v create-dmg >/dev/null 2>&1 || {
+          echo "缺少 create-dmg —— brew install create-dmg" >&2
+          exit 1
+        }
+
+        APP=$(find vendor/ptilo/flutter/build/macos/Build/Products/Release -maxdepth 1 -name '*.app' -print -quit)
+        [ -n "$APP" ] || { echo "没找到 release .app，先跑 task build:ptilo:macos" >&2; exit 1; }
+        APP_NAME=$(basename "$APP")
+
+        mkdir -p build/dist
+        rm -f build/dist/Ptilo-macOS.dmg
+        if ! create-dmg \
+              --volname "Ptilo Installer" \
+              --window-pos 200 120 \
+              --window-size 600 400 \
+              --icon-size 100 \
+              --icon "$APP_NAME" 150 190 \
+              --hide-extension "$APP_NAME" \
+              --app-drop-link 450 190 \
+              "build/dist/Ptilo-macOS.dmg" \
+              "$APP"; then
+          if [ -f build/dist/Ptilo-macOS.dmg ]; then
+            echo "create-dmg 返回非 0，但 DMG 已生成（其已知假失败）" >&2
+          else
+            echo "create-dmg 失败，且没有生成 DMG" >&2
+            exit 1
+          fi
+        fi
+        echo "✅ 产物：$(pwd)/build/dist/Ptilo-macOS.dmg"
+
+  build:ptilo:apk:
+    desc: 从 vendor/ptilo/flutter 编译独立版 Ptilo Android release APK（arm64）
+    dir: vendor/ptilo/flutter
+    cmds:
+      - |
+        set -euo pipefail
+        # versionCode 必须高于已发布版本，否则 Android 直接判降级（INSTALL_FAILED_VERSION_DOWNGRADE）。
+        # pubspec 写 `version: x.y.z+<code>`，构建前打印，避免白打。
+        VERSION_LINE=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml)
+        case "$VERSION_LINE" in
+          *+*) VERSION_NAME=${VERSION_LINE%%+*}; VERSION_CODE=${VERSION_LINE##*+} ;;
+          *) echo "❌ pubspec.yaml 缺少 version，或未写成 x.y.z+build" >&2; exit 1 ;;
+        esac
+        if [ "$VERSION_CODE" -lt 1000 ]; then
+          echo "❌ versionCode=$VERSION_CODE 过小（<1000），会低于历史发布版本而装不上" >&2
+          exit 1
+        fi
+        EXPECTED_CODE=$VERSION_CODE
+        echo "📦 版本 $VERSION_NAME (versionCode $VERSION_CODE)"
+        if [ ! -f android/key.properties ] && [ ! -f ../androidApp/key.properties ] && [ ! -f ../../rossi/android/key.properties ]; then
+          echo "⚠️  未找到 key.properties，release 将回退 debug 签名" >&2
+        fi
+        {{.FLUTTER}} build apk --release --target-platform=android-arm64
+
+        APK=build/app/outputs/flutter-apk/app-release.apk
+        [ -f "$APK" ] || { echo "构建报成功但没有 $APK" >&2; exit 1; }
+        # target-platform 只约束 Dart AOT；第三方预编译 .so 靠 Gradle abiFilters 裁剪。
+        # 判据直接打在产物上，防止将来插件/依赖把别家 ABI 又带回来。
+        # 注意：不要用 grep -q/head 这类提前退出的过滤器配 `set -o pipefail`：
+        # 上游 unzip 会被 SIGPIPE 杀掉，pipefail 把整条管道判成失败（假阴性）。
+        if unzip -l "$APK" | grep -E ' lib/(armeabi-v7a|x86_64)/' >/dev/null; then
+          echo "❌ $APK 含非 arm64-v8a 原生库：" >&2
+          unzip -l "$APK" | awk '$4 ~ /^lib\/(armeabi-v7a|x86_64)\// {print $4}' | cut -d/ -f2 | sort -u >&2
+          exit 1
+        fi
+        # 确保双 Rust 核心（Ptilo 引擎 + Rossi 阅读器 windcore）都已打进 APK。
+        for req_so in lib/arm64-v8a/libptilo_uniffi.so lib/arm64-v8a/libwindcore.so; do
+          if ! unzip -l "$APK" | grep -F " $req_so" >/dev/null; then
+            echo "❌ $APK 缺少必需原生库：$req_so（请检查 native assets hook 与 ohos_build_marker）" >&2
+            exit 1
+          fi
+        done
+        AAPT2=$(ls "${ANDROID_HOME:-$(sed -n 's/^sdk.dir=//p' android/local.properties)}"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1 || true)
+        if [ -n "$AAPT2" ] && [ -x "$AAPT2" ]; then
+          BADGING=$("$AAPT2" dump badging "$APK" 2>/dev/null)
+          APK_NAME=$(printf '%s' "$BADGING" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+          APK_CODE=$(printf '%s' "$BADGING" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+          [ "$APK_CODE" = "$EXPECTED_CODE" ] || { echo "❌ 产物 versionCode=$APK_CODE，期望 $EXPECTED_CODE" >&2; exit 1; }
+          echo "🔖 产物版本 $APK_NAME (versionCode $APK_CODE)"
+        fi
+        echo "✅ 产物（仅 arm64-v8a，含 libptilo_uniffi.so + libwindcore.so）：$(pwd)/$APK"
+
+  build:rossi:apk:
+    desc: 从 vendor/rossi 编译独立版 Rossi Android release APK（arm64，R8 压缩）
+    dir: vendor/rossi
+    cmds:
+      - |
+        set -euo pipefail
+        # versionCode 必须高于已发布版本（当前已发布 2002），否则 Android 判降级。
+        VERSION_LINE=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml)
+        case "$VERSION_LINE" in
+          *+*) VERSION_NAME=${VERSION_LINE%%+*}; VERSION_CODE=${VERSION_LINE##*+} ;;
+          *) echo "❌ pubspec.yaml 缺少 version，或未写成 x.y.z+build" >&2; exit 1 ;;
+        esac
+        if [ "$VERSION_CODE" -lt 1000 ]; then
+          echo "❌ versionCode=$VERSION_CODE 过小（<1000），会低于历史发布版本而装不上" >&2
+          exit 1
+        fi
+        EXPECTED_CODE=$VERSION_CODE
+        echo "📦 版本 $VERSION_NAME (versionCode $VERSION_CODE)"
+        if [ ! -f android/key.properties ]; then
+          echo "⚠️  未找到 key.properties，release 将回退 debug 签名" >&2
+        fi
+        {{.FLUTTER}} build apk --release --target-platform=android-arm64
+
+        APK=build/app/outputs/flutter-apk/app-release.apk
+        [ -f "$APK" ] || { echo "构建报成功但没有 $APK" >&2; exit 1; }
+        # 注意：不要用 grep -q/head 这类提前退出的过滤器配 `set -o pipefail`：
+        # 上游 unzip 会被 SIGPIPE 杀掉，pipefail 把整条管道判成失败（假阴性）。
+        if unzip -l "$APK" | grep -E ' lib/(armeabi-v7a|x86_64)/' >/dev/null; then
+          echo "❌ $APK 含非 arm64-v8a 原生库：" >&2
+          unzip -l "$APK" | awk '$4 ~ /^lib\/(armeabi-v7a|x86_64)\// {print $4}' | cut -d/ -f2 | sort -u >&2
+          exit 1
+        fi
+        AAPT2=$(ls "${ANDROID_HOME:-$(sed -n 's/^sdk.dir=//p' android/local.properties)}"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1 || true)
+        if [ -n "$AAPT2" ] && [ -x "$AAPT2" ]; then
+          BADGING=$("$AAPT2" dump badging "$APK" 2>/dev/null)
+          APK_NAME=$(printf '%s' "$BADGING" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+          APK_CODE=$(printf '%s' "$BADGING" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+          [ "$APK_CODE" = "$EXPECTED_CODE" ] || { echo "❌ 产物 versionCode=$APK_CODE，期望 $EXPECTED_CODE" >&2; exit 1; }
+          echo "🔖 产物版本 $APK_NAME (versionCode $APK_CODE)"
+        fi
+        echo "✅ 产物（仅 arm64-v8a）：$(pwd)/$APK"
+
+  build:macos:
+    desc: 编译 macOS release 版 AOT 应用（产物 flutter/apps/unified/build/macos/Build/Products/Release/venire_unified.app）
+    dir: flutter/apps/unified
+    cmds:
+      - |
+        set -euo pipefail
+        {{.FLUTTER}} build macos --release{{if .RELEASE_ENTRY}} --dart-define=VENIRE_ENTRY={{.RELEASE_ENTRY}}{{end}}
+
+        APP=$(find build/macos/Build/Products/Release -maxdepth 1 -name '*.app' -print -quit)
+        [ -n "$APP" ] || { echo "构建报成功但没有 .app 产物" >&2; exit 1; }
+        # 判据打在产物上：Ptilo FRB 动态库由 Xcode 的 Embed Ptilo FRB 阶段编译并嵌入，
+        # 缺它等于 Ptilo 后端整块失效，不能只看 flutter build 的退出码。
+        [ -f "$APP/Contents/Frameworks/libptilo_uniffi.dylib" ] || {
+          echo "缺少 libptilo_uniffi.dylib：Ptilo Rust 后端未嵌入" >&2
+          exit 1
+        }
+        echo "✅ 产物：$(pwd)/$APP"
+
+  build:macos:dmg:
+    desc: 出 macOS release DMG（依赖 create-dmg；产物 build/dist/Venire-macOS.dmg）
+    cmds:
+      - task: build:macos
+      - |
+        set -euo pipefail
+        command -v create-dmg >/dev/null 2>&1 || {
+          echo "缺少 create-dmg —— brew install create-dmg" >&2
+          exit 1
+        }
+
+        APP=$(find flutter/apps/unified/build/macos/Build/Products/Release -maxdepth 1 -name '*.app' -print -quit)
+        [ -n "$APP" ] || { echo "没找到 release .app，先跑 task build:macos" >&2; exit 1; }
+        APP_NAME=$(basename "$APP")
+
+        mkdir -p build/dist
+        rm -f build/dist/Venire-macOS.dmg
+        if ! create-dmg \
+              --volname "Venire Installer" \
+              --window-pos 200 120 \
+              --window-size 600 400 \
+              --icon-size 100 \
+              --icon "$APP_NAME" 150 190 \
+              --hide-extension "$APP_NAME" \
+              --app-drop-link 450 190 \
+              "build/dist/Venire-macOS.dmg" \
+              "$APP"; then
+          # create-dmg 在挂载/卸载阶段的已知假失败会返回非 0，dmg 其实已经落盘
+          if [ -f build/dist/Venire-macOS.dmg ]; then
+            echo "create-dmg 返回非 0，但 DMG 已生成（其已知假失败）" >&2
+          else
+            echo "create-dmg 失败，且没有生成 DMG" >&2
+            exit 1
+          fi
+        fi
+        echo "✅ 产物：$(pwd)/build/dist/Venire-macOS.dmg"
+
+  build:apk:
+    desc: 出 Android release APK（arm64，发布 key 签名；产物 flutter/apps/unified/build/app/outputs/flutter-apk/app-release.apk）
+    dir: flutter/apps/unified
+    cmds:
+      - |
+        set -euo pipefail
+        # 签名材料缺失时 Gradle 会静默回退 debug 签名（包能装，但覆盖不了已装正式包），
+        # 这里只告警不阻断：本机验收包照常可出。
+        if [ ! -f android/key.properties ] && [ ! -f ../../../vendor/rossi/android/key.properties ]; then
+          echo "⚠️  未找到 key.properties，release 将回退 debug 签名" >&2
+        fi
+        {{.FLUTTER}} build apk --release --target-platform=android-arm64{{if .RELEASE_ENTRY}} --dart-define=VENIRE_ENTRY={{.RELEASE_ENTRY}}{{end}}
+
+        APK=build/app/outputs/flutter-apk/app-release.apk
+        [ -f "$APK" ] || { echo "构建报成功但没有 $APK" >&2; exit 1; }
+        # 注意：不要用 grep -q/head 这类提前退出的过滤器配 `set -o pipefail`：
+        # 上游 unzip 会被 SIGPIPE 杀掉，pipefail 把整条管道判成失败（假阴性）。
+        if unzip -l "$APK" | grep -E ' lib/(armeabi-v7a|x86_64)/' >/dev/null; then
+          echo "❌ $APK 含非 arm64-v8a 原生库：" >&2
+          unzip -l "$APK" | awk '$4 ~ /^lib\/(armeabi-v7a|x86_64)\// {print $4}' | cut -d/ -f2 | sort -u >&2
+          exit 1
+        fi
+        AAPT2=$(ls "${ANDROID_HOME:-$(sed -n 's/^sdk.dir=//p' android/local.properties)}"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1 || true)
+        if [ -n "$AAPT2" ] && [ -x "$AAPT2" ]; then
+          UNIFIED_BADGING=$("$AAPT2" dump badging "$APK" 2>/dev/null)
+          printf '%s\n' "$UNIFIED_BADGING" | sed -E "s/^package: name='([^']*)' versionCode='([^']*)' versionName='([^']*)'.*/🔖 产物版本 \3 (versionCode \2) · \1/p" | sed -n '1p'
+        fi
+        echo "✅ 产物（仅 arm64-v8a）：$(pwd)/$APK"
+
+  build:release:
+    desc: 一次出全部 release 产物（macOS DMG + Android APK）
+    cmds:
+      - task: build:macos:dmg
+      - task: build:apk
+
+  install:macos:
+    desc: 把 release 版同步到 /Applications/Venire.app（旧版留作 Venire Previous.app；先跑 task build:macos）
+    cmds:
+      - |
+        set -euo pipefail
+        APP=$(find flutter/apps/unified/build/macos/Build/Products/Release -maxdepth 1 -name '*.app' -print -quit)
+        [ -n "$APP" ] || { echo "没找到 release .app，先跑 task build:macos" >&2; exit 1; }
+        DEST=/Applications/Venire.app
+        PREV="/Applications/Venire Previous.app"
+        if [ -d "$DEST" ]; then
+          rm -rf "$PREV"
+          mv "$DEST" "$PREV"
+        fi
+        ditto "$APP" "$DEST"
+        echo "✅ 已安装：$DEST"
+
+  cli:build:
+    desc: 编译 Venire 统一 CLI（venire）及子模块独立 CLI（ptilo、rossi）（复用 /Volumes/BOX/rossi-target）
+    cmds:
+      - cargo build --manifest-path cli/Cargo.toml --workspace
+      - cargo build --manifest-path vendor/ptilo/rust/Cargo.toml -p ptilo-cli --bin ptilo
+      - cargo build --manifest-path vendor/rossi/rust/Cargo.toml -p rossi-cli --bin rossi
 
   cli:test:
-    desc: 运行 cli/ Rust Workspace 全部单元测试（CommandDescriptor、双入口挂载与跨项目能力）
-    dir: cli
+    desc: 运行 core/venire_cli_core、子模块独立 CLI（ptilo-cli / rossi-cli）与 cli/ 统一宿主全部单元测试
     cmds:
-      - cargo test --workspace
+      - cargo test --manifest-path core/venire_cli_core/Cargo.toml
+      - cargo test --manifest-path vendor/ptilo/rust/Cargo.toml -p ptilo-cli
+      - cargo test --manifest-path vendor/rossi/rust/Cargo.toml -p rossi-cli
+      - cargo test --manifest-path cli/Cargo.toml --workspace
