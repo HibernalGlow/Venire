@@ -14,7 +14,9 @@ version: '3'
 #   task build:ptilo:macos   从 vendor/ptilo/flutter 编译独立版 Ptilo macOS release 应用
 #   task build:ptilo:apk     从 vendor/ptilo/flutter 编译独立版 Ptilo Android release APK
 #   task build:rossi:apk     从 vendor/rossi 编译独立版 Rossi Android release APK
-#   task hmr                 以 debug + --hot 启动聚合壳，支持热重载
+#   task hmr                 以 debug + --hot 启动聚合壳，支持热重载（ENTRY=rossi|ptilo 指定入口）
+#   task hmr:rossi           从 vendor/rossi 以 debug + --hot 启动独立 Rossi，支持热重载
+#   task hmr:ptilo           从 vendor/ptilo/flutter 以 debug + --hot 启动独立版 Flutter Ptilo，支持热重载
 #   task build:macos         编译 macOS release 版 AOT 应用（含 Ptilo FRB 嵌入校验）
 #   task build:macos:dmg     出 macOS release DMG → build/dist/Venire-macOS.dmg
 #   task build:apk           出 Android release APK（arm64，发布 key 签名）
@@ -92,8 +94,9 @@ tasks:
       - '{{.DART}} run test/reveal_zones_check.dart'
 
   test:ptilo-ui:
-    desc: 运行 Ptilo 便当求解器、StackReviewEngine 几何与 Flutter 交互一致性测试
+    desc: 运行 Ptilo 持久化门禁、便当求解器、StackReviewEngine 几何与 Flutter 交互一致性测试
     cmds:
+      - task: verify:ptilo-persistence
       - '{{.FLUTTER}} test flutter/packages/venire_bento_detail/test/bento_solver_check.dart'
       - '{{.FLUTTER}} test flutter/packages/venire_quick_review/test/stack_geometry_check.dart'
       - task: test:expressive-settings
@@ -108,6 +111,11 @@ tasks:
     dir: vendor/ptilo/flutter
     cmds:
       - '{{.FLUTTER}} test test/ptilo_ui_parity_test.dart test/ptilo_library_controls_test.dart test/ptilo_floating_navigation_test.dart --exclude-tags golden'
+
+  verify:ptilo-persistence:
+    desc: 硬门禁：非主动清空页面进度即失败，必须通过 Flutter、Rust 和生成 FRB 持久化测试
+    cmds:
+      - bash tools/ptilo_native/verify_persistence.sh {{.FLUTTER}}
 
   verify:migration:
     desc: 运行 Ptilo 迁移账本 Dart 与 Python 严格门禁（含 UI 双端截图证据）
@@ -149,10 +157,22 @@ tasks:
       - task: dev:unified
 
   hmr:
-    desc: 以 debug + --hot 启动聚合壳，支持热重载（终端按 r 热重载 / R 热重启）
+    desc: 以 debug + --hot 启动聚合壳，支持热重载（ENTRY=rossi|ptilo 指定入口；终端按 r 热重载 / R 热重启）
     dir: flutter/apps/unified
     cmds:
       - '{{.FLUTTER}} run --debug --hot -d macos --dart-define=VENIRE_ENTRY={{.ENTRY}}'
+
+  hmr:rossi:
+    desc: 从 vendor/rossi 以 debug + --hot 启动独立 Rossi（macOS；终端按 r 热重载 / R 热重启）
+    dir: vendor/rossi
+    cmds:
+      - '{{.FLUTTER}} run --debug --hot -d macos'
+
+  hmr:ptilo:
+    desc: 从 vendor/ptilo/flutter 以 debug + --hot 启动独立版 Flutter Ptilo（macOS；Compose 版请用 dev:ptilo）
+    dir: vendor/ptilo/flutter
+    cmds:
+      - '{{.FLUTTER}} run --debug --hot -d macos'
 
   dev:unified:
     desc: 运行聚合版（默认 --profile；入口可通过 ENTRY=rossi|ptilo 动态指定）

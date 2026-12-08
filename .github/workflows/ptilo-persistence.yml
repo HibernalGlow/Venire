@@ -1,0 +1,40 @@
+name: Ptilo 进度持久化
+
+on:
+  # 无路径过滤，保证可把这个状态设为 required check。
+  pull_request:
+  merge_group:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  persistence:
+    name: Ptilo persistence gate
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: 拉取锁定版本的 Pub 工作区子模块
+        run: |
+          set -euo pipefail
+          git submodule update --init --depth 1 vendor/rossi vendor/ptilo vendor/Fushi vendor/FlClash
+          git -C vendor/FlClash config submodule.plugins/prism_ui.url https://github.com/chen08209/prism_ui.git
+          git -C vendor/FlClash submodule update --init --depth 1 plugins/prism_ui
+          git -C vendor/rossi submodule update --init --depth 1 vendor/mimageviewer
+          # Rossi declares this optional local file as an asset.
+          touch vendor/rossi/.env.proxy
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.0'
+          cache: true
+      - uses: dtolnay/rust-toolchain@stable
+      - name: 准备 Rossi native-assets 的宿主依赖
+        uses: ./vendor/rossi/.github/actions/setup-dav1d-macos
+      - name: 运行进度持久化硬门禁
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/rossi-target
+        run: bash tools/ptilo_native/verify_persistence.sh
