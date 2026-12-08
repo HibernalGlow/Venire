@@ -70,3 +70,8 @@
 - 从「动态」点 `▶` 进入实际回顾页，断言网格可见后采集 `20`；对同一批次切卡堆、模拟深拉并断言「展开空间」后采集 `21`。CMP 的 `21` 是独立实验室，不是实际回顾展开态，不能证明视觉等价。
 - 从回顾回到「动态」再打开画师，断言真正进入 `PtiloBubbleWorkspaceHost`；退出气泡后从「动态」的作品卡打开详情，断言选中作品的 `PtiloLiveDetailHost` 已挂载再采集。原先的条件跳过已移除，场景打不开会直接报错。`49` 当前是画师主页，CMP `49` 已深入局部详情；后者见[详情切片](./detail_readers_slice_visual_parity.md)，不混作同态比较。
 - 已刷新 12 张横竖屏 Venire PNG，PIL 并排图和 OCR 辅助记录位于 `build/parity/track4/side_by_side/`。截图仅为浅色离线样本，工具辅助检查不代替逐张人工验收。`ui.screen.ptilo_following_page`、快速回顾与画师条目本轮不升 `VERIFIED`。
+
+## 7. 连通胶囊配色同步与横竖屏全深度复拍（2026-12-07）
+
+- **配色与宿主修复**：随 `ptiloConnectedTabDecoration` 对齐浅绿 `primaryContainer` 选中态，并为 `ptilo_following_depth_matrix_golden_test.dart` 补齐 `TranslationProvider` + `VenireExpressiveThemeBridge` 包装以及竖屏快速回顾隐藏底栏后的「动态」回退导航逻辑。
+- **双端验证与复检**：`ptilo_following_depth_matrix_golden_test.dart --update-goldens` 横竖屏 2/2 全绿通过（12 张 PNG 全部刷新），已逐张复检 `venire_landscape_07_following_masonry.png`、`venire_portrait_07_following_masonry.png`、`venire_portrait_07_following_social.png`、`venire_portrait_21_quick_review_expanded.png` 与 `venire_portrait_46_detail_inspector.png`：动态页浅绿连通胶囊、竖屏底栏安全避让、快速回顾展开态均无重叠无溢出（同时记录 `venire_portrait_46_detail_inspector.png` 中「已关注」胶囊右侧仍有一处 Unicode `✓` 豆腐块，待下一轮统一替换为矢量图标）。

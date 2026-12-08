@@ -77,3 +77,12 @@ magick "$root/baseline_mobile_22_statistics.png" "$root/venire_mobile_22_statist
 - 第 6 维「双端视口与深浅主题」未核对：`12b` 深色手机图已归档但未打开，不得据此宣称深色一致。
 - 本轮**不将任何一条升为 `VERIFIED`**。
 
+---
+
+## 追加：P1 缺陷修复与双端复拍视觉复核（2026-12-07）
+
+- **`23_me` 外观与主题小组件闭包字符串 Bug 修复**：修复 `ptilo_me_control_widgets.dart` 中 `${activePreset.label}` 未传参调用导致页面真实渲染 `跟随系统 · Closure: (VenireUiStrings) => String from Function 'l...` 的严重运行期缺陷，改为 `${activePreset.label(VenireUiStringsScope.of(context))}`；复检 `venire_desktop_23_me.png` 已正常显示 `跟随系统 · Follow system`。
+- **`15_watch_later` 空态垂直居中与色调对齐**：扩展 `PtiloExpressiveEmptyCard` 支持自定义图标与容器色，在 `ptilo_library_filter_and_grid.dart` 与 `ptilo_library_and_following_views.dart` 中将稍后再看空态改为 `SliverFillRemaining(hasScrollBody: false)` 垂直居中 + 青色 `tertiaryContainer` 四叶草时钟徽章 + `暂无稍后再看的作品`；桌面与手机双端实测图（`venire_{desktop,mobile}_15_watch_later.png`）已与 CMP 基线 1:1 对齐。
+- **`18_downloads` / `22_statistics` 浅绿连通胶囊配色对齐**：随 `ptiloConnectedTabDecoration` 更新至 `primaryContainer` 浅绿选中态，复拍后 `任务卡片`、`全部 (3)`、`总览` 选中胶囊已与 CMP 一致。
+- **测试包装与验证**：为 `ptilo_me_library_golden_test.dart` 补齐 `TranslationProvider` 包装，全量运行 `ptilo_me_library_golden_test.dart --update-goldens` 3/3 通过（桌面 13 张 + 手机 14 张 + `390×844` 窄屏交互回归），已逐张复检 `23_me`、`15_watch_later`、`18_downloads`、`22_statistics` 更新截图。
+

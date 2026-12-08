@@ -44,3 +44,13 @@
 - Rust：`CARGO_TARGET_DIR=/Volumes/BOX/rossi-target cargo test --locked --offline -p ptilo-domain -p ptilo-core -p ptilo-engine`，22 项通过。
 - 桥接：路由测试及 Kotlin 能力／标签池契约通过；同批 Kotlin 手势透传断言失败（预期 `true`，实际 `false`）。两项路由加三项桥接合计 4 过 1 失败，未宣称桥接套件全绿。
 - 扩大范围额外运行了 `ptilo_ui_parity_test.dart`：旧桌面气泡测试找不到「保活运行中」，独立的旧通用 Golden 存在差异；这些不是本报告 28 张截图矩阵的失败，未覆盖更新其他 Track 的基准。
+
+---
+
+## 追加：连通胶囊配色对齐与双端全量复拍闭环（2026-12-07）
+
+- **主界面连通胶囊配色 1:1 对齐 CMP**：在 `ptilo_action_controls.dart` 的 `ptiloConnectedTabDecoration` 中将选中态由深绿 `primary` 对齐为浅绿 `primaryContainer` + `onPrimaryContainer`，未选中态对齐为 `surfaceContainerHigh` + `onSurfaceVariant`；覆盖发现子频道（`04`）、推荐内容/热门标签（`05`）、排行榜（`06`）、搜索与本地/媒体模式（`08` / `09`）。
+- **无 `TranslationProvider` 宿主崩溃修复**：将 `ptilo_recommend_view.dart`、`ptilo_mobile_recommend_feed.dart`、`ptilo_following_view.dart`、`ptilo_extra_pages_and_panes.dart` 中的 `context.t.ptilo` 替换为顶层 `t.ptilo`。
+- **测试隔离与扩展方法调用修复**：修复 `ptilo_discover_search_slice_golden_test.dart` 中动态接收者调用扩展方法 `setRankingDate` 的报错，并为不同场景的 `MaterialApp` 隔离键值与卸载前序树，消除 `m3_discover_dark` 状态串台。
+- **双端验证结果**：`ptilo_discover_search_golden_test.dart --update-goldens`（1/1 通过）与 `ptilo_discover_search_slice_golden_test.dart --update-goldens`（2/2 通过，含 `390×844` 顶栏不溢出回归）均全绿通过，并已逐图复检桌面与移动端浅/深色更新截图。
+- **移动端 `08_search_results` 顶栏挤压修复（2026-12-07 续）**：修复 `ptilo_search_compact_and_results.dart` 中 `PtiloSearchTopTabsRow` 因 `Flexible` + `Spacer()` 五五分宽导致 `400×890` 搜索结果态「搜索 | 本地」被挤成「搜 | 本」的缺陷（改用 `Expanded(child: Align(alignment: Alignment.centerLeft, ...))` + 紧凑结果态 `ptiloTightConnectedTabSize`），同时将 `ptilo_search_view.dart:761` 的 `context.t.ptilo` 替换为顶层 `t.ptilo`。重跑 `ptilo_discover_search_slice_golden_test.dart --update-goldens`（2/2 通过）并肉眼复检 `venire_mobile_08_search_results.png`，确认「搜索 | 本地」「小组件看板」与弹泡按钮三者完整展示、无截断无溢出。
