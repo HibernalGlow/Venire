@@ -30,12 +30,14 @@ class VenireApp extends StatefulWidget {
     this.initialThemePackId = ExpressiveThemePack.packId,
     this.customSeedColor,
     this.amoledBlack = false,
+    this.initialUseDynamicColor = true,
     this.initialMotionTier = VenireMotionTier.rich,
     this.initialThemeMode = ThemeMode.dark,
     this.onPresetChanged,
     this.onThemePackIdChanged,
     this.onThemeModeChanged,
     this.onAmoledBlackChanged,
+    this.onUseDynamicColorChanged,
     this.onMotionTierChanged,
     this.enablePlatformMenuBar = true,
     this.androidTaskModuleId,
@@ -55,6 +57,10 @@ class VenireApp extends StatefulWidget {
   final String initialThemePackId;
   final Color? customSeedColor;
   final bool amoledBlack;
+
+  /// 系统动态取色开关（Expressive 与 Energy 共用）；关闭时回退预设/种子色。
+  final bool initialUseDynamicColor;
+  final ValueChanged<bool>? onUseDynamicColorChanged;
   final VenireMotionTier initialMotionTier;
   final ThemeMode initialThemeMode;
   final ValueChanged<VenirePalettePreset>? onPresetChanged;
@@ -81,6 +87,7 @@ class _VenireAppState extends State<VenireApp> {
   late String _themePackId;
   late ThemeMode _themeMode;
   late bool _amoledBlack;
+  late bool _useDynamicColor;
   late VenireMotionTier _motionTier;
   late final VenireModuleRegistry _registry;
   late final VenireShellController _controller;
@@ -94,6 +101,7 @@ class _VenireAppState extends State<VenireApp> {
     _themePackId = widget.initialThemePackId;
     _themeMode = widget.initialThemeMode;
     _amoledBlack = widget.amoledBlack;
+    _useDynamicColor = widget.initialUseDynamicColor;
     _motionTier = widget.initialMotionTier;
     final preferredEntry = widget.preferredEntryModuleId;
     _registry = VenireModuleRegistry(
@@ -119,11 +127,13 @@ class _VenireAppState extends State<VenireApp> {
       preset: _preset,
       themePackId: _themePackId,
       amoledBlack: _amoledBlack,
+      useDynamicColor: _useDynamicColor,
       motionTier: _motionTier,
       setThemeMode: _setThemeMode,
       setPreset: _setPreset,
       setThemePackId: _setThemePackId,
       setAmoledBlack: _setAmoledBlack,
+      setUseDynamicColor: _setUseDynamicColor,
       setMotionTier: _setMotionTier,
       windowService: _windowService,
       ensureModuleInitialized: _ensureModuleInitialized,
@@ -174,11 +184,13 @@ class _VenireAppState extends State<VenireApp> {
       preset: _preset,
       themePackId: _themePackId,
       amoledBlack: _amoledBlack,
+      useDynamicColor: _useDynamicColor,
       motionTier: _motionTier,
       setThemeMode: _setThemeMode,
       setPreset: _setPreset,
       setThemePackId: _setThemePackId,
       setAmoledBlack: _setAmoledBlack,
+      setUseDynamicColor: _setUseDynamicColor,
       setMotionTier: _setMotionTier,
       ensureModuleInitialized: _ensureModuleInitialized,
       dispatcher: _registry,
@@ -222,6 +234,15 @@ class _VenireAppState extends State<VenireApp> {
     widget.onAmoledBlackChanged?.call(enabled);
   }
 
+  void _setUseDynamicColor(bool enabled) {
+    if (_useDynamicColor == enabled) return;
+    setState(() {
+      _useDynamicColor = enabled;
+      _syncController();
+    });
+    widget.onUseDynamicColorChanged?.call(enabled);
+  }
+
   void _setMotionTier(VenireMotionTier tier) {
     if (_motionTier == tier) return;
     setState(() {
@@ -250,6 +271,7 @@ class _VenireAppState extends State<VenireApp> {
     // VenireShellScope 置于 MaterialApp 之上，确保根 Navigator 推入的任何全屏路由
     // （如 Ptilo → VenireImageReaderHost）、弹窗与底部抽屉都能读取到同一个宿主控制器。
     return VenireSystemColorsBuilder(
+      enabled: _useDynamicColor,
       builder: (systemColors) {
         final themes = VenireHostThemes.resolve(
           preset: _preset,
@@ -264,6 +286,7 @@ class _VenireAppState extends State<VenireApp> {
           child: VenireShellScope(
             controller: _controller,
             child: MaterialApp(
+              restorationScopeId: 'venire',
               navigatorKey: widget.navigatorKey,
               title: widget.title,
               debugShowCheckedModeBanner: false,
@@ -562,6 +585,17 @@ class _VenireHostShellState extends State<VenireHostShell> {
                   shift: true,
                 ),
                 onSelected: _controller.toggleThemeMode,
+              ),
+              // Energy 使用官方手选色板，不接动态色；该开关仅对 Expressive 生效。
+              PlatformMenuItem(
+                label:
+                    '${_controller.useDynamicColor ? '✓ ' : '  '}动态取色（Expressive）',
+                onSelected:
+                    _controller.themePackId == ExpressiveThemePack.packId
+                    ? () => _controller.setUseDynamicColor(
+                        !_controller.useDynamicColor,
+                      )
+                    : null,
               ),
               PlatformMenu(
                 label:
