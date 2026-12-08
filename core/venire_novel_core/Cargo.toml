@@ -1,0 +1,18 @@
+[package]
+name = "venire_novel_core"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Domain-agnostic Rust novel reader core for Venire: source parsing, UTF-16 anchors, outline, search, speech segmentation (ADR-0025)."
+
+[lib]
+name = "venire_novel_core"
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[dependencies]
+regex = "1.13"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
