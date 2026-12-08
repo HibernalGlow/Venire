@@ -27,10 +27,19 @@ pub struct SearchResult {
 }
 
 fn err(msg: impl Into<String>) -> SearchResult {
-    SearchResult { error: Some(msg.into()), ..Default::default() }
+    SearchResult {
+        error: Some(msg.into()),
+        ..Default::default()
+    }
 }
 
-pub fn find(doc: &Document, query: &str, regex: bool, match_case: bool, cancel: Option<&AtomicBool>) -> SearchResult {
+pub fn find(
+    doc: &Document,
+    query: &str,
+    regex: bool,
+    match_case: bool,
+    cancel: Option<&AtomicBool>,
+) -> SearchResult {
     if query.is_empty() {
         return SearchResult::default();
     }
@@ -40,14 +49,25 @@ pub fn find(doc: &Document, query: &str, regex: bool, match_case: bool, cancel: 
     if regex && unsafe_pattern(query) {
         return err("为避免阻塞，请勿使用嵌套重复、回溯引用或环视表达式");
     }
-    let pattern = if regex { query.to_string() } else { regex::escape(query) };
-    let re = match regex::RegexBuilder::new(&pattern).case_insensitive(!match_case).build() {
+    let pattern = if regex {
+        query.to_string()
+    } else {
+        regex::escape(query)
+    };
+    let re = match regex::RegexBuilder::new(&pattern)
+        .case_insensitive(!match_case)
+        .build()
+    {
         Ok(r) => r,
         Err(e) => return err(format!("无效正则表达式：{e}")),
     };
     let cancelled = || cancel.is_some_and(|c| c.load(Ordering::Relaxed));
     let mut hits = Vec::new();
-    for b in doc.blocks.iter().filter(|b| matches!(b.kind, BlockKind::Text | BlockKind::Chapter)) {
+    for b in doc
+        .blocks
+        .iter()
+        .filter(|b| matches!(b.kind, BlockKind::Text | BlockKind::Chapter))
+    {
         if cancelled() {
             return err("搜索已取消");
         }
@@ -71,20 +91,37 @@ pub fn find(doc: &Document, query: &str, regex: bool, match_case: bool, cancel: 
                 continue;
             }
             let (a, z) = (map[m.start()], map[m.end()]);
-            let preview = String::from_utf16_lossy(&b.text[a.saturating_sub(24)..(z + 48).min(b.text.len())]);
-            hits.push(SearchHit { start: b.source_offset(a), end: b.source_offset(z), preview });
+            let preview =
+                String::from_utf16_lossy(&b.text[a.saturating_sub(24)..(z + 48).min(b.text.len())]);
+            hits.push(SearchHit {
+                start: b.source_offset(a),
+                end: b.source_offset(z),
+                preview,
+            });
             if hits.len() == MAX_HITS {
-                return SearchResult { hits, error: None, truncated: true };
+                return SearchResult {
+                    hits,
+                    error: None,
+                    truncated: true,
+                };
             }
         }
     }
-    SearchResult { hits, error: None, truncated: false }
+    SearchResult {
+        hits,
+        error: None,
+        truncated: false,
+    }
 }
 
 /// 与 CMP 相同的保守子集：拒绝 `(?`、`\1-9`、分组内重复/分支、多于一个无界重复。
 fn unsafe_pattern(q: &str) -> bool {
     let cs: Vec<char> = q.chars().collect();
-    if q.contains("(?") || cs.windows(2).any(|w| w[0] == '\\' && ('1'..='9').contains(&w[1])) {
+    if q.contains("(?")
+        || cs
+            .windows(2)
+            .any(|w| w[0] == '\\' && ('1'..='9').contains(&w[1]))
+    {
         return true;
     }
     let (mut escaped, mut in_class, mut depth, mut unbounded) = (false, false, 0i32, 0u32);

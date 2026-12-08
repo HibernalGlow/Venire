@@ -34,22 +34,46 @@ pub struct Preferences {
 impl Default for Preferences {
     fn default() -> Self {
         Self {
-            font_size: 20.0, line_height: 1.65, paragraph_spacing: 0.6, horizontal_margin: 24.0,
-            vertical_margin: 20.0, max_width: 800.0, letter_spacing: 0.0, indent: 2, weight: 400,
-            font: "serif".into(), mode: "scroll".into(), right_to_left: false, engine_layout: false,
-            theme: "paper".into(), foreground: 0xFF302B25, background: 0xFFF5EFDF, keep_screen_on: true,
-            brightness: -1.0, auto_scroll_speed: 24.0, eye_break_minutes: 20, speech_rate: 1.0,
-            speech_pitch: 1.0, speech_locale: String::new(), fullscreen: true,
+            font_size: 20.0,
+            line_height: 1.65,
+            paragraph_spacing: 0.6,
+            horizontal_margin: 24.0,
+            vertical_margin: 20.0,
+            max_width: 800.0,
+            letter_spacing: 0.0,
+            indent: 2,
+            weight: 400,
+            font: "serif".into(),
+            mode: "scroll".into(),
+            right_to_left: false,
+            engine_layout: false,
+            theme: "paper".into(),
+            foreground: 0xFF302B25,
+            background: 0xFFF5EFDF,
+            keep_screen_on: true,
+            brightness: -1.0,
+            auto_scroll_speed: 24.0,
+            eye_break_minutes: 20,
+            speech_rate: 1.0,
+            speech_pitch: 1.0,
+            speech_locale: String::new(),
+            fullscreen: true,
         }
     }
 }
 
 fn safe(v: f32, min: f32, max: f32, fallback: f32) -> f32 {
-    if v.is_finite() { v.clamp(min, max) } else { fallback }
+    if v.is_finite() {
+        v.clamp(min, max)
+    } else {
+        fallback
+    }
 }
 
 const FONTS: [&str; 4] = ["serif", "sans", "mono", "system"];
-const THEMES: [&str; 8] = ["kraft", "light", "green", "paper", "butter", "night", "charcoal", "custom"];
+const THEMES: [&str; 8] = [
+    "kraft", "light", "green", "paper", "butter", "night", "charcoal", "custom",
+];
 
 impl Preferences {
     pub fn normalized(&self) -> Self {
@@ -63,9 +87,15 @@ impl Preferences {
         p.letter_spacing = safe(p.letter_spacing, -0.5, 4.0, 0.0);
         p.indent = p.indent.clamp(0, 4);
         p.weight = p.weight.clamp(100, 900);
-        if p.mode != "paged" { p.mode = "scroll".into(); }
-        if !FONTS.contains(&p.font.as_str()) { p.font = "serif".into(); }
-        if !THEMES.contains(&p.theme.as_str()) { p.theme = "paper".into(); }
+        if p.mode != "paged" {
+            p.mode = "scroll".into();
+        }
+        if !FONTS.contains(&p.font.as_str()) {
+            p.font = "serif".into();
+        }
+        if !THEMES.contains(&p.theme.as_str()) {
+            p.theme = "paper".into();
+        }
         p.brightness = safe(p.brightness, -1.0, 1.0, -1.0);
         p.auto_scroll_speed = safe(p.auto_scroll_speed, 4.0, 150.0, 24.0);
         p.eye_break_minutes = p.eye_break_minutes.clamp(0, 120);
@@ -75,7 +105,9 @@ impl Preferences {
     }
 
     pub fn from_json(json: &str) -> Self {
-        serde_json::from_str::<Self>(json).unwrap_or_default().normalized()
+        serde_json::from_str::<Self>(json)
+            .unwrap_or_default()
+            .normalized()
     }
 
     pub fn to_json(&self) -> String {
