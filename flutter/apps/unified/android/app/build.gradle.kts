@@ -56,6 +56,24 @@ fun loadKeystoreProperties(): Pair<Properties, File?>? {
 val keystore = loadKeystoreProperties()
 val ptiloRustJniLibsDir = layout.buildDirectory.dir("generated/ptiloRustJniLibs")
 
+fun flutterPlatformToAbi(platform: String): String = when (platform) {
+    "android-arm" -> "armeabi-v7a"
+    "android-arm64" -> "arm64-v8a"
+    "android-x64" -> "x86_64"
+    else -> throw GradleException("未知的 Flutter target-platform：$platform")
+}
+
+// Flutter Gradle Plugin 在 apply 阶段会把 defaultConfig.ndk.abiFilters 重置为
+// 全量 ABI，导致 --target-platform=android-arm64 仍打进 armeabi-v7a/x86_64 的
+// 第三方 .so。这里按同一个 target-platform 参数重建 abiFilters（本文件在插件
+// apply 之后执行，能覆盖默认值），APK 只含被请求的 ABI。
+val ptiloRequestedAbis: List<String> = (project.findProperty("target-platform") as String?)
+    ?.split(',')
+    ?.map { it.trim() }
+    ?.filter { it.isNotEmpty() }
+    ?.map(::flutterPlatformToAbi)
+    .orEmpty()
+
 android {
     namespace = "com.hibernalglow.venire"
     // 必须带上 minor API level：内嵌的 vendor/ptilo 13 个 KMP 模块全部用
@@ -91,6 +109,12 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        if (ptiloRequestedAbis.isNotEmpty()) {
+            ndk {
+                abiFilters.clear()
+                abiFilters.addAll(ptiloRequestedAbis)
+            }
+        }
     }
 
     // release 签名可用性：找不到 key.properties / keystore 时三个 buildType

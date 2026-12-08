@@ -11,13 +11,19 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  shared_preferences: ^2.5.0
+  slang: ^4.6.0
+  slang_flutter: ^4.6.0
+  venire_diagnostics: any
   venire_shell_ui: any
+  venire_workspace_bubbles: any
   module_rossi: any
   module_ptilo: any
   module_fushi: any
   module_prisma: any
 
 dev_dependencies:
+  shared_preferences_platform_interface: ^2.4.2
   flutter_test:
     sdk: flutter
 

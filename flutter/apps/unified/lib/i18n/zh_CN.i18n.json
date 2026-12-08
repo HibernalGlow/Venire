@@ -1,0 +1,8 @@
+{
+  "host": {
+    "startupEntry": "默认启动入口",
+    "startupHint": "下次从 Venire 主图标启动时生效。Rossi 和 Ptilo 的独立快捷方式不受影响。",
+    "saveFailed": "无法保存 Venire 设置，请重试。",
+    "startupConfigFile": "配置文件：${path}"
+  }
+}

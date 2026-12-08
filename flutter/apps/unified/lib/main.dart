@@ -10,16 +10,17 @@ import 'package:module_prisma/module_prisma.dart';
 import 'package:module_ptilo/module_ptilo.dart';
 import 'package:module_ptilo/ptilo_locale_host.dart';
 import 'package:module_rossi/module_rossi.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:venire_diagnostics/venire_diagnostics.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 
-/// 支持通过 `--dart-define=VENIRE_ENTRY=rossi|ptilo` 动态指定默认主入口。
-/// 按 ADR-0007 与收口约定，Fushi 与 Prisma 均不设独立顶级 UI 入口：
-/// Prisma 全 13 个站点适配器在启动时直接注册进共享协议中心，由 Ptilo 原生承接全部能力。
-const String _defaultEntry = String.fromEnvironment(
-  'VENIRE_ENTRY',
-  defaultValue: 'rossi',
-);
+import 'startup_config.dart';
+import 'unified_preferences.dart';
+import 'unified_settings.dart';
+
+// An explicit developer launch override, never written to user preferences.
+const _entryOverride = String.fromEnvironment('VENIRE_ENTRY');
 
 const MethodChannel _freyaStoreChannel = MethodChannel(
   'com.hibernalglow.freya/store',
@@ -29,14 +30,23 @@ final GlobalKey<NavigatorState> _unifiedNavigatorKey =
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  final preferences = UnifiedPreferences(
+    SharedPreferencesAsync(),
+    // 默认启动入口同时落到 ~/.freya/system/startup.json：应用起不来时
+    // 用户可以只改这个文件换工作区。
+    startupConfig: StartupConfigFile.defaults(),
+  );
+  try {
+    await preferences.load();
+  } catch (error) {
+    debugPrint('Venire preferences unavailable: $error');
+  }
   try {
     // Rossi 惰性初始化晚于视频播放器等宿主侧 prefs 访问，后端须在此最先安装；
     // 跨进程 ContentProvider 超时/异常时快速退回本机存储，不能卡死在启动阶段。
     try {
-      await installFreyaPreferencesBackendAsync(registerVenire: true).timeout(
-        const Duration(seconds: 5),
-        onTimeout: () {},
-      );
+      await installFreyaPreferencesBackendAsync(registerVenire: true)
+          .timeout(const Duration(seconds: 5), onTimeout: () {});
     } catch (error, stackTrace) {
       debugPrint('Freya preferences init skipped: $error\n$stackTrace');
     }
@@ -60,11 +70,15 @@ Future<void> main(List<String> args) async {
     }
 
     final ptiloModule = PtiloModule();
+    VenireLogHub.instance.installGlobalErrorHooks(appName: 'Venire');
+    VenirePerformanceMonitor.instance.attachFrameObserver();
     PtiloSavedAppearance savedAppearance = defaultPtiloAppearance;
     try {
-      savedAppearance = await loadSavedPtiloAppearance(
-        client: ptiloModule.client,
-      ).timeout(const Duration(seconds: 4), onTimeout: () => defaultPtiloAppearance);
+      savedAppearance =
+          await loadSavedPtiloAppearance(client: ptiloModule.client).timeout(
+            const Duration(seconds: 4),
+            onTimeout: () => defaultPtiloAppearance,
+          );
     } catch (error, stackTrace) {
       debugPrint('Ptilo appearance load fallback: $error\n$stackTrace');
     }
@@ -73,6 +87,8 @@ Future<void> main(List<String> args) async {
         ptiloModule: ptiloModule,
         savedAppearance: savedAppearance,
         entrypointArguments: args,
+        preferences: preferences,
+        entryOverride: _entryOverride,
       ),
     );
   } catch (error, stackTrace) {
@@ -112,43 +128,62 @@ Widget buildUnifiedApp({
   required PtiloModule ptiloModule,
   required PtiloSavedAppearance savedAppearance,
   RossiModule? rossiModule,
-  String preferredEntryModuleId = _defaultEntry,
+  String preferredEntryModuleId = 'rossi',
+  String? entryOverride,
+  UnifiedPreferences? preferences,
   List<String> entrypointArguments = const [],
 }) {
   final modules = [rossiModule ?? RossiModule(), ptiloModule];
   final embeddedModules = [FushiModule()];
   // Android shortcut Activities select their workspace independently of the
   // Navigator's initial route and the launcher's build-time default.
-  final taskModuleId = switch (entrypointArguments.firstOrNull) {
-    'rossi' => 'rossi',
-    'ptilo' => 'ptilo',
-    _ => null,
-  };
-  return PtiloLocaleHost(
-    builder: (_, locale) => _FreyaAndroidPermissionPrompt(
-      navigatorKey: _unifiedNavigatorKey,
-      child: VenireApp(
+  final taskModuleId = parseVenireEntry(entrypointArguments.firstOrNull)?.name;
+  final entry = resolveVenireEntry(
+    arguments: entrypointArguments,
+    fallback: preferredEntryModuleId,
+    stored: preferences?.entry,
+    override: entryOverride,
+  );
+  final app = VenireScreenshotHost(
+    child: PtiloLocaleHost(
+      builder: (_, locale) => _FreyaAndroidPermissionPrompt(
         navigatorKey: _unifiedNavigatorKey,
-        title: 'Venire',
-        preferredEntryModuleId: taskModuleId ?? preferredEntryModuleId,
-        androidTaskModuleId: taskModuleId,
-        modules: modules,
-        embeddedModules: embeddedModules,
-        initialPreset: savedAppearance.preset,
-        initialThemeMode: savedAppearance.themeMode,
-        amoledBlack: savedAppearance.amoledBlack,
-        initialMotionTier: savedAppearance.motionTier,
-        onPresetChanged: ptiloModule.settingsStore.persistShellPreset,
-        onThemeModeChanged: ptiloModule.settingsStore.persistShellThemeMode,
-        onAmoledBlackChanged: ptiloModule.settingsStore.persistShellAmoledBlack,
-        onMotionTierChanged: ptiloModule.settingsStore.persistShellMotionTier,
-        locale: locale,
-        supportedLocales: PtiloLocaleHost.supportedLocales,
-        // 保留 SDK 委托，兼容现有 Flutter 分发工具链。
-        // ignore: deprecated_member_use
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        child: VenireApp(
+          navigatorKey: _unifiedNavigatorKey,
+          title: 'Venire',
+          preferredEntryModuleId: entry,
+          androidTaskModuleId: taskModuleId,
+          modules: modules,
+          embeddedModules: embeddedModules,
+          initialPreset: savedAppearance.preset,
+          initialThemePackId: savedAppearance.themePackId,
+          initialThemeMode: savedAppearance.themeMode,
+          amoledBlack: savedAppearance.amoledBlack,
+          initialMotionTier: savedAppearance.motionTier,
+          onPresetChanged: ptiloModule.settingsStore.persistShellPreset,
+          onThemePackIdChanged:
+              ptiloModule.settingsStore.persistShellThemePackId,
+          onThemeModeChanged: ptiloModule.settingsStore.persistShellThemeMode,
+          onAmoledBlackChanged:
+              ptiloModule.settingsStore.persistShellAmoledBlack,
+          onMotionTierChanged: ptiloModule.settingsStore.persistShellMotionTier,
+          locale: locale,
+          supportedLocales: PtiloLocaleHost.supportedLocales,
+          // 保留 SDK 委托，兼容现有 Flutter 分发工具链。
+          // ignore: deprecated_member_use
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        ),
       ),
     ),
+  );
+  if (preferences == null) return app;
+  return VenireHostSettings(
+    builder: (_) => UnifiedSettings(
+      preferences: preferences,
+      fallbackEntry:
+          parseVenireEntry(preferredEntryModuleId) ?? VenireEntry.rossi,
+    ),
+    child: app,
   );
 }
 
