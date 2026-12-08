@@ -748,6 +748,34 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
     if (forceRefresh) 'forceRefresh': true,
   });
 
+  /// 统一集合内筛选（Rust `collection.filter`）。`scope`：artist / search_refine；
+  /// `features` 可按场景覆盖开关（tag/keyword/expression/minBookmarks/r18/ai/mediaType/sort/facets）。
+  Future<Map<String, Object?>> filterCollection({
+    required String scope,
+    required List<Map<String, Object?>> items,
+    Map<String, bool>? features,
+    String? tag,
+    String? keyword,
+    String? query,
+    int minBookmarks = 0,
+    String? r18Mode,
+    String? aiMode,
+    String? mediaType,
+    String? sort,
+  }) => _invokeDataMap('collection.filter', {
+    'scope': scope,
+    'items': items,
+    if (features != null) 'features': features,
+    if (tag != null && tag.isNotEmpty) 'tag': tag,
+    if (keyword != null && keyword.isNotEmpty) 'keyword': keyword,
+    if (query != null && query.isNotEmpty) 'query': query,
+    if (minBookmarks > 0) 'minBookmarks': minBookmarks,
+    if (r18Mode != null) 'r18Mode': r18Mode,
+    if (aiMode != null) 'aiMode': aiMode,
+    if (mediaType != null) 'mediaType': mediaType,
+    if (sort != null) 'sort': sort,
+  });
+
   Future<Map<String, Object?>> filterArtistWorksRust({
     required List<Map<String, Object?>> items,
     String? tag,
