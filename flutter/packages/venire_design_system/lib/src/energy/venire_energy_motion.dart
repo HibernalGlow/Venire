@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'venire_energy_theme.dart';
 import 'venire_energy_tokens.dart';
+import 'widgets/energy_decorators.dart';
 
 /// Original Venire EnergyUI Motion Choreography filling in interactive details
 /// beyond Google's overview articles:
@@ -21,9 +22,10 @@ abstract final class VenireEnergyMotion {
 }
 
 /// Energy-activated primary AI button featuring:
-/// - Dynamic Hue-Shifted Energy fill (adapts to system/seed dynamic color)
+/// - Contextual multi-stop Hue-Shifted fill via [family] or [VenireEnergyScope]
 /// - Expressive press corner-radius morphing (pill -> 14px squircle)
-/// - One-shot directional sharp-leading-edge light sweep on hover/press.
+/// - One-shot directional sharp-leading-edge sweep ignited with the family's
+///   "1 + 1 = 3" third-color [VenireEnergyAccentFamily.ignitionCore].
 class VenireEnergyButton extends StatefulWidget {
   const VenireEnergyButton({
     super.key,
@@ -31,12 +33,14 @@ class VenireEnergyButton extends StatefulWidget {
     required this.label,
     this.icon,
     this.height = 40,
+    this.family,
   });
 
   final VoidCallback? onPressed;
   final Widget label;
   final Widget? icon;
   final double height;
+  final VenireEnergyAccentFamily? family;
 
   @override
   State<VenireEnergyButton> createState() => _VenireEnergyButtonState();
@@ -71,8 +75,12 @@ class _VenireEnergyButtonState extends State<VenireEnergyButton>
   @override
   Widget build(BuildContext context) {
     final energy = context.venireEnergy;
+    final activeFamily = widget.family ?? VenireEnergyScope.of(context);
     final enabled = widget.onPressed != null;
     final radius = _pressed ? 14.0 : 999.0;
+    final fg = enabled
+        ? activeFamily.onPillForeground
+        : energy.onSurfaceVariant;
 
     return MouseRegion(
       cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
@@ -103,10 +111,15 @@ class _VenireEnergyButtonState extends State<VenireEnergyButton>
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(radius),
               gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                stops: enabled ? const [0.0, 0.56, 1.0] : const [0.0, 1.0],
                 colors: enabled
-                    ? [energy.primaryAccent, energy.primaryHighlight]
+                    ? [
+                        activeFamily.topColor,
+                        activeFamily.midColor,
+                        activeFamily.highlightColor,
+                      ]
                     : [
                         energy.surfaceContainerHigh,
                         energy.surfaceContainerHigh,
@@ -115,7 +128,7 @@ class _VenireEnergyButtonState extends State<VenireEnergyButton>
               boxShadow: (_hovered && enabled)
                   ? [
                       BoxShadow(
-                        color: energy.primaryAccent.withValues(alpha: 0.36),
+                        color: activeFamily.ambientGlow.withValues(alpha: 0.34),
                         blurRadius: 16,
                         offset: const Offset(0, 4),
                       ),
@@ -125,7 +138,7 @@ class _VenireEnergyButtonState extends State<VenireEnergyButton>
             child: Stack(
               alignment: Alignment.center,
               children: [
-                // One-shot directional sharp-leading-edge sweep (recedes to 0 at end)
+                // One-shot directional sweep ignited by the family's 1+1=3 third color
                 Positioned.fill(
                   child: AnimatedBuilder(
                     animation: _sweepCtrl,
@@ -136,13 +149,13 @@ class _VenireEnergyButtonState extends State<VenireEnergyButton>
                       return DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
-                            begin: Alignment(pos - 0.55, 0),
-                            end: Alignment(pos + 0.12, 0),
-                            stops: const [0.0, 0.72, 0.94, 1.0],
+                            begin: Alignment(pos - 0.58, -0.2),
+                            end: Alignment(pos + 0.14, 0.2),
+                            stops: const [0.0, 0.64, 0.92, 1.0],
                             colors: [
                               Colors.transparent,
-                              Colors.white.withValues(alpha: 0.18),
-                              Colors.white.withValues(alpha: 0.65),
+                              activeFamily.ignitionEdge.withValues(alpha: 0.38),
+                              activeFamily.ignitionCore.withValues(alpha: 0.85),
                               Colors.transparent,
                             ],
                           ),
@@ -154,13 +167,13 @@ class _VenireEnergyButtonState extends State<VenireEnergyButton>
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 18),
                   child: DefaultTextStyle.merge(
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: fg,
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
                     ),
                     child: IconTheme(
-                      data: const IconThemeData(color: Colors.white, size: 17),
+                      data: IconThemeData(color: fg, size: 17),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -189,15 +202,18 @@ class VenireEnergyProgressBar extends StatelessWidget {
     super.key,
     required this.progress,
     this.height = 5.0,
+    this.family,
   });
 
   /// Value in `0.0..1.0`. At `1.0`, the glowing leading edge recedes cleanly.
   final double progress;
   final double height;
+  final VenireEnergyAccentFamily? family;
 
   @override
   Widget build(BuildContext context) {
     final energy = context.venireEnergy;
+    final activeFamily = family ?? VenireEnergyScope.of(context);
     final clamped = progress.clamp(0.0, 1.0);
     final settled = clamped >= 0.995;
 
@@ -220,12 +236,12 @@ class VenireEnergyProgressBar extends StatelessWidget {
                 gradient: settled
                     ? null
                     : LinearGradient(
-                        stops: const [0.0, 0.78, 0.96, 1.0],
+                        stops: const [0.0, 0.58, 0.88, 1.0],
                         colors: [
-                          energy.primaryAccent,
-                          energy.primaryHighlight,
-                          Colors.white.withValues(alpha: 0.92),
-                          Colors.white,
+                          activeFamily.topColor,
+                          activeFamily.midColor,
+                          activeFamily.highlightColor,
+                          activeFamily.ignitionCore,
                         ],
                       ),
                 color: settled ? VenireEnergyTokens.greenBase : null,

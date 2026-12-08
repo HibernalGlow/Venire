@@ -13,7 +13,9 @@ vec3 evalRadialVoiceBeacon(vec2 uv, vec2 res, float time, float intensity, float
     float phase = fract(time * 0.42 + fi * 0.333);
     float waveR = 0.14 + phase * 0.54;
     float d = waveR - r;
-    float sharpTop = exp(-abs(d) * 95.0) * 1.15 * intensity;
+    // Leading edge measured in pixels (~2px falloff) instead of UV units,
+    // so it stays sharp on high-DPI / tall stages.
+    float sharpTop = exp(-abs(d) * max(res.y, 1.0) * 0.5) * 1.15 * intensity;
     float cobaltTail = step(0.0, d) * exp(-d * 9.0) * 0.85;
     float env = sin(phase * 3.14159) * angMask;
     vec3 rimCol = vec3(0.88, 0.96, 1.0);

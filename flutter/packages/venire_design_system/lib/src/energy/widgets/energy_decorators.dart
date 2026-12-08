@@ -64,13 +64,29 @@ enum VenireEnergyAccentFamily {
   };
 
   /// Two-stop Hue-Shifted pill gradient for active EnergyUI tabs/capsules.
-  List<Color> get pillGradient => [topColor, highlightColor];
+  /// Deepens high-luminance yellow/cyan stops slightly so unified white
+  /// foreground ink stays crisp across every family.
+  Color get pillStartColor => switch (this) {
+    yellow => const Color(0xFFF58A00),
+    cyan => const Color(0xFF008AD8),
+    _ => topColor,
+  };
 
-  /// High-contrast foreground ink on top of [pillGradient].
-  Color get onPillForeground => switch (this) {
-    yellow => const Color(0xFF1F1400),
-    cyan => const Color(0xFF031D2B),
-    _ => Colors.white,
+  Color get pillEndColor => switch (this) {
+    yellow => const Color(0xFFFF6E9C),
+    cyan => const Color(0xFF1EC8E8),
+    _ => highlightColor,
+  };
+
+  List<Color> get pillGradient => [pillStartColor, pillEndColor];
+
+  /// Unified white foreground ink on top of [pillGradient].
+  Color get onPillForeground => Colors.white;
+
+  /// Subtle contrast shadow for white text/glyphs on luminous pills.
+  Color get pillForegroundShadowColor => switch (this) {
+    yellow => const Color(0x4D8A3E00),
+    _ => const Color(0x28000000),
   };
 
   /// Restrained resting-state hue hint for unselected icons (supports Google's
@@ -108,6 +124,37 @@ enum VenireEnergyAccentFamily {
     violet => const Color(0xFF6E74FF),
     cyan => const Color(0xFF10B8FF),
   };
+}
+
+/// Scopes a contextual [VenireEnergyAccentFamily] for any functional zone,
+/// tab, dialog, or card inside an app — allowing each app to use multiple
+/// Energy families harmoniously across its own screens without locking an
+/// entire project to a single hue.
+class VenireEnergyScope extends InheritedWidget {
+  const VenireEnergyScope({
+    super.key,
+    required this.family,
+    required super.child,
+  });
+
+  final VenireEnergyAccentFamily family;
+
+  static VenireEnergyAccentFamily? maybeOf(BuildContext context) {
+    return context
+        .dependOnInheritedWidgetOfExactType<VenireEnergyScope>()
+        ?.family;
+  }
+
+  static VenireEnergyAccentFamily of(
+    BuildContext context, {
+    VenireEnergyAccentFamily fallback = VenireEnergyAccentFamily.blue,
+  }) {
+    return maybeOf(context) ?? fallback;
+  }
+
+  @override
+  bool updateShouldNotify(VenireEnergyScope oldWidget) =>
+      family != oldWidget.family;
 }
 
 /// True geometric "1 + 1 = 3" translucent overlapping icon badge modeled

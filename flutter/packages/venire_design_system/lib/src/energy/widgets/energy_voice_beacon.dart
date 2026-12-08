@@ -6,11 +6,15 @@ import '../venire_energy_motion.dart';
 import '../venire_energy_state.dart';
 import '../venire_energy_theme.dart';
 import '../venire_energy_tokens.dart';
+import 'energy_decorators.dart';
 
-/// Concentrated Blue Horizon & 3-Layer Radial Voice Beacon grounded 1:1 in
-/// `sheet_ai-era_02_Borealis_-_Overview_-_Energy.jpg` and
+/// Multi-phase Spectrum-Shifted Horizon & 3-Layer Radial Voice Beacon grounded
+/// in `sheet_ai-era_02_Borealis_-_Overview_-_Energy.jpg` and
 /// `sheet_gemini_03_PressHold_SideSwipe_Carousel_FadeOnOff_x2_v11.jpg`.
-/// Automatically recedes to 0 glow upon [VenireEnergyState.completed].
+///
+/// Features a subtle Blue -> Periwinkle -> Blush/Cyan spectrum shift along the
+/// leading horizon ridge (or follows contextual [family] / [VenireEnergyScope])
+/// and recedes to 0 glow upon [VenireEnergyState.completed].
 class VenireEnergyVoiceBeacon extends StatefulWidget {
   const VenireEnergyVoiceBeacon({
     super.key,
@@ -19,6 +23,7 @@ class VenireEnergyVoiceBeacon extends StatefulWidget {
     this.animate = true,
     this.phase,
     this.label,
+    this.family,
   });
 
   final VenireEnergyState state;
@@ -26,6 +31,7 @@ class VenireEnergyVoiceBeacon extends StatefulWidget {
   final bool animate;
   final double? phase;
   final String? label;
+  final VenireEnergyAccentFamily? family;
 
   @override
   State<VenireEnergyVoiceBeacon> createState() =>
@@ -73,6 +79,7 @@ class _VenireEnergyVoiceBeaconState extends State<VenireEnergyVoiceBeacon>
   @override
   Widget build(BuildContext context) {
     final energy = context.venireEnergy;
+    final activeFamily = widget.family ?? VenireEnergyScope.of(context);
     final isDark = energy.brightness == Brightness.dark;
     final ctrl = _controller;
 
@@ -100,8 +107,7 @@ class _VenireEnergyVoiceBeaconState extends State<VenireEnergyVoiceBeacon>
                   child: CustomPaint(
                     painter: _VoiceBeaconPainter(
                       phase: t,
-                      primary: energy.primaryAccent,
-                      highlight: energy.primaryHighlight,
+                      family: activeFamily,
                       isDark: isDark,
                     ),
                   ),
@@ -119,14 +125,13 @@ class _VenireEnergyVoiceBeaconState extends State<VenireEnergyVoiceBeacon>
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: _isActive
-                                ? energy.primaryAccent
+                                ? activeFamily.midColor
                                 : energy.onSurfaceVariant,
                             boxShadow: _isActive
                                 ? [
                                     BoxShadow(
-                                      color: energy.primaryAccent.withValues(
-                                        alpha: 0.75,
-                                      ),
+                                      color: activeFamily.ambientGlow
+                                          .withValues(alpha: 0.72),
                                       blurRadius: 8,
                                     ),
                                   ]
@@ -165,14 +170,12 @@ class _VenireEnergyVoiceBeaconState extends State<VenireEnergyVoiceBeacon>
 class _VoiceBeaconPainter extends CustomPainter {
   const _VoiceBeaconPainter({
     required this.phase,
-    required this.primary,
-    required this.highlight,
+    required this.family,
     required this.isDark,
   });
 
   final double phase;
-  final Color primary;
-  final Color highlight;
+  final VenireEnergyAccentFamily family;
   final bool isDark;
 
   @override
@@ -183,10 +186,26 @@ class _VoiceBeaconPainter extends CustomPainter {
     final cx = w * 0.5;
     final cy = h * 1.18;
 
-    // 1. Wide Borealis atmospheric tail dome
+    // Multi-phase spectrum shift stops:
+    // Default Blue shifts Blue -> Periwinkle -> Soft Blush Pink -> Electric Cyan
+    // (avoiding flat monochrome blue), while other families shift through their
+    // own Hue-Shifted mid/highlight + 1+1=3 third-color ignition core.
+    final isCanonicalBlue = family == VenireEnergyAccentFamily.blue;
+    final leadLeft = family.topColor;
+    final leadCenter = isCanonicalBlue
+        ? VenireEnergyTokens.blueHighlight
+        : family.highlightColor;
+    final prismShift = isCanonicalBlue
+        ? const Color(0xFFFFB8E4)
+        : family.ignitionCore;
+    final tailRight = isCanonicalBlue
+        ? VenireEnergyTokens.blueCyanShift
+        : family.midColor;
+
+    // 1. Wide Borealis atmospheric tail dome with subtle spectrum bloom
     final domeRect = Rect.fromCenter(
       center: Offset(cx, h * 0.96),
-      width: w * (0.92 + pulse * 0.08),
+      width: w * (0.94 + pulse * 0.08),
       height: h * (1.35 + pulse * 0.16),
     );
     canvas.drawOval(
@@ -196,20 +215,21 @@ class _VoiceBeaconPainter extends CustomPainter {
           center: const Alignment(0, 0.55),
           radius: 0.95,
           colors: [
-            highlight.withValues(alpha: isDark ? 0.52 : 0.44),
-            primary.withValues(alpha: isDark ? 0.32 : 0.24),
+            prismShift.withValues(alpha: isDark ? 0.42 : 0.36),
+            leadCenter.withValues(alpha: isDark ? 0.34 : 0.28),
+            leadLeft.withValues(alpha: isDark ? 0.22 : 0.16),
             Colors.transparent,
           ],
-          stops: const [0.0, 0.45, 1.0],
+          stops: const [0.0, 0.34, 0.64, 1.0],
         ).createShader(domeRect)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
     );
 
-    // 2. Three concentric radial voice arcs with sharp luminous crests
+    // 2. Three concentric radial voice arcs with spectrum-shifted crests
     for (var i = 0; i < 3; i++) {
       final r = h * (0.64 + i * 0.22 + pulse * 0.06);
       final arcRect = Rect.fromCircle(center: Offset(cx, cy), radius: r);
-      final alpha = (0.85 - i * 0.24).clamp(0.18, 0.95);
+      final alpha = (0.86 - i * 0.24).clamp(0.18, 0.95);
       canvas.drawArc(
         arcRect,
         math.pi * 1.14,
@@ -217,16 +237,17 @@ class _VoiceBeaconPainter extends CustomPainter {
         false,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = i == 0 ? 3.2 : (2.2 - i * 0.4)
+          ..strokeWidth = i == 0 ? 3.0 : (2.1 - i * 0.4)
           ..shader = LinearGradient(
             colors: [
               Colors.transparent,
-              primary.withValues(alpha: alpha),
-              (isDark ? Colors.white : highlight).withValues(alpha: alpha),
-              highlight.withValues(alpha: alpha),
+              leadLeft.withValues(alpha: alpha),
+              leadCenter.withValues(alpha: alpha),
+              (isDark ? Colors.white : prismShift).withValues(alpha: alpha),
+              tailRight.withValues(alpha: alpha),
               Colors.transparent,
             ],
-            stops: const [0.0, 0.22, 0.50, 0.78, 1.0],
+            stops: const [0.0, 0.18, 0.38, 0.54, 0.78, 1.0],
           ).createShader(Rect.fromLTWH(0, 0, w, h))
           ..maskFilter = i == 0
               ? null
@@ -234,7 +255,7 @@ class _VoiceBeaconPainter extends CustomPainter {
       );
     }
 
-    // 3. Sharp leading-edge white-blue horizon crest at bottom
+    // 3. Sharp leading-edge multi-phase spectrum horizon crest at bottom
     final crestPath = Path()
       ..moveTo(w * 0.08, h - 2)
       ..quadraticBezierTo(cx, h * (0.58 - pulse * 0.06), w * 0.92, h - 2);
@@ -242,13 +263,15 @@ class _VoiceBeaconPainter extends CustomPainter {
       crestPath,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0
+        ..strokeWidth = 2.1
         ..shader = LinearGradient(
+          stops: const [0.0, 0.20, 0.42, 0.56, 0.78, 1.0],
           colors: [
             Colors.transparent,
-            primary,
-            Colors.white,
-            highlight,
+            leadLeft,
+            leadCenter,
+            isDark ? Colors.white : prismShift,
+            tailRight,
             Colors.transparent,
           ],
         ).createShader(Rect.fromLTWH(0, 0, w, h)),
@@ -258,7 +281,6 @@ class _VoiceBeaconPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _VoiceBeaconPainter oldDelegate) =>
       oldDelegate.phase != phase ||
-      oldDelegate.primary != primary ||
-      oldDelegate.highlight != highlight ||
+      oldDelegate.family != family ||
       oldDelegate.isDark != isDark;
 }

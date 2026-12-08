@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -11,6 +10,10 @@ import '../venire_energy_tokens.dart';
 /// 60/120 FPS RepaintBoundary-isolated Energy Stage.
 /// Renders via Flutter `.frag` Runtime Effect adapters with automatic
 /// CustomPainter fallback if shaders are unavailable or lowPowerMode is active.
+///
+/// Motion contract (ENERGY_DESIGN §6 / FLUTTER_ENERGY_UI_SPEC §4):
+/// entering [VenireEnergyScene.recededRest] converges within 480ms using
+/// emphasizedDecelerate, then the Ticker stops — no idle repaint loop.
 class VenireEnergyCanvasStage extends StatefulWidget {
   const VenireEnergyCanvasStage({
     super.key,
@@ -36,20 +39,33 @@ class VenireEnergyCanvasStage extends StatefulWidget {
 
 class _VenireEnergyCanvasStageState extends State<VenireEnergyCanvasStage>
     with SingleTickerProviderStateMixin {
+  static const Duration _recedeDuration = Duration(milliseconds: 480);
+  static const Curve _emphasizedDecelerate = Cubic(0.05, 0.7, 0.1, 1.0);
+
   late final Ticker _ticker;
   double _elapsedSec = 0;
   double _recede = 0;
+  double _recedeFrom = 0;
+  double _recedeTo = 0;
+  double _recedeProgress = 1;
   bool _shadersReady = false;
   int _fps = 60;
   int _frameSamples = 0;
   Duration _lastFpsStamp = Duration.zero;
   Duration _lastTick = Duration.zero;
 
+  ui.FragmentProgram? _cachedProgram;
+  ui.FragmentShader? _cachedShader;
+
+  bool get _isReceded => widget.scene == VenireEnergyScene.recededRest;
+
   @override
   void initState() {
     super.initState();
-    _recede = widget.scene == VenireEnergyScene.recededRest ? 1.0 : 0.0;
-    _ticker = createTicker(_onTick)..start();
+    _recede = _isReceded ? 1.0 : 0.0;
+    _recedeTo = _recede;
+    _ticker = createTicker(_onTick);
+    _syncTicker();
     _initShaders();
   }
 
@@ -57,6 +73,38 @@ class _VenireEnergyCanvasStageState extends State<VenireEnergyCanvasStage>
     await VenireEnergyShaderBridge.I.warmUp();
     if (mounted) {
       setState(() => _shadersReady = true);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant VenireEnergyCanvasStage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final target = _isReceded ? 1.0 : 0.0;
+    if (target != _recedeTo) {
+      _recedeFrom = _recede;
+      _recedeTo = target;
+      _recedeProgress = 0;
+    }
+    _syncTicker();
+  }
+
+  /// Ticker runs only while there is motion to show.
+  bool get _needsTicker {
+    if (_recedeProgress < 1) return true;
+    if (_isReceded) return false;
+    return !widget.lowPowerMode;
+  }
+
+  void _syncTicker() {
+    if (_needsTicker) {
+      if (!_ticker.isActive) {
+        _lastTick = Duration.zero;
+        _lastFpsStamp = Duration.zero;
+        _frameSamples = 0;
+        _ticker.start();
+      }
+    } else if (_ticker.isActive) {
+      _ticker.stop();
     }
   }
 
@@ -74,19 +122,36 @@ class _VenireEnergyCanvasStageState extends State<VenireEnergyCanvasStage>
       _lastFpsStamp = elapsed;
     }
 
-    final targetRecede =
-        widget.scene == VenireEnergyScene.recededRest ? 1.0 : 0.0;
-    _recede += (targetRecede - _recede) * math.min(1.0, dt * 4.5);
+    if (_recedeProgress < 1) {
+      _recedeProgress = (_recedeProgress +
+              dt * 1e6 / _recedeDuration.inMicroseconds)
+          .clamp(0.0, 1.0);
+      _recede = _recedeFrom +
+          (_recedeTo - _recedeFrom) *
+              _emphasizedDecelerate.transform(_recedeProgress);
+    }
 
     if (!widget.lowPowerMode) {
       _elapsedSec += dt;
     }
     setState(() {});
+    _syncTicker();
+  }
+
+  ui.FragmentShader? _shaderFor(ui.FragmentProgram? program) {
+    if (program == null) return null;
+    if (!identical(program, _cachedProgram)) {
+      _cachedShader?.dispose();
+      _cachedProgram = program;
+      _cachedShader = program.fragmentShader();
+    }
+    return _cachedShader;
   }
 
   @override
   void dispose() {
     _ticker.dispose();
+    _cachedShader?.dispose();
     super.dispose();
   }
 
@@ -95,6 +160,7 @@ class _VenireEnergyCanvasStageState extends State<VenireEnergyCanvasStage>
     final program = (!widget.lowPowerMode && _shadersReady)
         ? VenireEnergyShaderBridge.I.programFor(widget.scene)
         : null;
+    final shader = _shaderFor(program);
 
     return RepaintBoundary(
       child: ClipRRect(
@@ -107,7 +173,7 @@ class _VenireEnergyCanvasStageState extends State<VenireEnergyCanvasStage>
             children: [
               CustomPaint(
                 painter: _EnergyStagePainter(
-                  program: program,
+                  shader: shader,
                   scene: widget.scene,
                   time: _elapsedSec,
                   intensity: widget.intensity,
@@ -130,9 +196,13 @@ class _VenireEnergyCanvasStageState extends State<VenireEnergyCanvasStage>
                     ),
                   ),
                   child: Text(
-                    program != null
-                        ? 'GLSL .frag · $_fps fps'
-                        : 'Canvas Fallback · $_fps fps',
+                    _ticker.isActive
+                        ? (shader != null
+                            ? 'GLSL .frag · $_fps fps'
+                            : 'Canvas Fallback · $_fps fps')
+                        : (shader != null
+                            ? 'GLSL .frag · idle'
+                            : 'Canvas Fallback · idle'),
                     style: const TextStyle(
                       color: Color(0xFFF2F3F5),
                       fontSize: 11,
@@ -153,14 +223,14 @@ class _VenireEnergyCanvasStageState extends State<VenireEnergyCanvasStage>
 
 class _EnergyStagePainter extends CustomPainter {
   const _EnergyStagePainter({
-    required this.program,
+    required this.shader,
     required this.scene,
     required this.time,
     required this.intensity,
     required this.recede,
   });
 
-  final ui.FragmentProgram? program;
+  final ui.FragmentShader? shader;
   final VenireEnergyScene scene;
   final double time;
   final double intensity;
@@ -169,9 +239,9 @@ class _EnergyStagePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    if (program != null && scene != VenireEnergyScene.recededRest) {
-      final shader = program!.fragmentShader();
-      shader
+    final s = shader;
+    if (s != null && scene != VenireEnergyScene.recededRest) {
+      s
         ..setFloat(0, size.width)
         ..setFloat(1, size.height)
         ..setFloat(2, time)
@@ -179,12 +249,12 @@ class _EnergyStagePainter extends CustomPainter {
         ..setFloat(4, recede);
       if (scene == VenireEnergyScene.spectrumShiftRibbon ||
           scene == VenireEnergyScene.concentratedBlueHorizon) {
-        shader.setFloat(
+        s.setFloat(
           5,
           scene == VenireEnergyScene.concentratedBlueHorizon ? 1.0 : 0.0,
         );
       }
-      canvas.drawRect(rect, Paint()..shader = shader);
+      canvas.drawRect(rect, Paint()..shader = s);
       return;
     }
 
@@ -211,5 +281,5 @@ class _EnergyStagePainter extends CustomPainter {
       oldDelegate.scene != scene ||
       oldDelegate.intensity != intensity ||
       oldDelegate.recede != recede ||
-      oldDelegate.program != program;
+      !identical(oldDelegate.shader, shader);
 }

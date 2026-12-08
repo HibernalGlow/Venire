@@ -19,6 +19,7 @@ class VenireEnergyPillInput extends StatelessWidget {
     this.hintText = '搜索漫画、图库标签，或开启 AI Mode 语义检索...',
     this.isLoading = false,
     this.onSubmitted,
+    this.family,
   });
 
   final bool aiModeEnabled;
@@ -27,10 +28,12 @@ class VenireEnergyPillInput extends StatelessWidget {
   final String hintText;
   final bool isLoading;
   final ValueChanged<String>? onSubmitted;
+  final VenireEnergyAccentFamily? family;
 
   @override
   Widget build(BuildContext context) {
     final energy = context.venireEnergy;
+    final activeFamily = family ?? VenireEnergyScope.of(context);
     final isDark = energy.brightness == Brightness.dark;
     final pillFill = isDark ? const Color(0xFF121419) : Colors.white;
 
@@ -46,7 +49,7 @@ class VenireEnergyPillInput extends StatelessWidget {
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: aiModeEnabled
-                ? energy.primaryAccent.withValues(alpha: isDark ? 0.42 : 0.28)
+                ? activeFamily.midColor.withValues(alpha: isDark ? 0.42 : 0.30)
                 : energy.outlineVariant,
             width: 1.0,
           ),
@@ -57,7 +60,7 @@ class VenireEnergyPillInput extends StatelessWidget {
               Icons.search_rounded,
               size: 20,
               color: aiModeEnabled
-                  ? energy.primaryAccent
+                  ? (isDark ? activeFamily.midColor : activeFamily.topColor)
                   : energy.onSurfaceVariant,
             ),
             const SizedBox(width: 12),
@@ -82,6 +85,7 @@ class VenireEnergyPillInput extends StatelessWidget {
             if (aiModeEnabled)
               VenireEnergyButton(
                 height: 36,
+                family: activeFamily,
                 onPressed: onToggleAiMode,
                 icon: const Icon(Icons.auto_awesome_rounded, size: 15),
                 label: const Text('AI Mode ON'),

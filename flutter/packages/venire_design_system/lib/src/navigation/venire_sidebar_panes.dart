@@ -76,7 +76,8 @@ class _SidebarGeometry {
         MediaQuery.textScalerOf(context).scale(fontSize) -
         fontSize;
     paneWidth = lerpDouble(compactWidth, expandedWidth, progress)!;
-    labelWidth = rowWidth - iconInset - _kSidebarIconSize - _kSidebarLabelGap * 2;
+    labelWidth =
+        rowWidth - iconInset - _kSidebarIconSize - _kSidebarLabelGap * 2;
   }
 
   final double compactWidth;
@@ -130,7 +131,9 @@ class _RailSidebarPane extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(height: widget.windowControls.height + _kSidebarVerticalInset),
+          SizedBox(
+            height: widget.windowControls.height + _kSidebarVerticalInset,
+          ),
           if (widget.workspaceConfig != null)
             _VenireSidebarWorkspaceHeader(
               config: widget.workspaceConfig!,
@@ -181,7 +184,8 @@ class _RailSidebarPane extends StatelessWidget {
           ],
           if (widget.onCustomize != null)
             _buildCustomizeRow(context, geo, colors),
-          if (widget.togglePlacement == VenireSidebarTogglePlacement.bottom) ...[
+          if (widget.togglePlacement ==
+              VenireSidebarTogglePlacement.bottom) ...[
             const SizedBox(height: _kSidebarToggleGap),
             _buildToggle(context, geo, colors),
           ],
@@ -237,10 +241,8 @@ class _RailSidebarPane extends StatelessWidget {
   ) {
     final l10n = prism_l10n.UiLocalizations.of(context);
     final label = widget.customizeLabel ?? l10n.more;
-    final labelStyle = Theme.of(context).textTheme.bodyMedium?.copyWith(
-      color: colors.label,
-      fontWeight: FontWeight.w500,
-    );
+    final labelStyle = Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(color: colors.label, fontWeight: FontWeight.w500);
     return _SidebarRowButton(
       colors: colors,
       height: geo.itemHeight,

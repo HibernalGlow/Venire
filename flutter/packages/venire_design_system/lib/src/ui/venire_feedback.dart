@@ -248,6 +248,7 @@ class VenireStatusBanner extends StatelessWidget {
     this.subtitle,
     this.icon,
     this.tone = VenireTone.primary,
+    this.energyFamily,
     this.action,
     this.onDismiss,
     this.animate = true,
@@ -257,6 +258,7 @@ class VenireStatusBanner extends StatelessWidget {
   final String? subtitle;
   final IconData? icon;
   final VenireTone tone;
+  final VenireEnergyAccentFamily? energyFamily;
   final Widget? action;
   final VoidCallback? onDismiss;
   final bool animate;
@@ -268,108 +270,140 @@ class VenireStatusBanner extends StatelessWidget {
     final colors = resolveVenireToneColors(scheme, tone);
     final textTheme = Theme.of(context).textTheme;
     final isDark = scheme.brightness == Brightness.dark;
-    final energyFamily = energy != null
-        ? resolveVenireEnergyToneFamily(tone)
+    final resolvedEnergyFamily = energy != null
+        ? (energyFamily ??
+              (tone == VenireTone.primary
+                  ? (VenireEnergyScope.maybeOf(context) ??
+                        resolveVenireEnergyToneFamily(tone))
+                  : resolveVenireEnergyToneFamily(tone)))
         : null;
-    final energyStart = energyFamily?.topColor ?? colors.accent;
-    final energyMid =
-        energyFamily?.highlightColor ?? energy?.primaryHighlight ?? colors.accent;
-    final energyIconColor = energyFamily != null
-        ? (isDark ? energyFamily.midColor : energyFamily.topColor)
+    final energyIconColor = resolvedEnergyFamily != null
+        ? (isDark
+              ? resolvedEnergyFamily.midColor
+              : resolvedEnergyFamily.topColor)
         : colors.onContainer;
     final bannerTextColor = energy != null
         ? energy.onSurface
         : colors.onContainer;
 
-    final card = DecoratedBox(
-      decoration: energy != null
-          ? BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [
-                  energyStart.withValues(alpha: isDark ? 0.14 : 0.08),
-                  energyMid.withValues(alpha: isDark ? 0.05 : 0.03),
-                  energy.surfaceLow,
-                ],
-                stops: const [0.0, 0.42, 1.0],
-              ),
-              border: Border.all(
-                color: energyStart.withValues(alpha: isDark ? 0.28 : 0.20),
-              ),
-            )
-          : const BoxDecoration(),
-      child: Material(
-        color: energy != null ? Colors.transparent : colors.container,
-        shape: RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: energy != null
-              ? BorderSide.none
-              : BorderSide(color: colors.accent.withValues(alpha: 0.18)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              if (icon != null) ...[
-                Icon(
-                  icon,
-                  size: 20,
-                  color: energy != null ? energyIconColor : colors.onContainer,
+    final innerRow = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        children: [
+          if (icon != null) ...[
+            Icon(
+              icon,
+              size: 20,
+              color: energy != null ? energyIconColor : colors.onContainer,
+            ),
+            const SizedBox(width: 10),
+          ],
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: textTheme.labelLarge?.copyWith(
+                    color: bannerTextColor,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-                const SizedBox(width: 10),
-              ],
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: textTheme.labelLarge?.copyWith(
-                        color: bannerTextColor,
-                        fontWeight: FontWeight.w700,
-                      ),
+                if (subtitle != null && subtitle!.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle!,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: energy != null
+                          ? energy.onSurfaceVariant
+                          : bannerTextColor.withValues(alpha: 0.80),
                     ),
-                    if (subtitle != null && subtitle!.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle!,
-                        style: textTheme.bodySmall?.copyWith(
-                          color: bannerTextColor.withValues(alpha: 0.80),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (action != null) ...[
+            const SizedBox(width: 8),
+            action!,
+          ],
+          if (onDismiss != null) ...[
+            const SizedBox(width: 4),
+            IconButton(
+              onPressed: onDismiss,
+              icon: Icon(
+                Icons.close_rounded,
+                size: 18,
+                color: bannerTextColor,
+              ),
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(
+                width: 30,
+                height: 30,
+              ),
+              padding: EdgeInsets.zero,
+            ),
+          ],
+        ],
+      ),
+    );
+
+    final card = energy != null
+        ? ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: isDark ? energy.surfaceContainer : Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: energy.outlineVariant),
+              ),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (resolvedEnergyFamily != null)
+                      Container(
+                        width: 3.5,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              resolvedEnergyFamily.topColor,
+                              resolvedEnergyFamily.midColor,
+                              resolvedEnergyFamily.highlightColor,
+                            ],
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: resolvedEnergyFamily.ambientGlow
+                                  .withValues(alpha: isDark ? 0.55 : 0.35),
+                              blurRadius: 8,
+                              offset: const Offset(2, 0),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
+                    Expanded(
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: innerRow,
+                      ),
+                    ),
                   ],
                 ),
               ),
-              if (action != null) ...[
-                const SizedBox(width: 8),
-                action!,
-              ],
-              if (onDismiss != null) ...[
-                const SizedBox(width: 4),
-                IconButton(
-                  onPressed: onDismiss,
-                  icon: Icon(
-                    Icons.close_rounded,
-                    size: 18,
-                    color: bannerTextColor,
-                  ),
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints.tightFor(
-                    width: 30,
-                    height: 30,
-                  ),
-                  padding: EdgeInsets.zero,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
+            ),
+          )
+        : Material(
+            color: colors.container,
+            shape: RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: BorderSide(color: colors.accent.withValues(alpha: 0.18)),
+            ),
+            child: innerRow,
+          );
 
     if (!animate || VenireMotionScope.isOff(context)) {
       return card;
@@ -387,6 +421,7 @@ class VenireEmptyState extends StatelessWidget {
     this.subtitle,
     this.action,
     this.compact = false,
+    this.energyFamily,
   });
 
   final IconData icon;
@@ -394,12 +429,14 @@ class VenireEmptyState extends StatelessWidget {
   final String? subtitle;
   final Widget? action;
   final bool compact;
+  final VenireEnergyAccentFamily? energyFamily;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final isEnergy = Theme.of(context).extension<VenireEnergyTheme>() != null;
+    final resolvedFamily = energyFamily ?? VenireEnergyScope.of(context);
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 360),
@@ -411,7 +448,7 @@ class VenireEmptyState extends StatelessWidget {
               if (isEnergy)
                 VenireEnergyOverlapBadge(
                   icon: icon,
-                  family: VenireEnergyAccentFamily.blue,
+                  family: resolvedFamily,
                   size: compact ? 44 : 56,
                 )
               else
