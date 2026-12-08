@@ -11,8 +11,8 @@ pub mod search;
 
 pub use anchor::Anchor;
 pub use document::Document;
-pub use model::{Block, BlockKind, Chapter, ImageMarker, Span, U16Off, Utterance};
 pub use marks::Mark;
+pub use model::{Block, BlockKind, Chapter, ImageMarker, Span, U16Off, Utterance};
 pub use parse::{parse, parse_str};
 pub use prefs::Preferences;
 pub use search::{SearchHit, SearchResult};

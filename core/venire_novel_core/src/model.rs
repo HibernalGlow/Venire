@@ -35,7 +35,15 @@ pub struct Block {
 
 impl Block {
     pub fn new(start: U16Off, end: U16Off, kind: BlockKind) -> Self {
-        Self { start, end, kind, text: Vec::new(), offsets: Vec::new(), spans: Vec::new(), target: String::new() }
+        Self {
+            start,
+            end,
+            kind,
+            text: Vec::new(),
+            offsets: Vec::new(),
+            spans: Vec::new(),
+            target: String::new(),
+        }
     }
 
     pub fn text_string(&self) -> String {

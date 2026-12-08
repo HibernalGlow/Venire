@@ -17,7 +17,11 @@ impl Anchor {
         let safe = (offset as usize).min(source.len());
         let start = safe.saturating_sub(16);
         let end = (safe + 32).min(source.len());
-        Self { offset: safe as U16Off, context: source[start..end].to_vec(), context_offset: (safe - start) as U16Off }
+        Self {
+            offset: safe as U16Off,
+            context: source[start..end].to_vec(),
+            context_offset: (safe - start) as U16Off,
+        }
     }
 
     pub fn resolve(&self, source: &[u16]) -> U16Off {
