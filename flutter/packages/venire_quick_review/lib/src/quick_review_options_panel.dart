@@ -19,7 +19,7 @@ Future<void> showQuickReviewOptionsPanel({
   bool useStackMode = false,
   ValueChanged<bool>? onUseStackModeChange,
   bool autoAdvance = false,
-  ValueChanged<bool>? onAutoAdvanceChange,
+  Future<bool> Function(bool)? onAutoAdvanceChange,
   String? fixedSourceLabel,
 }) {
   return showModalBottomSheet<void>(
@@ -85,7 +85,7 @@ class QuickReviewOptionsContent extends StatefulWidget {
   final bool useStackMode;
   final ValueChanged<bool>? onUseStackModeChange;
   final bool autoAdvance;
-  final ValueChanged<bool>? onAutoAdvanceChange;
+  final Future<bool> Function(bool)? onAutoAdvanceChange;
   final String? fixedSourceLabel;
 
   @override
@@ -104,6 +104,7 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
   late String _feedLayoutMode;
   late bool _useStackMode;
   late bool _autoAdvance;
+  bool _savingAutoAdvance = false;
 
   @override
   void initState() {
@@ -130,14 +131,25 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
     super.dispose();
   }
 
+  Future<void> _changeAutoAdvance(bool enabled) async {
+    final save = widget.onAutoAdvanceChange;
+    if (save == null || _savingAutoAdvance) return;
+    setState(() => _savingAutoAdvance = true);
+    try {
+      if (await save(enabled) && mounted) {
+        setState(() => _autoAdvance = enabled);
+      }
+    } finally {
+      if (mounted) setState(() => _savingAutoAdvance = false);
+    }
+  }
+
   Future<void> _confirmReset(QuickReviewResetScope scope) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(
-          scope == QuickReviewResetScope.currentBatch
-              ? '重置本批已读？'
-              : '重置全部已读？',
+          scope == QuickReviewResetScope.currentBatch ? '重置本批已读？' : '重置全部已读？',
         ),
         content: const Text(
           '此操作无法撤销。旧批次缓存会一并清除，按已保存的设置生成新回顾；若网络不可用，下次开始时会重新生成。重新打开或收藏作品后仍会正常记录已读。',
@@ -179,8 +191,8 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
     final selectedLayout = _useStackMode
         ? 'stack'
         : _feedLayoutMode == 'social'
-            ? 'social'
-            : 'masonry';
+        ? 'social'
+        : 'masonry';
 
     return SafeArea(
       child: Padding(
@@ -273,12 +285,12 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
                       key: const ValueKey('quick_review_auto_advance'),
                       contentPadding: EdgeInsets.zero,
                       value: _autoAdvance,
-                      onChanged: widget.busy
+                      onChanged:
+                          widget.busy ||
+                              _savingAutoAdvance ||
+                              widget.onAutoAdvanceChange == null
                           ? null
-                          : (v) {
-                              setState(() => _autoAdvance = v);
-                              widget.onAutoAdvanceChange?.call(v);
-                            },
+                          : _changeAutoAdvance,
                       title: const Text('完成后进入下一批'),
                       subtitle: const Text('开启后点「完成」把整批标为已读，并直接开始下一批'),
                     ),
@@ -381,8 +393,9 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
                             onSelected: widget.busy
                                 ? null
                                 : (_) => setState(() {
-                                    _sizeController.text =
-                                        preset == 0 ? '' : '$preset';
+                                    _sizeController.text = preset == 0
+                                        ? ''
+                                        : '$preset';
                                   }),
                           ),
                       ],
@@ -397,8 +410,7 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
                         labelText: '自定义每批作品数',
                         hintText: '不限',
                         errorText: parsed == null ? '请输入正整数，或留空表示不限。' : null,
-                        helperText:
-                            '按作品计数，图组算 1 件；留空不限。保存后立即按新批次数生成。',
+                        helperText: '按作品计数，图组算 1 件；留空不限。保存后立即按新批次数生成。',
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(
                             VenireShapes.large,
@@ -448,9 +460,7 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
                                   QuickReviewResetScope.account,
                                 ),
                           child: Text(
-                            widget.hasAccount
-                                ? '重置当前账号全部已读'
-                                : '重置本机游客已读',
+                            widget.hasAccount ? '重置当前账号全部已读' : '重置本机游客已读',
                           ),
                         ),
                       ],
@@ -471,23 +481,20 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       child: Text(
         title,
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-          color: scheme.primary,
-          fontWeight: FontWeight.w700,
-        ),
+        style: Theme.of(context).textTheme.titleMedium
+            ?.copyWith(color: scheme.primary, fontWeight: FontWeight.w700),
       ),
     );
   }
 
   Widget _cardBlock(ColorScheme scheme, {required Widget child}) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(VenireShapes.large),
+    return Material(
+      color: scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(VenireShapes.large),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: SizedBox(width: double.infinity, child: child),
       ),
-      child: child,
     );
   }
 }
