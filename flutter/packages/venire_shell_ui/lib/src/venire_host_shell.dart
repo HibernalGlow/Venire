@@ -27,11 +27,13 @@ class VenireApp extends StatefulWidget {
     this.embeddedModules = const [],
     this.preferredEntryModuleId,
     this.initialPreset = VenirePalettePreset.system,
+    this.initialThemePackId = ExpressiveThemePack.packId,
     this.customSeedColor,
     this.amoledBlack = false,
     this.initialMotionTier = VenireMotionTier.rich,
     this.initialThemeMode = ThemeMode.dark,
     this.onPresetChanged,
+    this.onThemePackIdChanged,
     this.onThemeModeChanged,
     this.onAmoledBlackChanged,
     this.onMotionTierChanged,
@@ -50,11 +52,13 @@ class VenireApp extends StatefulWidget {
   final List<VenireUiModule> embeddedModules;
   final String? preferredEntryModuleId;
   final VenirePalettePreset initialPreset;
+  final String initialThemePackId;
   final Color? customSeedColor;
   final bool amoledBlack;
   final VenireMotionTier initialMotionTier;
   final ThemeMode initialThemeMode;
   final ValueChanged<VenirePalettePreset>? onPresetChanged;
+  final ValueChanged<String>? onThemePackIdChanged;
   final ValueChanged<ThemeMode>? onThemeModeChanged;
   final ValueChanged<bool>? onAmoledBlackChanged;
   final ValueChanged<VenireMotionTier>? onMotionTierChanged;
@@ -74,6 +78,7 @@ class VenireApp extends StatefulWidget {
 
 class _VenireAppState extends State<VenireApp> {
   late VenirePalettePreset _preset;
+  late String _themePackId;
   late ThemeMode _themeMode;
   late bool _amoledBlack;
   late VenireMotionTier _motionTier;
@@ -86,6 +91,7 @@ class _VenireAppState extends State<VenireApp> {
   void initState() {
     super.initState();
     _preset = widget.initialPreset;
+    _themePackId = widget.initialThemePackId;
     _themeMode = widget.initialThemeMode;
     _amoledBlack = widget.amoledBlack;
     _motionTier = widget.initialMotionTier;
@@ -111,14 +117,17 @@ class _VenireAppState extends State<VenireApp> {
       switchToModule: _activateAndMount,
       themeMode: _themeMode,
       preset: _preset,
+      themePackId: _themePackId,
       amoledBlack: _amoledBlack,
       motionTier: _motionTier,
       setThemeMode: _setThemeMode,
       setPreset: _setPreset,
+      setThemePackId: _setThemePackId,
       setAmoledBlack: _setAmoledBlack,
       setMotionTier: _setMotionTier,
       windowService: _windowService,
       ensureModuleInitialized: _ensureModuleInitialized,
+      lastErrorOf: _registry.lastErrorOf,
       dispatcher: _registry,
     );
     _mountedModuleIds.add(_registry.activeModuleId);
@@ -163,10 +172,12 @@ class _VenireAppState extends State<VenireApp> {
       switchToModule: _activateAndMount,
       themeMode: _themeMode,
       preset: _preset,
+      themePackId: _themePackId,
       amoledBlack: _amoledBlack,
       motionTier: _motionTier,
       setThemeMode: _setThemeMode,
       setPreset: _setPreset,
+      setThemePackId: _setThemePackId,
       setAmoledBlack: _setAmoledBlack,
       setMotionTier: _setMotionTier,
       ensureModuleInitialized: _ensureModuleInitialized,
@@ -182,6 +193,15 @@ class _VenireAppState extends State<VenireApp> {
       _syncController();
     });
     widget.onPresetChanged?.call(preset);
+  }
+
+  void _setThemePackId(String packId) {
+    if (_themePackId == packId) return;
+    setState(() {
+      _themePackId = packId;
+      _syncController();
+    });
+    widget.onThemePackIdChanged?.call(packId);
   }
 
   void _setThemeMode(ThemeMode mode) {
@@ -233,6 +253,7 @@ class _VenireAppState extends State<VenireApp> {
       builder: (systemColors) {
         final themes = VenireHostThemes.resolve(
           preset: _preset,
+          themePackId: _themePackId,
           systemColors: systemColors,
           customSeedColor: widget.customSeedColor,
           amoledBlack: _amoledBlack,
@@ -361,6 +382,7 @@ class _VenireHostShellState extends State<VenireHostShell> {
         setPreset: (preset) => widget.onSetPreset?.call(preset),
         windowService: _windowService,
         ensureModuleInitialized: _ensureModuleInitialized,
+        lastErrorOf: _registry.lastErrorOf,
         dispatcher: _registry,
       );
       _mountedModuleIds.add(_registry.activeModuleId);
@@ -540,6 +562,19 @@ class _VenireHostShellState extends State<VenireHostShell> {
                   shift: true,
                 ),
                 onSelected: _controller.toggleThemeMode,
+              ),
+              PlatformMenu(
+                label:
+                    '界面风格（当前：${VenireThemeRegistry.I.resolve(_controller.themePackId).displayName}）',
+                menus: [
+                  for (final pack in VenireThemeRegistry.I.packs)
+                    PlatformMenuItem(
+                      label:
+                          '${pack.id == _controller.themePackId ? '✓ ' : '  '}'
+                          '${pack.displayName}',
+                      onSelected: () => _controller.setThemePackId(pack.id),
+                    ),
+                ],
               ),
               PlatformMenu(
                 label:

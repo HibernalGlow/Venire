@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
@@ -158,6 +159,7 @@ class _VenireImageReaderHostState extends State<VenireImageReaderHost> {
       );
     }
     if (status == ModuleStatus.failed) {
+      final err = shell.lastErrorOf(id);
       return widget.fallback?.call(context) ??
           _wrapStandaloneReaderSurface(
             context,
@@ -168,10 +170,51 @@ class _VenireImageReaderHostState extends State<VenireImageReaderHost> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text('${provider.descriptor.displayName} 阅读器组件初始化失败'),
+                    if (err != null) ...[
+                      const SizedBox(height: 8),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 420),
+                        child: SelectableText(
+                          '$err',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: () => _startInit(shell, id),
-                      child: const Text('重试加载'),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        FilledButton(
+                          onPressed: () => _startInit(shell, id),
+                          child: const Text('重试加载'),
+                        ),
+                        if (err != null)
+                          OutlinedButton.icon(
+                            onPressed: () {
+                              unawaited(
+                                Clipboard.setData(
+                                  ClipboardData(
+                                    text:
+                                        '${provider.descriptor.displayName} 阅读器组件初始化失败\n$err',
+                                  ),
+                                ),
+                              );
+                              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                                const SnackBar(content: Text('已复制初始化报错详情')),
+                              );
+                            },
+                            icon: const Icon(Icons.copy_rounded, size: 16),
+                            label: const Text('复制报错'),
+                          ),
+                      ],
                     ),
                   ],
                 ),

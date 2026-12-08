@@ -6,3 +6,5 @@ export 'src/venire_host_shell.dart';
 export 'src/venire_reader_host.dart';
 export 'src/venire_viewport_scope.dart';
 export 'src/venire_window_service.dart';
+
+export 'src/venire_host_settings.dart';
