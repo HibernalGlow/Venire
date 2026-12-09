@@ -116,7 +116,7 @@ tasks:
   test:ptilo-visual-parity:
     dir: vendor/ptilo/flutter
     cmds:
-      - '{{.FLUTTER}} test test/ptilo_ui_parity_test.dart test/ptilo_library_controls_test.dart test/ptilo_floating_navigation_test.dart --exclude-tags golden'
+      - '{{.FLUTTER}} test test/ptilo_ui_parity_test.dart test/ptilo_library_controls_test.dart test/ptilo_floating_navigation_test.dart test/ptilo_layout_health_audit_test.dart --exclude-tags golden'
 
   verify:ptilo-persistence:
     desc: 硬门禁：非主动清空页面进度即失败，必须通过 Flutter、Rust 和生成 FRB 持久化测试
@@ -156,6 +156,11 @@ tasks:
     dir: vendor/ptilo/flutter
     cmds:
       - '{{.FLUTTER}} test --update-goldens --tags golden test/ptilo_ui_parity_test.dart'
+
+  test:layout-audit:
+    desc: 静态扫描 Flutter Row 中未设 maxLines 的文本挤压/拉高风险
+    cmds:
+      - 'python3 tools/audit_squished_text.py'
 
   dev:
     desc: 默认启动全量聚合版 unified（默认 --profile；可用 ENTRY=rossi|ptilo MODE=debug 覆盖）
