@@ -184,10 +184,50 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
 
   Future<Map<String, Object?>> collectLocalRankingPresetRust({
     required String presetId,
+    String mode = 'INCREMENTAL',
+    String? fromDate,
+    String? toDate,
+    bool unrestricted = false,
+    bool resume = true,
     String? query,
     int maxPages = 3,
   }) => _invokeDataMap('local_ranking.collect', {
     'presetId': presetId,
+    'mode': mode,
+    if (fromDate != null) 'fromDate': fromDate,
+    if (toDate != null) 'toDate': toDate,
+    'unrestricted': unrestricted,
+    'resume': resume,
+  });
+
+  /// 最近一次采集任务（状态、页数、断点、日期窗口）。
+  Future<Map<String, Object?>> localRankingRunStatusRust(String presetId) =>
+      _invokeDataMap('local_ranking.run.status', {'presetId': presetId});
+
+  /// action: `pause` / `resume` / `cancel`。
+  Future<Map<String, Object?>> controlLocalRankingRunRust(
+    String presetId,
+    String action,
+  ) => _invokeDataMap('local_ranking.run.control', {
+    'presetId': presetId,
+    'action': action,
+  });
+
+  /// 采集历史版本（筛选条件变化时旧版本归档）。
+  Future<Map<String, Object?>> listLocalRankingRevisionsRust(String presetId) =>
+      _invokeDataMap('local_ranking.revisions.list', {'presetId': presetId});
+
+  /// 预设采集配置（Rust 合并默认值；未保存时返回原版 `PresetCollectionConfig` 默认）。
+  Future<Map<String, Object?>> localRankingConfigRust(String presetId) =>
+      _invokeDataMap('local_ranking.config.get', {'presetId': presetId});
+
+  /// 只合并 patch 中的已知字段，并由 Rust 做范围钳制。
+  Future<Map<String, Object?>> saveLocalRankingConfigRust(
+    String presetId,
+    Map<String, Object?> patch,
+  ) => _invokeDataMap('local_ranking.config.set', {
+    'presetId': presetId,
+    'config': patch,
     if (query != null && query.isNotEmpty) 'query': query,
     'maxPages': maxPages,
   });
