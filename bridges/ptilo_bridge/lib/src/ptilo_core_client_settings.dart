@@ -83,6 +83,7 @@ mixin _PtiloCoreClientSettings {
       String message,
       int lastTimestamp,
       String lastSummary,
+      bool localDirtyDuringSync,
     })
   >
   runCloudSyncNow({String? conflictPolicy}) async {
@@ -98,6 +99,7 @@ mixin _PtiloCoreClientSettings {
       message: (data['message'] as String?) ?? '同步完成',
       lastTimestamp: (data['lastTimestamp'] as num?)?.toInt() ?? 0,
       lastSummary: (data['lastSummary'] as String?) ?? '',
+      localDirtyDuringSync: (data['localDirtyDuringSync'] as bool?) ?? false,
     );
   }
 
