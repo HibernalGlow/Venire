@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:night_reader/features/reader/text_view/reader_text_view.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_novel_reader/venire_novel_reader.dart';
 import 'package:venire_shapes/venire_shapes.dart';
@@ -47,10 +48,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 1. 渲染 Night Reader 连续滚动面且背景非纯黑
-    expect(
-      find.byKey(const ValueKey('novel_reader_scroll_view')),
-      findsOneWidget,
-    );
+    expect(find.byType(ReaderTextView), findsOneWidget);
     final paperColor = prefs.resolvePaper(
       const ColorScheme.dark(surface: Colors.black),
     );
@@ -58,10 +56,7 @@ void main() {
     expect(find.text('夜航测试小说'), findsOneWidget);
 
     // 2. 可正常拖动滚动
-    await tester.drag(
-      find.byKey(const ValueKey('novel_reader_scroll_view')),
-      const Offset(0, -300),
-    );
+    await tester.drag(find.byType(ReaderTextView), const Offset(0, -300));
     await tester.pumpAndSettle();
 
     // 3. 返回按钮可见且点击可正常退出阅读器
@@ -72,9 +67,7 @@ void main() {
     expect(popped, isTrue);
   });
 
-  testWidgets('宽屏 CMP 悬浮侧边工具岛、3 分页排版设置面板、目录、朗读与会话委托', (
-    tester,
-  ) async {
+  testWidgets('宽屏 CMP 悬浮侧边工具岛、3 分页排版设置面板、目录、朗读与会话委托', (tester) async {
     tester.view.physicalSize = const Size(1280, 820);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -97,8 +90,7 @@ void main() {
               seriesTitle: '测试系列',
               description: '这是一段简介文字。',
               tags: const ['科幻', '短篇'],
-              contentText:
-                  '[chapter:序章]\n第一段正文，包含关键词星海。\n[newpage]\n[chapter:第二章]\n第二段正文，再次出现星海。',
+              contentText: '[chapter:序章]\n第一段正文，包含关键词星海。\n[newpage]\n[chapter:第二章]\n第二段正文，再次出现星海。',
               onOpenNextChapter: () => nextTapped = true,
               sessionDelegate: ReaderSessionDelegate(
                 onToggleBookmark: () async {
@@ -134,7 +126,9 @@ void main() {
     expect(find.byType(NovelExpressiveSheet), findsOneWidget);
     expect(find.text('序章'), findsOneWidget);
     expect(find.text('第二章'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('novel_reader_sheet_close_btn')));
+    await tester.tap(
+      find.byKey(const ValueKey('novel_reader_sheet_close_btn')),
+    );
     await tester.pumpAndSettle();
     expect(find.byType(NovelExpressiveSheet), findsNothing);
 
@@ -155,7 +149,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(prefs.fontSize, beforeSize + 1);
 
-    await tester.tap(find.byKey(const ValueKey('novel_reader_sheet_close_btn')));
+    await tester.tap(
+      find.byKey(const ValueKey('novel_reader_sheet_close_btn')),
+    );
     await tester.pumpAndSettle();
 
     // 开启句级朗读胶囊条
@@ -196,9 +192,7 @@ void main() {
     expect(find.byType(NovelFloatingSideRail), findsNothing);
   });
 
-  testWidgets('气泡模式 reserveTopTrailingSpace 隐藏返回按钮避免与控制岛冲突', (
-    tester,
-  ) async {
+  testWidgets('气泡模式 reserveTopTrailingSpace 隐藏返回按钮避免与控制岛冲突', (tester) async {
     final prefs = NovelReaderTypographyPreferences();
     addTearDown(prefs.dispose);
 
@@ -311,7 +305,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Rust 小说核心未加载'), findsNothing);
-    expect(find.byKey(const ValueKey('novel_reader_pages')), findsOneWidget);
+    expect(find.byType(ReaderTextView), findsOneWidget);
+    expect(find.byKey(const ValueKey('novel_reader_pages')), findsNothing);
     expect(find.textContaining('1/'), findsOneWidget);
 
     tester.view.physicalSize = const Size(1200, 800);
