@@ -1,281 +1,233 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-/// 阅读器沉浸式顶栏/底栏与常驻页眉页脚信息条（对齐 Night Reader 浮层 + ADR-0024 气泡共生）。
-class NovelReaderTopBar extends StatelessWidget {
-  const NovelReaderTopBar({
+/// M3E Expressive 动效曲线（Emphasized Decelerate + Spatial Spring）。
+const Curve _kExpressiveSpatial = Cubic(0.22, 1.0, 0.36, 1.0);
+const Curve _kExpressiveEffects = Cubic(0.05, 0.7, 0.1, 1.0);
+
+/// M3E 交互式微变形徽章按钮（按压时圆角从 18 -> 12 平滑形变，对齐 CMP `rememberRoleMorphShape`）。
+class _ExpressiveMorphBadge extends StatefulWidget {
+  const _ExpressiveMorphBadge({
+    super.key,
+    required this.tooltip,
+    required this.backgroundColor,
+    required this.foregroundColor,
+    required this.icon,
+    required this.onTap,
+    this.size = 44,
+    this.iconSize = 20,
+    this.restingRadius = 16,
+    this.pressedRadius = 11,
+    this.elevation = 8,
+  });
+
+  final String tooltip;
+  final Color backgroundColor;
+  final Color foregroundColor;
+  final IconData icon;
+  final VoidCallback onTap;
+  final double size;
+  final double iconSize;
+  final double restingRadius;
+  final double pressedRadius;
+  final double elevation;
+
+  @override
+  State<_ExpressiveMorphBadge> createState() => _ExpressiveMorphBadgeState();
+}
+
+class _ExpressiveMorphBadgeState extends State<_ExpressiveMorphBadge> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = _pressed ? widget.pressedRadius : widget.restingRadius;
+    return Tooltip(
+      message: widget.tooltip,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: _kExpressiveSpatial,
+        width: widget.size,
+        height: widget.size,
+        decoration: BoxDecoration(
+          color: widget.backgroundColor,
+          borderRadius: BorderRadius.circular(radius),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.16),
+              blurRadius: widget.elevation * 1.4,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(radius),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: widget.onTap,
+            onHighlightChanged: (v) {
+              if (_pressed != v) setState(() => _pressed = v);
+            },
+            child: Center(
+              child: Icon(
+                widget.icon,
+                size: widget.iconSize,
+                color: widget.foregroundColor,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// CMP 原版 + Material 3 Expressive 紧凑左上角返回与标题浮岛（非通栏顶栏，零遮挡正文）。
+class NovelFloatingHeaderPill extends StatelessWidget {
+  const NovelFloatingHeaderPill({
     super.key,
     required this.visible,
     required this.title,
-    required this.inkColor,
-    required this.paperColor,
     required this.reserveTopTrailingSpace,
     required this.canPop,
     required this.onBack,
-    required this.onSearch,
-    required this.onAddBookmark,
-    required this.onCopyTxt,
-    required this.onCopyMarkdown,
     this.authorName,
     this.seriesTitle,
-    this.bookmarked = false,
-    this.kept = false,
-    this.watchLater = false,
-    this.onToggleBookmark,
-    this.onToggleKeep,
-    this.onToggleWatchLater,
     this.onOpenAuthor,
     this.onOpenSeriesToc,
     this.onOpenInBubble,
-    this.onExportTxt,
-    this.onOpenMergeStudio,
   });
 
   final bool visible;
   final String title;
   final String? authorName;
   final String? seriesTitle;
-  final Color inkColor;
-  final Color paperColor;
   final bool reserveTopTrailingSpace;
   final bool canPop;
-  final bool bookmarked;
-  final bool kept;
-  final bool watchLater;
   final VoidCallback onBack;
-  final VoidCallback onSearch;
-  final VoidCallback onAddBookmark;
-  final VoidCallback onCopyTxt;
-  final VoidCallback onCopyMarkdown;
-  final VoidCallback? onToggleBookmark;
-  final VoidCallback? onToggleKeep;
-  final VoidCallback? onToggleWatchLater;
   final VoidCallback? onOpenAuthor;
   final VoidCallback? onOpenSeriesToc;
   final VoidCallback? onOpenInBubble;
-  final VoidCallback? onExportTxt;
-  final VoidCallback? onOpenMergeStudio;
+
+  bool get _needsMacTrafficLightInset =>
+      !kIsWeb && !reserveTopTrailingSpace && Platform.isMacOS;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final topPad = MediaQuery.paddingOf(context).top;
-    final surface = Color.alphaBlend(
-      scheme.surfaceContainerHigh.withValues(alpha: 0.92),
-      paperColor,
-    );
     final subtitle = [
       if ((authorName ?? '').trim().isNotEmpty) authorName!.trim(),
       if ((seriesTitle ?? '').trim().isNotEmpty) seriesTitle!.trim(),
     ].join(' · ');
 
+    final startInset = _needsMacTrafficLightInset ? 74.0 : 16.0;
+    final topInset = topPad + (_needsMacTrafficLightInset ? 10.0 : 12.0);
+    final endInset = reserveTopTrailingSpace ? 156.0 : 16.0;
+
     return AnimatedSlide(
-      offset: visible ? Offset.zero : const Offset(0, -1.2),
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOutCubic,
-      child: AnimatedOpacity(
-        opacity: visible ? 1 : 0,
-        duration: const Duration(milliseconds: 180),
-        child: IgnorePointer(
-          ignoring: !visible,
-          child: Container(
-            padding: EdgeInsets.fromLTRB(
-              10,
-              topPad + 6,
-              reserveTopTrailingSpace ? 156 : 10,
-              8,
-            ),
-            decoration: BoxDecoration(
-              color: surface,
-              border: Border(
-                bottom: BorderSide(
-                  color: scheme.outlineVariant.withValues(alpha: 0.35),
-                ),
-              ),
-            ),
-            child: Row(
-              children: [
-                if (!reserveTopTrailingSpace && canPop)
-                  IconButton(
-                    key: const ValueKey('novel_reader_back_btn'),
-                    tooltip: '返回',
-                    onPressed: onBack,
-                    icon: const Icon(Icons.arrow_back_rounded),
-                  ),
-                Expanded(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: onOpenSeriesToc ?? onOpenAuthor,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            title.isNotEmpty ? title : '小说阅读器',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleSmall
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                          if (subtitle.isNotEmpty)
-                            Text(
-                              subtitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.labelSmall
-                                  ?.copyWith(color: scheme.onSurfaceVariant),
-                            ),
-                        ],
-                      ),
+      offset: visible ? Offset.zero : const Offset(0, -0.6),
+      duration: const Duration(milliseconds: 260),
+      curve: _kExpressiveSpatial,
+      child: AnimatedScale(
+        scale: visible ? 1.0 : 0.94,
+        alignment: Alignment.topLeft,
+        duration: const Duration(milliseconds: 220),
+        curve: _kExpressiveSpatial,
+        child: AnimatedOpacity(
+          opacity: visible ? 1 : 0,
+          duration: const Duration(milliseconds: 180),
+          curve: _kExpressiveEffects,
+          child: IgnorePointer(
+            ignoring: !visible,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(startInset, topInset, endInset, 0),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!reserveTopTrailingSpace && canPop) ...[
+                    _ExpressiveMorphBadge(
+                      key: const ValueKey('novel_reader_back_btn'),
+                      tooltip: '返回',
+                      backgroundColor: scheme.primaryContainer,
+                      foregroundColor: scheme.onPrimaryContainer,
+                      icon: Icons.arrow_back_rounded,
+                      onTap: onBack,
                     ),
-                  ),
-                ),
-                if (onToggleBookmark != null)
-                  IconButton(
-                    tooltip: bookmarked ? '取消收藏' : '收藏',
-                    onPressed: onToggleBookmark,
-                    icon: Icon(
-                      bookmarked
-                          ? Icons.favorite_rounded
-                          : Icons.favorite_border_rounded,
-                      size: 20,
-                      color: bookmarked ? scheme.primary : null,
-                    ),
-                  ),
-                if (onToggleKeep != null)
-                  IconButton(
-                    tooltip: kept ? '已留存 Keep' : '留存 Keep',
-                    onPressed: onToggleKeep,
-                    icon: Icon(
-                      kept
-                          ? Icons.bookmark_added_rounded
-                          : Icons.bookmark_add_outlined,
-                      size: 20,
-                      color: kept ? scheme.tertiary : null,
-                    ),
-                  ),
-                if (onToggleWatchLater != null)
-                  IconButton(
-                    tooltip: watchLater ? '移出稍后再看' : '加入稍后再看',
-                    onPressed: onToggleWatchLater,
-                    icon: Icon(
-                      watchLater
-                          ? Icons.watch_later_rounded
-                          : Icons.watch_later_outlined,
-                      size: 20,
-                    ),
-                  ),
-                if (onOpenInBubble != null)
-                  IconButton(
-                    tooltip: '在气泡中打开',
-                    onPressed: onOpenInBubble,
-                    icon: const Icon(Icons.bubble_chart_outlined, size: 20),
-                  ),
-                IconButton(
-                  key: const ValueKey('novel_reader_search_btn'),
-                  tooltip: '搜索正文',
-                  onPressed: onSearch,
-                  icon: const Icon(Icons.search_rounded, size: 20),
-                ),
-                PopupMenuButton<String>(
-                  key: const ValueKey('novel_reader_more_btn'),
-                  tooltip: '更多与导出',
-                  onSelected: (value) {
-                    switch (value) {
-                      case 'bookmark':
-                        onAddBookmark();
-                      case 'series':
-                        onOpenSeriesToc?.call();
-                      case 'export_txt_file':
-                        onExportTxt?.call();
-                      case 'merge_studio':
-                        onOpenMergeStudio?.call();
-                      case 'copy_txt':
-                        onCopyTxt();
-                      case 'copy_md':
-                        onCopyMarkdown();
-                      case 'open_author':
-                        onOpenAuthor?.call();
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    const PopupMenuItem(
-                      value: 'bookmark',
-                      child: ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(Icons.bookmark_add_outlined, size: 18),
-                        title: Text('在此处添加书签'),
-                      ),
-                    ),
-                    if (onOpenSeriesToc != null)
-                      const PopupMenuItem(
-                        value: 'series',
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(
-                            Icons.collections_bookmark_outlined,
-                            size: 18,
-                          ),
-                          title: Text('查看系列目录'),
-                        ),
-                      ),
-                    if (onExportTxt != null)
-                      const PopupMenuItem(
-                        value: 'export_txt_file',
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(Icons.save_alt_rounded, size: 18),
-                          title: Text('导出本地 TXT 文件'),
-                        ),
-                      ),
-                    if (onOpenMergeStudio != null)
-                      const PopupMenuItem(
-                        value: 'merge_studio',
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(Icons.merge_type_rounded, size: 18),
-                          title: Text('打开批量合并工坊'),
-                        ),
-                      ),
-                    const PopupMenuItem(
-                      value: 'copy_txt',
-                      child: ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(Icons.copy_rounded, size: 18),
-                        title: Text('复制纯文本全文 (TXT)'),
-                      ),
-                    ),
-                    const PopupMenuItem(
-                      value: 'copy_md',
-                      child: ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(Icons.description_outlined, size: 18),
-                        title: Text('复制 Markdown 全文'),
-                      ),
-                    ),
-                    if (onOpenAuthor != null)
-                      const PopupMenuItem(
-                        value: 'open_author',
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(Icons.person_outline_rounded, size: 18),
-                          title: Text('打开作者主页'),
-                        ),
-                      ),
+                    const SizedBox(width: 8),
                   ],
-                ),
-              ],
+                  Flexible(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 340),
+                      child: Material(
+                        color: scheme.surfaceContainerHigh.withValues(
+                          alpha: 0.94,
+                        ),
+                        elevation: 6,
+                        shadowColor: Colors.black.withValues(alpha: 0.22),
+                        shape: StadiumBorder(
+                          side: BorderSide(
+                            color: scheme.outlineVariant.withValues(
+                              alpha: 0.34,
+                            ),
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: onOpenSeriesToc ?? onOpenAuthor,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  title.isNotEmpty ? title : '小说阅读',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.titleSmall
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        color: scheme.onSurface,
+                                      ),
+                                ),
+                                if (subtitle.isNotEmpty)
+                                  Text(
+                                    subtitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (onOpenInBubble != null) ...[
+                    const SizedBox(width: 8),
+                    _ExpressiveMorphBadge(
+                      tooltip: '收起到气泡栏',
+                      backgroundColor: scheme.tertiaryContainer,
+                      foregroundColor: scheme.onTertiaryContainer,
+                      icon: Icons.bubble_chart_outlined,
+                      onTap: onOpenInBubble!,
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ),
@@ -284,175 +236,218 @@ class NovelReaderTopBar extends StatelessWidget {
   }
 }
 
-/// 沉浸式底部控制栏：快捷胶囊 + 进度条/上下章 + 目录/搜索/朗读/排版四大入口。
-class NovelReaderBottomBar extends StatelessWidget {
-  const NovelReaderBottomBar({
+/// 宽屏（桌面 / 平板 >= 720dp）右侧留白区悬浮 M3E 纵向工具岛 + 独立变形主 FAB
+/// （1:1 对齐 CMP `ReaderFloatingSideRail`）。
+class NovelFloatingSideRail extends StatelessWidget {
+  const NovelFloatingSideRail({
     super.key,
     required this.visible,
-    required this.paperColor,
-    required this.progress,
-    required this.progressLabel,
     required this.isDarkPaper,
-    required this.autoScrolling,
+    required this.bookmarked,
+    required this.kept,
+    required this.watchLater,
+    required this.marksCount,
     required this.ttsActive,
-    required this.imageCount,
-    required this.onScrubProgress,
+    required this.hasSeries,
     required this.onOpenToc,
     required this.onOpenSearch,
+    required this.onOpenMarks,
     required this.onToggleTts,
-    required this.onOpenTypography,
-    required this.onToggleAutoScroll,
     required this.onToggleDayNight,
-    required this.onAddBookmark,
-    this.onPrevChapter,
-    this.onNextChapter,
+    required this.onOpenTypography,
+    required this.onOpenMore,
+    this.onToggleBookmark,
+    this.onToggleKeep,
+    this.onToggleWatchLater,
+    this.onOpenSeriesToc,
   });
 
   final bool visible;
-  final Color paperColor;
-  final double progress;
-  final String progressLabel;
   final bool isDarkPaper;
-  final bool autoScrolling;
+  final bool bookmarked;
+  final bool kept;
+  final bool watchLater;
+  final int marksCount;
   final bool ttsActive;
-  final int imageCount;
-  final ValueChanged<double> onScrubProgress;
+  final bool hasSeries;
   final VoidCallback onOpenToc;
   final VoidCallback onOpenSearch;
+  final VoidCallback onOpenMarks;
   final VoidCallback onToggleTts;
-  final VoidCallback onOpenTypography;
-  final VoidCallback onToggleAutoScroll;
   final VoidCallback onToggleDayNight;
-  final VoidCallback onAddBookmark;
-  final VoidCallback? onPrevChapter;
-  final VoidCallback? onNextChapter;
+  final VoidCallback onOpenTypography;
+  final VoidCallback onOpenMore;
+  final VoidCallback? onToggleBookmark;
+  final VoidCallback? onToggleKeep;
+  final VoidCallback? onToggleWatchLater;
+  final VoidCallback? onOpenSeriesToc;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final bottomPad = MediaQuery.paddingOf(context).bottom;
-    final surface = Color.alphaBlend(
-      scheme.surfaceContainerHigh.withValues(alpha: 0.94),
-      paperColor,
-    );
+    final hasAccountActions =
+        onToggleBookmark != null ||
+        onToggleKeep != null ||
+        onToggleWatchLater != null;
 
     return AnimatedSlide(
-      offset: visible ? Offset.zero : const Offset(0, 1.25),
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
+      offset: visible ? Offset.zero : const Offset(1.3, 0),
+      duration: const Duration(milliseconds: 260),
+      curve: _kExpressiveSpatial,
       child: AnimatedOpacity(
         opacity: visible ? 1 : 0,
         duration: const Duration(milliseconds: 180),
+        curve: _kExpressiveEffects,
         child: IgnorePointer(
           ignoring: !visible,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(12, 0, 12, bottomPad + 10),
+            padding: const EdgeInsets.only(right: 16, top: 16, bottom: 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    _QuickPillButton(
-                      icon: autoScrolling
-                          ? Icons.pause_circle_outline_rounded
-                          : Icons.slow_motion_video_rounded,
-                      label: autoScrolling ? '停止滚屏' : '自动滚屏',
-                      active: autoScrolling,
-                      surface: surface,
-                      onPressed: onToggleAutoScroll,
-                    ),
-                    _QuickPillButton(
-                      icon: Icons.bookmark_add_outlined,
-                      label: '书签',
-                      active: false,
-                      surface: surface,
-                      onPressed: onAddBookmark,
-                    ),
-                    _QuickPillButton(
-                      icon: isDarkPaper
-                          ? Icons.light_mode_rounded
-                          : Icons.dark_mode_rounded,
-                      label: isDarkPaper ? '日间' : '夜间',
-                      active: false,
-                      surface: surface,
-                      onPressed: onToggleDayNight,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
                 Material(
-                  color: surface,
-                  elevation: 3,
-                  borderRadius: BorderRadius.circular(20),
-                  clipBehavior: Clip.antiAlias,
+                  color: scheme.surfaceContainerHigh.withValues(alpha: 0.95),
+                  elevation: 10,
+                  shadowColor: Colors.black.withValues(alpha: 0.24),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(32),
+                    side: BorderSide(
+                      color: scheme.outlineVariant.withValues(alpha: 0.32),
+                    ),
+                  ),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 10,
+                    ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Row(
-                          children: [
-                            TextButton(
-                              onPressed: onPrevChapter,
-                              child: const Text('上一章'),
-                            ),
-                            Expanded(
-                              child: Slider(
-                                value: progress.clamp(0.0, 1.0),
-                                onChanged: onScrubProgress,
+                        if (onToggleBookmark != null) ...[
+                          _RailMorphToggleIcon(
+                            tooltip: bookmarked ? '取消收藏' : '收藏',
+                            checked: bookmarked,
+                            icon: bookmarked
+                                ? Icons.favorite_rounded
+                                : Icons.favorite_border_rounded,
+                            checkedContainer: scheme.tertiaryContainer,
+                            checkedContent: scheme.onTertiaryContainer,
+                            onTap: onToggleBookmark!,
+                          ),
+                          const SizedBox(height: 6),
+                        ],
+                        if (onToggleKeep != null) ...[
+                          _RailMorphToggleIcon(
+                            tooltip: kept ? '已留存 Keep' : '留存 Keep',
+                            checked: kept,
+                            icon: kept
+                                ? Icons.bookmark_added_rounded
+                                : Icons.bookmark_add_outlined,
+                            checkedContainer: scheme.primaryContainer,
+                            checkedContent: scheme.onPrimaryContainer,
+                            onTap: onToggleKeep!,
+                          ),
+                          const SizedBox(height: 6),
+                        ],
+                        if (onToggleWatchLater != null) ...[
+                          _RailMorphToggleIcon(
+                            tooltip: watchLater ? '移出稍后再看' : '加入稍后再看',
+                            checked: watchLater,
+                            icon: watchLater
+                                ? Icons.watch_later_rounded
+                                : Icons.watch_later_outlined,
+                            checkedContainer: scheme.secondaryContainer,
+                            checkedContent: scheme.onSecondaryContainer,
+                            onTap: onToggleWatchLater!,
+                          ),
+                          const SizedBox(height: 6),
+                        ],
+                        if (hasAccountActions)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: SizedBox(
+                              width: 24,
+                              child: Divider(
+                                height: 1,
+                                color: scheme.outlineVariant.withValues(
+                                  alpha: 0.4,
+                                ),
                               ),
                             ),
-                            TextButton(
-                              onPressed: onNextChapter,
-                              child: const Text('下一章'),
-                            ),
-                          ],
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Text(
-                            imageCount > 0
-                                ? '$progressLabel · 含 $imageCount 张插图'
-                                : progressLabel,
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(color: scheme.onSurfaceVariant),
                           ),
+                        _RailActionIcon(
+                          key: const ValueKey('novel_reader_toc_btn'),
+                          tooltip: '目录',
+                          icon: Icons.format_list_bulleted_rounded,
+                          onTap: onOpenToc,
                         ),
-                        Row(
-                          children: [
-                            _ActionTile(
-                              key: const ValueKey('novel_reader_toc_btn'),
-                              icon: Icons.format_list_bulleted_rounded,
-                              label: '目录',
-                              onTap: onOpenToc,
-                            ),
-                            _ActionTile(
-                              icon: Icons.search_rounded,
-                              label: '搜索',
-                              onTap: onOpenSearch,
-                            ),
-                            _ActionTile(
-                              key: const ValueKey('novel_reader_tts_btn'),
-                              icon: ttsActive
-                                  ? Icons.record_voice_over_rounded
-                                  : Icons.record_voice_over_outlined,
-                              label: '朗读',
-                              active: ttsActive,
-                              onTap: onToggleTts,
-                            ),
-                            _ActionTile(
-                              key: const ValueKey('novel_reader_typography_btn'),
-                              icon: Icons.tune_rounded,
-                              label: '排版',
-                              onTap: onOpenTypography,
-                            ),
-                          ],
+                        if (hasSeries && onOpenSeriesToc != null) ...[
+                          const SizedBox(height: 6),
+                          _RailActionIcon(
+                            tooltip: '系列目录',
+                            icon: Icons.collections_bookmark_outlined,
+                            onTap: onOpenSeriesToc!,
+                          ),
+                        ],
+                        const SizedBox(height: 6),
+                        _RailActionIcon(
+                          key: const ValueKey('novel_reader_search_btn'),
+                          tooltip: '搜索正文',
+                          icon: Icons.search_rounded,
+                          onTap: onOpenSearch,
+                        ),
+                        const SizedBox(height: 6),
+                        _RailActionIcon(
+                          tooltip: marksCount > 0
+                              ? '书签与批注 ($marksCount)'
+                              : '书签与批注',
+                          icon: Icons.label_outline_rounded,
+                          highlighted: marksCount > 0,
+                          onTap: onOpenMarks,
+                        ),
+                        const SizedBox(height: 6),
+                        _RailMorphToggleIcon(
+                          key: const ValueKey('novel_reader_tts_btn'),
+                          tooltip: ttsActive ? '停止朗读' : '听书朗读',
+                          checked: ttsActive,
+                          icon: Icons.graphic_eq_rounded,
+                          checkedContainer: scheme.tertiaryContainer,
+                          checkedContent: scheme.onTertiaryContainer,
+                          onTap: onToggleTts,
+                        ),
+                        const SizedBox(height: 6),
+                        _RailActionIcon(
+                          tooltip: isDarkPaper ? '切换日间主题' : '切换夜间主题',
+                          icon: isDarkPaper
+                              ? Icons.light_mode_rounded
+                              : Icons.dark_mode_rounded,
+                          onTap: onToggleDayNight,
+                        ),
+                        const SizedBox(height: 6),
+                        _RailActionIcon(
+                          key: const ValueKey('novel_reader_more_btn'),
+                          tooltip: '更多操作',
+                          icon: Icons.more_horiz_rounded,
+                          onTap: onOpenMore,
                         ),
                       ],
                     ),
                   ),
                 ),
+                const SizedBox(height: 12),
+                _ExpressiveMorphBadge(
+                  key: const ValueKey('novel_reader_typography_btn'),
+                  tooltip: '排版与主题',
+                  backgroundColor: scheme.primary,
+                  foregroundColor: scheme.onPrimary,
+                  icon: Icons.palette_outlined,
+                  size: 54,
+                  iconSize: 24,
+                  restingRadius: 18,
+                  pressedRadius: 12,
+                  elevation: 10,
+                  onTap: onOpenTypography,
+                ),
               ],
             ),
           ),
@@ -462,93 +457,41 @@ class NovelReaderBottomBar extends StatelessWidget {
   }
 }
 
-class _QuickPillButton extends StatelessWidget {
-  const _QuickPillButton({
-    required this.icon,
-    required this.label,
-    required this.active,
-    required this.surface,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool active;
-  final Color surface;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: active ? scheme.primaryContainer : surface,
-      elevation: 2,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(999),
-        onTap: onPressed,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 16,
-                color: active ? scheme.onPrimaryContainer : scheme.onSurface,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: active ? scheme.onPrimaryContainer : scheme.onSurface,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ActionTile extends StatelessWidget {
-  const _ActionTile({
+class _RailActionIcon extends StatelessWidget {
+  const _RailActionIcon({
     super.key,
+    required this.tooltip,
     required this.icon,
-    required this.label,
     required this.onTap,
-    this.active = false,
+    this.highlighted = false,
   });
 
+  final String tooltip;
   final IconData icon;
-  final String label;
   final VoidCallback onTap;
-  final bool active;
+  final bool highlighted;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final color = active ? scheme.primary : scheme.onSurface;
-    return Expanded(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 22, color: color),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: color,
-                  fontWeight: active ? FontWeight.w700 : null,
-                ),
-              ),
-            ],
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: highlighted ? scheme.secondaryContainer : Colors.transparent,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Icon(
+              icon,
+              size: 20,
+              color: highlighted
+                  ? scheme.onSecondaryContainer
+                  : scheme.onSurfaceVariant,
+            ),
           ),
         ),
       ),
@@ -556,7 +499,186 @@ class _ActionTile extends StatelessWidget {
   }
 }
 
-/// 沉浸态底部/顶部常驻微弱信息条（对齐 Night Reader 页首页尾：章名 + 进度 + 阅读模式）。
+class _RailMorphToggleIcon extends StatelessWidget {
+  const _RailMorphToggleIcon({
+    super.key,
+    required this.tooltip,
+    required this.checked,
+    required this.icon,
+    required this.checkedContainer,
+    required this.checkedContent,
+    required this.onTap,
+  });
+
+  final String tooltip;
+  final bool checked;
+  final IconData icon;
+  final Color checkedContainer;
+  final Color checkedContent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final radius = checked ? 12.0 : 20.0;
+    return Tooltip(
+      message: tooltip,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: _kExpressiveSpatial,
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: checked ? checkedContainer : Colors.transparent,
+          borderRadius: BorderRadius.circular(radius),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(radius),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Center(
+              child: Icon(
+                icon,
+                size: 20,
+                color: checked ? checkedContent : scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 窄屏（手机 < 720dp）底部 M3E Floating Toolbar + 右侧独立主 FAB 组合
+/// （1:1 对齐 CMP `ReaderCompactFloatingToolbar`）。
+class NovelCompactFloatingToolbar extends StatelessWidget {
+  const NovelCompactFloatingToolbar({
+    super.key,
+    required this.isDarkPaper,
+    required this.bookmarked,
+    required this.ttsActive,
+    required this.onOpenToc,
+    required this.onOpenSearch,
+    required this.onToggleTts,
+    required this.onToggleDayNight,
+    required this.onOpenMore,
+    required this.onOpenTypography,
+    this.onToggleBookmark,
+  });
+
+  final bool isDarkPaper;
+  final bool bookmarked;
+  final bool ttsActive;
+  final VoidCallback onOpenToc;
+  final VoidCallback onOpenSearch;
+  final VoidCallback onToggleTts;
+  final VoidCallback onToggleDayNight;
+  final VoidCallback onOpenMore;
+  final VoidCallback onOpenTypography;
+  final VoidCallback? onToggleBookmark;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Material(
+            color: scheme.secondaryContainer.withValues(alpha: 0.96),
+            elevation: 8,
+            shadowColor: Colors.black.withValues(alpha: 0.22),
+            shape: const StadiumBorder(),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    key: const ValueKey('novel_reader_toc_btn'),
+                    tooltip: '目录',
+                    onPressed: onOpenToc,
+                    color: scheme.onSecondaryContainer,
+                    icon: const Icon(
+                      Icons.format_list_bulleted_rounded,
+                      size: 20,
+                    ),
+                  ),
+                  IconButton(
+                    key: const ValueKey('novel_reader_search_btn'),
+                    tooltip: '搜索',
+                    onPressed: onOpenSearch,
+                    color: scheme.onSecondaryContainer,
+                    icon: const Icon(Icons.search_rounded, size: 20),
+                  ),
+                  _RailMorphToggleIcon(
+                    key: const ValueKey('novel_reader_tts_btn'),
+                    tooltip: ttsActive ? '停止朗读' : '听书朗读',
+                    checked: ttsActive,
+                    icon: Icons.graphic_eq_rounded,
+                    checkedContainer: scheme.tertiaryContainer,
+                    checkedContent: scheme.onTertiaryContainer,
+                    onTap: onToggleTts,
+                  ),
+                  if (onToggleBookmark != null)
+                    IconButton(
+                      tooltip: bookmarked ? '取消收藏' : '收藏',
+                      onPressed: onToggleBookmark,
+                      color: scheme.onSecondaryContainer,
+                      icon: Icon(
+                        bookmarked
+                            ? Icons.favorite_rounded
+                            : Icons.favorite_border_rounded,
+                        size: 20,
+                      ),
+                    ),
+                  IconButton(
+                    tooltip: isDarkPaper ? '切换日间主题' : '切换夜间主题',
+                    onPressed: onToggleDayNight,
+                    color: scheme.onSecondaryContainer,
+                    icon: Icon(
+                      isDarkPaper
+                          ? Icons.light_mode_rounded
+                          : Icons.dark_mode_rounded,
+                      size: 20,
+                    ),
+                  ),
+                  IconButton(
+                    key: const ValueKey('novel_reader_more_btn'),
+                    tooltip: '更多',
+                    onPressed: onOpenMore,
+                    color: scheme.onSecondaryContainer,
+                    icon: const Icon(Icons.more_horiz_rounded, size: 20),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          _ExpressiveMorphBadge(
+            key: const ValueKey('novel_reader_typography_btn'),
+            tooltip: '排版与主题',
+            backgroundColor: scheme.primary,
+            foregroundColor: scheme.onPrimary,
+            icon: Icons.palette_outlined,
+            size: 52,
+            iconSize: 22,
+            restingRadius: 18,
+            pressedRadius: 12,
+            elevation: 8,
+            onTap: onOpenTypography,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 沉浸态底部/顶部常驻微弱信息条（章名 + 进度 + 阅读模式）。
 class NovelReaderAmbientBar extends StatelessWidget {
   const NovelReaderAmbientBar({
     super.key,
@@ -576,7 +698,7 @@ class NovelReaderAmbientBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
-    final infoColor = inkColor.withValues(alpha: 0.48);
+    final infoColor = inkColor.withValues(alpha: 0.50);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,

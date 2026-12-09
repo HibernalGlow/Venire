@@ -10,16 +10,20 @@ import 'novel_paginated_surface.dart';
 import 'novel_reader_chrome.dart';
 import 'novel_reader_controller.dart';
 import 'novel_reader_models.dart';
+import 'novel_reader_overlays.dart';
 import 'novel_reader_panels.dart';
+import 'novel_reader_progress_bar.dart';
 import 'novel_scroll_surface.dart';
 import 'novel_typography.dart';
 import 'rust_novel_native.dart';
 
-/// Venire 小说阅读器功能超集（ADR-0024 + ADR-0025）：
-/// - 默认使用直接复用 Night Reader 内核的连续平滑滚动面（支持滚轮/触控板/分区点击/翻页动画）；
-/// - 可无缝切换至 Rust `venire_novel_core` 左右分页与宽屏双页模式，切换及改字号均按 UTF-16 锚点保位；
-/// - 完整支持退出返回、气泡共生预留区、护眼纸张主题与压暗层、Pixiv 语法与缓存插图、
-///   目录/书签/批注三栏面板、Rust 正则搜索、句级 TTS、自动滚屏、护眼提醒与会话委托。
+enum _ReaderPanel { outline, marks, search, settings, more }
+
+/// Venire 小说阅读器功能超集（ADR-0024 + ADR-0025 + CMP/MD3E 悬浮岛架构）：
+/// - 默认复用 Night Reader 内核的连续平滑滚动面，支持无缝切换 Rust 分页/双页；
+/// - 宽屏（>= 720dp）采用左上角紧凑标题浮岛 + 右侧留白区纵向 M3E 工具岛/独立主 FAB +
+///   底部居中进度胶囊（含插图断点缩略图预览与长按/点击快跳）+ 右侧大圆角设置侧卡；
+/// - 窄屏（< 720dp）自动回落为底部 M3E Floating Toolbar + 独立主 FAB + 圆顶底部抽屉。
 class NovelReaderView extends StatefulWidget {
   const NovelReaderView({
     super.key,
@@ -50,8 +54,8 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   Map<int, String> _blockTexts = const {};
   List<NovelContentBlock> _blocks = const [];
   List<NovelOutlineEntry> _outline = const [];
+  List<NovelImageMarker> _imageMarkers = const [];
   List<int> _pageStarts = const [0];
-  int _imageCount = 0;
 
   final List<NovelMarkItem> _marks = [];
   int _currentOffset = 0;
@@ -59,20 +63,20 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   int _paginatedPageIndex = 0;
   int _paginatedTotalPages = 1;
   bool _controlsVisible = true;
+  _ReaderPanel? _activePanel;
+  int _settingsInitialSection = 0;
   String? _rustError;
 
   bool _bookmarked = false;
   bool _kept = false;
   bool _watchLater = false;
 
-  // TTS state
   bool _ttsActive = false;
   bool _ttsPlaying = false;
   List<NovelTtsSentence> _ttsSentences = const [];
   int _ttsIndex = 0;
   Timer? _ttsTimer;
 
-  // Auto-scroll & eye-care
   bool _autoScrolling = false;
   Timer? _autoScrollTimer;
   Timer? _eyeCareTimer;
@@ -103,6 +107,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
       _blockTexts = const {};
       _currentOffset = 0;
       _progress = 0.0;
+      _activePanel = null;
       _syncRequestMeta();
       _parseBlocks();
       _openRust();
@@ -116,18 +121,35 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     _watchLater = delegate?.initialWatchLater ?? false;
   }
 
+  String? _resolveMarkerImageUrl(NovelContentBlock block) {
+    final map = widget.request?.embeddedImageUrls;
+    if (map == null || map.isEmpty) return null;
+    final id = block.imageId ?? '';
+    final kind = block.imageKind ?? 'uploadedimage';
+    return map['$kind:$id'] ?? map[id];
+  }
+
   void _parseBlocks() {
     final blocks = parseNovelContentBlocks(widget.contentText);
+    final totalLen = math.max(1, widget.contentText.length);
     final starts = <int>[0];
     final outline = <NovelOutlineEntry>[];
-    var images = 0;
+    final imageMarkers = <NovelImageMarker>[];
     for (final b in blocks) {
       if (b.kind == NovelBlockKind.pageBreak) {
         starts.add(b.endOffset);
       } else if (b.kind == NovelBlockKind.chapter) {
         outline.add(NovelOutlineEntry(title: b.text, offset: b.startOffset));
       } else if (b.kind == NovelBlockKind.image) {
-        images++;
+        imageMarkers.add(
+          NovelImageMarker(
+            index: imageMarkers.length,
+            offset: b.startOffset,
+            fraction: (b.startOffset / totalLen).clamp(0.0, 1.0),
+            imageKey: b.imageId ?? b.text,
+            imageUrl: _resolveMarkerImageUrl(b),
+          ),
+        );
       }
     }
     if (outline.isEmpty && starts.length > 1) {
@@ -138,7 +160,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     _blocks = blocks;
     _pageStarts = starts;
     _outline = outline;
-    _imageCount = images;
+    _imageMarkers = imageMarkers;
 
     final initPage = widget.request?.initialPage ?? 0;
     if (initPage > 0 && initPage < starts.length) {
@@ -180,8 +202,6 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     final parsedStarts = rawPageStarts is List && rawPageStarts.isNotEmpty
         ? [for (final v in rawPageStarts) (v as num).toInt()]
         : _pageStarts;
-    final rawImages = info['imageMarkers'];
-    final imgCount = rawImages is List ? rawImages.length : _imageCount;
 
     setState(() {
       _controller = c;
@@ -189,7 +209,6 @@ class _NovelReaderViewState extends State<NovelReaderView> {
       _rustError = null;
       if (rustOutline.isNotEmpty) _outline = rustOutline;
       _pageStarts = parsedStarts;
-      _imageCount = imgCount;
     });
   }
 
@@ -210,6 +229,18 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     });
   }
 
+  void _openPanel(_ReaderPanel panel, {int settingsSection = 0}) {
+    setState(() {
+      _controlsVisible = true;
+      _settingsInitialSection = settingsSection;
+      _activePanel = panel;
+    });
+  }
+
+  void _closePanel() {
+    if (_activePanel != null) setState(() => _activePanel = null);
+  }
+
   void _notifyProgressToDelegate() {
     final onProgress = widget.request?.sessionDelegate?.onProgressChanged;
     if (onProgress == null) return;
@@ -225,6 +256,10 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   }
 
   void _handleTapZone(ReaderTapAction action) {
+    if (_activePanel != null) {
+      _closePanel();
+      return;
+    }
     if (_controlsVisible) {
       setState(() => _controlsVisible = false);
       return;
@@ -242,12 +277,9 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   }
 
   Future<void> _turnPage({required bool forward}) async {
-    bool moved;
-    if (widget.preferences.readingMode == NovelReadingMode.scroll) {
-      moved = await _scrollSurface.turnPage(forward: forward);
-    } else {
-      moved = _paginatedSurface.turnPage(forward: forward);
-    }
+    final moved = widget.preferences.readingMode == NovelReadingMode.scroll
+        ? await _scrollSurface.turnPage(forward: forward)
+        : _paginatedSurface.turnPage(forward: forward);
     if (!moved && mounted) {
       if (forward) {
         widget.request?.onOpenNextChapter?.call();
@@ -265,6 +297,15 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     } else {
       _paginatedSurface.jumpToOffset(clamped);
     }
+  }
+
+  void _jumpToImageMarker(NovelImageMarker marker) {
+    _jumpToOffset(marker.offset);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(
+      SnackBar(content: Text('已跳转到第 ${marker.index + 1} 张插图')),
+    );
   }
 
   void _jumpToPageNumber(int oneBasedPage) {
@@ -292,14 +333,13 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   }
 
   void _addBookmarkAtCurrent() {
-    final quote = _quoteAt(_currentOffset);
     setState(() {
       _marks.insert(
         0,
         NovelMarkItem(
           id: 'bm_${DateTime.now().microsecondsSinceEpoch}',
           offset: _currentOffset,
-          quote: quote,
+          quote: _quoteAt(_currentOffset),
           createdAt: DateTime.now(),
         ),
       );
@@ -311,49 +351,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
 
   Future<void> _showAddHighlightDialog() async {
     final quote = _quoteAt(_currentOffset);
-    final noteController = TextEditingController();
-    final saved = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('添加高亮批注'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (quote.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Text(
-                  '「$quote」',
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(ctx).textTheme.bodySmall,
-                ),
-              ),
-            TextField(
-              controller: noteController,
-              autofocus: true,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                hintText: '写下批注想法（可留空）',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(noteController.text.trim()),
-            child: const Text('保存'),
-          ),
-        ],
-      ),
-    );
-    noteController.dispose();
+    final saved = await showNovelHighlightDialog(context, quote: quote);
     if (saved == null || !mounted) return;
     setState(() {
       _marks.insert(
@@ -375,7 +373,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
       _stopTts(hideBar: true);
       return;
     }
-    List<NovelTtsSentence> sentences = [];
+    final sentences = <NovelTtsSentence>[];
     final c = _controller;
     if (c != null && !c.isDisposed) {
       final raw = await c.speechFrom(_currentOffset, limit: 1800);
@@ -390,16 +388,16 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     }
     if (sentences.isEmpty) {
       for (final b in _blocks) {
-        if (b.kind == NovelBlockKind.text || b.kind == NovelBlockKind.chapter) {
-          if (b.endOffset >= _currentOffset) {
-            sentences.add(
-              NovelTtsSentence(
-                start: b.startOffset,
-                end: b.endOffset,
-                text: stripPixivInlineMarkup(b.text),
-              ),
-            );
-          }
+        if ((b.kind == NovelBlockKind.text ||
+                b.kind == NovelBlockKind.chapter) &&
+            b.endOffset >= _currentOffset) {
+          sentences.add(
+            NovelTtsSentence(
+              start: b.startOffset,
+              end: b.endOffset,
+              text: stripPixivInlineMarkup(b.text),
+            ),
+          );
         }
       }
     }
@@ -417,8 +415,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   void _scheduleTtsTick() {
     _ttsTimer?.cancel();
     if (!_ttsPlaying || _ttsIndex >= _ttsSentences.length) return;
-    final current = _ttsSentences[_ttsIndex];
-    final baseMs = (current.text.length * 75).clamp(1300, 6500);
+    final baseMs = (_ttsSentences[_ttsIndex].text.length * 75).clamp(1300, 6500);
     final scaledMs = (baseMs / widget.preferences.ttsSpeed).round();
     _ttsTimer = Timer(Duration(milliseconds: scaledMs), () {
       if (!mounted || !_ttsPlaying) return;
@@ -453,21 +450,20 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     setState(() {
       _autoScrolling = true;
       _controlsVisible = false;
+      _activePanel = null;
     });
     _autoScrollTimer?.cancel();
     _autoScrollTimer = Timer.periodic(const Duration(milliseconds: 32), (_) {
       if (!mounted || !_autoScrolling) return;
-      final step = widget.preferences.autoScrollSpeed * 0.032;
-      final moved = _scrollSurface.scrollBy(step);
-      if (!moved) _stopAutoScroll();
+      if (!_scrollSurface.scrollBy(widget.preferences.autoScrollSpeed * 0.032)) {
+        _stopAutoScroll();
+      }
     });
   }
 
   void _stopAutoScroll() {
     _autoScrollTimer?.cancel();
-    if (mounted && _autoScrolling) {
-      setState(() => _autoScrolling = false);
-    }
+    if (mounted && _autoScrolling) setState(() => _autoScrolling = false);
   }
 
   Future<List<NovelSearchHit>> _runSearch(
@@ -490,63 +486,32 @@ class _NovelReaderViewState extends State<NovelReaderView> {
             () {
               final start =
                   ((item['start'] ?? item['offset']) as num?)?.toInt() ?? 0;
-              final end = ((item['end']) as num?)?.toInt() ?? (start + query.length);
-              final s = math.max(0, start - 16);
-              final e = math.min(src.length, end + 28);
+              final end =
+                  ((item['end']) as num?)?.toInt() ?? (start + query.length);
               return NovelSearchHit(
                 start: start,
                 end: end,
-                snippet: src.substring(s, e).replaceAll('\n', ' '),
+                snippet: src
+                    .substring(
+                      math.max(0, start - 16),
+                      math.min(src.length, end + 28),
+                    )
+                    .replaceAll('\n', ' '),
               );
             }(),
       ];
     }
-    // Fallback plain Dart search when Rust library is unavailable in unit tests
-    final hits = <NovelSearchHit>[];
-    final target = caseSensitive ? src : src.toLowerCase();
-    final needle = caseSensitive ? query : query.toLowerCase();
-    var pos = 0;
-    while (hits.length < 200) {
-      final idx = target.indexOf(needle, pos);
-      if (idx < 0) break;
-      final s = math.max(0, idx - 16);
-      final e = math.min(src.length, idx + query.length + 28);
-      hits.add(
-        NovelSearchHit(
-          start: idx,
-          end: idx + query.length,
-          snippet: src.substring(s, e).replaceAll('\n', ' '),
-        ),
-      );
-      pos = idx + math.max(1, needle.length);
-    }
-    return hits;
+    return searchNovelFallback(src, query, caseSensitive: caseSensitive);
   }
 
   Future<void> _copyExport({required bool markdown}) async {
-    final req = widget.request;
-    final buf = StringBuffer();
-    if (markdown) {
-      buf.writeln('# ${req?.title ?? '小说'}');
-      if ((req?.authorName ?? '').trim().isNotEmpty) {
-        buf.writeln('\n> 作者：${req!.authorName}');
-      }
-      if ((req?.seriesTitle ?? '').trim().isNotEmpty) {
-        buf.writeln('> 系列：${req!.seriesTitle}');
-      }
-      buf.writeln();
-      for (final b in _blocks) {
-        if (b.kind == NovelBlockKind.chapter) {
-          buf.writeln('## ${b.text}\n');
-        } else if (b.kind == NovelBlockKind.text) {
-          buf.writeln('${stripPixivInlineMarkup(b.text)}\n');
-        }
-      }
-    } else {
-      if ((req?.title ?? '').isNotEmpty) buf.writeln(req!.title);
-      buf.write(widget.contentText);
-    }
-    await Clipboard.setData(ClipboardData(text: buf.toString()));
+    final text = formatNovelExportText(
+      request: widget.request,
+      contentText: widget.contentText,
+      blocks: _blocks,
+      markdown: markdown,
+    );
+    await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(
@@ -555,128 +520,14 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     );
   }
 
-  void _showTocSheet() {
-    final req = widget.request;
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: SizedBox(
-          height: MediaQuery.sizeOf(ctx).height * 0.68,
-          child: NovelTocMarksSheet(
-            outline: _outline,
-            marks: _marks,
-            currentOffset: _currentOffset,
-            seriesTitle: req?.seriesTitle,
-            onOpenSeriesToc: req?.onOpenSeriesToc,
-            onJumpOffset: _jumpToOffset,
-            onAddBookmark: _addBookmarkAtCurrent,
-            onAddHighlightNote: _showAddHighlightDialog,
-            onDeleteMark: (id) =>
-                setState(() => _marks.removeWhere((m) => m.id == id)),
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _showSearchSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-          child: SizedBox(
-            height: MediaQuery.sizeOf(ctx).height * 0.65,
-            child: NovelSearchSheet(
-              onSearch: _runSearch,
-              onJumpOffset: _jumpToOffset,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _showTypographySheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: SizedBox(
-          height: MediaQuery.sizeOf(ctx).height * 0.68,
-          child: NovelTypographySettingsPanel(preferences: widget.preferences),
-        ),
-      ),
-    );
-  }
-
-  void _showTranslateDialog(String text) {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('段落原文'),
-        content: SelectableText(stripPixivInlineMarkup(text)),
-        actions: [
-          TextButton(
-            onPressed: () async {
-              await Clipboard.setData(
-                ClipboardData(text: stripPixivInlineMarkup(text)),
-              );
-              if (ctx.mounted) Navigator.of(ctx).pop();
-            },
-            child: const Text('复制'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('关闭'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showImagePreview(String url, String keyId) {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => Dialog(
-        insetPadding: const EdgeInsets.all(20),
-        child: Stack(
-          children: [
-            InteractiveViewer(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: buildNovelEmbeddedImage(
-                  ctx,
-                  request: widget.request,
-                  keyId: keyId,
-                  url: url,
-                  cacheFutures: {},
-                ),
-              ),
-            ),
-            Positioned(
-              top: 8,
-              right: 8,
-              child: IconButton.filledTonal(
-                onPressed: () => Navigator.of(ctx).pop(),
-                icon: const Icon(Icons.close_rounded),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.escape) {
+      if (_activePanel != null) {
+        _closePanel();
+        return KeyEventResult.handled;
+      }
       if (_autoScrolling) {
         _stopAutoScroll();
         return KeyEventResult.handled;
@@ -688,6 +539,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
       setState(() => _controlsVisible = true);
       return KeyEventResult.handled;
     }
+    if (_activePanel != null) return KeyEventResult.ignored;
     if (key == LogicalKeyboardKey.arrowRight ||
         key == LogicalKeyboardKey.pageDown ||
         key == LogicalKeyboardKey.space) {
@@ -713,11 +565,105 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   }
 
   String _currentChapterTitle() {
-    String title = widget.request?.title ?? '';
+    var title = widget.request?.title ?? '';
     for (final entry in _outline) {
       if (_currentOffset >= entry.offset) title = entry.title;
     }
     return title;
+  }
+
+  VoidCallback? _wrapAsyncToggle(
+    Future<bool> Function()? fn,
+    ValueChanged<bool> apply,
+  ) {
+    if (fn == null) return null;
+    return () async {
+      final next = await fn();
+      if (mounted) setState(() => apply(next));
+    };
+  }
+
+  Widget _buildActiveSheet(bool isWide) {
+    final panel = _activePanel!;
+    final req = widget.request;
+    final delegate = req?.sessionDelegate;
+    final (title, child) = switch (panel) {
+      _ReaderPanel.outline || _ReaderPanel.marks => (
+        panel == _ReaderPanel.outline ? '目录与标注' : '书签与批注',
+        NovelTocMarksSheet(
+          outline: _outline,
+          marks: _marks,
+          currentOffset: _currentOffset,
+          initialTab: panel == _ReaderPanel.marks ? 1 : 0,
+          seriesTitle: req?.seriesTitle,
+          onOpenSeriesToc: req?.onOpenSeriesToc,
+          onJumpOffset: _jumpToOffset,
+          onAddBookmark: _addBookmarkAtCurrent,
+          onAddHighlightNote: _showAddHighlightDialog,
+          onDeleteMark: (id) =>
+              setState(() => _marks.removeWhere((m) => m.id == id)),
+          onClose: _closePanel,
+        ),
+      ),
+      _ReaderPanel.search => (
+        '搜索正文',
+        NovelSearchSheet(
+          onSearch: _runSearch,
+          onJumpOffset: _jumpToOffset,
+          onClose: _closePanel,
+        ),
+      ),
+      _ReaderPanel.settings => (
+        '排版与主题',
+        NovelTypographySettingsPanel(
+          preferences: widget.preferences,
+          initialSection: _settingsInitialSection,
+        ),
+      ),
+      _ReaderPanel.more => (
+        '更多操作',
+        NovelMorePanel(
+          authorName: req?.authorName,
+          seriesTitle: req?.seriesTitle,
+          autoScrolling: _autoScrolling,
+          ttsActive: _ttsActive,
+          bookmarked: _bookmarked,
+          kept: _kept,
+          watchLater: _watchLater,
+          onToggleAutoScroll: _toggleAutoScroll,
+          onStopTts: () => _stopTts(hideBar: true),
+          onAddBookmark: _addBookmarkAtCurrent,
+          onCopyTxt: () => _copyExport(markdown: false),
+          onCopyMarkdown: () => _copyExport(markdown: true),
+          onClose: _closePanel,
+          onOpenSeriesToc: req?.onOpenSeriesToc,
+          onPrevChapter: req?.onOpenPrevChapter,
+          onNextChapter: req?.onOpenNextChapter,
+          onToggleBookmark: _wrapAsyncToggle(
+            delegate?.onToggleBookmark,
+            (v) => _bookmarked = v,
+          ),
+          onToggleKeep: _wrapAsyncToggle(
+            delegate?.onToggleKeep,
+            (v) => _kept = v,
+          ),
+          onToggleWatchLater: _wrapAsyncToggle(
+            delegate?.onToggleWatchLater,
+            (v) => _watchLater = v,
+          ),
+          onOpenInBubble: delegate?.onOpenInBubble,
+          onExportTxt: req?.onExportTxt,
+          onOpenMergeStudio: req?.onOpenMergeStudio,
+          onOpenAuthor: delegate?.onOpenAuthor,
+        ),
+      ),
+    };
+    return NovelExpressiveSheet(
+      title: title,
+      isWide: isWide,
+      onClose: _closePanel,
+      child: child,
+    );
   }
 
   @override
@@ -739,15 +685,27 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     final delegate = req?.sessionDelegate;
     final paper = prefs.resolvePaper(scheme);
     final ink = prefs.resolveInk(scheme);
-    final isDarkPaper =
-        ThemeData.estimateBrightnessForColor(paper) == Brightness.dark;
+    final isDarkPaper = prefs.isDarkFor(scheme);
     final canPop = ModalRoute.of(context)?.canPop ?? false;
-    final progressPct = '${(_progress * 100).clamp(0, 100).toStringAsFixed(1)}%';
-    final progressLabel = prefs.readingMode == NovelReadingMode.scroll
-        ? '阅读进度 $progressPct'
-        : '第 ${_paginatedPageIndex + 1} / $_paginatedTotalPages 页 · $progressPct';
+    final progressPct = '${(_progress * 100).clamp(0, 100).round()}%';
+    final progressPillText = prefs.readingMode == NovelReadingMode.scroll
+        ? progressPct
+        : '${_paginatedPageIndex + 1}/$_paginatedTotalPages';
+    final onToggleBookmark = _wrapAsyncToggle(
+      delegate?.onToggleBookmark,
+      (v) => _bookmarked = v,
+    );
+    final onToggleKeep = _wrapAsyncToggle(
+      delegate?.onToggleKeep,
+      (v) => _kept = v,
+    );
+    final onToggleWatchLater = _wrapAsyncToggle(
+      delegate?.onToggleWatchLater,
+      (v) => _watchLater = v,
+    );
+    final chromeVisible = _controlsVisible && _activePanel == null;
 
-    Widget surface;
+    final Widget surface;
     if (prefs.readingMode == NovelReadingMode.scroll) {
       surface = NovelScrollSurface(
         blocks: _blocks,
@@ -762,8 +720,13 @@ class _NovelReaderViewState extends State<NovelReaderView> {
             : null,
         onTapZone: _handleTapZone,
         onJumpToPageNumber: _jumpToPageNumber,
-        onTapParagraphTranslate: _showTranslateDialog,
-        onImageTapPreview: _showImagePreview,
+        onTapParagraphTranslate: (t) => showNovelTranslateDialog(context, t),
+        onImageTapPreview: (u, k) => showNovelImagePreviewDialog(
+          context,
+          request: req,
+          url: u,
+          keyId: k,
+        ),
         onOffsetChanged: (offset, progress) {
           if (_currentOffset != offset || (_progress - progress).abs() > 0.004) {
             setState(() {
@@ -816,160 +779,211 @@ class _NovelReaderViewState extends State<NovelReaderView> {
           dim: prefs.dimLevel,
           child: ColoredBox(
             color: paper,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                surface,
-                if (!_controlsVisible)
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: (req?.reserveTopTrailingSpace ?? false) ? 156 : 0,
-                    child: NovelReaderAmbientBar(
-                      leftText: _currentChapterTitle(),
-                      rightText: prefs.readingMode.label,
-                      inkColor: ink,
-                      isTop: true,
-                      onTap: () => setState(() => _controlsVisible = true),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isWide = constraints.maxWidth >= 720;
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    surface,
+                    if (!_controlsVisible)
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: (req?.reserveTopTrailingSpace ?? false) ? 156 : 0,
+                        child: NovelReaderAmbientBar(
+                          leftText: _currentChapterTitle(),
+                          rightText: prefs.readingMode.label,
+                          inkColor: ink,
+                          isTop: true,
+                          onTap: () => setState(() => _controlsVisible = true),
+                        ),
+                      ),
+                    if (!_controlsVisible)
+                      Positioned(
+                        bottom: 0,
+                        left: 0,
+                        right: 0,
+                        child: NovelReaderAmbientBar(
+                          leftText: _autoScrolling
+                              ? '自动滚屏中 · 点击暂停'
+                              : (req?.authorName ?? ''),
+                          rightText: progressPct,
+                          inkColor: ink,
+                          isTop: false,
+                          onTap: () => _autoScrolling
+                              ? _stopAutoScroll()
+                              : setState(() => _controlsVisible = true),
+                        ),
+                      ),
+                    Align(
+                      alignment: Alignment.topLeft,
+                      child: NovelFloatingHeaderPill(
+                        visible: _controlsVisible,
+                        title: req?.title ?? '小说阅读器',
+                        authorName: req?.authorName,
+                        seriesTitle: req?.seriesTitle,
+                        reserveTopTrailingSpace:
+                            req?.reserveTopTrailingSpace ?? false,
+                        canPop: canPop,
+                        onBack: () => Navigator.of(context).maybePop(),
+                        onOpenAuthor: delegate?.onOpenAuthor,
+                        onOpenSeriesToc: req?.onOpenSeriesToc,
+                        onOpenInBubble: delegate?.onOpenInBubble,
+                      ),
                     ),
-                  ),
-                if (!_controlsVisible)
-                  Positioned(
-                    bottom: 0,
-                    left: 0,
-                    right: 0,
-                    child: NovelReaderAmbientBar(
-                      leftText: _autoScrolling ? '自动滚屏中 · 点击暂停' : (req?.authorName ?? ''),
-                      rightText: progressPct,
-                      inkColor: ink,
-                      isTop: false,
-                      onTap: () {
-                        if (_autoScrolling) {
-                          _stopAutoScroll();
-                        } else {
-                          setState(() => _controlsVisible = true);
-                        }
-                      },
+                    if (isWide)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: NovelFloatingSideRail(
+                          visible: chromeVisible,
+                          isDarkPaper: isDarkPaper,
+                          bookmarked: _bookmarked,
+                          kept: _kept,
+                          watchLater: _watchLater,
+                          marksCount: _marks.length,
+                          ttsActive: _ttsActive,
+                          hasSeries: (req?.seriesTitle ?? '').isNotEmpty,
+                          onOpenToc: () => _openPanel(_ReaderPanel.outline),
+                          onOpenSearch: () => _openPanel(_ReaderPanel.search),
+                          onOpenMarks: () => _openPanel(_ReaderPanel.marks),
+                          onToggleTts: _toggleTts,
+                          onToggleDayNight: () => prefs.toggleDayNight(
+                            isDarkPaper ? Brightness.dark : Brightness.light,
+                          ),
+                          onOpenTypography: () =>
+                              _openPanel(_ReaderPanel.settings),
+                          onOpenMore: () => _openPanel(_ReaderPanel.more),
+                          onToggleBookmark: onToggleBookmark,
+                          onToggleKeep: onToggleKeep,
+                          onToggleWatchLater: onToggleWatchLater,
+                          onOpenSeriesToc: req?.onOpenSeriesToc,
+                        ),
+                      ),
+                    Align(
+                      alignment: Alignment.bottomCenter,
+                      child: SafeArea(
+                        top: false,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_ttsActive &&
+                                  _ttsIndex < _ttsSentences.length) ...[
+                                NovelTtsFloatingPill(
+                                  playing: _ttsPlaying,
+                                  sentenceIndex: _ttsIndex,
+                                  sentenceCount: _ttsSentences.length,
+                                  previewText: _ttsSentences[_ttsIndex].text,
+                                  speed: prefs.ttsSpeed,
+                                  onPrev: _ttsIndex > 0
+                                      ? () {
+                                          setState(() => _ttsIndex--);
+                                          _jumpToOffset(
+                                            _ttsSentences[_ttsIndex].start,
+                                          );
+                                          if (_ttsPlaying) _scheduleTtsTick();
+                                        }
+                                      : null,
+                                  onPlayPause: () {
+                                    if (_ttsPlaying) {
+                                      _stopTts();
+                                    } else {
+                                      setState(() => _ttsPlaying = true);
+                                      _scheduleTtsTick();
+                                    }
+                                  },
+                                  onNext: _ttsIndex + 1 < _ttsSentences.length
+                                      ? () {
+                                          setState(() => _ttsIndex++);
+                                          _jumpToOffset(
+                                            _ttsSentences[_ttsIndex].start,
+                                          );
+                                          if (_ttsPlaying) _scheduleTtsTick();
+                                        }
+                                      : null,
+                                  onCycleSpeed: () {
+                                    const speeds = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
+                                    final i = speeds.indexWhere(
+                                      (s) => (s - prefs.ttsSpeed).abs() < 0.05,
+                                    );
+                                    prefs.setTtsSpeed(
+                                      speeds[(i + 1) % speeds.length],
+                                    );
+                                  },
+                                  onOpenVoiceSettings: () => _openPanel(
+                                    _ReaderPanel.settings,
+                                    settingsSection: 2,
+                                  ),
+                                  onClose: () => _stopTts(hideBar: true),
+                                ),
+                                const SizedBox(height: 8),
+                              ],
+                              AnimatedSlide(
+                                offset: chromeVisible
+                                    ? Offset.zero
+                                    : const Offset(0, 0.8),
+                                duration: const Duration(milliseconds: 260),
+                                curve: const Cubic(0.22, 1.0, 0.36, 1.0),
+                                child: AnimatedOpacity(
+                                  opacity: chromeVisible ? 1 : 0,
+                                  duration: const Duration(milliseconds: 180),
+                                  child: IgnorePointer(
+                                    ignoring: !chromeVisible,
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        NovelFloatingScrubberCapsule(
+                                          progress: _progress,
+                                          progressPillText: progressPillText,
+                                          paperColor: paper,
+                                          imageMarkers: _imageMarkers,
+                                          request: req,
+                                          onScrubProgress: _scrubProgress,
+                                          onJumpToMarker: _jumpToImageMarker,
+                                          onPrevChapter: req?.onOpenPrevChapter,
+                                          onNextChapter: req?.onOpenNextChapter,
+                                        ),
+                                        if (!isWide) ...[
+                                          const SizedBox(height: 8),
+                                          NovelCompactFloatingToolbar(
+                                            isDarkPaper: isDarkPaper,
+                                            bookmarked: _bookmarked,
+                                            ttsActive: _ttsActive,
+                                            onOpenToc: () =>
+                                                _openPanel(_ReaderPanel.outline),
+                                            onOpenSearch: () =>
+                                                _openPanel(_ReaderPanel.search),
+                                            onToggleTts: _toggleTts,
+                                            onToggleDayNight: () =>
+                                                prefs.toggleDayNight(
+                                                  isDarkPaper
+                                                      ? Brightness.dark
+                                                      : Brightness.light,
+                                                ),
+                                            onOpenMore: () =>
+                                                _openPanel(_ReaderPanel.more),
+                                            onOpenTypography: () => _openPanel(
+                                              _ReaderPanel.settings,
+                                            ),
+                                            onToggleBookmark: onToggleBookmark,
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                if (_ttsActive && _ttsIndex < _ttsSentences.length)
-                  Positioned(
-                    left: 12,
-                    right: 12,
-                    bottom: _controlsVisible ? 186 : 36,
-                    child: NovelTtsFloatingBar(
-                      playing: _ttsPlaying,
-                      sentenceIndex: _ttsIndex,
-                      sentenceCount: _ttsSentences.length,
-                      previewText: _ttsSentences[_ttsIndex].text,
-                      speed: prefs.ttsSpeed,
-                      onPrev: _ttsIndex > 0
-                          ? () {
-                              setState(() => _ttsIndex--);
-                              _jumpToOffset(_ttsSentences[_ttsIndex].start);
-                              if (_ttsPlaying) _scheduleTtsTick();
-                            }
-                          : null,
-                      onPlayPause: () {
-                        if (_ttsPlaying) {
-                          _stopTts();
-                        } else {
-                          setState(() => _ttsPlaying = true);
-                          _scheduleTtsTick();
-                        }
-                      },
-                      onNext: _ttsIndex + 1 < _ttsSentences.length
-                          ? () {
-                              setState(() => _ttsIndex++);
-                              _jumpToOffset(_ttsSentences[_ttsIndex].start);
-                              if (_ttsPlaying) _scheduleTtsTick();
-                            }
-                          : null,
-                      onCycleSpeed: () {
-                        const speeds = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
-                        final i = speeds.indexWhere(
-                          (s) => (s - prefs.ttsSpeed).abs() < 0.05,
-                        );
-                        prefs.setTtsSpeed(speeds[(i + 1) % speeds.length]);
-                      },
-                      onClose: () => _stopTts(hideBar: true),
-                    ),
-                  ),
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: NovelReaderTopBar(
-                    visible: _controlsVisible,
-                    title: req?.title ?? '小说阅读器',
-                    authorName: req?.authorName,
-                    seriesTitle: req?.seriesTitle,
-                    inkColor: ink,
-                    paperColor: paper,
-                    reserveTopTrailingSpace:
-                        req?.reserveTopTrailingSpace ?? false,
-                    canPop: canPop,
-                    bookmarked: _bookmarked,
-                    kept: _kept,
-                    watchLater: _watchLater,
-                    onBack: () => Navigator.of(context).maybePop(),
-                    onSearch: _showSearchSheet,
-                    onAddBookmark: _addBookmarkAtCurrent,
-                    onCopyTxt: () => _copyExport(markdown: false),
-                    onCopyMarkdown: () => _copyExport(markdown: true),
-                    onToggleBookmark: delegate?.onToggleBookmark == null
-                        ? null
-                        : () async {
-                            final next = await delegate!.onToggleBookmark!();
-                            if (mounted) setState(() => _bookmarked = next);
-                          },
-                    onToggleKeep: delegate?.onToggleKeep == null
-                        ? null
-                        : () async {
-                            final next = await delegate!.onToggleKeep!();
-                            if (mounted) setState(() => _kept = next);
-                          },
-                    onToggleWatchLater: delegate?.onToggleWatchLater == null
-                        ? null
-                        : () async {
-                            final next = await delegate!.onToggleWatchLater!();
-                            if (mounted) setState(() => _watchLater = next);
-                          },
-                    onOpenAuthor: delegate?.onOpenAuthor,
-                    onOpenSeriesToc: req?.onOpenSeriesToc,
-                    onOpenInBubble: delegate?.onOpenInBubble,
-                    onExportTxt: req?.onExportTxt,
-                    onOpenMergeStudio: req?.onOpenMergeStudio,
-                  ),
-                ),
-                Positioned(
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  child: NovelReaderBottomBar(
-                    visible: _controlsVisible,
-                    paperColor: paper,
-                    progress: _progress,
-                    progressLabel: progressLabel,
-                    isDarkPaper: isDarkPaper,
-                    autoScrolling: _autoScrolling,
-                    ttsActive: _ttsActive,
-                    imageCount: _imageCount,
-                    onScrubProgress: _scrubProgress,
-                    onOpenToc: _showTocSheet,
-                    onOpenSearch: _showSearchSheet,
-                    onToggleTts: _toggleTts,
-                    onOpenTypography: _showTypographySheet,
-                    onToggleAutoScroll: _toggleAutoScroll,
-                    onToggleDayNight: () => prefs.toggleDayNight(
-                      isDarkPaper ? Brightness.dark : Brightness.light,
-                    ),
-                    onAddBookmark: _addBookmarkAtCurrent,
-                    onPrevChapter: req?.onOpenPrevChapter,
-                    onNextChapter: req?.onOpenNextChapter,
-                  ),
-                ),
-              ],
+                    if (_activePanel != null) _buildActiveSheet(isWide),
+                  ],
+                );
+              },
             ),
           ),
         ),
