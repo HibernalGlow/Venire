@@ -210,11 +210,25 @@ class _VenireAppState extends State<VenireApp> {
 
   void _setThemePackId(String packId) {
     if (_themePackId == packId) return;
+    var presetChanged = false;
     setState(() {
       _themePackId = packId;
+      // 从 EnergyUI 切回 Expressive 时，若此前 preset 停留在 energy 哨兵值，
+      // 恢复为跟随系统动态取色（关闭动态取色时回落 ptiloSage），避免 Expressive
+      // 被锁死在 Energy 蓝种子色上。
+      if (packId == ExpressiveThemePack.packId &&
+          _preset == VenirePalettePreset.energy) {
+        _preset = _useDynamicColor
+            ? VenirePalettePreset.system
+            : VenirePalettePreset.ptiloSage;
+        presetChanged = true;
+      }
       _syncController();
     });
     widget.onThemePackIdChanged?.call(packId);
+    if (presetChanged) {
+      widget.onPresetChanged?.call(_preset);
+    }
   }
 
   void _setThemeMode(ThemeMode mode) {
@@ -237,11 +251,19 @@ class _VenireAppState extends State<VenireApp> {
 
   void _setUseDynamicColor(bool enabled) {
     if (_useDynamicColor == enabled) return;
+    var presetChanged = false;
     setState(() {
       _useDynamicColor = enabled;
+      if (enabled && _preset == VenirePalettePreset.energy) {
+        _preset = VenirePalettePreset.system;
+        presetChanged = true;
+      }
       _syncController();
     });
     widget.onUseDynamicColorChanged?.call(enabled);
+    if (presetChanged) {
+      widget.onPresetChanged?.call(_preset);
+    }
   }
 
   void _setMotionTier(VenireMotionTier tier) {
