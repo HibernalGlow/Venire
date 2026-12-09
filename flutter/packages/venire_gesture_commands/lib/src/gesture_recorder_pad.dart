@@ -8,7 +8,8 @@ import 'gesture_models.dart';
 /// 可复用的手势测试与自定义手势录制画板（1:1 复刻 CMP `GestureRecorderPad`）。
 ///
 /// - 测试模式：绘制单笔轨迹并在下方实时显示命中的模板符号、名称、置信度与方向链；
-/// - 录制模式：抬笔后通过 [onStrokeCaptured] 回调原始 [VenireGestureStroke] 供宿主保存为自定义模板。
+/// - 录制模式：抬笔后通过 [onStrokeCaptured] 回调原始 [VenireGestureStroke] 供宿主保存为自定义模板；
+/// - 轨迹采样通过 `CustomPainter(repaint: _strokeVersion)` 直接重绘，零 `setState` 卡顿。
 class VenireGestureRecorderPad extends StatefulWidget {
   const VenireGestureRecorderPad({
     super.key,
@@ -37,17 +38,23 @@ class VenireGestureRecorderPad extends StatefulWidget {
 class _VenireGestureRecorderPadState extends State<VenireGestureRecorderPad> {
   final List<Offset> _points = <Offset>[];
   final List<VenireGesturePoint> _raw = <VenireGesturePoint>[];
+  final ValueNotifier<int> _strokeVersion = ValueNotifier<int>(0);
   VenireGestureRecognitionResult? _lastResult;
   int? _activePointer;
+  bool _hasStroke = false;
+
+  @override
+  void dispose() {
+    _strokeVersion.dispose();
+    super.dispose();
+  }
 
   void _onPointerDown(PointerDownEvent event) {
     if (_activePointer != null) return;
     _activePointer = event.pointer;
-    setState(() {
-      _points
-        ..clear()
-        ..add(event.localPosition);
-    });
+    _points
+      ..clear()
+      ..add(event.localPosition);
     _raw
       ..clear()
       ..add(
@@ -57,6 +64,10 @@ class _VenireGestureRecorderPadState extends State<VenireGestureRecorderPad> {
           timestampMs: event.timeStamp.inMilliseconds,
         ),
       );
+    _strokeVersion.value++;
+    if (!_hasStroke) {
+      setState(() => _hasStroke = true);
+    }
   }
 
   void _onPointerMove(PointerMoveEvent event) {
@@ -64,7 +75,7 @@ class _VenireGestureRecorderPadState extends State<VenireGestureRecorderPad> {
     final pos = event.localPosition;
     final prev = _points.isNotEmpty ? _points.last : null;
     if (prev == null || (pos - prev).distance >= 3.0) {
-      setState(() => _points.add(pos));
+      _points.add(pos);
       _raw.add(
         VenireGesturePoint(
           x: pos.dx,
@@ -72,6 +83,7 @@ class _VenireGestureRecorderPadState extends State<VenireGestureRecorderPad> {
           timestampMs: event.timeStamp.inMilliseconds,
         ),
       );
+      _strokeVersion.value++;
     }
   }
 
@@ -120,7 +132,7 @@ class _VenireGestureRecorderPadState extends State<VenireGestureRecorderPad> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                if (_points.isEmpty)
+                if (!_hasStroke)
                   Center(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
@@ -133,16 +145,18 @@ class _VenireGestureRecorderPadState extends State<VenireGestureRecorderPad> {
                       ),
                     ),
                   ),
-                if (_points.length >= 2)
-                  CustomPaint(
-                    painter: VenireGestureTrailPainter(
-                      points: List<Offset>.of(_points, growable: false),
-                      strokeColor: scheme.primary,
-                      glowColor: scheme.primary.withValues(alpha: 0.25),
-                      strokeWidth: 4.0,
-                      glowWidth: 12.0,
+                ExcludeSemantics(
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      painter: _RecorderPadTrailPainter(
+                        points: _points,
+                        repaint: _strokeVersion,
+                        strokeColor: scheme.primary,
+                        glowColor: scheme.primary.withValues(alpha: 0.25),
+                      ),
                     ),
                   ),
+                ),
               ],
             ),
           ),
@@ -187,5 +201,36 @@ class _VenireGestureRecorderPadState extends State<VenireGestureRecorderPad> {
         ],
       ],
     );
+  }
+}
+
+class _RecorderPadTrailPainter extends CustomPainter {
+  const _RecorderPadTrailPainter({
+    required this.points,
+    required Listenable repaint,
+    required this.strokeColor,
+    required this.glowColor,
+  }) : super(repaint: repaint);
+
+  final List<Offset> points;
+  final Color strokeColor;
+  final Color glowColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (points.length < 2) return;
+    VenireGestureTrailPainter(
+      points: points,
+      strokeColor: strokeColor,
+      glowColor: glowColor,
+      strokeWidth: 4.0,
+      glowWidth: 12.0,
+    ).paint(canvas, size);
+  }
+
+  @override
+  bool shouldRepaint(covariant _RecorderPadTrailPainter oldDelegate) {
+    return oldDelegate.strokeColor != strokeColor ||
+        oldDelegate.glowColor != glowColor;
   }
 }

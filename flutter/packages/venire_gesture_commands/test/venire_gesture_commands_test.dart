@@ -146,6 +146,7 @@ void main() {
       await store.hydrate();
 
       final dispatched = <String>[];
+      var childBuilds = 0;
       await tester.pumpWidget(
         _wrapTest(
           VenireGestureCommandHost(
@@ -154,10 +155,16 @@ void main() {
               dispatched.add(actionId);
               return true;
             },
-            child: const SizedBox.expand(),
+            child: Builder(
+              builder: (_) {
+                childBuilds++;
+                return const SizedBox.expand();
+              },
+            ),
           ),
         ),
       );
+      expect(childBuilds, 1);
 
       // 1. 短按右键（移动距离 < kTouchSlop）不触发手势
       final shortRight = await tester.startGesture(
@@ -170,7 +177,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(dispatched, isEmpty);
 
-      // 2. 右键拖拽画圈触发手势并显示结果 HUD 胶囊
+      // 2. 右键拖拽画圈触发手势并显示结果 HUD 胶囊（且全程 0 次重建 child 子树）
       final dragRight = await tester.startGesture(
         const Offset(200, 120),
         kind: PointerDeviceKind.mouse,
@@ -190,6 +197,7 @@ void main() {
       await dragRight.up();
       await tester.pump();
       expect(dispatched, ['rossi.bookmark_chapter']);
+      expect(childBuilds, 1);
       expect(
         find.byKey(const ValueKey('venire_gesture_hud_capsule')),
         findsOneWidget,
@@ -197,6 +205,7 @@ void main() {
       // 等待结果胶囊自动淡出
       await tester.pump(const Duration(milliseconds: 700));
       await tester.pumpAndSettle();
+      expect(childBuilds, 1);
     });
 
     testWidgets('触屏短滑放行滚动，长按 220ms 后拖拽触发手势', (tester) async {

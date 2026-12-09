@@ -10,11 +10,10 @@ import 'gesture_models.dart';
 
 /// 通用无冲突手势命令宿主容器（1:1 复刻 CMP `GestureCommandHost`）。
 ///
-/// 直接包裹任意页面或工作区：
-/// - 桌面鼠标：右键拖拽（短按放行右键菜单）或 Alt/Option + 左键拖拽；
-/// - 移动触屏：长按 220ms 震动反馈后不抬手直接绘制，不干扰正常滚动；
-/// - 绘制期间渲染平滑二次贝塞尔发光轨迹 + 顶部实时 HUD 胶囊；
-/// - 抬笔后调用 Rust 识别引擎并按 [activeScopes] 优先级分发业务动作。
+/// 性能与无障碍树隔离保证：
+/// - 绘制期间轨迹采样完全通过 `CustomPainter(repaint: ...)` 直接重绘，零 `setState`、零子树重建；
+/// - 绝不在 `widget.child` 外层动态切换 `AbsorbPointer`（避免破坏 macOS `ui::AXTree` 语义树导致卡顿）；
+/// - 顶部 HUD 胶囊通过局部 `ValueListenableBuilder` + `ExcludeSemantics` 独立更新。
 class VenireGestureCommandHost extends StatefulWidget {
   const VenireGestureCommandHost({
     super.key,
@@ -60,6 +59,11 @@ class _VenireGestureCommandHostState extends State<VenireGestureCommandHost>
   final List<VenireGesturePoint> _rawPoints = <VenireGesturePoint>[];
 
   late final AnimationController _trailFadeCtrl;
+  final ValueNotifier<int> _trailVersion = ValueNotifier<int>(0);
+  final ValueNotifier<bool> _isDrawingNotifier = ValueNotifier<bool>(false);
+  final ValueNotifier<VenireGestureHudSnapshot?> _hudNotifier =
+      ValueNotifier<VenireGestureHudSnapshot?>(null);
+  late final Listenable _trailRepaint;
 
   int? _trackingPointer;
   Offset? _downPosition;
@@ -68,10 +72,9 @@ class _VenireGestureCommandHostState extends State<VenireGestureCommandHost>
   Timer? _longPressTimer;
   Timer? _resultHoldTimer;
 
-  bool _isDrawing = false;
+  bool get _isDrawing => _isDrawingNotifier.value;
   int _previewCounter = 0;
   int _previewGeneration = 0;
-  VenireGestureHudSnapshot? _hudSnapshot;
 
   bool get _effectiveEnabled => widget.enabled ?? widget.store.enabled;
   bool get _effectiveShowLiveHud =>
@@ -87,6 +90,7 @@ class _VenireGestureCommandHostState extends State<VenireGestureCommandHost>
       duration: widget.style.trailFadeDuration,
       value: 0.0,
     );
+    _trailRepaint = Listenable.merge([_trailFadeCtrl, _trailVersion]);
   }
 
   @override
@@ -105,6 +109,9 @@ class _VenireGestureCommandHostState extends State<VenireGestureCommandHost>
     _longPressTimer?.cancel();
     _resultHoldTimer?.cancel();
     _trailFadeCtrl.dispose();
+    _trailVersion.dispose();
+    _isDrawingNotifier.dispose();
+    _hudNotifier.dispose();
     super.dispose();
   }
 
@@ -173,7 +180,6 @@ class _VenireGestureCommandHostState extends State<VenireGestureCommandHost>
       final dist = (pos - _downPosition!).distance;
       if (_pendingMode is LongPressThenDragActivation) {
         if (dist > kTouchSlop) {
-          // 触屏未满长按阈值即移动 → 放行给正常滚动
           _cancelTracking();
         }
         return;
@@ -186,9 +192,8 @@ class _VenireGestureCommandHostState extends State<VenireGestureCommandHost>
 
     final last = _livePoints.isNotEmpty ? _livePoints.last : null;
     if (last == null || (pos - last).distance >= 4.0) {
-      setState(() {
-        _livePoints.add(pos);
-      });
+      _livePoints.add(pos);
+      _trailVersion.value++;
       _rawPoints.add(VenireGesturePoint(x: pos.dx, y: pos.dy, timestampMs: ts));
       _previewCounter++;
       if (_effectiveShowLiveHud && _previewCounter % 4 == 0) {
@@ -207,9 +212,7 @@ class _VenireGestureCommandHostState extends State<VenireGestureCommandHost>
     if (!_isDrawing) return;
 
     final captured = List<VenireGesturePoint>.of(_rawPoints);
-    setState(() {
-      _isDrawing = false;
-    });
+    _isDrawingNotifier.value = false;
     _trailFadeCtrl.reverse();
     unawaited(_finishStroke(VenireGestureStroke(captured)));
   }
@@ -225,10 +228,8 @@ class _VenireGestureCommandHostState extends State<VenireGestureCommandHost>
     _pendingMode = null;
     _downPosition = null;
     if (_isDrawing) {
-      setState(() {
-        _isDrawing = false;
-        _hudSnapshot = null;
-      });
+      _isDrawingNotifier.value = false;
+      _hudNotifier.value = null;
       _trailFadeCtrl.reverse();
     }
   }
@@ -259,9 +260,8 @@ class _VenireGestureCommandHostState extends State<VenireGestureCommandHost>
     }
     _previewCounter = 0;
     _previewGeneration++;
-    setState(() {
-      _isDrawing = true;
-    });
+    _isDrawingNotifier.value = true;
+    _trailVersion.value++;
     _trailFadeCtrl.forward(from: 0.0);
   }
 
@@ -278,7 +278,7 @@ class _VenireGestureCommandHostState extends State<VenireGestureCommandHost>
         VenireGestureStrings.forLocale(Localizations.maybeLocaleOf(context));
     final hud = _buildPreviewHud(res, strings);
     if (hud != null) {
-      setState(() => _hudSnapshot = hud);
+      _hudNotifier.value = hud;
     }
   }
 
@@ -297,21 +297,22 @@ class _VenireGestureCommandHostState extends State<VenireGestureCommandHost>
           widget.strings ??
           VenireGestureStrings.forLocale(Localizations.maybeLocaleOf(context));
       final hud = _buildResultHud(result, strings);
-      setState(() => _hudSnapshot = hud);
+      _hudNotifier.value = hud;
       _resultHoldTimer?.cancel();
       if (hud != null) {
         _resultHoldTimer = Timer(widget.style.resultHoldDuration, () {
           if (!mounted || _isDrawing) return;
-          setState(() {
-            _hudSnapshot = null;
-            _livePoints.clear();
-          });
+          _hudNotifier.value = null;
+          _livePoints.clear();
+          _trailVersion.value++;
         });
       } else {
-        setState(() => _livePoints.clear());
+        _livePoints.clear();
+        _trailVersion.value++;
       }
     } else {
-      setState(() => _livePoints.clear());
+      _livePoints.clear();
+      _trailVersion.value++;
     }
   }
 
@@ -389,50 +390,103 @@ class _VenireGestureCommandHostState extends State<VenireGestureCommandHost>
       child: Stack(
         fit: StackFit.passthrough,
         children: [
-          AbsorbPointer(absorbing: _isDrawing, child: widget.child),
+          widget.child,
+          // 仅在绘制中以透明顶层屏障拦截指针，绝不改动 widget.child 的语义树。
           Positioned.fill(
-            child: IgnorePointer(
-              child: AnimatedBuilder(
-                animation: _trailFadeCtrl,
-                builder: (context, _) {
-                  final alpha = _trailFadeCtrl.value;
-                  if (alpha <= 0.01 || _livePoints.length < 2) {
-                    return const SizedBox.shrink();
-                  }
-                  return CustomPaint(
-                    painter: VenireGestureTrailPainter(
-                      points: List<Offset>.of(_livePoints, growable: false),
-                      strokeColor: strokeColor.withValues(
-                        alpha: strokeColor.a * alpha,
-                      ),
-                      glowColor: glowColor.withValues(
-                        alpha: glowColor.a * alpha,
-                      ),
-                      strokeWidth: widget.style.strokeWidth,
-                      glowWidth: widget.style.glowWidth,
-                    ),
-                  );
-                },
+            child: ExcludeSemantics(
+              child: ValueListenableBuilder<bool>(
+                valueListenable: _isDrawingNotifier,
+                builder: (_, drawing, _) => drawing
+                    ? const AbsorbPointer(child: SizedBox.expand())
+                    : const SizedBox.shrink(),
               ),
             ),
           ),
-          if (_effectiveShowLiveHud && _hudSnapshot != null)
-            Positioned(
-              top: 28,
-              left: 16,
-              right: 16,
-              child: IgnorePointer(
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: widget.hudBuilder != null
-                      ? widget.hudBuilder!(context, _hudSnapshot!)
-                      : _DefaultGestureHud(snapshot: _hudSnapshot!),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ExcludeSemantics(
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _LiveGestureTrailPainter(
+                      points: _livePoints,
+                      fadeAnimation: _trailFadeCtrl,
+                      repaint: _trailRepaint,
+                      strokeColor: strokeColor,
+                      glowColor: glowColor,
+                      strokeWidth: widget.style.strokeWidth,
+                      glowWidth: widget.style.glowWidth,
+                    ),
+                  ),
                 ),
               ),
             ),
+          ),
+          Positioned(
+            top: 28,
+            left: 16,
+            right: 16,
+            child: IgnorePointer(
+              child: ExcludeSemantics(
+                child: ValueListenableBuilder<VenireGestureHudSnapshot?>(
+                  valueListenable: _hudNotifier,
+                  builder: (context, snapshot, _) {
+                    if (!_effectiveShowLiveHud || snapshot == null) {
+                      return const SizedBox.shrink();
+                    }
+                    return Align(
+                      alignment: Alignment.topCenter,
+                      child: widget.hudBuilder != null
+                          ? widget.hudBuilder!(context, snapshot)
+                          : _DefaultGestureHud(snapshot: snapshot),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
+  }
+}
+
+class _LiveGestureTrailPainter extends CustomPainter {
+  const _LiveGestureTrailPainter({
+    required this.points,
+    required this.fadeAnimation,
+    required Listenable repaint,
+    required this.strokeColor,
+    required this.glowColor,
+    required this.strokeWidth,
+    required this.glowWidth,
+  }) : super(repaint: repaint);
+
+  final List<Offset> points;
+  final Animation<double> fadeAnimation;
+  final Color strokeColor;
+  final Color glowColor;
+  final double strokeWidth;
+  final double glowWidth;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final alpha = fadeAnimation.value;
+    if (alpha <= 0.01 || points.length < 2) return;
+    VenireGestureTrailPainter(
+      points: points,
+      strokeColor: strokeColor.withValues(alpha: strokeColor.a * alpha),
+      glowColor: glowColor.withValues(alpha: glowColor.a * alpha),
+      strokeWidth: strokeWidth,
+      glowWidth: glowWidth,
+    ).paint(canvas, size);
+  }
+
+  @override
+  bool shouldRepaint(covariant _LiveGestureTrailPainter oldDelegate) {
+    return oldDelegate.strokeColor != strokeColor ||
+        oldDelegate.glowColor != glowColor ||
+        oldDelegate.strokeWidth != strokeWidth ||
+        oldDelegate.glowWidth != glowWidth;
   }
 }
 
@@ -445,51 +499,46 @@ class _DefaultGestureHud extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 140),
-      child: Material(
-        key: const ValueKey('venire_gesture_hud_capsule'),
-        elevation: 4,
-        borderRadius: BorderRadius.circular(999),
-        color: snapshot.isRecognized
-            ? scheme.primaryContainer
-            : scheme.surfaceContainerHigh,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (snapshot.symbol.isNotEmpty) ...[
-                Text(
-                  snapshot.symbol,
-                  style: tt.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: snapshot.isRecognized
-                        ? scheme.onPrimaryContainer
-                        : scheme.onSurface,
-                  ),
-                ),
-                const SizedBox(width: 10),
-              ],
+    return Material(
+      key: const ValueKey('venire_gesture_hud_capsule'),
+      elevation: 4,
+      borderRadius: BorderRadius.circular(999),
+      color: snapshot.isRecognized
+          ? scheme.primaryContainer
+          : scheme.surfaceContainerHigh,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (snapshot.symbol.isNotEmpty) ...[
               Text(
-                snapshot.title,
-                style: tt.labelLarge?.copyWith(
+                snapshot.symbol,
+                style: tt.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
                   color: snapshot.isRecognized
                       ? scheme.onPrimaryContainer
-                      : scheme.onSurfaceVariant,
+                      : scheme.onSurface,
                 ),
               ),
-              if (snapshot.subtitle.isNotEmpty) ...[
-                const SizedBox(width: 10),
-                Text(
-                  snapshot.subtitle,
-                  style: tt.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
+              const SizedBox(width: 10),
             ],
-          ),
+            Text(
+              snapshot.title,
+              style: tt.labelLarge?.copyWith(
+                color: snapshot.isRecognized
+                    ? scheme.onPrimaryContainer
+                    : scheme.onSurfaceVariant,
+              ),
+            ),
+            if (snapshot.subtitle.isNotEmpty) ...[
+              const SizedBox(width: 10),
+              Text(
+                snapshot.subtitle,
+                style: tt.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ],
+          ],
         ),
       ),
     );
