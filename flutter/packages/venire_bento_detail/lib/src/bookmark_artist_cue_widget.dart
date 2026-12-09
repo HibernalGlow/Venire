@@ -63,6 +63,7 @@ class BookmarkArtistAnchor extends StatefulWidget {
     required this.onToggleBookmark,
     required this.onOpenArtist,
     this.placement = BookmarkArtistCuePlacement.startAttached,
+    this.compact = false,
   });
 
   final BookmarkArtistCueStore store;
@@ -73,6 +74,10 @@ class BookmarkArtistAnchor extends StatefulWidget {
   final VoidCallback onToggleBookmark;
   final VoidCallback onOpenArtist;
   final BookmarkArtistCuePlacement placement;
+
+  /// 紧凑尺寸：按钮收敛到 32dp / 图标 16dp，用于卡片 OVERLAY 浮层的
+  /// 窄高度预算（对齐 CMP `PtiloExpressiveBookmarkButton(size = 32.dp)`）。
+  final bool compact;
 
   @override
   State<BookmarkArtistAnchor> createState() => _BookmarkArtistAnchorState();
@@ -365,11 +370,15 @@ class _BookmarkArtistAnchorState extends State<BookmarkArtistAnchor>
         child: IconButton(
           icon: Icon(
             widget.bookmarked ? Icons.favorite : Icons.favorite_border,
-            size: 18,
+            size: widget.compact ? 16 : 18,
             color: widget.bookmarked
                 ? const Color(0xFF81D4C2)
                 : Colors.white70,
           ),
+          padding: widget.compact ? EdgeInsets.zero : null,
+          constraints: widget.compact
+              ? const BoxConstraints.tightFor(width: 32, height: 32)
+              : null,
           tooltip: '收藏（${tokens.styleId} 联体画师胶囊）',
           onPressed: _handleTap,
         ),
