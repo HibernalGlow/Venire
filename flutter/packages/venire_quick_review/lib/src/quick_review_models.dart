@@ -230,6 +230,8 @@ final class QuickReviewController extends ChangeNotifier {
   final List<QuickReviewBatchSnapshot> _batchHistory = [];
   int _batchHistoryIndex = -1;
   final Map<String, QuickReviewReadState> _statuses = {};
+  final Map<String, Set<int>> _seenPages = {};
+  final Map<String, bool> _ignoreBookmarkRead = {};
   final List<({String workId, QuickReviewReadState prev})> _undoStack = [];
   int _batchSeq = 0;
   int? _resetWatermarkMs;
@@ -242,9 +244,18 @@ final class QuickReviewController extends ChangeNotifier {
   bool get busy => _busy;
   String? get error => _error;
   Map<String, QuickReviewReadState> get statuses => Map.unmodifiable(_statuses);
+  Map<String, Set<int>> get seenPages => {
+    for (final e in _seenPages.entries) e.key: Set.unmodifiable(e.value),
+  };
   bool get canUndo => _undoStack.isNotEmpty;
   int? get resetWatermarkMs => _resetWatermarkMs;
   Map<String, int> get resetTombstones => Map.unmodifiable(_resetTombstones);
+
+  Set<int> seenPagesOf(String workId) =>
+      Set.unmodifiable(_seenPages[workId] ?? const <int>{});
+
+  bool ignoresBookmarkRead(String workId) =>
+      _ignoreBookmarkRead[workId] == true;
 
   QuickReviewBatchSnapshot? get currentBatch =>
       (_batchHistoryIndex >= 0 && _batchHistoryIndex < _batchHistory.length)
@@ -265,7 +276,8 @@ final class QuickReviewController extends ChangeNotifier {
       final st = _statuses[id] ?? QuickReviewReadState.unread;
       if (st == QuickReviewReadState.read ||
           st == QuickReviewReadState.viewed ||
-          st == QuickReviewReadState.skipped) {
+          st == QuickReviewReadState.skipped ||
+          (_seenPages[id]?.isNotEmpty ?? false)) {
         count++;
       }
     }
@@ -292,6 +304,14 @@ final class QuickReviewController extends ChangeNotifier {
         },
     ],
     'statuses': {for (final e in _statuses.entries) e.key: e.value.name},
+    'seenPages': {
+      for (final e in _seenPages.entries)
+        if (e.value.isNotEmpty) e.key: (e.value.toList()..sort()),
+    },
+    'ignoreBookmarkRead': {
+      for (final e in _ignoreBookmarkRead.entries)
+        if (e.value) e.key: true,
+    },
     'undoStack': [
       for (final u in _undoStack) {'workId': u.workId, 'prev': u.prev.name},
     ],
@@ -316,6 +336,8 @@ final class QuickReviewController extends ChangeNotifier {
     int? resetWatermarkMs;
     final batchHistory = <QuickReviewBatchSnapshot>[];
     final statuses = <String, QuickReviewReadState>{};
+    final seenPages = <String, Set<int>>{};
+    final ignoreBookmarkRead = <String, bool>{};
     final undoStack = <({String workId, QuickReviewReadState prev})>[];
     final resetTombstones = <String, int>{};
 
@@ -403,6 +425,30 @@ final class QuickReviewController extends ChangeNotifier {
         }
       }
 
+      final seenRaw = json['seenPages'];
+      if (seenRaw is Map) {
+        for (final entry in seenRaw.entries) {
+          if (entry.value is List) {
+            final set = <int>{
+              for (final p in entry.value as List)
+                if (p is num && p.toInt() >= 0) p.toInt(),
+            };
+            if (set.isNotEmpty) {
+              seenPages['${entry.key}'] = set;
+            }
+          }
+        }
+      }
+
+      final ignoreBmRaw = json['ignoreBookmarkRead'];
+      if (ignoreBmRaw is Map) {
+        for (final entry in ignoreBmRaw.entries) {
+          if (entry.value == true) {
+            ignoreBookmarkRead['${entry.key}'] = true;
+          }
+        }
+      }
+
       final undoRaw = json['undoStack'];
       if (undoRaw is List) {
         for (final u in undoRaw) {
@@ -438,6 +484,12 @@ final class QuickReviewController extends ChangeNotifier {
     _statuses
       ..clear()
       ..addAll(statuses);
+    _seenPages
+      ..clear()
+      ..addAll(seenPages);
+    _ignoreBookmarkRead
+      ..clear()
+      ..addAll(ignoreBookmarkRead);
     _undoStack
       ..clear()
       ..addAll(undoStack);
@@ -648,7 +700,114 @@ final class QuickReviewController extends ChangeNotifier {
     return '$src:$wt:$workId';
   }
 
-  final Map<String, Set<int>> _seenPages = {};
+  /// 1:1 对齐原版 Ptilo `QuickReviewActivityStore.recordSeenPage` + `QuickReviewReadFilter`：
+  /// - 记录单页已看（`seenPages`），单页作品看过第 0 页即升为 `read`；
+  /// - 多页作品仅看首张记为 `viewed`（部分已读），看完所有页后自动升为 `read`；
+  /// - 同步清除该作品的重重置墓碑，使后续云同步与 Rust 过滤立即可见。
+  bool recordSeenPage(
+    String workId,
+    int pageIndex, {
+    int pageCount = 1,
+  }) {
+    final id = workId.trim();
+    if (id.isEmpty || pageIndex < 0) return false;
+    final total = pageCount < 1 ? 1 : pageCount;
+    final pages = _seenPages.putIfAbsent(id, () => <int>{});
+    final added = pages.add(pageIndex);
+    final clearedTombstone = _resetTombstones.remove(id) != null;
+    final prev = _statuses[id] ?? QuickReviewReadState.unread;
+    var next = prev;
+    if (prev != QuickReviewReadState.skipped) {
+      final allSeen = Iterable<int>.generate(total).every(pages.contains);
+      if (allSeen) {
+        next = QuickReviewReadState.read;
+      } else if (prev == QuickReviewReadState.unread) {
+        next = QuickReviewReadState.viewed;
+      }
+    }
+    final statusChanged = next != prev;
+    if (!added && !statusChanged && !clearedTombstone) return false;
+    if (statusChanged) {
+      _statuses[id] = next;
+    }
+    notifyListeners();
+    _persistSnapshot();
+    return true;
+  }
+
+  /// 1:1 对齐原版 Ptilo `QuickReviewReadFilter`：收藏作品即视为已看过首张（单图直接已读，多图首张已看）。
+  bool recordBookmarked(String workId, {int pageCount = 1}) {
+    final id = workId.trim();
+    if (id.isEmpty) return false;
+    final clearedIgnore = _ignoreBookmarkRead.remove(id) != null;
+    final recorded = recordSeenPage(id, 0, pageCount: pageCount);
+    if (!recorded && clearedIgnore) {
+      notifyListeners();
+      _persistSnapshot();
+      return true;
+    }
+    return recorded;
+  }
+
+  /// 计算作品的有效已看页集合（融合 `seenPages`、`viewed` 兜底首张与收藏首张语义）。
+  Set<int> effectiveSeenPages(
+    String workId, {
+    bool isBookmarked = false,
+  }) {
+    final st = _statuses[workId] ?? QuickReviewReadState.unread;
+    if (st == QuickReviewReadState.unread &&
+        _resetTombstones.containsKey(workId)) {
+      return const <int>{};
+    }
+    final pages = <int>{...?_seenPages[workId]};
+    if (st == QuickReviewReadState.viewed && pages.isEmpty) {
+      pages.add(0);
+    }
+    if (isBookmarked && !ignoresBookmarkRead(workId)) {
+      pages.add(0);
+    }
+    return pages;
+  }
+
+  /// 1:1 对齐原版 Ptilo `QuickReviewWorkState.firstUnseen`：
+  /// 返回该作品第一张尚未看过的页码；若已全部看完或已跳过则返回 null。
+  int? firstUnseenPage(
+    String workId,
+    int pageCount, {
+    bool isBookmarked = false,
+  }) {
+    final st = _statuses[workId] ?? QuickReviewReadState.unread;
+    if (st == QuickReviewReadState.read || st == QuickReviewReadState.skipped) {
+      return null;
+    }
+    final total = pageCount < 1 ? 1 : pageCount;
+    final seen = effectiveSeenPages(workId, isBookmarked: isBookmarked);
+    for (var p = 0; p < total; p++) {
+      if (!seen.contains(p)) return p;
+    }
+    return null;
+  }
+
+  /// 1:1 对齐原版 Ptilo `followingImageBadges` 的作品级已读角标文案。
+  String? readBadgeLabel(
+    String workId, {
+    int pageCount = 1,
+    bool isBookmarked = false,
+  }) {
+    final st = _statuses[workId] ?? QuickReviewReadState.unread;
+    if (st == QuickReviewReadState.skipped) return '已跳过';
+    final total = pageCount < 1 ? 1 : pageCount;
+    if (st == QuickReviewReadState.read) return '已读';
+    final seen = effectiveSeenPages(workId, isBookmarked: isBookmarked);
+    if (seen.isEmpty) return null;
+    if (Iterable<int>.generate(total).every(seen.contains)) {
+      return '已读';
+    }
+    if (total > 1) {
+      return '已看 ${seen.length}/${total}P';
+    }
+    return '已读';
+  }
 
   QuickReviewReadState markPageSeen(
     String workId,
@@ -657,18 +816,16 @@ final class QuickReviewController extends ChangeNotifier {
     String sourceId = 'pixiv',
     String workType = 'illust',
   }) {
-    final key = compositeWorkKey(workId, sourceId: sourceId, workType: workType);
-    final pages = _seenPages.putIfAbsent(key, () => <int>{});
-    pages.add(pageIndex);
-    final target = pages.length >= (pageCount < 1 ? 1 : pageCount)
-        ? QuickReviewReadState.read
-        : QuickReviewReadState.viewed;
-    markWorkStatus(key, target);
-    return target;
+    final key = (sourceId == 'pixiv' && workType == 'illust')
+        ? workId
+        : compositeWorkKey(workId, sourceId: sourceId, workType: workType);
+    recordSeenPage(key, pageIndex, pageCount: pageCount);
+    return _statuses[key] ?? QuickReviewReadState.unread;
   }
 
   /// 按作用域重置已读状态（GAP-REV-003）：
   /// - 任意重置均使 `_undoStack` 失效并记录墓碑与水位线；
+  /// - 同时清空逐页 `seenPages` 并置 `ignoreBookmarkRead`，允许已收藏作品重新进入回顾；
   /// - `currentBatch` 仅移除/重置当前批次，保留历史栈中的其他批次；
   /// - `account` 清空当前账号的全部批次历史与非跳过已读状态。
   void resetRead(QuickReviewResetScope scope) {
@@ -676,11 +833,16 @@ final class QuickReviewController extends ChangeNotifier {
     final targets = switch (scope) {
       QuickReviewResetScope.currentBatch =>
         currentBatch?.workIds.toSet() ?? const <String>{},
-      QuickReviewResetScope.account => _statuses.keys.toSet(),
+      QuickReviewResetScope.account => {
+        ..._statuses.keys,
+        ..._seenPages.keys,
+      },
     };
     for (final id in targets) {
       if (_statuses[id] != QuickReviewReadState.skipped) {
         _statuses[id] = QuickReviewReadState.unread;
+        _seenPages.remove(id);
+        _ignoreBookmarkRead[id] = true;
         _resetTombstones[id] = nowMs;
       }
     }
