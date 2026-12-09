@@ -1,5 +1,8 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
+import 'venire_energy_shader_bridge.dart';
 import 'venire_energy_theme.dart';
 import 'venire_energy_tokens.dart';
 import 'widgets/energy_decorators.dart';
@@ -145,6 +148,18 @@ class _VenireEnergyButtonState extends State<VenireEnergyButton>
                     builder: (context, _) {
                       final t = _sweepCtrl.value;
                       if (t <= 0.0 || t >= 1.0) return const SizedBox.shrink();
+                      final program = VenireEnergyShaderBridge.I.sweepProgram;
+                      if (program != null) {
+                        return CustomPaint(
+                          painter: VenireEnergySweepPainter(
+                            program: program,
+                            t: t,
+                            mode: 0,
+                            core: activeFamily.ignitionCore,
+                            edge: activeFamily.ignitionEdge,
+                          ),
+                        );
+                      }
                       final pos = -0.4 + t * 1.8;
                       return DecoratedBox(
                         decoration: BoxDecoration(
@@ -246,10 +261,70 @@ class VenireEnergyProgressBar extends StatelessWidget {
                       ),
                 color: settled ? VenireEnergyTokens.greenBase : null,
               ),
+              child: (settled ||
+                      VenireEnergyShaderBridge.I.sweepProgram == null)
+                  ? null
+                  : CustomPaint(
+                      painter: VenireEnergySweepPainter(
+                        program: VenireEnergyShaderBridge.I.sweepProgram!,
+                        t: 1.0,
+                        mode: 1,
+                        core: activeFamily.ignitionCore,
+                        edge: activeFamily.ignitionEdge,
+                        alpha: 0.9,
+                      ),
+                    ),
             );
           },
         ),
       ),
     );
   }
+}
+
+/// Paints the one-shot `energy_sweep.frag` effect.
+/// [mode] 0 = button sweep, 1 = progress-bar leading edge.
+class VenireEnergySweepPainter extends CustomPainter {
+  const VenireEnergySweepPainter({
+    required this.program,
+    required this.t,
+    required this.mode,
+    required this.core,
+    required this.edge,
+    this.alpha = 1.0,
+  });
+
+  final ui.FragmentProgram program;
+  final double t;
+  final double mode;
+  final Color core;
+  final Color edge;
+  final double alpha;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final shader = program.fragmentShader()
+      ..setFloat(0, size.width)
+      ..setFloat(1, size.height)
+      ..setFloat(2, t)
+      ..setFloat(3, mode)
+      ..setFloat(4, core.r)
+      ..setFloat(5, core.g)
+      ..setFloat(6, core.b)
+      ..setFloat(7, edge.r)
+      ..setFloat(8, edge.g)
+      ..setFloat(9, edge.b)
+      ..setFloat(10, alpha);
+    canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
+  }
+
+  @override
+  bool shouldRepaint(covariant VenireEnergySweepPainter old) =>
+      old.t != t ||
+      old.mode != mode ||
+      old.core != core ||
+      old.edge != edge ||
+      old.alpha != alpha ||
+      !identical(old.program, program);
 }

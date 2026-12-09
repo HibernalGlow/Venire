@@ -13,6 +13,7 @@ dependencies:
   flutter_staggered_grid_view: ^0.7.0
   easy_refresh: ^4.0.0
   salomon_bottom_bar: 3.3.2
+  pie_menu: ^3.8.3
   material_3_expressive: ^1.2.3
   material_ui: ^1.11.1
   m3e_collection: ^0.3.7
@@ -33,3 +34,4 @@ flutter:
     - shaders/adapters/flutter/radial_voice_beacon.frag
     - shaders/adapters/flutter/borealis_dome.frag
     - shaders/adapters/flutter/thinking_morph.frag
+    - shaders/adapters/flutter/energy_sweep.frag

@@ -68,6 +68,12 @@ class _VenireEnergyFloatingDockState extends State<VenireEnergyFloatingDock>
     duration: const Duration(milliseconds: 180),
     reverseDuration: const Duration(milliseconds: 260),
   );
+
+  /// Looping phase (0→1) driving the flowing / breathing under-glow aura.
+  late final AnimationController _glowController = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 8),
+  );
   final GlobalKey _hostKey = GlobalKey();
   bool _dragging = false;
   bool _settling = false;
@@ -160,11 +166,21 @@ class _VenireEnergyFloatingDockState extends State<VenireEnergyFloatingDock>
     super.initState();
     _fromIndex = widget.selectedIndex;
     _toIndex = widget.selectedIndex;
+    if (!widget.reduceMotion) _glowController.repeat();
   }
 
   @override
   void didUpdateWidget(covariant VenireEnergyFloatingDock oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.reduceMotion != widget.reduceMotion) {
+      if (widget.reduceMotion) {
+        _glowController
+          ..stop()
+          ..value = 0.0;
+      } else {
+        _glowController.repeat();
+      }
+    }
     // The drag gesture owns the capsule while active / settling to its target.
     if (_dragging || (_settling && widget.selectedIndex == _settleTarget)) {
       _fromIndex = widget.selectedIndex;
@@ -199,6 +215,7 @@ class _VenireEnergyFloatingDockState extends State<VenireEnergyFloatingDock>
     _slideController.dispose();
     _posController.dispose();
     _liftController.dispose();
+    _glowController.dispose();
     super.dispose();
   }
 
@@ -229,6 +246,7 @@ class _VenireEnergyFloatingDockState extends State<VenireEnergyFloatingDock>
                           child: CustomPaint(
                             painter: _EnergyDockUnderGlowPainter(
                               isDark: isDark,
+                              phase: _glowController,
                             ),
                           ),
                         ),
@@ -564,9 +582,13 @@ class _EnergyDockItemState extends State<_EnergyDockItem>
 /// atmospheric under-glow with zero stepped rings or hard borders, isolated in
 /// its own [RepaintBoundary] so sliding indicator repaints never re-blur it).
 class _EnergyDockUnderGlowPainter extends CustomPainter {
-  const _EnergyDockUnderGlowPainter({required this.isDark});
+  _EnergyDockUnderGlowPainter({required this.isDark, required this.phase})
+    : super(repaint: phase);
 
   final bool isDark;
+
+  /// 0→1 looping phase; repaints this layer only (no widget rebuilds).
+  final Animation<double> phase;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -580,11 +602,16 @@ class _EnergyDockUnderGlowPainter extends CustomPainter {
       rect,
       Radius.circular(size.height / 2),
     );
-    final alpha = isDark ? 0.22 : 0.16;
+    final t = phase.value;
+    final breath = 0.5 + 0.5 * math.sin(t * 2 * math.pi * 2);
+    final alpha = (isDark ? 0.22 : 0.16) * (0.8 + 0.35 * breath);
+    final blur = (isDark ? 18.0 : 16.0) + 4.0 * breath;
     final paint = Paint()
       ..shader = LinearGradient(
         begin: Alignment.centerLeft,
         end: Alignment.centerRight,
+        tileMode: TileMode.mirror,
+        transform: _GlowFlowTransform(t),
         colors: [
           VenireEnergyAccentFamily.blue.ambientGlow.withValues(alpha: alpha),
           VenireEnergyAccentFamily.red.ambientGlow.withValues(alpha: alpha),
@@ -592,13 +619,25 @@ class _EnergyDockUnderGlowPainter extends CustomPainter {
           VenireEnergyAccentFamily.green.ambientGlow.withValues(alpha: alpha),
         ],
       ).createShader(rect)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, isDark ? 18.0 : 16.0);
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur);
     canvas.drawRRect(rrect, paint);
   }
 
   @override
   bool shouldRepaint(covariant _EnergyDockUnderGlowPainter oldDelegate) =>
-      oldDelegate.isDark != isDark;
+      oldDelegate.isDark != isDark || oldDelegate.phase != phase;
+}
+
+/// Slides the mirrored 4-color gradient horizontally by two widths per loop,
+/// so the hue band flows seamlessly without a visible seam.
+class _GlowFlowTransform extends GradientTransform {
+  const _GlowFlowTransform(this.t);
+
+  final double t;
+
+  @override
+  Matrix4? transform(Rect bounds, {TextDirection? textDirection}) =>
+      Matrix4.translationValues(bounds.width * 2 * t, 0, 0);
 }
 
 /// Paints the continuous sliding luminous energy capsule directly behind the
