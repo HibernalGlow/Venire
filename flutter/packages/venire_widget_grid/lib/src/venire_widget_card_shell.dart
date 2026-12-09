@@ -4,11 +4,32 @@ import 'package:venire_widget_board/venire_widget_board.dart';
 
 import 'card_layout_scope.dart';
 
-/// 统一的小组件卡片外框（合并原 `PtiloMeWidgetCardShell` 与 `PtiloSearchWidgetCardShell`）。
+/// 向子树小组件外壳自动注入 Layer 3 外观检查器触发回调（支持编辑态点击与常态右键直达）。
+class VenireWidgetInspectScope extends InheritedWidget {
+  const VenireWidgetInspectScope({
+    super.key,
+    required this.onInspect,
+    required super.child,
+  });
+
+  final VoidCallback onInspect;
+
+  static VoidCallback? maybeOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<VenireWidgetInspectScope>()
+      ?.onInspect;
+
+  @override
+  bool updateShouldNotify(VenireWidgetInspectScope oldWidget) =>
+      onInspect != oldWidget.onInspect;
+}
+
+/// 统一的小组件容器外壳（支持 ADR-0027 Content-first Spatial Widgets 三层模型）。
 ///
-/// - 统一按 [WidgetAccentRole] 映射主/次/三色调色板与超椭圆外框（[VenireShapes.extraLarge]）；
-/// - 支持固定高度网格槽位（`expandBody: true`）与流式自适应高度（`expandBody: false`）；
-/// - 当树中存在 [CardLayoutScope] 且 [useCardLayoutScope] 为 true 时，自动接入标题拖拽与右下角缩放手柄。
+/// - **Layer 1 · Content Surface**：支持 `card` / `tinted` / `borderless` / `transparent` /
+///   `expressiveShape`（MD3E 异形裁剪）以及 `ambient`（无强制标题栏）/ `minimal` / `header`；
+/// - **Layer 2 · Interaction Overlay**：编辑态下在 `ambient` / 异形 / 无边框模式下以零重排叠加层
+///   悬浮展示组件元数据标题、编辑控制条、整卡拖拽句柄与右下角缩放手柄，不挤压底层展示内容；
+/// - 完全向后兼容存量调用（默认 `surfaceStyle: WidgetSurfaceStyle.card`、`chromeMode: WidgetChromeMode.header`）。
 class VenireWidgetCardShell extends StatelessWidget {
   const VenireWidgetCardShell({
     super.key,
@@ -19,6 +40,9 @@ class VenireWidgetCardShell extends StatelessWidget {
     this.badgeText,
     required this.accentRole,
     this.iconShape = M3EShapeKind.cookie7Sided,
+    this.surfaceStyle = WidgetSurfaceStyle.card,
+    this.chromeMode = WidgetChromeMode.header,
+    this.surfaceShape,
     this.isEditing = false,
     this.onCardTap,
     this.trailing,
@@ -26,6 +50,7 @@ class VenireWidgetCardShell extends StatelessWidget {
     this.openFullViewTooltip,
     this.extraTrailing,
     this.editControls,
+    this.onInspect,
     this.badgeUsesAccent = false,
     this.hideBadgeWhenEditing = true,
     this.expandBody = true,
@@ -41,6 +66,9 @@ class VenireWidgetCardShell extends StatelessWidget {
   final String? badgeText;
   final WidgetAccentRole accentRole;
   final M3EShapeKind? iconShape;
+  final WidgetSurfaceStyle surfaceStyle;
+  final WidgetChromeMode chromeMode;
+  final M3EShapeKind? surfaceShape;
   final bool isEditing;
   final VoidCallback? onCardTap;
   final Widget? trailing;
@@ -48,12 +76,33 @@ class VenireWidgetCardShell extends StatelessWidget {
   final String? openFullViewTooltip;
   final Widget? extraTrailing;
   final Widget? editControls;
+  final VoidCallback? onInspect;
   final bool badgeUsesAccent;
   final bool hideBadgeWhenEditing;
   final bool expandBody;
   final EdgeInsetsGeometry padding;
   final bool useCardLayoutScope;
   final Widget child;
+
+  static const List<(String token, String label, M3EShapeKind kind)>
+  expressiveShapeCatalog = [
+    ('clover4Leaf', '四叶草', M3EShapeKind.clover4Leaf),
+    ('cookie7Sided', '七边饼干', M3EShapeKind.cookie7Sided),
+    ('cookie9Sided', '九边饼干', M3EShapeKind.cookie9Sided),
+    ('sunny', '太阳', M3EShapeKind.sunny),
+    ('flower', '花瓣', M3EShapeKind.flower),
+    ('softBurst', '柔星', M3EShapeKind.softBurst),
+    ('arch', '拱门', M3EShapeKind.arch),
+    ('circle', '正圆', M3EShapeKind.circle),
+  ];
+
+  static M3EShapeKind? resolveShapeKind(String? token) {
+    if (token == null || token.isEmpty) return null;
+    for (final entry in expressiveShapeCatalog) {
+      if (entry.$1 == token) return entry.$3;
+    }
+    return null;
+  }
 
   static (Color bg, Color fg) resolveAccentColors(
     ColorScheme scheme,
@@ -106,14 +155,52 @@ class VenireWidgetCardShell extends StatelessWidget {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final layoutScope =
-        useCardLayoutScope ? CardLayoutScope.maybeOf(context) : null;
-    final effectiveEditing = isEditing || (layoutScope?.editing ?? false);
-    final (accentBg, accentFg) = resolveAccentColors(scheme, accentRole);
+  Widget _buildHeader(
+    BuildContext context,
+    ColorScheme scheme,
+    Color accentBg,
+    Color accentFg,
+    bool effectiveEditing,
+    CardLayoutScope? layoutScope,
+  ) {
     final resolvedTrailing = _resolveTrailing(scheme, effectiveEditing);
+    final showBadge =
+        badgeText != null && (!hideBadgeWhenEditing || !effectiveEditing);
+
+    if (chromeMode == WidgetChromeMode.minimal) {
+      Widget minimal = Row(
+        children: [
+          Icon(icon, size: 15, color: accentFg),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          if (showBadge) ...[
+            Text(
+              badgeText!,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: badgeUsesAccent ? accentFg : scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            if (resolvedTrailing != null) const SizedBox(width: 6),
+          ],
+          ?resolvedTrailing,
+        ],
+      );
+      if (layoutScope != null && effectiveEditing) {
+        minimal = layoutScope.wrapHeader(minimal);
+      }
+      return minimal;
+    }
 
     final iconBox = iconShape != null
         ? M3EShapeContainer(
@@ -133,9 +220,6 @@ class VenireWidgetCardShell extends StatelessWidget {
             alignment: Alignment.center,
             child: Icon(icon, size: 16, color: accentFg),
           );
-
-    final showBadge =
-        badgeText != null && (!hideBadgeWhenEditing || !effectiveEditing);
 
     Widget header = Row(
       children: [
@@ -189,53 +273,219 @@ class VenireWidgetCardShell extends StatelessWidget {
     if (layoutScope != null && effectiveEditing) {
       header = layoutScope.wrapHeader(header);
     }
+    return header;
+  }
+
+  /// Layer 2：无顶栏（Ambient）或无边框/异形模式下的零重排编辑叠加层。
+  Widget _buildAmbientEditOverlay(
+    BuildContext context,
+    ColorScheme scheme,
+    CardLayoutScope? layoutScope,
+  ) {
+    Widget topPill = Material(
+      color: scheme.surfaceContainerHighest.withValues(alpha: 0.92),
+      shape: const StadiumBorder(),
+      elevation: 1,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.drag_indicator_rounded, size: 14, color: scheme.primary),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            if (editControls != null) ...[
+              const SizedBox(width: 4),
+              editControls!,
+            ],
+          ],
+        ),
+      ),
+    );
+    if (layoutScope != null) {
+      topPill = layoutScope.wrapHeader(topPill);
+    }
+    return Positioned(
+      left: 8,
+      right: 8,
+      top: 8,
+      child: Align(alignment: Alignment.topLeft, child: topPill),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final layoutScope =
+        useCardLayoutScope ? CardLayoutScope.maybeOf(context) : null;
+    final effectiveEditing = isEditing || (layoutScope?.editing ?? false);
+    final effectiveInspect =
+        onInspect ?? VenireWidgetInspectScope.maybeOf(context);
+    final (accentBg, accentFg) = resolveAccentColors(scheme, accentRole);
+    final isAmbient = chromeMode == WidgetChromeMode.ambient;
+    final isFrameless = surfaceStyle == WidgetSurfaceStyle.borderless ||
+        surfaceStyle == WidgetSurfaceStyle.transparent;
+
+    // 无边框/透明模式在展示态去掉厚重内边距，让信息与卡片直接贴合网格边缘；编辑态恢复轻微留白便于选中与缩放。
+    final effectivePadding = isFrameless
+        ? (effectiveEditing
+              ? const EdgeInsets.all(10)
+              : const EdgeInsets.symmetric(horizontal: 2, vertical: 2))
+        : padding;
 
     final body = Padding(
-      padding: padding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: expandBody ? MainAxisSize.max : MainAxisSize.min,
-        children: [
-          header,
-          const SizedBox(height: 10),
-          if (expandBody) Expanded(child: child) else child,
-        ],
-      ),
+      padding: effectivePadding,
+      child: isAmbient
+          ? child
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: expandBody ? MainAxisSize.max : MainAxisSize.min,
+              children: [
+                _buildHeader(
+                  context,
+                  scheme,
+                  accentBg,
+                  accentFg,
+                  effectiveEditing,
+                  layoutScope,
+                ),
+                SizedBox(height: chromeMode == WidgetChromeMode.minimal ? 8 : 10),
+                if (expandBody) Expanded(child: child) else child,
+              ],
+            ),
     );
 
-    final borderSide = effectiveEditing
+    final effectiveTap = effectiveEditing ? effectiveInspect : onCardTap;
+    final interactiveBody = effectiveTap != null
+        ? InkWell(
+            onTap: effectiveTap,
+            child: body,
+          )
+        : body;
+
+    final Color surfaceColor = switch (surfaceStyle) {
+      WidgetSurfaceStyle.card => scheme.surfaceContainerLow,
+      WidgetSurfaceStyle.tinted => accentBg.withValues(alpha: 0.48),
+      WidgetSurfaceStyle.borderless => effectiveEditing
+          ? scheme.primaryContainer.withValues(alpha: 0.10)
+          : Colors.transparent,
+      WidgetSurfaceStyle.transparent => effectiveEditing
+          ? scheme.primaryContainer.withValues(alpha: 0.08)
+          : Colors.transparent,
+      WidgetSurfaceStyle.expressiveShape => accentBg.withValues(alpha: 0.72),
+    };
+
+    final BorderSide borderSide = effectiveEditing
         ? BorderSide(
-            color: scheme.primary.withValues(alpha: 0.6),
+            color: scheme.primary.withValues(alpha: 0.68),
             width: 1.5,
           )
-        : BorderSide(
-            color: scheme.outlineVariant.withValues(alpha: 0.32),
-            width: 1.0,
+        : switch (surfaceStyle) {
+            WidgetSurfaceStyle.card => BorderSide(
+              color: scheme.outlineVariant.withValues(alpha: 0.30),
+              width: 1.0,
+            ),
+            WidgetSurfaceStyle.tinted ||
+            WidgetSurfaceStyle.borderless ||
+            WidgetSurfaceStyle.transparent ||
+            WidgetSurfaceStyle.expressiveShape => BorderSide.none,
+          };
+
+    Widget surface;
+    if (surfaceStyle == WidgetSurfaceStyle.expressiveShape) {
+      final shapeKind = surfaceShape ?? iconShape ?? M3EShapeKind.clover4Leaf;
+      surface = LayoutBuilder(
+        key: cardKey,
+        builder: (context, constraints) {
+          final w = constraints.hasBoundedWidth ? constraints.maxWidth : 160.0;
+          final h = constraints.hasBoundedHeight ? constraints.maxHeight : 160.0;
+          // 保持 MD3E 异形比例自然舒展，避免超宽槽位把饼干/四叶草压扁。
+          final maxShapeW = (h * 1.42).clamp(120.0, w);
+          final shapeWidget = M3EShapeContainer(
+            kind: shapeKind,
+            width: maxShapeW,
+            height: h,
+            color: surfaceColor,
+            child: Material(
+              type: MaterialType.transparency,
+              child: interactiveBody,
+            ),
           );
+          final centered = maxShapeW < w - 4
+              ? Center(child: shapeWidget)
+              : shapeWidget;
+          if (!effectiveEditing) return centered;
+          return DecoratedBox(
+            decoration: ShapeDecoration(
+              color: scheme.primaryContainer.withValues(alpha: 0.08),
+              shape: RoundedSuperellipseBorder(
+                borderRadius: VenireShapes.islandRadius,
+                side: borderSide,
+              ),
+            ),
+            child: centered,
+          );
+        },
+      );
+    } else if (isFrameless && !effectiveEditing) {
+      surface = KeyedSubtree(
+        key: cardKey,
+        child: Material(
+          type: MaterialType.transparency,
+          child: interactiveBody,
+        ),
+      );
+    } else {
+      surface = Material(
+        key: cardKey,
+        type: surfaceColor == Colors.transparent && borderSide == BorderSide.none
+            ? MaterialType.transparency
+            : MaterialType.canvas,
+        color: surfaceColor,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: VenireShapes.islandRadius,
+          side: borderSide,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: interactiveBody,
+      );
+    }
 
-    Widget surface = Material(
-      key: cardKey,
-      color: scheme.surfaceContainerLow,
-      shape: RoundedSuperellipseBorder(
-        borderRadius: VenireShapes.islandRadius,
-        side: borderSide,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: onCardTap != null
-          ? InkWell(
-              onTap: effectiveEditing ? null : onCardTap,
-              child: body,
-            )
-          : body,
-    );
+    // 无顶栏（Ambient）或异形容器在编辑态下，支持整卡拖拽与 Layer 2 悬浮元数据覆盖，不挤压 Layer 1。
+    if (effectiveEditing && isAmbient && layoutScope != null) {
+      surface = layoutScope.wrapHeader(surface);
+    }
 
-    if (layoutScope?.resizeHandle != null) {
+    final needsOverlayStack =
+        layoutScope?.resizeHandle != null || (effectiveEditing && isAmbient);
+    if (needsOverlayStack) {
       surface = Stack(
         fit: expandBody ? StackFit.expand : StackFit.loose,
         children: [
           surface,
-          Positioned(right: 4, bottom: 4, child: layoutScope!.resizeHandle!),
+          if (effectiveEditing && isAmbient)
+            _buildAmbientEditOverlay(context, scheme, layoutScope),
+          if (layoutScope?.resizeHandle != null)
+            Positioned(right: 4, bottom: 4, child: layoutScope!.resizeHandle!),
         ],
+      );
+    }
+
+    // 桌面端常态下支持右键直达 Layer 3 外观检查器，无需先进入编辑模式。
+    if (effectiveInspect != null) {
+      surface = GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onSecondaryTap: effectiveInspect,
+        child: surface,
       );
     }
 

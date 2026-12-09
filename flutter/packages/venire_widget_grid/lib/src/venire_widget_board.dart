@@ -4,6 +4,8 @@ import 'package:venire_widget_board/venire_widget_board.dart';
 import 'card_layout_scope.dart';
 import 'grid.dart';
 import 'super_grid.dart';
+import 'venire_widget_card_shell.dart';
+import 'venire_widget_inspector.dart';
 import 'workspace_card_metrics.dart';
 
 typedef VenireAsyncSlotPacker = Future<WidgetPackResult?> Function(
@@ -11,7 +13,7 @@ typedef VenireAsyncSlotPacker = Future<WidgetPackResult?> Function(
   int columns,
 );
 
-/// Venire 全项目共用小组件编辑态控制条（前移 / 后移 / 跨度轮换）。
+/// Venire 全项目共用小组件编辑态控制条（Layer 3 检查器 / 前移 / 后移 / 跨度轮换）。
 class VenireWidgetEditControls extends StatelessWidget {
   const VenireWidgetEditControls({
     super.key,
@@ -20,8 +22,10 @@ class VenireWidgetEditControls extends StatelessWidget {
     required this.onMoveUp,
     required this.onMoveDown,
     required this.onCycleSpan,
+    this.onInspect,
     this.moveUpTooltip = '前移',
     this.moveDownTooltip = '后移',
+    this.inspectTooltip = '外观与样式',
   });
 
   final int colSpan;
@@ -29,14 +33,56 @@ class VenireWidgetEditControls extends StatelessWidget {
   final VoidCallback onMoveUp;
   final VoidCallback onMoveDown;
   final VoidCallback onCycleSpan;
+  final VoidCallback? onInspect;
   final String moveUpTooltip;
   final String moveDownTooltip;
+  final String inspectTooltip;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (onInspect != null) ...[
+          Tooltip(
+            message: inspectTooltip,
+            child: Material(
+              color: scheme.primaryContainer,
+              shape: const StadiumBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onInspect,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.palette_outlined,
+                        size: 13,
+                        color: scheme.onPrimaryContainer,
+                      ),
+                      const SizedBox(width: 3),
+                      Text(
+                        '外观',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: scheme.onPrimaryContainer,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 2),
+        ],
         IconButton(
           visualDensity: VisualDensity.compact,
           padding: EdgeInsets.zero,
@@ -154,7 +200,7 @@ class VenireWidgetBoardHeader extends StatelessWidget {
 
 /// Venire 全项目共用小组件网格看板（以 Rossi `SuperGrid` + `WorkspaceCardMetrics` + `CardLayoutScope` 为底座）。
 ///
-/// 供 Rossi、Ptilo、Prisma 等所有模块共享同一套排布、拖拽排序、右下角缩放、隐藏/恢复与跨度轮换引擎。
+/// 供 Rossi、Ptilo、Prisma 等所有模块共享同一套排布、拖拽排序、右下角缩放、Layer 3 检查器与跨度轮换引擎。
 class VenireWidgetBoard extends StatefulWidget {
   const VenireWidgetBoard({
     super.key,
@@ -177,6 +223,7 @@ class VenireWidgetBoard extends StatefulWidget {
     this.onRemoveCard,
     this.moveUpTooltip = '前移',
     this.moveDownTooltip = '后移',
+    this.titleResolver,
   });
 
   static const List<WidgetSpan> defaultCycleSpans = [
@@ -210,6 +257,7 @@ class VenireWidgetBoard extends StatefulWidget {
   final ValueChanged<String>? onRemoveCard;
   final String moveUpTooltip;
   final String moveDownTooltip;
+  final String Function(String id)? titleResolver;
 
   @override
   State<VenireWidgetBoard> createState() => _VenireWidgetBoardState();
@@ -251,6 +299,13 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
           final nextSpan = spans[(idx + 1) % spans.length];
           return p.copyWith(span: nextSpan);
         })
+        .toList(growable: false);
+    widget.onUpdatePlacements(next);
+  }
+
+  void _updateSinglePlacement(VenireWidgetPlacement updated) {
+    final next = widget.placements
+        .map((p) => p.id == updated.id ? updated : p)
         .toList(growable: false);
     widget.onUpdatePlacements(next);
   }
@@ -300,6 +355,7 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
     final visible = widget.placements
         .where((p) => p.visible)
         .toList(growable: false);
+    final placementById = {for (final p in visible) p.id: p};
     _syncAsyncPack(visible);
     final packed =
         (_asyncPacked != null &&
@@ -361,10 +417,13 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
                           cols: rect.colSpan,
                           rows: rect.rowSpan,
                         );
+                        final placement =
+                            placementById[rect.id] ??
+                            VenireWidgetPlacement(id: rect.id, span: span);
                         final scope = VenireWidgetScope(
                           id: rect.id,
                           effectiveSpan: span,
-                          declaredSpan: span,
+                          declaredSpan: placement.span,
                           widthDp:
                               rect.colSpan * cellW +
                               (rect.colSpan - 1) * widget.spacing,
@@ -372,17 +431,35 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
                               rect.rowSpan * widget.cellHeight +
                               (rect.rowSpan - 1) * widget.spacing,
                           isEditing: widget.isEditing,
+                          surfaceStyle: placement.surfaceStyle,
+                          chromeMode: placement.chromeMode,
+                          shapeToken: placement.shapeToken,
+                          groupId: placement.groupId,
+                        );
+                        void openInspector() => showVenireWidgetInspector(
+                          context,
+                          title: widget.titleResolver?.call(rect.id) ?? rect.id,
+                          placement: placement,
+                          availableSpans: availableSpansForColumns(
+                            supportedSpans: widget.cycleSpans,
+                            columns: widget.columns,
+                          ),
+                          onChanged: _updateSinglePlacement,
                         );
                         final editControls = VenireWidgetEditControls(
                           colSpan: rect.colSpan,
                           rowSpan: rect.rowSpan,
                           moveUpTooltip: widget.moveUpTooltip,
                           moveDownTooltip: widget.moveDownTooltip,
+                          onInspect: openInspector,
                           onMoveUp: () => _moveWidget(rect.id, -1),
                           onMoveDown: () => _moveWidget(rect.id, 1),
                           onCycleSpan: () => _cycleSpan(rect.id),
                         );
-                        return widget.itemBuilder(context, scope, editControls);
+                        return VenireWidgetInspectScope(
+                          onInspect: openInspector,
+                          child: widget.itemBuilder(context, scope, editControls),
+                        );
                       },
                     ),
                   ),
