@@ -166,12 +166,17 @@ class VenireExpressiveCarousel extends StatelessWidget {
 
           Widget stabilizeChild(Widget child, double nominalWidth) {
             final safeW = nominalWidth.clamp(48.0, 2400.0);
-            return RepaintBoundary(
-              child: OverflowBox(
-                minWidth: safeW,
-                maxWidth: safeW,
-                alignment: Alignment.center,
-                child: child,
+            // CarouselView 把 scrollCacheExtent 固定为 viewport(0)，离屏页会立即
+            // 被销毁；滑回时图片组件重建并重新走占位→淡入，表现为滑动闪烁。
+            // 借 SliverChildBuilderDelegate 默认的 addAutomaticKeepAlives 保活。
+            return VenireCarouselKeepAlive(
+              child: RepaintBoundary(
+                child: OverflowBox(
+                  minWidth: safeW,
+                  maxWidth: safeW,
+                  alignment: Alignment.center,
+                  child: child,
+                ),
               ),
             );
           }
@@ -231,5 +236,52 @@ class VenireExpressiveCarousel extends StatelessWidget {
         },
       ),
     );
+  }
+}
+
+/// 让 `CarouselView` 的离屏页保持存活，避免滑回时图片重建闪烁。
+/// 也供直接使用 `CarouselView` 的业务代码（如瀑布流多图卡）包裹子项复用。
+///
+/// [keepAlive] 可按页动态切换：调用方用 [isWithinKeepAliveWindow] 只保活
+/// 当前页前后 N 页，窗口外的页恢复为 SDK 默认回收，避免多页作品常驻内存。
+class VenireCarouselKeepAlive extends StatefulWidget {
+  const VenireCarouselKeepAlive({
+    super.key,
+    required this.child,
+    this.keepAlive = true,
+  });
+
+  final Widget child;
+  final bool keepAlive;
+
+  /// 默认保活窗口：当前页前后各 2 页。
+  static const int defaultWindow = 2;
+
+  static bool isWithinKeepAliveWindow(
+    int index,
+    int current, {
+    int window = defaultWindow,
+  }) => (index - current).abs() <= window;
+
+  @override
+  State<VenireCarouselKeepAlive> createState() =>
+      _VenireCarouselKeepAliveState();
+}
+
+class _VenireCarouselKeepAliveState extends State<VenireCarouselKeepAlive>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => widget.keepAlive;
+
+  @override
+  void didUpdateWidget(covariant VenireCarouselKeepAlive oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.keepAlive != widget.keepAlive) updateKeepAlive();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }
