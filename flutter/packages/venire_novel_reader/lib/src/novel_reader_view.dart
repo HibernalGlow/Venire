@@ -1,14 +1,17 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:night_reader/features/reader/features/settings/reader_settings_controller.dart';
+import 'package:night_reader/features/reader/screen/reader_page.dart'
+    as night_reader;
+import 'package:night_reader/features/reader/session/reader_open_target.dart';
 import 'package:night_reader_kernel/night_reader_kernel.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 
 import 'night_reader_document.dart';
-import 'night_reader_surface.dart';
-import 'novel_paginated_surface.dart';
 import 'novel_reader_chrome.dart';
 import 'novel_reader_controller.dart';
 import 'novel_reader_models.dart';
@@ -23,7 +26,8 @@ part 'novel_reader_surface_host.dart';
 
 enum _ReaderPanel { outline, marks, search, settings, more }
 
-/// Venire 的阅读界面，滚动和单页正文由 Night Reader 绘制。
+/// Venire 的阅读界面：直接嵌入 Night Reader 原版 [night_reader.ReaderPage]，
+/// 仅接管 MD3E 外壳、Pixiv 插图断点与宿主操作。
 class NovelReaderView extends StatefulWidget {
   const NovelReaderView({
     super.key,
@@ -45,14 +49,11 @@ class NovelReaderView extends StatefulWidget {
 
 class _NovelReaderViewState extends State<NovelReaderView> {
   final FocusNode _focusNode = FocusNode();
-  final _nightReader = NightReaderSurfaceController();
+  night_reader.ReaderEmbeddedShellScope? _shellScope;
   late NightReaderDocument _nightDocument;
-  bool _usesDualSurface = false;
-  final NovelPaginatedSurfaceController _paginatedSurface =
-      NovelPaginatedSurfaceController();
+  late ReaderOpenTarget _initialOpenTarget;
 
   NovelReaderController? _controller;
-  Map<int, String> _blockTexts = const {};
   List<NovelContentBlock> _blocks = const [];
   List<NovelOutlineEntry> _outline = const [];
   List<NovelImageMarker> _imageMarkers = const [];
@@ -61,10 +62,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   final List<NovelMarkItem> _marks = [];
   int _currentOffset = 0;
   double _progress = 0.0;
-  int _paginatedPageIndex = 0;
-  int _paginatedTotalPages = 1;
   (int, int)? _lastHostProgress;
-  bool _controlsVisible = true;
   _ReaderPanel? _activePanel;
   int _settingsInitialSection = 0;
 
@@ -77,10 +75,6 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   List<NovelTtsSentence> _ttsSentences = const [];
   int _ttsIndex = 0;
   Timer? _ttsTimer;
-
-  bool _autoScrolling = false;
-  Timer? _autoScrollTimer;
-  bool _autoScrollTickInFlight = false;
   Timer? _eyeCareTimer;
 
   @override
@@ -106,10 +100,9 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     if (oldWidget.request?.uri != widget.request?.uri ||
         oldWidget.contentText != widget.contentText) {
       _stopTts(hideBar: true);
-      _stopAutoScroll();
+      _detachScope();
       _controller?.dispose();
       _controller = null;
-      _blockTexts = const {};
       _currentOffset = 0;
       _progress = 0.0;
       _lastHostProgress = null;
@@ -118,6 +111,16 @@ class _NovelReaderViewState extends State<NovelReaderView> {
       _parseBlocks();
       _openRust();
     }
+  }
+
+  void _mutateState(VoidCallback fn) {
+    if (mounted) setState(fn);
+  }
+
+  void _detachScope() {
+    _shellScope?.progress.removeListener(_onNightProgressChanged);
+    _shellScope?.controlsVisible.removeListener(_onNightControlsChanged);
+    _shellScope = null;
   }
 
   void _syncRequestMeta() {
@@ -178,6 +181,11 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     final initPage = widget.request?.initialPage ?? 0;
     if (initPage > 0 && initPage < starts.length) {
       _currentOffset = starts[initPage];
+      _initialOpenTarget = ReaderOpenTarget.location(
+        _nightDocument.locationOf(_currentOffset),
+      );
+    } else {
+      _initialOpenTarget = ReaderOpenTarget.chapterStart(0);
     }
   }
 
@@ -189,7 +197,6 @@ class _NovelReaderViewState extends State<NovelReaderView> {
       c.dispose();
       return;
     }
-    final texts = await c.blockTexts();
     final info = await c.info();
     if (!mounted) {
       c.dispose();
@@ -215,7 +222,6 @@ class _NovelReaderViewState extends State<NovelReaderView> {
 
     setState(() {
       _controller = c;
-      _blockTexts = texts;
       if (rustOutline.isNotEmpty) _outline = rustOutline;
       _pageStarts = parsedStarts;
     });
@@ -223,6 +229,10 @@ class _NovelReaderViewState extends State<NovelReaderView> {
 
   void _onPrefsChanged() {
     _resetEyeCareTimer();
+    final scope = _shellScope;
+    if (scope != null) {
+      _syncPreferencesToNightReader(scope.host.settings);
+    }
     if (mounted) setState(() {});
   }
 
@@ -238,8 +248,8 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   }
 
   void _openPanel(_ReaderPanel panel, {int settingsSection = 0}) {
+    _shellScope?.host.menu.showControls();
     setState(() {
-      _controlsVisible = true;
       _settingsInitialSection = settingsSection;
       _activePanel = panel;
     });
@@ -253,19 +263,14 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     int offset,
     int page,
     int total,
-    double progress, {
-    bool dual = false,
-  }) {
-    if (!mounted || _usesDualSurface != dual) return;
-    if (_currentOffset == offset &&
-        _paginatedPageIndex == page &&
-        _paginatedTotalPages == total &&
-        (_progress - progress).abs() <= 0.004)
+    double progress,
+  ) {
+    if (!mounted) return;
+    if (_currentOffset == offset && (_progress - progress).abs() <= 0.004) {
       return;
+    }
     setState(() {
       _currentOffset = offset;
-      _paginatedPageIndex = page;
-      _paginatedTotalPages = total;
       _progress = progress;
     });
     _notifyProgressToDelegate();
@@ -283,32 +288,15 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     _sendHostProgress(onProgress, page, math.max(1, _pageStarts.length));
   }
 
-  void _handleTapZone(ReaderTapAction action) {
-    if (_activePanel != null) {
-      _closePanel();
-      return;
-    }
-    if (_controlsVisible) {
-      setState(() => _controlsVisible = false);
-      return;
-    }
-    switch (action) {
-      case ReaderTapAction.menu:
-        setState(() => _controlsVisible = true);
-      case ReaderTapAction.nextPage:
-        _turnPage(forward: true);
-      case ReaderTapAction.prevPage:
-        _turnPage(forward: false);
-      default:
-        setState(() => _controlsVisible = !_controlsVisible);
-    }
-  }
-
   Future<void> _turnPage({required bool forward}) async {
-    final moved = _usesDualSurface
-        ? _paginatedSurface.turnPage(forward: forward)
-        : await _nightReader.turnPage(forward: forward);
-    if (!moved && mounted) {
+    final scope = _shellScope;
+    if (scope == null) return;
+    final runtime = scope.host.runtime;
+    final before = runtime?.state.visibleLocation;
+    await scope.coordinator.movePage(forward: forward);
+    if (!mounted) return;
+    final after = runtime?.state.visibleLocation;
+    if (before != null && after == before) {
       if (forward) {
         widget.request?.onOpenNextChapter?.call();
       } else {
@@ -320,10 +308,9 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   void _jumpToOffset(int offset) {
     final clamped = offset.clamp(0, widget.contentText.length);
     setState(() => _currentOffset = clamped);
-    if (_usesDualSurface) {
-      _paginatedSurface.jumpToOffset(clamped);
-    } else {
-      _nightReader.jumpToOffset(clamped);
+    final runtime = _shellScope?.host.runtime;
+    if (runtime != null) {
+      unawaited(runtime.jumpToLocation(_nightDocument.locationOf(clamped)));
     }
   }
 
@@ -337,12 +324,9 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   }
 
   void _scrubProgress(double value) {
-    setState(() => _progress = value);
-    if (_usesDualSurface) {
-      _paginatedSurface.jumpToProgress(value);
-    } else {
-      _nightReader.jumpToOffset((widget.contentText.length * value).round());
-    }
+    final clamped = value.clamp(0.0, 1.0);
+    setState(() => _progress = clamped);
+    _jumpToOffset((widget.contentText.length * clamped).round());
   }
 
   String _quoteAt(int offset) {
@@ -465,38 +449,10 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   }
 
   void _toggleAutoScroll() {
-    if (_autoScrolling) {
-      _stopAutoScroll();
-      return;
-    }
-    if (widget.preferences.readingMode != NovelReadingMode.scroll) {
-      widget.preferences.setReadingMode(NovelReadingMode.scroll);
-    }
-    setState(() {
-      _autoScrolling = true;
-      _controlsVisible = false;
-      _activePanel = null;
-    });
-    _autoScrollTimer?.cancel();
-    _autoScrollTimer = Timer.periodic(const Duration(milliseconds: 32), (
-      timer,
-    ) async {
-      if (!mounted || !_autoScrolling || _autoScrollTickInFlight) return;
-      _autoScrollTickInFlight = true;
-      try {
-        final moved = await _nightReader.scrollBy(
-          widget.preferences.autoScrollSpeed * 0.032,
-        );
-        if (!moved && mounted && _autoScrollTimer == timer) _stopAutoScroll();
-      } finally {
-        _autoScrollTickInFlight = false;
-      }
-    });
-  }
-
-  void _stopAutoScroll() {
-    _autoScrollTimer?.cancel();
-    if (mounted && _autoScrolling) setState(() => _autoScrolling = false);
+    final scope = _shellScope;
+    if (scope == null) return;
+    _closePanel();
+    scope.coordinator.toggleAutoPage();
   }
 
   Future<List<NovelSearchHit>> _runSearch(
@@ -556,42 +512,34 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
+    final scope = _shellScope;
     if (key == LogicalKeyboardKey.escape) {
       if (_activePanel != null) {
         _closePanel();
         return KeyEventResult.handled;
       }
-      if (_autoScrolling) {
-        _stopAutoScroll();
+      if (scope?.host.autoPage?.isRunning ?? false) {
+        scope!.coordinator.toggleAutoPage();
         return KeyEventResult.handled;
       }
-      if (_controlsVisible && (ModalRoute.of(context)?.canPop ?? false)) {
+      if ((scope?.controlsVisible.value ?? true) &&
+          (ModalRoute.of(context)?.canPop ?? false)) {
         Navigator.of(context).maybePop();
         return KeyEventResult.handled;
       }
-      setState(() => _controlsVisible = true);
+      scope?.host.menu.showControls();
       return KeyEventResult.handled;
     }
     if (_activePanel != null) return KeyEventResult.ignored;
     if (key == LogicalKeyboardKey.arrowRight ||
         key == LogicalKeyboardKey.pageDown ||
         key == LogicalKeyboardKey.space) {
-      _turnPage(forward: true);
+      unawaited(_turnPage(forward: true));
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowLeft ||
         key == LogicalKeyboardKey.pageUp) {
-      _turnPage(forward: false);
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.arrowDown &&
-        widget.preferences.readingMode == NovelReadingMode.scroll) {
-      unawaited(_nightReader.scrollBy(96));
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.arrowUp &&
-        widget.preferences.readingMode == NovelReadingMode.scroll) {
-      unawaited(_nightReader.scrollBy(-96));
+      unawaited(_turnPage(forward: false));
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -620,6 +568,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     final panel = _activePanel!;
     final req = widget.request;
     final delegate = req?.sessionDelegate;
+    final autoScrolling = _shellScope?.host.autoPage?.isRunning ?? false;
     final (title, child) = switch (panel) {
       _ReaderPanel.outline || _ReaderPanel.marks => (
         panel == _ReaderPanel.outline ? '目录与标注' : '书签与批注',
@@ -661,7 +610,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
           description: req?.description,
           tags: req?.tags ?? const [],
           onOpenTag: delegate?.onOpenTag,
-          autoScrolling: _autoScrolling,
+          autoScrolling: autoScrolling,
           ttsActive: _ttsActive,
           bookmarked: _bookmarked,
           kept: _kept,
@@ -705,8 +654,8 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   @override
   void dispose() {
     widget.preferences.removeListener(_onPrefsChanged);
+    _detachScope();
     _ttsTimer?.cancel();
-    _autoScrollTimer?.cancel();
     _eyeCareTimer?.cancel();
     _focusNode.dispose();
     _controller?.dispose();
@@ -718,28 +667,10 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     final scheme = Theme.of(context).colorScheme;
     final prefs = widget.preferences;
     final req = widget.request;
-    final delegate = req?.sessionDelegate;
     final paper = prefs.resolvePaper(scheme);
     final ink = prefs.resolveInk(scheme);
     final isDarkPaper = prefs.isDarkFor(scheme);
-    final canPop = ModalRoute.of(context)?.canPop ?? false;
-    final progressPct = '${(_progress * 100).clamp(0, 100).round()}%';
-    final progressPillText = prefs.readingMode == NovelReadingMode.scroll
-        ? progressPct
-        : '${_paginatedPageIndex + 1}/$_paginatedTotalPages';
-    final onToggleBookmark = _wrapAsyncToggle(
-      delegate?.onToggleBookmark,
-      (v) => _bookmarked = v,
-    );
-    final onToggleKeep = _wrapAsyncToggle(
-      delegate?.onToggleKeep,
-      (v) => _kept = v,
-    );
-    final onToggleWatchLater = _wrapAsyncToggle(
-      delegate?.onToggleWatchLater,
-      (v) => _watchLater = v,
-    );
-    final chromeVisible = _controlsVisible && _activePanel == null;
+    final controlsVisible = _shellScope?.controlsVisible.value ?? true;
 
     final reader = Focus(
       focusNode: _focusNode,
@@ -749,227 +680,24 @@ class _NovelReaderViewState extends State<NovelReaderView> {
         key: const ValueKey('novel_reader_view'),
         child: ReaderDimOverlay(
           dim: prefs.dimLevel,
-          child: ColoredBox(
-            color: paper,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final isWide = constraints.maxWidth >= 720;
-                _usesDualSurface =
-                    prefs.readingMode == NovelReadingMode.dualPage &&
-                    constraints.maxWidth >= 820;
-                return Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    _buildSurface(_usesDualSurface, paper, ink),
-                    if (!_controlsVisible)
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        right: (req?.reserveTopTrailingSpace ?? false)
-                            ? 156
-                            : 0,
-                        child: NovelReaderAmbientBar(
-                          leftText: _currentChapterTitle(),
-                          rightText: prefs.readingMode.label,
-                          inkColor: ink,
-                          isTop: true,
-                          onTap: () => setState(() => _controlsVisible = true),
-                        ),
-                      ),
-                    if (!_controlsVisible)
-                      Positioned(
-                        bottom: 0,
-                        left: 0,
-                        right: 0,
-                        child: NovelReaderAmbientBar(
-                          leftText: _autoScrolling
-                              ? '自动滚屏中 · 点击暂停'
-                              : (req?.authorName ?? ''),
-                          rightText: progressPct,
-                          inkColor: ink,
-                          isTop: false,
-                          onTap: () => _autoScrolling
-                              ? _stopAutoScroll()
-                              : setState(() => _controlsVisible = true),
-                        ),
-                      ),
-                    Align(
-                      alignment: Alignment.topLeft,
-                      child: NovelFloatingHeaderPill(
-                        visible: _controlsVisible,
-                        title: req?.title ?? '小说阅读器',
-                        authorName: req?.authorName,
-                        seriesTitle: req?.seriesTitle,
-                        reserveTopTrailingSpace:
-                            req?.reserveTopTrailingSpace ?? false,
-                        canPop: canPop,
-                        onBack: () => Navigator.of(context).maybePop(),
-                        onOpenAuthor: delegate?.onOpenAuthor,
-                        onOpenSeriesToc: req?.onOpenSeriesToc,
-                        onOpenInBubble: delegate?.onOpenInBubble,
-                      ),
-                    ),
-                    if (isWide)
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: NovelFloatingSideRail(
-                          visible: chromeVisible,
-                          isDarkPaper: isDarkPaper,
-                          bookmarked: _bookmarked,
-                          kept: _kept,
-                          watchLater: _watchLater,
-                          marksCount: _marks.length,
-                          ttsActive: _ttsActive,
-                          hasSeries: (req?.seriesTitle ?? '').isNotEmpty,
-                          onOpenToc: () => _openPanel(_ReaderPanel.outline),
-                          onOpenSearch: () => _openPanel(_ReaderPanel.search),
-                          onOpenMarks: () => _openPanel(_ReaderPanel.marks),
-                          onToggleTts: _toggleTts,
-                          onToggleDayNight: () => prefs.toggleDayNight(
-                            isDarkPaper ? Brightness.dark : Brightness.light,
-                          ),
-                          onOpenTypography: () =>
-                              _openPanel(_ReaderPanel.settings),
-                          onOpenMore: () => _openPanel(_ReaderPanel.more),
-                          onToggleBookmark: onToggleBookmark,
-                          onToggleKeep: onToggleKeep,
-                          onToggleWatchLater: onToggleWatchLater,
-                          onOpenSeriesToc: req?.onOpenSeriesToc,
-                        ),
-                      ),
-                    Align(
-                      alignment: Alignment.bottomCenter,
-                      child: SafeArea(
-                        top: false,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (_ttsActive &&
-                                  _ttsIndex < _ttsSentences.length) ...[
-                                NovelTtsFloatingPill(
-                                  playing: _ttsPlaying,
-                                  sentenceIndex: _ttsIndex,
-                                  sentenceCount: _ttsSentences.length,
-                                  previewText: _ttsSentences[_ttsIndex].text,
-                                  speed: prefs.ttsSpeed,
-                                  onPrev: _ttsIndex > 0
-                                      ? () {
-                                          setState(() => _ttsIndex--);
-                                          _jumpToOffset(
-                                            _ttsSentences[_ttsIndex].start,
-                                          );
-                                          if (_ttsPlaying) _scheduleTtsTick();
-                                        }
-                                      : null,
-                                  onPlayPause: () {
-                                    if (_ttsPlaying) {
-                                      _stopTts();
-                                    } else {
-                                      setState(() => _ttsPlaying = true);
-                                      _scheduleTtsTick();
-                                    }
-                                  },
-                                  onNext: _ttsIndex + 1 < _ttsSentences.length
-                                      ? () {
-                                          setState(() => _ttsIndex++);
-                                          _jumpToOffset(
-                                            _ttsSentences[_ttsIndex].start,
-                                          );
-                                          if (_ttsPlaying) _scheduleTtsTick();
-                                        }
-                                      : null,
-                                  onCycleSpeed: () {
-                                    const speeds = [
-                                      0.75,
-                                      1.0,
-                                      1.25,
-                                      1.5,
-                                      1.75,
-                                      2.0,
-                                    ];
-                                    final i = speeds.indexWhere(
-                                      (s) => (s - prefs.ttsSpeed).abs() < 0.05,
-                                    );
-                                    prefs.setTtsSpeed(
-                                      speeds[(i + 1) % speeds.length],
-                                    );
-                                  },
-                                  onOpenVoiceSettings: () => _openPanel(
-                                    _ReaderPanel.settings,
-                                    settingsSection: 2,
-                                  ),
-                                  onClose: () => _stopTts(hideBar: true),
-                                ),
-                                const SizedBox(height: 8),
-                              ],
-                              AnimatedSlide(
-                                offset: chromeVisible
-                                    ? Offset.zero
-                                    : const Offset(0, 0.8),
-                                duration: const Duration(milliseconds: 260),
-                                curve: const Cubic(0.22, 1.0, 0.36, 1.0),
-                                child: AnimatedOpacity(
-                                  opacity: chromeVisible ? 1 : 0,
-                                  duration: const Duration(milliseconds: 180),
-                                  child: IgnorePointer(
-                                    ignoring: !chromeVisible,
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        NovelFloatingScrubberCapsule(
-                                          progress: _progress,
-                                          progressPillText: progressPillText,
-                                          paperColor: paper,
-                                          imageMarkers: _imageMarkers,
-                                          request: req,
-                                          onScrubProgress: _scrubProgress,
-                                          onJumpToMarker: _jumpToImageMarker,
-                                          onPrevChapter: req?.onOpenPrevChapter,
-                                          onNextChapter: req?.onOpenNextChapter,
-                                        ),
-                                        if (!isWide) ...[
-                                          const SizedBox(height: 8),
-                                          NovelCompactFloatingToolbar(
-                                            isDarkPaper: isDarkPaper,
-                                            bookmarked: _bookmarked,
-                                            ttsActive: _ttsActive,
-                                            onOpenToc: () => _openPanel(
-                                              _ReaderPanel.outline,
-                                            ),
-                                            onOpenSearch: () =>
-                                                _openPanel(_ReaderPanel.search),
-                                            onToggleTts: _toggleTts,
-                                            onToggleDayNight: () =>
-                                                prefs.toggleDayNight(
-                                                  isDarkPaper
-                                                      ? Brightness.dark
-                                                      : Brightness.light,
-                                                ),
-                                            onOpenMore: () =>
-                                                _openPanel(_ReaderPanel.more),
-                                            onOpenTypography: () => _openPanel(
-                                              _ReaderPanel.settings,
-                                            ),
-                                            onToggleBookmark: onToggleBookmark,
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (_activePanel != null) _buildActiveSheet(isWide),
-                  ],
-                );
-              },
+          child: night_reader.ReaderPage(
+            key: ObjectKey(_nightDocument),
+            book: _nightDocument.book,
+            initialChapters: _nightDocument.chapters,
+            openTarget: _initialOpenTarget,
+            embedded: true,
+            initialControlsVisible: true,
+            embeddedContentLoader: _nightDocument.load,
+            backgroundColor: paper,
+            textColor: ink,
+            infoColor: ink.withValues(alpha: 0.55),
+            enableDiskCache: false,
+            onExit: () => Navigator.of(context).maybePop(),
+            onToggleDayNight: () => prefs.toggleDayNight(
+              isDarkPaper ? Brightness.dark : Brightness.light,
             ),
+            onOpenChapters: () => _openPanel(_ReaderPanel.outline),
+            shellBuilder: _buildExpressiveShell,
           ),
         ),
       ),
@@ -977,7 +705,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     return NovelReaderSystemBars(
       fullScreen:
           req?.immersiveSystemBars ?? !(req?.reserveTopTrailingSpace ?? false),
-      hideStatusBar: !_controlsVisible,
+      hideStatusBar: !controlsVisible,
       paper: Color.alphaBlend(
         Colors.black.withValues(alpha: prefs.dimLevel),
         paper,

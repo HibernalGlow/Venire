@@ -55,11 +55,13 @@ void main() {
     expect(paperColor, isNot(Colors.black));
     expect(find.text('夜航测试小说'), findsOneWidget);
 
-    // 2. 可正常拖动滚动
+    // 2. 可正常拖动滚动（拖动时控制栏会自动收起）
     await tester.drag(find.byType(ReaderTextView), const Offset(0, -300));
     await tester.pumpAndSettle();
 
-    // 3. 返回按钮可见且点击可正常退出阅读器
+    // 3. 轻触正文唤出控制栏，返回按钮可见且点击可正常退出阅读器
+    await tester.tap(find.byType(ReaderTextView));
+    await tester.pumpAndSettle();
     final backBtn = find.byKey(const ValueKey('novel_reader_back_btn'));
     expect(backBtn, findsOneWidget);
     await tester.tap(backBtn);
@@ -274,7 +276,7 @@ void main() {
     expect(find.text('已跳转到第 2 张插图'), findsOneWidget);
   });
 
-  testWidgets('无 Rust 核心时左右分页与双页模式仍可正常分页翻页且不报未加载', (tester) async {
+  testWidgets('无 Rust 核心时左右分页与双页模式仍由 ReaderPage 统一承载且不报未加载', (tester) async {
     tester.view.physicalSize = const Size(420, 760);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -307,13 +309,13 @@ void main() {
     expect(find.text('Rust 小说核心未加载'), findsNothing);
     expect(find.byType(ReaderTextView), findsOneWidget);
     expect(find.byKey(const ValueKey('novel_reader_pages')), findsNothing);
-    expect(find.textContaining('1/'), findsOneWidget);
 
     tester.view.physicalSize = const Size(1200, 800);
     prefs.setReadingMode(NovelReadingMode.dualPage);
     await tester.pumpAndSettle();
     expect(find.text('Rust 小说核心未加载'), findsNothing);
-    expect(find.byKey(const ValueKey('novel_reader_pages')), findsOneWidget);
+    expect(find.byType(ReaderTextView), findsOneWidget);
+    expect(find.byKey(const ValueKey('novel_reader_pages')), findsNothing);
   });
 
   testWidgets('全局 VenireShapeScope 驱动阅读器按钮形态并杜绝普通圆角矩形', (tester) async {
