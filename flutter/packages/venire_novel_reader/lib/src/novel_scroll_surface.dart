@@ -143,6 +143,10 @@ class _NovelScrollSurfaceState extends State<NovelScrollSurface> {
     super.dispose();
   }
 
+  final Set<int> _builtParagraphIndices = {};
+  double? _bodyCellWidth;
+  double? _titleCellWidth;
+
   void _ensureLaidOut(double contentWidth) {
     if (contentWidth <= 0) return;
     final prefs = widget.preferences;
@@ -162,6 +166,7 @@ class _NovelScrollSurfaceState extends State<NovelScrollSurface> {
     _layoutSignature = sig;
     _lastContentWidth = contentWidth;
     _epochValue += 1;
+    _builtParagraphIndices.clear();
 
     _documentIndex.reset(
       centerKey: const BlockKey(chapterIndex: 0, blockIndex: 0),
@@ -175,73 +180,51 @@ class _NovelScrollSurfaceState extends State<NovelScrollSurface> {
       letterSpacing: typo.letterSpacing,
       bold: true,
     );
-    final bodyCell = _paragraphLayout.measureCellWidth(
+    _bodyCellWidth = _paragraphLayout.measureCellWidth(
       fontSize: bodyStyle.fontSize,
       letterSpacing: bodyStyle.letterSpacing,
       bold: false,
     );
-    final titleCell = _paragraphLayout.measureCellWidth(
+    _titleCellWidth = _paragraphLayout.measureCellWidth(
       fontSize: titleStyle.fontSize,
       letterSpacing: titleStyle.letterSpacing,
       bold: true,
     );
     final paraGap = typo.fontSize * prefs.paragraphSpacing + _blockGap;
     final ns = _namespace;
-    final epoch = _epoch;
 
+    // 首帧仅同步精确排版前 24 块保证瞬间出字，其余段落以 O(N) 轻量估算注册高度，
+    // 滚动到可见视口时再按需实时构建 ui.Paragraph（消除长篇小说首帧主线程卡顿）。
+    const eagerCount = 24;
     for (var i = 0; i < widget.blocks.length; i++) {
       final block = widget.blocks[i];
       final key = BlockKey(chapterIndex: 0, blockIndex: i);
-      double height;
       if (block.kind == NovelBlockKind.text ||
           block.kind == NovelBlockKind.chapter) {
+        if (i < eagerCount) {
+          _buildAndCacheParagraph(i, contentWidth);
+          continue;
+        }
         final isChapter = block.kind == NovelBlockKind.chapter;
         final style = isChapter ? titleStyle : bodyStyle;
-        final cell = isChapter ? titleCell : bodyCell;
-        final display = stripPixivInlineMarkup(block.text);
-        final indentLen = isChapter ? 0 : prefs.indentChars;
-        final plan = _lineEngine.planBlock(
-          text: display,
-          start: 0,
-          maxBlockChars: display.length,
-          textStyle: style,
-          contentWidth: contentWidth,
-          cellWidth: cell,
-          indentChars: indentLen,
-        );
-        final textMap = ParagraphTextMap(
-          sourceLength: display.length,
-          indentLength: indentLen,
-          visualLineBreakOffsets: plan.visualLineBreakOffsets,
-          spacers: plan.spacers,
-        );
-        final para = _paragraphLayout.build(
-          sourceText: display,
-          textMap: textMap,
-          textStyle: style,
-          contentWidth: contentWidth,
-          cellWidth: cell,
-          textColor: widget.inkColor,
-        );
-        _paragraphCache.put(key, epoch, para, bakedColor: widget.inkColor);
-        height = math.max(
-          style.fontSize * style.lineHeight,
-          para.height + (isChapter ? paraGap * 1.3 : paraGap),
-        );
-        final metrics = BlockMetrics(
-          height: height,
-          lineCount: plan.visualLineBreakOffsets.length + 1,
-        );
+        final rawCell = (isChapter ? _titleCellWidth : _bodyCellWidth) ?? style.fontSize;
+        final cell = math.max(8.0, rawCell);
+        final charsPerLine = math.max(1, (contentWidth / cell).floor());
+        final estChars = block.text.length + (isChapter ? 0 : prefs.indentChars);
+        final estLines = math.max(1, (estChars / charsPerLine).ceil());
+        final estHeight =
+            estLines * style.fontSize * style.lineHeight +
+            (isChapter ? paraGap * 1.3 : paraGap);
+        final metrics = BlockMetrics(height: estHeight, lineCount: estLines);
         _measurementStore.put(ns, key, metrics);
         _documentIndex.admit(key, metrics);
         continue;
-      } else if (block.kind == NovelBlockKind.pageBreak) {
-        height = 36.0;
-      } else if (block.kind == NovelBlockKind.jump) {
-        height = 54.0;
-      } else {
-        height = 240.0;
       }
+      final height = switch (block.kind) {
+        NovelBlockKind.pageBreak => 36.0,
+        NovelBlockKind.jump => 54.0,
+        _ => 240.0,
+      };
       final metrics = BlockMetrics(height: height, lineCount: 1);
       _measurementStore.put(ns, key, metrics);
       _documentIndex.admit(key, metrics);
@@ -253,6 +236,66 @@ class _NovelScrollSurfaceState extends State<NovelScrollSurface> {
         if (mounted) _jumpToOffset(widget.initialOffset);
       });
     }
+  }
+
+  void _buildAndCacheParagraph(int index, double contentWidth) {
+    if (_builtParagraphIndices.contains(index) || contentWidth <= 0) return;
+    _builtParagraphIndices.add(index);
+    final block = widget.blocks[index];
+    if (block.kind != NovelBlockKind.text &&
+        block.kind != NovelBlockKind.chapter) {
+      return;
+    }
+    final prefs = widget.preferences;
+    final typo = prefs.typography;
+    final isChapter = block.kind == NovelBlockKind.chapter;
+    final style = isChapter
+        ? BlockTextStyle(
+            fontSize: typo.fontSize * 1.28,
+            lineHeight: math.max(1.3, typo.lineHeight * 0.9),
+            letterSpacing: typo.letterSpacing,
+            bold: true,
+          )
+        : typo.toKernelBlockStyle();
+    final cell = isChapter ? _titleCellWidth : _bodyCellWidth;
+    final display = stripPixivInlineMarkup(block.text);
+    final indentLen = isChapter ? 0 : prefs.indentChars;
+    final plan = _lineEngine.planBlock(
+      text: display,
+      start: 0,
+      maxBlockChars: display.length,
+      textStyle: style,
+      contentWidth: contentWidth,
+      cellWidth: cell,
+      indentChars: indentLen,
+    );
+    final textMap = ParagraphTextMap(
+      sourceLength: display.length,
+      indentLength: indentLen,
+      visualLineBreakOffsets: plan.visualLineBreakOffsets,
+      spacers: plan.spacers,
+    );
+    final para = _paragraphLayout.build(
+      sourceText: display,
+      textMap: textMap,
+      textStyle: style,
+      contentWidth: contentWidth,
+      cellWidth: cell,
+      textColor: widget.inkColor,
+    );
+    final key = BlockKey(chapterIndex: 0, blockIndex: index);
+    _paragraphCache.put(key, _epoch, para, bakedColor: widget.inkColor);
+    final paraGap = typo.fontSize * prefs.paragraphSpacing + _blockGap;
+    final height = math.max(
+      style.fontSize * style.lineHeight,
+      para.height + (isChapter ? paraGap * 1.3 : paraGap),
+    );
+    final metrics = BlockMetrics(
+      height: height,
+      lineCount: plan.visualLineBreakOffsets.length + 1,
+    );
+    _measurementStore.put(_namespace, key, metrics);
+    _documentIndex.admit(key, metrics);
   }
 
   Future<bool> _turnPage({required bool forward}) async {
@@ -514,6 +557,7 @@ class _NovelScrollSurfaceState extends State<NovelScrollSurface> {
       );
     }
 
+    _buildAndCacheParagraph(index, _lastContentWidth);
     Widget child = CachedBlockWidget(
       blockKey: key,
       epoch: _epoch,

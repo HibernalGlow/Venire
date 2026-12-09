@@ -13,6 +13,7 @@ dependencies:
   night_reader_kernel:
     path: ../../../vendor/Night-Reader/packages/night_reader_kernel
   venire_contracts: any
+  venire_design_system: any
 
 dev_dependencies:
   flutter_test:

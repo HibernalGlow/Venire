@@ -1,91 +1,9 @@
-import 'dart:io' show Platform;
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:venire_design_system/venire_design_system.dart';
 
-/// M3E Expressive 动效曲线（Emphasized Decelerate + Spatial Spring）。
-const Curve _kExpressiveSpatial = Cubic(0.22, 1.0, 0.36, 1.0);
-const Curve _kExpressiveEffects = Cubic(0.05, 0.7, 0.1, 1.0);
-
-/// M3E 交互式微变形徽章按钮（按压时圆角从 18 -> 12 平滑形变，对齐 CMP `rememberRoleMorphShape`）。
-class _ExpressiveMorphBadge extends StatefulWidget {
-  const _ExpressiveMorphBadge({
-    super.key,
-    required this.tooltip,
-    required this.backgroundColor,
-    required this.foregroundColor,
-    required this.icon,
-    required this.onTap,
-    this.size = 44,
-    this.iconSize = 20,
-    this.restingRadius = 16,
-    this.pressedRadius = 11,
-    this.elevation = 8,
-  });
-
-  final String tooltip;
-  final Color backgroundColor;
-  final Color foregroundColor;
-  final IconData icon;
-  final VoidCallback onTap;
-  final double size;
-  final double iconSize;
-  final double restingRadius;
-  final double pressedRadius;
-  final double elevation;
-
-  @override
-  State<_ExpressiveMorphBadge> createState() => _ExpressiveMorphBadgeState();
-}
-
-class _ExpressiveMorphBadgeState extends State<_ExpressiveMorphBadge> {
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final radius = _pressed ? widget.pressedRadius : widget.restingRadius;
-    return Tooltip(
-      message: widget.tooltip,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        curve: _kExpressiveSpatial,
-        width: widget.size,
-        height: widget.size,
-        decoration: BoxDecoration(
-          color: widget.backgroundColor,
-          borderRadius: BorderRadius.circular(radius),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.16),
-              blurRadius: widget.elevation * 1.4,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(radius),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: widget.onTap,
-            onHighlightChanged: (v) {
-              if (_pressed != v) setState(() => _pressed = v);
-            },
-            child: Center(
-              child: Icon(
-                widget.icon,
-                size: widget.iconSize,
-                color: widget.foregroundColor,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// CMP 原版 + Material 3 Expressive 紧凑左上角返回与标题浮岛（非通栏顶栏，零遮挡正文）。
+/// Material 3 Expressive 紧凑左上角返回与标题浮岛：
+/// - 贴齐 16dp 左安全边距（不再对带原生标题栏的 macOS 窗口误加 74dp 空白）；
+/// - 左侧使用正宗 `M3EIconButton` 变形方形主容器按钮 + 弹性缩放，右侧衔接高层次标题胶囊与气泡入口。
 class NovelFloatingHeaderPill extends StatelessWidget {
   const NovelFloatingHeaderPill({
     super.key,
@@ -112,9 +30,6 @@ class NovelFloatingHeaderPill extends StatelessWidget {
   final VoidCallback? onOpenSeriesToc;
   final VoidCallback? onOpenInBubble;
 
-  bool get _needsMacTrafficLightInset =>
-      !kIsWeb && !reserveTopTrailingSpace && Platform.isMacOS;
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -124,54 +39,65 @@ class NovelFloatingHeaderPill extends StatelessWidget {
       if ((seriesTitle ?? '').trim().isNotEmpty) seriesTitle!.trim(),
     ].join(' · ');
 
-    final startInset = _needsMacTrafficLightInset ? 74.0 : 16.0;
-    final topInset = topPad + (_needsMacTrafficLightInset ? 10.0 : 12.0);
     final endInset = reserveTopTrailingSpace ? 156.0 : 16.0;
 
     return AnimatedSlide(
-      offset: visible ? Offset.zero : const Offset(0, -0.6),
-      duration: const Duration(milliseconds: 260),
-      curve: _kExpressiveSpatial,
+      offset: visible ? Offset.zero : const Offset(0, -0.65),
+      duration: VenireMotion.defaultEffects,
+      curve: VenireMotion.fastSpatialCurve,
       child: AnimatedScale(
-        scale: visible ? 1.0 : 0.94,
+        scale: visible ? 1.0 : 0.92,
         alignment: Alignment.topLeft,
-        duration: const Duration(milliseconds: 220),
-        curve: _kExpressiveSpatial,
+        duration: VenireMotion.fastEffects,
+        curve: VenireMotion.fastSpatialCurve,
         child: AnimatedOpacity(
           opacity: visible ? 1 : 0,
-          duration: const Duration(milliseconds: 180),
-          curve: _kExpressiveEffects,
+          duration: VenireMotion.fastEffects,
+          curve: Curves.easeOutCubic,
           child: IgnorePointer(
             ignoring: !visible,
             child: Padding(
-              padding: EdgeInsets.fromLTRB(startInset, topInset, endInset, 0),
+              padding: EdgeInsets.fromLTRB(16, topPad + 12, endInset, 0),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (!reserveTopTrailingSpace && canPop) ...[
-                    _ExpressiveMorphBadge(
-                      key: const ValueKey('novel_reader_back_btn'),
-                      tooltip: '返回',
-                      backgroundColor: scheme.primaryContainer,
-                      foregroundColor: scheme.onPrimaryContainer,
-                      icon: Icons.arrow_back_rounded,
-                      onTap: onBack,
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        boxShadow: [
+                          BoxShadow(
+                            color: scheme.shadow.withValues(alpha: 0.16),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: M3EIconButton(
+                        key: const ValueKey('novel_reader_back_btn'),
+                        tooltip: '返回',
+                        variant: M3EIconButtonVariant.filled,
+                        shape: M3EIconButtonShapeVariant.square,
+                        size: M3EIconButtonSize.md,
+                        icon: const Icon(Icons.arrow_back_rounded),
+                        onPressed: onBack,
+                      ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 10),
                   ],
                   Flexible(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 340),
+                      constraints: const BoxConstraints(maxWidth: 360),
                       child: Material(
                         color: scheme.surfaceContainerHigh.withValues(
                           alpha: 0.94,
                         ),
-                        elevation: 6,
-                        shadowColor: Colors.black.withValues(alpha: 0.22),
+                        elevation: 8,
+                        shadowColor: scheme.shadow.withValues(alpha: 0.20),
                         shape: StadiumBorder(
                           side: BorderSide(
                             color: scheme.outlineVariant.withValues(
-                              alpha: 0.34,
+                              alpha: 0.36,
                             ),
                           ),
                         ),
@@ -179,36 +105,58 @@ class NovelFloatingHeaderPill extends StatelessWidget {
                         child: InkWell(
                           onTap: onOpenSeriesToc ?? onOpenAuthor,
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 8,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            padding: const EdgeInsets.fromLTRB(10, 6, 16, 6),
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(
-                                  title.isNotEmpty ? title : '小说阅读',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.titleSmall
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                        color: scheme.onSurface,
-                                      ),
-                                ),
-                                if (subtitle.isNotEmpty)
-                                  Text(
-                                    subtitle,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelSmall
-                                        ?.copyWith(
-                                          color: scheme.onSurfaceVariant,
-                                        ),
+                                Container(
+                                  width: 32,
+                                  height: 32,
+                                  decoration: BoxDecoration(
+                                    color: scheme.secondaryContainer,
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
+                                  alignment: Alignment.center,
+                                  child: Icon(
+                                    Icons.menu_book_rounded,
+                                    size: 16,
+                                    color: scheme.onSecondaryContainer,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Flexible(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        title.isNotEmpty ? title : '小说阅读',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleSmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                              color: scheme.onSurface,
+                                            ),
+                                      ),
+                                      if (subtitle.isNotEmpty)
+                                        Text(
+                                          subtitle,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .labelSmall
+                                              ?.copyWith(
+                                                color: scheme.onSurfaceVariant,
+                                              ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -218,12 +166,13 @@ class NovelFloatingHeaderPill extends StatelessWidget {
                   ),
                   if (onOpenInBubble != null) ...[
                     const SizedBox(width: 8),
-                    _ExpressiveMorphBadge(
+                    M3EIconButton(
                       tooltip: '收起到气泡栏',
-                      backgroundColor: scheme.tertiaryContainer,
-                      foregroundColor: scheme.onTertiaryContainer,
-                      icon: Icons.bubble_chart_outlined,
-                      onTap: onOpenInBubble!,
+                      variant: M3EIconButtonVariant.tonal,
+                      shape: M3EIconButtonShapeVariant.round,
+                      size: M3EIconButtonSize.md,
+                      icon: const Icon(Icons.bubble_chart_outlined),
+                      onPressed: onOpenInBubble,
                     ),
                   ],
                 ],
@@ -236,8 +185,10 @@ class NovelFloatingHeaderPill extends StatelessWidget {
   }
 }
 
-/// 宽屏（桌面 / 平板 >= 720dp）右侧留白区悬浮 M3E 纵向工具岛 + 独立变形主 FAB
-/// （1:1 对齐 CMP `ReaderFloatingSideRail`）。
+/// 宽屏（>= 720dp）右侧留白区悬浮 Material 3 Expressive 分组纵向工具岛 + 独立变形主 FAB：
+/// - 收藏/Keep/稍后再看独立为纵向 `ConnectedButtonGroup`；
+/// - 核心阅读控制（目录/搜索/批注/朗读/日夜/更多）采用 `M3EIconButton` 胶囊浮岛；
+/// - 底部独立 56×56 Primary Squircle FAB 直达排版与主题。
 class NovelFloatingSideRail extends StatelessWidget {
   const NovelFloatingSideRail({
     super.key,
@@ -285,19 +236,48 @@ class NovelFloatingSideRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final hasAccountActions =
-        onToggleBookmark != null ||
-        onToggleKeep != null ||
-        onToggleWatchLater != null;
+    final accountItems = <ConnectedButtonItem>[
+      if (onToggleBookmark != null)
+        ConnectedButtonItem(
+          tooltip: bookmarked ? '取消收藏' : '收藏',
+          selected: bookmarked,
+          icon: Icon(
+            bookmarked
+                ? Icons.favorite_rounded
+                : Icons.favorite_border_rounded,
+          ),
+          onPressed: onToggleBookmark,
+        ),
+      if (onToggleKeep != null)
+        ConnectedButtonItem(
+          tooltip: kept ? '已留存 Keep' : '留存 Keep',
+          selected: kept,
+          icon: Icon(
+            kept ? Icons.bookmark_added_rounded : Icons.bookmark_add_outlined,
+          ),
+          onPressed: onToggleKeep,
+        ),
+      if (onToggleWatchLater != null)
+        ConnectedButtonItem(
+          tooltip: watchLater ? '移出稍后再看' : '加入稍后再看',
+          selected: watchLater,
+          icon: Icon(
+            watchLater
+                ? Icons.watch_later_rounded
+                : Icons.watch_later_outlined,
+          ),
+          onPressed: onToggleWatchLater,
+        ),
+    ];
 
     return AnimatedSlide(
       offset: visible ? Offset.zero : const Offset(1.3, 0),
-      duration: const Duration(milliseconds: 260),
-      curve: _kExpressiveSpatial,
+      duration: VenireMotion.defaultEffects,
+      curve: VenireMotion.fastSpatialCurve,
       child: AnimatedOpacity(
         opacity: visible ? 1 : 0,
-        duration: const Duration(milliseconds: 180),
-        curve: _kExpressiveEffects,
+        duration: VenireMotion.fastEffects,
+        curve: Curves.easeOutCubic,
         child: IgnorePointer(
           ignoring: !visible,
           child: Padding(
@@ -305,10 +285,40 @@ class NovelFloatingSideRail extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (accountItems.isNotEmpty) ...[
+                  Material(
+                    color: scheme.surfaceContainerHigh.withValues(alpha: 0.94),
+                    elevation: 8,
+                    shadowColor: scheme.shadow.withValues(alpha: 0.22),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(28),
+                      side: BorderSide(
+                        color: scheme.outlineVariant.withValues(alpha: 0.30),
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: SizedBox(
+                        width: 44,
+                        child: ConnectedButtonGroup(
+                          direction: Axis.vertical,
+                          size: ConnectedButtonSize.s,
+                          style: ConnectedButtonStyle.tonal,
+                          spacing: 3,
+                          outerCornerSize: 22,
+                          innerCornerSize: 8,
+                          selectedCornerSize: 12,
+                          items: accountItems,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 Material(
                   color: scheme.surfaceContainerHigh.withValues(alpha: 0.95),
                   elevation: 10,
-                  shadowColor: Colors.black.withValues(alpha: 0.24),
+                  shadowColor: scheme.shadow.withValues(alpha: 0.24),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(32),
                     side: BorderSide(
@@ -317,136 +327,117 @@ class NovelFloatingSideRail extends StatelessWidget {
                   ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 10,
+                      horizontal: 6,
+                      vertical: 8,
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (onToggleBookmark != null) ...[
-                          _RailMorphToggleIcon(
-                            tooltip: bookmarked ? '取消收藏' : '收藏',
-                            checked: bookmarked,
-                            icon: bookmarked
-                                ? Icons.favorite_rounded
-                                : Icons.favorite_border_rounded,
-                            checkedContainer: scheme.tertiaryContainer,
-                            checkedContent: scheme.onTertiaryContainer,
-                            onTap: onToggleBookmark!,
-                          ),
-                          const SizedBox(height: 6),
-                        ],
-                        if (onToggleKeep != null) ...[
-                          _RailMorphToggleIcon(
-                            tooltip: kept ? '已留存 Keep' : '留存 Keep',
-                            checked: kept,
-                            icon: kept
-                                ? Icons.bookmark_added_rounded
-                                : Icons.bookmark_add_outlined,
-                            checkedContainer: scheme.primaryContainer,
-                            checkedContent: scheme.onPrimaryContainer,
-                            onTap: onToggleKeep!,
-                          ),
-                          const SizedBox(height: 6),
-                        ],
-                        if (onToggleWatchLater != null) ...[
-                          _RailMorphToggleIcon(
-                            tooltip: watchLater ? '移出稍后再看' : '加入稍后再看',
-                            checked: watchLater,
-                            icon: watchLater
-                                ? Icons.watch_later_rounded
-                                : Icons.watch_later_outlined,
-                            checkedContainer: scheme.secondaryContainer,
-                            checkedContent: scheme.onSecondaryContainer,
-                            onTap: onToggleWatchLater!,
-                          ),
-                          const SizedBox(height: 6),
-                        ],
-                        if (hasAccountActions)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 4),
-                            child: SizedBox(
-                              width: 24,
-                              child: Divider(
-                                height: 1,
-                                color: scheme.outlineVariant.withValues(
-                                  alpha: 0.4,
-                                ),
-                              ),
-                            ),
-                          ),
-                        _RailActionIcon(
+                        M3EIconButton(
                           key: const ValueKey('novel_reader_toc_btn'),
                           tooltip: '目录',
-                          icon: Icons.format_list_bulleted_rounded,
-                          onTap: onOpenToc,
+                          variant: M3EIconButtonVariant.standard,
+                          size: M3EIconButtonSize.sm,
+                          icon: const Icon(Icons.format_list_bulleted_rounded),
+                          onPressed: onOpenToc,
                         ),
                         if (hasSeries && onOpenSeriesToc != null) ...[
-                          const SizedBox(height: 6),
-                          _RailActionIcon(
+                          const SizedBox(height: 4),
+                          M3EIconButton(
                             tooltip: '系列目录',
-                            icon: Icons.collections_bookmark_outlined,
-                            onTap: onOpenSeriesToc!,
+                            variant: M3EIconButtonVariant.standard,
+                            size: M3EIconButtonSize.sm,
+                            icon: const Icon(
+                              Icons.collections_bookmark_outlined,
+                            ),
+                            onPressed: onOpenSeriesToc,
                           ),
                         ],
-                        const SizedBox(height: 6),
-                        _RailActionIcon(
+                        const SizedBox(height: 4),
+                        M3EIconButton(
                           key: const ValueKey('novel_reader_search_btn'),
                           tooltip: '搜索正文',
-                          icon: Icons.search_rounded,
-                          onTap: onOpenSearch,
+                          variant: M3EIconButtonVariant.standard,
+                          size: M3EIconButtonSize.sm,
+                          icon: const Icon(Icons.search_rounded),
+                          onPressed: onOpenSearch,
                         ),
-                        const SizedBox(height: 6),
-                        _RailActionIcon(
+                        const SizedBox(height: 4),
+                        M3EIconButton(
                           tooltip: marksCount > 0
                               ? '书签与批注 ($marksCount)'
                               : '书签与批注',
-                          icon: Icons.label_outline_rounded,
-                          highlighted: marksCount > 0,
-                          onTap: onOpenMarks,
+                          variant: marksCount > 0
+                              ? M3EIconButtonVariant.tonal
+                              : M3EIconButtonVariant.standard,
+                          shape: marksCount > 0
+                              ? M3EIconButtonShapeVariant.square
+                              : M3EIconButtonShapeVariant.round,
+                          size: M3EIconButtonSize.sm,
+                          icon: const Icon(Icons.label_outline_rounded),
+                          onPressed: onOpenMarks,
                         ),
-                        const SizedBox(height: 6),
-                        _RailMorphToggleIcon(
+                        const SizedBox(height: 4),
+                        M3EIconButton(
                           key: const ValueKey('novel_reader_tts_btn'),
                           tooltip: ttsActive ? '停止朗读' : '听书朗读',
-                          checked: ttsActive,
-                          icon: Icons.graphic_eq_rounded,
-                          checkedContainer: scheme.tertiaryContainer,
-                          checkedContent: scheme.onTertiaryContainer,
-                          onTap: onToggleTts,
+                          variant: ttsActive
+                              ? M3EIconButtonVariant.tonal
+                              : M3EIconButtonVariant.standard,
+                          shape: ttsActive
+                              ? M3EIconButtonShapeVariant.square
+                              : M3EIconButtonShapeVariant.round,
+                          isSelected: ttsActive,
+                          size: M3EIconButtonSize.sm,
+                          icon: const Icon(Icons.graphic_eq_rounded),
+                          onPressed: onToggleTts,
                         ),
-                        const SizedBox(height: 6),
-                        _RailActionIcon(
+                        const SizedBox(height: 4),
+                        M3EIconButton(
                           tooltip: isDarkPaper ? '切换日间主题' : '切换夜间主题',
-                          icon: isDarkPaper
-                              ? Icons.light_mode_rounded
-                              : Icons.dark_mode_rounded,
-                          onTap: onToggleDayNight,
+                          variant: M3EIconButtonVariant.standard,
+                          size: M3EIconButtonSize.sm,
+                          icon: Icon(
+                            isDarkPaper
+                                ? Icons.light_mode_rounded
+                                : Icons.dark_mode_rounded,
+                          ),
+                          onPressed: onToggleDayNight,
                         ),
-                        const SizedBox(height: 6),
-                        _RailActionIcon(
+                        const SizedBox(height: 4),
+                        M3EIconButton(
                           key: const ValueKey('novel_reader_more_btn'),
                           tooltip: '更多操作',
-                          icon: Icons.more_horiz_rounded,
-                          onTap: onOpenMore,
+                          variant: M3EIconButtonVariant.standard,
+                          size: M3EIconButtonSize.sm,
+                          icon: const Icon(Icons.more_horiz_rounded),
+                          onPressed: onOpenMore,
                         ),
                       ],
                     ),
                   ),
                 ),
                 const SizedBox(height: 12),
-                _ExpressiveMorphBadge(
-                  key: const ValueKey('novel_reader_typography_btn'),
-                  tooltip: '排版与主题',
-                  backgroundColor: scheme.primary,
-                  foregroundColor: scheme.onPrimary,
-                  icon: Icons.palette_outlined,
-                  size: 54,
-                  iconSize: 24,
-                  restingRadius: 18,
-                  pressedRadius: 12,
-                  elevation: 10,
-                  onTap: onOpenTypography,
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: scheme.primary.withValues(alpha: 0.28),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: M3EIconButton(
+                    key: const ValueKey('novel_reader_typography_btn'),
+                    tooltip: '排版与主题',
+                    variant: M3EIconButtonVariant.filled,
+                    shape: M3EIconButtonShapeVariant.square,
+                    size: M3EIconButtonSize.lg,
+                    icon: const Icon(Icons.palette_outlined),
+                    onPressed: onOpenTypography,
+                  ),
                 ),
               ],
             ),
@@ -457,103 +448,7 @@ class NovelFloatingSideRail extends StatelessWidget {
   }
 }
 
-class _RailActionIcon extends StatelessWidget {
-  const _RailActionIcon({
-    super.key,
-    required this.tooltip,
-    required this.icon,
-    required this.onTap,
-    this.highlighted = false,
-  });
-
-  final String tooltip;
-  final IconData icon;
-  final VoidCallback onTap;
-  final bool highlighted;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: highlighted ? scheme.secondaryContainer : Colors.transparent,
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox(
-            width: 40,
-            height: 40,
-            child: Icon(
-              icon,
-              size: 20,
-              color: highlighted
-                  ? scheme.onSecondaryContainer
-                  : scheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RailMorphToggleIcon extends StatelessWidget {
-  const _RailMorphToggleIcon({
-    super.key,
-    required this.tooltip,
-    required this.checked,
-    required this.icon,
-    required this.checkedContainer,
-    required this.checkedContent,
-    required this.onTap,
-  });
-
-  final String tooltip;
-  final bool checked;
-  final IconData icon;
-  final Color checkedContainer;
-  final Color checkedContent;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final radius = checked ? 12.0 : 20.0;
-    return Tooltip(
-      message: tooltip,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: _kExpressiveSpatial,
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: checked ? checkedContainer : Colors.transparent,
-          borderRadius: BorderRadius.circular(radius),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(radius),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Center(
-              child: Icon(
-                icon,
-                size: 20,
-                color: checked ? checkedContent : scheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 窄屏（手机 < 720dp）底部 M3E Floating Toolbar + 右侧独立主 FAB 组合
-/// （1:1 对齐 CMP `ReaderCompactFloatingToolbar`）。
+/// 窄屏（< 720dp）底部 Material 3 Expressive Floating Toolbar（ConnectedButtonGroup）+ 独立主色 Squircle FAB。
 class NovelCompactFloatingToolbar extends StatelessWidget {
   const NovelCompactFloatingToolbar({
     super.key,
@@ -589,88 +484,94 @@ class NovelCompactFloatingToolbar extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Material(
-            color: scheme.secondaryContainer.withValues(alpha: 0.96),
+            color: scheme.surfaceContainerHigh.withValues(alpha: 0.96),
             elevation: 8,
-            shadowColor: Colors.black.withValues(alpha: 0.22),
-            shape: const StadiumBorder(),
+            shadowColor: scheme.shadow.withValues(alpha: 0.22),
+            shape: StadiumBorder(
+              side: BorderSide(
+                color: scheme.outlineVariant.withValues(alpha: 0.30),
+              ),
+            ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
+              padding: const EdgeInsets.all(6),
+              child: ConnectedButtonGroup(
+                size: ConnectedButtonSize.m,
+                style: ConnectedButtonStyle.tonal,
+                spacing: 3,
+                outerCornerSize: 999,
+                innerCornerSize: 8,
+                selectedCornerSize: 12,
+                items: [
+                  ConnectedButtonItem(
                     key: const ValueKey('novel_reader_toc_btn'),
                     tooltip: '目录',
+                    icon: const Icon(Icons.format_list_bulleted_rounded),
                     onPressed: onOpenToc,
-                    color: scheme.onSecondaryContainer,
-                    icon: const Icon(
-                      Icons.format_list_bulleted_rounded,
-                      size: 20,
-                    ),
                   ),
-                  IconButton(
+                  ConnectedButtonItem(
                     key: const ValueKey('novel_reader_search_btn'),
                     tooltip: '搜索',
+                    icon: const Icon(Icons.search_rounded),
                     onPressed: onOpenSearch,
-                    color: scheme.onSecondaryContainer,
-                    icon: const Icon(Icons.search_rounded, size: 20),
                   ),
-                  _RailMorphToggleIcon(
+                  ConnectedButtonItem(
                     key: const ValueKey('novel_reader_tts_btn'),
                     tooltip: ttsActive ? '停止朗读' : '听书朗读',
-                    checked: ttsActive,
-                    icon: Icons.graphic_eq_rounded,
-                    checkedContainer: scheme.tertiaryContainer,
-                    checkedContent: scheme.onTertiaryContainer,
-                    onTap: onToggleTts,
+                    selected: ttsActive,
+                    icon: const Icon(Icons.graphic_eq_rounded),
+                    onPressed: onToggleTts,
                   ),
                   if (onToggleBookmark != null)
-                    IconButton(
+                    ConnectedButtonItem(
                       tooltip: bookmarked ? '取消收藏' : '收藏',
-                      onPressed: onToggleBookmark,
-                      color: scheme.onSecondaryContainer,
+                      selected: bookmarked,
                       icon: Icon(
                         bookmarked
                             ? Icons.favorite_rounded
                             : Icons.favorite_border_rounded,
-                        size: 20,
                       ),
+                      onPressed: onToggleBookmark,
                     ),
-                  IconButton(
+                  ConnectedButtonItem(
                     tooltip: isDarkPaper ? '切换日间主题' : '切换夜间主题',
-                    onPressed: onToggleDayNight,
-                    color: scheme.onSecondaryContainer,
                     icon: Icon(
                       isDarkPaper
                           ? Icons.light_mode_rounded
                           : Icons.dark_mode_rounded,
-                      size: 20,
                     ),
+                    onPressed: onToggleDayNight,
                   ),
-                  IconButton(
+                  ConnectedButtonItem(
                     key: const ValueKey('novel_reader_more_btn'),
                     tooltip: '更多',
+                    icon: const Icon(Icons.more_horiz_rounded),
                     onPressed: onOpenMore,
-                    color: scheme.onSecondaryContainer,
-                    icon: const Icon(Icons.more_horiz_rounded, size: 20),
                   ),
                 ],
               ),
             ),
           ),
           const SizedBox(width: 10),
-          _ExpressiveMorphBadge(
-            key: const ValueKey('novel_reader_typography_btn'),
-            tooltip: '排版与主题',
-            backgroundColor: scheme.primary,
-            foregroundColor: scheme.onPrimary,
-            icon: Icons.palette_outlined,
-            size: 52,
-            iconSize: 22,
-            restingRadius: 18,
-            pressedRadius: 12,
-            elevation: 8,
-            onTap: onOpenTypography,
+          DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [
+                BoxShadow(
+                  color: scheme.primary.withValues(alpha: 0.28),
+                  blurRadius: 14,
+                  offset: const Offset(0, 5),
+                ),
+              ],
+            ),
+            child: M3EIconButton(
+              key: const ValueKey('novel_reader_typography_btn'),
+              tooltip: '排版与主题',
+              variant: M3EIconButtonVariant.filled,
+              shape: M3EIconButtonShapeVariant.square,
+              size: M3EIconButtonSize.md,
+              icon: const Icon(Icons.palette_outlined),
+              onPressed: onOpenTypography,
+            ),
           ),
         ],
       ),
