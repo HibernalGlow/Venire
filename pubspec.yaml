@@ -27,6 +27,7 @@ workspace:
   - flutter/packages/venire_source_contracts
   - flutter/packages/venire_ui_parity
   - flutter/packages/venire_secure_store
+  - flutter/packages/venire_search
   - bridges/ptilo_bridge
   - flutter/modules/module_rossi
   - flutter/modules/module_ptilo
