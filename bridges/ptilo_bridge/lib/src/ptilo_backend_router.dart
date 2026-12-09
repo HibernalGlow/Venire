@@ -75,7 +75,7 @@ final class PtiloBackendRoutingConfig {
           'workspace',
           'pawchive',
         },
-        fallbackToKotlinOnRustError: true,
+        fallbackToKotlinOnRustError: false,
       );
 
   /// Alias preserved for compatibility with existing callers.

@@ -1,8 +1,13 @@
 package com.hibernalglow.venire
 
 import android.content.Context
-import androidx.room3.Room
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.os.Handler
+import android.os.Looper
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -11,39 +16,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import org.nsh07.pomodoro.data.ptilo.PtiloRoomDatabase
-import org.nsh07.pomodoro.data.ptilo.RoomPtiloStorageProvider
-import org.nsh07.pomodoro.data.ptilo.buildPtiloRoomDatabase
 import org.nsh07.pomodoro.di.PtiloAndroidTls
-import org.ptilo.core.application.AuthUseCases
-import org.ptilo.core.application.DownloadAndTaskUseCases
-import org.ptilo.core.application.PixivUseCases
-import org.ptilo.core.application.RecommendationHistoryUseCase
-import org.ptilo.core.application.SettingsUseCases
-import org.ptilo.core.domain.AndroidPlatformPaths
-import org.ptilo.infrastructure.network.OkHttpPixivAuthGateway
-import org.ptilo.infrastructure.network.PixivAppApiClient
-import org.ptilo.infrastructure.network.PixivDiagnosticsClient
-import org.ptilo.infrastructure.network.PixivDownloadClient
-import org.ptilo.infrastructure.sync.PtiloSyncCoordinator
-import org.ptilo.mcp.PtiloMcpToolRegistry
-import org.ptilo.plugins.host.PtiloPluginHost
-import org.venire.ptilo.bridge.BridgeError
-import org.venire.ptilo.bridge.BridgeRequest
-import org.venire.ptilo.bridge.BridgeResponse
-import org.venire.ptilo.bridge.PtiloBridgeDispatcher
-import org.venire.ptilo.bridge.PtiloBridgeImageCache
-import org.venire.ptilo.bridge.PtiloBridgeJson
 import java.io.File
 
 /**
- * Venire Android Ptilo 宿主：MethodChannel 负责 FRB 启动与独立的 Kotlin 回退。
- * 默认的 Rust 业务 RPC 走 Dart FRB，不通过此 channel。
+ * Venire Android Ptilo 纯 Rust FRB 宿主（已退役 Room3 与 Kotlin 回退通道）：
+ * 仅负责初始化 Android 系统 TLS、提供纯 Rust SQLite 存储规范与图片缓存目录，
+ * 并通过 EventChannel 监听系统默认网络切换（Wi-Fi ↔ 蜂窝 / VPN 开关）通知 Rust 引擎自动调优。
+ * 旧版 `ptilo_room.db` 不会删除，也不会在启动时自动导入。
  */
 class PtiloAndroidBridgeHost(private val appContext: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val json = PtiloBridgeJson.instance
-
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val frbInitLock = Any()
 
     @Volatile
@@ -66,7 +50,6 @@ class PtiloAndroidBridgeHost(private val appContext: Context) {
             if (!frbStorageInitialized) {
                 val database = appContext.getDatabasePath("ptilo_rust.db")
                 database.parentFile?.mkdirs()
-                val legacyRoom = appContext.getDatabasePath("ptilo_room.db")
                 val freyaRoot = FreyaStoreHost.resolveFreyaRoot()
                 val hasPerm = FreyaStoreHost.hasAllFilesAccess(appContext)
                 val appPrivate = appContext.filesDir.parentFile?.absolutePath ?: appContext.filesDir.absolutePath
@@ -76,7 +59,6 @@ class PtiloAndroidBridgeHost(private val appContext: Context) {
                     put("fallbackDbPath", database.absolutePath)
                     put("legacyDbPaths", JSONArray().apply {
                         put(database.absolutePath)
-                        put(legacyRoom.absolutePath)
                     })
                     put("hasStoragePermission", hasPerm)
                     put("registerVenire", true)
@@ -89,82 +71,90 @@ class PtiloAndroidBridgeHost(private val appContext: Context) {
         }
     }
 
-    private val dispatcher: PtiloBridgeDispatcher by lazy {
-        AndroidPlatformPaths.init(appContext)
-        val database = buildPtiloRoomDatabase(
-            Room.databaseBuilder(
-                appContext.applicationContext,
-                PtiloRoomDatabase::class.java,
-                "ptilo_room.db",
-            ),
-        )
-        val storage = RoomPtiloStorageProvider(database)
-        val accountRepo = storage.accountRepository
-        val settingsRepo = storage.settingsRepository
-        val authGateway = OkHttpPixivAuthGateway()
-        val apiGateway = PixivAppApiClient(accountRepo, authGateway)
-        val downloadGateway = PixivDownloadClient()
-        val diagnosticsGateway = PixivDiagnosticsClient()
+    private fun createNetworkEventsHandler(): EventChannel.StreamHandler {
+        return object : EventChannel.StreamHandler {
+            private var callback: ConnectivityManager.NetworkCallback? = null
+            private var lastSignature: String? = null
+            private var initialized = false
 
-        val authUseCases = AuthUseCases(authGateway, accountRepo, settingsRepo)
-        val pixivUseCases = PixivUseCases(
-            pixivGateway = apiGateway,
-            accountRepository = accountRepo,
-            settingsRepository = settingsRepo,
-            historyRepository = storage.historyRepository,
-            muteRepository = storage.muteRepository,
-            watchLaterRepository = storage.watchLaterRepository,
-            keepRepository = storage.keepRepository,
-            downloadGateway = downloadGateway,
-            recommendationHistory = RecommendationHistoryUseCase(
-                storage.recommendationHistoryRepository,
-                accountRepo,
-                settingsRepo,
-            ),
-        )
-        val downloadUseCases = DownloadAndTaskUseCases(
-            apiGateway,
-            downloadGateway,
-            storage.taskRepository,
-            settingsRepo,
-        )
-        val settingsUseCases = SettingsUseCases(settingsRepo, diagnosticsGateway, accountRepo)
-        val pluginHost = PtiloPluginHost(
-            pixivUseCases = pixivUseCases,
-            platformName = "venire-android",
-        )
-        val mcpRegistry = PtiloMcpToolRegistry(
-            authUseCases = authUseCases,
-            pixivUseCases = pixivUseCases,
-            downloadAndTaskUseCases = downloadUseCases,
-            settingsUseCases = settingsUseCases,
-            pluginHost = pluginHost,
-            localPoolRepository = storage.localCollectionPoolRepository,
-        )
-        val imageCache = PtiloBridgeImageCache(
-            settingsRepository = settingsRepo,
-            cacheDir = File(appContext.cacheDir, "ptilo-venire-images"),
-        )
-        val syncCoordinator = PtiloSyncCoordinator(
-            settingsRepository = settingsRepo,
-            historyRepository = storage.historyRepository,
-            watchLaterRepository = storage.watchLaterRepository,
-            muteRepository = storage.muteRepository,
-            accountRepository = accountRepo,
-            presetCollectionRepository = storage.presetCollectionRepository as? org.ptilo.core.domain.PresetCollectionSyncRepository,
-        )
+            private fun buildSignature(network: Network, caps: NetworkCapabilities?): Pair<String, Map<String, Any>> {
+                val transports = mutableListOf<String>()
+                if (caps != null) {
+                    if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) transports.add("wifi")
+                    if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) transports.add("cellular")
+                    if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) transports.add("vpn")
+                    if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) transports.add("ethernet")
+                }
+                val hasVpn = caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+                val sig = "${network.networkHandle}:${transports.joinToString(",")}:$hasVpn"
+                return sig to mapOf(
+                    "hasVpn" to hasVpn,
+                    "transports" to transports,
+                )
+            }
 
-        PtiloBridgeDispatcher(
-            authUseCases = authUseCases,
-            pixivUseCases = pixivUseCases,
-            downloadUseCases = downloadUseCases,
-            settingsUseCases = settingsUseCases,
-            mcpRegistry = mcpRegistry,
-            localPoolRepository = storage.localCollectionPoolRepository,
-            imageCache = imageCache,
-            settingsRepository = settingsRepo,
-            syncCoordinator = syncCoordinator,
-        )
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                if (events == null) return
+                val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                    ?: return
+                initialized = false
+                lastSignature = null
+
+                val cb = object : ConnectivityManager.NetworkCallback() {
+                    private fun emitIfChanged(reason: String, network: Network, caps: NetworkCapabilities?) {
+                        val (sig, meta) = buildSignature(network, caps)
+                        if (!initialized) {
+                            initialized = true
+                            lastSignature = sig
+                            return
+                        }
+                        if (sig == lastSignature) return
+                        lastSignature = sig
+                        val payload = HashMap<String, Any>(meta).apply {
+                            put("reason", reason)
+                            put("timestampMs", System.currentTimeMillis())
+                        }
+                        mainHandler.post { runCatching { events.success(payload) } }
+                    }
+
+                    override fun onAvailable(network: Network) {
+                        val caps = runCatching { cm.getNetworkCapabilities(network) }.getOrNull()
+                        emitIfChanged("available", network, caps)
+                    }
+
+                    override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+                        emitIfChanged("capabilities_changed", network, networkCapabilities)
+                    }
+
+                    override fun onLost(network: Network) {
+                        if (!initialized) return
+                        lastSignature = "lost:${network.networkHandle}"
+                        val payload = mapOf(
+                            "reason" to "lost",
+                            "hasVpn" to false,
+                            "transports" to emptyList<String>(),
+                            "timestampMs" to System.currentTimeMillis(),
+                        )
+                        mainHandler.post { runCatching { events.success(payload) } }
+                    }
+                }
+                runCatching {
+                    cm.registerDefaultNetworkCallback(cb)
+                    callback = cb
+                }
+            }
+
+            override fun onCancel(arguments: Any?) {
+                val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                val cb = callback
+                callback = null
+                lastSignature = null
+                initialized = false
+                if (cm != null && cb != null) {
+                    runCatching { cm.unregisterNetworkCallback(cb) }
+                }
+            }
+        }
     }
 
     fun attachTo(flutterEngine: FlutterEngine) {
@@ -184,57 +174,17 @@ class PtiloAndroidBridgeHost(private val appContext: Context) {
                         )
                     }
                 }
-                "invoke" -> {
-                    val requestJson = call.argument<String>("requestJson")
-                    if (requestJson.isNullOrBlank()) {
-                        result.error("BAD_ARGUMENT", "缺少 requestJson", null)
-                        return@setMethodCallHandler
-                    }
-                    scope.launch {
-                        val responseJson = handleRequestJson(requestJson)
-                        withContext(Dispatchers.Main) {
-                            result.success(responseJson)
-                        }
-                    }
-                }
                 else -> result.notImplemented()
             }
         }
-    }
-
-    private suspend fun handleRequestJson(raw: String): String {
-        val req = try {
-            json.decodeFromString(BridgeRequest.serializer(), raw)
-        } catch (e: Throwable) {
-            return json.encodeToString(
-                BridgeResponse.serializer(),
-                BridgeResponse(
-                    id = "decode-error",
-                    ok = false,
-                    error = BridgeError(
-                        code = "BAD_JSON",
-                        message = e.message ?: "JSON 解析失败",
-                    ),
-                ),
-            )
-        }
-        val response = try {
-            dispatcher.dispatch(req)
-        } catch (e: Throwable) {
-            BridgeResponse(
-                id = req.id,
-                ok = false,
-                error = BridgeError(
-                    code = "INTERNAL_ERROR",
-                    message = e.message ?: e::class.simpleName.orEmpty(),
-                    retryable = true,
-                ),
-            )
-        }
-        return json.encodeToString(BridgeResponse.serializer(), response)
+        EventChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            NETWORK_EVENTS_CHANNEL,
+        ).setStreamHandler(createNetworkEventsHandler())
     }
 
     companion object {
         const val CHANNEL_NAME = "org.venire.ptilo/bridge"
+        const val NETWORK_EVENTS_CHANNEL = "org.venire.ptilo/network_events"
     }
 }
