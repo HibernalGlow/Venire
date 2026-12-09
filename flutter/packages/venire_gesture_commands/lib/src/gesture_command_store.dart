@@ -35,6 +35,8 @@ final class VenireGestureCommandStore extends ChangeNotifier {
   VenireGesturePreferences _preferences;
   List<VenireGestureTemplate> _builtInTemplates = const [];
   VenireGestureRecognitionResult? _lastRecognition;
+  final ValueNotifier<VenireGestureRecognitionResult?> lastRecognitionNotifier =
+      ValueNotifier<VenireGestureRecognitionResult?>(null);
   bool _hydrated = false;
 
   VenireGesturePreferences get preferences => _preferences;
@@ -254,7 +256,7 @@ final class VenireGestureCommandStore extends ChangeNotifier {
   }) async {
     final res = await backend.preview(stroke, activeScopes: activeScopes);
     _lastRecognition = res.recognition;
-    notifyListeners();
+    lastRecognitionNotifier.value = res.recognition;
     return res;
   }
 
@@ -269,7 +271,7 @@ final class VenireGestureCommandStore extends ChangeNotifier {
   }) async {
     final result = await backend.recognize(stroke, activeScopes: activeScopes);
     _lastRecognition = result.recognition;
-    notifyListeners();
+    lastRecognitionNotifier.value = result.recognition;
     if (result.outcome == VenireGestureDispatchOutcome.executed &&
         result.binding != null) {
       final handled = await onDispatchAction(
@@ -285,6 +287,12 @@ final class VenireGestureCommandStore extends ChangeNotifier {
       );
     }
     return result;
+  }
+
+  @override
+  void dispose() {
+    lastRecognitionNotifier.dispose();
+    super.dispose();
   }
 
   Future<void> _update(
