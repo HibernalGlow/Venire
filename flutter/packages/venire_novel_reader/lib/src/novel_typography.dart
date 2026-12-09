@@ -1,6 +1,8 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:night_reader/core/fonts/app_font.dart';
+import 'package:night_reader/features/reader/features/settings/reader_page_turn_speed.dart';
 import 'package:night_reader_kernel/night_reader_kernel.dart';
 
 /// 阅读翻页模式（ADR-0025 §3：滚动 / 仿真分页 / 宽屏双页）。
@@ -58,15 +60,37 @@ enum NovelPaperPreset {
 final class NovelReaderTypographyPreferences extends ChangeNotifier {
   static const double minLineHeight = 1.2;
   static const double maxLineHeight = 3.0;
+  static const double minTitleSpacing = 0.0;
+  static const double maxTitleSpacing = 3.0;
+  static const double minChapterSpacing = 0.0;
+  static const double maxChapterSpacing = 5.0;
+  static const int minLineChars = 10;
+  static const int maxLineChars = 60;
 
   NovelReadingMode _readingMode = NovelReadingMode.scroll;
   NovelPaperPreset _themePreset = NovelPaperPreset.followTheme;
   double _fontSize = 18.0;
+  double _titleFontSize = 22.0;
+  double _titleSpacing = 0.5;
   double _lineHeight = 1.65;
   double _paragraphSpacing = 0.6;
+  double _chapterSpacing = 1.0;
   double _letterSpacing = 0.2;
   double _horizontalPadding = 24.0;
   int _indentChars = 2;
+  int _lineChars = maxLineChars;
+  bool _justifyText = true;
+  bool _bodyBold = false;
+  bool _titleBold = true;
+  bool _titleCenter = false;
+  AppFont _readerFont = AppFont.system;
+  int _pageTurnOverlap = 1;
+  ReaderPageTurnSpeed _pageTurnSpeed = ReaderPageTurnSpeed.defaultSpeed;
+  int _chineseConvert = 0;
+  bool _showIllustrations = false;
+  bool _volumeKeyPage = true;
+  bool _volumeKeyReversed = false;
+  List<int> _clickActions = ReaderTapAction.defaultGrid();
   double _maxContentWidth = 760.0;
   double _dimLevel = 0.0;
   double _ttsSpeed = 1.0;
@@ -79,11 +103,35 @@ final class NovelReaderTypographyPreferences extends ChangeNotifier {
   NovelReadingMode get readingMode => _readingMode;
   NovelPaperPreset get themePreset => _themePreset;
   double get fontSize => _fontSize;
+  double get titleFontSize => _titleFontSize;
+  double get titleSpacing => _titleSpacing;
   double get lineHeight => _lineHeight;
   double get paragraphSpacing => _paragraphSpacing;
+  double get chapterSpacing => _chapterSpacing;
   double get letterSpacing => _letterSpacing;
   double get horizontalPadding => _horizontalPadding;
   int get indentChars => _indentChars;
+  int get lineChars => _lineChars;
+  bool get justifyText => _justifyText;
+  bool get bodyBold => _bodyBold;
+  bool get titleBold => _titleBold;
+  bool get titleCenter => _titleCenter;
+  AppFont get readerFont => _readerFont;
+  int get pageTurnOverlap => _pageTurnOverlap;
+  ReaderPageTurnSpeed get pageTurnSpeed => _pageTurnSpeed;
+  int get chineseConvert => _chineseConvert;
+  bool get showIllustrations => _showIllustrations;
+  bool get volumeKeyPage => _volumeKeyPage;
+  bool get volumeKeyReversed => _volumeKeyReversed;
+  List<int> get clickActions => List<int>.unmodifiable(_clickActions);
+  bool get isClickActionsDefault {
+    final defaults = ReaderTapAction.defaultGrid();
+    for (var i = 0; i < defaults.length; i++) {
+      if (_clickActions[i] != defaults[i]) return false;
+    }
+    return true;
+  }
+
   double get maxContentWidth => _maxContentWidth;
   double get dimLevel => _dimLevel;
   double get ttsSpeed => _ttsSpeed;
@@ -138,6 +186,16 @@ final class NovelReaderTypographyPreferences extends ChangeNotifier {
     if ((n - _fontSize).abs() >= 0.01) _set(() => _fontSize = n);
   }
 
+  void setTitleFontSize(double v) {
+    final n = v.clamp(14.0, 48.0).toDouble();
+    if ((n - _titleFontSize).abs() >= 0.01) _set(() => _titleFontSize = n);
+  }
+
+  void setTitleSpacing(double v) {
+    final n = v.clamp(minTitleSpacing, maxTitleSpacing).toDouble();
+    if ((n - _titleSpacing).abs() >= 0.05) _set(() => _titleSpacing = n);
+  }
+
   void setLineHeight(double v) {
     final n = normalizeLineHeight(v);
     if ((n - _lineHeight).abs() >= 0.01) _set(() => _lineHeight = n);
@@ -148,6 +206,11 @@ final class NovelReaderTypographyPreferences extends ChangeNotifier {
     if ((n - _paragraphSpacing).abs() >= 0.01) {
       _set(() => _paragraphSpacing = n);
     }
+  }
+
+  void setChapterSpacing(double v) {
+    final n = v.clamp(minChapterSpacing, maxChapterSpacing).toDouble();
+    if ((n - _chapterSpacing).abs() >= 0.05) _set(() => _chapterSpacing = n);
   }
 
   void setLetterSpacing(double v) {
@@ -165,6 +228,75 @@ final class NovelReaderTypographyPreferences extends ChangeNotifier {
   void setIndentChars(int chars) {
     final n = chars.clamp(0, 4);
     if (n != _indentChars) _set(() => _indentChars = n);
+  }
+
+  void setLineChars(int chars) {
+    final n = chars.clamp(minLineChars, maxLineChars);
+    if (n != _lineChars) _set(() => _lineChars = n);
+  }
+
+  void setJustifyText(bool enabled) {
+    if (enabled != _justifyText) _set(() => _justifyText = enabled);
+  }
+
+  void setBodyBold(bool enabled) {
+    if (enabled != _bodyBold) _set(() => _bodyBold = enabled);
+  }
+
+  void setTitleBold(bool enabled) {
+    if (enabled != _titleBold) _set(() => _titleBold = enabled);
+  }
+
+  void setTitleCenter(bool enabled) {
+    if (enabled != _titleCenter) _set(() => _titleCenter = enabled);
+  }
+
+  void setReaderFont(AppFont font) {
+    if (font != _readerFont) _set(() => _readerFont = font);
+  }
+
+  void setPageTurnOverlap(int lines) {
+    final n = lines.clamp(0, 3);
+    if (n != _pageTurnOverlap) _set(() => _pageTurnOverlap = n);
+  }
+
+  void setPageTurnSpeed(ReaderPageTurnSpeed speed) {
+    if (speed != _pageTurnSpeed) _set(() => _pageTurnSpeed = speed);
+  }
+
+  void setChineseConvert(int mode) {
+    final n = mode.clamp(0, 2);
+    if (n != _chineseConvert) _set(() => _chineseConvert = n);
+  }
+
+  void setShowIllustrations(bool enabled) {
+    if (enabled != _showIllustrations) {
+      _set(() => _showIllustrations = enabled);
+    }
+  }
+
+  void setVolumeKeyPage(bool enabled) {
+    if (enabled != _volumeKeyPage) _set(() => _volumeKeyPage = enabled);
+  }
+
+  void setVolumeKeyReversed(bool enabled) {
+    if (enabled != _volumeKeyReversed) {
+      _set(() => _volumeKeyReversed = enabled);
+    }
+  }
+
+  void setClickAction(int zone, int actionCode) {
+    if (zone < 0 || zone >= _clickActions.length) return;
+    final normalized = ReaderTapAction.fromCode(actionCode).code;
+    if (_clickActions[zone] == normalized) return;
+    _set(() {
+      _clickActions = List<int>.from(_clickActions)..[zone] = normalized;
+    });
+  }
+
+  void resetClickActions() {
+    if (isClickActionsDefault) return;
+    _set(() => _clickActions = ReaderTapAction.defaultGrid());
   }
 
   void setMaxContentWidth(double v) {
@@ -207,11 +339,27 @@ final class NovelReaderTypographyPreferences extends ChangeNotifier {
     _readingMode = NovelReadingMode.scroll;
     _themePreset = NovelPaperPreset.followTheme;
     _fontSize = 18.0;
+    _titleFontSize = 22.0;
+    _titleSpacing = 0.5;
     _lineHeight = 1.65;
     _paragraphSpacing = 0.6;
+    _chapterSpacing = 1.0;
     _letterSpacing = 0.2;
     _horizontalPadding = 24.0;
     _indentChars = 2;
+    _lineChars = maxLineChars;
+    _justifyText = true;
+    _bodyBold = false;
+    _titleBold = true;
+    _titleCenter = false;
+    _readerFont = AppFont.system;
+    _pageTurnOverlap = 1;
+    _pageTurnSpeed = ReaderPageTurnSpeed.defaultSpeed;
+    _chineseConvert = 0;
+    _showIllustrations = false;
+    _volumeKeyPage = true;
+    _volumeKeyReversed = false;
+    _clickActions = ReaderTapAction.defaultGrid();
     _maxContentWidth = 760.0;
     _dimLevel = 0.0;
     _ttsSpeed = 1.0;
