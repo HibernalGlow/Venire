@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_runtime/venire_runtime.dart';
@@ -303,6 +304,7 @@ class _VenireAppState extends State<VenireApp> {
               localizationsDelegates: [
                 const VenirePrismUiLocalizationsDelegate(),
                 ...?widget.localizationsDelegates,
+                ...GlobalMaterialLocalizations.delegates,
               ],
               builder: (_, child) => VenireMotionScope(
                 tier: _motionTier,
