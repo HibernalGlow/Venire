@@ -85,8 +85,20 @@
 - `shapeToken`: 可选 MD3E 形状标识（如 `"clover4Leaf"`、`"cookie7Sided"`、`"sunny"`、`"arch"`）
 - `groupId`: 可选共享底面分组 ID（相同 `groupId` 的相邻槽位由渲染层合并底面）
 
+## Material 3 Expressive 双轨形态准则（Google 官方指南对齐）
+
+遵循 Google 官方 Widget Style 与 M3 Expressive 设计语言，按信息复杂度分双轨落地，打破“全员大标题栏 + 统一矩形框”的单调感：
+
+1. **轨道 A · 简单 / 速览组件（Simple / Glanceable）**：
+   - 直接采用 **富有表现力的整体异形容器**（`expressiveShape`：`cookie9Sided`、`clover4Leaf`、`sunny`、`flower`、`arch`、`circle`）配合 `ambient` 无标题栏模式；
+   - 使用 **100% 饱满实色强调容器**（`primaryContainer` / `secondaryContainer` / `tertiaryContainer`，禁止高透明发灰底色）；
+   - 内部采用 **顶部高对比圆形徽章 + 极端超大字号（34–44pt `w900`，紧字距 `-1.4`）+ 极简微标** 的强焦点构图（如 Ptilo `数据中心`、`已关注画师`）。
+2. **轨道 B · 复杂 / 多内容组件（Complex / Multi-Content）**：
+   - 不强套大标题栏和厚重边框，优先使用 **无边框画布（`borderless`）** 或 **满饱和度柔和色调岛（`tinted` + 背景角异形水印元素）** 突出层级；
+   - 眉标采用 **M3E 微型异形图标徽章 + 粗体标题 + 胶囊角标**，信息与交互控件直接融合在同一平面（如 `下载队列` 左侧超大百分比 + 粗进度条、`发现` 无边框热门标签与画廊、`动态` 无边框推荐画师）。
+
 ## 分阶段落地路径
 
-1. **Phase 1（底座契约与外壳解耦 — 已启动）**：在 `venire_widget_board` 落地 `WidgetSurfaceStyle` / `WidgetChromeMode` / `shapeToken` / `groupId` 契约；在 `venire_widget_grid` 的 `VenireWidgetCardShell` 实现 Layer 1（无边框 / 透明 / 异形裁剪 / 去标题栏）与 Layer 2（零重排浮动编辑叠加层 + 整卡拖拽）。
-2. **Phase 2（样板组件 Ambient & 异形化）**：将 Ptilo `我的`（数据统计、关注画师、推荐历史）、`搜索`（收藏标签、热门趋势）、`发现`（热度标签）首批升级为 `ambient` + `borderless/expressiveShape` 形态，并补齐视觉回归测试。
-3. **Phase 3（Layer 3 Contextual Inspector & Shared Surface）**：在 `VenireWidgetBoard` 编辑态接入浮层属性检查器（实时切换外观、形状、顶栏显隐与共享分组）以及 `groupId` 共享底面合并渲染。
+1. **Phase 1（底座契约与外壳解耦 — 已完成）**：在 `venire_widget_board` 落地 `WidgetSurfaceStyle` / `WidgetChromeMode` / `shapeToken` / `groupId` 契约；在 `venire_widget_grid` 的 `VenireWidgetCardShell` 实现 Layer 1（无边框 / 透明 / 满饱和色调岛 / 异形裁剪 / 去标题栏）与 Layer 2（零重排浮动编辑叠加层 + 整卡拖拽）。
+2. **Phase 2（样板组件 M3E 双轨化 — 已完成）**：Ptilo `我的`（数据统计、关注画师整体异形 + 超大字号；下载队列色调岛 + 超大百分比；收藏/卡片无边框）、`发现`（热门标签 Ambient 无边框、最热/特辑无边框、本月/最新色调岛）、`搜索`（色调/透明/无边框混排）、`动态`（推荐画师无边框 + 独立外观持久化）全面落地。
+3. **Phase 3（Layer 3 Contextual Inspector — 已完成；Shared Surface — 待演进）**：在 `VenireWidgetBoard`、`PtiloSearchSuperBoard` 与 `PtiloRecommendedArtistsWidget` 接入浮层属性检查器（常态右键直达、编辑态点击本体直达、编辑态「🎨 外观」胶囊按钮直达）；后续按需演进 `groupId` 共享底面合并渲染。

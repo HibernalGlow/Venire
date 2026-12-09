@@ -168,27 +168,47 @@ class VenireWidgetCardShell extends StatelessWidget {
         badgeText != null && (!hideBadgeWhenEditing || !effectiveEditing);
 
     if (chromeMode == WidgetChromeMode.minimal) {
+      final minimalShape = iconShape ?? M3EShapeKind.clover4Leaf;
+      final isTinted = surfaceStyle == WidgetSurfaceStyle.tinted;
       Widget minimal = Row(
         children: [
-          Icon(icon, size: 15, color: accentFg),
-          const SizedBox(width: 6),
+          M3EShapeContainer(
+            kind: minimalShape,
+            width: 22,
+            height: 22,
+            color: isTinted ? scheme.surface.withValues(alpha: 0.72) : accentBg,
+            child: Center(
+              child: Icon(icon, size: 13, color: accentFg),
+            ),
+          ),
+          const SizedBox(width: 7),
           Expanded(
             child: Text(
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                color: isTinted ? accentFg : scheme.onSurface,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.2,
               ),
             ),
           ),
           if (showBadge) ...[
-            Text(
-              badgeText!,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: badgeUsesAccent ? accentFg : scheme.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: ShapeDecoration(
+                color: isTinted
+                    ? scheme.surface.withValues(alpha: 0.65)
+                    : accentBg,
+                shape: VenireShapes.pillShape,
+              ),
+              child: Text(
+                badgeText!,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: accentFg,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
             if (resolvedTrailing != null) const SizedBox(width: 6),
@@ -374,19 +394,19 @@ class VenireWidgetCardShell extends StatelessWidget {
 
     final Color surfaceColor = switch (surfaceStyle) {
       WidgetSurfaceStyle.card => scheme.surfaceContainerLow,
-      WidgetSurfaceStyle.tinted => accentBg.withValues(alpha: 0.48),
+      WidgetSurfaceStyle.tinted => accentBg.withValues(alpha: 0.92),
       WidgetSurfaceStyle.borderless => effectiveEditing
-          ? scheme.primaryContainer.withValues(alpha: 0.10)
+          ? scheme.primaryContainer.withValues(alpha: 0.12)
           : Colors.transparent,
       WidgetSurfaceStyle.transparent => effectiveEditing
-          ? scheme.primaryContainer.withValues(alpha: 0.08)
+          ? scheme.primaryContainer.withValues(alpha: 0.10)
           : Colors.transparent,
-      WidgetSurfaceStyle.expressiveShape => accentBg.withValues(alpha: 0.72),
+      WidgetSurfaceStyle.expressiveShape => accentBg,
     };
 
     final BorderSide borderSide = effectiveEditing
         ? BorderSide(
-            color: scheme.primary.withValues(alpha: 0.68),
+            color: scheme.primary.withValues(alpha: 0.72),
             width: 1.5,
           )
         : switch (surfaceStyle) {
@@ -408,8 +428,7 @@ class VenireWidgetCardShell extends StatelessWidget {
         builder: (context, constraints) {
           final w = constraints.hasBoundedWidth ? constraints.maxWidth : 160.0;
           final h = constraints.hasBoundedHeight ? constraints.maxHeight : 160.0;
-          // 保持 MD3E 异形比例自然舒展，避免超宽槽位把饼干/四叶草压扁。
-          final maxShapeW = (h * 1.42).clamp(120.0, w);
+          final maxShapeW = (h * 1.32).clamp(120.0, w);
           final shapeWidget = M3EShapeContainer(
             kind: shapeKind,
             width: maxShapeW,
@@ -445,6 +464,29 @@ class VenireWidgetCardShell extends StatelessWidget {
         ),
       );
     } else {
+      final tintedAccentShape =
+          surfaceStyle == WidgetSurfaceStyle.tinted ? (surfaceShape ?? iconShape) : null;
+      final Widget decoratedBody = tintedAccentShape != null
+          ? Stack(
+              fit: expandBody ? StackFit.expand : StackFit.loose,
+              children: [
+                Positioned(
+                  right: -22,
+                  bottom: -24,
+                  child: IgnorePointer(
+                    child: M3EShapeContainer(
+                      kind: tintedAccentShape,
+                      width: 108,
+                      height: 108,
+                      color: accentFg.withValues(alpha: 0.07),
+                      child: const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+                interactiveBody,
+              ],
+            )
+          : interactiveBody;
       surface = Material(
         key: cardKey,
         type: surfaceColor == Colors.transparent && borderSide == BorderSide.none
@@ -456,7 +498,7 @@ class VenireWidgetCardShell extends StatelessWidget {
           side: borderSide,
         ),
         clipBehavior: Clip.antiAlias,
-        child: interactiveBody,
+        child: decoratedBody,
       );
     }
 
