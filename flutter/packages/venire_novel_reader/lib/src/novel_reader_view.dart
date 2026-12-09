@@ -12,6 +12,7 @@ import 'package:night_reader_kernel/night_reader_kernel.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 
 import 'night_reader_document.dart';
+import 'night_reader_marks_bridge.dart';
 import 'novel_reader_chrome.dart';
 import 'novel_reader_controller.dart';
 import 'novel_reader_models.dart';
@@ -51,6 +52,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   final FocusNode _focusNode = FocusNode();
   night_reader.ReaderEmbeddedShellScope? _shellScope;
   late NightReaderDocument _nightDocument;
+  NightReaderMarksBridge? _marksBridge;
   late ReaderOpenTarget _initialOpenTarget;
 
   NovelReaderController? _controller;
@@ -659,6 +661,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     _ttsTimer?.cancel();
     _eyeCareTimer?.cancel();
     _focusNode.dispose();
+    _marksBridge?.dispose();
     _controller?.dispose();
     super.dispose();
   }

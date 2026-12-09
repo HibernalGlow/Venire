@@ -31,6 +31,7 @@ final class ReaderSessionDelegate {
     this.onOpenAuthor,
     this.onOpenTag,
     this.onOpenInBubble,
+    this.marksSync,
   });
 
   /// 是否允许宿主阅读器将本次阅读写入自身本地历史表（外部来源默认 false，防止跨库污染）。
@@ -62,6 +63,30 @@ final class ReaderSessionDelegate {
 
   /// 把当前作品转为内容源的悬浮气泡（如 Ptilo 画师 / 小说气泡）；为空则阅读器不显示该项。
   final void Function()? onOpenInBubble;
+
+  /// 阅读器书签 / 标注与内容源后端的同步（如 Ptilo `reader_bookmark.*` / `reader_highlight.*`）。
+  /// 为空则书签与标注只存在于本次阅读会话。
+  final ReaderMarksSync? marksSync;
+}
+
+/// 书签 / 标注的同步通道。记录统一为 JSON 形状的 Map，字段与阅读器引擎的
+/// Bookmark / Highlight `toJson()` 一致，契约层不依赖具体阅读器包。
+final class ReaderMarksSync {
+  const ReaderMarksSync({
+    required this.loadBookmarks,
+    required this.loadHighlights,
+    required this.saveBookmark,
+    required this.removeBookmark,
+    required this.saveHighlight,
+    required this.removeHighlight,
+  });
+
+  final Future<List<Map<String, Object?>>> Function() loadBookmarks;
+  final Future<List<Map<String, Object?>>> Function() loadHighlights;
+  final Future<void> Function(Map<String, Object?> bookmark) saveBookmark;
+  final Future<void> Function(int bookmarkId) removeBookmark;
+  final Future<void> Function(Map<String, Object?> highlight) saveHighlight;
+  final Future<void> Function(int highlightId) removeHighlight;
 }
 
 /// One work in the directory. Resolve its image pages only when selected.

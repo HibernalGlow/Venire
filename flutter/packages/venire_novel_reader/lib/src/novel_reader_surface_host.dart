@@ -9,6 +9,20 @@ extension _NovelReaderSurfaceHost on _NovelReaderViewState {
       _shellScope = scope;
       scope.progress.addListener(_onNightProgressChanged);
       scope.controlsVisible.addListener(_onNightControlsChanged);
+      _marksBridge?.dispose();
+      _marksBridge = null;
+      final marksSync = widget.request?.sessionDelegate?.marksSync;
+      if (marksSync != null) {
+        final deps = scope.host.dependencies;
+        final bridge = NightReaderMarksBridge(
+          sync: marksSync,
+          book: _nightDocument.book,
+          bookmarkDao: deps.bookmarkDao,
+          highlightDao: deps.highlightDao,
+        );
+        _marksBridge = bridge;
+        unawaited(bridge.start());
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         _syncPreferencesToNightReader(scope.host.settings);
