@@ -113,22 +113,23 @@ class ExpressiveScreenLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final tokens = context.venireTokens;
-    final media = MediaQuery.of(context);
+    final mediaSize = MediaQuery.sizeOf(context);
+    final displayFeatures = MediaQuery.displayFeaturesOf(context);
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final viewport = Size(
           constraints.maxWidth.isFinite
               ? constraints.maxWidth
-              : media.size.width,
+              : mediaSize.width,
           constraints.maxHeight.isFinite
               ? constraints.maxHeight
-              : media.size.height,
+              : mediaSize.height,
         );
 
         final resolved = resolveExpressiveLayoutMetrics(
           viewportSize: viewport,
-          displayFeatures: media.displayFeatures,
+          displayFeatures: displayFeatures,
           rhythm: rhythm,
           paneSplitMode: paneSplitMode,
           hasNavigationRail: navigationRail != null,

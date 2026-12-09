@@ -667,6 +667,7 @@ class _VenireHostShellState extends State<VenireHostShell> {
     final safeIndex = activeIndex < 0 ? 0 : activeIndex;
 
     final body = Scaffold(
+      resizeToAvoidBottomInset: false,
       body: VenireRetainedTabSwitcher(
         index: safeIndex,
         children: [
@@ -790,7 +791,7 @@ class VenireWindowPane extends StatelessWidget {
       );
     }
 
-    final body = Scaffold(body: content);
+    final body = Scaffold(resizeToAvoidBottomInset: false, body: content);
     final Widget scoped = VenireShellScope.maybeOf(context) == shellController
         ? body
         : VenireShellScope(controller: shellController, child: body);
