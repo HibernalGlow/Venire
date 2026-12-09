@@ -132,16 +132,16 @@ void main() {
     expect(all.items.length, 3);
 
     final videos = await bridge.fetchWorks(ref, filter: CreatorWorkFilter.video);
-    expect(videos.items.map((w) => w.id), ['p2']);
+    expect(videos.items.map((w) => w.id), ['fanbox:101:p2']);
 
     final attachments = await bridge.fetchWorks(
       ref,
       filter: CreatorWorkFilter.attachments,
     );
-    expect(attachments.items.map((w) => w.id), ['p2']);
+    expect(attachments.items.map((w) => w.id), ['fanbox:101:p2']);
 
     final texts = await bridge.fetchWorks(ref, filter: CreatorWorkFilter.text);
-    expect(texts.items.map((w) => w.id), ['p3']);
+    expect(texts.items.map((w) => w.id), ['fanbox:101:p3']);
   });
 
   test('watchFavorites and toggleFavorite emit updates', () async {
