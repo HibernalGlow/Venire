@@ -2,8 +2,6 @@ import 'package:flutter/material.dart' hide WidgetSpan;
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_widget_board/venire_widget_board.dart';
 
-import 'venire_widget_card_shell.dart';
-
 /// Layer 3 · Contextual Inspector（ADR-0027）：
 /// 在编辑态下按需弹出单小组件属性检查器，集中配置外观、MD3E 异形轮廓、顶栏显隐与尺寸跨度，
 /// 避免把配置项塞入正常展示态容器。
@@ -159,74 +157,81 @@ class _VenireWidgetInspectorContentState
                             style == WidgetSurfaceStyle.expressiveShape &&
                                 (_current.shapeToken == null ||
                                     _current.shapeToken!.isEmpty)
-                            ? 'clover4Leaf'
+                            ? VenireExpressiveShapes.randomToken
                             : _current.shapeToken,
                       ),
                     ),
                   ),
               ],
             ),
-            if (_current.surfaceStyle == WidgetSurfaceStyle.expressiveShape) ...[
-              const SizedBox(height: 14),
-              Text(
-                'Expressive 异形轮廓',
-                style: textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: scheme.onSurfaceVariant,
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Text(
+                  '全局 Expressive 形状',
+                  style: textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final (token, label, kind)
-                      in VenireWidgetCardShell.expressiveShapeCatalog)
-                    InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () => _emit(_current.copyWith(shapeToken: token)),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _current.shapeToken == token
-                              ? scheme.primaryContainer
-                              : scheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(14),
-                          border: _current.shapeToken == token
-                              ? Border.all(color: scheme.primary, width: 1.5)
-                              : null,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            M3EShapeContainer(
-                              kind: kind,
-                              width: 22,
-                              height: 22,
-                              color: _current.shapeToken == token
-                                  ? scheme.primary
-                                  : scheme.secondaryContainer,
-                              child: const SizedBox.shrink(),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              label,
-                              style: textTheme.labelMedium?.copyWith(
-                                fontWeight: _current.shapeToken == token
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                              ),
-                            ),
-                          ],
+                const Spacer(),
+                Text(
+                  VenireExpressiveShapes.labelForToken(_current.shapeToken),
+                  style: textTheme.labelSmall?.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 168),
+              child: SingleChildScrollView(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _InspectorShapeChip(
+                      selected: VenireExpressiveShapes.isRandomToken(
+                        _current.shapeToken,
+                      ),
+                      label: '随机形状',
+                      leading: Icon(
+                        Icons.shuffle_rounded,
+                        size: 16,
+                        color: VenireExpressiveShapes.isRandomToken(
+                          _current.shapeToken,
+                        )
+                            ? scheme.onPrimaryContainer
+                            : scheme.primary,
+                      ),
+                      onTap: () => _emit(
+                        _current.copyWith(
+                          shapeToken: VenireExpressiveShapes.randomToken,
                         ),
                       ),
                     ),
-                ],
+                    for (final entry in VenireExpressiveShapes.catalog)
+                      _InspectorShapeChip(
+                        selected: _current.shapeToken == entry.token,
+                        label: entry.label,
+                        leading: M3EShapeContainer(
+                          kind: entry.kind,
+                          width: 20,
+                          height: 20,
+                          color: _current.shapeToken == entry.token
+                              ? scheme.primary
+                              : scheme.secondaryContainer,
+                          child: const SizedBox.shrink(),
+                        ),
+                        onTap: () =>
+                            _emit(_current.copyWith(shapeToken: entry.token)),
+                      ),
+                  ],
+                ),
               ),
-            ],
+            ),
             const SizedBox(height: 14),
             Text(
               '顶栏形态',
@@ -279,6 +284,64 @@ class _VenireWidgetInspectorContentState
                 ],
               ),
             ],
+            const SizedBox(height: 18),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: FilledButton(
+                onPressed: widget.onClose,
+                style: FilledButton.styleFrom(shape: const StadiumBorder()),
+                child: const Text('完成'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InspectorShapeChip extends StatelessWidget {
+  const _InspectorShapeChip({
+    required this.selected,
+    required this.label,
+    required this.leading,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final String label;
+  final Widget leading;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected
+              ? scheme.primaryContainer
+              : scheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(14),
+          border: selected
+              ? Border.all(color: scheme.primary, width: 1.5)
+              : null,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            leading,
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: selected ? scheme.onPrimaryContainer : scheme.onSurface,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
           ],
         ),
       ),

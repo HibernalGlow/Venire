@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide WidgetSpan;
+import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_widget_board/venire_widget_board.dart';
 
 import 'card_layout_scope.dart';
@@ -118,6 +119,8 @@ class VenireWidgetBoardHeader extends StatelessWidget {
     required this.isEditing,
     required this.onToggleEditing,
     required this.onResetBoard,
+    this.onShuffleShapes,
+    this.shuffleShapesLabel = '随机换形',
     this.editLabel = '定制布局',
     this.doneLabel = '完成布局',
     this.resetLabel = '恢复默认',
@@ -129,6 +132,8 @@ class VenireWidgetBoardHeader extends StatelessWidget {
   final bool isEditing;
   final VoidCallback onToggleEditing;
   final VoidCallback onResetBoard;
+  final VoidCallback? onShuffleShapes;
+  final String shuffleShapesLabel;
   final String editLabel;
   final String doneLabel;
   final String resetLabel;
@@ -156,6 +161,26 @@ class VenireWidgetBoardHeader extends StatelessWidget {
           ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
         ),
         const Spacer(),
+        if (onShuffleShapes != null) ...[
+          FilledButton.tonalIcon(
+            onPressed: onShuffleShapes,
+            style: FilledButton.styleFrom(
+              backgroundColor: scheme.secondaryContainer.withValues(alpha: 0.72),
+              foregroundColor: scheme.onSecondaryContainer,
+              visualDensity: VisualDensity.compact,
+              shape: const StadiumBorder(),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            ),
+            icon: const Icon(Icons.shuffle_rounded, size: 15),
+            label: Text(
+              shuffleShapesLabel,
+              style: Theme.of(
+                context,
+              ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
         if (isEditing) ...[
           OutlinedButton(
             key: resetButtonKey,
@@ -224,7 +249,23 @@ class VenireWidgetBoard extends StatefulWidget {
     this.moveUpTooltip = '前移',
     this.moveDownTooltip = '后移',
     this.titleResolver,
+    this.shapeShuffleSeed = 0,
   });
+
+  /// 为整块画板的小组件一键分配互不重复的全局随机 Expressive 形状（保留各自布局与外观模式）。
+  static List<VenireWidgetPlacement> assignUniqueRandomShapes(
+    List<VenireWidgetPlacement> placements, {
+    required int seed,
+  }) {
+    final tokens = VenireExpressiveShapes.assignUniqueRandomTokens(
+      [for (final p in placements) p.id],
+      shuffleSeed: seed,
+    );
+    return [
+      for (final p in placements)
+        p.copyWith(shapeToken: tokens[p.id] ?? VenireExpressiveShapes.randomToken),
+    ];
+  }
 
   static const List<WidgetSpan> defaultCycleSpans = [
     WidgetSpan.compact1x1,
@@ -258,6 +299,7 @@ class VenireWidgetBoard extends StatefulWidget {
   final String moveUpTooltip;
   final String moveDownTooltip;
   final String Function(String id)? titleResolver;
+  final int shapeShuffleSeed;
 
   @override
   State<VenireWidgetBoard> createState() => _VenireWidgetBoardState();
@@ -456,9 +498,12 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
                           onMoveDown: () => _moveWidget(rect.id, 1),
                           onCycleSpan: () => _cycleSpan(rect.id),
                         );
-                        return VenireWidgetInspectScope(
-                          onInspect: openInspector,
-                          child: widget.itemBuilder(context, scope, editControls),
+                        return VenireWidgetShapeSeedScope(
+                          shuffleSeed: widget.shapeShuffleSeed,
+                          child: VenireWidgetInspectScope(
+                            onInspect: openInspector,
+                            child: widget.itemBuilder(context, scope, editControls),
+                          ),
                         );
                       },
                     ),
