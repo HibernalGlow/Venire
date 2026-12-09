@@ -20,7 +20,7 @@ jobs:
       - name: 拉取锁定版本的 Pub 工作区子模块
         run: |
           set -euo pipefail
-          git submodule update --init --depth 1 vendor/rossi vendor/ptilo vendor/Fushi vendor/FlClash
+          git submodule update --init --depth 1 vendor/rossi vendor/ptilo vendor/Fushi vendor/FlClash vendor/Night-Reader
           git -C vendor/FlClash config submodule.plugins/prism_ui.url https://github.com/chen08209/prism_ui.git
           git -C vendor/FlClash submodule update --init --depth 1 plugins/prism_ui
           git -C vendor/rossi submodule update --init --depth 1 vendor/mimageviewer
