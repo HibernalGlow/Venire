@@ -191,7 +191,8 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
   Future<Map<String, Object?>> collectLocalRankingPresetRust({
     required String presetId,
     String? query,
-    int maxPages = 3,
+    /// 单次运行页预算；为 null 时由 Rust 读取预设 `collectionConfig.maxPages`（默认 40，钳制 1–200）。
+    int? maxPages,
     String mode = 'INCREMENTAL',
     String? fromDate,
     String? toDate,
@@ -200,7 +201,7 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
   }) => _invokeDataMap('local_ranking.collect', {
     'presetId': presetId,
     if (query != null && query.isNotEmpty) 'query': query,
-    'maxPages': maxPages,
+    if (maxPages != null) 'maxPages': maxPages,
     'mode': mode,
     if (fromDate != null) 'fromDate': fromDate,
     if (toDate != null) 'toDate': toDate,
@@ -817,6 +818,8 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
     List<int> mutedUserIds = const [],
     List<int> mutedWorkIds = const [],
     String? sort,
+    List<Map<String, Object?>> sortRules = const [],
+    Map<String, double>? formulaWeights,
   }) => _invokeDataMap('collection.filter', {
     'scope': scope,
     'items': items,
@@ -855,6 +858,8 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
     if (applyMutes && mutedUserIds.isNotEmpty) 'mutedUserIds': mutedUserIds,
     if (applyMutes && mutedWorkIds.isNotEmpty) 'mutedWorkIds': mutedWorkIds,
     if (sort != null && sort.isNotEmpty && sort != 'default') 'sort': sort,
+    if (sortRules.isNotEmpty) 'sortRules': sortRules,
+    if (formulaWeights != null) 'formulaWeights': formulaWeights,
   });
 
   Future<Map<String, Object?>> filterArtistWorksRust({
