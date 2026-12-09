@@ -7,11 +7,12 @@ import 'package:venire_design_system/venire_design_system.dart';
 import 'bubble_controller.dart';
 import 'workspace_bubble_avatar.dart';
 
-/// 1:1 对齐 Ptilo `PtiloTopBarWorkspaceBubble.kt` 与 `PtiloTopBarWorkspaceBubbleComponents.kt`：
-/// - 收起态：紧凑展示最多 2 个 34dp 叠放头像 + `+extra` 角标，左右滑动 >= 24dp 直接快切工作区；
-/// - 原地展开：通过全屏透明 `OverlayEntry` 在顶栏气泡下方就地弹出工具条，不跳到底栏；
-/// - 自适应方向：竖屏（`width < 600 && height > width`）纵向展开（Column），横屏/平板横向展开（Row）；
-/// - 拖拽关闭：直接从工具条拖出气泡，在外侧弹出红色删除区（竖屏在左侧，横屏在下方），松手销毁。
+/// 1:1 对齐 Ptilo `PtiloTopBarWorkspaceBubble.kt` 与 `PtiloTopBarWorkspaceBubbleComponents.kt`（M3E 表现力升级版）：
+/// - 收起态：采用超椭圆 tonal 胶囊容器承载最多 2 个叠放头像 + `+extra` 计数角标与展开指示，
+///   高度与顶栏 `ConnectedButtonGroup` 对齐，支持按压圆角形变与左右滑动 >= 24dp 直接快切工作区；
+/// - 原地展开：通过全屏透明 `OverlayEntry` 在顶栏气泡下方就地弹出 M3E 悬浮面板，
+///   内部操作按钮使用 `ConnectedButtonGroup`（竖屏纵向连接、横屏横向连接）；
+/// - 拖拽关闭：直接从面板拖出气泡，在外侧弹出红色超椭圆删除区（竖屏在左侧，横屏在下方），松手销毁。
 class TopBarInPlaceWorkspaceBubble extends StatefulWidget {
   const TopBarInPlaceWorkspaceBubble({
     super.key,
@@ -41,6 +42,7 @@ class _TopBarInPlaceWorkspaceBubbleState
   OverlayEntry? _overlayEntry;
   double _dragAccumulatedX = 0;
   bool _swipeTriggered = false;
+  bool _pressed = false;
 
   @override
   void initState() {
@@ -169,63 +171,96 @@ class _TopBarInPlaceWorkspaceBubbleState
         final textTheme = Theme.of(context).textTheme;
         final visible = ctrl.visibleCollapsedBubbles();
         final extra = math.max(0, ctrl.workspaces.length - visible.length);
+        final isFocused = ctrl.isWorkspaceFocused;
+        final isExpanded = ctrl.barState == BubbleBarVisualState.expanded;
 
         final semanticLabel = ctrl.workspaces.length == 1
-            ? (!ctrl.isWorkspaceFocused
+            ? (!isFocused
                   ? '返回工作区：${ctrl.workspaces.first.displayTitle}'
                   : '工作区入口（点击原地展开工具条，滑动切换）：${ctrl.workspaces.first.displayTitle}')
             : '工作区入口（点击原地展开工具条，滑动切换），共 ${ctrl.workspaces.length} 个';
 
+        final bgColor = isExpanded
+            ? scheme.primaryContainer
+            : isFocused
+                ? scheme.secondaryContainer
+                : scheme.surfaceContainerHigh;
+        final borderColor = isExpanded || isFocused
+            ? scheme.primary.withValues(alpha: 0.35)
+            : scheme.outlineVariant.withValues(alpha: 0.45);
+        final fgColor = isExpanded
+            ? scheme.onPrimaryContainer
+            : isFocused
+                ? scheme.onSecondaryContainer
+                : scheme.onSurfaceVariant;
+
         return Semantics(
           button: true,
           label: semanticLabel,
-          child: GestureDetector(
-            key: _anchorKey,
-            behavior: HitTestBehavior.opaque,
-            onTap: _handleTap,
-            onHorizontalDragStart: (_) {
-              _dragAccumulatedX = 0;
-              _swipeTriggered = false;
-            },
-            onHorizontalDragUpdate: (details) {
-              _dragAccumulatedX += details.delta.dx;
-              if (!_swipeTriggered && _dragAccumulatedX.abs() >= 24.0) {
-                _swipeTriggered = true;
-                HapticFeedback.mediumImpact();
-                final step = _dragAccumulatedX < 0 ? 1 : -1;
-                ctrl.swipeCycleWorkspace(step);
-              }
-            },
-            onHorizontalDragEnd: (_) {
-              _dragAccumulatedX = 0;
-              _swipeTriggered = false;
-            },
-            onHorizontalDragCancel: () {
-              _dragAccumulatedX = 0;
-              _swipeTriggered = false;
-            },
-            child: SizedBox(
-              height: 40,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: AnimatedScale(
+            scale: _pressed ? 0.94 : 1.0,
+            duration: VenireMotion.fastEffects,
+            curve: VenireMotion.fastSpatialCurve,
+            child: GestureDetector(
+              key: _anchorKey,
+              behavior: HitTestBehavior.opaque,
+              onTapDown: (_) => setState(() => _pressed = true),
+              onTapUp: (_) => setState(() => _pressed = false),
+              onTapCancel: () => setState(() => _pressed = false),
+              onTap: _handleTap,
+              onHorizontalDragStart: (_) {
+                _dragAccumulatedX = 0;
+                _swipeTriggered = false;
+              },
+              onHorizontalDragUpdate: (details) {
+                _dragAccumulatedX += details.delta.dx;
+                if (!_swipeTriggered && _dragAccumulatedX.abs() >= 24.0) {
+                  _swipeTriggered = true;
+                  HapticFeedback.mediumImpact();
+                  final step = _dragAccumulatedX < 0 ? 1 : -1;
+                  ctrl.swipeCycleWorkspace(step);
+                }
+              },
+              onHorizontalDragEnd: (_) {
+                _dragAccumulatedX = 0;
+                _swipeTriggered = false;
+              },
+              onHorizontalDragCancel: () {
+                _dragAccumulatedX = 0;
+                _swipeTriggered = false;
+              },
+              child: AnimatedContainer(
+                duration: VenireMotion.fastEffects,
+                curve: VenireMotion.fastSpatialCurve,
+                height: 38,
+                padding: const EdgeInsets.only(left: 5, right: 6),
+                decoration: ShapeDecoration(
+                  color: bgColor,
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.circular(
+                      _pressed ? 12.0 : (isExpanded ? 14.0 : VenireShapes.full),
+                    ),
+                    side: BorderSide(color: borderColor),
+                  ),
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     SizedBox(
-                      width: 34.0 + math.max(0, visible.length - 1) * 24.0,
-                      height: 34.0,
+                      width: 30.0 + math.max(0, visible.length - 1) * 20.0,
+                      height: 30.0,
                       child: Stack(
                         children: [
                           for (var i = 0; i < visible.length; i++)
                             Positioned(
-                              left: i * 24.0,
+                              left: i * 20.0,
                               child: WorkspaceBubbleAvatar(
                                 workspace: visible[i],
                                 selected:
-                                    ctrl.isWorkspaceFocused &&
+                                    isFocused &&
                                     visible[i].workspaceId ==
                                         ctrl.selectedWorkspaceId,
-                                size: 34,
+                                size: 30,
                                 imageBuilder: widget.imageBuilder,
                               ),
                             ),
@@ -247,8 +282,21 @@ class _TopBarInPlaceWorkspaceBubbleState
                           '+$extra',
                           style: textTheme.labelSmall?.copyWith(
                             color: scheme.onPrimary,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 10.5,
                           ),
+                        ),
+                      ),
+                    ] else if (widget.allowInPlaceExpand && isFocused) ...[
+                      const SizedBox(width: 2),
+                      AnimatedRotation(
+                        turns: isExpanded ? 0.5 : 0.0,
+                        duration: VenireMotion.fastEffects,
+                        curve: VenireMotion.fastSpatialCurve,
+                        child: Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 16,
+                          color: fgColor,
                         ),
                       ),
                     ],
@@ -337,7 +385,7 @@ class _TopBarInPlaceOverlayLayerState extends State<_TopBarInPlaceOverlayLayer> 
         final scheme = Theme.of(context).colorScheme;
         final textTheme = Theme.of(context).textTheme;
         final overflowItems = ctrl.overflowWorkspaces();
-        final topY = (anchor.bottom + 6).clamp(8.0, size.height - 100.0);
+        final topY = (anchor.bottom + 8).clamp(8.0, size.height - 100.0);
         final rightInset = (size.width - anchor.right).clamp(8.0, size.width - 64.0);
 
         return Material(
@@ -345,7 +393,7 @@ class _TopBarInPlaceOverlayLayerState extends State<_TopBarInPlaceOverlayLayer> 
           type: MaterialType.transparency,
           child: Stack(
             children: [
-              // 点击空白区域收起工具条
+              // 点击空白区域收起面板
               Positioned.fill(
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -354,44 +402,56 @@ class _TopBarInPlaceOverlayLayerState extends State<_TopBarInPlaceOverlayLayer> 
                 ),
               ),
 
-              // 工具条主体（右缘紧贴顶栏气泡右缘，竖屏向下、横屏向左展开）
+              // M3E 悬浮工作区面板（右缘紧贴顶栏气泡右缘，竖屏向下、横屏向左展开）
               Positioned(
                 top: topY,
                 right: rightInset,
-                child: isHorizontal
-                    ? Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          _buildToolbar(context, ctrl, isHorizontal: true),
-                          if (ctrl.overflowOpen && overflowItems.isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            _buildOverflowCard(context, overflowItems),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0.92, end: 1.0),
+                  duration: VenireMotion.fastEffects,
+                  curve: VenireMotion.fastSpatialCurve,
+                  builder: (context, scale, child) => Transform.scale(
+                    scale: scale,
+                    alignment: Alignment.topRight,
+                    child: child,
+                  ),
+                  child: isHorizontal
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            _buildToolbar(context, ctrl, isHorizontal: true),
+                            if (ctrl.overflowOpen &&
+                                overflowItems.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              _buildOverflowCard(context, overflowItems),
+                            ],
+                            if (_draggingWorkspace != null) ...[
+                              const SizedBox(height: 12),
+                              _buildDeleteZone(scheme, textTheme),
+                            ],
                           ],
-                          if (_draggingWorkspace != null) ...[
-                            const SizedBox(height: 12),
-                            _buildDeleteZone(scheme, textTheme),
+                        )
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (_draggingWorkspace != null) ...[
+                              Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: _buildDeleteZone(scheme, textTheme),
+                              ),
+                              const SizedBox(width: 12),
+                            ],
+                            if (ctrl.overflowOpen &&
+                                overflowItems.isNotEmpty) ...[
+                              _buildOverflowCard(context, overflowItems),
+                              const SizedBox(width: 8),
+                            ],
+                            _buildToolbar(context, ctrl, isHorizontal: false),
                           ],
-                        ],
-                      )
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (_draggingWorkspace != null) ...[
-                            Padding(
-                              padding: const EdgeInsets.only(top: 12),
-                              child: _buildDeleteZone(scheme, textTheme),
-                            ),
-                            const SizedBox(width: 12),
-                          ],
-                          if (ctrl.overflowOpen && overflowItems.isNotEmpty) ...[
-                            _buildOverflowCard(context, overflowItems),
-                            const SizedBox(width: 8),
-                          ],
-                          _buildToolbar(context, ctrl, isHorizontal: false),
-                        ],
-                      ),
+                        ),
+                ),
               ),
 
               // 顶层拖拽幻影（无任何容器裁剪）
@@ -438,18 +498,24 @@ class _TopBarInPlaceOverlayLayerState extends State<_TopBarInPlaceOverlayLayer> 
     return AnimatedScale(
       scale: _dropHot ? 1.06 : 1.0,
       duration: VenireMotion.fastEffects,
+      curve: VenireMotion.fastSpatialCurve,
       child: Material(
         key: _closeZoneKey,
         color: _dropHot ? scheme.error : scheme.errorContainer,
-        elevation: 6,
-        shape: const StadiumBorder(),
+        elevation: _dropHot ? 8 : 4,
+        shadowColor: scheme.error.withValues(alpha: 0.28),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(
+            _dropHot ? VenireShapes.large : VenireShapes.full,
+          ),
+        ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                Icons.close_rounded,
+                _dropHot ? Icons.delete_rounded : Icons.close_rounded,
                 size: 16,
                 color: _dropHot ? scheme.onError : scheme.onErrorContainer,
               ),
@@ -457,7 +523,7 @@ class _TopBarInPlaceOverlayLayerState extends State<_TopBarInPlaceOverlayLayer> 
               Text(
                 _dropHot ? '松手关闭该工作区' : '拖到此处关闭工作区',
                 style: textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w700,
                   color: _dropHot ? scheme.onError : scheme.onErrorContainer,
                 ),
               ),
@@ -481,61 +547,69 @@ class _TopBarInPlaceOverlayLayerState extends State<_TopBarInPlaceOverlayLayer> 
     final tiles = <Widget>[
       for (final ws in visible)
         _buildDraggableTile(context, ctrl, ws, isHorizontal: isHorizontal),
-      if (overflowCount > 0)
-        IconButton.filledTonal(
-          constraints: const BoxConstraints.tightFor(width: 38, height: 38),
-          padding: EdgeInsets.zero,
-          onPressed: ctrl.toggleOverflow,
-          icon: Text(
-            '+$overflowCount',
-            style: textTheme.labelMedium?.copyWith(fontWeight: FontWeight.bold),
-          ),
-        ),
     ];
 
     final divider = isHorizontal
         ? Container(
             width: 1,
-            height: 28,
+            height: 26,
             margin: const EdgeInsets.symmetric(horizontal: 2),
             color: scheme.outlineVariant.withValues(alpha: 0.45),
           )
         : Container(
-            width: 32,
+            width: 28,
             height: 1,
             margin: const EdgeInsets.symmetric(vertical: 2),
             color: scheme.outlineVariant.withValues(alpha: 0.45),
           );
 
-    final actionButtons = <Widget>[
-      IconButton.filledTonal(
+    // M3E 连续按钮组承载操作区（溢出展开 + 新建工作区 + 收起面板）
+    final actionGroupItems = <ConnectedButtonItem>[
+      if (overflowCount > 0)
+        ConnectedButtonItem(
+          tooltip: '展开更多工作区 (+$overflowCount)',
+          selected: ctrl.overflowOpen,
+          label: Text(
+            '+$overflowCount',
+            style: textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          onPressed: ctrl.toggleOverflow,
+        ),
+      ConnectedButtonItem(
         tooltip: '返回主界面打开新工作区',
-        constraints: const BoxConstraints.tightFor(width: 38, height: 38),
-        padding: EdgeInsets.zero,
-        iconSize: 18,
-        onPressed: widget.onOpenDiscoverFeed,
         icon: const Icon(Icons.add_rounded),
+        onPressed: widget.onOpenDiscoverFeed,
       ),
-      IconButton.filledTonal(
+      ConnectedButtonItem(
         tooltip: '收起工作区工具条',
-        constraints: const BoxConstraints.tightFor(width: 38, height: 38),
-        padding: EdgeInsets.zero,
-        iconSize: 18,
-        onPressed: widget.onCollapse,
         icon: Icon(
           isHorizontal
               ? Icons.keyboard_arrow_down_rounded
               : Icons.keyboard_arrow_up_rounded,
         ),
+        onPressed: widget.onCollapse,
       ),
     ];
+
+    Widget actionGroup = ConnectedButtonGroup(
+      direction: isHorizontal ? Axis.horizontal : Axis.vertical,
+      size: ConnectedButtonSize.s,
+      height: 38,
+      style: ConnectedButtonStyle.tonal,
+      spacing: 2.0,
+      items: actionGroupItems,
+    );
+    if (!isHorizontal) {
+      actionGroup = SizedBox(width: 44, child: actionGroup);
+    }
 
     return Material(
       key: const ValueKey('top_bar_inplace_workspace_toolbar'),
       color: scheme.surfaceContainerHigh,
-      elevation: 8,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(26),
+      elevation: 6,
+      shadowColor: scheme.shadow.withValues(alpha: 0.18),
+      shape: RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.circular(28),
         side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5)),
       ),
       child: Padding(
@@ -546,11 +620,11 @@ class _TopBarInPlaceOverlayLayerState extends State<_TopBarInPlaceOverlayLayer> 
         child: isHorizontal
             ? Row(
                 mainAxisSize: MainAxisSize.min,
-                children: _spaced([...tiles, divider, ...actionButtons], 8, true),
+                children: _spaced([...tiles, divider, actionGroup], 8, true),
               )
             : Column(
                 mainAxisSize: MainAxisSize.min,
-                children: _spaced([...tiles, divider, ...actionButtons], 8, false),
+                children: _spaced([...tiles, divider, actionGroup], 8, false),
               ),
       ),
     );
@@ -637,89 +711,105 @@ class _TopBarInPlaceOverlayLayerState extends State<_TopBarInPlaceOverlayLayer> 
     final textTheme = Theme.of(context).textTheme;
     return ConstrainedBox(
       constraints: const BoxConstraints(
-        minWidth: 200,
-        maxWidth: 260,
-        maxHeight: 240,
+        minWidth: 220,
+        maxWidth: 276,
+        maxHeight: 260,
       ),
-      child: Material(
-        color: scheme.surfaceContainer,
-        elevation: 8,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(VenireShapes.large),
-          side: BorderSide(color: scheme.outlineVariant),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                child: Text(
-                  '更多后台工作区 (${overflowItems.length})',
-                  style: textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: scheme.primary,
+      child: VenireSurfaceCard(
+        variant: VenireSurfaceVariant.elevated,
+        borderRadius: BorderRadius.circular(VenireShapes.extraLarge),
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6)),
+        padding: const EdgeInsets.all(12),
+        pressFeedback: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.workspaces_rounded,
+                  size: 15,
+                  color: scheme.primary,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    '更多后台工作区',
+                    style: textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurface,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 6),
-              Flexible(
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: overflowItems.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 4),
-                  itemBuilder: (context, index) {
-                    final ws = overflowItems[index];
-                    return Material(
-                      color: scheme.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(VenireShapes.medium),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => widget.onSelectWorkspace(ws.workspaceId),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 6,
-                          ),
-                          child: Row(
-                            children: [
-                              WorkspaceBubbleAvatar(
-                                workspace: ws,
-                                selected: false,
-                                size: 28,
-                                imageBuilder: widget.imageBuilder,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  ws.displayTitle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: textTheme.labelMedium,
-                                ),
-                              ),
-                              TextButton(
-                                onPressed: () =>
-                                    widget.onDismissWorkspace(ws.workspaceId),
-                                child: Text(
-                                  '关闭',
-                                  style: textTheme.labelSmall?.copyWith(
-                                    color: scheme.error,
-                                  ),
-                                ),
-                              ),
-                            ],
+                VenireBadge(
+                  label: '${overflowItems.length}',
+                  compact: true,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: overflowItems.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 6),
+                itemBuilder: (context, index) {
+                  final ws = overflowItems[index];
+                  return VenireInteractiveSurface(
+                    radius: VenireShapes.medium,
+                    pressedRadius: VenireShapes.small,
+                    color: scheme.surfaceContainerLow,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
+                    onTap: () => widget.onSelectWorkspace(ws.workspaceId),
+                    child: Row(
+                      children: [
+                        WorkspaceBubbleAvatar(
+                          workspace: ws,
+                          selected: false,
+                          size: 28,
+                          imageBuilder: widget.imageBuilder,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            ws.displayTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
-                      ),
-                    );
-                  },
-                ),
+                        const SizedBox(width: 4),
+                        IconButton.filledTonal(
+                          tooltip: '关闭 ${ws.displayTitle}',
+                          constraints: const BoxConstraints.tightFor(
+                            width: 28,
+                            height: 28,
+                          ),
+                          padding: EdgeInsets.zero,
+                          iconSize: 15,
+                          style: IconButton.styleFrom(
+                            backgroundColor: scheme.errorContainer.withValues(
+                              alpha: 0.72,
+                            ),
+                            foregroundColor: scheme.onErrorContainer,
+                          ),
+                          onPressed: () =>
+                              widget.onDismissWorkspace(ws.workspaceId),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

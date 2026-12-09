@@ -10,3 +10,4 @@ export 'src/workspace_bubble_bar_overlay.dart';
 export 'src/workspace_context_bottom_bar.dart';
 export 'src/workspace_floating_stage.dart';
 export 'src/workspace_retention_policy.dart';
+export 'src/open_in_bubble_menu_entry.dart';

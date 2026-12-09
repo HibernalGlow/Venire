@@ -8,8 +8,8 @@ import 'mobile_bubble_placement_policy.dart';
 import 'mobile_corner_tool_dock.dart';
 import 'workspace_bubble_avatar.dart';
 
-/// 1:1 对齐 Ptilo `PtiloFloatingWorkspaceBubble.kt`：
-/// 手机端浮在底栏右上方的工作区气泡按钮（56dp 圆形、40dp 头像、右上角总数角标、按压 0.92x 缩放）。
+/// 1:1 对齐 Ptilo `PtiloFloatingWorkspaceBubble.kt`（M3E 表现力升级版）：
+/// 手机端浮在底栏右上方的工作区气泡按钮（56dp 超椭圆胶囊/圆形、按压圆角形变与弹性缩放、右上角总数角标）。
 class FloatingWorkspaceBubbleButton extends StatefulWidget {
   const FloatingWorkspaceBubbleButton({
     super.key,
@@ -49,60 +49,66 @@ class _FloatingWorkspaceBubbleButtonState
           child: AnimatedScale(
             scale: _pressed ? 0.92 : 1.0,
             duration: VenireMotion.fastEffects,
-            curve: Curves.easeOutCubic,
+            curve: VenireMotion.fastSpatialCurve,
             child: GestureDetector(
               onTapDown: (_) => setState(() => _pressed = true),
               onTapCancel: () => setState(() => _pressed = false),
               onTapUp: (_) => setState(() => _pressed = false),
               onTap: () => widget.controller.toggleBarExpanded(),
-              child: Material(
-                color: focused
-                    ? scheme.primaryContainer
-                    : scheme.surfaceContainerHighest,
-                elevation: 0,
-                shadowColor: Colors.transparent,
-                shape: CircleBorder(
-                  side: BorderSide(
-                    color: focused ? scheme.primary : scheme.outlineVariant,
+              child: AnimatedContainer(
+                duration: VenireMotion.fastEffects,
+                curve: VenireMotion.fastSpatialCurve,
+                width: 56,
+                height: 56,
+                decoration: ShapeDecoration(
+                  color: focused
+                      ? scheme.primaryContainer
+                      : scheme.surfaceContainerHigh,
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.circular(
+                      _pressed ? 16.0 : (focused ? 20.0 : 28.0),
+                    ),
+                    side: BorderSide(
+                      color: focused
+                          ? scheme.primary.withValues(alpha: 0.45)
+                          : scheme.outlineVariant.withValues(alpha: 0.65),
+                    ),
                   ),
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: SizedBox(
-                  width: 56,
-                  height: 56,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      WorkspaceBubbleAvatar(
-                        workspace: current,
-                        selected: focused,
-                        size: 40,
-                        imageBuilder: widget.imageBuilder,
-                      ),
-                      if (workspaces.length > 1)
-                        Positioned(
-                          top: 3,
-                          right: 3,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 5,
-                              vertical: 1,
-                            ),
-                            decoration: BoxDecoration(
-                              color: scheme.primary,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              '${workspaces.length}',
-                              style: textTheme.labelSmall?.copyWith(
-                                color: scheme.onPrimary,
-                                fontWeight: FontWeight.bold,
-                              ),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    WorkspaceBubbleAvatar(
+                      workspace: current,
+                      selected: focused,
+                      size: 40,
+                      imageBuilder: widget.imageBuilder,
+                    ),
+                    if (workspaces.length > 1)
+                      Positioned(
+                        top: 3,
+                        right: 3,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scheme.primary,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            '${workspaces.length}',
+                            style: textTheme.labelSmall?.copyWith(
+                              color: scheme.onPrimary,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 10.5,
                             ),
                           ),
                         ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -113,11 +119,11 @@ class _FloatingWorkspaceBubbleButtonState
   }
 }
 
-/// 1:1 对齐 Ptilo `PtiloWorkspaceBubbleBar.kt` 的 `PtiloWorkspaceBubbleBarOverlay`：
-/// - 完整支持三态：`stashed`、`collapsed`（手机端自动采用 `FusedCornerCapsule` / 无气泡时采用 `FloatingToolsBubble`）、
-///   `expanded`（28dp 圆角横栏，支持顶部融合 `ExpandedTopBarToolsStrip` + 最多 5 个可见气泡 + `+overflow` 溢出抽屉）；
+/// 1:1 对齐 Ptilo `PtiloWorkspaceBubbleBar.kt` 的 `PtiloWorkspaceBubbleBarOverlay`（M3E 表现力升级版）：
+/// - 完整支持三态：`stashed`（超椭圆收纳胶囊）、`collapsed`（手机端采用 `FusedCornerCapsule` / 桌面端采用 tonal 胶囊）、
+///   `expanded`（超椭圆悬浮栏，内置 `ConnectedButtonGroup` 连续按钮组 + 顶部融合 `ExpandedTopBarToolsStrip` + 溢出抽屉卡片）；
 /// - 接入 Rust `resolveMobileBubblePlacement` 裁决 `topBarHandlesExpandedBubble`，避免顶栏原地展开与底栏浮层冲突；
-/// - 支持拖拽气泡向上关闭 + 红色删除目标区 + 顶层无裁剪拖拽幻影。
+/// - 支持拖拽气泡向上关闭 + 红色超椭圆删除目标区 + 顶层无裁剪拖拽幻影。
 class WorkspaceBubbleBarOverlay extends StatefulWidget {
   const WorkspaceBubbleBarOverlay({
     super.key,
@@ -266,127 +272,144 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
             }
           },
           child: Stack(
-          key: _overlayKey,
-          children: [
-            if (isBarExpanded || isToolsOnlyExpanded)
-              Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    if (isBarExpanded) {
-                      ctrl.setBarState(BubbleBarVisualState.collapsed);
-                    }
-                    if (widget.topBarToolsExpanded) {
-                      widget.onTopBarToolsExpandedChange?.call(false);
-                    }
-                  },
-                  child: ColoredBox(
-                    color: Colors.black.withValues(alpha: 0.16),
+            key: _overlayKey,
+            children: [
+              if (isBarExpanded || isToolsOnlyExpanded)
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      if (isBarExpanded) {
+                        ctrl.setBarState(BubbleBarVisualState.collapsed);
+                      }
+                      if (widget.topBarToolsExpanded) {
+                        widget.onTopBarToolsExpandedChange?.call(false);
+                      }
+                    },
+                    child: ColoredBox(
+                      color: Colors.black.withValues(alpha: 0.16),
+                    ),
                   ),
                 ),
-              ),
 
-            if (_draggingWorkspace != null)
-              Align(
-                alignment: alignment,
-                child: SafeArea(
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      left: startInset,
-                      right: 14,
-                      bottom: barBottomPadding + _barHeightDp + 14,
-                    ),
-                    child: AnimatedScale(
-                      scale: _dropHot ? 1.06 : 1.0,
-                      duration: VenireMotion.fastEffects,
-                      child: Material(
-                        key: _closeZoneKey,
-                        color: _dropHot
-                            ? scheme.error
-                            : scheme.errorContainer,
-                        elevation: 0,
-                        shadowColor: Colors.transparent,
-                        shape: const StadiumBorder(),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 12,
+              if (_draggingWorkspace != null)
+                Align(
+                  alignment: alignment,
+                  child: SafeArea(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        left: startInset,
+                        right: 14,
+                        bottom: barBottomPadding + _barHeightDp + 14,
+                      ),
+                      child: AnimatedScale(
+                        scale: _dropHot ? 1.06 : 1.0,
+                        duration: VenireMotion.fastEffects,
+                        curve: VenireMotion.fastSpatialCurve,
+                        child: Material(
+                          key: _closeZoneKey,
+                          color: _dropHot
+                              ? scheme.error
+                              : scheme.errorContainer,
+                          elevation: 0,
+                          shadowColor: Colors.transparent,
+                          shape: RoundedSuperellipseBorder(
+                            borderRadius: BorderRadius.circular(
+                              _dropHot ? VenireShapes.large : VenireShapes.full,
+                            ),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.close_rounded,
-                                size: 16,
-                                color: _dropHot
-                                    ? scheme.onError
-                                    : scheme.onErrorContainer,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                _dropHot ? '松手关闭该工作区' : '拖到此处关闭工作区',
-                                style: textTheme.labelLarge?.copyWith(
-                                  fontWeight: FontWeight.bold,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 12,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  _dropHot
+                                      ? Icons.delete_rounded
+                                      : Icons.close_rounded,
+                                  size: 16,
                                   color: _dropHot
                                       ? scheme.onError
                                       : scheme.onErrorContainer,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 8),
+                                Text(
+                                  _dropHot ? '松手关闭该工作区' : '拖到此处关闭工作区',
+                                  style: textTheme.labelLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: _dropHot
+                                        ? scheme.onError
+                                        : scheme.onErrorContainer,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
 
-            if (isBarExpanded && ctrl.overflowOpen && overflowItems.isNotEmpty)
-              Align(
-                alignment: widget.isPhone
-                    ? Alignment.bottomCenter
-                    : Alignment.bottomLeft,
-                child: SafeArea(
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      left: widget.hasSideRail && !widget.isPhone
-                          ? widget.sideRailInset
-                          : 16,
-                      right: 16,
-                      bottom: 86,
-                    ),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        minWidth: 240,
-                        maxWidth: 300,
-                        maxHeight: 280,
+              if (isBarExpanded && ctrl.overflowOpen && overflowItems.isNotEmpty)
+                Align(
+                  alignment: widget.isPhone
+                      ? Alignment.bottomCenter
+                      : Alignment.bottomLeft,
+                  child: SafeArea(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        left: widget.hasSideRail && !widget.isPhone
+                            ? widget.sideRailInset
+                            : 16,
+                        right: 16,
+                        bottom: 86,
                       ),
-                      child: Material(
-                        color: scheme.surfaceContainerLow,
-                        elevation: 0,
-                        shadowColor: Colors.transparent,
-                        shape: RoundedRectangleBorder(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minWidth: 248,
+                          maxWidth: 312,
+                          maxHeight: 288,
+                        ),
+                        child: VenireSurfaceCard(
+                          variant: VenireSurfaceVariant.elevated,
                           borderRadius: BorderRadius.circular(
                             VenireShapes.extraLarge,
                           ),
-                          side: BorderSide(color: scheme.outlineVariant),
-                        ),
-                        child: Padding(
+                          side: BorderSide(
+                            color: scheme.outlineVariant.withValues(alpha: 0.6),
+                          ),
                           padding: const EdgeInsets.all(12),
+                          pressFeedback: false,
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                ),
-                                child: Text(
-                                  '更多后台工作区 (${overflowItems.length})',
-                                  style: textTheme.labelLarge?.copyWith(
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.workspaces_rounded,
+                                    size: 16,
                                     color: scheme.primary,
                                   ),
-                                ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      '更多后台工作区',
+                                      style: textTheme.labelLarge?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        color: scheme.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                  VenireBadge(
+                                    label: '${overflowItems.length}',
+                                    compact: true,
+                                  ),
+                                ],
                               ),
                               const SizedBox(height: 8),
                               Flexible(
@@ -397,76 +420,84 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
                                       const SizedBox(height: 6),
                                   itemBuilder: (context, index) {
                                     final ws = overflowItems[index];
-                                    return Material(
-                                      color: scheme.surfaceContainer,
-                                      borderRadius: BorderRadius.circular(
-                                        VenireShapes.medium,
+                                    return VenireInteractiveSurface(
+                                      radius: VenireShapes.medium,
+                                      pressedRadius: VenireShapes.small,
+                                      color: scheme.surfaceContainerLow,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 8,
                                       ),
-                                      clipBehavior: Clip.antiAlias,
-                                      child: InkWell(
-                                        onTap: () => widget.onSelectWorkspace(
-                                          ws.workspaceId,
-                                        ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 8,
+                                      onTap: () => widget.onSelectWorkspace(
+                                        ws.workspaceId,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          WorkspaceBubbleAvatar(
+                                            workspace: ws,
+                                            selected: false,
+                                            size: 32,
+                                            imageBuilder: widget.imageBuilder,
                                           ),
-                                          child: Row(
-                                            children: [
-                                              WorkspaceBubbleAvatar(
-                                                workspace: ws,
-                                                selected: false,
-                                                size: 32,
-                                                imageBuilder:
-                                                    widget.imageBuilder,
-                                              ),
-                                              const SizedBox(width: 10),
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    Text(
-                                                      ws.displayTitle,
-                                                      maxLines: 1,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                      style:
-                                                          textTheme.labelLarge,
-                                                    ),
-                                                    Text(
-                                                      ws.subtitle,
-                                                      maxLines: 1,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                      style: textTheme
-                                                          .labelSmall
-                                                          ?.copyWith(
-                                                            color: scheme
-                                                                .onSurfaceVariant,
-                                                          ),
-                                                    ),
-                                                  ],
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Text(
+                                                  ws.displayTitle,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: textTheme.labelLarge
+                                                      ?.copyWith(
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                      ),
                                                 ),
-                                              ),
-                                              TextButton(
-                                                onPressed: () =>
-                                                    widget.onDismissWorkspace(
-                                                      ws.workspaceId,
-                                                    ),
-                                                child: Text(
-                                                  '关闭',
-                                                  style: TextStyle(
-                                                    color: scheme.error,
+                                                if (ws.subtitle.isNotEmpty)
+                                                  Text(
+                                                    ws.subtitle,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: textTheme.labelSmall
+                                                        ?.copyWith(
+                                                          color: scheme
+                                                              .onSurfaceVariant,
+                                                        ),
                                                   ),
-                                                ),
-                                              ),
-                                            ],
+                                              ],
+                                            ),
                                           ),
-                                        ),
+                                          const SizedBox(width: 6),
+                                          IconButton.filledTonal(
+                                            tooltip: '关闭 ${ws.displayTitle}',
+                                            constraints:
+                                                const BoxConstraints.tightFor(
+                                                  width: 30,
+                                                  height: 30,
+                                                ),
+                                            padding: EdgeInsets.zero,
+                                            iconSize: 16,
+                                            style: IconButton.styleFrom(
+                                              backgroundColor: scheme
+                                                  .errorContainer
+                                                  .withValues(alpha: 0.72),
+                                              foregroundColor:
+                                                  scheme.onErrorContainer,
+                                            ),
+                                            onPressed: () =>
+                                                widget.onDismissWorkspace(
+                                                  ws.workspaceId,
+                                                ),
+                                            icon: const Icon(
+                                              Icons.close_rounded,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     );
                                   },
@@ -479,85 +510,86 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
                     ),
                   ),
                 ),
-              ),
 
-            Align(
-              alignment: alignment,
-              child: SafeArea(
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    left: isPhoneCollapsed ? 16 : startInset,
-                    right: isPhoneCollapsed ? 16 : 14,
-                    bottom: barBottomPadding,
-                  ),
-                  child: AnimatedSwitcher(
-                    duration: VenireMotion.fastEffects,
-                    child: (!hasWorkspaces && hasCollapsedTools)
-                        ? (widget.topBarToolsExpanded
-                              ? ExpandedTopBarToolsStrip(
-                                  key: const ValueKey(
-                                    'phone_collapsed_topbar_tools_expanded',
-                                  ),
-                                  config: tools,
-                                  fused: false,
-                                  onDismiss: () => widget
-                                      .onTopBarToolsExpandedChange
-                                      ?.call(false),
-                                )
-                              : FloatingToolsBubble(
-                                  key: const ValueKey(
-                                    'phone_collapsed_topbar_tools_bubble',
-                                  ),
-                                  config: tools,
-                                  onExpand: () => widget
-                                      .onTopBarToolsExpandedChange
-                                      ?.call(true),
-                                ))
-                        : _buildBarForState(
-                            context,
-                            ctrl,
-                            hasCollapsedTools: hasCollapsedTools,
-                            tools: tools,
-                          ),
-                  ),
-                ),
-              ),
-            ),
-
-            if (_draggingWorkspace != null)
-              Positioned(
-                left: _dragOriginInOverlay.dx + _dragOffsetX,
-                top: _dragOriginInOverlay.dy + _dragOffsetY,
-                child: IgnorePointer(
-                  child: Transform.scale(
-                    scale: _dropHot ? 0.90 : 1.12,
-                    child: Opacity(
-                      opacity: _dropHot ? 0.72 : 0.96,
-                      child: WorkspaceBubbleTile(
-                        workspace: _draggingWorkspace!,
-                        selected:
-                            ctrl.isWorkspaceFocused &&
-                            _draggingWorkspace!.workspaceId ==
-                                ctrl.selectedWorkspaceId,
-                        showInstanceBadge:
-                            ctrl.workspaces
-                                .where(
-                                  (w) =>
-                                      w.artistId.isNotEmpty &&
-                                      w.artistId ==
-                                          _draggingWorkspace!.artistId,
-                                )
-                                .length >
-                            1,
-                        onTap: () {},
-                        imageBuilder: widget.imageBuilder,
-                      ),
+              Align(
+                alignment: alignment,
+                child: SafeArea(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      left: isPhoneCollapsed ? 16 : startInset,
+                      right: isPhoneCollapsed ? 16 : 14,
+                      bottom: barBottomPadding,
+                    ),
+                    child: AnimatedSwitcher(
+                      duration: VenireMotion.fastEffects,
+                      switchInCurve: VenireMotion.fastSpatialCurve,
+                      switchOutCurve: Curves.easeOutCubic,
+                      child: (!hasWorkspaces && hasCollapsedTools)
+                          ? (widget.topBarToolsExpanded
+                                ? ExpandedTopBarToolsStrip(
+                                    key: const ValueKey(
+                                      'phone_collapsed_topbar_tools_expanded',
+                                    ),
+                                    config: tools,
+                                    fused: false,
+                                    onDismiss: () => widget
+                                        .onTopBarToolsExpandedChange
+                                        ?.call(false),
+                                  )
+                                : FloatingToolsBubble(
+                                    key: const ValueKey(
+                                      'phone_collapsed_topbar_tools_bubble',
+                                    ),
+                                    config: tools,
+                                    onExpand: () => widget
+                                        .onTopBarToolsExpandedChange
+                                        ?.call(true),
+                                  ))
+                          : _buildBarForState(
+                              context,
+                              ctrl,
+                              hasCollapsedTools: hasCollapsedTools,
+                              tools: tools,
+                            ),
                     ),
                   ),
                 ),
               ),
-          ],
-        ),
+
+              if (_draggingWorkspace != null)
+                Positioned(
+                  left: _dragOriginInOverlay.dx + _dragOffsetX,
+                  top: _dragOriginInOverlay.dy + _dragOffsetY,
+                  child: IgnorePointer(
+                    child: Transform.scale(
+                      scale: _dropHot ? 0.90 : 1.12,
+                      child: Opacity(
+                        opacity: _dropHot ? 0.72 : 0.96,
+                        child: WorkspaceBubbleTile(
+                          workspace: _draggingWorkspace!,
+                          selected:
+                              ctrl.isWorkspaceFocused &&
+                              _draggingWorkspace!.workspaceId ==
+                                  ctrl.selectedWorkspaceId,
+                          showInstanceBadge:
+                              ctrl.workspaces
+                                  .where(
+                                    (w) =>
+                                        w.artistId.isNotEmpty &&
+                                        w.artistId ==
+                                            _draggingWorkspace!.artistId,
+                                  )
+                                  .length >
+                              1,
+                          onTap: () {},
+                          imageBuilder: widget.imageBuilder,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         );
       },
     );
@@ -575,45 +607,39 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
     switch (ctrl.barState) {
       case BubbleBarVisualState.stashed:
         final returnDirectly = ctrl.workspaces.length == 1 && !hasCollapsedTools;
-        return Material(
+        return VenireInteractiveSurface(
           key: const ValueKey('bubble_bar_stashed'),
-          color: scheme.inverseSurface.withValues(alpha: 0.9),
-          elevation: 0,
-          shadowColor: Colors.transparent,
-          shape: const StadiumBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () {
-              if (returnDirectly) {
-                widget.onSelectWorkspace(ctrl.workspaces.first.workspaceId);
-              } else {
-                ctrl.setBarState(BubbleBarVisualState.collapsed);
-              }
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 26,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: scheme.onInverseSurface.withValues(alpha: 0.78),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    '${ctrl.workspaces.length}',
-                    style: textTheme.labelSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: scheme.onInverseSurface,
-                    ),
-                  ),
-                ],
+          radius: VenireShapes.full,
+          pressedRadius: VenireShapes.medium,
+          color: scheme.inverseSurface.withValues(alpha: 0.92),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          onTap: () {
+            if (returnDirectly) {
+              widget.onSelectWorkspace(ctrl.workspaces.first.workspaceId);
+            } else {
+              ctrl.setBarState(BubbleBarVisualState.collapsed);
+            }
+          },
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 24,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: scheme.onInverseSurface.withValues(alpha: 0.78),
+                  borderRadius: BorderRadius.circular(999),
+                ),
               ),
-            ),
+              const SizedBox(width: 8),
+              Text(
+                '${ctrl.workspaces.length}',
+                style: textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: scheme.onInverseSurface,
+                ),
+              ),
+            ],
           ),
         );
 
@@ -631,8 +657,15 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
         final visible = ctrl.visibleCollapsedBubbles();
         final extra = math.max(0, ctrl.workspaces.length - visible.length);
         final returnDirectly = ctrl.workspaces.length == 1 && !hasCollapsedTools;
-        return GestureDetector(
+        return VenireInteractiveSurface(
           key: const ValueKey('bubble_bar_desktop_collapsed'),
+          radius: VenireShapes.full,
+          pressedRadius: VenireShapes.large,
+          color: scheme.surfaceContainerHigh,
+          side: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: 0.55),
+          ),
+          padding: const EdgeInsets.fromLTRB(6, 5, 8, 5),
           onTap: () {
             if (returnDirectly) {
               widget.onSelectWorkspace(visible.first.workspaceId);
@@ -640,68 +673,82 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
               ctrl.setBarState(BubbleBarVisualState.expanded);
             }
           },
-          child: Padding(
-            padding: const EdgeInsets.all(2),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: 42 + math.max(0, visible.length - 1) * 32.0,
-                  height: 42,
-                  child: Stack(
-                    children: [
-                      for (var i = 0; i < visible.length; i++)
-                        Positioned(
-                          left: i * 32.0,
-                          child: WorkspaceBubbleAvatar(
-                            workspace: visible[i],
-                            selected:
-                                ctrl.isWorkspaceFocused &&
-                                visible[i].workspaceId ==
-                                    ctrl.selectedWorkspaceId,
-                            size: 42,
-                            imageBuilder: widget.imageBuilder,
-                          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 38 + math.max(0, visible.length - 1) * 28.0,
+                height: 38,
+                child: Stack(
+                  children: [
+                    for (var i = 0; i < visible.length; i++)
+                      Positioned(
+                        left: i * 28.0,
+                        child: WorkspaceBubbleAvatar(
+                          workspace: visible[i],
+                          selected:
+                              ctrl.isWorkspaceFocused &&
+                              visible[i].workspaceId ==
+                                  ctrl.selectedWorkspaceId,
+                          size: 38,
+                          imageBuilder: widget.imageBuilder,
                         ),
-                    ],
-                  ),
-                ),
-                if (extra > 0) ...[
-                  const SizedBox(width: 4),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: scheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      '+$extra',
-                      style: textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: scheme.onPrimaryContainer,
                       ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
+              ),
+              if (extra > 0) ...[
+                const SizedBox(width: 6),
+                VenireBadge(label: '+$extra', compact: true),
               ],
-            ),
+            ],
           ),
         );
 
       case BubbleBarVisualState.expanded:
         final visible = ctrl.visibleExpandedBubbles();
         final overflowCount = ctrl.overflowWorkspaces().length;
+        final actionItems = <ConnectedButtonItem>[
+          if (overflowCount > 0)
+            ConnectedButtonItem(
+              tooltip: '展开更多工作区 (+$overflowCount)',
+              selected: ctrl.overflowOpen,
+              label: Text(
+                '+$overflowCount',
+                style: textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              onPressed: ctrl.toggleOverflow,
+            ),
+          ConnectedButtonItem(
+            tooltip: '返回主界面打开新工作区',
+            icon: const Icon(Icons.add_rounded),
+            onPressed: widget.onOpenDiscoverFeed,
+          ),
+          ConnectedButtonItem(
+            tooltip: '收起气泡栏（不关闭工作区）',
+            icon: const Icon(Icons.keyboard_arrow_down_rounded),
+            onPressed: () => ctrl.setBarState(
+              widget.isPhone ||
+                      widget.hasSideRail ||
+                      widget.workspaceBubblesInBottomDock
+                  ? BubbleBarVisualState.collapsed
+                  : BubbleBarVisualState.stashed,
+            ),
+          ),
+        ];
+
         return Material(
           key: const ValueKey('bubble_bar_expanded'),
-          color: scheme.surfaceContainer,
-          elevation: 0,
-          shadowColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
+          color: scheme.surfaceContainerHigh,
+          elevation: 4,
+          shadowColor: scheme.shadow.withValues(alpha: 0.16),
+          shape: RoundedSuperellipseBorder(
             borderRadius: BorderRadius.circular(28),
-            side: BorderSide(color: scheme.outlineVariant),
+            side: BorderSide(
+              color: scheme.outlineVariant.withValues(alpha: 0.6),
+            ),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -733,51 +780,18 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
                       _buildDraggableTile(context, ctrl, ws),
                       const SizedBox(width: 8),
                     ],
-                    if (overflowCount > 0) ...[
-                      IconButton.filledTonal(
-                        constraints: const BoxConstraints.tightFor(
-                          width: 38,
-                          height: 38,
-                        ),
-                        padding: EdgeInsets.zero,
-                        onPressed: ctrl.toggleOverflow,
-                        icon: Text(
-                          '+$overflowCount',
-                          style: textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                    ],
-                    IconButton.filledTonal(
-                      tooltip: '返回主界面打开新工作区',
-                      constraints: const BoxConstraints.tightFor(
-                        width: 38,
-                        height: 38,
-                      ),
-                      padding: EdgeInsets.zero,
-                      iconSize: 18,
-                      onPressed: widget.onOpenDiscoverFeed,
-                      icon: const Icon(Icons.add_rounded),
+                    Container(
+                      width: 1,
+                      height: 24,
+                      margin: const EdgeInsets.only(right: 8),
+                      color: scheme.outlineVariant.withValues(alpha: 0.45),
                     ),
-                    const SizedBox(width: 8),
-                    IconButton.filledTonal(
-                      tooltip: '收起气泡栏（不关闭工作区）',
-                      constraints: const BoxConstraints.tightFor(
-                        width: 38,
-                        height: 38,
-                      ),
-                      padding: EdgeInsets.zero,
-                      iconSize: 18,
-                      onPressed: () => ctrl.setBarState(
-                        widget.isPhone ||
-                                widget.hasSideRail ||
-                                widget.workspaceBubblesInBottomDock
-                            ? BubbleBarVisualState.collapsed
-                            : BubbleBarVisualState.stashed,
-                      ),
-                      icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                    ConnectedButtonGroup(
+                      size: ConnectedButtonSize.s,
+                      height: 38,
+                      style: ConnectedButtonStyle.tonal,
+                      spacing: 2.0,
+                      items: actionItems,
                     ),
                   ],
                 ),

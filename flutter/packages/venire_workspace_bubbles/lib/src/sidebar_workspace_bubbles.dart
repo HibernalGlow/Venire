@@ -4,8 +4,8 @@ import 'package:venire_design_system/venire_design_system.dart';
 import 'bubble_controller.dart';
 import 'workspace_bubble_avatar.dart';
 
-/// 1:1 对齐 Ptilo `PtiloSidebarWorkspaceBubbles.kt`：
-/// - 桌面/平板左侧导航栏内嵌最多 3 个气泡（宽栏显示真实头像+昵称+副标题+关闭按钮，窄栏显示紧凑头像+角标）；
+/// 1:1 对齐 Ptilo `PtiloSidebarWorkspaceBubbles.kt`（M3E 表现力升级版）：
+/// - 桌面/平板左侧导航栏内嵌最多 3 个气泡（宽栏采用 `VenireInteractiveSurface` 超椭圆卡片 + 关闭按钮，窄栏采用紧凑头像+角标）；
 /// - 复用 `WorkspaceBubbleAvatar` 完整支持真实头像图片、小说进度环、特殊界面叶片形、休眠透明度；
 /// - 超出数量或点击「+N 展开 / 悬浮栏」时在侧栏旁展开完整悬浮气泡栏。
 class SidebarWorkspaceBubbles extends StatelessWidget {
@@ -51,7 +51,7 @@ class SidebarWorkspaceBubbles extends StatelessWidget {
             children: [
               Divider(
                 height: 12,
-                color: scheme.outlineVariant.withValues(alpha: 0.6),
+                color: scheme.outlineVariant.withValues(alpha: 0.55),
               ),
               if (sidebarExpanded)
                 LayoutBuilder(
@@ -75,36 +75,30 @@ class SidebarWorkspaceBubbles extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: textTheme.labelSmall?.copyWith(
                                 color: scheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
                           if (overflowCount > 0) ...[
                             const SizedBox(width: 4),
-                            InkWell(
-                              borderRadius: BorderRadius.circular(
-                                VenireShapes.full,
+                            VenireInteractiveSurface(
+                              radius: VenireShapes.full,
+                              pressedRadius: VenireShapes.small,
+                              color: isExpandedBar
+                                  ? scheme.primaryContainer
+                                  : scheme.surfaceContainerHigh,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
                               ),
                               onTap: controller.toggleBarExpanded,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
+                              child: Text(
+                                '+$overflowCount 展开',
+                                style: textTheme.labelSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
                                   color: isExpandedBar
-                                      ? scheme.primaryContainer
-                                      : scheme.surfaceContainerHigh,
-                                  borderRadius: BorderRadius.circular(
-                                    VenireShapes.full,
-                                  ),
-                                ),
-                                child: Text(
-                                  '+$overflowCount 展开',
-                                  style: textTheme.labelSmall?.copyWith(
-                                    color: isExpandedBar
-                                        ? scheme.onPrimaryContainer
-                                        : scheme.onSurfaceVariant,
-                                  ),
+                                      ? scheme.onPrimaryContainer
+                                      : scheme.onSurfaceVariant,
                                 ),
                               ),
                             ),
@@ -128,28 +122,24 @@ class SidebarWorkspaceBubbles extends StatelessWidget {
                 const SizedBox(height: 6),
               ],
               if (!sidebarExpanded && (overflowCount > 0 || items.length > 1))
-                InkWell(
-                  borderRadius: BorderRadius.circular(VenireShapes.full),
+                VenireInteractiveSurface(
+                  radius: VenireShapes.full,
+                  pressedRadius: VenireShapes.small,
+                  color: isExpandedBar
+                      ? scheme.primary
+                      : scheme.secondaryContainer,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   onTap: controller.toggleBarExpanded,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
+                  child: Text(
+                    overflowCount > 0 ? '+$overflowCount' : '•••',
+                    style: textTheme.labelSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
                       color: isExpandedBar
-                          ? scheme.primary
-                          : scheme.secondaryContainer,
-                      borderRadius: BorderRadius.circular(VenireShapes.full),
-                    ),
-                    child: Text(
-                      overflowCount > 0 ? '+$overflowCount' : '•••',
-                      style: textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: isExpandedBar
-                            ? scheme.onPrimary
-                            : scheme.onSecondaryContainer,
-                      ),
+                          ? scheme.onPrimary
+                          : scheme.onSecondaryContainer,
                     ),
                   ),
                 ),
@@ -187,112 +177,112 @@ class _BubbleInlineEntry extends StatelessWidget {
       builder: (context, constraints) {
         final showExpandedRow = sidebarExpanded && constraints.maxWidth >= 120;
         if (!showExpandedRow) {
-          return SizedBox(
-            width: 44,
-            height: 44,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(item.isSquare ? 12 : 999),
-              onTap: onSelect,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  WorkspaceBubbleAvatar(
-                    workspace: item,
-                    selected: selected,
-                    size: 38,
-                    imageBuilder: imageBuilder,
-                  ),
-                  if (item.itemCount > 0)
-                    Positioned(
-                      right: 0,
-                      bottom: 0,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: scheme.tertiary,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          '${item.itemCount}',
-                          style: textTheme.labelSmall?.copyWith(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            color: scheme.onTertiary,
+          return VenireElasticPress(
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(item.isSquare ? 12 : 999),
+                onTap: onSelect,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    WorkspaceBubbleAvatar(
+                      workspace: item,
+                      selected: selected,
+                      size: 38,
+                      imageBuilder: imageBuilder,
+                    ),
+                    if (item.itemCount > 0)
+                      Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scheme.tertiary,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            '${item.itemCount}',
+                            style: textTheme.labelSmall?.copyWith(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: scheme.onTertiary,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           );
         }
 
-        final radius = BorderRadius.circular(
-          selected ? VenireShapes.medium : VenireShapes.full,
-        );
-        return Material(
+        return VenireInteractiveSurface(
+          radius: selected ? VenireShapes.medium : VenireShapes.full,
+          pressedRadius: VenireShapes.small,
           color: selected
               ? scheme.primaryContainer
               : scheme.surfaceContainerHigh,
-          borderRadius: radius,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onSelect,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              child: Row(
-                children: [
-                  WorkspaceBubbleAvatar(
-                    workspace: item,
-                    selected: selected,
-                    size: 30,
-                    imageBuilder: imageBuilder,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          item.displayTitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.labelMedium?.copyWith(
-                            color: selected
-                                ? scheme.onPrimaryContainer
-                                : scheme.onSurface,
-                          ),
-                        ),
-                        if (item.subtitle.isNotEmpty)
-                          Text(
-                            item.subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.labelSmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 16),
-                    tooltip: '关闭 ${item.displayTitle} 工作区',
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 24,
-                      height: 24,
-                    ),
-                    onPressed: onDismiss,
-                  ),
-                ],
+          side: selected
+              ? BorderSide(color: scheme.primary.withValues(alpha: 0.35))
+              : BorderSide.none,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          onTap: onSelect,
+          child: Row(
+            children: [
+              WorkspaceBubbleAvatar(
+                workspace: item,
+                selected: selected,
+                size: 30,
+                imageBuilder: imageBuilder,
               ),
-            ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      item.displayTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.labelMedium?.copyWith(
+                        fontWeight:
+                            selected ? FontWeight.w700 : FontWeight.w600,
+                        color: selected
+                            ? scheme.onPrimaryContainer
+                            : scheme.onSurface,
+                      ),
+                    ),
+                    if (item.subtitle.isNotEmpty)
+                      Text(
+                        item.subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.close_rounded, size: 15),
+                tooltip: '关闭 ${item.displayTitle} 工作区',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 24,
+                  height: 24,
+                ),
+                onPressed: onDismiss,
+              ),
+            ],
           ),
         );
       },
