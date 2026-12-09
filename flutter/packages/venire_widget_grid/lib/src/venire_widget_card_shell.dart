@@ -23,6 +23,27 @@ class VenireWidgetInspectScope extends InheritedWidget {
       onInspect != oldWidget.onInspect;
 }
 
+/// 向子树小组件外壳注入画板级随机形状种子（用于 `shapeToken == 'random'` 时一键换形）。
+class VenireWidgetShapeSeedScope extends InheritedWidget {
+  const VenireWidgetShapeSeedScope({
+    super.key,
+    required this.shuffleSeed,
+    required super.child,
+  });
+
+  final int shuffleSeed;
+
+  static int of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<VenireWidgetShapeSeedScope>()
+          ?.shuffleSeed ??
+      0;
+
+  @override
+  bool updateShouldNotify(VenireWidgetShapeSeedScope oldWidget) =>
+      shuffleSeed != oldWidget.shuffleSeed;
+}
+
 /// 统一的小组件容器外壳（支持 ADR-0027 Content-first Spatial Widgets 三层模型）。
 ///
 /// - **Layer 1 · Content Surface**：支持 `card` / `tinted` / `borderless` / `transparent` /
@@ -43,6 +64,8 @@ class VenireWidgetCardShell extends StatelessWidget {
     this.surfaceStyle = WidgetSurfaceStyle.card,
     this.chromeMode = WidgetChromeMode.header,
     this.surfaceShape,
+    this.shapeToken,
+    this.seedKey,
     this.isEditing = false,
     this.onCardTap,
     this.trailing,
@@ -69,6 +92,8 @@ class VenireWidgetCardShell extends StatelessWidget {
   final WidgetSurfaceStyle surfaceStyle;
   final WidgetChromeMode chromeMode;
   final M3EShapeKind? surfaceShape;
+  final String? shapeToken;
+  final String? seedKey;
   final bool isEditing;
   final VoidCallback? onCardTap;
   final Widget? trailing;
@@ -84,25 +109,22 @@ class VenireWidgetCardShell extends StatelessWidget {
   final bool useCardLayoutScope;
   final Widget child;
 
-  static const List<(String token, String label, M3EShapeKind kind)>
-  expressiveShapeCatalog = [
-    ('clover4Leaf', '四叶草', M3EShapeKind.clover4Leaf),
-    ('cookie7Sided', '七边饼干', M3EShapeKind.cookie7Sided),
-    ('cookie9Sided', '九边饼干', M3EShapeKind.cookie9Sided),
-    ('sunny', '太阳', M3EShapeKind.sunny),
-    ('flower', '花瓣', M3EShapeKind.flower),
-    ('softBurst', '柔星', M3EShapeKind.softBurst),
-    ('arch', '拱门', M3EShapeKind.arch),
-    ('circle', '正圆', M3EShapeKind.circle),
+  /// 接入 `VenireExpressiveShapes.catalog` 全局 35 枚 M3E 形状真源。
+  static List<(String token, String label, M3EShapeKind kind)>
+  get expressiveShapeCatalog => [
+    for (final entry in VenireExpressiveShapes.catalog)
+      (entry.token, entry.label, entry.kind),
   ];
 
-  static M3EShapeKind? resolveShapeKind(String? token) {
-    if (token == null || token.isEmpty) return null;
-    for (final entry in expressiveShapeCatalog) {
-      if (entry.$1 == token) return entry.$3;
-    }
-    return null;
-  }
+  static M3EShapeKind? resolveShapeKind(
+    String? token, {
+    String seedKey = '',
+    int shuffleSeed = 0,
+  }) => VenireExpressiveShapes.resolve(
+    token,
+    seedKey: seedKey,
+    shuffleSeed: shuffleSeed,
+  );
 
   static (Color bg, Color fg) resolveAccentColors(
     ColorScheme scheme,
@@ -160,6 +182,7 @@ class VenireWidgetCardShell extends StatelessWidget {
     ColorScheme scheme,
     Color accentBg,
     Color accentFg,
+    M3EShapeKind? effectiveShape,
     bool effectiveEditing,
     CardLayoutScope? layoutScope,
   ) {
@@ -168,7 +191,7 @@ class VenireWidgetCardShell extends StatelessWidget {
         badgeText != null && (!hideBadgeWhenEditing || !effectiveEditing);
 
     if (chromeMode == WidgetChromeMode.minimal) {
-      final minimalShape = iconShape ?? M3EShapeKind.clover4Leaf;
+      final minimalShape = effectiveShape ?? iconShape ?? M3EShapeKind.clover4Leaf;
       final isTinted = surfaceStyle == WidgetSurfaceStyle.tinted;
       Widget minimal = Row(
         children: [
@@ -222,9 +245,10 @@ class VenireWidgetCardShell extends StatelessWidget {
       return minimal;
     }
 
-    final iconBox = iconShape != null
+    final headerShape = effectiveShape ?? iconShape;
+    final iconBox = headerShape != null
         ? M3EShapeContainer(
-            kind: iconShape!,
+            kind: headerShape,
             width: 32,
             height: 32,
             color: accentBg,
@@ -350,6 +374,14 @@ class VenireWidgetCardShell extends StatelessWidget {
     final effectiveEditing = isEditing || (layoutScope?.editing ?? false);
     final effectiveInspect =
         onInspect ?? VenireWidgetInspectScope.maybeOf(context);
+    final shuffleSeed = VenireWidgetShapeSeedScope.of(context);
+    final effectiveShape = surfaceShape ??
+        resolveShapeKind(
+          shapeToken,
+          seedKey: seedKey ?? title,
+          shuffleSeed: shuffleSeed,
+        ) ??
+        iconShape;
     final (accentBg, accentFg) = resolveAccentColors(scheme, accentRole);
     final isAmbient = chromeMode == WidgetChromeMode.ambient;
     final isFrameless = surfaceStyle == WidgetSurfaceStyle.borderless ||
@@ -375,6 +407,7 @@ class VenireWidgetCardShell extends StatelessWidget {
                   scheme,
                   accentBg,
                   accentFg,
+                  effectiveShape,
                   effectiveEditing,
                   layoutScope,
                 ),
@@ -422,7 +455,7 @@ class VenireWidgetCardShell extends StatelessWidget {
 
     Widget surface;
     if (surfaceStyle == WidgetSurfaceStyle.expressiveShape) {
-      final shapeKind = surfaceShape ?? iconShape ?? M3EShapeKind.clover4Leaf;
+      final shapeKind = effectiveShape ?? M3EShapeKind.clover4Leaf;
       surface = LayoutBuilder(
         key: cardKey,
         builder: (context, constraints) {
@@ -465,7 +498,7 @@ class VenireWidgetCardShell extends StatelessWidget {
       );
     } else {
       final tintedAccentShape =
-          surfaceStyle == WidgetSurfaceStyle.tinted ? (surfaceShape ?? iconShape) : null;
+          surfaceStyle == WidgetSurfaceStyle.tinted ? effectiveShape : null;
       final Widget decoratedBody = tintedAccentShape != null
           ? Stack(
               fit: expandBody ? StackFit.expand : StackFit.loose,
