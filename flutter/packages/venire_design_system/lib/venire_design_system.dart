@@ -80,6 +80,7 @@ export 'src/ui/venire_control_dial.dart';
 export 'src/ui/venire_expandable_sheet_button.dart';
 export 'src/ui/venire_dialog.dart';
 export 'src/ui/venire_feedback.dart';
+export 'src/notify/venire_notify_gateway.dart';
 export 'src/ui/venire_hover_chrome.dart';
 export 'src/ui/venire_masonry_grid.dart';
 export 'src/ui/venire_preview_stage.dart';
