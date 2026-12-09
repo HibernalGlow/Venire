@@ -13,6 +13,7 @@ import '../venire_ui_strings.dart';
 /// 语义色调（融合 Rossi CalmUI 语义反馈与 Material 3 Expressive ColorScheme）。
 enum VenireTone {
   neutral,
+  info,
   primary,
   secondary,
   tertiary,
@@ -25,6 +26,7 @@ enum VenireTone {
 VenireEnergyAccentFamily? resolveVenireEnergyToneFamily(VenireTone tone) =>
     switch (tone) {
       VenireTone.neutral => null,
+      VenireTone.info => VenireEnergyAccentFamily.blue,
       VenireTone.primary => VenireEnergyAccentFamily.blue,
       VenireTone.secondary => VenireEnergyAccentFamily.violet,
       VenireTone.tertiary => VenireEnergyAccentFamily.cyan,
@@ -44,6 +46,11 @@ VenireEnergyAccentFamily? resolveVenireEnergyToneFamily(VenireTone tone) =>
       container: scheme.surfaceContainerHigh,
       onContainer: scheme.onSurface,
       accent: scheme.onSurfaceVariant,
+    ),
+    VenireTone.info => (
+      container: scheme.primaryContainer,
+      onContainer: scheme.onPrimaryContainer,
+      accent: scheme.primary,
     ),
     VenireTone.primary => (
       container: scheme.primaryContainer,
