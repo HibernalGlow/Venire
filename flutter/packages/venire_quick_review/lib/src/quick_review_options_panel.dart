@@ -12,14 +12,16 @@ Future<void> showQuickReviewOptionsPanel({
   required bool hasAccount,
   required bool hasBatch,
   required bool busy,
-  required ValueChanged<QuickReviewPreferences> onSave,
+  required Future<bool> Function(QuickReviewPreferences) onSave,
   required ValueChanged<QuickReviewResetScope> onReset,
-  String feedLayoutMode = 'masonry',
-  ValueChanged<String>? onFeedLayoutChange,
-  bool useStackMode = false,
-  ValueChanged<bool>? onUseStackModeChange,
+  String presentation = 'masonry',
+  Future<bool> Function(String)? onPresentationChange,
+  String? Function()? saveError,
+  String? gridLabel,
   bool autoAdvance = false,
   Future<bool> Function(bool)? onAutoAdvanceChange,
+  bool autoEnterReview = true,
+  Future<bool> Function(bool)? onAutoEnterReviewChange,
   String? fixedSourceLabel,
 }) {
   return showModalBottomSheet<void>(
@@ -34,17 +36,23 @@ Future<void> showQuickReviewOptionsPanel({
       hasAccount: hasAccount,
       hasBatch: hasBatch,
       busy: busy,
-      feedLayoutMode: feedLayoutMode,
-      onFeedLayoutChange: onFeedLayoutChange,
-      useStackMode: useStackMode,
-      onUseStackModeChange: onUseStackModeChange,
+      presentation: presentation,
+      onPresentationChange: onPresentationChange,
+      saveError: saveError,
+      gridLabel: gridLabel,
       autoAdvance: autoAdvance,
       onAutoAdvanceChange: onAutoAdvanceChange,
+      autoEnterReview: autoEnterReview,
+      onAutoEnterReviewChange: onAutoEnterReviewChange,
       fixedSourceLabel: fixedSourceLabel,
       onDismiss: () => Navigator.of(sheetContext).pop(),
-      onSave: (next) {
-        Navigator.of(sheetContext).pop();
-        onSave(next);
+      onSave: (next) async {
+        final saved = await onSave(next);
+        if (saved && sheetContext.mounted &&
+            ModalRoute.of(sheetContext)?.isCurrent == true) {
+          Navigator.of(sheetContext).pop();
+        }
+        return saved;
       },
       onReset: (scope) {
         Navigator.of(sheetContext).pop();
@@ -64,12 +72,14 @@ class QuickReviewOptionsContent extends StatefulWidget {
     required this.onDismiss,
     required this.onSave,
     required this.onReset,
-    this.feedLayoutMode = 'masonry',
-    this.onFeedLayoutChange,
-    this.useStackMode = false,
-    this.onUseStackModeChange,
+    this.presentation = 'masonry',
+    this.onPresentationChange,
+    this.saveError,
+    this.gridLabel,
     this.autoAdvance = false,
     this.onAutoAdvanceChange,
+    this.autoEnterReview = true,
+    this.onAutoEnterReviewChange,
     this.fixedSourceLabel,
   });
 
@@ -78,14 +88,16 @@ class QuickReviewOptionsContent extends StatefulWidget {
   final bool hasBatch;
   final bool busy;
   final VoidCallback onDismiss;
-  final ValueChanged<QuickReviewPreferences> onSave;
+  final Future<bool> Function(QuickReviewPreferences) onSave;
   final ValueChanged<QuickReviewResetScope> onReset;
-  final String feedLayoutMode;
-  final ValueChanged<String>? onFeedLayoutChange;
-  final bool useStackMode;
-  final ValueChanged<bool>? onUseStackModeChange;
+  final String presentation;
+  final Future<bool> Function(String)? onPresentationChange;
+  final String? Function()? saveError;
+  final String? gridLabel;
   final bool autoAdvance;
   final Future<bool> Function(bool)? onAutoAdvanceChange;
+  final bool autoEnterReview;
+  final Future<bool> Function(bool)? onAutoEnterReviewChange;
   final String? fixedSourceLabel;
 
   @override
@@ -94,22 +106,26 @@ class QuickReviewOptionsContent extends StatefulWidget {
 }
 
 class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
-  late QuickReviewLayout _layout;
   late QuickReviewSource _source;
   late TextEditingController _sizeController;
   late bool _filterRead;
   late bool _includePartial;
   late QuickReviewMedia _media;
   late bool _openDetailOnTap;
-  late String _feedLayoutMode;
-  late bool _useStackMode;
+  late String _presentation;
+  bool _savingPresentation = false;
+  bool _savingPreferences = false;
+  String? _saveError;
+
+  bool get _busy => widget.busy || _savingPreferences;
   late bool _autoAdvance;
   bool _savingAutoAdvance = false;
+  late bool _autoEnterReview;
+  bool _savingAutoEnterReview = false;
 
   @override
   void initState() {
     super.initState();
-    _layout = widget.preferences.layout;
     _source = widget.preferences.source;
     _sizeController = TextEditingController(
       text: widget.preferences.batchSize > 0
@@ -120,15 +136,43 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
     _includePartial = widget.preferences.includePartialImages;
     _media = widget.preferences.media;
     _openDetailOnTap = widget.preferences.openDetailOnImageTap;
-    _feedLayoutMode = widget.feedLayoutMode;
-    _useStackMode = widget.useStackMode;
+    _presentation = widget.presentation;
     _autoAdvance = widget.autoAdvance;
+    _autoEnterReview = widget.autoEnterReview;
   }
 
   @override
   void dispose() {
     _sizeController.dispose();
     super.dispose();
+  }
+
+  Future<void> _savePreferences(QuickReviewPreferences next) async {
+    if (_busy) return;
+    setState(() {
+      _savingPreferences = true;
+      _saveError = null;
+    });
+    try {
+      if (!await widget.onSave(next) && mounted) {
+        setState(() => _saveError = widget.saveError?.call());
+      }
+    } finally {
+      if (mounted) setState(() => _savingPreferences = false);
+    }
+  }
+
+  Future<void> _changePresentation(String next) async {
+    final save = widget.onPresentationChange;
+    if (save == null || _savingPresentation || next == _presentation) return;
+    setState(() => _savingPresentation = true);
+    try {
+      if (await save(next) && mounted) {
+        setState(() => _presentation = next);
+      }
+    } finally {
+      if (mounted) setState(() => _savingPresentation = false);
+    }
   }
 
   Future<void> _changeAutoAdvance(bool enabled) async {
@@ -141,6 +185,19 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
       }
     } finally {
       if (mounted) setState(() => _savingAutoAdvance = false);
+    }
+  }
+
+  Future<void> _changeAutoEnterReview(bool enabled) async {
+    final save = widget.onAutoEnterReviewChange;
+    if (save == null || _savingAutoEnterReview) return;
+    setState(() => _savingAutoEnterReview = true);
+    try {
+      if (await save(enabled) && mounted) {
+        setState(() => _autoEnterReview = enabled);
+      }
+    } finally {
+      if (mounted) setState(() => _savingAutoEnterReview = false);
     }
   }
 
@@ -178,8 +235,7 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
     final parsed = parseReviewSize(_sizeController.text);
     final next = parsed == null
         ? null
-        : QuickReviewPreferences(
-            layout: _layout,
+        : widget.preferences.copyWith(
             source: _source,
             batchSize: parsed,
             filterRead: _filterRead,
@@ -187,12 +243,7 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
             media: _media,
             openDetailOnImageTap: _openDetailOnTap,
           );
-    final canSave = !widget.busy && next != null && next != widget.preferences;
-    final selectedLayout = _useStackMode
-        ? 'stack'
-        : _feedLayoutMode == 'social'
-        ? 'social'
-        : 'masonry';
+    final canSave = !_busy && next != null && next != widget.preferences;
 
     return SafeArea(
       child: Padding(
@@ -240,33 +291,20 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
                       spacing: 8,
                       runSpacing: 6,
                       children: [
-                        for (final entry in const [
+                        for (final entry in [
                           ('masonry', '瀑布流'),
+                          if (widget.gridLabel case final label?) ('grid', label),
                           ('social', '信息流'),
                           ('stack', '卡片栈'),
                         ])
                           ChoiceChip(
                             key: ValueKey('quick_review_layout_${entry.$1}'),
-                            selected: selectedLayout == entry.$1,
+                            selected: _presentation == entry.$1,
                             label: Text(entry.$2),
-                            onSelected: widget.busy
+                            onSelected: _busy || _savingPresentation ||
+                                    widget.onPresentationChange == null
                                 ? null
-                                : (_) {
-                                    setState(() {
-                                      if (entry.$1 == 'stack') {
-                                        _useStackMode = true;
-                                      } else {
-                                        _useStackMode = false;
-                                        _feedLayoutMode = entry.$1;
-                                      }
-                                    });
-                                    widget.onUseStackModeChange?.call(
-                                      entry.$1 == 'stack',
-                                    );
-                                    if (entry.$1 != 'stack') {
-                                      widget.onFeedLayoutChange?.call(entry.$1);
-                                    }
-                                  },
+                                : (_) => _changePresentation(entry.$1),
                           ),
                       ],
                     ),
@@ -275,7 +313,7 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
                       key: const ValueKey('quick_review_open_detail_tap'),
                       contentPadding: EdgeInsets.zero,
                       value: _openDetailOnTap,
-                      onChanged: widget.busy
+                      onChanged: _busy
                           ? null
                           : (v) => setState(() => _openDetailOnTap = v),
                       title: const Text('点击图片进入详情页'),
@@ -286,13 +324,26 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
                       contentPadding: EdgeInsets.zero,
                       value: _autoAdvance,
                       onChanged:
-                          widget.busy ||
+                          _busy ||
                               _savingAutoAdvance ||
                               widget.onAutoAdvanceChange == null
                           ? null
                           : _changeAutoAdvance,
                       title: const Text('完成后进入下一批'),
                       subtitle: const Text('开启后点「完成」把整批标为已读，并直接开始下一批'),
+                    ),
+                    SwitchListTile(
+                      key: const ValueKey('quick_review_auto_enter_review'),
+                      contentPadding: EdgeInsets.zero,
+                      value: _autoEnterReview,
+                      onChanged:
+                          _busy ||
+                              _savingAutoEnterReview ||
+                              widget.onAutoEnterReviewChange == null
+                          ? null
+                          : _changeAutoEnterReview,
+                      title: const Text('进入时直接开始回顾'),
+                      subtitle: const Text('开启后进入回顾页若无活跃批次，自动开始回顾，跳过初始引导页'),
                     ),
                   ],
                 ),
@@ -317,7 +368,7 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
                             ChoiceChip(
                               selected: _media == m,
                               label: Text(m.label),
-                              onSelected: widget.busy
+                              onSelected: _busy
                                   ? null
                                   : (_) => setState(() => _media = m),
                             ),
@@ -337,7 +388,7 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
                             ChoiceChip(
                               selected: _source == s,
                               label: Text(s.label),
-                              onSelected: widget.busy
+                              onSelected: _busy
                                   ? null
                                   : (_) => setState(() => _source = s),
                             ),
@@ -354,7 +405,7 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       value: _filterRead,
-                      onChanged: widget.busy
+                      onChanged: _busy
                           ? null
                           : (v) => setState(() => _filterRead = v),
                       title: const Text('过滤已读内容'),
@@ -364,7 +415,7 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         value: _includePartial,
-                        onChanged: _filterRead && !widget.busy
+                        onChanged: _filterRead && !_busy
                             ? (v) => setState(() => _includePartial = v)
                             : null,
                         title: const Text('保留首张已读、尚未看完的图组'),
@@ -390,7 +441,7 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
                           FilterChip(
                             selected: parsed == preset,
                             label: Text(preset == 0 ? '不限' : '$preset 件'),
-                            onSelected: widget.busy
+                            onSelected: _busy
                                 ? null
                                 : (_) => setState(() {
                                     _sizeController.text = preset == 0
@@ -403,7 +454,7 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
                     const SizedBox(height: 10),
                     TextField(
                       controller: _sizeController,
-                      enabled: !widget.busy,
+                      enabled: !_busy,
                       keyboardType: TextInputType.number,
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
@@ -420,9 +471,15 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
                     ),
                     const SizedBox(height: 10),
                     FilledButton(
-                      onPressed: canSave ? () => widget.onSave(next) : null,
+                      onPressed: canSave ? () => _savePreferences(next) : null,
                       child: const Text('保存并应用'),
                     ),
+                    if (_saveError case final message?)
+                      Semantics(
+                        key: const ValueKey('quick_review_preferences_save_error'),
+                        liveRegion: true,
+                        child: Text(message, style: TextStyle(color: scheme.error)),
+                      ),
                   ],
                 ),
               ),
@@ -446,7 +503,7 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
                       children: [
                         if (widget.hasBatch)
                           OutlinedButton(
-                            onPressed: widget.busy
+                            onPressed: _busy
                                 ? null
                                 : () => _confirmReset(
                                     QuickReviewResetScope.currentBatch,
@@ -454,7 +511,7 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
                             child: const Text('重置本批已读'),
                           ),
                         TextButton(
-                          onPressed: widget.busy
+                          onPressed: _busy
                               ? null
                               : () => _confirmReset(
                                   QuickReviewResetScope.account,

@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +15,7 @@ import 'venire_connected_button_group.dart';
 import 'venire_surface.dart';
 
 part 'venire_control_dial_customizer.dart';
+part 'venire_control_dial_swipe.dart';
 
 /// 通用悬浮轮盘 / 底栏操控形态与停靠位置（供 Ptilo / Rossi / Fushi 等全平台复用）。
 enum VenireControlDialPlacement {
@@ -306,7 +310,7 @@ class VenireControlDial<T> extends StatelessWidget {
       ),
     );
 
-    final pieActions = <PieAction>[
+    List<PieAction> pieActions(bool Function() allowMenuSelection) => [
       for (final spec in activeSpecs)
         PieAction.builder(
           tooltip: Material(
@@ -335,7 +339,7 @@ class VenireControlDial<T> extends StatelessWidget {
           ),
           semanticsLabel: spec.label,
           onSelect: () {
-            if (spec.enabled && !spec.isNone) {
+            if (allowMenuSelection() && spec.enabled && !spec.isNone) {
               if (bindings.hapticsEnabled) HapticFeedback.mediumImpact();
               onDispatchAction(spec.value);
             }
@@ -396,25 +400,36 @@ class VenireControlDial<T> extends StatelessWidget {
             anchoredRight ? 16 : 0,
             bottomInset,
           ),
-          child: PieMenu(
-            key: dialKey,
-            theme: pieTheme,
-            actions: pieActions,
-            onToggle: (open) {
-              if (open && bindings.hapticsEnabled) {
-                HapticFeedback.selectionClick();
-              }
+          child: _VenireControlDialSwipe<T>(
+            anchoredRight: anchoredRight,
+            bindings: bindings,
+            onTrigger: (action) {
+              final spec = actionSpecBuilder(action);
+              if (!spec.enabled || spec.isNone) return;
+              if (bindings.hapticsEnabled) HapticFeedback.mediumImpact();
+              onDispatchAction(spec.value);
             },
-            onPressed: () {
-              if (tapSpec.enabled && !tapSpec.isNone) {
-                if (bindings.hapticsEnabled) HapticFeedback.lightImpact();
-                onDispatchAction(tapSpec.value);
-              }
-            },
-            child: VenireControlDialThumb(
-              icon: tapSpec.icon,
-              badgeCount: thumbBadgeCount,
-              anchoredRight: anchoredRight,
+            builder: (controller, allowMenuSelection) => PieMenu(
+              key: dialKey,
+              controller: controller,
+              theme: pieTheme,
+              actions: pieActions(allowMenuSelection),
+              onToggle: (open) {
+                if (open && bindings.hapticsEnabled) {
+                  HapticFeedback.selectionClick();
+                }
+              },
+              onPressed: () {
+                if (tapSpec.enabled && !tapSpec.isNone) {
+                  if (bindings.hapticsEnabled) HapticFeedback.lightImpact();
+                  onDispatchAction(tapSpec.value);
+                }
+              },
+              child: VenireControlDialThumb(
+                icon: tapSpec.icon,
+                badgeCount: thumbBadgeCount,
+                anchoredRight: anchoredRight,
+              ),
             ),
           ),
         ),
