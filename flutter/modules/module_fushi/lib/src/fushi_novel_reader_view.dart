@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 
 import 'fushi_novel_reader_panels.dart';
@@ -181,7 +182,7 @@ class _FushiEmbeddedNovelReaderViewState
       setState(() => _introExpanded = !_introExpanded);
 
   void _openTranslatePopup(String text) {
-    showDialog<void>(
+    showVenireOverlay<void>(
       context: context,
       builder: (ctx) => Center(
         child: Padding(
