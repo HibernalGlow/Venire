@@ -227,8 +227,42 @@ tasks:
   dev:unified:
     desc: 运行聚合版（默认 --profile；入口可通过 ENTRY=rossi|ptilo 动态指定）
     dir: flutter/apps/unified
+    deps: [_ensure:buildvol]
     cmds:
+      # build/ 软链到 /Volumes/VenireBuild/unified（BOX 上的 APFS sparsebundle）；退出后把 .app 同步回主盘
+      - defer: { task: sync:macos, vars: { MODE: '{{.MODE}}' } }
       - '{{.FLUTTER}} run --{{.MODE}} -d macos --dart-define=VENIRE_ENTRY={{.ENTRY}}'
+
+  _ensure:buildvol:
+    internal: true
+    desc: 确保 Flutter 构建卷（BOX 上的 APFS sparsebundle）已挂载；BOX 是 NTFS，直接写会生成 ._ 文件弄坏 Xcode 构建
+    status:
+      - test -d /Volumes/VenireBuild/unified
+    cmds:
+      - |
+        set -euo pipefail
+        IMG=/Volumes/BOX/venire-build.sparsebundle
+        [ -d "$IMG" ] || { echo "BOX 未挂载或缺少 $IMG" >&2; exit 1; }
+        hdiutil attach -nobrowse -mountpoint /Volumes/VenireBuild "$IMG" >/dev/null
+        mkdir -p /Volumes/VenireBuild/unified /Volumes/VenireBuild/ptilo /Volumes/VenireBuild/rossi
+        echo "[buildvol] 已挂载 /Volumes/VenireBuild"
+
+  sync:macos:
+    desc: 把 BOX 上的聚合壳 .app（MODE=profile|debug|release）同步到主盘 ~/Applications/Venire Dev.app
+    vars:
+      CONFIG:
+        sh: m='{{.MODE}}'; m=${m:-profile}; echo "$(printf '%s' "${m:0:1}" | tr a-z A-Z)${m:1}"
+    cmds:
+      - |
+        set -euo pipefail
+        SRC=flutter/apps/unified/build/macos/Build/Products/{{.CONFIG}}
+        APP=$(find "$SRC" -maxdepth 1 -name '*.app' -print -quit 2>/dev/null || true)
+        [ -n "$APP" ] || { echo "[sync] $SRC 下没有 .app，跳过"; exit 0; }
+        DEST="$HOME/Applications/Venire Dev.app"
+        mkdir -p "$HOME/Applications"
+        rm -rf "$DEST"
+        ditto "$APP" "$DEST"
+        echo "✅ 已同步到主盘：$DEST（{{.CONFIG}}）"
 
   dev:unified:dual:
     desc: 运行桌面双窗口聚合版（启动时同时打开 Rossi 与 Ptilo 各自独立原生窗口，需已开启 --enable-windowing）
