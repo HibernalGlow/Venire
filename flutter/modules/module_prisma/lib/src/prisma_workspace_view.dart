@@ -3,7 +3,9 @@ import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 import 'package:venire_source_contracts/venire_source_contracts.dart';
 
+
 import '../i18n/strings.g.dart';
+import 'prisma_artists_entry.dart';
 import 'prisma_http_transport.dart';
 import 'prisma_site_catalog.dart';
 
@@ -218,6 +220,15 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
                   ],
                 ),
               ),
+              IconButton(
+                key: const ValueKey('prisma_open_artists'),
+                tooltip: 'Artists',
+                icon: const Icon(Icons.person_search_rounded),
+                onPressed: () => openPrismaArtistsCatalog(
+                  context,
+                  registry: widget.registry,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -358,7 +369,7 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
                   leading: CircleAvatar(
                     backgroundColor: Color(work.accentTopHex),
                     child: Text(
-                      work.sourceDisplayName.substring(0, 1),
+                      work.sourceDisplayName.characters.first,
                       style: const TextStyle(color: Colors.white),
                     ),
                   ),
