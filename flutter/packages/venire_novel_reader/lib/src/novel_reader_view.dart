@@ -87,8 +87,11 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     widget.preferences.addListener(_onPrefsChanged);
     _syncRequestMeta();
     _parseBlocks();
-    _openRust();
     _resetEyeCareTimer();
+    // 延后到首帧渲染后再静默初始化 Rust 核心，避免阻塞进入阅读器首帧。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _openRust();
+    });
   }
 
   @override

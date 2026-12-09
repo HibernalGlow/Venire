@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:venire_contracts/venire_contracts.dart';
+import 'package:venire_design_system/venire_design_system.dart';
 
 import 'novel_reader_models.dart';
 
@@ -21,8 +22,8 @@ final class NovelImageMarker {
   final String? imageUrl;
 }
 
-/// 底部精简悬浮进度胶囊 + 插图断点悬停/点击预览与长按快速跳转
-/// （1:1 对齐 CMP 原版 `ReaderFloatingScrubberCapsule` + `ReaderProgressRow` + `ReaderImageMarkerLane`）。
+/// 底部 Material 3 Expressive 悬浮进度浮岛（正宗 `M3ESlider` 粗轨竖条滑块 +
+/// Tonal 章节胶囊 + 1:1 CMP 插图断点悬停/点击预览与长按快跳）。
 class NovelFloatingScrubberCapsule extends StatefulWidget {
   const NovelFloatingScrubberCapsule({
     super.key,
@@ -90,7 +91,7 @@ class _NovelFloatingScrubberCapsuleState
     final isPinned = activeMarker != null && _pinnedIndex == activeMarker.index;
 
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 560),
+      constraints: const BoxConstraints(maxWidth: 620),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: LayoutBuilder(
@@ -119,37 +120,43 @@ class _NovelFloatingScrubberCapsuleState
                   const SizedBox(height: 8),
                 ],
                 Material(
-                  color: scheme.surfaceContainerHigh.withValues(alpha: 0.95),
-                  elevation: 8,
-                  shadowColor: Colors.black.withValues(alpha: 0.22),
-                  shape: StadiumBorder(
+                  color: scheme.surfaceContainerHigh.withValues(alpha: 0.96),
+                  elevation: 10,
+                  shadowColor: scheme.shadow.withValues(alpha: 0.24),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(28),
                     side: BorderSide(
-                      color: scheme.outlineVariant.withValues(alpha: 0.32),
+                      color: scheme.outlineVariant.withValues(alpha: 0.34),
                     ),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 6,
-                    ),
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                     child: Row(
                       children: [
-                        if (widget.onPrevChapter != null)
-                          TextButton(
-                            style: TextButton.styleFrom(
+                        if (widget.onPrevChapter != null) ...[
+                          FilledButton.tonalIcon(
+                            style: FilledButton.styleFrom(
+                              shape: const StadiumBorder(),
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
+                                horizontal: 12,
+                                vertical: 8,
                               ),
-                              minimumSize: Size.zero,
+                              minimumSize: const Size(0, 36),
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
                             onPressed: widget.onPrevChapter,
-                            child: Text(
+                            icon: const Icon(
+                              Icons.chevron_left_rounded,
+                              size: 16,
+                            ),
+                            label: Text(
                               '上一章',
-                              style: Theme.of(context).textTheme.labelMedium,
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(fontWeight: FontWeight.w600),
                             ),
                           ),
+                          const SizedBox(width: 8),
+                        ],
                         Expanded(
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
@@ -183,68 +190,66 @@ class _NovelFloatingScrubberCapsuleState
                                     _jumpToMarker(marker);
                                   },
                                 ),
-                              SliderTheme(
-                                data: SliderTheme.of(context).copyWith(
-                                  trackHeight: 4,
-                                  thumbShape: const RoundSliderThumbShape(
-                                    enabledThumbRadius: 7,
-                                  ),
-                                  overlayShape: const RoundSliderOverlayShape(
-                                    overlayRadius: 16,
-                                  ),
-                                ),
-                                child: Slider(
-                                  value: effectiveProgress,
-                                  onChanged: (v) {
-                                    setState(() {
-                                      _dragProgress = v;
-                                      _pinnedIndex = null;
-                                    });
-                                    widget.onScrubProgress(v);
-                                  },
-                                  onChangeEnd: (v) {
-                                    setState(() => _dragProgress = null);
-                                    widget.onScrubProgress(v);
-                                  },
-                                ),
+                              M3ESlider(
+                                value: effectiveProgress,
+                                min: 0.0,
+                                max: 1.0,
+                                onChanged: (v) {
+                                  setState(() {
+                                    _dragProgress = v;
+                                    _pinnedIndex = null;
+                                  });
+                                  widget.onScrubProgress(v);
+                                },
+                                onChangeEnd: (v) {
+                                  setState(() => _dragProgress = null);
+                                  widget.onScrubProgress(v);
+                                },
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 10),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
+                            horizontal: 12,
+                            vertical: 6,
                           ),
                           decoration: ShapeDecoration(
-                            color: scheme.secondaryContainer,
+                            color: scheme.primaryContainer,
                             shape: const StadiumBorder(),
                           ),
                           child: Text(
                             pillText,
-                            style: Theme.of(context).textTheme.labelSmall
+                            style: Theme.of(context).textTheme.labelMedium
                                 ?.copyWith(
                                   fontWeight: FontWeight.w700,
-                                  color: scheme.onSecondaryContainer,
+                                  color: scheme.onPrimaryContainer,
                                 ),
                           ),
                         ),
                         if (widget.onNextChapter != null) ...[
-                          const SizedBox(width: 4),
-                          TextButton(
-                            style: TextButton.styleFrom(
+                          const SizedBox(width: 8),
+                          FilledButton.tonalIcon(
+                            style: FilledButton.styleFrom(
+                              shape: const StadiumBorder(),
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
+                                horizontal: 12,
+                                vertical: 8,
                               ),
-                              minimumSize: Size.zero,
+                              minimumSize: const Size(0, 36),
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
                             onPressed: widget.onNextChapter,
-                            child: Text(
+                            iconAlignment: IconAlignment.end,
+                            icon: const Icon(
+                              Icons.chevron_right_rounded,
+                              size: 16,
+                            ),
+                            label: Text(
                               '下一章',
-                              style: Theme.of(context).textTheme.labelMedium,
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(fontWeight: FontWeight.w600),
                             ),
                           ),
                         ],
@@ -363,8 +368,8 @@ class _ImageMarkerDot extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                curve: const Cubic(0.22, 1.0, 0.36, 1.0),
+                duration: VenireMotion.fastEffects,
+                curve: VenireMotion.fastSpatialCurve,
                 width: dotSize,
                 height: dotSize,
                 decoration: BoxDecoration(
@@ -419,12 +424,10 @@ class _ImageMarkerPreviewCard extends StatelessWidget {
       key: ValueKey('novel_reader_image_preview_${marker.index}'),
       color: scheme.surfaceContainerHigh,
       elevation: 12,
-      shadowColor: Colors.black.withValues(alpha: 0.28),
+      shadowColor: scheme.shadow.withValues(alpha: 0.28),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22),
-        side: BorderSide(
-          color: scheme.outlineVariant.withValues(alpha: 0.4),
-        ),
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.4)),
       ),
       child: SizedBox(
         width: 186,
