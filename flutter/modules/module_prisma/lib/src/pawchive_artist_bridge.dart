@@ -207,7 +207,9 @@ class PawchiveArtistBridge extends ContentProvider
             work.kind == MediaWorkKind.imageGallery ||
             work.kind == MediaWorkKind.chapteredManga,
       CreatorWorkFilter.video => work.kind == MediaWorkKind.audioVideo,
-      CreatorWorkFilter.attachments => work.attachments.isNotEmpty,
+      CreatorWorkFilter.attachments => work.attachments.any(
+        (a) => a.kind != 'photo' && a.kind != 'gif',
+      ),
       CreatorWorkFilter.text =>
         work.kind == MediaWorkKind.novel ||
             (work.previewUrl.isEmpty &&
