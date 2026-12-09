@@ -19,7 +19,7 @@ part 'venire_control_dial_swipe.dart';
 
 /// 通用悬浮轮盘 / 底栏操控形态与停靠位置（供 Ptilo / Rossi / Fushi 等全平台复用）。
 enum VenireControlDialPlacement {
-  auto('auto', '自动（移动轮盘 / 桌面展开条）', '自动'),
+  auto('auto', '自动（移动左下轮盘 / 桌面展开条）', '自动'),
   dialBottomRight('dial_bottom_right', '右下角轮盘', '右下轮盘'),
   dialBottomLeft('dial_bottom_left', '左下角轮盘', '左下轮盘'),
   barBottomCenter('bar_bottom_center', '底部展开条', '底部展开'),
@@ -39,7 +39,7 @@ enum VenireControlDialPlacement {
   VenireControlDialPlacement resolve({required bool isPhone}) {
     if (this != VenireControlDialPlacement.auto) return this;
     return isPhone
-        ? VenireControlDialPlacement.dialBottomRight
+        ? VenireControlDialPlacement.dialBottomLeft
         : VenireControlDialPlacement.barBottomCenter;
   }
 
