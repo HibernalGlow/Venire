@@ -85,7 +85,7 @@ final class NovelReaderTypographyPreferences extends ChangeNotifier {
   bool _titleCenter = false;
   AppFont _readerFont = AppFont.system;
   int _pageTurnOverlap = 1;
-  ReaderPageTurnSpeed _pageTurnSpeed = ReaderPageTurnSpeed.defaultSpeed;
+  ReaderPageTurnSpeed _pageTurnSpeed = ReaderPageTurnSpeed.normal;
   int _chineseConvert = 0;
   bool _showIllustrations = false;
   bool _volumeKeyPage = true;
@@ -354,7 +354,7 @@ final class NovelReaderTypographyPreferences extends ChangeNotifier {
     _titleCenter = false;
     _readerFont = AppFont.system;
     _pageTurnOverlap = 1;
-    _pageTurnSpeed = ReaderPageTurnSpeed.defaultSpeed;
+    _pageTurnSpeed = ReaderPageTurnSpeed.normal;
     _chineseConvert = 0;
     _showIllustrations = false;
     _volumeKeyPage = true;
