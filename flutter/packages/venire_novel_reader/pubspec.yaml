@@ -16,7 +16,6 @@ dependencies:
     path: ../../../vendor/Night-Reader/packages/night_reader_kernel
   drift: ^2.35.2
   flutter_cache_manager: ^3.4.5
-
   venire_contracts: any
   venire_shapes: any
   venire_design_system: any
@@ -27,6 +26,7 @@ dev_dependencies:
   test: ^1.25.0
 
 flutter:
+  uses-material-design: true
   plugin:
     platforms:
       android:

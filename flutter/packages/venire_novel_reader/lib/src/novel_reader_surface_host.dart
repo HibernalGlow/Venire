@@ -46,4 +46,14 @@ extension _NovelReaderSurfaceHost on _NovelReaderViewState {
       onProgress: _recordBodyProgress,
     );
   }
+
+  void _sendHostProgress(
+    void Function(int, int) callback,
+    int page,
+    int total,
+  ) {
+    if (_lastHostProgress == (page, total)) return;
+    _lastHostProgress = (page, total);
+    callback(page, total);
+  }
 }

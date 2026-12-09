@@ -90,7 +90,10 @@ final class NovelContentBlock {
   final String? imageId;
 }
 
-final RegExp _chapterTagRe = RegExp(r'^\[chapter:(.+?)\]$', caseSensitive: false);
+final RegExp _chapterTagRe = RegExp(
+  r'^\[chapter:(.+?)\]$',
+  caseSensitive: false,
+);
 final RegExp _newpageTagRe = RegExp(r'^\[newpage\]$', caseSensitive: false);
 final RegExp _jumpTagRe = RegExp(r'^\[jump:(\d+)\]$', caseSensitive: false);
 final RegExp _imageTagRe = RegExp(
@@ -121,7 +124,9 @@ List<NovelContentBlock> parseNovelContentBlocks(String source) {
   while (cursor < len) {
     var nl = source.indexOf('\n', cursor);
     if (nl < 0) nl = len;
-    final rawEnd = nl > cursor && source.codeUnitAt(nl - 1) == 0x0D ? nl - 1 : nl;
+    final rawEnd = nl > cursor && source.codeUnitAt(nl - 1) == 0x0D
+        ? nl - 1
+        : nl;
     final line = source.substring(cursor, rawEnd).trim();
     final blockEnd = nl < len ? nl + 1 : len;
     if (line.isNotEmpty) {
@@ -247,19 +252,40 @@ TextSpan buildPixivInlineSpan(
   return TextSpan(style: baseStyle, children: spans);
 }
 
-/// 将行内标记展开为纯显示文本（用于 Night Reader `ui.Paragraph` 排版绘制）。
-String stripPixivInlineMarkup(String text) {
-  if (!_inlineMarkupRe.hasMatch(text)) return text;
-  return text.replaceAllMapped(_inlineMarkupRe, (m) {
-    final kind = (m.group(1) ?? '').toLowerCase();
-    final primary = (m.group(2) ?? '').trim();
-    final secondary = (m.group(3) ?? '').trim();
-    if (kind == 'rb') {
-      return secondary.isEmpty ? primary : '$primary（$secondary）';
+/// Visible pieces of a Pixiv line, with UTF-16 positions in the unexpanded line.
+Iterable<({String text, int start})> pixivInlineTextRuns(String text) sync* {
+  var cursor = 0;
+  for (final match in _inlineMarkupRe.allMatches(text)) {
+    if (match.start > cursor) {
+      yield (text: text.substring(cursor, match.start), start: cursor);
     }
-    return primary.isNotEmpty ? primary : secondary;
-  });
+    final kind = match.group(1)!;
+    final label = match.group(2)!;
+    final target = match.group(3)!;
+    final labelStart = match.start + 3 + kind.length;
+    final targetStart = labelStart + label.length + 1;
+    final primary = label.trim();
+    final secondary = target.trim();
+    if (primary.isNotEmpty) {
+      yield (text: primary, start: labelStart + label.indexOf(primary));
+    }
+    if (secondary.isNotEmpty) {
+      if (kind.toLowerCase() == 'rb') {
+        yield (text: '（', start: targetStart - 1);
+        yield (text: secondary, start: targetStart + target.indexOf(secondary));
+        yield (text: '）', start: match.end - 2);
+      } else if (primary.isEmpty) {
+        yield (text: secondary, start: targetStart + target.indexOf(secondary));
+      }
+    }
+    cursor = match.end;
+  }
+  if (cursor < text.length) yield (text: text.substring(cursor), start: cursor);
 }
+
+/// 将行内标记展开为纯显示文本（用于 Night Reader `ui.Paragraph` 排版绘制）。
+String stripPixivInlineMarkup(String text) =>
+    pixivInlineTextRuns(text).map((run) => run.text).join();
 
 /// 解析内嵌插图（优先 Rust 本地缓存 `imageFileResolver`，回退带 `headers` 网络图）。
 Widget buildNovelEmbeddedImage(
@@ -275,10 +301,7 @@ Widget buildNovelEmbeddedImage(
 
   Widget wrap(Widget img) => GestureDetector(
     onTap: onTapPreview,
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(14),
-      child: img,
-    ),
+    child: ClipRRect(borderRadius: BorderRadius.circular(14), child: img),
   );
 
   Widget buildNetworkFallback() => wrap(

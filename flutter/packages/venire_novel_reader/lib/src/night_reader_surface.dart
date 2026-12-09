@@ -83,6 +83,8 @@ class _NightReaderSurfaceState extends State<NightReaderSurface> {
     NativeDatabase.memory(),
   );
   ReaderRuntime? _runtime;
+  (ReaderStylePreferences, Size)? _measuredStyle;
+  late ReaderLayoutSpec _layoutSpec;
   ReaderLayoutSpec? _pendingLayout;
   bool _layoutScheduled = false;
   int? _pendingOffset;
@@ -258,7 +260,11 @@ class _NightReaderSurfaceState extends State<NightReaderSurface> {
             paddingRight: side,
             textIndent: prefs.indentChars,
           );
-          final runtime = _bind(style.layoutSpecFor(size));
+          if (_measuredStyle != (style, size)) {
+            _measuredStyle = (style, size);
+            _layoutSpec = style.layoutSpecFor(size);
+          }
+          final runtime = _bind(_layoutSpec);
           return GestureDetector(
             key: const ValueKey('novel_night_reader_surface'),
             onHorizontalDragEnd: pages

@@ -31,7 +31,7 @@ final class NightReaderDocument {
     }
     pages = [
       for (var i = 0; i < groups.length; i++)
-        _HostChapter(i, starts[i], groups[i]),
+        _HostChapter(i, starts[i], groups[i], source),
     ];
     final uri = request?.uri ?? 'venire:novel';
     book = Book(
@@ -124,39 +124,72 @@ final class NightReaderDocument {
 }
 
 final class _HostChapter {
-  _HostChapter(this.index, this.sourceStart, List<NovelContentBlock> blocks) {
+  _HostChapter(
+    this.index,
+    this.sourceStart,
+    List<NovelContentBlock> blocks,
+    String source,
+  ) {
     final raw = StringBuffer();
+    var display = 0;
+    var paragraphCount = 0;
+    var pendingImages = <NovelContentBlock>[];
     for (final block in blocks) {
       if (block.kind == NovelBlockKind.image) {
         if (imageKeys.length >= IllustrationMarkers.maxPerChapter) continue;
         raw.writeln(IllustrationMarkers.placeholder(imageKeys.length));
         imageKeys.add('${block.imageKind}:${block.imageId ?? block.text}');
-      } else {
-        final text = stripPixivInlineMarkup(block.text);
-        if (text.isEmpty) continue;
-        raw.writeln(text);
-        raw.writeln();
-        _sourceRuns.add((block: block, text: text));
+        pendingImages.add(block);
+        continue;
       }
+      final pieces = pixivInlineTextRuns(block.text).toList();
+      final expanded = pieces.map((piece) => piece.text).join();
+      final text = expanded.trim();
+      if (text.isEmpty) continue;
+      final first = expanded.length - expanded.trimLeft().length;
+      final last = first + text.length;
+      final rawLine = source.substring(block.startOffset, block.endOffset);
+      // The parser returns trimmed text (and only the label for a chapter).
+      final searchFrom = block.kind == NovelBlockKind.chapter
+          ? rawLine.indexOf(':') + 1
+          : 0;
+      final inLine = rawLine.indexOf(block.text, searchFrom);
+      if (paragraphCount++ != 0) display += 2;
+      for (final image in pendingImages) {
+        _runs.add((source: image.startOffset, display: display, length: 0));
+      }
+      pendingImages = [];
+      var cursor = 0;
+      for (final piece in pieces) {
+        final end = cursor + piece.text.length;
+        final from = first.clamp(cursor, end);
+        final to = last.clamp(cursor, end);
+        if (inLine >= 0 && from < to) {
+          _runs.add((
+            source: block.startOffset + inLine + piece.start + from - cursor,
+            display: display + from - first,
+            length: to - from,
+          ));
+        }
+        cursor = end;
+      }
+      raw.write(text);
+      raw.write('\n\n');
+      display += text.length;
+    }
+    for (final image in pendingImages) {
+      _runs.add((source: image.startOffset, display: display, length: 0));
     }
     _raw = raw.toString();
     withoutImages = content(
       List<ReaderIllustrationSlot?>.filled(imageKeys.length, null),
     );
-    var cursor = 0;
-    for (final (block: block, text: text) in _sourceRuns) {
-      final start = withoutImages.displayText.indexOf(text, cursor);
-      if (start < 0) continue;
-      _runs.add((block: block, start: start, end: start + text.length));
-      cursor = start + text.length;
-    }
   }
 
   final int index;
   final int sourceStart;
   final imageKeys = <String>[];
-  final _sourceRuns = <({NovelContentBlock block, String text})>[];
-  final _runs = <({NovelContentBlock block, int start, int end})>[];
+  final _runs = <({int source, int display, int length})>[];
   late final String _raw;
   late final ReaderContent withoutImages;
 
@@ -171,9 +204,8 @@ final class _HostChapter {
 
   int displayOffsetOf(int source) {
     for (final run in _runs) {
-      if (source < run.block.endOffset) {
-        return run.start +
-            (source - run.block.startOffset).clamp(0, run.end - run.start);
+      if (source <= run.source + run.length) {
+        return run.display + (source - run.source).clamp(0, run.length);
       }
     }
     return withoutImages.displayText.length;
@@ -182,14 +214,13 @@ final class _HostChapter {
   int sourceOffsetOf(int charOffset) {
     var source = sourceStart;
     for (final run in _runs) {
-      if (charOffset < run.start) return source;
-      if (charOffset <= run.end) {
-        return (run.block.startOffset + charOffset - run.start).clamp(
-          run.block.startOffset,
-          run.block.endOffset,
-        );
+      if (charOffset < run.display) return source;
+      // A native text location at an illustration boundary is also the
+      // beginning of the following text. Prefer the visible text character.
+      if (charOffset < run.display + run.length) {
+        return run.source + charOffset - run.display;
       }
-      source = run.block.endOffset;
+      source = run.source + run.length;
     }
     return source;
   }
