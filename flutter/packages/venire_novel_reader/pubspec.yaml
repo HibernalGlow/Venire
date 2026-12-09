@@ -10,8 +10,13 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_rust_bridge: 2.12.0
+  night_reader:
+    path: ../../../vendor/Night-Reader
   night_reader_kernel:
     path: ../../../vendor/Night-Reader/packages/night_reader_kernel
+  drift: ^2.35.2
+  flutter_cache_manager: ^3.4.5
+
   venire_contracts: any
   venire_shapes: any
   venire_design_system: any
@@ -20,3 +25,10 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   test: ^1.25.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.venire.novel_reader
+        pluginClass: NovelReaderSystemBarsPlugin

@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:night_reader_kernel/night_reader_kernel.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 
+import 'night_reader_document.dart';
+import 'night_reader_surface.dart';
 import 'novel_paginated_surface.dart';
 import 'novel_reader_chrome.dart';
 import 'novel_reader_controller.dart';
@@ -13,14 +15,14 @@ import 'novel_reader_models.dart';
 import 'novel_reader_overlays.dart';
 import 'novel_reader_panels.dart';
 import 'novel_reader_progress_bar.dart';
-import 'novel_scroll_surface.dart';
+import 'novel_reader_system_bars.dart';
 import 'novel_typography.dart';
 import 'rust_novel_native.dart';
 
 enum _ReaderPanel { outline, marks, search, settings, more }
 
 /// Venire 小说阅读器功能超集（ADR-0024 + ADR-0025 + CMP/MD3E 悬浮岛架构）：
-/// - 默认复用 Night Reader 内核的连续平滑滚动面，支持无缝切换 Rust 分页/双页；
+/// - 滚动和单页共用 Night Reader 原版正文；工具栏、设置及宽屏双页为 Venire 扩展；
 /// - 宽屏（>= 720dp）采用左上角紧凑标题浮岛 + 右侧留白区纵向 M3E 工具岛/独立主 FAB +
 ///   底部居中进度胶囊（含插图断点缩略图预览与长按/点击快跳）+ 右侧大圆角设置侧卡；
 /// - 窄屏（< 720dp）自动回落为底部 M3E Floating Toolbar + 独立主 FAB + 圆顶底部抽屉。
@@ -45,8 +47,9 @@ class NovelReaderView extends StatefulWidget {
 
 class _NovelReaderViewState extends State<NovelReaderView> {
   final FocusNode _focusNode = FocusNode();
-  final NovelScrollSurfaceController _scrollSurface =
-      NovelScrollSurfaceController();
+  final _nightReader = NightReaderSurfaceController();
+  late NightReaderDocument _nightDocument;
+  bool _usesDualSurface = false;
   final NovelPaginatedSurfaceController _paginatedSurface =
       NovelPaginatedSurfaceController();
 
@@ -78,6 +81,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
 
   bool _autoScrolling = false;
   Timer? _autoScrollTimer;
+  bool _autoScrollTickInFlight = false;
   Timer? _eyeCareTimer;
 
   @override
@@ -156,10 +160,17 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     }
     if (outline.isEmpty && starts.length > 1) {
       for (var i = 0; i < starts.length; i++) {
-        outline.add(NovelOutlineEntry(title: '第 ${i + 1} 页', offset: starts[i]));
+        outline.add(
+          NovelOutlineEntry(title: '第 ${i + 1} 页', offset: starts[i]),
+        );
       }
     }
     _blocks = blocks;
+    _nightDocument = NightReaderDocument(
+      source: widget.contentText,
+      blocks: blocks,
+      request: widget.request,
+    );
     _pageStarts = starts;
     _outline = outline;
     _imageMarkers = imageMarkers;
@@ -221,9 +232,8 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     if (mins <= 0) return;
     _eyeCareTimer = Timer.periodic(Duration(minutes: mins), (_) {
       if (!mounted) return;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text('已连续阅读 $mins 分钟，建议远眺休息片刻')),
-      );
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text('已连续阅读 $mins 分钟，建议远眺休息片刻')));
     });
   }
 
@@ -242,7 +252,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   void _notifyProgressToDelegate() {
     final onProgress = widget.request?.sessionDelegate?.onProgressChanged;
     if (onProgress == null) return;
-    if (widget.preferences.readingMode == NovelReadingMode.scroll) {
+    if (!_usesDualSurface) {
       var pageIdx = 0;
       for (var i = 0; i < _pageStarts.length; i++) {
         if (_currentOffset >= _pageStarts[i]) pageIdx = i;
@@ -275,9 +285,9 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   }
 
   Future<void> _turnPage({required bool forward}) async {
-    final moved = widget.preferences.readingMode == NovelReadingMode.scroll
-        ? await _scrollSurface.turnPage(forward: forward)
-        : _paginatedSurface.turnPage(forward: forward);
+    final moved = _usesDualSurface
+        ? _paginatedSurface.turnPage(forward: forward)
+        : await _nightReader.turnPage(forward: forward);
     if (!moved && mounted) {
       if (forward) {
         widget.request?.onOpenNextChapter?.call();
@@ -290,10 +300,10 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   void _jumpToOffset(int offset) {
     final clamped = offset.clamp(0, widget.contentText.length);
     setState(() => _currentOffset = clamped);
-    if (widget.preferences.readingMode == NovelReadingMode.scroll) {
-      _scrollSurface.jumpToOffset(clamped);
-    } else {
+    if (_usesDualSurface) {
       _paginatedSurface.jumpToOffset(clamped);
+    } else {
+      _nightReader.jumpToOffset(clamped);
     }
   }
 
@@ -306,17 +316,12 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     );
   }
 
-  void _jumpToPageNumber(int oneBasedPage) {
-    final idx = (oneBasedPage - 1).clamp(0, _pageStarts.length - 1);
-    _jumpToOffset(_pageStarts[idx]);
-  }
-
   void _scrubProgress(double value) {
     setState(() => _progress = value);
-    if (widget.preferences.readingMode == NovelReadingMode.scroll) {
-      _scrollSurface.jumpToProgress(value);
-    } else {
+    if (_usesDualSurface) {
       _paginatedSurface.jumpToProgress(value);
+    } else {
+      _nightReader.jumpToOffset((widget.contentText.length * value).round());
     }
   }
 
@@ -342,9 +347,8 @@ class _NovelReaderViewState extends State<NovelReaderView> {
         ),
       );
     });
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      const SnackBar(content: Text('已添加书签')),
-    );
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(const SnackBar(content: Text('已添加书签')));
   }
 
   Future<void> _showAddHighlightDialog() async {
@@ -413,7 +417,10 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   void _scheduleTtsTick() {
     _ttsTimer?.cancel();
     if (!_ttsPlaying || _ttsIndex >= _ttsSentences.length) return;
-    final baseMs = (_ttsSentences[_ttsIndex].text.length * 75).clamp(1300, 6500);
+    final baseMs = (_ttsSentences[_ttsIndex].text.length * 75).clamp(
+      1300,
+      6500,
+    );
     final scaledMs = (baseMs / widget.preferences.ttsSpeed).round();
     _ttsTimer = Timer(Duration(milliseconds: scaledMs), () {
       if (!mounted || !_ttsPlaying) return;
@@ -451,10 +458,18 @@ class _NovelReaderViewState extends State<NovelReaderView> {
       _activePanel = null;
     });
     _autoScrollTimer?.cancel();
-    _autoScrollTimer = Timer.periodic(const Duration(milliseconds: 32), (_) {
-      if (!mounted || !_autoScrolling) return;
-      if (!_scrollSurface.scrollBy(widget.preferences.autoScrollSpeed * 0.032)) {
-        _stopAutoScroll();
+    _autoScrollTimer = Timer.periodic(const Duration(milliseconds: 32), (
+      timer,
+    ) async {
+      if (!mounted || !_autoScrolling || _autoScrollTickInFlight) return;
+      _autoScrollTickInFlight = true;
+      try {
+        final moved = await _nightReader.scrollBy(
+          widget.preferences.autoScrollSpeed * 0.032,
+        );
+        if (!moved && mounted && _autoScrollTimer == timer) _stopAutoScroll();
+      } finally {
+        _autoScrollTickInFlight = false;
       }
     });
   }
@@ -551,12 +566,12 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     }
     if (key == LogicalKeyboardKey.arrowDown &&
         widget.preferences.readingMode == NovelReadingMode.scroll) {
-      _scrollSurface.scrollBy(96);
+      unawaited(_nightReader.scrollBy(96));
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowUp &&
         widget.preferences.readingMode == NovelReadingMode.scroll) {
-      _scrollSurface.scrollBy(-96);
+      unawaited(_nightReader.scrollBy(-96));
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -703,66 +718,68 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     );
     final chromeVisible = _controlsVisible && _activePanel == null;
 
-    final Widget surface;
-    if (prefs.readingMode == NovelReadingMode.scroll) {
-      surface = NovelScrollSurface(
-        blocks: _blocks,
-        preferences: prefs,
-        paperColor: paper,
-        inkColor: ink,
-        surfaceController: _scrollSurface,
-        request: req,
-        initialOffset: _currentOffset,
-        ttsHighlightOffset: _ttsActive && _ttsIndex < _ttsSentences.length
-            ? _ttsSentences[_ttsIndex].start
-            : null,
-        onTapZone: _handleTapZone,
-        onJumpToPageNumber: _jumpToPageNumber,
-        onTapParagraphTranslate: (t) => showNovelTranslateDialog(context, t),
-        onImageTapPreview: (u, k) => showNovelImagePreviewDialog(
-          context,
+    Widget buildSurface(bool dual) {
+      if (dual) {
+        return NovelPaginatedSurface(
+          sourceText: widget.contentText,
+          blocks: _blocks,
+          controller: _controller,
+          blockTexts: _blockTexts,
+          preferences: prefs,
+          paperColor: paper,
+          inkColor: ink,
+          dualPage: true,
+          surfaceController: _paginatedSurface,
           request: req,
-          url: u,
-          keyId: k,
-        ),
-        onOffsetChanged: (offset, progress) {
-          if (_currentOffset != offset || (_progress - progress).abs() > 0.004) {
+          initialOffset: _currentOffset,
+          onTapZone: _handleTapZone,
+          onPageChanged: (offset, pageIdx, total) {
+            if (!_usesDualSurface || !mounted) return;
             setState(() {
               _currentOffset = offset;
-              _progress = progress;
+              _paginatedPageIndex = pageIdx;
+              _paginatedTotalPages = total;
+              _progress = total <= 1 ? 1.0 : pageIdx / (total - 1);
             });
             _notifyProgressToDelegate();
-          }
-        },
-      );
-    } else {
-      surface = NovelPaginatedSurface(
-        sourceText: widget.contentText,
-        blocks: _blocks,
-        controller: _controller,
-        blockTexts: _blockTexts,
+          },
+        );
+      }
+      final sentence = _ttsActive && _ttsIndex < _ttsSentences.length
+          ? _ttsSentences[_ttsIndex]
+          : null;
+      return NightReaderSurface(
+        key: ObjectKey(_nightDocument),
+        document: _nightDocument,
         preferences: prefs,
-        paperColor: paper,
-        inkColor: ink,
-        dualPage: prefs.readingMode == NovelReadingMode.dualPage,
-        surfaceController: _paginatedSurface,
-        request: req,
+        paper: paper,
+        ink: ink,
         initialOffset: _currentOffset,
+        controller: _nightReader,
+        highlight: sentence == null
+            ? null
+            : (start: sentence.start, end: sentence.end),
         onTapZone: _handleTapZone,
-        onPageChanged: (offset, pageIdx, total) {
-          final pct = total <= 1 ? 1.0 : pageIdx / (total - 1);
+        onTurnPage: (forward) => _turnPage(forward: forward),
+        onProgress: (offset, pageIdx, total, progress) {
+          if (_usesDualSurface || !mounted) return;
+          if (_currentOffset == offset &&
+              _paginatedPageIndex == pageIdx &&
+              _paginatedTotalPages == total &&
+              (_progress - progress).abs() <= 0.004)
+            return;
           setState(() {
             _currentOffset = offset;
             _paginatedPageIndex = pageIdx;
             _paginatedTotalPages = total;
-            _progress = pct;
+            _progress = progress;
           });
           _notifyProgressToDelegate();
         },
       );
     }
 
-    return Focus(
+    final reader = Focus(
       focusNode: _focusNode,
       autofocus: true,
       onKeyEvent: _handleKeyEvent,
@@ -775,15 +792,20 @@ class _NovelReaderViewState extends State<NovelReaderView> {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final isWide = constraints.maxWidth >= 720;
+                _usesDualSurface =
+                    prefs.readingMode == NovelReadingMode.dualPage &&
+                    constraints.maxWidth >= 820;
                 return Stack(
                   fit: StackFit.expand,
                   children: [
-                    surface,
+                    buildSurface(_usesDualSurface),
                     if (!_controlsVisible)
                       Positioned(
                         top: 0,
                         left: 0,
-                        right: (req?.reserveTopTrailingSpace ?? false) ? 156 : 0,
+                        right: (req?.reserveTopTrailingSpace ?? false)
+                            ? 156
+                            : 0,
                         child: NovelReaderAmbientBar(
                           leftText: _currentChapterTitle(),
                           rightText: prefs.readingMode.label,
@@ -897,7 +919,14 @@ class _NovelReaderViewState extends State<NovelReaderView> {
                                         }
                                       : null,
                                   onCycleSpeed: () {
-                                    const speeds = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
+                                    const speeds = [
+                                      0.75,
+                                      1.0,
+                                      1.25,
+                                      1.5,
+                                      1.75,
+                                      2.0,
+                                    ];
                                     final i = speeds.indexWhere(
                                       (s) => (s - prefs.ttsSpeed).abs() < 0.05,
                                     );
@@ -944,8 +973,9 @@ class _NovelReaderViewState extends State<NovelReaderView> {
                                             isDarkPaper: isDarkPaper,
                                             bookmarked: _bookmarked,
                                             ttsActive: _ttsActive,
-                                            onOpenToc: () =>
-                                                _openPanel(_ReaderPanel.outline),
+                                            onOpenToc: () => _openPanel(
+                                              _ReaderPanel.outline,
+                                            ),
                                             onOpenSearch: () =>
                                                 _openPanel(_ReaderPanel.search),
                                             onToggleTts: _toggleTts,
@@ -981,6 +1011,15 @@ class _NovelReaderViewState extends State<NovelReaderView> {
           ),
         ),
       ),
+    );
+    return NovelReaderSystemBars(
+      fullScreen: !(req?.reserveTopTrailingSpace ?? false),
+      hideStatusBar: !_controlsVisible,
+      paper: Color.alphaBlend(
+        Colors.black.withValues(alpha: prefs.dimLevel),
+        paper,
+      ),
+      child: reader,
     );
   }
 }
