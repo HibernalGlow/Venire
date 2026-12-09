@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_design_system/venire_design_system.dart';
+import 'package:venire_shapes/venire_shapes.dart';
 
 import 'novel_reader_models.dart';
 
@@ -123,8 +124,8 @@ class _NovelFloatingScrubberCapsuleState
                   color: scheme.surfaceContainerHigh.withValues(alpha: 0.96),
                   elevation: 10,
                   shadowColor: scheme.shadow.withValues(alpha: 0.24),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(28),
+                  shape: VenireShapeTokens.all(
+                    VenireShapeTokens.extraLargeIncreased,
                     side: BorderSide(
                       color: scheme.outlineVariant.withValues(alpha: 0.34),
                     ),
@@ -217,7 +218,7 @@ class _NovelFloatingScrubberCapsuleState
                           ),
                           decoration: ShapeDecoration(
                             color: scheme.primaryContainer,
-                            shape: const StadiumBorder(),
+                            shape: VenireShapeTokens.pillShape,
                           ),
                           child: Text(
                             pillText,
@@ -425,8 +426,8 @@ class _ImageMarkerPreviewCard extends StatelessWidget {
       color: scheme.surfaceContainerHigh,
       elevation: 12,
       shadowColor: scheme.shadow.withValues(alpha: 0.28),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
+      shape: VenireShapeTokens.all(
+        22,
         side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.4)),
       ),
       child: SizedBox(

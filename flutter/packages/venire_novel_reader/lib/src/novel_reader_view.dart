@@ -65,7 +65,6 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   bool _controlsVisible = true;
   _ReaderPanel? _activePanel;
   int _settingsInitialSection = 0;
-  String? _rustError;
 
   bool _bookmarked = false;
   bool _kept = false;
@@ -173,10 +172,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
 
   Future<void> _openRust() async {
     final ok = await ensureVenireNovelRustInitialized();
-    if (!ok) {
-      if (mounted) setState(() => _rustError = 'Rust 小说核心未加载');
-      return;
-    }
+    if (!ok) return;
     final c = await NovelReaderController.open(widget.contentText);
     if (!mounted) {
       c.dispose();
@@ -209,7 +205,6 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     setState(() {
       _controller = c;
       _blockTexts = texts;
-      _rustError = null;
       if (rustOutline.isNotEmpty) _outline = rustOutline;
       _pageStarts = parsedStarts;
     });
@@ -740,16 +735,11 @@ class _NovelReaderViewState extends State<NovelReaderView> {
           }
         },
       );
-    } else if (_controller == null) {
-      surface = Center(
-        child: _rustError != null
-            ? Text(_rustError!, style: TextStyle(color: ink))
-            : const CircularProgressIndicator(),
-      );
     } else {
       surface = NovelPaginatedSurface(
         sourceText: widget.contentText,
-        controller: _controller!,
+        blocks: _blocks,
+        controller: _controller,
         blockTexts: _blockTexts,
         preferences: prefs,
         paperColor: paper,

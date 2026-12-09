@@ -1,0 +1,16 @@
+name: venire_shapes
+description: Venire 全局 Expressive 形状系统（超椭圆令牌、几何形变策略、全局 Scope 与共享形变容器/按钮）
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_3_expressive: ^1.2.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

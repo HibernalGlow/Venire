@@ -1,3 +1,5 @@
+export 'package:venire_shapes/venire_shapes.dart';
+
 export 'src/expressive_layout_blueprint.dart';
 export 'src/expressive_screen_layout.dart';
 export 'src/ui_module.dart';

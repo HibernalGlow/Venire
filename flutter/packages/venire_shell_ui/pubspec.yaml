@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   venire_contracts: any
+  venire_shapes: any
   venire_design_system: any
   venire_runtime: any
 

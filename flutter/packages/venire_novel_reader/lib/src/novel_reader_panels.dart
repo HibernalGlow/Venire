@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:venire_shapes/venire_shapes.dart';
 
 import 'novel_typography.dart';
 
@@ -25,15 +26,13 @@ class NovelExpressiveSheet extends StatelessWidget {
     final media = MediaQuery.of(context);
 
     final cardShape = isWide
-        ? RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
+        ? VenireShapeTokens.all(
+            VenireShapeTokens.extraLargeIncreased,
             side: BorderSide(
               color: scheme.outlineVariant.withValues(alpha: 0.30),
             ),
           )
-        : const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-          );
+        : VenireShapeTokens.verticalTop(VenireShapeTokens.sheetTop);
 
     final card = Material(
       color: scheme.surfaceContainerLow,
