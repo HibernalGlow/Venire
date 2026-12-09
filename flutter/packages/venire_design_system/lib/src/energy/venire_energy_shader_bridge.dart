@@ -22,6 +22,9 @@ final class VenireEnergyShaderBridge {
     VenireEnergyScene.thinkingMorphPolygons: '$_pkg/thinking_morph.frag',
   };
 
+  /// Component-level one-shot sweep (button / progress leading edge).
+  static const String sweepAsset = '$_pkg/energy_sweep.frag';
+
   final Map<String, ui.FragmentProgram> _programs = {};
   final Set<String> _failedAssets = {};
   bool _warmedUp = false;
@@ -30,7 +33,7 @@ final class VenireEnergyShaderBridge {
 
   Future<void> warmUp() async {
     if (_warmedUp) return;
-    final uniqueAssets = _assetMap.values.toSet();
+    final uniqueAssets = _assetMap.values.toSet()..add(sweepAsset);
     for (final asset in uniqueAssets) {
       if (_programs.containsKey(asset) || _failedAssets.contains(asset)) {
         continue;
@@ -52,4 +55,7 @@ final class VenireEnergyShaderBridge {
   }
 
   bool hasShaderFor(VenireEnergyScene scene) => programFor(scene) != null;
+
+  /// Sweep program, or null when unavailable (callers fall back to gradients).
+  ui.FragmentProgram? get sweepProgram => _programs[sweepAsset];
 }

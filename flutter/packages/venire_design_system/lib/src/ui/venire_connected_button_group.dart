@@ -4,20 +4,50 @@ import '../expressive_motion.dart';
 import '../venire_more_menu.dart';
 
 /// 按钮在 [ConnectedButtonGroup] 中的拓扑位置（自动推导）。
-enum ConnectedButtonPosition {
-  single,
-  leading,
-  middle,
-  trailing,
-}
+enum ConnectedButtonPosition { single, leading, middle, trailing }
 
 /// Material 3 Expressive Connected Button Group 尺寸档位（XS / S / M / L / XL）。
 enum ConnectedButtonSize {
-  xs(height: 32, horizontalPadding: 10, iconSize: 15, fontSize: 12, innerCorner: 6, pressedCorner: 4),
-  s(height: 36, horizontalPadding: 12, iconSize: 16, fontSize: 13, innerCorner: 8, pressedCorner: 4),
-  m(height: 40, horizontalPadding: 16, iconSize: 18, fontSize: 14, innerCorner: 8, pressedCorner: 4),
-  l(height: 48, horizontalPadding: 20, iconSize: 20, fontSize: 15, innerCorner: 10, pressedCorner: 6),
-  xl(height: 56, horizontalPadding: 24, iconSize: 22, fontSize: 16, innerCorner: 12, pressedCorner: 6);
+  xs(
+    height: 32,
+    horizontalPadding: 10,
+    iconSize: 15,
+    fontSize: 12,
+    innerCorner: 6,
+    pressedCorner: 4,
+  ),
+  s(
+    height: 36,
+    horizontalPadding: 12,
+    iconSize: 16,
+    fontSize: 13,
+    innerCorner: 8,
+    pressedCorner: 4,
+  ),
+  m(
+    height: 40,
+    horizontalPadding: 16,
+    iconSize: 18,
+    fontSize: 14,
+    innerCorner: 8,
+    pressedCorner: 4,
+  ),
+  l(
+    height: 48,
+    horizontalPadding: 20,
+    iconSize: 20,
+    fontSize: 15,
+    innerCorner: 10,
+    pressedCorner: 6,
+  ),
+  xl(
+    height: 56,
+    horizontalPadding: 24,
+    iconSize: 22,
+    fontSize: 16,
+    innerCorner: 12,
+    pressedCorner: 6,
+  );
 
   const ConnectedButtonSize({
     required this.height,
@@ -37,11 +67,7 @@ enum ConnectedButtonSize {
 }
 
 /// 按钮视觉样式（Filled / Tonal / Outlined）。
-enum ConnectedButtonStyle {
-  filled,
-  tonal,
-  outlined,
-}
+enum ConnectedButtonStyle { filled, tonal, outlined }
 
 /// 独立的四角圆角配置（支持标准 M3E 对称连接以及 Venire 自定义不对称连接轮廓）。
 @immutable
@@ -54,10 +80,10 @@ class ConnectedButtonCorners {
   });
 
   const ConnectedButtonCorners.all(double radius)
-      : topLeft = radius,
-        topRight = radius,
-        bottomLeft = radius,
-        bottomRight = radius;
+    : topLeft = radius,
+      topRight = radius,
+      bottomLeft = radius,
+      bottomRight = radius;
 
   final double topLeft;
   final double topRight;
@@ -65,11 +91,11 @@ class ConnectedButtonCorners {
   final double bottomRight;
 
   BorderRadius toBorderRadius() => BorderRadius.only(
-        topLeft: Radius.circular(topLeft),
-        topRight: Radius.circular(topRight),
-        bottomLeft: Radius.circular(bottomLeft),
-        bottomRight: Radius.circular(bottomRight),
-      );
+    topLeft: Radius.circular(topLeft),
+    topRight: Radius.circular(topRight),
+    bottomLeft: Radius.circular(bottomLeft),
+    bottomRight: Radius.circular(bottomRight),
+  );
 
   /// 按位置、方向与状态自动计算四角圆角（按压态优先于选中态）。
   factory ConnectedButtonCorners.resolve({
@@ -115,45 +141,45 @@ class ConnectedButtonCorners {
       return switch (position) {
         ConnectedButtonPosition.single => ConnectedButtonCorners.all(outer),
         ConnectedButtonPosition.leading => ConnectedButtonCorners(
-            topLeft: outer,
-            topRight: inner,
-            bottomLeft: outer,
-            bottomRight: inner,
-          ),
+          topLeft: outer,
+          topRight: inner,
+          bottomLeft: outer,
+          bottomRight: inner,
+        ),
         ConnectedButtonPosition.middle => ConnectedButtonCorners(
-            topLeft: inner,
-            topRight: inner,
-            bottomLeft: inner,
-            bottomRight: inner,
-          ),
+          topLeft: inner,
+          topRight: inner,
+          bottomLeft: inner,
+          bottomRight: inner,
+        ),
         ConnectedButtonPosition.trailing => ConnectedButtonCorners(
-            topLeft: inner,
-            topRight: outer,
-            bottomLeft: inner,
-            bottomRight: outer,
-          ),
+          topLeft: inner,
+          topRight: outer,
+          bottomLeft: inner,
+          bottomRight: outer,
+        ),
       };
     }
     return switch (position) {
       ConnectedButtonPosition.single => ConnectedButtonCorners.all(outer),
       ConnectedButtonPosition.leading => ConnectedButtonCorners(
-          topLeft: outer,
-          topRight: outer,
-          bottomLeft: inner,
-          bottomRight: inner,
-        ),
+        topLeft: outer,
+        topRight: outer,
+        bottomLeft: inner,
+        bottomRight: inner,
+      ),
       ConnectedButtonPosition.middle => ConnectedButtonCorners(
-          topLeft: inner,
-          topRight: inner,
-          bottomLeft: inner,
-          bottomRight: inner,
-        ),
+        topLeft: inner,
+        topRight: inner,
+        bottomLeft: inner,
+        bottomRight: inner,
+      ),
       ConnectedButtonPosition.trailing => ConnectedButtonCorners(
-          topLeft: inner,
-          topRight: inner,
-          bottomLeft: outer,
-          bottomRight: outer,
-        ),
+        topLeft: inner,
+        topRight: inner,
+        bottomLeft: outer,
+        bottomRight: outer,
+      ),
     };
   }
 }
@@ -170,9 +196,14 @@ class ConnectedButtonItem {
     this.enabled = true,
     this.onPressed,
     this.onLongPress,
+    this.onLongPressAnchored,
     this.menuItemsBuilder,
     this.cornersOverride,
-  }) : assert(label != null || icon != null);
+  }) : assert(label != null || icon != null),
+       assert(
+         onLongPress == null || onLongPressAnchored == null,
+         'onLongPress and onLongPressAnchored are mutually exclusive',
+       );
 
   final Key? key;
   final Widget? label;
@@ -187,8 +218,13 @@ class ConnectedButtonItem {
   final VoidCallback? onPressed;
   final VoidCallback? onLongPress;
 
+  /// 长按时回传当前段的全局锚点矩形（实时求值），用于在按钮旁弹出
+  /// [showVenireAnchoredPopover] 等锚定浮层。
+  final void Function(Rect? Function() anchorOf)? onLongPressAnchored;
+
   /// 指定后点击该连接按钮直接弹出锚定在当前段上的 [showVenireAnchoredMenu] 菜单。
-  final List<VenireMoreMenuItem> Function(BuildContext context)? menuItemsBuilder;
+  final List<VenireMoreMenuItem> Function(BuildContext context)?
+  menuItemsBuilder;
 
   final ConnectedButtonCorners? cornersOverride;
 }
@@ -661,6 +697,14 @@ class _ConnectedButtonSegmentState extends State<_ConnectedButtonSegment> {
   bool _pressed = false;
   bool _hovered = false;
 
+  Rect? _anchorRect() {
+    if (!mounted) return null;
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize || !box.attached) return null;
+    final topLeft = box.localToGlobal(Offset.zero);
+    return topLeft & box.size;
+  }
+
   void _handleTap() {
     final item = widget.item;
     if (item.menuItemsBuilder != null) {
@@ -668,17 +712,24 @@ class _ConnectedButtonSegmentState extends State<_ConnectedButtonSegment> {
       if (menuItems.isEmpty) return;
       showVenireAnchoredMenu(
         context: context,
-        anchorOf: () {
-          final box = context.findRenderObject() as RenderBox?;
-          if (box == null || !box.hasSize) return null;
-          final topLeft = box.localToGlobal(Offset.zero);
-          return topLeft & box.size;
-        },
+        anchorOf: _anchorRect,
         items: menuItems,
       );
       return;
     }
     item.onPressed?.call();
+  }
+
+  VoidCallback? _resolveLongPress(bool enabled) {
+    if (!enabled) return null;
+    final item = widget.item;
+    if (item.onLongPressAnchored != null) {
+      return () {
+        setState(() => _pressed = false);
+        item.onLongPressAnchored!(_anchorRect);
+      };
+    }
+    return item.onLongPress;
   }
 
   @override
@@ -803,9 +854,9 @@ class _ConnectedButtonSegmentState extends State<_ConnectedButtonSegment> {
         onTapUp: enabled ? (_) => setState(() => _pressed = false) : null,
         onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
         onTap: enabled ? _handleTap : null,
-        onLongPress: enabled && item.onLongPress != null
-            ? item.onLongPress
-            : null,
+        onLongPress: _resolveLongPress(enabled),
+        // 桌面端右键与长按等价：同样唤出锚定浮层 / 长按动作。
+        onSecondaryTap: _resolveLongPress(enabled),
         child: Semantics(
           button: true,
           selected: selected,
