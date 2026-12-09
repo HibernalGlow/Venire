@@ -42,8 +42,11 @@ class VenireWidgetEditControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    // Wrap 而非 Row：窄卡片（~120dp）放不下「外观 + 前/后移 + 跨度」时换行，避免 RenderFlex 溢出。
+    return Wrap(
+      spacing: 2,
+      runSpacing: 2,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         if (onInspect != null) ...[
           Tooltip(
