@@ -78,6 +78,7 @@ class _VenireHoverRevealOverlayState extends State<VenireHoverRevealOverlay> {
         padding: widget.padding,
         child: MouseRegion(
           key: widget.overlayKey,
+          opaque: visible,
           onEnter: (_) => _setOverlayHovered(true),
           onExit: (_) => _setOverlayHovered(false),
           child: IgnorePointer(
@@ -199,9 +200,8 @@ class VenireExpressiveFloatingHeader extends StatelessWidget {
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                style: Theme.of(context).textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.w700),
               ),
             ),
             if (actions.isNotEmpty) ...[

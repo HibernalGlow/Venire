@@ -240,6 +240,7 @@ class _VenireSidebarState extends State<VenireSidebar>
     final content = OverlayPortal.overlayChildLayoutBuilder(
       controller: _overlayController,
       overlayChildBuilder: (context, info) {
+        if (widget.onToggle != null) return const SizedBox.shrink();
         return VenirePrismThemeBridge(
           child: Builder(
             builder: (bridgedContext) => _VenireSidebarOverlay(
