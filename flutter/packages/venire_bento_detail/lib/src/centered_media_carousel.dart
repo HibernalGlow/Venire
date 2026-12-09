@@ -145,12 +145,20 @@ class _CenteredMediaCarouselState extends State<CenteredMediaCarousel> {
                     widget.onPageTap?.call(index);
                   },
                   children: [
+                    // CarouselView 离屏缓存为 0；保活当前页前后 N 页，避免滑回闪烁。
                     for (var i = 0; i < count; i++)
-                      SizedBox.expand(
-                        child: widget.pageBuilder(
-                          context,
-                          i,
-                          i == _currentIndex,
+                      VenireCarouselKeepAlive(
+                        keepAlive:
+                            VenireCarouselKeepAlive.isWithinKeepAliveWindow(
+                              i,
+                              _currentIndex,
+                            ),
+                        child: SizedBox.expand(
+                          child: widget.pageBuilder(
+                            context,
+                            i,
+                            i == _currentIndex,
+                          ),
                         ),
                       ),
                   ],
