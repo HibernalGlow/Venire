@@ -72,6 +72,9 @@ Future<void> showVenireAnchoredMenu({
       prism_popup.PopupPlacement.overAnchorEnd,
   double minWidth = 160,
   double maxWidth = 280,
+  Rect? avoid,
+  Widget? header,
+  Widget? footer,
 }) {
   final scheme = Theme.of(context).colorScheme;
   final barrierLabel =
@@ -81,23 +84,89 @@ Future<void> showVenireAnchoredMenu({
       )?.close ??
       MaterialLocalizations.of(context).modalBarrierDismissLabel;
 
-  return prism_nav.sheetNavigatorOf(context).push<void>(
-    _VenireAnchoredPopupRoute<void>(
-      barrierLabel: barrierLabel,
-      anchorOf: anchorOf,
-      placement: placement,
-      sourceColor: scheme.brightness == Brightness.dark
-          ? scheme.surfaceContainerHigh
-          : scheme.surfaceBright,
-      builder: (popupContext) => VenirePrismThemeBridge(
-        child: _VenireMoreMenuSurface(
-          items: items,
-          minWidth: minWidth,
-          maxWidth: maxWidth,
+  return prism_nav
+      .sheetNavigatorOf(context)
+      .push<void>(
+        _VenireAnchoredPopupRoute<void>(
+          barrierLabel: barrierLabel,
+          anchorOf: anchorOf,
+          placement: placement,
+          avoid: avoid,
+          sourceColor: scheme.brightness == Brightness.dark
+              ? scheme.surfaceContainerHigh
+              : scheme.surfaceBright,
+          builder: (popupContext) => VenirePrismThemeBridge(
+            child: _VenireMoreMenuSurface(
+              items: items,
+              minWidth: minWidth,
+              maxWidth: maxWidth,
+              header: header,
+              footer: footer,
+            ),
+          ),
         ),
-      ),
-    ),
-  );
+      );
+}
+
+/// 锚定在触发控件旁的通用轻量浮层（与 [showVenireAnchoredMenu] 共用 FlClash
+/// `AnchoredPopupRoute` 弹簧展开与浮层色），内容由 [builder] 自定义，
+/// 用于密度调节面板等需要滑条 / 开关的锚定面板。
+Future<T?> showVenireAnchoredPopover<T>({
+  required BuildContext context,
+  required Rect? Function() anchorOf,
+  required WidgetBuilder builder,
+  prism_popup.PopupPlacement placement =
+      prism_popup.PopupPlacement.overAnchorEnd,
+}) {
+  final scheme = Theme.of(context).colorScheme;
+  final barrierLabel =
+      Localizations.of<prism_l10n.UiLocalizations>(
+        context,
+        prism_l10n.UiLocalizations,
+      )?.close ??
+      MaterialLocalizations.of(context).modalBarrierDismissLabel;
+
+  return prism_nav
+      .sheetNavigatorOf(context)
+      .push<T>(
+        _VenireAnchoredPopupRoute<T>(
+          barrierLabel: barrierLabel,
+          anchorOf: anchorOf,
+          placement: placement,
+          sourceColor: scheme.brightness == Brightness.dark
+              ? scheme.surfaceContainerHigh
+              : scheme.surfaceBright,
+          // 浮层底色与圆角阴影对齐 _VenireMoreMenuSurface（AnchoredPopupRoute 仅负责展开过渡）。
+          builder: (popupContext) => VenirePrismThemeBridge(
+            child: Builder(
+              builder: (bridgedContext) {
+                final prismScheme = bridgedContext.colorScheme;
+                final fill = prism_surface.SurfaceLevel.floatingOf(
+                  prismScheme,
+                ).colorOf(prismScheme);
+                final shadows = venireMenuShadows(prismScheme);
+                final cardRadius = BorderRadius.circular(
+                  _kItemRadius + _kCardInset,
+                );
+                return DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: fill,
+                    shape: RoundedSuperellipseBorder(borderRadius: cardRadius),
+                    shadows: shadows,
+                  ),
+                  child: ClipRSuperellipse(
+                    borderRadius: cardRadius,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: Builder(builder: builder),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      );
 }
 
 class _VenireAnchoredPopupRoute<T> extends prism_popup.AnchoredPopupRoute<T> {
@@ -107,6 +176,7 @@ class _VenireAnchoredPopupRoute<T> extends prism_popup.AnchoredPopupRoute<T> {
     required super.barrierLabel,
     super.placement,
     super.sourceColor,
+    super.avoid,
   });
 
   @override
@@ -224,18 +294,21 @@ class _VenireMoreMenuSurface extends StatelessWidget {
     required this.items,
     required this.minWidth,
     required this.maxWidth,
+    this.header,
+    this.footer,
   });
 
   final List<VenireMoreMenuItem> items;
+  final Widget? header;
+  final Widget? footer;
   final double minWidth;
   final double maxWidth;
 
   @override
   Widget build(BuildContext context) {
     final prismScheme = context.colorScheme;
-    final fill = prism_surface.SurfaceLevel.floatingOf(
-      prismScheme,
-    ).colorOf(prismScheme);
+    final fill = prism_surface.SurfaceLevel.floatingOf(prismScheme)
+        .colorOf(prismScheme);
     final shadows = venireMenuShadows(prismScheme);
 
     final cardRadius = BorderRadius.circular(_kItemRadius + _kCardInset);
@@ -265,6 +338,7 @@ class _VenireMoreMenuSurface extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (header != null) header!,
                         for (var i = 0; i < items.length; i++) ...[
                           if (items[i].dividerBefore && i > 0)
                             const prism_divider.Divider(
@@ -290,6 +364,7 @@ class _VenireMoreMenuSurface extends StatelessWidget {
                             ),
                           _VenireMoreMenuRow(item: items[i]),
                         ],
+                        if (footer != null) footer!,
                       ],
                     ),
                   ),
