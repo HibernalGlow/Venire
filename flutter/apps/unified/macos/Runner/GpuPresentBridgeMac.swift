@@ -678,6 +678,19 @@ private final class MetalZeroCopyResampler {
             return false
         }
 
+        // 防护：工作队列读取的尺寸可能与主线程刚重建的缓冲池不一致（setupPixelBufferPool 竞态）。
+        // 纹理尺寸大于 IOSurface 或格式不符时 Metal 会直接 MTLReportFailure → SIGABRT，
+        // 这里提前校验并返回 false，交由 wgpu 回退路径处理。
+        let bufW = CVPixelBufferGetWidth(pixelBuffer)
+        let bufH = CVPixelBufferGetHeight(pixelBuffer)
+        let bufFmt = CVPixelBufferGetPixelFormatType(pixelBuffer)
+        guard bufW == targetWidth, bufH == targetHeight,
+              bufFmt == kCVPixelFormatType_32BGRA,
+              CVPixelBufferGetIOSurface(pixelBuffer) != nil else {
+            NSLog("[GpuPresentBridgeMac] 跳过零拷贝渲染：缓冲 %dx%d fmt=%u 与目标 %dx%d 不匹配", bufW, bufH, bufFmt, targetWidth, targetHeight)
+            return false
+        }
+
         let t0 = DispatchTime.now().uptimeNanoseconds
 
         var cvMetalTex: CVMetalTexture?
