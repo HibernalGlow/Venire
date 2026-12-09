@@ -394,10 +394,14 @@ class VenireWidgetCardShell extends StatelessWidget {
               : const EdgeInsets.symmetric(horizontal: 2, vertical: 2))
         : padding;
 
+    // 编辑态屏蔽内容区内部手势（长按弹层、按钮等），避免与头部 LongPressDraggable 拖拽、缩放手柄抢占长按；
+    // 头部拖拽、缩放手柄与外层点击检查不在此层内，保持可用。
+    final content = effectiveEditing ? IgnorePointer(child: child) : child;
+
     final body = Padding(
       padding: effectivePadding,
       child: isAmbient
-          ? child
+          ? content
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: expandBody ? MainAxisSize.max : MainAxisSize.min,
@@ -412,7 +416,7 @@ class VenireWidgetCardShell extends StatelessWidget {
                   layoutScope,
                 ),
                 SizedBox(height: chromeMode == WidgetChromeMode.minimal ? 8 : 10),
-                if (expandBody) Expanded(child: child) else child,
+                if (expandBody) Expanded(child: content) else content,
               ],
             ),
     );
