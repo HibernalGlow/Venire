@@ -38,6 +38,7 @@ on:
       - "vendor/ptilo"
       - "vendor/Fushi"
       - "vendor/FlClash"
+      - "vendor/Night-Reader"
       - ".github/workflows/android.yml"
       - ".github/workflows/ptilo-persistence.yml"
       - "tools/ptilo_native/verify_persistence.sh"
@@ -92,8 +93,8 @@ jobs:
         working-directory: .
         run: |
           set -euo pipefail
-          # Fushi 视频后端和 FlClash 的 prism_ui 也是 Pub 路径依赖。
-          git submodule update --init --depth 1 vendor/rossi vendor/ptilo vendor/Fushi vendor/FlClash
+          # Fushi 视频后端、FlClash 的 prism_ui 和 Night-Reader 的 xpath_selector 也是 Pub 路径依赖。
+          git submodule update --init --depth 1 vendor/rossi vendor/ptilo vendor/Fushi vendor/FlClash vendor/Night-Reader
 
           # FlClash 的 plugins/prism_ui 是嵌套 submodule，而且它的 URL 是 SSH
           # (git@github.com:...)。CI 没有 deploy key，必须先改写成 https 再显式
@@ -106,6 +107,7 @@ jobs:
 
           test -f vendor/Fushi/packages/fushi_video_player/pubspec.yaml
           test -f vendor/FlClash/plugins/prism_ui/pubspec.yaml
+          test -f vendor/Night-Reader/third_party/xpath_selector/pubspec.yaml
 
           # 判据 1：zephyr workspace 成员及 Rust 链都必须能解析。
           test -f vendor/rossi/pubspec.yaml
