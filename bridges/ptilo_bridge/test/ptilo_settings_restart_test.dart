@@ -61,6 +61,21 @@ void main() {
         'mobileDockTabOrder': ['following', 'me'],
         'mobileDockHiddenTabs': ['discover'],
         'mobileActionIds': ['action_switch_sidebar_style'],
+        'topBarCustomization': {
+          'version': 1,
+          'default': {'showSearchBox': false},
+          'pages': {
+            'discover': {
+              'showSearchBox': true,
+              'pageActions': [
+                {'id': 'search', 'placement': 'hidden'},
+                {'id': 'feed', 'placement': 'visible'},
+              ],
+            },
+            'following': {'mergeHeaderRows': false},
+          },
+        },
+        'mobileBubblePlacement': 'IN_TOP_BAR',
         'sidebarExpanded': false,
       };
       expect(

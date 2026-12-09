@@ -15,7 +15,9 @@ Future<void> main(List<String> args) async {
     for (final entry in navigation.entries) {
       await client.setSetting(
         'navigation.${entry.key}',
-        jsonEncode(entry.value),
+        entry.value is String
+            ? entry.value! as String
+            : jsonEncode(entry.value),
       );
     }
   }
