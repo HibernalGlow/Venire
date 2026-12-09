@@ -23,11 +23,7 @@ part 'novel_reader_surface_host.dart';
 
 enum _ReaderPanel { outline, marks, search, settings, more }
 
-/// Venire 小说阅读器功能超集（ADR-0024 + ADR-0025 + CMP/MD3E 悬浮岛架构）：
-/// - 滚动和单页共用 Night Reader 原版正文；工具栏、设置及宽屏双页为 Venire 扩展；
-/// - 宽屏（>= 720dp）采用左上角紧凑标题浮岛 + 右侧留白区纵向 M3E 工具岛/独立主 FAB +
-///   底部居中进度胶囊（含插图断点缩略图预览与长按/点击快跳）+ 右侧大圆角设置侧卡；
-/// - 窄屏（< 720dp）自动回落为底部 M3E Floating Toolbar + 独立主 FAB + 圆顶底部抽屉。
+/// Venire 的阅读界面，滚动和单页正文由 Night Reader 绘制。
 class NovelReaderView extends StatefulWidget {
   const NovelReaderView({
     super.key,
@@ -278,29 +274,13 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   void _notifyProgressToDelegate() {
     final onProgress = widget.request?.sessionDelegate?.onProgressChanged;
     if (onProgress == null) return;
-    if (!_usesDualSurface) {
-      var pageIdx = 0;
-      for (var i = 0; i < _pageStarts.length; i++) {
-        if (_currentOffset >= _pageStarts[i]) pageIdx = i;
-      }
-      _sendHostProgress(onProgress, pageIdx, math.max(1, _pageStarts.length));
-    } else {
-      _sendHostProgress(
-        onProgress,
-        _paginatedPageIndex,
-        math.max(1, _paginatedTotalPages),
-      );
+    // The session stores a Pixiv logical page, never a device-dependent leaf.
+    var page = 0;
+    for (var i = 1; i < _pageStarts.length; i++) {
+      if (_pageStarts[i] > _currentOffset) break;
+      page = i;
     }
-  }
-
-  void _sendHostProgress(
-    void Function(int, int) callback,
-    int page,
-    int total,
-  ) {
-    if (_lastHostProgress == (page, total)) return;
-    _lastHostProgress = (page, total);
-    callback(page, total);
+    _sendHostProgress(onProgress, page, math.max(1, _pageStarts.length));
   }
 
   void _handleTapZone(ReaderTapAction action) {
@@ -678,6 +658,9 @@ class _NovelReaderViewState extends State<NovelReaderView> {
         NovelMorePanel(
           authorName: req?.authorName,
           seriesTitle: req?.seriesTitle,
+          description: req?.description,
+          tags: req?.tags ?? const [],
+          onOpenTag: delegate?.onOpenTag,
           autoScrolling: _autoScrolling,
           ttsActive: _ttsActive,
           bookmarked: _bookmarked,
@@ -992,7 +975,8 @@ class _NovelReaderViewState extends State<NovelReaderView> {
       ),
     );
     return NovelReaderSystemBars(
-      fullScreen: !(req?.reserveTopTrailingSpace ?? false),
+      fullScreen:
+          req?.immersiveSystemBars ?? !(req?.reserveTopTrailingSpace ?? false),
       hideStatusBar: !_controlsVisible,
       paper: Color.alphaBlend(
         Colors.black.withValues(alpha: prefs.dimLevel),

@@ -169,6 +169,7 @@ final class OpenNovelRequest extends CapabilityRequest {
     this.onExportTxt,
     this.onOpenMergeStudio,
     this.reserveTopTrailingSpace = false,
+    this.immersiveSystemBars,
     this.sessionDelegate,
   });
 
@@ -196,6 +197,10 @@ final class OpenNovelRequest extends CapabilityRequest {
 
   /// 当小说阅读器嵌入气泡工作区且右上角存在悬浮窗控制岛时，预留顶部右侧安全间距避免按钮重叠。
   final bool reserveTopTrailingSpace;
+
+  /// True only when this reader owns the window, including fullscreen bubbles.
+  /// If unspecified, ordinary reader routes opt in and bubble chrome opts out.
+  final bool? immersiveSystemBars;
   final ReaderSessionDelegate? sessionDelegate;
 
   @override

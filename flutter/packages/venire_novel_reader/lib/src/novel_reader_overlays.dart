@@ -127,9 +127,8 @@ class _NovelTocMarksSheetState extends State<NovelTocMarksSheet> {
       return Center(
         child: Text(
           '本文无分节目录',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: scheme.onSurfaceVariant,
-          ),
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: scheme.onSurfaceVariant),
         ),
       );
     }
@@ -219,9 +218,8 @@ class _NovelTocMarksSheetState extends State<NovelTocMarksSheet> {
               ? Center(
                   child: Text(
                     emptyText,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                 )
               : ListView.separated(
@@ -422,9 +420,8 @@ class _NovelSearchSheetState extends State<NovelSearchSheet> {
               ? Center(
                   child: Text(
                     '输入关键词搜索正文',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                 )
               : ListView.separated(
@@ -490,10 +487,16 @@ class NovelMorePanel extends StatelessWidget {
     this.onExportTxt,
     this.onOpenMergeStudio,
     this.onOpenAuthor,
+    this.description,
+    this.tags = const [],
+    this.onOpenTag,
   });
 
   final String? authorName;
   final String? seriesTitle;
+  final String? description;
+  final List<String> tags;
+  final ValueChanged<String>? onOpenTag;
   final bool autoScrolling;
   final bool ttsActive;
   final bool bookmarked;
@@ -526,12 +529,25 @@ class NovelMorePanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if ((description ?? '').trim().isNotEmpty)
+            Text(description!, style: Theme.of(context).textTheme.bodySmall),
+          if (tags.isNotEmpty)
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final tag in tags)
+                  if (onOpenTag case final open?)
+                    ActionChip(label: Text('#$tag'), onPressed: () => open(tag))
+                  else
+                    Chip(label: Text('#$tag')),
+              ],
+            ),
           if ((authorName ?? '').trim().isNotEmpty) ...[
             Text(
               '作者：${authorName!.trim()}',
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+              style: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 10),
           ],
@@ -608,9 +624,8 @@ class NovelMorePanel extends StatelessWidget {
             ),
             Text(
               '同步与工作区',
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+              style: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -664,9 +679,8 @@ class NovelMorePanel extends StatelessWidget {
           ),
           Text(
             '导出与复制',
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
+            style: Theme.of(context).textTheme.labelLarge
+                ?.copyWith(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: 8),
           Wrap(
