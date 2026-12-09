@@ -223,4 +223,54 @@ void main() {
       expect(find.byType(ThemeCrossFade), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'VenireApp restores system dynamic color when switching from EnergyUI back to Expressive',
+    (tester) async {
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'getAccentColor') return Colors.teal.toARGB32();
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      await tester.pumpWidget(
+        VenireApp(
+          title: 'Venire',
+          enablePlatformMenuBar: false,
+          initialThemeMode: ThemeMode.light,
+          modules: [_FakeModule()],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      BuildContext workspace() =>
+          tester.element(find.byKey(const ValueKey('workspace_probe')));
+      final shell = VenireShellScope.of(workspace());
+      final expectedDynamicLight = ColorScheme.fromSeed(seedColor: Colors.teal);
+
+      expect(
+        Theme.of(workspace()).colorScheme.primary,
+        expectedDynamicLight.primary,
+      );
+
+      // Simulate selecting EnergyUI preset + pack.
+      shell.setPreset(VenirePalettePreset.energy);
+      shell.setThemePackId(EnergyThemePack.packId);
+      await tester.pumpAndSettle();
+
+      expect(Theme.of(workspace()).extension<VenireEnergyTheme>(), isNotNull);
+
+      // Switching back to Expressive must restore dynamic system color instead of Energy seed.
+      shell.setThemePackId(ExpressiveThemePack.packId);
+      await tester.pumpAndSettle();
+
+      expect(Theme.of(workspace()).extension<VenireEnergyTheme>(), isNull);
+      expect(shell.preset, VenirePalettePreset.system);
+      expect(
+        Theme.of(workspace()).colorScheme.primary,
+        expectedDynamicLight.primary,
+      );
+    },
+  );
 }

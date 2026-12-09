@@ -408,6 +408,10 @@ final class RossiModule
         );
         shell.setPreset(match);
       },
+      themePackId: shell.themePackId,
+      onSelectThemePack: shell.setThemePackId,
+      useDynamicColor: shell.useDynamicColor,
+      onSetUseDynamicColor: shell.setUseDynamicColor,
       resolveExternalPanel: (panelContext, panelId) {
         if (panelId == WorkspacePanelId.ptilo) {
           return const VenireEmbeddedModuleHost(
