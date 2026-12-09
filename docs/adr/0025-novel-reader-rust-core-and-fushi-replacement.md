@@ -52,6 +52,12 @@
 - `module_fushi` 改为薄装配：`FushiEmbeddedNovelReaderView` 内部委托 `venire_novel_reader`；`VenireNovelReaderHost` 与 `OpenNovelRequest` 外部形状不变（ADR-0024 继续有效）。
 - 设置特性开关 `novelReader.engine = legacy | rust`，未配置默认 `legacy`；验收 legacy → rust → legacy 双向切换并重建活动阅读面。
 
+#### 正文嵌入边界（2026-12-09）
+
+- 滚动与左右单页直接嵌入 `vendor/Night-Reader` 的 `ReaderTextView`，同一 `ReaderRuntime` 承载两种模式。左右滑动、键盘与边缘点按委托原版视口的翻页命令；不再取出文字，用另一套 Widget 重新折行。正文默认由原版选择系统字族，标点使用原版专用字形。
+- 不嵌入原版 `ReaderPage`，也不引入其书架、页面 UI 或进度存储。工具栏、排版面板、主题、快捷操作与窗口策略仍归 Venire。适配层把 Pixiv 逻辑页、插图与 UTF-16 位置交给原版视口，进度仍回传宿主。独立路由和全屏工作区可以隐藏 Android 状态栏；浮窗不接管窗口。
+- 双页是 Venire 的宽屏扩展，仍使用现有 Rust 分页和降级路径，不声称与原版单页共用分页。Rust 的解析、搜索、锚点与朗读等能力不由原版视口替代。
+
 ### 2.5 契约增量（`venire_contracts`，向后兼容）
 
 - `OpenNovelRequest.initialAnchor`（`NovelAnchor{offset, context, contextOffset}`），优先于 `initialPage`；`initialPage` 标记 `@Deprecated`，旧数据按 `page_starts[page]` 迁移为锚点。
