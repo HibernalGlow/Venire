@@ -479,11 +479,13 @@ class VenireEnergyHaloDecorator extends StatelessWidget {
               duration: VenireEnergyMotion.haloBloom,
               curve: VenireEnergyMotion.recedeCurve,
               opacity: active ? 1.0 : 0.0,
-              child: CustomPaint(
-                painter: _FeatheredUnderGlowPainter(
-                  isDark: energy.brightness == Brightness.dark,
-                  haloColors: energy.haloColors,
-                  isLoading: isLoading,
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: _FeatheredUnderGlowPainter(
+                    isDark: energy.brightness == Brightness.dark,
+                    haloColors: energy.haloColors,
+                    isLoading: isLoading,
+                  ),
                 ),
               ),
             ),
