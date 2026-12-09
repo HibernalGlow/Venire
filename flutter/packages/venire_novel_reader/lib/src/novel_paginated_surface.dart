@@ -68,8 +68,6 @@ class NovelPaginatedSurface extends StatefulWidget {
 }
 
 class _NovelPaginatedSurfaceState extends State<NovelPaginatedSurface> {
-  static const _verticalPad = 68.0;
-
   final PageController _pageController = PageController();
   List<Map<String, Object?>> _pages = const [];
   Size? _laidOutFor;
@@ -117,7 +115,7 @@ class _NovelPaginatedSurfaceState extends State<NovelPaginatedSurface> {
     super.dispose();
   }
 
-  Future<void> _layout(Size size, bool useDual) async {
+  Future<void> _layout(Size size, bool useDual, EdgeInsets padding) async {
     final c = widget.controller;
     final hasRust = c != null && !c.isDisposed;
     final prefs = widget.preferences;
@@ -129,7 +127,7 @@ class _NovelPaginatedSurfaceState extends State<NovelPaginatedSurface> {
             120.0,
             math.min(size.width - hPad * 2, prefs.maxContentWidth),
           );
-    final colHeight = math.max(120.0, size.height - _verticalPad * 2);
+    final colHeight = math.max(120.0, size.height - padding.vertical);
     final key = Object.hash(
       typo.styleKey,
       hPad,
@@ -316,8 +314,7 @@ class _NovelPaginatedSurfaceState extends State<NovelPaginatedSurface> {
       int mapOffset(int localPos) {
         if (text.isEmpty) return block.startOffset;
         final mapped =
-            block.startOffset +
-            ((localPos / text.length) * spanLen).round();
+            block.startOffset + ((localPos / text.length) * spanLen).round();
         return mapped.clamp(block.startOffset, block.endOffset);
       }
 
@@ -443,11 +440,16 @@ class _NovelPaginatedSurfaceState extends State<NovelPaginatedSurface> {
     final prefs = widget.preferences;
     final typo = prefs.typography;
     final scheme = Theme.of(context).colorScheme;
+    final safe = MediaQuery.paddingOf(context);
+    final vertical = EdgeInsets.only(
+      top: safe.top + 26,
+      bottom: safe.bottom + 24,
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final useDual = widget.dualPage && constraints.maxWidth >= 820;
-        _layout(constraints.biggest, useDual);
+        _layout(constraints.biggest, useDual, vertical);
         if (_pages.isEmpty) {
           return const Center(child: CircularProgressIndicator());
         }
@@ -456,7 +458,10 @@ class _NovelPaginatedSurfaceState extends State<NovelPaginatedSurface> {
             ? math.max(120.0, (constraints.maxWidth - hPad * 3) / 2)
             : math.max(
                 120.0,
-                math.min(constraints.maxWidth - hPad * 2, prefs.maxContentWidth),
+                math.min(
+                  constraints.maxWidth - hPad * 2,
+                  prefs.maxContentWidth,
+                ),
               );
         final sidePad = useDual
             ? hPad
@@ -476,9 +481,9 @@ class _NovelPaginatedSurfaceState extends State<NovelPaginatedSurface> {
                   return Padding(
                     padding: EdgeInsets.fromLTRB(
                       sidePad,
-                      _verticalPad,
+                      vertical.top,
                       sidePad,
-                      _verticalPad,
+                      vertical.bottom,
                     ),
                     child: Text.rich(
                       buildPixivInlineSpan(
@@ -495,9 +500,9 @@ class _NovelPaginatedSurfaceState extends State<NovelPaginatedSurface> {
                 return Padding(
                   padding: EdgeInsets.fromLTRB(
                     sidePad,
-                    _verticalPad,
+                    vertical.top,
                     sidePad,
-                    _verticalPad,
+                    vertical.bottom,
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,

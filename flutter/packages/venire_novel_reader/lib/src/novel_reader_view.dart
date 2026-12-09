@@ -19,6 +19,8 @@ import 'novel_reader_system_bars.dart';
 import 'novel_typography.dart';
 import 'rust_novel_native.dart';
 
+part 'novel_reader_surface_host.dart';
+
 enum _ReaderPanel { outline, marks, search, settings, more }
 
 /// Venire 小说阅读器功能超集（ADR-0024 + ADR-0025 + CMP/MD3E 悬浮岛架构）：
@@ -65,6 +67,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   double _progress = 0.0;
   int _paginatedPageIndex = 0;
   int _paginatedTotalPages = 1;
+  (int, int)? _lastHostProgress;
   bool _controlsVisible = true;
   _ReaderPanel? _activePanel;
   int _settingsInitialSection = 0;
@@ -113,6 +116,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
       _blockTexts = const {};
       _currentOffset = 0;
       _progress = 0.0;
+      _lastHostProgress = null;
       _activePanel = null;
       _syncRequestMeta();
       _parseBlocks();
@@ -249,6 +253,28 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     if (_activePanel != null) setState(() => _activePanel = null);
   }
 
+  void _recordBodyProgress(
+    int offset,
+    int page,
+    int total,
+    double progress, {
+    bool dual = false,
+  }) {
+    if (!mounted || _usesDualSurface != dual) return;
+    if (_currentOffset == offset &&
+        _paginatedPageIndex == page &&
+        _paginatedTotalPages == total &&
+        (_progress - progress).abs() <= 0.004)
+      return;
+    setState(() {
+      _currentOffset = offset;
+      _paginatedPageIndex = page;
+      _paginatedTotalPages = total;
+      _progress = progress;
+    });
+    _notifyProgressToDelegate();
+  }
+
   void _notifyProgressToDelegate() {
     final onProgress = widget.request?.sessionDelegate?.onProgressChanged;
     if (onProgress == null) return;
@@ -257,10 +283,24 @@ class _NovelReaderViewState extends State<NovelReaderView> {
       for (var i = 0; i < _pageStarts.length; i++) {
         if (_currentOffset >= _pageStarts[i]) pageIdx = i;
       }
-      onProgress(pageIdx, math.max(1, _pageStarts.length));
+      _sendHostProgress(onProgress, pageIdx, math.max(1, _pageStarts.length));
     } else {
-      onProgress(_paginatedPageIndex, math.max(1, _paginatedTotalPages));
+      _sendHostProgress(
+        onProgress,
+        _paginatedPageIndex,
+        math.max(1, _paginatedTotalPages),
+      );
     }
+  }
+
+  void _sendHostProgress(
+    void Function(int, int) callback,
+    int page,
+    int total,
+  ) {
+    if (_lastHostProgress == (page, total)) return;
+    _lastHostProgress = (page, total);
+    callback(page, total);
   }
 
   void _handleTapZone(ReaderTapAction action) {
@@ -718,67 +758,6 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     );
     final chromeVisible = _controlsVisible && _activePanel == null;
 
-    Widget buildSurface(bool dual) {
-      if (dual) {
-        return NovelPaginatedSurface(
-          sourceText: widget.contentText,
-          blocks: _blocks,
-          controller: _controller,
-          blockTexts: _blockTexts,
-          preferences: prefs,
-          paperColor: paper,
-          inkColor: ink,
-          dualPage: true,
-          surfaceController: _paginatedSurface,
-          request: req,
-          initialOffset: _currentOffset,
-          onTapZone: _handleTapZone,
-          onPageChanged: (offset, pageIdx, total) {
-            if (!_usesDualSurface || !mounted) return;
-            setState(() {
-              _currentOffset = offset;
-              _paginatedPageIndex = pageIdx;
-              _paginatedTotalPages = total;
-              _progress = total <= 1 ? 1.0 : pageIdx / (total - 1);
-            });
-            _notifyProgressToDelegate();
-          },
-        );
-      }
-      final sentence = _ttsActive && _ttsIndex < _ttsSentences.length
-          ? _ttsSentences[_ttsIndex]
-          : null;
-      return NightReaderSurface(
-        key: ObjectKey(_nightDocument),
-        document: _nightDocument,
-        preferences: prefs,
-        paper: paper,
-        ink: ink,
-        initialOffset: _currentOffset,
-        controller: _nightReader,
-        highlight: sentence == null
-            ? null
-            : (start: sentence.start, end: sentence.end),
-        onTapZone: _handleTapZone,
-        onTurnPage: (forward) => _turnPage(forward: forward),
-        onProgress: (offset, pageIdx, total, progress) {
-          if (_usesDualSurface || !mounted) return;
-          if (_currentOffset == offset &&
-              _paginatedPageIndex == pageIdx &&
-              _paginatedTotalPages == total &&
-              (_progress - progress).abs() <= 0.004)
-            return;
-          setState(() {
-            _currentOffset = offset;
-            _paginatedPageIndex = pageIdx;
-            _paginatedTotalPages = total;
-            _progress = progress;
-          });
-          _notifyProgressToDelegate();
-        },
-      );
-    }
-
     final reader = Focus(
       focusNode: _focusNode,
       autofocus: true,
@@ -798,7 +777,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
                 return Stack(
                   fit: StackFit.expand,
                   children: [
-                    buildSurface(_usesDualSurface),
+                    _buildSurface(_usesDualSurface, paper, ink),
                     if (!_controlsVisible)
                       Positioned(
                         top: 0,

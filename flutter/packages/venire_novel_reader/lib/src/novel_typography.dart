@@ -273,6 +273,8 @@ final class NovelTypography {
     height: lineHeight,
     letterSpacing: letterSpacing,
     fontFamily: AppTextStyles.punctuationFontFamily,
+    fontFamilyFallback: readerFontFallback(null),
+    locale: kReaderTextLocale,
     fontFeatures: features,
   );
 
@@ -282,9 +284,14 @@ final class NovelTypography {
     height: lineHeight,
     letterSpacing: letterSpacing,
     fontFamily: AppTextStyles.punctuationFontFamily,
+    fontFamilyFallback: readerFontFallback(null),
+    locale: kReaderTextLocale,
     fontFeatures: features,
   );
 
-  StrutStyle strutStyle() =>
-      StrutStyle(fontSize: fontSize, height: lineHeight, forceStrutHeight: true);
+  StrutStyle strutStyle() => StrutStyle(
+    fontSize: fontSize,
+    height: lineHeight,
+    forceStrutHeight: true,
+  );
 }
