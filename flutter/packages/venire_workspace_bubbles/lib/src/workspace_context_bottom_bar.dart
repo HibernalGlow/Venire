@@ -4,11 +4,12 @@ import 'package:venire_design_system/venire_design_system.dart';
 import 'bubble_controller.dart';
 import 'workspace_floating_stage.dart';
 
-/// 1:1 对齐 Ptilo `PtiloWorkspaceContextBottomBar.kt`：
-/// 跨上下文 MD3E 悬浮胶囊底栏，供「快速回顾」「在线搜索」「本地热度榜」等工作区直接复用：
+/// 1:1 对齐 Ptilo `PtiloWorkspaceContextBottomBar.kt`（M3E 表现力升级版）：
+/// 跨上下文 MD3E 悬浮超椭圆胶囊底栏，供「快速回顾」「在线搜索」「本地热度榜」等工作区直接复用：
 /// - 处于悬浮台（`WorkspaceWindowMode.floating` 且由 `WorkspaceFloatingStage` 托管窗口操作）时，
 ///   自动隐藏重复的收起/全屏/关闭按钮，仅保留上下文高频操作；
-/// - 处于全屏工作区且开启 Rhythm 联动底栏时，以低对比胶囊承载连接式分段按钮组。
+/// - 窗口级操作（收起、悬浮/全屏切换、关闭）通过 `ConnectedButtonGroup` 连续按钮组呈现，
+///   自动获得内外圆角形变与弹簧按压反馈。
 class WorkspaceContextBottomBar extends StatelessWidget {
   const WorkspaceContextBottomBar({
     super.key,
@@ -66,10 +67,13 @@ class WorkspaceContextBottomBar extends StatelessWidget {
         child: Material(
           key: ValueKey(barTestTag),
           color: scheme.surfaceContainerHigh,
-          elevation: 0, shadowColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          shape: RoundedSuperellipseBorder(
             borderRadius: BorderRadius.circular(VenireShapes.full),
-            side: BorderSide(color: scheme.outlineVariant),
+            side: BorderSide(
+              color: scheme.outlineVariant.withValues(alpha: 0.6),
+            ),
           ),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -87,100 +91,88 @@ class WorkspaceContextBottomBar extends StatelessWidget {
         inBubble &&
         effectiveMode != WorkspaceWindowMode.floating &&
         useRhythmConnectedBar;
+    final isFloating = effectiveMode == WorkspaceWindowMode.floating;
 
-    final children = <Widget>[];
-    if (onMinimize != null) {
-      children.add(
-        IconButton.filledTonal(
+    // 构建窗口控制连续按钮项
+    final leadingWindowItems = <ConnectedButtonItem>[
+      if (onMinimize != null)
+        ConnectedButtonItem(
           key: ValueKey(minimizeTestTag),
           tooltip: '收起为气泡',
-          constraints: BoxConstraints.tightFor(
-            width: actionSize,
-            height: actionSize,
-          ),
-          padding: EdgeInsets.zero,
-          iconSize: 18,
-          style: rhythmMode
-              ? IconButton.styleFrom(
-                  backgroundColor: scheme.secondaryContainer,
-                  foregroundColor: scheme.onSecondaryContainer,
-                )
-              : null,
-          onPressed: onMinimize,
+          selected: rhythmMode,
           icon: const Icon(Icons.keyboard_arrow_down_rounded),
-        ),
-      );
-    } else if (onPopOutToBubble != null) {
-      children.add(
-        IconButton.filledTonal(
+          onPressed: onMinimize,
+        )
+      else if (onPopOutToBubble != null)
+        ConnectedButtonItem(
           key: const ValueKey('special_panel_pop_out_bubble'),
           tooltip: '转为悬浮气泡',
-          constraints: BoxConstraints.tightFor(
-            width: actionSize,
-            height: actionSize,
-          ),
-          padding: EdgeInsets.zero,
-          iconSize: 18,
-          onPressed: onPopOutToBubble,
           icon: const Icon(Icons.open_in_new_rounded),
+          onPressed: onPopOutToBubble,
         ),
-      );
-    }
-
-    if (inBubble && effectiveToggleFloating != null) {
-      final isFloating = effectiveMode == WorkspaceWindowMode.floating;
-      children.add(
-        IconButton.filledTonal(
+      if (inBubble && effectiveToggleFloating != null)
+        ConnectedButtonItem(
           key: const ValueKey('workspace_toggle_floating_mode'),
           tooltip: isFloating ? '切换为独占全屏' : '切换为悬浮台',
-          constraints: BoxConstraints.tightFor(
-            width: actionSize,
-            height: actionSize,
-          ),
-          padding: EdgeInsets.zero,
-          iconSize: 18,
-          style: isFloating
-              ? IconButton.styleFrom(
-                  backgroundColor: scheme.secondaryContainer,
-                  foregroundColor: scheme.onSecondaryContainer,
-                )
-              : rhythmMode
-                  ? IconButton.styleFrom(
-                      backgroundColor: scheme.surfaceContainerHighest,
-                      foregroundColor: scheme.onSurface,
-                    )
-                  : null,
-          onPressed: effectiveToggleFloating,
+          selected: isFloating,
           icon: Icon(
             isFloating
                 ? Icons.open_in_full_rounded
                 : Icons.picture_in_picture_alt_rounded,
           ),
+          onPressed: effectiveToggleFloating,
         ),
-      );
-    }
+    ];
 
-    children.addAll(contextActions);
+    final closeItem = onClose != null
+        ? ConnectedButtonItem(
+            key: ValueKey(closeTestTag),
+            tooltip: '关闭',
+            icon: Icon(Icons.close_rounded, color: scheme.error),
+            onPressed: onClose,
+          )
+        : null;
 
-    if (onClose != null) {
-      children.add(
-        IconButton.filledTonal(
-          key: ValueKey(closeTestTag),
-          tooltip: '关闭',
-          constraints: BoxConstraints.tightFor(
-            width: actionSize,
+    final children = <Widget>[];
+    if (contextActions.isEmpty) {
+      final unified = <ConnectedButtonItem>[
+        ...leadingWindowItems,
+        if (closeItem != null) closeItem,
+      ];
+      if (unified.isNotEmpty) {
+        children.add(
+          ConnectedButtonGroup(
+            size: ConnectedButtonSize.s,
             height: actionSize,
+            style: ConnectedButtonStyle.tonal,
+            spacing: 2.0,
+            items: unified,
           ),
-          padding: EdgeInsets.zero,
-          iconSize: 18,
-          style: IconButton.styleFrom(
-            backgroundColor: scheme.errorContainer,
-            foregroundColor: scheme.onErrorContainer,
+        );
+      }
+    } else {
+      if (leadingWindowItems.isNotEmpty) {
+        children.add(
+          ConnectedButtonGroup(
+            size: ConnectedButtonSize.s,
+            height: actionSize,
+            style: ConnectedButtonStyle.tonal,
+            spacing: 2.0,
+            items: leadingWindowItems,
           ),
-          onPressed: onClose,
-          icon: const Icon(Icons.close_rounded),
-        ),
-      );
+        );
+      }
+      children.addAll(contextActions);
+      if (closeItem != null) {
+        children.add(
+          ConnectedButtonGroup(
+            size: ConnectedButtonSize.s,
+            height: actionSize,
+            style: ConnectedButtonStyle.tonal,
+            items: [closeItem],
+          ),
+        );
+      }
     }
 
     if (effectiveMode != WorkspaceWindowMode.floating &&
@@ -193,15 +185,16 @@ class WorkspaceContextBottomBar extends StatelessWidget {
       child: Material(
         key: ValueKey(barTestTag),
         color: rhythmMode
-            ? scheme.surfaceContainerLow.withValues(alpha: 0.92)
+            ? scheme.surfaceContainerLow.withValues(alpha: 0.94)
             : scheme.surfaceContainerHigh,
-        elevation: 0, shadowColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
+        elevation: 0,
+        shadowColor: Colors.transparent,
+        shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(VenireShapes.full),
           side: BorderSide(
             color: rhythmMode
                 ? scheme.outlineVariant.withValues(alpha: 0.55)
-                : scheme.outlineVariant,
+                : scheme.outlineVariant.withValues(alpha: 0.65),
           ),
         ),
         child: SingleChildScrollView(
@@ -212,7 +205,7 @@ class WorkspaceContextBottomBar extends StatelessWidget {
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
-            children: _withSpacing(children, rhythmMode ? 4 : 6),
+            children: _withSpacing(children, rhythmMode ? 6 : 8),
           ),
         ),
       ),

@@ -46,8 +46,8 @@ final class CollapsedTopBarToolsConfig {
       items.length == 1 ? items.first.icon : Icons.grid_view_rounded;
 }
 
-/// 1:1 对齐 Ptilo `PtiloFloatingToolsBubble`：
-/// 手机端无工作区气泡且顶栏折叠时，锚定在底栏右上方的 56dp 悬浮工具按钮。
+/// 1:1 对齐 Ptilo `PtiloFloatingToolsBubble`（M3E 表现力升级版）：
+/// 手机端无工作区气泡且顶栏折叠时，锚定在底栏右上方的 56dp 超椭圆悬浮工具按钮，按压圆角形变。
 class FloatingToolsBubble extends StatefulWidget {
   const FloatingToolsBubble({
     super.key,
@@ -78,7 +78,7 @@ class _FloatingToolsBubbleState extends State<FloatingToolsBubble> {
       child: AnimatedScale(
         scale: _pressed ? 0.90 : 1.0,
         duration: VenireMotion.fastEffects,
-        curve: Curves.easeOutCubic,
+        curve: VenireMotion.fastSpatialCurve,
         child: GestureDetector(
           onTapDown: (_) => setState(() => _pressed = true),
           onTapCancel: () => setState(() => _pressed = false),
@@ -89,13 +89,16 @@ class _FloatingToolsBubbleState extends State<FloatingToolsBubble> {
           },
           child: AnimatedContainer(
             duration: VenireMotion.fastEffects,
+            curve: VenireMotion.fastSpatialCurve,
             width: 56,
             height: 56,
-            decoration: BoxDecoration(
+            decoration: ShapeDecoration(
               color: scheme.primaryContainer,
-              borderRadius: BorderRadius.circular(_pressed ? 12 : 20),
-              border: Border.all(color: scheme.primary.withValues(alpha: 0.28)),
-              boxShadow: [
+              shape: RoundedSuperellipseBorder(
+                borderRadius: BorderRadius.circular(_pressed ? 14.0 : 22.0),
+                side: BorderSide(color: scheme.primary.withValues(alpha: 0.28)),
+              ),
+              shadows: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.14),
                   blurRadius: 10,
@@ -128,7 +131,8 @@ class _FloatingToolsBubbleState extends State<FloatingToolsBubble> {
                         badgeCount > 99 ? '99+' : '$badgeCount',
                         style: textTheme.labelSmall?.copyWith(
                           color: scheme.onPrimary,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 10.5,
                         ),
                       ),
                     ),
@@ -142,9 +146,9 @@ class _FloatingToolsBubbleState extends State<FloatingToolsBubble> {
   }
 }
 
-/// 1:1 对齐 Ptilo `PtiloFusedCornerCapsule`：
-/// - 顶栏未收起时：保持 52dp 独立头像气泡（无外框，单个气泡单击直接回工作区）；
-/// - 顶栏随上滑收起且存在可用工具时：横向平滑延展为一体式融合胶囊（左侧工具入口 + 右侧工作区头像与角标）。
+/// 1:1 对齐 Ptilo `PtiloFusedCornerCapsule`（M3E 表现力升级版）：
+/// - 顶栏未收起时：保持 54dp 超椭圆独立头像气泡（单个气泡单击直接回工作区）；
+/// - 顶栏随上滑收起且存在可用工具时：横向平滑延展为一体式超椭圆融合胶囊（左侧工具入口 + 右侧工作区头像与角标）。
 class FusedCornerCapsule extends StatefulWidget {
   const FusedCornerCapsule({
     super.key,
@@ -197,8 +201,9 @@ class _FusedCornerCapsuleState extends State<FusedCornerCapsule> {
             button: true,
             label: semanticLabel,
             child: AnimatedScale(
-              scale: _pressed ? 0.93 : 1.0,
+              scale: _pressed ? 0.92 : 1.0,
               duration: VenireMotion.fastEffects,
+              curve: VenireMotion.fastSpatialCurve,
               child: GestureDetector(
                 key: const ValueKey('workspace_fused_capsule'),
                 onTapDown: (_) => setState(() => _pressed = true),
@@ -219,22 +224,46 @@ class _FusedCornerCapsuleState extends State<FusedCornerCapsule> {
                     widget.onExpand();
                   }
                 },
-                child: SizedBox(
-                  width: 52,
-                  height: 52,
+                child: AnimatedContainer(
+                  duration: VenireMotion.fastEffects,
+                  curve: VenireMotion.fastSpatialCurve,
+                  width: 54,
+                  height: 54,
+                  decoration: ShapeDecoration(
+                    color: focused
+                        ? scheme.primaryContainer
+                        : scheme.surfaceContainerHigh,
+                    shape: RoundedSuperellipseBorder(
+                      borderRadius: BorderRadius.circular(
+                        _pressed ? 16.0 : (focused ? 20.0 : 27.0),
+                      ),
+                      side: BorderSide(
+                        color: focused
+                            ? scheme.primary.withValues(alpha: 0.45)
+                            : scheme.outlineVariant.withValues(alpha: 0.6),
+                      ),
+                    ),
+                    shadows: [
+                      BoxShadow(
+                        color: scheme.shadow.withValues(alpha: 0.12),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
                       WorkspaceBubbleAvatar(
                         workspace: current,
                         selected: focused,
-                        size: 46,
+                        size: 40,
                         imageBuilder: widget.imageBuilder,
                       ),
                       if (ctrl.workspaces.length > 1)
                         Positioned(
-                          top: 0,
-                          right: 0,
+                          top: 1,
+                          right: 1,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 5,
@@ -248,7 +277,8 @@ class _FusedCornerCapsuleState extends State<FusedCornerCapsule> {
                               '${ctrl.workspaces.length}',
                               style: textTheme.labelSmall?.copyWith(
                                 color: scheme.onPrimary,
-                                fontWeight: FontWeight.bold,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 10.5,
                               ),
                             ),
                           ),
@@ -268,6 +298,7 @@ class _FusedCornerCapsuleState extends State<FusedCornerCapsule> {
           child: AnimatedScale(
             scale: _pressed ? 0.93 : 1.0,
             duration: VenireMotion.fastEffects,
+            curve: VenireMotion.fastSpatialCurve,
             child: GestureDetector(
               key: const ValueKey('workspace_fused_capsule'),
               onTapDown: (_) => setState(() => _pressed = true),
@@ -277,108 +308,122 @@ class _FusedCornerCapsuleState extends State<FusedCornerCapsule> {
                 HapticFeedback.selectionClick();
                 widget.onExpand();
               },
-              child: Material(
-                color: focused
-                    ? scheme.primaryContainer
-                    : scheme.surfaceContainerHighest,
-                elevation: 6,
-                shape: StadiumBorder(
-                  side: BorderSide(
-                    color: focused
-                        ? scheme.primary
-                        : scheme.primary.withValues(alpha: 0.42),
-                  ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: SizedBox(
-                  height: 56,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            color: scheme.secondaryContainer,
-                            borderRadius: BorderRadius.circular(
-                              _pressed ? 11 : 18,
-                            ),
-                          ),
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              Icon(
-                                tools.primaryIcon,
-                                size: 20,
-                                color: scheme.onSecondaryContainer,
-                              ),
-                              if (badgeCount > 0)
-                                Positioned(
-                                  top: 2,
-                                  right: 2,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: scheme.primary,
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: Text(
-                                      badgeCount > 99 ? '99+' : '$badgeCount',
-                                      style: textTheme.labelSmall?.copyWith(
-                                        color: scheme.onPrimary,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        SizedBox(
-                          width: 44,
-                          height: 44,
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              WorkspaceBubbleAvatar(
-                                workspace: current,
-                                selected: focused,
-                                size: 40,
-                                imageBuilder: widget.imageBuilder,
-                              ),
-                              if (ctrl.workspaces.length > 1)
-                                Positioned(
-                                  top: 0,
-                                  right: 0,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 5,
-                                      vertical: 1,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: scheme.primary,
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: Text(
-                                      '${ctrl.workspaces.length}',
-                                      style: textTheme.labelSmall?.copyWith(
-                                        color: scheme.onPrimary,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
+              child: AnimatedContainer(
+                duration: VenireMotion.fastEffects,
+                curve: VenireMotion.fastSpatialCurve,
+                height: 56,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                decoration: ShapeDecoration(
+                  color: focused
+                      ? scheme.primaryContainer
+                      : scheme.surfaceContainerHigh,
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.circular(
+                      _pressed ? 18.0 : VenireShapes.full,
+                    ),
+                    side: BorderSide(
+                      color: focused
+                          ? scheme.primary
+                          : scheme.primary.withValues(alpha: 0.42),
                     ),
                   ),
+                  shadows: [
+                    BoxShadow(
+                      color: scheme.shadow.withValues(alpha: 0.16),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedContainer(
+                      duration: VenireMotion.fastEffects,
+                      curve: VenireMotion.fastSpatialCurve,
+                      width: 42,
+                      height: 42,
+                      decoration: ShapeDecoration(
+                        color: scheme.secondaryContainer,
+                        shape: RoundedSuperellipseBorder(
+                          borderRadius: BorderRadius.circular(
+                            _pressed ? 12.0 : 20.0,
+                          ),
+                        ),
+                      ),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Icon(
+                            tools.primaryIcon,
+                            size: 20,
+                            color: scheme.onSecondaryContainer,
+                          ),
+                          if (badgeCount > 0)
+                            Positioned(
+                              top: 2,
+                              right: 2,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: scheme.primary,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  badgeCount > 99 ? '99+' : '$badgeCount',
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: scheme.onPrimary,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 10,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          WorkspaceBubbleAvatar(
+                            workspace: current,
+                            selected: focused,
+                            size: 40,
+                            imageBuilder: widget.imageBuilder,
+                          ),
+                          if (ctrl.workspaces.length > 1)
+                            Positioned(
+                              top: 0,
+                              right: 0,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 1,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: scheme.primary,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  '${ctrl.workspaces.length}',
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: scheme.onPrimary,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 10.5,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -389,9 +434,10 @@ class _FusedCornerCapsuleState extends State<FusedCornerCapsule> {
   }
 }
 
-/// 1:1 对齐 Ptilo `PtiloExpandedTopBarToolsStrip`：
-/// - 独立模式（`fused == false`）：自带 28dp 圆角悬浮卡片；
-/// - 融合模式（`fused == true`）：无缝嵌入展开气泡栏上方。
+/// 1:1 对齐 Ptilo `PtiloExpandedTopBarToolsStrip`（M3E 表现力升级版）：
+/// - 独立模式（`fused == false`）：超椭圆悬浮卡片；
+/// - 融合模式（`fused == true`）：无缝嵌入展开气泡栏上方；
+/// - 展开/收起控制按钮采用 `ConnectedButtonGroup` 连续按钮组呈现。
 class ExpandedTopBarToolsStrip extends StatelessWidget {
   const ExpandedTopBarToolsStrip({
     super.key,
@@ -410,6 +456,23 @@ class ExpandedTopBarToolsStrip extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
+    final controlItems = <ConnectedButtonItem>[
+      ConnectedButtonItem(
+        tooltip: '展开顶部标题栏',
+        icon: const Icon(Icons.keyboard_arrow_up_rounded),
+        onPressed: () {
+          onDismiss();
+          config.onRestoreTopBar();
+        },
+      ),
+      if (!fused)
+        ConnectedButtonItem(
+          tooltip: '收起标题栏工具',
+          icon: const Icon(Icons.keyboard_arrow_down_rounded),
+          onPressed: onDismiss,
+        ),
+    ];
+
     final strip = Padding(
       padding: EdgeInsets.symmetric(
         horizontal: fused ? 10 : 12,
@@ -419,6 +482,7 @@ class ExpandedTopBarToolsStrip extends StatelessWidget {
         spacing: 8,
         runSpacing: 8,
         alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           for (final item in config.items)
             _CollapsedToolTile(
@@ -430,22 +494,13 @@ class ExpandedTopBarToolsStrip extends StatelessWidget {
               scheme: scheme,
               textTheme: textTheme,
             ),
-          IconButton.filledTonal(
-            tooltip: '展开顶部标题栏',
-            constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-            onPressed: () {
-              onDismiss();
-              config.onRestoreTopBar();
-            },
-            icon: const Icon(Icons.keyboard_arrow_up_rounded, size: 20),
+          ConnectedButtonGroup(
+            size: ConnectedButtonSize.m,
+            height: 44,
+            style: ConnectedButtonStyle.tonal,
+            spacing: 2.0,
+            items: controlItems,
           ),
-          if (!fused)
-            IconButton.filledTonal(
-              tooltip: '收起标题栏工具',
-              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-              onPressed: onDismiss,
-              icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
-            ),
         ],
       ),
     );
@@ -455,11 +510,14 @@ class ExpandedTopBarToolsStrip extends StatelessWidget {
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 340),
       child: Material(
-        color: scheme.surfaceContainer,
-        elevation: 8,
-        shape: RoundedRectangleBorder(
+        color: scheme.surfaceContainerHigh,
+        elevation: 6,
+        shadowColor: scheme.shadow.withValues(alpha: 0.16),
+        shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(28),
-          side: BorderSide(color: scheme.outlineVariant),
+          side: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: 0.6),
+          ),
         ),
         child: strip,
       ),
@@ -484,34 +542,36 @@ class _CollapsedToolTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final bg = item.selected
         ? scheme.primaryContainer
-        : scheme.surfaceContainerHigh;
+        : scheme.surfaceContainerLow;
     final fg = item.selected ? scheme.onPrimaryContainer : scheme.onSurface;
 
-    Widget tile = Material(
+    Widget tile = VenireInteractiveSurface(
+      radius: item.selected ? VenireShapes.full : VenireShapes.large,
+      pressedRadius: VenireShapes.small,
       color: bg,
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          height: 48,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                item.leadingWidget ?? Icon(item.icon, size: 18, color: fg),
-                const SizedBox(width: 6),
-                Text(
-                  item.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.labelLarge?.copyWith(color: fg),
-                ),
-              ],
+      side: BorderSide(
+        color: item.selected
+            ? scheme.primary.withValues(alpha: 0.35)
+            : scheme.outlineVariant.withValues(alpha: 0.35),
+      ),
+      constraints: const BoxConstraints(minHeight: 44),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      onTap: onTap,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          item.leadingWidget ?? Icon(item.icon, size: 18, color: fg),
+          const SizedBox(width: 6),
+          Text(
+            item.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: textTheme.labelLarge?.copyWith(
+              color: fg,
+              fontWeight: item.selected ? FontWeight.w700 : FontWeight.w600,
             ),
           ),
-        ),
+        ],
       ),
     );
 

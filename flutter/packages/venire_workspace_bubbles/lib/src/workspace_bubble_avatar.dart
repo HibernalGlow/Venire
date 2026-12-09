@@ -9,8 +9,8 @@ import 'bubble_controller.dart';
 typedef BubbleAvatarImageBuilder =
     Widget Function(BuildContext context, String url, BoxFit fit);
 
-/// 1:1 对齐 Ptilo `PtiloBubbleAvatar.kt` 的 `BubbleItemTile`：
-/// 展开气泡栏中的单个工作区气泡（46dp 容器 + 42dp 头像 + 右下角类型/数量角标）。
+/// 1:1 对齐 Ptilo `PtiloBubbleAvatar.kt` 的 `BubbleItemTile`（M3E 表现力版）：
+/// 展开气泡栏中的单个工作区气泡（46dp 容器 + 42dp 超椭圆头像 + 右下角类型/数量角标 + 弹性按压）。
 class WorkspaceBubbleTile extends StatelessWidget {
   const WorkspaceBubbleTile({
     super.key,
@@ -75,31 +75,33 @@ class WorkspaceBubbleTile extends StatelessWidget {
     return Semantics(
       label: '${workspace.displayTitle} 工作区 ${workspace.workspaceId}',
       button: true,
-      child: SizedBox(
-        width: 46,
-        height: 46,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            GestureDetector(
-              onTap: onTap,
-              child: WorkspaceBubbleAvatar(
-                workspace: workspace,
-                selected: selected,
-                size: 42,
-                imageBuilder: imageBuilder,
+      child: VenireElasticPress(
+        child: SizedBox(
+          width: 46,
+          height: 46,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              GestureDetector(
+                onTap: onTap,
+                child: WorkspaceBubbleAvatar(
+                  workspace: workspace,
+                  selected: selected,
+                  size: 42,
+                  imageBuilder: imageBuilder,
+                ),
               ),
-            ),
-            if (badge != null) Positioned(right: 0, bottom: 0, child: badge),
-          ],
+              if (badge != null) Positioned(right: 0, bottom: 0, child: badge),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// 1:1 对齐 Ptilo `PtiloBubbleAvatar.kt` 的 `BubbleAvatarImage`：
-/// - 画师：圆形（选中态 14dp 方形过渡）
+/// 1:1 对齐 Ptilo `PtiloBubbleAvatar.kt` 的 `BubbleAvatarImage`（M3E 超椭圆与弹簧形变）：
+/// - 画师：圆形（选中态 14dp 超椭圆方形过渡）
 /// - 小说：10dp 圆角方形 + 2.5dp 外部阅读进度环
 /// - 小说系列：12dp 圆角方形
 /// - 特殊界面：不对称叶片形圆角（0.38 / 0.16）+ 对应图标
@@ -215,13 +217,15 @@ class WorkspaceBubbleAvatar extends StatelessWidget {
           children: [
             AnimatedContainer(
               duration: VenireMotion.fastEffects,
-              curve: Curves.easeOutCubic,
-              decoration: BoxDecoration(
+              curve: VenireMotion.fastSpatialCurve,
+              decoration: ShapeDecoration(
                 color: containerColor,
-                borderRadius: borderRadius,
-                border: Border.all(
-                  color: borderColor,
-                  width: selected ? 2.5 : 1.5,
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: borderRadius,
+                  side: BorderSide(
+                    color: borderColor,
+                    width: selected ? 2.5 : 1.5,
+                  ),
                 ),
               ),
               clipBehavior: Clip.antiAlias,

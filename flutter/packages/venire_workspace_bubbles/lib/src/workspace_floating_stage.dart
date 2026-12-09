@@ -29,11 +29,11 @@ class WorkspaceStageScope extends InheritedWidget {
       onToggleFloating != oldWidget.onToggleFloating;
 }
 
-/// 1:1 对齐 Ptilo `PtiloWorkspaceFloatingStage.kt`：
+/// 1:1 对齐 Ptilo `PtiloWorkspaceFloatingStage.kt`（M3E 表现力升级版）：
 /// - [WorkspaceWindowMode.fullscreen]：透传子内容；
 /// - [WorkspaceWindowMode.floating]：
-///   - 桌面/平板（`!isPhone`）：左侧竖排气泡条 + 右侧大圆角悬浮窗口（支持 `floating` 独立胶囊与 `fused` 融合侧栏）；
-///   - 手机（`isPhone`）：顶部横向紧凑气泡条 + 下方大圆角悬浮窗口（支持 `floating` 与 `fused`）。
+///   - 桌面/平板（`!isPhone`）：左侧竖排气泡条（含纵向 `ConnectedButtonGroup`）+ 右侧超椭圆大圆角悬浮窗口；
+///   - 手机（`isPhone`）：顶部横向紧凑气泡条（含横向 `ConnectedButtonGroup`）+ 下方超椭圆大圆角悬浮窗口。
 class WorkspaceFloatingStage extends StatelessWidget {
   const WorkspaceFloatingStage({
     super.key,
@@ -222,8 +222,9 @@ class _FloatingWindowSurface extends StatelessWidget {
       onTap: () {},
       child: Material(
         color: scheme.surface,
-        elevation: 0, shadowColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
+        elevation: 0,
+        shadowColor: Colors.transparent,
+        shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(VenireShapes.extraLarge),
           side: BorderSide(color: scheme.outlineVariant),
         ),
@@ -234,7 +235,7 @@ class _FloatingWindowSurface extends StatelessWidget {
   }
 }
 
-/// 1:1 对齐 `PtiloFloatingBubbleStrip`。
+/// 1:1 对齐 `PtiloFloatingBubbleStrip`（M3E 表现力升级版）。
 class FloatingBubbleStrip extends StatelessWidget {
   const FloatingBubbleStrip({
     super.key,
@@ -369,10 +370,13 @@ class FloatingBubbleStrip extends StatelessWidget {
       onTap: () {},
       child: Material(
         color: scheme.surfaceContainerHigh,
-        elevation: 0, shadowColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(VenireShapes.full),
-          side: BorderSide(color: scheme.outlineVariant),
+        elevation: 0,
+        shadowColor: Colors.transparent,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(28),
+          side: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: 0.6),
+          ),
         ),
         child: content,
       ),
@@ -400,8 +404,9 @@ class _FloatingStripBubbleItem extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final indicator = AnimatedContainer(
       duration: VenireMotion.fastEffects,
-      width: vertical ? 3 : (selected ? 16 : 4),
-      height: vertical ? (selected ? 16 : 4) : 3,
+      curve: VenireMotion.fastSpatialCurve,
+      width: vertical ? 3 : (selected ? 18 : 4),
+      height: vertical ? (selected ? 18 : 4) : 3,
       decoration: BoxDecoration(
         color: selected ? scheme.primary : Colors.transparent,
         borderRadius: BorderRadius.circular(999),
@@ -417,23 +422,22 @@ class _FloatingStripBubbleItem extends StatelessWidget {
     return Semantics(
       label: '切换到 ${workspace.displayTitle}',
       button: true,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(VenireShapes.medium),
+      child: VenireInteractiveSurface(
+        radius: VenireShapes.medium,
+        pressedRadius: VenireShapes.small,
+        padding: vertical
+            ? const EdgeInsets.symmetric(vertical: 2, horizontal: 1)
+            : const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
         onTap: onTap,
-        child: Padding(
-          padding: vertical
-              ? const EdgeInsets.symmetric(vertical: 2)
-              : const EdgeInsets.symmetric(horizontal: 2),
-          child: vertical
-              ? Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [indicator, const SizedBox(width: 3), avatar],
-                )
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [avatar, const SizedBox(height: 3), indicator],
-                ),
-        ),
+        child: vertical
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [indicator, const SizedBox(width: 3), avatar],
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [avatar, const SizedBox(height: 3), indicator],
+              ),
       ),
     );
   }
@@ -455,73 +459,47 @@ class _FloatingStripActionButtons extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final buttons = <Widget>[
-      IconButton.filledTonal(
+    final items = <ConnectedButtonItem>[
+      ConnectedButtonItem(
         key: const ValueKey('floating_strip_add_feed'),
         tooltip: '回到主界面添加气泡',
-        constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-        padding: EdgeInsets.zero,
-        iconSize: 18,
-        onPressed: onCollapseToFeed,
         icon: const Icon(Icons.add_rounded),
+        onPressed: onCollapseToFeed,
       ),
-      IconButton.filledTonal(
+      ConnectedButtonItem(
         key: const ValueKey('floating_strip_fullscreen'),
         tooltip: '切换为独占全屏',
-        constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-        padding: EdgeInsets.zero,
-        iconSize: 18,
-        style: IconButton.styleFrom(
-          backgroundColor: scheme.primaryContainer,
-          foregroundColor: scheme.onPrimaryContainer,
-        ),
-        onPressed: onExpandFullscreen,
+        selected: true,
         icon: const Icon(Icons.open_in_full_rounded),
+        onPressed: onExpandFullscreen,
       ),
-      IconButton.filledTonal(
+      ConnectedButtonItem(
         key: const ValueKey('floating_strip_collapse'),
         tooltip: '收起气泡',
-        constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-        padding: EdgeInsets.zero,
-        iconSize: 18,
-        onPressed: onCollapseToFeed,
         icon: const Icon(Icons.keyboard_arrow_down_rounded),
+        onPressed: onCollapseToFeed,
       ),
       if (onCloseActiveWorkspace != null)
-        IconButton.filledTonal(
+        ConnectedButtonItem(
           key: const ValueKey('floating_strip_close'),
           tooltip: '关闭当前工作区',
-          constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-          padding: EdgeInsets.zero,
-          iconSize: 18,
-          style: IconButton.styleFrom(
-            backgroundColor: scheme.errorContainer,
-            foregroundColor: scheme.onErrorContainer,
-          ),
+          icon: Icon(Icons.close_rounded, color: scheme.error),
           onPressed: onCloseActiveWorkspace,
-          icon: const Icon(Icons.close_rounded),
         ),
     ];
 
-    if (vertical) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < buttons.length; i++) ...[
-            if (i > 0) const SizedBox(height: 6),
-            buttons[i],
-          ],
-        ],
-      );
-    }
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (var i = 0; i < buttons.length; i++) ...[
-          if (i > 0) const SizedBox(width: 6),
-          buttons[i],
-        ],
-      ],
+    final group = ConnectedButtonGroup(
+      direction: vertical ? Axis.vertical : Axis.horizontal,
+      size: ConnectedButtonSize.s,
+      height: 36,
+      style: ConnectedButtonStyle.tonal,
+      spacing: 2.0,
+      items: items,
     );
+
+    if (vertical) {
+      return SizedBox(width: 40, child: group);
+    }
+    return group;
   }
 }
