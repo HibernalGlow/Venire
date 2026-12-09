@@ -303,6 +303,91 @@ extension PtiloCoreClientP1Ext on PtiloCoreClient {
     return const [];
   }
 
+  /// Same as [addReaderBookmark] but keeps the reader's own id (sync identity).
+  Future<void> addReaderBookmarkWithId({
+    required int accountId,
+    required String workKey,
+    required String bookmarkId,
+    required int position,
+    String label = '',
+    String excerpt = '',
+  }) async {
+    await _invokeDataMap('reader_bookmark.add', {
+      'accountId': accountId,
+      'workKey': workKey,
+      'bookmarkId': bookmarkId,
+      'position': position,
+      'label': label,
+      'excerpt': excerpt,
+    });
+  }
+
+  Future<Map<String, Object?>> removeReaderBookmark({
+    required int accountId,
+    required String workKey,
+    required String bookmarkId,
+  }) => _invokeDataMap('reader_bookmark.remove', {
+    'accountId': accountId,
+    'workKey': workKey,
+    'bookmarkId': bookmarkId,
+  });
+
+  /// Reader highlights (Night Reader `Highlight` fields), synced via reader archive.
+  Future<Map<String, Object?>> saveReaderHighlight({
+    required int accountId,
+    required String workKey,
+    String? highlightId,
+    int chapterIndex = 0,
+    int charOffset = 0,
+    String anchor = '',
+    String quote = '',
+    String color = 'amber',
+    String style = 'fill',
+    String note = '',
+    int? createdAt,
+  }) => _invokeDataMap('reader_highlight.save', {
+    'accountId': accountId,
+    'workKey': workKey,
+    if (highlightId != null) 'highlightId': highlightId,
+    'chapterIndex': chapterIndex,
+    'charOffset': charOffset,
+    'anchor': anchor,
+    'quote': quote,
+    'color': color,
+    'style': style,
+    'note': note,
+    if (createdAt != null) 'createdAt': createdAt,
+  });
+
+  Future<Map<String, Object?>> removeReaderHighlight({
+    required int accountId,
+    required String workKey,
+    required String highlightId,
+  }) => _invokeDataMap('reader_highlight.remove', {
+    'accountId': accountId,
+    'workKey': workKey,
+    'highlightId': highlightId,
+  });
+
+  Future<List<Map<String, Object?>>> listReaderHighlights({
+    required int accountId,
+    required String workKey,
+  }) async {
+    final resp = await transport.invoke('reader_highlight.list', {
+      'accountId': accountId,
+      'workKey': workKey,
+    });
+    final res = resp.result;
+    final raw = res is Map ? res['data'] : res;
+    if (raw is List) {
+      return [
+        for (final e in raw)
+          if (e is Map) e.cast<String, Object?>(),
+      ];
+    }
+    return const [];
+  }
+
   /// GAP-READ-005: Merge novels with explicit sortMode (smart_auto / publish_asc / publish_desc / custom) & format.
   Future<Map<String, Object?>> mergeNovelsWithMode({
     required List<Map<String, Object?>> items,
