@@ -58,10 +58,8 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
   Future<Map<String, Object?>> filterWorksByMuteContext({
     required String context,
     required List<Map<String, Object?>> items,
-  }) => _invokeDataMap('mute.filter_works', {
-    'context': context,
-    'items': items,
-  });
+  }) =>
+      _invokeDataMap('mute.filter_works', {'context': context, 'items': items});
 
   // ── Cross-Series Novel Smart Sort & Export (7ff4aa32f + c9a57783c) ──
 
@@ -184,15 +182,17 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
 
   Future<Map<String, Object?>> collectLocalRankingPresetRust({
     required String presetId,
+    String? query,
+    int maxPages = 3,
     String mode = 'INCREMENTAL',
     String? fromDate,
     String? toDate,
     bool unrestricted = false,
     bool resume = true,
-    String? query,
-    int maxPages = 3,
   }) => _invokeDataMap('local_ranking.collect', {
     'presetId': presetId,
+    if (query != null && query.isNotEmpty) 'query': query,
+    'maxPages': maxPages,
     'mode': mode,
     if (fromDate != null) 'fromDate': fromDate,
     if (toDate != null) 'toDate': toDate,
@@ -228,8 +228,6 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
   ) => _invokeDataMap('local_ranking.config.set', {
     'presetId': presetId,
     'config': patch,
-    if (query != null && query.isNotEmpty) 'query': query,
-    'maxPages': maxPages,
   });
 
   Future<Map<String, Object?>> clearLocalRankingPresetRust(String presetId) =>
@@ -244,10 +242,8 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
   Future<Map<String, Object?>> filterSourceMedia({
     required String filter,
     required List<Map<String, Object?>> items,
-  }) => _invokeDataMap('source.media.filter', {
-    'filter': filter,
-    'items': items,
-  });
+  }) =>
+      _invokeDataMap('source.media.filter', {'filter': filter, 'items': items});
 
   Future<Map<String, Object?>> translateSourceMediaQuery({
     String? engine,
@@ -672,7 +668,8 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
 
   Future<Map<String, Object?>> quickReviewMarkBatchReadRust({
     int accountId = 0,
-  }) => _invokeDataMap('quick_review.mark_batch_read', {'accountId': accountId});
+  }) =>
+      _invokeDataMap('quick_review.mark_batch_read', {'accountId': accountId});
 
   Future<Map<String, Object?>> quickReviewUndoRust({int accountId = 0}) =>
       _invokeDataMap('quick_review.undo', {'accountId': accountId});
@@ -722,10 +719,8 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
   Future<Map<String, Object?>> saveBubblesStateRust({
     int accountId = 0,
     required Map<String, Object?> state,
-  }) => _invokeDataMap('bubbles.save', {
-    'accountId': accountId,
-    'state': state,
-  });
+  }) =>
+      _invokeDataMap('bubbles.save', {'accountId': accountId, 'state': state});
 
   Future<Map<String, Object?>> clearBubblesStateRust({int accountId = 0}) =>
       _invokeDataMap('bubbles.clear', {'accountId': accountId});
@@ -788,8 +783,7 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
     if (forceRefresh) 'forceRefresh': true,
   });
 
-  /// 统一集合内筛选（Rust `collection.filter`）。`scope`：artist / search_refine；
-  /// `features` 可按场景覆盖开关（tag/keyword/expression/minBookmarks/r18/ai/mediaType/sort/facets）。
+  /// 统一集合内筛选（Rust `collection.filter`），与搜索筛选共享全部能力。
   Future<Map<String, Object?>> filterCollection({
     required String scope,
     required List<Map<String, Object?>> items,
@@ -797,10 +791,23 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
     String? tag,
     String? keyword,
     String? query,
+    String? usersThreshold,
     int minBookmarks = 0,
+    int? maxBookmarks,
+    String? timeRange,
+    String? startDate,
+    String? endDate,
+    String? ratioPattern,
+    String? resolutionBucket,
     String? r18Mode,
     String? aiMode,
+    bool aiTagAssist = true,
     String? mediaType,
+    bool hideBookmarked = false,
+    bool applyMutes = false,
+    List<String> mutedTags = const [],
+    List<int> mutedUserIds = const [],
+    List<int> mutedWorkIds = const [],
     String? sort,
   }) => _invokeDataMap('collection.filter', {
     'scope': scope,
@@ -809,11 +816,37 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
     if (tag != null && tag.isNotEmpty) 'tag': tag,
     if (keyword != null && keyword.isNotEmpty) 'keyword': keyword,
     if (query != null && query.isNotEmpty) 'query': query,
+    if (usersThreshold != null &&
+        usersThreshold.isNotEmpty &&
+        usersThreshold != 'none')
+      'usersThreshold': usersThreshold,
     if (minBookmarks > 0) 'minBookmarks': minBookmarks,
-    if (r18Mode != null) 'r18Mode': r18Mode,
-    if (aiMode != null) 'aiMode': aiMode,
-    if (mediaType != null) 'mediaType': mediaType,
-    if (sort != null) 'sort': sort,
+    if (maxBookmarks != null && maxBookmarks > 0) 'maxBookmarks': maxBookmarks,
+    if (timeRange != null && timeRange.isNotEmpty && timeRange != 'all')
+      'timeRange': timeRange,
+    if (startDate != null && startDate.isNotEmpty) 'startDate': startDate,
+    if (endDate != null && endDate.isNotEmpty) 'endDate': endDate,
+    if (ratioPattern != null &&
+        ratioPattern.isNotEmpty &&
+        ratioPattern != 'all')
+      'ratioPattern': ratioPattern,
+    if (resolutionBucket != null &&
+        resolutionBucket.isNotEmpty &&
+        resolutionBucket != 'all')
+      'resolutionBucket': resolutionBucket,
+    if (r18Mode != null && r18Mode.isNotEmpty && r18Mode != 'all')
+      'r18Mode': r18Mode,
+    if (aiMode != null && aiMode.isNotEmpty && aiMode != 'all')
+      'aiMode': aiMode,
+    if (!aiTagAssist) 'aiTagAssist': false,
+    if (mediaType != null && mediaType.isNotEmpty && mediaType != 'all')
+      'mediaType': mediaType,
+    if (hideBookmarked) 'hideBookmarked': true,
+    if (applyMutes) 'applyMutes': true,
+    if (applyMutes && mutedTags.isNotEmpty) 'mutedTags': mutedTags,
+    if (applyMutes && mutedUserIds.isNotEmpty) 'mutedUserIds': mutedUserIds,
+    if (applyMutes && mutedWorkIds.isNotEmpty) 'mutedWorkIds': mutedWorkIds,
+    if (sort != null && sort.isNotEmpty && sort != 'default') 'sort': sort,
   });
 
   Future<Map<String, Object?>> filterArtistWorksRust({
@@ -897,6 +930,24 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
     'includeImageRace': includeImageRace,
     if (bypassProxy != null) 'bypassProxy': bypassProxy,
   });
+
+  /// 通知 Rust 引擎系统网络已切换（Wi-Fi ↔ 蜂窝 / VPN 开关），
+  /// 清空 DoH/ECH 缓存、AutoTuner 退避冷却与旧连接池。
+  Future<Map<String, Object?>> notifyNetworkChangeRust() =>
+      _invokeDataMap('network.on_network_change');
+
+  /// 触发 Rust 后端自适应直连调优（并发探测各目标可用档位并更新 AutoTuner 缓存）。
+  Future<Map<String, Object?>> autoTuneDirectRust({
+    bool includeImageProbe = true,
+    bool? bypassProxy,
+  }) => _invokeDataMap('network.auto_tune', {
+    'includeImageProbe': includeImageProbe,
+    if (bypassProxy != null) 'bypassProxy': bypassProxy,
+  });
+
+  /// 查询 Rust AutoTuner 当前各目标最优档位、RTT 与 OriginBook 统计。
+  Future<Map<String, Object?>> getTunerStatsRust() =>
+      _invokeDataMap('network.tuner_stats');
 
   Future<Map<String, Object?>> getResponseCacheStatsRust() =>
       _invokeDataMap('cache.stats');
