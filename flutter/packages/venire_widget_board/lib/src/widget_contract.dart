@@ -94,6 +94,10 @@ final class VenireWidgetScope {
     this.standalone = false,
     this.supported = true,
     this.unsupportedHint,
+    this.surfaceStyle = WidgetSurfaceStyle.card,
+    this.chromeMode = WidgetChromeMode.header,
+    this.shapeToken,
+    this.groupId,
   });
 
   final String id;
@@ -106,12 +110,18 @@ final class VenireWidgetScope {
   final bool standalone;
   final bool supported;
   final String? unsupportedHint;
+  final WidgetSurfaceStyle surfaceStyle;
+  final WidgetChromeMode chromeMode;
+  final String? shapeToken;
+  final String? groupId;
 
   WidgetSizeClass get sizeClass => resolveWidgetSizeClass(effectiveSpan);
   bool get isCompact => sizeClass == WidgetSizeClass.compact;
   bool get isWide => sizeClass == WidgetSizeClass.wide;
   bool get isMedium => sizeClass == WidgetSizeClass.medium;
   bool get isExpanded => sizeClass == WidgetSizeClass.expanded;
+  bool get isAmbient => chromeMode == WidgetChromeMode.ambient;
+  bool get isMinimalChrome => chromeMode == WidgetChromeMode.minimal;
   bool get supportsRichControls =>
       effectiveSpan.cols >= 2 || effectiveSpan.rows >= 2;
 }
@@ -164,23 +174,74 @@ final class VenireWidgetMetadata {
   bool get isSupported => supportedHere?.call() ?? true;
 }
 
+/// Layer 1 容器外观风格（ADR-0027：支持实体卡片、柔和底色、无边框、透明与 MD3E 异形容器）。
+enum WidgetSurfaceStyle {
+  /// 标准圆角超椭圆卡片（默认兼容）
+  card,
+
+  /// 柔和色调底面，无硬描边
+  tinted,
+
+  /// 无边框、无独立背景，靠空间分组融入画布
+  borderless,
+
+  /// 完全透明底面
+  transparent,
+
+  /// 非矩形 MD3E 异形容器（配合 `shapeToken` 使用）
+  expressiveShape,
+}
+
+/// Layer 1 顶栏形态（ADR-0027：将组件标题降级为元数据，默认态可选去标题栏）。
+enum WidgetChromeMode {
+  /// 完全无标题栏（Ambient / Glanceable），编辑态标题由 Layer 2 悬浮叠加层展示
+  ambient,
+
+  /// 轻量眉标模式（仅图标 + 单行精简标签，无副标题占位）
+  minimal,
+
+  /// 完整传统标题栏（兼容存量卡片）
+  header,
+}
+
 /// 单个小组件在 Venire 统一看板上的持久化布局项（Rossi / Ptilo / 全项目共用）。
 final class VenireWidgetPlacement {
   const VenireWidgetPlacement({
     required this.id,
     required this.span,
     this.visible = true,
+    this.surfaceStyle = WidgetSurfaceStyle.card,
+    this.chromeMode = WidgetChromeMode.header,
+    this.shapeToken,
+    this.groupId,
   });
 
   final String id;
   final WidgetSpan span;
   final bool visible;
+  final WidgetSurfaceStyle surfaceStyle;
+  final WidgetChromeMode chromeMode;
+  final String? shapeToken;
+  final String? groupId;
 
-  VenireWidgetPlacement copyWith({WidgetSpan? span, bool? visible}) {
+  VenireWidgetPlacement copyWith({
+    WidgetSpan? span,
+    bool? visible,
+    WidgetSurfaceStyle? surfaceStyle,
+    WidgetChromeMode? chromeMode,
+    String? shapeToken,
+    bool clearShapeToken = false,
+    String? groupId,
+    bool clearGroupId = false,
+  }) {
     return VenireWidgetPlacement(
       id: id,
       span: span ?? this.span,
       visible: visible ?? this.visible,
+      surfaceStyle: surfaceStyle ?? this.surfaceStyle,
+      chromeMode: chromeMode ?? this.chromeMode,
+      shapeToken: clearShapeToken ? null : (shapeToken ?? this.shapeToken),
+      groupId: clearGroupId ? null : (groupId ?? this.groupId),
     );
   }
 
@@ -189,9 +250,15 @@ final class VenireWidgetPlacement {
     'cols': span.cols,
     'rows': span.rows,
     'visible': visible,
+    'surfaceStyle': surfaceStyle.name,
+    'chromeMode': chromeMode.name,
+    if (shapeToken != null && shapeToken!.isNotEmpty) 'shapeToken': shapeToken,
+    if (groupId != null && groupId!.isNotEmpty) 'groupId': groupId,
   };
 
   factory VenireWidgetPlacement.fromJson(Map<String, Object?> json) {
+    final rawStyle = json['surfaceStyle'] as String?;
+    final rawChrome = json['chromeMode'] as String?;
     return VenireWidgetPlacement(
       id: (json['id'] as String?) ?? '',
       span: WidgetSpan(
@@ -199,6 +266,14 @@ final class VenireWidgetPlacement {
         rows: (json['rows'] as num?)?.toInt().clamp(1, 3) ?? 1,
       ),
       visible: (json['visible'] as bool?) ?? true,
+      surfaceStyle:
+          WidgetSurfaceStyle.values.asNameMap()[rawStyle] ??
+          WidgetSurfaceStyle.card,
+      chromeMode:
+          WidgetChromeMode.values.asNameMap()[rawChrome] ??
+          WidgetChromeMode.header,
+      shapeToken: json['shapeToken'] as String?,
+      groupId: json['groupId'] as String?,
     );
   }
 
@@ -207,8 +282,20 @@ final class VenireWidgetPlacement {
       other is VenireWidgetPlacement &&
       other.id == id &&
       other.span == span &&
-      other.visible == visible;
+      other.visible == visible &&
+      other.surfaceStyle == surfaceStyle &&
+      other.chromeMode == chromeMode &&
+      other.shapeToken == shapeToken &&
+      other.groupId == groupId;
 
   @override
-  int get hashCode => Object.hash(id, span, visible);
+  int get hashCode => Object.hash(
+    id,
+    span,
+    visible,
+    surfaceStyle,
+    chromeMode,
+    shapeToken,
+    groupId,
+  );
 }
