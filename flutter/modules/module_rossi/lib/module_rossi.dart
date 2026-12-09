@@ -106,6 +106,7 @@ final class RossiModule
           : delegate?.onDownload,
       onOpenAuthor: delegate?.onOpenAuthor,
       onOpenTag: delegate?.onOpenTag,
+      onOpenInBubble: delegate?.onOpenInBubble,
     );
     return entry;
   }

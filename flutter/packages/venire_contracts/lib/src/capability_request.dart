@@ -30,6 +30,7 @@ final class ReaderSessionDelegate {
     this.onDownload,
     this.onOpenAuthor,
     this.onOpenTag,
+    this.onOpenInBubble,
   });
 
   /// 是否允许宿主阅读器将本次阅读写入自身本地历史表（外部来源默认 false，防止跨库污染）。
@@ -58,6 +59,9 @@ final class ReaderSessionDelegate {
 
   /// 在阅读器中点击作品标签时，交回内容源执行标签搜索。
   final void Function(String tag)? onOpenTag;
+
+  /// 把当前作品转为内容源的悬浮气泡（如 Ptilo 画师 / 小说气泡）；为空则阅读器不显示该项。
+  final void Function()? onOpenInBubble;
 }
 
 /// One work in the directory. Resolve its image pages only when selected.
