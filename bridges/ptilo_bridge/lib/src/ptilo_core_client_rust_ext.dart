@@ -168,6 +168,10 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
     String mediaType = 'all',
     int limit = 60,
     int offset = 0,
+    String timeRange = 'all',
+    String? startDate,
+    String? endDate,
+    List<Map<String, Object?>> sortRules = const [],
   }) => _invokeDataMap('local_ranking.list', {
     'presetId': presetId,
     'sort': sort,
@@ -178,6 +182,10 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
     'mediaType': mediaType,
     'limit': limit,
     'offset': offset,
+    if (timeRange != 'all' && timeRange.isNotEmpty) 'timeRange': timeRange,
+    if (startDate != null && startDate.isNotEmpty) 'startDate': startDate,
+    if (endDate != null && endDate.isNotEmpty) 'endDate': endDate,
+    if (sortRules.isNotEmpty) 'sortRules': sortRules,
   });
 
   Future<Map<String, Object?>> collectLocalRankingPresetRust({
