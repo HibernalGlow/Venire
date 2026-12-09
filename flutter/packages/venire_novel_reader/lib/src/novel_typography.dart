@@ -13,20 +13,27 @@ enum NovelReadingMode {
   final String label;
 }
 
-/// 护眼纸张预设（避免默认纯黑刺眼，跟随主题在深色下使用柔和碳灰纸面）。
+/// 护眼纸张预设（对齐 CMP 原版 7 套纸张/夜间配色 + 跟随主题；默认深色避免纯黑刺眼）。
 enum NovelPaperPreset {
   followTheme('跟随主题', null, null),
-  warmPaper('暖白纸', Color(0xFFF6EFE2), Color(0xFF2E261E)),
-  sepia('羊皮纸', Color(0xFFEFE4CE), Color(0xFF3B2F22)),
-  eyeGreen('护眼绿', Color(0xFFE4F0E5), Color(0xFF1E3323)),
-  softNight('柔暗夜', Color(0xFF1B1D24), Color(0xFFD6DAE2)),
-  inkBlack('纯黑墨', Color(0xFF0E0F12), Color(0xFFC9CDD4));
+  sepia('羊皮纸', Color(0xFFF5E8CF), Color(0xFF5A4A38)),
+  kraft('牛皮纸', Color(0xFFD9C49B), Color(0xFF3F3322)),
+  warmPaper('牛油纸', Color(0xFFFDF6E3), Color(0xFF5C5343)),
+  pureWhite('纯白', Color(0xFFFFFFFF), Color(0xFF333333)),
+  eyeGreen('护眼绿', Color(0xFFC7EDCC), Color(0xFF2E3A2F)),
+  softNight('柔暗夜', Color(0xFF1B1B1B), Color(0xFFBDBDBD)),
+  inkBlack('炭黑', Color(0xFF000000), Color(0xFF9E9E9E));
 
   const NovelPaperPreset(this.label, this.paperColor, this.inkColor);
 
   final String label;
   final Color? paperColor;
   final Color? inkColor;
+
+  bool isDarkFor(ColorScheme scheme) {
+    final p = resolvePaper(scheme);
+    return ThemeData.estimateBrightnessForColor(p) == Brightness.dark;
+  }
 
   Color resolvePaper(ColorScheme scheme) {
     if (paperColor != null) return paperColor!;
@@ -91,6 +98,10 @@ final class NovelReaderTypographyPreferences extends ChangeNotifier {
 
   Color resolveInk(ColorScheme scheme) =>
       _ink ?? _themePreset.resolveInk(scheme);
+
+  bool isDarkFor(ColorScheme scheme) =>
+      ThemeData.estimateBrightnessForColor(resolvePaper(scheme)) ==
+      Brightness.dark;
 
   static double normalizeLineHeight(double v) =>
       v.isFinite ? v.clamp(minLineHeight, maxLineHeight).toDouble() : 1.5;
@@ -190,6 +201,25 @@ final class NovelReaderTypographyPreferences extends ChangeNotifier {
   void setColors({Color? paper, Color? ink}) => _set(() {
     _paper = paper;
     _ink = ink;
+  });
+
+  void resetDefaults() => _set(() {
+    _readingMode = NovelReadingMode.scroll;
+    _themePreset = NovelPaperPreset.followTheme;
+    _fontSize = 18.0;
+    _lineHeight = 1.65;
+    _paragraphSpacing = 0.6;
+    _letterSpacing = 0.2;
+    _horizontalPadding = 24.0;
+    _indentChars = 2;
+    _maxContentWidth = 760.0;
+    _dimLevel = 0.0;
+    _ttsSpeed = 1.0;
+    _autoScrollSpeed = 48.0;
+    _tapToTranslateEnabled = false;
+    _eyeCareMinutes = 0;
+    _paper = null;
+    _ink = null;
   });
 
   NovelTypography get typography => NovelTypography(

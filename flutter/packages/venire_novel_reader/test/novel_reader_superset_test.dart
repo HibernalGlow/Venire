@@ -46,8 +46,13 @@ void main() {
     await tester.pumpAndSettle();
 
     // 1. 渲染 Night Reader 连续滚动面且背景非纯黑
-    expect(find.byKey(const ValueKey('novel_reader_scroll_view')), findsOneWidget);
-    final paperColor = prefs.resolvePaper(const ColorScheme.dark(surface: Colors.black));
+    expect(
+      find.byKey(const ValueKey('novel_reader_scroll_view')),
+      findsOneWidget,
+    );
+    final paperColor = prefs.resolvePaper(
+      const ColorScheme.dark(surface: Colors.black),
+    );
     expect(paperColor, isNot(Colors.black));
     expect(find.text('夜航测试小说'), findsOneWidget);
 
@@ -66,7 +71,14 @@ void main() {
     expect(popped, isTrue);
   });
 
-  testWidgets('功能超集面板：目录书签、排版切换纸张与模式、搜索、朗读与会话委托', (tester) async {
+  testWidgets('宽屏 CMP 悬浮侧边工具岛、3 分页排版设置面板、目录、朗读与会话委托', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final prefs = NovelReaderTypographyPreferences();
     addTearDown(prefs.dispose);
     var bookmarked = false;
@@ -101,34 +113,51 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // 宽屏渲染右侧悬浮工具岛，而非窄屏底栏
+    expect(find.byType(NovelFloatingSideRail), findsOneWidget);
+    expect(find.byType(NovelCompactFloatingToolbar), findsNothing);
+
     // 收藏回调
     await tester.tap(find.byTooltip('收藏'));
     await tester.pumpAndSettle();
     expect(bookmarked, isTrue);
 
-    // 下一章按钮（底栏控制条中的下一章）
+    // 下一章按钮（底部进度胶囊中的下一章）
     await tester.tap(find.text('下一章').last);
     await tester.pumpAndSettle();
     expect(nextTapped, isTrue);
 
-    // 打开目录面板可见解析出的章节
+    // 打开目录侧卡可见解析出的章节，并通过侧卡关闭按钮关闭
     await tester.tap(find.byKey(const ValueKey('novel_reader_toc_btn')));
     await tester.pumpAndSettle();
+    expect(find.byType(NovelExpressiveSheet), findsOneWidget);
     expect(find.text('序章'), findsOneWidget);
     expect(find.text('第二章'), findsOneWidget);
-    Navigator.of(tester.element(find.text('序章'))).pop();
+    await tester.tap(find.byKey(const ValueKey('novel_reader_sheet_close_btn')));
     await tester.pumpAndSettle();
+    expect(find.byType(NovelExpressiveSheet), findsNothing);
 
-    // 打开排版面板可切换护眼主题
+    // 打开排版与主题侧卡：验证 3 分页 + 7 种纸张预设 + 护眼绿切换 + 排版参数页 A+ 步进
     await tester.tap(find.byKey(const ValueKey('novel_reader_typography_btn')));
     await tester.pumpAndSettle();
+    expect(find.text('外观主题'), findsOneWidget);
+    expect(find.text('排版参数'), findsOneWidget);
+    expect(find.text('朗读与辅助'), findsOneWidget);
     await tester.tap(find.text('护眼绿'));
     await tester.pumpAndSettle();
     expect(prefs.themePreset, NovelPaperPreset.eyeGreen);
-    Navigator.of(tester.element(find.text('护眼绿'))).pop();
+
+    await tester.tap(find.text('排版参数'));
+    await tester.pumpAndSettle();
+    final beforeSize = prefs.fontSize;
+    await tester.tap(find.text('A+'));
+    await tester.pumpAndSettle();
+    expect(prefs.fontSize, beforeSize + 1);
+
+    await tester.tap(find.byKey(const ValueKey('novel_reader_sheet_close_btn')));
     await tester.pumpAndSettle();
 
-    // 开启句级朗读条
+    // 开启句级朗读胶囊条
     await tester.tap(find.byKey(const ValueKey('novel_reader_tts_btn')));
     await tester.pumpAndSettle();
     expect(find.textContaining('朗读 · 第'), findsOneWidget);
@@ -136,7 +165,39 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('气泡模式 reserveTopTrailingSpace 隐藏返回按钮避免与控制岛冲突', (tester) async {
+  testWidgets('窄屏自动回落为底部 M3E Floating Toolbar', (tester) async {
+    tester.view.physicalSize = const Size(420, 840);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final prefs = NovelReaderTypographyPreferences();
+    addTearDown(prefs.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NovelReaderView(
+            request: const OpenNovelRequest(
+              sourceId: 'pixiv',
+              uri: 'novel:4004',
+              title: '窄屏测试',
+              contentText: '测试正文内容。',
+            ),
+            preferences: prefs,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NovelCompactFloatingToolbar), findsOneWidget);
+    expect(find.byType(NovelFloatingSideRail), findsNothing);
+  });
+
+  testWidgets('气泡模式 reserveTopTrailingSpace 隐藏返回按钮避免与控制岛冲突', (
+    tester,
+  ) async {
     final prefs = NovelReaderTypographyPreferences();
     addTearDown(prefs.dispose);
 
@@ -160,5 +221,61 @@ void main() {
 
     expect(find.byKey(const ValueKey('novel_reader_back_btn')), findsNothing);
     expect(find.text('气泡小说'), findsOneWidget);
+  });
+
+  testWidgets('进度条插图断点支持点击固定预览、跳转按钮及长按快跳', (tester) async {
+    tester.view.physicalSize = const Size(1280, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final prefs = NovelReaderTypographyPreferences();
+    addTearDown(prefs.dispose);
+
+    final content =
+        '${'前文段落内容。\n' * 25}[uploadedimage:img_1]\n${'中段正文内容。\n' * 25}[pixivimage:998877]\n${'尾声内容。\n' * 25}';
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NovelReaderView(
+            request: OpenNovelRequest(
+              sourceId: 'pixiv',
+              uri: 'novel:5005',
+              title: '插图断点测试',
+              contentText: content,
+            ),
+            preferences: prefs,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final marker0 = find.byKey(const ValueKey('novel_reader_image_marker_0'));
+    final marker1 = find.byKey(const ValueKey('novel_reader_image_marker_1'));
+    expect(marker0, findsOneWidget);
+    expect(marker1, findsOneWidget);
+
+    await tester.tap(marker0);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('novel_reader_image_preview_0')),
+      findsOneWidget,
+    );
+    final jumpBtn = find.byKey(const ValueKey('novel_reader_image_jump_0'));
+    expect(jumpBtn, findsOneWidget);
+
+    await tester.tap(jumpBtn);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('novel_reader_image_preview_0')),
+      findsNothing,
+    );
+    expect(find.text('已跳转到第 1 张插图'), findsOneWidget);
+
+    await tester.longPress(marker1);
+    await tester.pumpAndSettle();
+    expect(find.text('已跳转到第 2 张插图'), findsOneWidget);
   });
 }

@@ -327,3 +327,63 @@ Widget buildNovelEmbeddedImage(
     },
   );
 }
+
+/// 纯 Dart 回退搜索（当 Rust 原生库未加载时用于单测或降级环境）。
+List<NovelSearchHit> searchNovelFallback(
+  String src,
+  String query, {
+  required bool caseSensitive,
+}) {
+  final hits = <NovelSearchHit>[];
+  final target = caseSensitive ? src : src.toLowerCase();
+  final needle = caseSensitive ? query : query.toLowerCase();
+  var pos = 0;
+  while (hits.length < 200) {
+    final idx = target.indexOf(needle, pos);
+    if (idx < 0) break;
+    final s = idx > 16 ? idx - 16 : 0;
+    final e = idx + query.length + 28 < src.length
+        ? idx + query.length + 28
+        : src.length;
+    hits.add(
+      NovelSearchHit(
+        start: idx,
+        end: idx + query.length,
+        snippet: src.substring(s, e).replaceAll('\n', ' '),
+      ),
+    );
+    pos = idx + (needle.isEmpty ? 1 : needle.length);
+  }
+  return hits;
+}
+
+/// 生成导出用纯文本或 Markdown 内容。
+String formatNovelExportText({
+  required OpenNovelRequest? request,
+  required String contentText,
+  required List<NovelContentBlock> blocks,
+  required bool markdown,
+}) {
+  final buf = StringBuffer();
+  if (markdown) {
+    buf.writeln('# ${request?.title ?? '小说'}');
+    if ((request?.authorName ?? '').trim().isNotEmpty) {
+      buf.writeln('\n> 作者：${request!.authorName}');
+    }
+    if ((request?.seriesTitle ?? '').trim().isNotEmpty) {
+      buf.writeln('> 系列：${request!.seriesTitle}');
+    }
+    buf.writeln();
+    for (final b in blocks) {
+      if (b.kind == NovelBlockKind.chapter) {
+        buf.writeln('## ${b.text}\n');
+      } else if (b.kind == NovelBlockKind.text) {
+        buf.writeln('${stripPixivInlineMarkup(b.text)}\n');
+      }
+    }
+  } else {
+    if ((request?.title ?? '').isNotEmpty) buf.writeln(request!.title);
+    buf.write(contentText);
+  }
+  return buf.toString();
+}
