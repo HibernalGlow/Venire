@@ -20,16 +20,42 @@ extension _NovelReaderSurfaceHost on _NovelReaderViewState {
     final prefs = widget.preferences;
     target.setTypography(
       fontSize: prefs.fontSize,
+      titleFontSize: prefs.titleFontSize,
+      titleSpacing: prefs.titleSpacing,
       lineHeight: prefs.lineHeight,
       letterSpacing: prefs.letterSpacing,
       paragraphSpacing: prefs.paragraphSpacing,
+      chapterSpacing: prefs.chapterSpacing,
       textIndent: prefs.indentChars,
     );
+    target.setBodyBold(prefs.bodyBold);
+    target.setTitleBold(prefs.titleBold);
+    target.setTitleCenter(prefs.titleCenter);
+    target.setReaderFont(prefs.readerFont);
     target.setPagePadding(
       horizontal: prefs.horizontalPadding,
       top: 0,
       bottom: 0,
     );
+    target.setLineChars(prefs.lineChars);
+    target.setJustifyText(prefs.justifyText);
+    target.setPageTurnOverlap(prefs.pageTurnOverlap);
+    target.setPageTurnSpeed(prefs.pageTurnSpeed);
+    if (prefs.chineseConvert != _lastSyncedChineseConvert) {
+      _lastSyncedChineseConvert = prefs.chineseConvert;
+      target.setChineseConvert(prefs.chineseConvert);
+    }
+    if (target.showIllustrations != prefs.showIllustrations) {
+      target.setShowIllustrations(prefs.showIllustrations);
+    }
+    target.setVolumeKeyPage(prefs.volumeKeyPage);
+    target.setVolumeKeyReversed(prefs.volumeKeyReversed);
+    final actions = prefs.clickActions;
+    for (var i = 0; i < actions.length && i < target.clickActions.length; i++) {
+      if (target.clickActions[i] != actions[i]) {
+        target.setClickAction(i, actions[i]);
+      }
+    }
     final normalizedAutoSpeed = (prefs.autoScrollSpeed / 600).clamp(
       ReaderSettingsController.minAutoPageSpeed,
       ReaderSettingsController.maxAutoPageSpeed,

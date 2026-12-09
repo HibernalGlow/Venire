@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:night_reader/features/reader/text_view/reader_text_view.dart';
+import 'package:night_reader_kernel/night_reader_kernel.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_novel_reader/venire_novel_reader.dart';
 import 'package:venire_shapes/venire_shapes.dart';
@@ -352,5 +353,101 @@ void main() {
       find.descendant(of: fab, matching: find.byType(ClipPath)),
       findsOneWidget,
     );
+  });
+
+  testWidgets('九宫格点击区域配置、重置、朗读桥接与原版阅读设置同步', (tester) async {
+    tester.view.physicalSize = const Size(1280, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final prefs = NovelReaderTypographyPreferences();
+    addTearDown(prefs.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NovelReaderView(
+            request: OpenNovelRequest(
+              sourceId: 'pixiv',
+              uri: 'novel:8008',
+              title: '九宫格测试小说',
+              contentText:
+                  '[chapter:第一章]\n${'星海航行的第一句正文。第二句正文继续展开。\n' * 16}',
+            ),
+            preferences: prefs,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 1. 打开设置面板 -> 朗读与辅助，检查 9 宫格并把正中(4)绑定为朗读
+    await tester.tap(find.byKey(const ValueKey('novel_reader_typography_btn')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('朗读与辅助'));
+    await tester.pumpAndSettle();
+
+    for (var i = 0; i < 9; i++) {
+      expect(find.byKey(ValueKey('novel_tap_zone_$i')), findsOneWidget);
+    }
+    expect(prefs.isClickActionsDefault, isTrue);
+
+    await tester.tap(find.byKey(const ValueKey('novel_tap_zone_4')));
+    await tester.pumpAndSettle();
+    expect(find.text('点击区域 · 正中'), findsOneWidget);
+    await tester.tap(
+      find.byKey(const ValueKey('novel_tap_action_option_toggleTts')),
+    );
+    await tester.pumpAndSettle();
+    expect(prefs.clickActions[4], ReaderTapAction.toggleTts.code);
+    expect(prefs.isClickActionsDefault, isFalse);
+    expect(
+      find.byKey(const ValueKey('novel_tap_grid_reset_btn')),
+      findsOneWidget,
+    );
+
+    // 2. 验证原版阅读设置（繁简转换 & 正文加粗）
+    await tester.tap(find.text('外观主题'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('简转繁'));
+    await tester.pumpAndSettle();
+    expect(prefs.chineseConvert, 1);
+
+    await tester.tap(find.text('排版参数'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('正文加粗'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('正文加粗'));
+    await tester.pumpAndSettle();
+    expect(prefs.bodyBold, isTrue);
+
+    // 3. 关闭设置面板并收起控制栏，点击正文正中触发九宫格 -> 桥接 Venire 朗读胶囊
+    await tester.tap(
+      find.byKey(const ValueKey('novel_reader_sheet_close_btn')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(ReaderTextView));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(ReaderTextView));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('朗读 · 第'), findsOneWidget);
+
+    // 关闭朗读胶囊，点击左上角（仍为唤起菜单）重新显示控制栏后打开设置重置九宫格
+    await tester.tap(find.byTooltip('关闭朗读'));
+    await tester.pumpAndSettle();
+    final readerRect = tester.getRect(find.byType(ReaderTextView));
+    await tester.tapAt(readerRect.topLeft + const Offset(24, 24));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('novel_reader_typography_btn')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('朗读与辅助'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('novel_tap_grid_reset_btn')));
+    await tester.pumpAndSettle();
+    expect(prefs.isClickActionsDefault, isTrue);
   });
 }

@@ -76,6 +76,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   int _ttsIndex = 0;
   Timer? _ttsTimer;
   Timer? _eyeCareTimer;
+  int _lastSyncedChineseConvert = 0;
 
   @override
   void initState() {
@@ -697,6 +698,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
               isDarkPaper ? Brightness.dark : Brightness.light,
             ),
             onOpenChapters: () => _openPanel(_ReaderPanel.outline),
+            onToggleTts: _toggleTts,
             shellBuilder: _buildExpressiveShell,
           ),
         ),
