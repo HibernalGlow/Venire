@@ -7,6 +7,7 @@ import 'dart:ui' show AppExitType;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/src/foundation/_features.dart' show isWindowingEnabled;
 import 'package:flutter/src/widgets/_window.dart';
 import 'package:venire_contracts/venire_contracts.dart';
@@ -458,7 +459,10 @@ class _VenireDesktopMultiWindowAppState
               (_motionTier.isOff || _motionTier.enableThemeCrossFade)
               ? Duration.zero
               : VenireMotion.fastEffects,
-          localizationsDelegates: const [VenirePrismUiLocalizationsDelegate()],
+          localizationsDelegates: const [
+            VenirePrismUiLocalizationsDelegate(),
+            ...GlobalMaterialLocalizations.delegates,
+          ],
           builder: (_, child) => VenireMotionScope(
             tier: _motionTier,
             child: VenirePrismThemeBridge(
