@@ -152,7 +152,10 @@ class VenireWidgetCardShell extends StatelessWidget {
 
   Widget? _resolveTrailing(ColorScheme scheme, bool effectiveEditing) {
     if (trailing != null) return trailing;
-    if (effectiveEditing && editControls != null) return editControls;
+    if (effectiveEditing && editControls != null) {
+      // 编辑控件在窄卡里必须可收缩并换行，否则固定宽度会顶爆标题 Row。
+      return Flexible(fit: FlexFit.loose, child: editControls!);
+    }
     if (extraTrailing == null && onOpenFullView == null) return null;
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -349,7 +352,7 @@ class VenireWidgetCardShell extends StatelessWidget {
             ),
             if (editControls != null) ...[
               const SizedBox(width: 4),
-              editControls!,
+              Flexible(fit: FlexFit.loose, child: editControls!),
             ],
           ],
         ),
@@ -465,7 +468,9 @@ class VenireWidgetCardShell extends StatelessWidget {
         builder: (context, constraints) {
           final w = constraints.hasBoundedWidth ? constraints.maxWidth : 160.0;
           final h = constraints.hasBoundedHeight ? constraints.maxHeight : 160.0;
-          final maxShapeW = (h * 1.32).clamp(120.0, w);
+          // 窄列（w < 120dp）时下限必须退化为 w，否则 clamp 的 min > max 会抛错。
+          final minShapeW = w < 120.0 ? w : 120.0;
+          final maxShapeW = (h * 1.32).clamp(minShapeW, w);
           final shapeWidget = M3EShapeContainer(
             kind: shapeKind,
             width: maxShapeW,
