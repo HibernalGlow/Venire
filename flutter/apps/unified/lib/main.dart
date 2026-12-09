@@ -12,6 +12,7 @@ import 'package:module_ptilo/module_ptilo.dart';
 import 'package:module_ptilo/ptilo_locale_host.dart';
 import 'package:module_rossi/module_rossi.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_diagnostics/venire_diagnostics.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
@@ -145,6 +146,9 @@ Widget buildUnifiedApp({
     stored: preferences?.entry,
     override: entryOverride,
   );
+  // 后台通知（如云端覆盖本地设置）没有调用点上下文，回落到根导航。
+  VenireNotifyGateway.instance.rootContext =
+      () => _unifiedNavigatorKey.currentState?.overlay?.context;
   final app = VenireScreenshotHost(
     child: PtiloLocaleHost(
       builder: (_, locale) => _FreyaAndroidPermissionPrompt(

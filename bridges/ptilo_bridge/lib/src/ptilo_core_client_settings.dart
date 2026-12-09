@@ -84,6 +84,7 @@ mixin _PtiloCoreClientSettings {
       int lastTimestamp,
       String lastSummary,
       bool localDirtyDuringSync,
+      List<({String key, String previous, String applied})> overwrittenSettings,
     })
   >
   runCloudSyncNow({String? conflictPolicy}) async {
@@ -100,6 +101,15 @@ mixin _PtiloCoreClientSettings {
       lastTimestamp: (data['lastTimestamp'] as num?)?.toInt() ?? 0,
       lastSummary: (data['lastSummary'] as String?) ?? '',
       localDirtyDuringSync: (data['localDirtyDuringSync'] as bool?) ?? false,
+      overwrittenSettings: [
+        for (final raw in (data['overwrittenSettings'] as List?) ?? const [])
+          if (raw is Map)
+            (
+              key: '${raw['key'] ?? ''}',
+              previous: '${raw['previous'] ?? ''}',
+              applied: '${raw['applied'] ?? ''}',
+            ),
+      ],
     );
   }
 
