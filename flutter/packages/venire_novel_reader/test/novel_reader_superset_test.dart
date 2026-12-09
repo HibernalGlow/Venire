@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_novel_reader/venire_novel_reader.dart';
+import 'package:venire_shapes/venire_shapes.dart';
 
 void main() {
   testWidgets('默认 Night Reader 滚动面可滚动、非纯黑且返回按钮可退出', (tester) async {
@@ -277,5 +278,82 @@ void main() {
     await tester.longPress(marker1);
     await tester.pumpAndSettle();
     expect(find.text('已跳转到第 2 张插图'), findsOneWidget);
+  });
+
+  testWidgets('无 Rust 核心时左右分页与双页模式仍可正常分页翻页且不报未加载', (tester) async {
+    tester.view.physicalSize = const Size(420, 760);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final prefs = NovelReaderTypographyPreferences();
+    prefs.setReadingMode(NovelReadingMode.paginated);
+    addTearDown(prefs.dispose);
+
+    final longText =
+        '[chapter:第一章 分页回退]\n${'山重水复疑无路，柳暗花明又一村。夜航的灯火映照在水面上。\n' * 36}[newpage]\n[chapter:第二章 续篇]\n${'长风破浪会有时，直挂云帆济沧海。\n' * 12}';
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NovelReaderView(
+            request: OpenNovelRequest(
+              sourceId: 'pixiv',
+              uri: 'novel:6006',
+              title: '分页回退测试',
+              contentText: longText,
+            ),
+            preferences: prefs,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Rust 小说核心未加载'), findsNothing);
+    expect(find.byKey(const ValueKey('novel_reader_pages')), findsOneWidget);
+    expect(find.textContaining('1/'), findsOneWidget);
+
+    tester.view.physicalSize = const Size(1200, 800);
+    prefs.setReadingMode(NovelReadingMode.dualPage);
+    await tester.pumpAndSettle();
+    expect(find.text('Rust 小说核心未加载'), findsNothing);
+    expect(find.byKey(const ValueKey('novel_reader_pages')), findsOneWidget);
+  });
+
+  testWidgets('全局 VenireShapeScope 驱动阅读器按钮形态并杜绝普通圆角矩形', (tester) async {
+    final prefs = NovelReaderTypographyPreferences();
+    addTearDown(prefs.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: VenireShapeScope(
+          config: const VenireShapeConfig(
+            morphEnabled: true,
+            randomTrigger: VenireShapeRandomTrigger.fixed,
+            fixedHeroPreset: VenireShapePreset.cookie12Sided,
+          ),
+          child: Scaffold(
+            body: NovelReaderView(
+              request: const OpenNovelRequest(
+                sourceId: 'pixiv',
+                uri: 'novel:7007',
+                title: '全局形状测试',
+                contentText: '正文内容测试。',
+              ),
+              preferences: prefs,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final fab = find.byKey(const ValueKey('novel_reader_typography_btn'));
+    expect(fab, findsOneWidget);
+    expect(
+      find.descendant(of: fab, matching: find.byType(ClipPath)),
+      findsOneWidget,
+    );
   });
 }

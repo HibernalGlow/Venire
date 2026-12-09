@@ -10,6 +10,7 @@ workspace:
   - flutter/packages/venire_diagnostics
   - flutter/packages/venire_translation
   - flutter/packages/venire_runtime
+  - flutter/packages/venire_shapes
   - flutter/packages/venire_design_system
   - flutter/packages/venire_gesture_commands
   - flutter/packages/venire_settings_kit

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:venire_design_system/venire_design_system.dart';
+import 'package:venire_shapes/venire_shapes.dart';
 
 /// Material 3 Expressive 紧凑左上角返回与标题浮岛：
 /// - 贴齐 16dp 左安全边距（不再对带原生标题栏的 macOS 窗口误加 74dp 空白）；
@@ -62,26 +63,16 @@ class NovelFloatingHeaderPill extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (!reserveTopTrailingSpace && canPop) ...[
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(18),
-                        boxShadow: [
-                          BoxShadow(
-                            color: scheme.shadow.withValues(alpha: 0.16),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: M3EIconButton(
-                        key: const ValueKey('novel_reader_back_btn'),
-                        tooltip: '返回',
-                        variant: M3EIconButtonVariant.filled,
-                        shape: M3EIconButtonShapeVariant.square,
-                        size: M3EIconButtonSize.md,
-                        icon: const Icon(Icons.arrow_back_rounded),
-                        onPressed: onBack,
-                      ),
+                    VenireShapedButton(
+                      key: const ValueKey('novel_reader_back_btn'),
+                      tooltip: '返回',
+                      surface: VenireShapeSurface.hero,
+                      salt: 0,
+                      size: 46,
+                      backgroundColor: scheme.primary,
+                      foregroundColor: scheme.onPrimary,
+                      icon: const Icon(Icons.arrow_back_rounded),
+                      onPressed: onBack,
                     ),
                     const SizedBox(width: 10),
                   ],
@@ -94,7 +85,7 @@ class NovelFloatingHeaderPill extends StatelessWidget {
                         ),
                         elevation: 8,
                         shadowColor: scheme.shadow.withValues(alpha: 0.20),
-                        shape: StadiumBorder(
+                        shape: VenireShapeTokens.pill(
                           side: BorderSide(
                             color: scheme.outlineVariant.withValues(
                               alpha: 0.36,
@@ -109,14 +100,12 @@ class NovelFloatingHeaderPill extends StatelessWidget {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Container(
-                                  width: 32,
-                                  height: 32,
-                                  decoration: BoxDecoration(
-                                    color: scheme.secondaryContainer,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  alignment: Alignment.center,
+                                VenireShapedBox(
+                                  surface: VenireShapeSurface.badge,
+                                  salt: 1,
+                                  width: 34,
+                                  height: 34,
+                                  color: scheme.secondaryContainer,
                                   child: Icon(
                                     Icons.menu_book_rounded,
                                     size: 16,
@@ -290,8 +279,8 @@ class NovelFloatingSideRail extends StatelessWidget {
                     color: scheme.surfaceContainerHigh.withValues(alpha: 0.94),
                     elevation: 8,
                     shadowColor: scheme.shadow.withValues(alpha: 0.22),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(28),
+                    shape: VenireShapeTokens.all(
+                      VenireShapeTokens.extraLargeIncreased,
                       side: BorderSide(
                         color: scheme.outlineVariant.withValues(alpha: 0.30),
                       ),
@@ -319,8 +308,8 @@ class NovelFloatingSideRail extends StatelessWidget {
                   color: scheme.surfaceContainerHigh.withValues(alpha: 0.95),
                   elevation: 10,
                   shadowColor: scheme.shadow.withValues(alpha: 0.24),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(32),
+                  shape: VenireShapeTokens.all(
+                    VenireShapeTokens.sheetTop,
                     side: BorderSide(
                       color: scheme.outlineVariant.withValues(alpha: 0.32),
                     ),
@@ -418,26 +407,17 @@ class NovelFloatingSideRail extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                        color: scheme.primary.withValues(alpha: 0.28),
-                        blurRadius: 16,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: M3EIconButton(
-                    key: const ValueKey('novel_reader_typography_btn'),
-                    tooltip: '排版与主题',
-                    variant: M3EIconButtonVariant.filled,
-                    shape: M3EIconButtonShapeVariant.square,
-                    size: M3EIconButtonSize.lg,
-                    icon: const Icon(Icons.palette_outlined),
-                    onPressed: onOpenTypography,
-                  ),
+                VenireShapedButton(
+                  key: const ValueKey('novel_reader_typography_btn'),
+                  tooltip: '排版与主题',
+                  surface: VenireShapeSurface.hero,
+                  salt: 2,
+                  size: 56,
+                  backgroundColor: scheme.primary,
+                  foregroundColor: scheme.onPrimary,
+                  shadowColor: scheme.primary,
+                  icon: const Icon(Icons.palette_outlined),
+                  onPressed: onOpenTypography,
                 ),
               ],
             ),
@@ -487,7 +467,7 @@ class NovelCompactFloatingToolbar extends StatelessWidget {
             color: scheme.surfaceContainerHigh.withValues(alpha: 0.96),
             elevation: 8,
             shadowColor: scheme.shadow.withValues(alpha: 0.22),
-            shape: StadiumBorder(
+            shape: VenireShapeTokens.pill(
               side: BorderSide(
                 color: scheme.outlineVariant.withValues(alpha: 0.30),
               ),
@@ -552,26 +532,17 @@ class NovelCompactFloatingToolbar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              boxShadow: [
-                BoxShadow(
-                  color: scheme.primary.withValues(alpha: 0.28),
-                  blurRadius: 14,
-                  offset: const Offset(0, 5),
-                ),
-              ],
-            ),
-            child: M3EIconButton(
-              key: const ValueKey('novel_reader_typography_btn'),
-              tooltip: '排版与主题',
-              variant: M3EIconButtonVariant.filled,
-              shape: M3EIconButtonShapeVariant.square,
-              size: M3EIconButtonSize.md,
-              icon: const Icon(Icons.palette_outlined),
-              onPressed: onOpenTypography,
-            ),
+          VenireShapedButton(
+            key: const ValueKey('novel_reader_typography_btn'),
+            tooltip: '排版与主题',
+            surface: VenireShapeSurface.hero,
+            salt: 2,
+            size: 48,
+            backgroundColor: scheme.primary,
+            foregroundColor: scheme.onPrimary,
+            shadowColor: scheme.primary,
+            icon: const Icon(Icons.palette_outlined),
+            onPressed: onOpenTypography,
           ),
         ],
       ),
