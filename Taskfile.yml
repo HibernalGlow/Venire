@@ -17,6 +17,12 @@ version: '3'
 #   task hmr                 以 debug + --hot 启动聚合壳，支持热重载（ENTRY=rossi|ptilo 指定入口）
 #   task hmr:rossi           从 vendor/rossi 以 debug + --hot 启动独立 Rossi，支持热重载
 #   task hmr:ptilo           从 vendor/ptilo/flutter 以 debug + --hot 启动独立版 Flutter Ptilo，支持热重载
+#   以上三个 hmr 任务启动前都会先清理残留实例：Runner 的 AppDelegate 对
+#   ~/Library/Application Support/<bundle-id>/.launch.lock 做 flock(LOCK_EX|LOCK_NB)，
+#   抢不到锁就静默 NSApp.terminate(nil)（rc=0、无日志），flutter run 只会看到
+#   「Lost connection to device」。关窗口不退出（applicationShouldTerminateAfterLastWindowClosed
+#   返回 false）留下的孤儿实例会一直占着锁，必须清掉才能起新的 HMR 会话。
+#   不想清理时传 REAP=false。
 #   task build:macos         编译 macOS release 版 AOT 应用（含 Ptilo FRB 嵌入校验）
 #   task build:macos:dmg     出 macOS release DMG → build/dist/Venire-macOS.dmg
 #   task build:apk           出 Android release APK（arm64，发布 key 签名）
@@ -159,20 +165,64 @@ tasks:
   hmr:
     desc: 以 debug + --hot 启动聚合壳，支持热重载（ENTRY=rossi|ptilo 指定入口；终端按 r 热重载 / R 热重启）
     dir: flutter/apps/unified
+    deps:
+      - task: _reap:stale
+        vars: { APP: venire_unified }
     cmds:
       - '{{.FLUTTER}} run --debug --hot -d macos --dart-define=VENIRE_ENTRY={{.ENTRY}}'
 
   hmr:rossi:
     desc: 从 vendor/rossi 以 debug + --hot 启动独立 Rossi（macOS；终端按 r 热重载 / R 热重启）
     dir: vendor/rossi
+    deps:
+      - task: _reap:stale
+        vars: { APP: Rossi }
     cmds:
       - '{{.FLUTTER}} run --debug --hot -d macos'
 
   hmr:ptilo:
     desc: 从 vendor/ptilo/flutter 以 debug + --hot 启动独立版 Flutter Ptilo（macOS；Compose 版请用 dev:ptilo）
     dir: vendor/ptilo/flutter
+    deps:
+      - task: _reap:stale
+        vars: { APP: Ptilo }
     cmds:
       - '{{.FLUTTER}} run --debug --hot -d macos'
+
+  _reap:stale:
+    desc: 内部任务——清理占着单实例锁的残留 app 实例（REAP=false 可跳过）
+    internal: true
+    silent: true
+    vars:
+      REAP: 'true'
+    cmds:
+      # 注意：go-task 默认用内嵌 gosh 解释器，它的 kill 内建返回 0 但不真发信号；
+      # 这里必须用外部二进制 pkill/pgrep，否则清理会静默失败。
+      - |
+        if [ "{{.REAP}}" = "false" ]; then
+          echo "[reap] 已跳过残留实例清理（REAP=false）"
+          exit 0
+        fi
+        stale=$(pgrep -x '{{.APP}}' 2>/dev/null || true)
+        if [ -z "$stale" ]; then
+          exit 0
+        fi
+        echo "[reap] 清理残留 {{.APP}} 实例: $(echo $stale | tr '\n' ' ')"
+        pkill -x '{{.APP}}' 2>/dev/null || true
+        for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+          pgrep -x '{{.APP}}' >/dev/null 2>&1 || break
+          sleep 0.3
+        done
+        if pgrep -x '{{.APP}}' >/dev/null 2>&1; then
+          echo "[reap] 优雅退出超时，强制结束"
+          pkill -9 -x '{{.APP}}' 2>/dev/null || true
+          sleep 0.5
+        fi
+        if pgrep -x '{{.APP}}' >/dev/null 2>&1; then
+          echo "[reap] 警告：{{.APP}} 仍在运行，单实例锁可能未释放"
+          exit 1
+        fi
+        echo "[reap] 单实例锁已释放"
 
   dev:unified:
     desc: 运行聚合版（默认 --profile；入口可通过 ENTRY=rossi|ptilo 动态指定）
@@ -318,6 +368,9 @@ tasks:
     cmds:
       - |
         set -euo pipefail
+        # Android SDK/NDK 推导并导出：vendor/rossi 的 native assets hook 只认环境变量，
+        # 不读 android/local.properties，缺 ANDROID_HOME 会在 Rust 交叉编译前直接 Hard-fail。
+        . "{{.ROOT_DIR}}/tools/android_env.sh"
         # versionCode 必须高于已发布版本，否则 Android 直接判降级（INSTALL_FAILED_VERSION_DOWNGRADE）。
         # pubspec 写 `version: x.y.z+<code>`，构建前打印，避免白打。
         VERSION_LINE=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml)
@@ -370,6 +423,8 @@ tasks:
     cmds:
       - |
         set -euo pipefail
+        # Android SDK/NDK 推导并导出（同 build:ptilo:apk，见 tools/android_env.sh）。
+        . "{{.ROOT_DIR}}/tools/android_env.sh"
         # versionCode 必须高于已发布版本（当前已发布 2002），否则 Android 判降级。
         VERSION_LINE=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml)
         case "$VERSION_LINE" in
@@ -467,6 +522,8 @@ tasks:
     cmds:
       - |
         set -euo pipefail
+        # Android SDK/NDK 推导并导出（见 tools/android_env.sh）。
+        . "{{.ROOT_DIR}}/tools/android_env.sh"
         # 签名材料缺失时 Gradle 会静默回退 debug 签名（包能装，但覆盖不了已装正式包），
         # 这里只告警不阻断：本机验收包照常可出。
         if [ ! -f android/key.properties ] && [ ! -f ../../../vendor/rossi/android/key.properties ]; then
