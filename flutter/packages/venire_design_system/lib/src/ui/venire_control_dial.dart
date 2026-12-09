@@ -642,10 +642,40 @@ class VenireControlDialPreview<T> extends StatelessWidget {
             : edgeInset + thumbSize / 2;
         final centerY = h - 16 - thumbSize / 2;
 
-        final count = petals.length;
-        final angleDiff = count <= 3 ? 45.0 : 32.0;
-        final midAngle = anchoredRight ? 135.0 : 45.0;
-        final startAngle = midAngle - (count - 1) * angleDiff / 2;
+        // Place each petal at the direction its swipe gesture uses (0/45/90°,
+        // mirrored when docked right); the swipe-less extra petal sits past 90°.
+        double mirror(double deg) => anchoredRight ? 180.0 - deg : deg;
+        final slots =
+            <
+                  ({
+                    VenireControlDialActionSpec<T> spec,
+                    double deg,
+                    bool highlight,
+                  })
+                >[
+                  (
+                    spec: actionSpecBuilder(bindings.horizontalAction),
+                    deg: mirror(0),
+                    highlight: false,
+                  ),
+                  (
+                    spec: actionSpecBuilder(bindings.diagonalAction),
+                    deg: mirror(45),
+                    highlight: true,
+                  ),
+                  (
+                    spec: actionSpecBuilder(bindings.upAction),
+                    deg: mirror(90),
+                    highlight: false,
+                  ),
+                  (
+                    spec: actionSpecBuilder(bindings.extraAction),
+                    deg: mirror(112.5),
+                    highlight: false,
+                  ),
+                ]
+                .where((slot) => !slot.spec.isNone)
+                .toList(growable: false);
 
         return Stack(
           clipBehavior: Clip.none,
@@ -668,14 +698,14 @@ class VenireControlDialPreview<T> extends StatelessWidget {
                 ),
               ),
             ),
-            for (var i = 0; i < count; i++)
+            for (final slot in slots)
               () {
-                final deg = startAngle + i * angleDiff;
+                final deg = slot.deg;
                 final rad = deg * math.pi / 180.0;
                 // Flutter 坐标系 Y 向下，向上为 -sin
                 final px = centerX + math.cos(rad) * visualRadius;
                 final py = centerY - math.sin(rad) * visualRadius;
-                final spec = petals[i];
+                final spec = slot.spec;
                 return AnimatedPositioned(
                   duration: VenireMotion.fastEffects,
                   curve: VenireMotion.fastSpatialCurve,
@@ -687,7 +717,7 @@ class VenireControlDialPreview<T> extends StatelessWidget {
                     message: spec.label,
                     child: DecoratedBox(
                       decoration: ShapeDecoration(
-                        color: i == 1
+                        color: slot.highlight
                             ? scheme.primaryContainer
                             : scheme.surfaceContainerHigh,
                         shape: RoundedSuperellipseBorder(
@@ -695,7 +725,7 @@ class VenireControlDialPreview<T> extends StatelessWidget {
                             visualPetalSize * 0.34,
                           ),
                           side: BorderSide(
-                            color: i == 1
+                            color: slot.highlight
                                 ? scheme.primary.withValues(alpha: 0.45)
                                 : scheme.outlineVariant.withValues(alpha: 0.5),
                           ),
@@ -704,7 +734,7 @@ class VenireControlDialPreview<T> extends StatelessWidget {
                       child: Icon(
                         spec.icon,
                         size: visualPetalSize * 0.5,
-                        color: i == 1
+                        color: slot.highlight
                             ? scheme.onPrimaryContainer
                             : scheme.onSurface,
                       ),
