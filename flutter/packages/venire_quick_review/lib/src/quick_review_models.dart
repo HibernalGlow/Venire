@@ -691,7 +691,7 @@ final class QuickReviewController extends ChangeNotifier {
   /// GAP-REV-006: 复合已读键 `{sourceId}:{workType}:{workId}` 与页级已见追踪。
   static String compositeWorkKey(
     String workId, {
-    String sourceId = 'pixiv',
+    required String sourceId,
     String workType = 'illust',
   }) {
     if (workId.contains(':')) return workId;
@@ -813,7 +813,7 @@ final class QuickReviewController extends ChangeNotifier {
     String workId,
     int pageIndex,
     int pageCount, {
-    String sourceId = 'pixiv',
+    required String sourceId,
     String workType = 'illust',
   }) {
     final key = (sourceId == 'pixiv' && workType == 'illust')
