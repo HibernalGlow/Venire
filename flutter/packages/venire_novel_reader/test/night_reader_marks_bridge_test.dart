@@ -1,5 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:night_reader/core/database/app_database.dart';
 import 'package:night_reader/core/database/dao/bookmark_dao.dart';
 import 'package:night_reader/core/database/dao/highlight_dao.dart';
@@ -30,6 +31,7 @@ final class _FakeSync {
 }
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   late AppDatabase db;
   late BookmarkDao bookmarks;
   late HighlightDao highlights;
@@ -42,7 +44,8 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 50));
+  Future<void> settle() =>
+      Future<void>.delayed(const Duration(milliseconds: 50));
 
   Bookmark mark(int offset) => Bookmark(
     id: 0,
@@ -113,7 +116,9 @@ void main() {
     );
     await settle();
     expect(fake.savedHighlights, hasLength(1));
-    await highlights.upsertAll([added.copyWith(color: HighlightColor.values.last)]);
+    await highlights.upsertAll([
+      added.copyWith(color: HighlightColor.values.last),
+    ]);
     await settle();
     expect(fake.savedHighlights, hasLength(2));
     await highlights.deleteByIds([added.id]);

@@ -201,10 +201,12 @@ class NovelTypographySettingsPanel extends StatefulWidget {
     this.initialSection = 0,
     this.compact = false,
     this.nightSettings,
+    this.onOpenFullSettings,
   });
 
   /// 内嵌 Night Reader 会话的设置 controller；有它时显示「进阶」分区。
   final ReaderSettingsController? nightSettings;
+  final VoidCallback? onOpenFullSettings;
   final NovelReaderTypographyPreferences preferences;
   final int initialSection;
   final bool compact;
@@ -251,7 +253,10 @@ class _NovelTypographySettingsPanelState
           _ =>
             widget.nightSettings == null
                 ? _buildAssistSection(context)
-                : NovelAdvancedReaderSettings(settings: widget.nightSettings!),
+                : NovelAdvancedReaderSettings(
+                    settings: widget.nightSettings!,
+                    onOpenFullSettings: widget.onOpenFullSettings,
+                  ),
         };
         if (widget.compact) {
           return Column(

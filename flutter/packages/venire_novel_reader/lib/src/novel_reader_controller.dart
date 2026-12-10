@@ -43,15 +43,10 @@ class NovelReaderController {
   }) async {
     final key = BigInt.from(styleKey);
     final reqs = _list(
-      await rust.layoutMeasureRequests(
-        handle: _h,
-        width: width,
-        styleKey: key,
-      ),
+      await rust.layoutMeasureRequests(handle: _h, width: width, styleKey: key),
     );
     final results = <String, Object?>{
-      for (final r in reqs)
-        '${r['block_index']}': _toWire(measure(r)),
+      for (final r in reqs) '${r['block_index']}': _toWire(measure(r)),
     };
     return _list(
       await rust.paginate(
@@ -74,28 +69,26 @@ class NovelReaderController {
     String query, {
     bool regex = false,
     bool caseSensitive = false,
-  }) async =>
-      _obj(
-        await rust.search(
-          handle: _h,
-          query: query,
-          regex: regex,
-          caseSensitive: caseSensitive,
-        ),
-      );
+  }) async => _obj(
+    await rust.search(
+      handle: _h,
+      query: query,
+      regex: regex,
+      caseSensitive: caseSensitive,
+    ),
+  );
 
   /// 句级朗读切分（ADR-0025 §2.1）：从 [offset] 起切分朗读句子。
   Future<List<Map<String, Object?>>> speechFrom(
     int offset, {
     int limit = 1800,
-  }) async =>
-      _list(
-        await rust.speechFrom(
-          handle: _h,
-          offset: offset < 0 ? 0 : offset,
-          limit: limit,
-        ),
-      );
+  }) async => _list(
+    await rust.speechFrom(
+      handle: _h,
+      offset: offset < 0 ? 0 : offset,
+      limit: limit,
+    ),
+  );
 
   Future<String> anchorAt(int offset) =>
       rust.anchorAt(handle: _h, offset: offset);
@@ -111,10 +104,10 @@ class NovelReaderController {
   }
 
   static Map<String, Object?> _toWire(Map<String, Object?> m) => {
-        'line_breaks': m['lineBreaks'] ?? const <int>[],
-        'line_heights': m['lineHeights'] ?? const <double>[],
-        'height': m['height'] ?? 0.0,
-      };
+    'line_breaks': m['lineBreaks'] ?? const <int>[],
+    'line_heights': m['lineHeights'] ?? const <double>[],
+    'height': m['height'] ?? 0.0,
+  };
 
   static Map<String, Object?> _obj(String raw) {
     final d = jsonDecode(raw);
@@ -124,7 +117,10 @@ class NovelReaderController {
   static List<Map<String, Object?>> _list(String raw) {
     final d = jsonDecode(raw);
     return d is List
-        ? [for (final e in d) if (e is Map) Map<String, Object?>.from(e)]
+        ? [
+            for (final e in d)
+              if (e is Map) Map<String, Object?>.from(e),
+          ]
         : const [];
   }
 }

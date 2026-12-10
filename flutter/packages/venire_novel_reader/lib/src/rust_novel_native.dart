@@ -20,7 +20,9 @@ Future<bool> ensureVenireNovelRustInitialized({String? libraryPath}) {
         continue;
       }
       try {
-        await VenireNovelRustLib.init(externalLibrary: ExternalLibrary.open(path));
+        await VenireNovelRustLib.init(
+          externalLibrary: ExternalLibrary.open(path),
+        );
         return true;
       } catch (_) {
         // 尝试下一个候选路径
@@ -54,7 +56,9 @@ List<String> _candidates(String? explicit) {
   if (Platform.isMacOS) out.add('$exeDir/../Frameworks/$name');
   final target = Platform.environment['CARGO_TARGET_DIR']?.trim();
   if (target != null && target.isNotEmpty) {
-    out..add('$target/release/$name')..add('$target/debug/$name');
+    out
+      ..add('$target/release/$name')
+      ..add('$target/debug/$name');
   }
   out
     ..add('/Volumes/BOX/rossi-target/release/$name')

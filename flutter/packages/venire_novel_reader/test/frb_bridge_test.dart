@@ -1,19 +1,21 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:venire_novel_reader/venire_novel_reader.dart';
 
 /// 等宽假测量器：每行 floor(width / font) 码元。
 NovelMeasurer mono(double font, Map<int, int> lens) => (req) {
-      final len = lens[req['block_index']] ?? 1;
-      final cpl = ((req['width'] as num) / font).floor().clamp(1, 1 << 20);
-      final breaks = [for (var d = 0; d < (len < 1 ? 1 : len); d += cpl) d];
-      return {
-        'lineBreaks': breaks,
-        'lineHeights': [for (final _ in breaks) font * 1.5],
-        'height': font * 1.5 * breaks.length,
-      };
-    };
+  final len = lens[req['block_index']] ?? 1;
+  final cpl = ((req['width'] as num) / font).floor().clamp(1, 1 << 20);
+  final breaks = [for (var d = 0; d < (len < 1 ? 1 : len); d += cpl) d];
+  return {
+    'lineBreaks': breaks,
+    'lineHeights': [for (final _ in breaks) font * 1.5],
+    'height': font * 1.5 * breaks.length,
+  };
+};
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   setUpAll(() async {
     expect(await ensureVenireNovelRustInitialized(), isTrue);
   });

@@ -28,7 +28,10 @@ NovelMeasurer nightReaderMeasurer({
   return (req) {
     final index = (req['block_index'] as num).toInt();
     final full = texts[index] ?? '';
-    final from = ((req['display_from'] as num?)?.toInt() ?? 0).clamp(0, full.length);
+    final from = ((req['display_from'] as num?)?.toInt() ?? 0).clamp(
+      0,
+      full.length,
+    );
     final width = (req['width'] as num).toDouble();
     final breaks = <int>[from];
     var cursor = from;
