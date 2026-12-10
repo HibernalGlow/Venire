@@ -117,4 +117,62 @@ void main() {
       expect(actions, ['horizontal', 'tap']);
     },
   );
+
+  testWidgets('supports expanding beyond 4 radial slots (6-slot swipe)', (
+    tester,
+  ) async {
+    final actions = <String>[];
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: VenireControlDialCanvas(
+            child: VenireControlDial<String>(
+              dialKey: _dial,
+              isPhone: true,
+              bindings: VenireControlDialBindings(
+                placement: VenireControlDialPlacement.dialBottomLeft,
+                tapAction: 'tap',
+                radialActions: const [
+                  'slot_0',
+                  'slot_1',
+                  'slot_2',
+                  'slot_3',
+                  'slot_4',
+                  'slot_5',
+                ],
+                longPressDelayMs: 200,
+                hapticsEnabled: false,
+              ),
+              actionSpecBuilder: (action) => VenireControlDialActionSpec(
+                value: action,
+                label: action,
+                icon: Icons.circle_outlined,
+              ),
+              onDispatchAction: actions.add,
+              bottomBarBuilder: (_, {required compactCorner}) =>
+                  const SizedBox(),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final center = tester.getCenter(find.byKey(_dial));
+    for (final (offset, expected) in const [
+      (Offset(85, 14), 'slot_0'),
+      (Offset(0, -85), 'slot_4'),
+      (Offset(-42, -74), 'slot_5'),
+    ]) {
+      final drag = await tester.startGesture(center);
+      await drag.moveBy(offset);
+      await drag.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpAndSettle();
+      expect(actions.last, expected);
+    }
+    expect(actions, ['slot_0', 'slot_4', 'slot_5']);
+  });
 }

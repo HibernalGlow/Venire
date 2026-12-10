@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../energy/venire_energy_theme.dart';
-import '../energy/widgets/energy_decorators.dart';
 import '../expressive_motion.dart';
 import '../expressive_shapes.dart';
 import '../motion/venire_motion_theme.dart';
@@ -99,7 +98,7 @@ class VenireSegmentItem<T> {
 
 /// M3E 分段胶囊切换器（参考 Rossi `CalmPillTabs` / `CalmSegmentedControl`）：
 /// - 选中项呈现 M3E `primaryContainer` 胶囊底色与平滑过渡；
-/// - EnergyUI 主题下按分段索引分配多色能量渐变胶囊（4 官方主色 + 2 辅色）；
+/// - EnergyUI 主题下保持克制的中性墨色胶囊（不替换为高饱和彩色高亮）；
 /// - 兼顾触屏与桌面高密度点击热区。
 class VenireSegmentedTabs<T> extends StatelessWidget {
   const VenireSegmentedTabs({
@@ -134,10 +133,9 @@ class VenireSegmentedTabs<T> extends StatelessWidget {
       child: Row(
         mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
         children: [
-          for (final (index, item) in items.indexed)
+          for (final item in items)
             _buildTab(
               context: context,
-              index: index,
               item: item,
               isSelected: item.value == selected,
               scheme: scheme,
@@ -151,26 +149,15 @@ class VenireSegmentedTabs<T> extends StatelessWidget {
 
   Widget _buildTab({
     required BuildContext context,
-    required int index,
     required VenireSegmentItem<T> item,
     required bool isSelected,
     required ColorScheme scheme,
     required TextTheme textTheme,
     required Duration duration,
   }) {
-    final energy = Theme.of(context).extension<VenireEnergyTheme>();
-    final family = energy != null
-        ? VenireEnergyAccentFamily.forIndex(index)
-        : null;
-    final isEnergySelected = family != null && isSelected;
-    final fg = isEnergySelected
-        ? family.onPillForeground
-        : (isSelected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant);
-    final iconColor = isEnergySelected
-        ? family.onPillForeground
-        : (family != null
-              ? family.restingTint(scheme.onSurfaceVariant, energy!.brightness)
-              : fg);
+    final fg = isSelected
+        ? scheme.onPrimaryContainer
+        : scheme.onSurfaceVariant;
     final child = InkWell(
       onTap: () => onSelected(item.value),
       borderRadius: BorderRadius.circular(VenireShapes.full),
@@ -182,25 +169,7 @@ class VenireSegmentedTabs<T> extends StatelessWidget {
           vertical: compact ? 6 : 8,
         ),
         decoration: BoxDecoration(
-          color: isEnergySelected
-              ? null
-              : (isSelected ? scheme.primaryContainer : Colors.transparent),
-          gradient: isEnergySelected
-              ? LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: family.pillGradient,
-                )
-              : null,
-          boxShadow: isEnergySelected
-              ? [
-                  BoxShadow(
-                    color: family.ambientGlow.withValues(alpha: 0.36),
-                    blurRadius: 11,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
+          color: isSelected ? scheme.primaryContainer : Colors.transparent,
           borderRadius: BorderRadius.circular(VenireShapes.full),
         ),
         child: Row(
@@ -208,7 +177,7 @@ class VenireSegmentedTabs<T> extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (item.icon != null) ...[
-              Icon(item.icon, size: compact ? 15 : 16, color: iconColor),
+              Icon(item.icon, size: compact ? 15 : 16, color: fg),
               const SizedBox(width: 5),
             ],
             Flexible(

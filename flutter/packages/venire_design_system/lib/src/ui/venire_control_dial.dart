@@ -10,12 +10,24 @@ import 'package:pie_menu/pie_menu.dart';
 import '../expressive_motion.dart';
 import '../expressive_shapes.dart';
 import '../venire_more_menu.dart';
+import '../venire_prism_motion.dart';
 import 'venire_chips_and_badges.dart';
 import 'venire_connected_button_group.dart';
 import 'venire_surface.dart';
 
 part 'venire_control_dial_customizer.dart';
 part 'venire_control_dial_swipe.dart';
+
+/// 为包含 [VenireControlDial] 的页面或工作区提供必需的径向菜单画布作用域。
+/// 业务模块可直接包裹此组件，无需直接依赖底层 `pie_menu` 包。
+class VenireControlDialCanvas extends StatelessWidget {
+  const VenireControlDialCanvas({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => PieCanvas(child: child);
+}
 
 /// 通用悬浮轮盘 / 底栏操控形态与停靠位置（供 Ptilo / Rossi / Fushi 等全平台复用）。
 enum VenireControlDialPlacement {
@@ -84,36 +96,75 @@ class VenireControlDialActionSpec<T> {
   final bool isNone;
 }
 
-/// 轮盘通用绑定与手感参数模型（领域无关）。
+/// 计算径向扇叶在内侧坐标系下的角度分布（0° 为水平向内，90° 为正上方，>90° 为越过正上方）：
+/// - 1..4 个扇叶保留经典 0° / 45° / 90° / 115° 手感；
+/// - 5..8 个扇叶在 -10°..120° 扇区内均匀展开，避免挤压重叠。
+List<double> computeVenireDialInwardAngles(int count) {
+  if (count <= 0) return const [];
+  return switch (count) {
+    1 => const [45.0],
+    2 => const [15.0, 75.0],
+    3 => const [0.0, 45.0, 90.0],
+    4 => const [0.0, 45.0, 90.0, 115.0],
+    _ => List<double>.generate(
+      count,
+      (i) => -10.0 + (130.0 * i) / (count - 1),
+      growable: false,
+    ),
+  };
+}
+
+/// 轮盘通用绑定与手感参数模型（领域无关，支持 1..8 个可拓展径向扇叶槽位 + 1 个中心单击动作）。
 @immutable
 class VenireControlDialBindings<T> {
-  const VenireControlDialBindings({
+  VenireControlDialBindings({
     required this.placement,
     required this.tapAction,
-    required this.horizontalAction,
-    required this.diagonalAction,
-    required this.upAction,
-    required this.extraAction,
+    List<T>? radialActions,
+    T? horizontalAction,
+    T? diagonalAction,
+    T? upAction,
+    T? extraAction,
     this.radius = 92.0,
     this.buttonSize = 52.0,
     this.longPressDelayMs = 140,
     this.hapticsEnabled = true,
-  });
+  }) : radialActions = List<T>.unmodifiable(
+         (radialActions ??
+                 <T>[
+                   if (horizontalAction != null) horizontalAction,
+                   if (diagonalAction != null) diagonalAction,
+                   if (upAction != null) upAction,
+                   if (extraAction != null) extraAction,
+                 ])
+             .take(maxRadialSlots),
+       );
+
+  static const int minRadialSlots = 1;
+  static const int maxRadialSlots = 8;
 
   final VenireControlDialPlacement placement;
   final T tapAction;
-  final T horizontalAction;
-  final T diagonalAction;
-  final T upAction;
-  final T extraAction;
+
+  /// 按内侧水平 (0°) -> 斜向 -> 正上 (90°) -> 拓展顺序排列的径向扇叶动作列表（最多 8 个）。
+  final List<T> radialActions;
   final double radius;
   final double buttonSize;
   final int longPressDelayMs;
   final bool hapticsEnabled;
 
+  /// 向后兼容的前 4 个快捷槽位读取。
+  T get horizontalAction =>
+      radialActions.isNotEmpty ? radialActions[0] : tapAction;
+  T get diagonalAction =>
+      radialActions.length > 1 ? radialActions[1] : tapAction;
+  T get upAction => radialActions.length > 2 ? radialActions[2] : tapAction;
+  T get extraAction => radialActions.length > 3 ? radialActions[3] : tapAction;
+
   VenireControlDialBindings<T> copyWith({
     VenireControlDialPlacement? placement,
     T? tapAction,
+    List<T>? radialActions,
     T? horizontalAction,
     T? diagonalAction,
     T? upAction,
@@ -122,23 +173,127 @@ class VenireControlDialBindings<T> {
     double? buttonSize,
     int? longPressDelayMs,
     bool? hapticsEnabled,
-  }) => VenireControlDialBindings<T>(
-    placement: placement ?? this.placement,
-    tapAction: tapAction ?? this.tapAction,
-    horizontalAction: horizontalAction ?? this.horizontalAction,
-    diagonalAction: diagonalAction ?? this.diagonalAction,
-    upAction: upAction ?? this.upAction,
-    extraAction: extraAction ?? this.extraAction,
-    radius: radius ?? this.radius,
-    buttonSize: buttonSize ?? this.buttonSize,
-    longPressDelayMs: longPressDelayMs ?? this.longPressDelayMs,
-    hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
-  );
+  }) {
+    final nextRadial = radialActions != null
+        ? List<T>.of(radialActions.take(maxRadialSlots))
+        : List<T>.of(this.radialActions);
+
+    void setLegacySlot(int index, T? value) {
+      if (value == null) return;
+      while (nextRadial.length <= index) {
+        nextRadial.add(tapAction ?? this.tapAction);
+      }
+      nextRadial[index] = value;
+    }
+
+    if (radialActions == null) {
+      setLegacySlot(0, horizontalAction);
+      setLegacySlot(1, diagonalAction);
+      setLegacySlot(2, upAction);
+      setLegacySlot(3, extraAction);
+    }
+
+    return VenireControlDialBindings<T>(
+      placement: placement ?? this.placement,
+      tapAction: tapAction ?? this.tapAction,
+      radialActions: nextRadial,
+      radius: radius ?? this.radius,
+      buttonSize: buttonSize ?? this.buttonSize,
+      longPressDelayMs: longPressDelayMs ?? this.longPressDelayMs,
+      hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
+    );
+  }
+
+  /// 通用 JSON 序列化，供各业务模块持久化与云同步复用。
+  Map<String, Object> toJson({
+    required String Function(T action) encodeAction,
+    bool includeLegacySlots = false,
+    T? fallbackNone,
+  }) {
+    final map = <String, Object>{
+      'placement': placement.storageKey,
+      'tap': encodeAction(tapAction),
+      'radialActions': [for (final a in radialActions) encodeAction(a)],
+      'radius': radius,
+      'buttonSize': buttonSize,
+      'longPressDelayMs': longPressDelayMs,
+      'hapticsEnabled': hapticsEnabled,
+    };
+    if (includeLegacySlots) {
+      T slotAt(int index) => index < radialActions.length
+          ? radialActions[index]
+          : (fallbackNone ?? tapAction);
+      map['horizontal'] = encodeAction(slotAt(0));
+      map['diagonal'] = encodeAction(slotAt(1));
+      map['up'] = encodeAction(slotAt(2));
+      map['extra'] = encodeAction(slotAt(3));
+    }
+    return map;
+  }
+
+  /// 通用 JSON 反序列化，兼容新版 `radialActions` 数组与旧版 4 槽位键。
+  static VenireControlDialBindings<T> fromJson<T>(
+    Map<String, dynamic> map, {
+    required VenireControlDialBindings<T> defaults,
+    required T Function(String? raw, T fallback) decodeAction,
+    required T noneAction,
+  }) {
+    final rawRadial = map['radialActions'];
+    final List<T> parsedRadial;
+    if (rawRadial is List && rawRadial.isNotEmpty) {
+      parsedRadial = [
+        for (final entry in rawRadial.take(maxRadialSlots))
+          decodeAction(entry?.toString(), noneAction),
+      ];
+    } else if (map.containsKey('horizontal') ||
+        map.containsKey('diagonal') ||
+        map.containsKey('up') ||
+        map.containsKey('extra') ||
+        map.containsKey('longPress')) {
+      T defaultSlot(int index) => index < defaults.radialActions.length
+          ? defaults.radialActions[index]
+          : noneAction;
+      parsedRadial = [
+        decodeAction(map['horizontal'] as String?, defaultSlot(0)),
+        decodeAction(map['diagonal'] as String?, defaultSlot(1)),
+        decodeAction(map['up'] as String?, defaultSlot(2)),
+        decodeAction(
+          (map['extra'] ?? map['longPress']) as String?,
+          defaultSlot(3),
+        ),
+      ];
+    } else {
+      parsedRadial = List<T>.of(defaults.radialActions);
+    }
+
+    return VenireControlDialBindings<T>(
+      placement: VenireControlDialPlacement.fromStorage(
+        map['placement'] as String?,
+      ),
+      tapAction: decodeAction(map['tap'] as String?, defaults.tapAction),
+      radialActions: parsedRadial,
+      radius: ((map['radius'] as num?)?.toDouble() ?? defaults.radius).clamp(
+        72.0,
+        128.0,
+      ),
+      buttonSize:
+          ((map['buttonSize'] as num?)?.toDouble() ?? defaults.buttonSize)
+              .clamp(42.0, 64.0),
+      longPressDelayMs:
+          ((map['longPressDelayMs'] as num?)?.toInt() ??
+                  defaults.longPressDelayMs)
+              .clamp(60, 400),
+      hapticsEnabled:
+          (map['hapticsEnabled'] as bool?) ?? defaults.hapticsEnabled,
+    );
+  }
 }
 
 /// Venire 公共 M3E Expressive 径向操控轮盘：
 /// - 统一封装 `PieMenu` 径向扇叶展开 + M3E 超椭圆拇指按钮 + 底部展开/紧凑条自动回落；
-/// - 任何业务模块只需提供动作枚举与 `actionSpecBuilder` 即可复用完整轮盘交互与设置自定义面板。
+/// - 支持 1..8 个可拓展径向按钮位置与全扇区方向直滑；
+/// - 未传 `bottomBarBuilder` 时，底部展开/紧凑条会自动同步渲染 `tapAction` 与全部 `radialActions`；
+/// - 任何业务模块（快速回顾、工作区气泡等）只需提供动作枚举与 `actionSpecBuilder` 即可复用。
 class VenireControlDial<T> extends StatelessWidget {
   const VenireControlDial({
     super.key,
@@ -146,7 +301,7 @@ class VenireControlDial<T> extends StatelessWidget {
     required this.isPhone,
     required this.actionSpecBuilder,
     required this.onDispatchAction,
-    required this.bottomBarBuilder,
+    this.bottomBarBuilder,
     this.dialKey,
     this.thumbBadgeCount = 0,
     this.bottomInset = 16.0,
@@ -156,7 +311,7 @@ class VenireControlDial<T> extends StatelessWidget {
   final bool isPhone;
   final VenireControlDialActionSpec<T> Function(T action) actionSpecBuilder;
   final ValueChanged<T> onDispatchAction;
-  final Widget Function(BuildContext context, {required bool compactCorner})
+  final Widget Function(BuildContext context, {required bool compactCorner})?
   bottomBarBuilder;
   final Key? dialKey;
   final int thumbBadgeCount;
@@ -172,7 +327,7 @@ class VenireControlDial<T> extends StatelessWidget {
           child: SafeArea(
             child: Padding(
               padding: EdgeInsets.only(bottom: bottomInset),
-              child: bottomBarBuilder(context, compactCorner: false),
+              child: _buildResolvedBottomBar(context, compactCorner: false),
             ),
           ),
         );
@@ -189,7 +344,7 @@ class VenireControlDial<T> extends StatelessWidget {
                 isRight ? 16 : 12,
                 bottomInset,
               ),
-              child: bottomBarBuilder(context, compactCorner: true),
+              child: _buildResolvedBottomBar(context, compactCorner: true),
             ),
           ),
         );
@@ -202,39 +357,119 @@ class VenireControlDial<T> extends StatelessWidget {
     }
   }
 
+  Widget _buildResolvedBottomBar(
+    BuildContext context, {
+    required bool compactCorner,
+  }) {
+    final customBuilder = bottomBarBuilder;
+    if (customBuilder != null) {
+      return customBuilder(context, compactCorner: compactCorner);
+    }
+    final scheme = Theme.of(context).colorScheme;
+    final tapSpec = actionSpecBuilder(bindings.tapAction);
+    final radialSpecs = <VenireControlDialActionSpec<T>>[
+      for (final action in bindings.radialActions) actionSpecBuilder(action),
+    ].where((spec) => !spec.isNone).toList(growable: false);
+
+    Widget buildIcon(VenireControlDialActionSpec<T> spec) {
+      if (spec.badgeCount <= 0) return Icon(spec.icon);
+      return Badge.count(count: spec.badgeCount, child: Icon(spec.icon));
+    }
+
+    VoidCallback? handlerFor(VenireControlDialActionSpec<T> spec) {
+      if (!spec.enabled || spec.isNone) return null;
+      return () {
+        if (bindings.hapticsEnabled) HapticFeedback.lightImpact();
+        onDispatchAction(spec.value);
+      };
+    }
+
+    final items = <ConnectedButtonItem>[
+      if (!tapSpec.isNone)
+        ConnectedButtonItem(
+          selected: true,
+          enabled: tapSpec.enabled,
+          tooltip: tapSpec.label,
+          icon: buildIcon(tapSpec),
+          label: !compactCorner && radialSpecs.length <= 5
+              ? Text(tapSpec.label)
+              : null,
+          onPressed: handlerFor(tapSpec),
+        ),
+      for (final spec in radialSpecs)
+        ConnectedButtonItem(
+          enabled: spec.enabled,
+          tooltip: spec.label,
+          icon: buildIcon(spec),
+          onPressed: handlerFor(spec),
+        ),
+    ];
+    if (items.isEmpty) return const SizedBox.shrink();
+
+    return Material(
+      key: dialKey,
+      color: scheme.surfaceContainerHigh,
+      elevation: 3,
+      shadowColor: scheme.shadow.withValues(alpha: 0.22),
+      shape: RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.circular(VenireShapes.full),
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.55)),
+      ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: compactCorner ? 6 : 8,
+          vertical: 6,
+        ),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: ConnectedButtonGroup(
+            size: compactCorner
+                ? ConnectedButtonSize.xs
+                : ConnectedButtonSize.s,
+            height: compactCorner ? 38 : 42,
+            style: ConnectedButtonStyle.tonal,
+            items: items,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildPieDial(BuildContext context, {required bool anchoredRight}) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final brightness = Theme.of(context).brightness;
 
-    // 扇叶按角度排列：
-    // - 右下角：90°(向上) -> 135°(45°斜向) -> 180°(平行横向) -> 扩展
-    // - 左下角：0°(平行横向) -> 45°(45°斜向) -> 90°(向上) -> 扩展
+    // 左下角从 0°(横向) 逆时针递增到上方；右下角镜像反转顺序以保持内侧横向 -> 斜向 -> 向上的对称手感。
     final orderedValues = anchoredRight
-        ? <T>[
-            bindings.upAction,
-            bindings.diagonalAction,
-            bindings.horizontalAction,
-            bindings.extraAction,
-          ]
-        : <T>[
-            bindings.horizontalAction,
-            bindings.diagonalAction,
-            bindings.upAction,
-            bindings.extraAction,
-          ];
+        ? bindings.radialActions.reversed.toList(growable: false)
+        : bindings.radialActions;
     final activeSpecs = <VenireControlDialActionSpec<T>>[
-      for (final val in orderedValues)
-        () {
-          final spec = actionSpecBuilder(val);
-          return spec;
-        }(),
+      for (final val in orderedValues) actionSpecBuilder(val),
     ].where((s) => !s.isNone).toList(growable: false);
 
-    final angleDiff = activeSpecs.length <= 3 ? 45.0 : 32.0;
-    final customAngle = anchoredRight ? 135.0 : 45.0;
-    final effectiveRadius = bindings.radius.clamp(72.0, 128.0);
-    final effectiveButtonSize = bindings.buttonSize.clamp(42.0, 64.0);
+    final count = activeSpecs.length;
+    final angleDiff = switch (count) {
+      <= 3 => 45.0,
+      4 => 32.0,
+      5 => 27.0,
+      6 => 24.0,
+      7 => 21.0,
+      _ => 19.0,
+    };
+    final customAngle = switch (count) {
+      <= 4 => anchoredRight ? 135.0 : 45.0,
+      5 => anchoredRight ? 130.0 : 50.0,
+      6 => anchoredRight ? 128.0 : 52.0,
+      _ => anchoredRight ? 125.0 : 55.0,
+    };
+    final baseRadius = bindings.radius.clamp(72.0, 128.0);
+    final effectiveRadius = count >= 6
+        ? math.max(baseRadius, (98.0 + (count - 5) * 9.0).clamp(72.0, 132.0))
+        : baseRadius;
+    final effectiveButtonSize = count >= 7
+        ? bindings.buttonSize.clamp(42.0, 52.0)
+        : bindings.buttonSize.clamp(42.0, 64.0);
     final effectiveDelay = Duration(
       milliseconds: bindings.longPressDelayMs.clamp(60, 400),
     );
@@ -510,7 +745,7 @@ class VenireControlDialThumb extends StatelessWidget {
   }
 }
 
-/// 轮盘实时交互预览舞台：随停靠位置、半径、扇叶尺寸和槽位绑定实时变化。
+/// 轮盘实时交互预览舞台：随停靠位置、半径、扇叶尺寸和动态槽位数量实时变化。
 class VenireControlDialPreview<T> extends StatelessWidget {
   const VenireControlDialPreview({
     super.key,
@@ -532,25 +767,12 @@ class VenireControlDialPreview<T> extends StatelessWidget {
     final isRight = resolved.isRightAnchored(isPhone: previewIsPhone);
     final tapSpec = actionSpecBuilder(bindings.tapAction);
 
-    final orderedValues = isRight
-        ? <T>[
-            bindings.upAction,
-            bindings.diagonalAction,
-            bindings.horizontalAction,
-            bindings.extraAction,
-          ]
-        : <T>[
-            bindings.horizontalAction,
-            bindings.diagonalAction,
-            bindings.upAction,
-            bindings.extraAction,
-          ];
     final petals = <VenireControlDialActionSpec<T>>[
-      for (final v in orderedValues) actionSpecBuilder(v),
+      for (final v in bindings.radialActions) actionSpecBuilder(v),
     ].where((s) => !s.isNone).toList(growable: false);
 
     return Container(
-      height: 162,
+      height: 168,
       decoration: ShapeDecoration(
         color: scheme.surfaceContainerLowest,
         shape: RoundedSuperellipseBorder(
@@ -589,7 +811,7 @@ class VenireControlDialPreview<T> extends StatelessWidget {
                 if (isDial)
                   VenireBadge(
                     label:
-                        'R${bindings.radius.round()} · ${bindings.buttonSize.round()}dp',
+                        '${petals.length} 扇叶 · R${bindings.radius.round()}',
                     compact: true,
                   ),
               ],
@@ -625,13 +847,15 @@ class VenireControlDialPreview<T> extends StatelessWidget {
     required VenireControlDialActionSpec<T> tapSpec,
     required List<VenireControlDialActionSpec<T>> petals,
   }) {
-    // 将 72..128dp 半径映射到预览舞台 56..86px 视觉半径
     final visualRadius =
-        56.0 + ((bindings.radius.clamp(72.0, 128.0) - 72.0) / 56.0) * 30.0;
-    final visualPetalSize =
-        28.0 + ((bindings.buttonSize.clamp(42.0, 64.0) - 42.0) / 22.0) * 10.0;
+        58.0 + ((bindings.radius.clamp(72.0, 128.0) - 72.0) / 56.0) * 28.0;
+    final rawPetalSize =
+        28.0 + ((bindings.buttonSize.clamp(42.0, 64.0) - 42.0) / 22.0) * 9.0;
+    final visualPetalSize = petals.length >= 6
+        ? math.min(rawPetalSize, 28.0)
+        : rawPetalSize;
     const thumbSize = 44.0;
-    const edgeInset = 22.0;
+    const edgeInset = 24.0;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -640,47 +864,32 @@ class VenireControlDialPreview<T> extends StatelessWidget {
         final centerX = anchoredRight
             ? w - edgeInset - thumbSize / 2
             : edgeInset + thumbSize / 2;
-        final centerY = h - 16 - thumbSize / 2;
+        final centerY = h - 18 - thumbSize / 2;
 
-        // Place each petal at the direction its swipe gesture uses (0/45/90°,
-        // mirrored when docked right); the swipe-less extra petal sits past 90°.
         double mirror(double deg) => anchoredRight ? 180.0 - deg : deg;
+        final angles = computeVenireDialInwardAngles(
+          bindings.radialActions.length,
+        );
+        final highlightIndex = bindings.radialActions.length >= 2 ? 1 : 0;
         final slots =
             <
-                  ({
-                    VenireControlDialActionSpec<T> spec,
-                    double deg,
-                    bool highlight,
-                  })
-                >[
-                  (
-                    spec: actionSpecBuilder(bindings.horizontalAction),
-                    deg: mirror(0),
-                    highlight: false,
-                  ),
-                  (
-                    spec: actionSpecBuilder(bindings.diagonalAction),
-                    deg: mirror(45),
-                    highlight: true,
-                  ),
-                  (
-                    spec: actionSpecBuilder(bindings.upAction),
-                    deg: mirror(90),
-                    highlight: false,
-                  ),
-                  (
-                    spec: actionSpecBuilder(bindings.extraAction),
-                    deg: mirror(112.5),
-                    highlight: false,
-                  ),
-                ]
-                .where((slot) => !slot.spec.isNone)
-                .toList(growable: false);
+              ({
+                VenireControlDialActionSpec<T> spec,
+                double deg,
+                bool highlight,
+              })
+            >[
+              for (var i = 0; i < bindings.radialActions.length; i++)
+                (
+                  spec: actionSpecBuilder(bindings.radialActions[i]),
+                  deg: mirror(angles[i]),
+                  highlight: i == highlightIndex,
+                ),
+            ].where((slot) => !slot.spec.isNone).toList(growable: false);
 
         return Stack(
           clipBehavior: Clip.none,
           children: [
-            // 虚线轨道提示
             Positioned(
               left: centerX - visualRadius,
               top: centerY - visualRadius,
@@ -700,9 +909,7 @@ class VenireControlDialPreview<T> extends StatelessWidget {
             ),
             for (final slot in slots)
               () {
-                final deg = slot.deg;
-                final rad = deg * math.pi / 180.0;
-                // Flutter 坐标系 Y 向下，向上为 -sin
+                final rad = slot.deg * math.pi / 180.0;
                 final px = centerX + math.cos(rad) * visualRadius;
                 final py = centerY - math.sin(rad) * visualRadius;
                 final spec = slot.spec;
@@ -742,7 +949,6 @@ class VenireControlDialPreview<T> extends StatelessWidget {
                   ),
                 );
               }(),
-            // 中心拇指按钮
             AnimatedPositioned(
               duration: VenireMotion.fastEffects,
               curve: VenireMotion.fastSpatialCurve,
@@ -754,7 +960,6 @@ class VenireControlDialPreview<T> extends StatelessWidget {
                 size: thumbSize,
               ),
             ),
-            // 反向空白区提示单击主动作
             Positioned(
               left: anchoredRight ? 14 : null,
               right: anchoredRight ? null : 14,
@@ -810,7 +1015,7 @@ class VenireControlDialPreview<T> extends StatelessWidget {
               : null,
           onPressed: () {},
         ),
-      for (final p in petals.take(3))
+      for (final p in petals.take(5))
         ConnectedButtonItem(
           icon: Icon(p.icon),
           tooltip: p.label,
