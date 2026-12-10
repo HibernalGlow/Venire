@@ -6,13 +6,40 @@ mixin _PtiloCoreClientDownloads {
   void _ensureEnvelopeOk(PtiloBridgeResponse response);
   Map<String, Object?> _unwrapDataMap(PtiloBridgeResponse response);
 
-  Future<void> downloadIllustration(int illustId, {String? outputDir}) async {
+  Future<Map<String, Object?>> downloadIllustration(
+    int illustId, {
+    String? outputDir,
+    String? relativePath,
+    String? title,
+    String size = 'original',
+  }) async {
     final resp = await transport.invoke('download.illust', {
       'illustId': illustId,
-      if (outputDir != null) 'outputDir': outputDir,
+      if (outputDir != null && outputDir.trim().isNotEmpty)
+        'outputDir': outputDir.trim(),
+      if (relativePath != null && relativePath.trim().isNotEmpty)
+        'relativePath': relativePath.trim(),
+      if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
+      if (size.isNotEmpty) 'size': size,
     });
     _ensureOk(resp);
     _ensureEnvelopeOk(resp);
+    return _unwrapDataMap(resp);
+  }
+
+  Future<String> getDefaultDownloadDir() async {
+    try {
+      final resp = await transport.invoke('download.default_dir');
+      _ensureOk(resp);
+      final data = _unwrapDataMap(resp);
+      final path = (data['path'] as String?)?.trim() ?? '';
+      if (path.isNotEmpty) return path;
+    } catch (_) {}
+    final home = Platform.environment['HOME'] ?? '';
+    if (home.isNotEmpty) {
+      return '$home/.freya/projects/ptilo/downloads';
+    }
+    return '';
   }
 
   /// Returns paths aligned with the original URL list, not a guessed page
@@ -33,8 +60,9 @@ mixin _PtiloCoreClientDownloads {
         final paths = raw
             .map((value) => value is String ? value : null)
             .toList();
-        if (paths.any((path) => path != null) || pageUrls.length != 1)
+        if (paths.any((path) => path != null) || pageUrls.length != 1) {
           return paths;
+        }
       }
     } catch (_) {
       // Legacy daemons do not implement this lookup.
@@ -115,18 +143,30 @@ mixin _PtiloCoreClientDownloads {
     return [
       for (final m in rawList.whereType<Map<String, Object?>>())
         PtiloDownloadTaskSummary(
-          taskId: (m['taskId'] as String?) ?? '',
+          taskId: ((m['taskId'] ?? m['canonicalKey']) as String?) ?? '',
           title: (m['title'] as String?) ?? '',
-          workId: (m['workId'] as num?)?.toInt() ?? 0,
-          status: ((m['state'] ?? m['status']) as String? ?? 'pending')
-              .toLowerCase(),
-          outputPath: (m['destFilePath'] as String?) ?? '',
-          progress: _calcProgress(
-            (m['downloadedBytes'] as num?)?.toDouble() ?? 0,
-            (m['totalBytes'] as num?)?.toDouble() ?? 0,
-            (m['state'] as String?) ?? '',
+          workId: (m['workId'] as num?)?.toInt() ??
+              int.tryParse((m['nativeId'] as String?) ?? '') ??
+              0,
+          status: _normalizeStatus(
+            ((m['status'] ?? m['state']) as String?) ?? 'queued',
           ),
+          outputPath: ((m['outputPath'] ?? m['destFilePath']) as String?) ?? '',
+          progress: (m['progress'] as num?)?.toDouble() ??
+              _calcProgress(
+                (m['downloadedBytes'] as num?)?.toDouble() ?? 0,
+                (m['totalBytes'] as num?)?.toDouble() ?? 0,
+                ((m['status'] ?? m['state']) as String?) ?? '',
+              ),
           totalBytes: (m['totalBytes'] as num?)?.toInt() ?? 0,
+          downloadedBytes: (m['downloadedBytes'] as num?)?.toInt() ?? 0,
+          sourceId: (m['sourceId'] as String?) ?? 'pixiv',
+          sourceDisplayName: (m['sourceDisplayName'] as String?) ?? '',
+          nativeId: (m['nativeId'] as String?) ?? '',
+          mediaUrl: (m['mediaUrl'] as String?) ?? '',
+          errorMessage: m['errorMessage'] as String?,
+          createdAt: (m['createdAt'] as num?)?.toInt() ?? 0,
+          updatedAt: (m['updatedAt'] as num?)?.toInt() ?? 0,
         ),
     ];
   }
@@ -134,6 +174,95 @@ mixin _PtiloCoreClientDownloads {
   Future<void> cancelDownloadTask(String taskId) async {
     final resp = await transport.invoke('tasks.cancel', {'taskId': taskId});
     _ensureOk(resp);
+  }
+
+  Future<void> pauseDownloadTask(String taskId) async {
+    final resp = await transport.invoke('tasks.pause', {'taskId': taskId});
+    _ensureOk(resp);
+  }
+
+  Future<void> resumeDownloadTask(String taskId) async {
+    final resp = await transport.invoke('tasks.resume', {'taskId': taskId});
+    _ensureOk(resp);
+  }
+
+  Future<void> retryDownloadTask(String taskId) async {
+    final resp = await transport.invoke('tasks.retry', {'taskId': taskId});
+    _ensureOk(resp);
+  }
+
+  Future<int> retryAllFailedDownloadTasks() async {
+    final resp = await transport.invoke('tasks.retry_all');
+    _ensureOk(resp);
+    return (_unwrapDataMap(resp)['retriedCount'] as num?)?.toInt() ?? 0;
+  }
+
+  Future<void> deleteDownloadTask(String taskId) async {
+    final resp = await transport.invoke('tasks.delete', {'taskId': taskId});
+    _ensureOk(resp);
+  }
+
+  Future<int> clearCompletedDownloadTasks() async {
+    final resp = await transport.invoke('tasks.clear_completed');
+    _ensureOk(resp);
+    return (_unwrapDataMap(resp)['removedCount'] as num?)?.toInt() ?? 0;
+  }
+
+  Future<Map<String, Object?>> enqueueAndExecuteExternalDownload({
+    required String sourceId,
+    required String nativeId,
+    required String title,
+    required String mediaUrl,
+    String? sourceDisplayName,
+    String? rootDir,
+    String? destFilePath,
+    String? ext,
+  }) async {
+    final canonicalKey = '$sourceId:$nativeId';
+    final enq = await transport.invoke('booru_download.enqueue', {
+      'canonicalKey': canonicalKey,
+      'sourceId': sourceId,
+      'nativeId': nativeId,
+      'sourceDisplayName': sourceDisplayName ?? sourceId,
+      'title': title,
+      'mediaUrl': mediaUrl,
+      if (rootDir != null && rootDir.trim().isNotEmpty) 'rootDir': rootDir,
+      if (destFilePath != null && destFilePath.trim().isNotEmpty)
+        'destFilePath': destFilePath,
+      if (ext != null && ext.trim().isNotEmpty) 'ext': ext,
+    });
+    _ensureOk(enq);
+    final taskMap = _unwrapDataMap(enq)['task'];
+    final resolvedDest = taskMap is Map
+        ? ((taskMap['destFilePath'] as String?) ?? destFilePath ?? '')
+        : (destFilePath ?? '');
+    if (resolvedDest.isEmpty) {
+      throw const PtiloBridgeError(
+        code: 'INVALID_ARGUMENT',
+        message: '未能解析外部下载目标路径',
+      );
+    }
+    final exec = await transport.invoke('booru_download.execute_one', {
+      'canonicalKey': canonicalKey,
+      'sourceId': sourceId,
+      'workId': nativeId,
+      'mediaUrl': mediaUrl,
+      'destFilePath': resolvedDest,
+    });
+    _ensureOk(exec);
+    _ensureEnvelopeOk(exec);
+    return _unwrapDataMap(exec);
+  }
+
+  static String _normalizeStatus(String raw) {
+    return switch (raw.trim().toLowerCase()) {
+      'running' || 'downloading' => 'downloading',
+      'completed' || 'skipped' => 'completed',
+      'failed' => 'failed',
+      'paused' => 'paused',
+      'cancelled' || 'canceled' => 'cancelled',
+      _ => 'queued',
+    };
   }
 
   static double _calcProgress(double done, double total, String state) {

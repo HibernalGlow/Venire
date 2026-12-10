@@ -188,6 +188,7 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
   };
   final Map<String, String> _feedLayoutsByDest = {};
   final Map<String, String> _settingsKv = {};
+  final List<Map<String, Object?>> _downloadTasks = [];
   final Set<String> _mutedTags = {'R-18G'};
   final Set<int> _mutedUsers = {};
   final Set<int> _mutedWorks = {};
@@ -725,11 +726,144 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
       case 'search.autocomplete':
       case 'illustration.comments':
       case 'history.list':
-      case 'tasks.list':
         return PtiloBridgeResponse(
           id: id,
           ok: true,
           result: {'ok': true, 'data': const <Object?>[]},
+        );
+      case 'download.default_dir':
+        final home = Platform.environment['HOME'] ?? '/tmp';
+        final custom = _settingsKv['download.desktopDownloadDir'] ?? '';
+        final freyaDef = '$home/.freya/projects/ptilo/downloads';
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'ok': true,
+            'data': {
+              'path': custom.isNotEmpty ? custom : freyaDef,
+              'freyaDefaultDir': freyaDef,
+              'customDir': custom,
+            },
+          },
+        );
+      case 'tasks.list':
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {'ok': true, 'data': List<Map<String, Object?>>.from(_downloadTasks)},
+        );
+      case 'download.illust':
+        final iid = (params['illustId'] as num?)?.toInt() ?? 0;
+        final key = 'pixiv:$iid';
+        final title = (params['title'] as String?) ?? '作品 #$iid';
+        final baseDir = (params['outputDir'] as String?) ??
+            '${Platform.environment['HOME'] ?? '/tmp'}/.freya/projects/ptilo/downloads';
+        final outPath = '$baseDir/pixiv/$iid/${iid}_p0.png';
+        final now = DateTime.now().millisecondsSinceEpoch;
+        _downloadTasks.removeWhere((t) => t['taskId'] == key);
+        _downloadTasks.insert(0, {
+          'taskId': key,
+          'canonicalKey': key,
+          'sourceId': 'pixiv',
+          'sourceDisplayName': 'Pixiv',
+          'nativeId': '$iid',
+          'workId': iid,
+          'title': title,
+          'status': 'completed',
+          'state': 'COMPLETED',
+          'outputPath': outPath,
+          'destFilePath': outPath,
+          'downloadedBytes': 1024,
+          'totalBytes': 1024,
+          'progress': 1.0,
+          'createdAt': now,
+          'updatedAt': now,
+        });
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {
+            'ok': true,
+            'data': {
+              'illustId': iid,
+              'taskId': key,
+              'outputPath': outPath,
+              'files': [outPath],
+            },
+          },
+        );
+      case 'tasks.cancel':
+        final tid = (params['taskId'] as String?) ?? '';
+        for (final t in _downloadTasks) {
+          if (t['taskId'] == tid) {
+            t['status'] = 'cancelled';
+            t['state'] = 'CANCELLED';
+          }
+        }
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {'ok': true, 'data': {'taskId': tid, 'cancelled': true}},
+        );
+      case 'tasks.pause':
+        final tid = (params['taskId'] as String?) ?? '';
+        for (final t in _downloadTasks) {
+          if (t['taskId'] == tid) {
+            t['status'] = 'paused';
+            t['state'] = 'PAUSED';
+          }
+        }
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {'ok': true, 'data': {'taskId': tid, 'paused': true}},
+        );
+      case 'tasks.resume':
+      case 'tasks.retry':
+        final tid = (params['taskId'] as String?) ?? '';
+        for (final t in _downloadTasks) {
+          if (t['taskId'] == tid) {
+            t['status'] = 'queued';
+            t['state'] = 'QUEUED';
+            t['errorMessage'] = null;
+          }
+        }
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {'ok': true, 'data': {'taskId': tid, 'resumed': true}},
+        );
+      case 'tasks.retry_all':
+        var cnt = 0;
+        for (final t in _downloadTasks) {
+          if (t['status'] == 'failed' || t['status'] == 'cancelled') {
+            t['status'] = 'queued';
+            t['state'] = 'QUEUED';
+            t['errorMessage'] = null;
+            cnt++;
+          }
+        }
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {'ok': true, 'data': {'retriedCount': cnt}},
+        );
+      case 'tasks.delete':
+        final tid = (params['taskId'] as String?) ?? '';
+        _downloadTasks.removeWhere((t) => t['taskId'] == tid);
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {'ok': true, 'data': {'taskId': tid, 'deleted': true}},
+        );
+      case 'tasks.clear_completed':
+        final before = _downloadTasks.length;
+        _downloadTasks.removeWhere((t) => t['status'] == 'completed');
+        return PtiloBridgeResponse(
+          id: id,
+          ok: true,
+          result: {'ok': true, 'data': {'removedCount': before - _downloadTasks.length}},
         );
       case 'bookmark.add':
       case 'bookmark.remove':
@@ -737,8 +871,6 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
       case 'user.unfollow':
       case 'illustration.comment.add':
       case 'history.clear':
-      case 'download.illust':
-      case 'tasks.cancel':
         return PtiloBridgeResponse(
           id: id,
           ok: true,

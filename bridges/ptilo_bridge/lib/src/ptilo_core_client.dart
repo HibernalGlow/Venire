@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'ptilo_backend_router.dart';
 import 'ptilo_bridge_models.dart';
 import 'ptilo_content_models.dart';
@@ -186,14 +188,20 @@ final class PtiloCoreClient
         .toList(growable: false);
   }
 
-  Future<List<String>> searchAutocomplete(String word) async {
+  Future<List<PtiloAutocompleteTag>> searchAutocompleteTags(String word) async {
     if (word.trim().isEmpty) return const [];
     final resp = await transport.invoke('search.autocomplete', {'word': word});
     _ensureOk(resp);
     return [
       for (final item in _unwrapDataList(resp))
-        if (item['name'] is String) item['name']! as String,
+        if (item['name'] is String && (item['name']! as String).isNotEmpty)
+          PtiloAutocompleteTag.fromJson(item),
     ];
+  }
+
+  Future<List<String>> searchAutocomplete(String word) async {
+    final tags = await searchAutocompleteTags(word);
+    return [for (final t in tags) t.name];
   }
 
   Future<PtiloPagedResult<PtiloIllustSummary>> searchIllustrations({

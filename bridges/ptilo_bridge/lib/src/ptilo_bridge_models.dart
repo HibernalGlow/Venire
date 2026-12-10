@@ -311,6 +311,14 @@ final class PtiloDownloadTaskSummary {
     required this.outputPath,
     this.progress = 0.0,
     this.totalBytes = 0,
+    this.downloadedBytes = 0,
+    this.sourceId = 'pixiv',
+    this.sourceDisplayName = '',
+    this.nativeId = '',
+    this.mediaUrl = '',
+    this.errorMessage,
+    this.createdAt = 0,
+    this.updatedAt = 0,
   });
 
   final String taskId;
@@ -320,18 +328,47 @@ final class PtiloDownloadTaskSummary {
   final String outputPath;
   final double progress;
   final int totalBytes;
+  final int downloadedBytes;
+  final String sourceId;
+  final String sourceDisplayName;
+  final String nativeId;
+  final String mediaUrl;
+  final String? errorMessage;
+  final int createdAt;
+  final int updatedAt;
+
+  bool get isExternal => sourceId.isNotEmpty && sourceId != 'pixiv';
 
   PtiloDownloadTaskSummary copyWith({
+    String? title,
     String? status,
     double? progress,
     String? outputPath,
+    int? totalBytes,
+    int? downloadedBytes,
+    String? sourceId,
+    String? sourceDisplayName,
+    String? nativeId,
+    String? mediaUrl,
+    String? errorMessage,
+    bool clearError = false,
+    int? createdAt,
+    int? updatedAt,
   }) => PtiloDownloadTaskSummary(
     taskId: taskId,
-    title: title,
+    title: title ?? this.title,
     workId: workId,
     status: status ?? this.status,
     outputPath: outputPath ?? this.outputPath,
     progress: progress ?? this.progress,
-    totalBytes: totalBytes,
+    totalBytes: totalBytes ?? this.totalBytes,
+    downloadedBytes: downloadedBytes ?? this.downloadedBytes,
+    sourceId: sourceId ?? this.sourceId,
+    sourceDisplayName: sourceDisplayName ?? this.sourceDisplayName,
+    nativeId: nativeId ?? this.nativeId,
+    mediaUrl: mediaUrl ?? this.mediaUrl,
+    errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
   );
 }
