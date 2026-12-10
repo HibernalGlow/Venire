@@ -49,18 +49,10 @@ class VenireSettingStickyOutlineBar extends StatefulWidget {
 
 class _VenireSettingStickyOutlineBarState
     extends State<VenireSettingStickyOutlineBar> {
-  final OverlayPortalController _portalController = OverlayPortalController();
-  final LayerLink _layerLink = LayerLink();
-  Timer? _hideOverlayTimer;
+  final GlobalKey _pillAnchorKey = GlobalKey();
   bool _expanded = false;
   bool _pressed = false;
-  double _triggerWidth = 320.0;
-
-  @override
-  void dispose() {
-    _hideOverlayTimer?.cancel();
-    super.dispose();
-  }
+  bool _hovered = false;
 
   Duration _motionDuration(BuildContext context, Duration base) {
     if (widget.instantTransitions || MediaQuery.disableAnimationsOf(context)) {
@@ -69,37 +61,43 @@ class _VenireSettingStickyOutlineBarState
     return base;
   }
 
-  void _toggle() {
-    HapticFeedback.selectionClick();
-    final box = context.findRenderObject();
-    if (box is RenderBox && box.hasSize) {
-      _triggerWidth = box.size.width;
-    }
-    if (_expanded) {
-      _close();
-      return;
-    }
-    _hideOverlayTimer?.cancel();
-    setState(() {
-      _expanded = true;
-      _portalController.show();
-    });
+  Rect? _anchorRect() {
+    final box = _pillAnchorKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || !box.attached) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
   }
 
-  void _close() {
-    if (!_expanded) return;
-    _hideOverlayTimer?.cancel();
-    setState(() => _expanded = false);
-    final delay = _motionDuration(context, VenireMotion.fastEffects);
-    if (delay == Duration.zero) {
-      _portalController.hide();
-      return;
-    }
-    _hideOverlayTimer = Timer(delay, () {
-      if (mounted && !_expanded) {
-        _portalController.hide();
+  Future<void> _openPopover({
+    required List<VenireSettingSectionSpec> sections,
+    required String activeId,
+  }) async {
+    if (_expanded) return;
+    HapticFeedback.selectionClick();
+    final anchorRect = _anchorRect();
+    final menuWidth = widget.compact
+        ? math.min(280.0, MediaQuery.sizeOf(context).width - 32)
+        : math.max(240.0, anchorRect?.width ?? 320.0);
+
+    setState(() => _expanded = true);
+    try {
+      await showVenireAnchoredPopover<void>(
+        context: context,
+        anchorOf: _anchorRect,
+        placement: widget.compact
+            ? PopupPlacement.overAnchorEnd
+            : PopupPlacement.overAnchorStart,
+        builder: (popupContext) => _buildPopoverContent(
+          popupContext,
+          sections: sections,
+          activeId: activeId,
+          menuWidth: menuWidth,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _expanded = false);
       }
-    });
+    }
   }
 
   Widget? _buildSpecIcon(
@@ -151,151 +149,164 @@ class _VenireSettingStickyOutlineBarState
               _expanded ? scheme.onSecondaryContainer : scheme.primary,
               15,
             );
+            final baseFill = _expanded
+                ? scheme.secondaryContainer
+                : scheme.surfaceContainerHigh;
+            final effectiveFill = _hovered && !_expanded
+                ? Color.alphaBlend(
+                    scheme.onSurface.withValues(alpha: 0.06),
+                    baseFill,
+                  )
+                : baseFill;
 
             final pill = MediaQuery(
               data: pillMediaQuery,
-              child: CompositedTransformTarget(
-                link: _layerLink,
-                child: OverlayPortal(
-                  controller: _portalController,
-                  overlayChildBuilder: (overlayContext) => _buildOverlayMenu(
-                    overlayContext,
-                    sections: sections,
-                    activeId: activeSpec.id,
-                  ),
-                  child: Semantics(
-                    button: true,
-                    expanded: _expanded,
-                    label:
-                        '${activeSpec.title} (${activeIndex + 1}/${sections.length})',
-                    child: AnimatedContainer(
-                      key: widget.pillKey,
-                      duration: _motionDuration(
-                        context,
-                        VenireMotion.fastEffects,
-                      ),
-                      curve: Curves.easeOutCubic,
-                      decoration: BoxDecoration(
-                        color: _expanded
-                            ? scheme.secondaryContainer
-                            : scheme.surfaceContainerHigh,
-                        borderRadius: radius,
-                        border: Border.all(
-                          color: _expanded
-                              ? scheme.primary.withValues(alpha: 0.4)
-                              : scheme.outlineVariant.withValues(alpha: 0.35),
-                          width: 1,
+              child: VenireElasticPress(
+                child: Semantics(
+                  button: true,
+                  expanded: _expanded,
+                  label:
+                      '${activeSpec.title} (${activeIndex + 1}/${sections.length})',
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    onEnter: (_) => setState(() => _hovered = true),
+                    onExit: (_) => setState(() => _hovered = false),
+                    child: Container(
+                      key: _pillAnchorKey,
+                      child: AnimatedContainer(
+                        key: widget.pillKey,
+                        duration: _motionDuration(
+                          context,
+                          VenireMotion.fastEffects,
                         ),
-                      ),
-                      child: Material(
-                        type: MaterialType.transparency,
-                        child: InkWell(
+                        curve: VenireMotion.fastSpatialCurve,
+                        decoration: BoxDecoration(
+                          color: effectiveFill,
                           borderRadius: radius,
-                          onHighlightChanged: (v) {
-                            if (_pressed != v) setState(() => _pressed = v);
-                          },
-                          onTap: _toggle,
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: widget.compact ? 10 : 14,
-                              vertical: widget.compact ? 5 : 7,
+                          border: Border.all(
+                            color: _expanded
+                                ? scheme.primary.withValues(alpha: 0.4)
+                                : scheme.outlineVariant.withValues(alpha: 0.35),
+                            width: 1,
+                          ),
+                        ),
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: InkWell(
+                            borderRadius: radius,
+                            onHighlightChanged: (v) {
+                              if (_pressed != v) setState(() => _pressed = v);
+                            },
+                            onTap: () => unawaited(
+                              _openPopover(
+                                sections: sections,
+                                activeId: activeSpec.id,
+                              ),
                             ),
-                            child: Row(
-                              mainAxisSize: widget.compact
-                                  ? MainAxisSize.min
-                                  : MainAxisSize.max,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: ShapeDecoration(
-                                    color: _expanded
-                                        ? scheme.primary
-                                        : scheme.primaryContainer,
-                                    shape: const StadiumBorder(),
-                                  ),
-                                  child: Text(
-                                    '${activeIndex + 1}/${sections.length}',
-                                    style: theme.textTheme.labelSmall?.copyWith(
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: widget.compact ? 10 : 14,
+                                vertical: widget.compact ? 5 : 7,
+                              ),
+                              child: Row(
+                                mainAxisSize: widget.compact
+                                    ? MainAxisSize.min
+                                    : MainAxisSize.max,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    decoration: ShapeDecoration(
                                       color: _expanded
-                                          ? scheme.onPrimary
-                                          : scheme.onPrimaryContainer,
-                                      fontWeight: FontWeight.w700,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                if (activeIcon != null) ...[
-                                  activeIcon,
-                                  const SizedBox(width: 6),
-                                ],
-                                Flexible(
-                                  fit: widget.compact
-                                      ? FlexFit.loose
-                                      : FlexFit.tight,
-                                  child: AnimatedSwitcher(
-                                    duration: _motionDuration(
-                                      context,
-                                      VenireMotion.fastEffects,
-                                    ),
-                                    transitionBuilder: (child, animation) =>
-                                        FadeTransition(
-                                          opacity: animation,
-                                          child: SlideTransition(
-                                            position: animation.drive(
-                                              Tween<Offset>(
-                                                begin: const Offset(0, 0.22),
-                                                end: Offset.zero,
-                                              ).chain(
-                                                CurveTween(
-                                                  curve: Curves.easeOutCubic,
-                                                ),
-                                              ),
-                                            ),
-                                            child: child,
-                                          ),
-                                        ),
-                                    layoutBuilder: (current, previous) => Stack(
-                                      alignment: Alignment.centerLeft,
-                                      children: [...previous, ?current],
+                                          ? scheme.primary
+                                          : scheme.primaryContainer,
+                                      shape: const StadiumBorder(),
                                     ),
                                     child: Text(
-                                      '· ${activeSpec.title}',
-                                      key: ValueKey<String>(activeSpec.id),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.labelLarge
+                                      '${activeIndex + 1}/${sections.length}',
+                                      style: theme.textTheme.labelSmall
                                           ?.copyWith(
                                             color: _expanded
-                                                ? scheme.onSecondaryContainer
-                                                : scheme.onSurface,
+                                                ? scheme.onPrimary
+                                                : scheme.onPrimaryContainer,
                                             fontWeight: FontWeight.w700,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
                                           ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 6),
-                                AnimatedRotation(
-                                  turns: _expanded ? 0.25 : 0.0,
-                                  duration: _motionDuration(
-                                    context,
-                                    VenireMotion.defaultEffects,
+                                  const SizedBox(width: 8),
+                                  if (activeIcon != null) ...[
+                                    activeIcon,
+                                    const SizedBox(width: 6),
+                                  ],
+                                  Flexible(
+                                    fit: widget.compact
+                                        ? FlexFit.loose
+                                        : FlexFit.tight,
+                                    child: AnimatedSwitcher(
+                                      duration: _motionDuration(
+                                        context,
+                                        VenireMotion.fastEffects,
+                                      ),
+                                      transitionBuilder: (child, animation) =>
+                                          FadeTransition(
+                                            opacity: animation,
+                                            child: SlideTransition(
+                                              position: animation.drive(
+                                                Tween<Offset>(
+                                                  begin: const Offset(0, 0.22),
+                                                  end: Offset.zero,
+                                                ).chain(
+                                                  CurveTween(
+                                                    curve: Curves.easeOutCubic,
+                                                  ),
+                                                ),
+                                              ),
+                                              child: child,
+                                            ),
+                                          ),
+                                      layoutBuilder: (current, previous) =>
+                                          Stack(
+                                            alignment: Alignment.centerLeft,
+                                            children: [...previous, ?current],
+                                          ),
+                                      child: Text(
+                                        '· ${activeSpec.title}',
+                                        key: ValueKey<String>(activeSpec.id),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.labelLarge
+                                            ?.copyWith(
+                                              color: _expanded
+                                                  ? scheme.onSecondaryContainer
+                                                  : scheme.onSurface,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                      ),
+                                    ),
                                   ),
-                                  curve: VenireMotion.standardSpatialCurve,
-                                  child: Icon(
-                                    Icons.chevron_right_rounded,
-                                    size: 18,
-                                    color: _expanded
-                                        ? scheme.onSecondaryContainer
-                                        : scheme.onSurfaceVariant,
+                                  const SizedBox(width: 6),
+                                  AnimatedRotation(
+                                    turns: _expanded ? 0.25 : 0.0,
+                                    duration: _motionDuration(
+                                      context,
+                                      VenireMotion.defaultEffects,
+                                    ),
+                                    curve: VenireMotion.standardSpatialCurve,
+                                    child: Icon(
+                                      Icons.chevron_right_rounded,
+                                      size: 18,
+                                      color: _expanded
+                                          ? scheme.onSecondaryContainer
+                                          : scheme.onSurfaceVariant,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -330,112 +341,73 @@ class _VenireSettingStickyOutlineBarState
     );
   }
 
-  Widget _buildOverlayMenu(
-    BuildContext overlayContext, {
+  Widget _buildPopoverContent(
+    BuildContext popupContext, {
     required List<VenireSettingSectionSpec> sections,
     required String activeId,
+    required double menuWidth,
   }) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final menuWidth = widget.compact
-        ? math.min(280.0, MediaQuery.sizeOf(context).width - 32)
-        : math.max(240.0, _triggerWidth);
+    final scheme = Theme.of(context).colorScheme;
+    final duration = _motionDuration(context, VenireMotion.fastEffects);
 
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onTap: _close,
+    return VenireElasticPress(
+      pullPastEdges: true,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minWidth: menuWidth,
+          maxWidth: menuWidth,
+          maxHeight: math.min(
+            360.0,
+            MediaQuery.sizeOf(context).height * 0.55,
           ),
         ),
-        CompositedTransformFollower(
-          link: _layerLink,
-          showWhenUnlinked: false,
-          targetAnchor: widget.compact
-              ? Alignment.bottomRight
-              : Alignment.bottomLeft,
-          followerAnchor: widget.compact
-              ? Alignment.topRight
-              : Alignment.topLeft,
-          offset: const Offset(0, 6),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: menuWidth,
-              maxHeight: math.min(
-                360.0,
-                MediaQuery.sizeOf(context).height * 0.55,
-              ),
-            ),
-            child: AnimatedOpacity(
-              opacity: _expanded ? 1.0 : 0.0,
-              duration: _motionDuration(context, VenireMotion.fastEffects),
-              curve: Curves.easeOutCubic,
-              child: Material(
-                elevation: 4,
-                shadowColor: scheme.shadow.withValues(alpha: 0.16),
-                color: scheme.surfaceContainerHigh,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  side: BorderSide(
-                    color: scheme.outlineVariant.withValues(alpha: 0.4),
-                    width: 1,
-                  ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Container(
-                  key: const ValueKey('setting-sticky-outline-menu'),
-                  padding: const EdgeInsets.all(8),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (var i = 0; i < sections.length; i++) ...[
-                          if (i > 0) const SizedBox(height: 2),
-                          _OutlineMenuItem(
-                            index: i,
-                            spec: sections[i],
-                            selected: sections[i].id == activeId,
-                            duration: _motionDuration(
-                              context,
-                              VenireMotion.fastEffects,
-                            ),
-                            icon: _buildSpecIcon(
-                              context,
-                              sections[i],
-                              sections[i].id == activeId
-                                  ? scheme.onSecondaryContainer
-                                  : scheme.onSurfaceVariant,
-                              16,
-                            ),
-                            onTap: () {
-                              final targetId = sections[i].id;
-                              _close();
-                              HapticFeedback.lightImpact();
-                              unawaited(
-                                widget.controller.scrollToSection(
-                                  targetId,
-                                  fallbackContext: context,
-                                ),
-                              );
-                            },
-                          ),
-                        ],
-                      ],
+        child: Container(
+          key: const ValueKey('setting-sticky-outline-menu'),
+          padding: const EdgeInsets.all(8),
+          child: SingleChildScrollView(
+            physics: const ClampingScrollPhysics(),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < sections.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 2),
+                  _OutlineMenuItem(
+                    index: i,
+                    spec: sections[i],
+                    selected: sections[i].id == activeId,
+                    duration: duration,
+                    icon: _buildSpecIcon(
+                      context,
+                      sections[i],
+                      sections[i].id == activeId
+                          ? scheme.onSecondaryContainer
+                          : scheme.onSurfaceVariant,
+                      16,
                     ),
+                    onTap: () {
+                      final targetId = sections[i].id;
+                      Navigator.of(popupContext).pop();
+                      HapticFeedback.lightImpact();
+                      unawaited(
+                        widget.controller.scrollToSection(
+                          targetId,
+                          fallbackContext: context,
+                        ),
+                      );
+                    },
                   ),
-                ),
-              ),
+                ],
+              ],
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 }
 
-class _OutlineMenuItem extends StatelessWidget {
+class _OutlineMenuItem extends StatefulWidget {
   const _OutlineMenuItem({
     required this.index,
     required this.spec,
@@ -453,73 +425,109 @@ class _OutlineMenuItem extends StatelessWidget {
   final Widget? icon;
 
   @override
+  State<_OutlineMenuItem> createState() => _OutlineMenuItemState();
+}
+
+class _OutlineMenuItemState extends State<_OutlineMenuItem> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final radius = BorderRadius.circular(selected ? 999 : 14);
+    final selected = widget.selected;
+    // Expressive 悬停形变：未选中圆角矩形 (14dp) 悬停时平滑形变为椭圆胶囊 (999dp)，按压收缩为 10dp。
+    final radius = BorderRadius.circular(
+      _pressed
+          ? 10
+          : (selected || _hovered)
+          ? 999
+          : 14,
+    );
+    final bg = selected
+        ? scheme.secondaryContainer
+        : _hovered
+        ? scheme.onSurface.withValues(alpha: 0.08)
+        : Colors.transparent;
 
-    return AnimatedContainer(
-      duration: duration,
-      decoration: BoxDecoration(
-        color: selected ? scheme.secondaryContainer : Colors.transparent,
-        borderRadius: radius,
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          key: ValueKey('outline-item:${spec.id}'),
-          borderRadius: radius,
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              children: [
-                Container(
-                  width: 22,
-                  height: 22,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? scheme.primary
-                        : scheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(selected ? 11 : 7),
-                  ),
-                  child: Text(
-                    '${index + 1}',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: selected
-                          ? scheme.onPrimary
-                          : scheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                if (icon != null) ...[icon!, const SizedBox(width: 8)],
-                Expanded(
-                  child: Text(
-                    spec.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: selected
-                          ? scheme.onSecondaryContainer
-                          : scheme.onSurface,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    ),
-                  ),
-                ),
-                if (selected)
-                  Container(
-                    width: 6,
-                    height: 6,
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: widget.duration,
+        curve: VenireMotion.fastSpatialCurve,
+        decoration: BoxDecoration(color: bg, borderRadius: radius),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            key: ValueKey('outline-item:${widget.spec.id}'),
+            borderRadius: radius,
+            onHighlightChanged: (v) {
+              if (_pressed != v) setState(() => _pressed = v);
+            },
+            onTap: widget.onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  AnimatedContainer(
+                    duration: widget.duration,
+                    curve: VenireMotion.fastSpatialCurve,
+                    width: 22,
+                    height: 22,
+                    alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: scheme.primary,
-                      shape: BoxShape.circle,
+                      color: selected
+                          ? scheme.primary
+                          : scheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(
+                        (selected || _hovered) ? 11 : 7,
+                      ),
+                    ),
+                    child: Text(
+                      '${widget.index + 1}',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: selected
+                            ? scheme.onPrimary
+                            : scheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
-              ],
+                  const SizedBox(width: 10),
+                  if (widget.icon != null) ...[
+                    widget.icon!,
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(
+                    child: Text(
+                      widget.spec.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: selected
+                            ? scheme.onSecondaryContainer
+                            : scheme.onSurface,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  if (selected)
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: scheme.primary,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
