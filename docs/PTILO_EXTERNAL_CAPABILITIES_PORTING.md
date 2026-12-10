@@ -2,7 +2,7 @@
 
 > **目标**：将 `vendor/Prisma`、`vendor/BooruFlow` 与 `vendor/Boorusama` 的多站点引擎、发现/补全、翻译注释、黑名单、DText、下载与诊断等核心能力，按照 [ADR-0018](./adr/0018-ptilo-rustification-and-dual-bindings.md) 与 [ADR-0020](./adr/0020-ptilo-native-source-and-rust-download-transport.md) 统一收口到 Ptilo 单一 Rust 引擎（`vendor/ptilo/rust/crates/ptilo-engine/src/external_sites/`），通过 `bridges/ptilo_bridge`（FRB）与 Gobley/UniFFI 双绑定同时供给 Venire（Flutter）与原版 Ptilo（CMP）。
 >
-> **最后更新**：2026-12-07
+> **最后更新**：2026-12-10
 
 ## 状态定义
 
@@ -30,7 +30,7 @@
 
 | 能力模块 | Prisma 源码参考 | Ptilo Rust 落点 | RPC / Bridge 方法 | 状态 | 备注 |
 | --- | --- | --- | --- | --- | --- |
-| Danbooru / Moebooru / Gelbooru / Safebooru / Rule34 / Realbooru / TBIB | `lib/sources/booru/*.dart` | `external_sites/booruflow_adapters.rs`, `mod.rs` | `booru.search`, `booru.post_detail` | `DONE` | 本轮已补充 TBIB 支持；Rule34.us/Paheal HTML 抓取归入 Wave 4 |
+| Danbooru / Moebooru / Gelbooru / Safebooru / Rule34 / Realbooru / TBIB | `lib/sources/booru/*.dart` | `external_sites/booruflow_adapters.rs`, `mod.rs` | `booru.search`, `booru.post_detail` | `DONE` | 本轮已补充 TBIB 支持；Rule34.us/Paheal HTML 抓取见下方 Wave 4 行 |
 | e621 / e926（含 Basic Auth 与嵌套标签） | `lib/sources/booru/e621_provider.dart` | `external_sites/booruflow_adapters.rs` | `booru.search`, `booru.post_detail` | `DONE` | 已支持 rating 过滤与 `order:favcount` |
 | Wallhaven | `lib/sources/booru/wallhaven_provider.dart` | `external_sites/booruflow_adapters.rs` | `booru.search`, `booru.post_detail`, `booru.popular` | `DONE` | 融合 BooruFlow seed cursor 与 purity bits |
 | Pawchive / CreatorArchive（作品、评论、创作者列表/作品/标签/外链/公告、健康检查） | `lib/sources/artist/pawchive_provider.dart` | `external_sites/pawchive.rs` | `pawchive.*`, `booru.post_comments` | `DONE` | 已在 Wave 1 完整移植 |
@@ -40,7 +40,7 @@
 | 云盘外链与提取码识别（`CloudLinkExtractor`） | `lib/core/utils/cloud_link_extractor.dart` | `external_sites/blacklist_and_dtext.rs` | `booru.extract_cloud_links` / `extractCloudLinksRust` | `DONE` | 覆盖 Google Drive / MEGA / Dropbox / Pixeldrain / Catbox / MediaFire / GoFile / TeraBox / 直链视频，已接入 `PtiloCloudLinksBentoCard` |
 | 多源 Fan-Out 并发搜索 + FNV-1a 确定性交错 + 软重试 | `lib/sources/provider_manager.dart` | `external_sites/fanout.rs` | `booru.fanout_search` / `fanoutSearchExternalSitesRust` | `DONE` | Wave 3 已落地并发多源、Tag 组拆分、FNV-1a 交错、软重试与单站遥测胶囊 |
 | 相似作品推荐（`similarTagsFor` + `parent:`） | `lib/core/utils/smart_blacklist.dart` | `external_sites/capabilities_and_discovery.rs` | `booru.related_posts` / `fetchExternalRelatedPostsRust` | `DONE` | 优先 parent/children，空结果自动回退热门标签检索，已接入详情相关推荐板块 |
-| Are.na / Fapello / HTML 抓取源（Rule34.us / Paheal） | `lib/sources/booru/{arena,fapello,rule34_us,rule34_paheal}_provider.dart` | 待评估 | — | `TODO` | Wave 4 按需移植 |
+| Are.na / Fapello / HTML 抓取源（Rule34.us / Paheal） | `lib/sources/booru/{arena,fapello,rule34_us,rule34_paheal}_provider.dart` | `external_sites/html_scrape_adapters.rs`（Rule34.us/Paheal）、`arena_adapter.rs`、`fapello_adapter.rs`，`mod.rs` 分派 + 能力矩阵 + web_links + 注册表 | `booru.search`, `booru.post_detail` | `RUST_DONE` | Rust 解析单测 7 项通过（ptilo `0626d4cd2`/`5f428885a`/`fabb07fbc`）；Fapello 以模特 slug 为查询、id 为 `slug:mediaId`，遇 Cloudflare 挑战页报错；待 `module_ptilo` UI 接线 |
 | 漫画/轻小说目录源（MangaDex / MangaLib / RanobeLib） | `lib/sources/manga/*.dart` | 待评估（对齐 ADR-0020 虚拟书与 ADR-0024 Fushi） | — | `TODO` | Wave 3/4 统一归入虚拟书源契约 |
 
 ---
