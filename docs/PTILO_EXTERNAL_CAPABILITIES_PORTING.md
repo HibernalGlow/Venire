@@ -40,7 +40,7 @@
 | 云盘外链与提取码识别（`CloudLinkExtractor`） | `lib/core/utils/cloud_link_extractor.dart` | `external_sites/blacklist_and_dtext.rs` | `booru.extract_cloud_links` / `extractCloudLinksRust` | `DONE` | 覆盖 Google Drive / MEGA / Dropbox / Pixeldrain / Catbox / MediaFire / GoFile / TeraBox / 直链视频，已接入 `PtiloCloudLinksBentoCard` |
 | 多源 Fan-Out 并发搜索 + FNV-1a 确定性交错 + 软重试 | `lib/sources/provider_manager.dart` | `external_sites/fanout.rs` | `booru.fanout_search` / `fanoutSearchExternalSitesRust` | `DONE` | Wave 3 已落地并发多源、Tag 组拆分、FNV-1a 交错、软重试与单站遥测胶囊 |
 | 相似作品推荐（`similarTagsFor` + `parent:`） | `lib/core/utils/smart_blacklist.dart` | `external_sites/capabilities_and_discovery.rs` | `booru.related_posts` / `fetchExternalRelatedPostsRust` | `DONE` | 优先 parent/children，空结果自动回退热门标签检索，已接入详情相关推荐板块 |
-| Are.na / Fapello / HTML 抓取源（Rule34.us / Paheal） | `lib/sources/booru/{arena,fapello,rule34_us,rule34_paheal}_provider.dart` | `external_sites/html_scrape_adapters.rs`（Rule34.us/Paheal）、`arena_adapter.rs`、`fapello_adapter.rs`，`mod.rs` 分派 + 能力矩阵 + web_links + 注册表 | `booru.search`, `booru.post_detail` | `RUST_DONE` | Rust 解析单测 7 项通过（ptilo `0626d4cd2`/`5f428885a`/`fabb07fbc`）；Fapello 以模特 slug 为查询、id 为 `slug:mediaId`，遇 Cloudflare 挑战页报错；待 `module_ptilo` UI 接线 |
+| Are.na / Fapello / HTML 抓取源（Rule34.us / Paheal） | `lib/sources/booru/{arena,fapello,rule34_us,rule34_paheal}_provider.dart` | `external_sites/html_scrape_adapters.rs`（Rule34.us/Paheal）、`arena_adapter.rs`、`fapello_adapter.rs`，`mod.rs` 分派 + 能力矩阵 + web_links + 注册表 | `booru.search`, `booru.post_detail` | `DONE` | Rust 解析单测 7 项通过（ptilo `0626d4cd2`/`5f428885a`/`fabb07fbc`）；Fapello 以模特 slug 为查询、id 为 `slug:mediaId`，遇 Cloudflare 挑战页报错；已接入 Ptilo UI（ptilo `6747e783f`/`590c855fd`） |
 | 漫画/轻小说目录源（MangaDex / MangaLib / RanobeLib） | `lib/sources/manga/*.dart` | 待评估（对齐 ADR-0020 虚拟书与 ADR-0024 Fushi） | — | `TODO` | Wave 3/4 统一归入虚拟书源契约 |
 
 ---
@@ -65,11 +65,11 @@
 
 | 能力模块 | Boorusama 源码参考 | Ptilo Rust 落点 | RPC / Bridge 方法 | 状态 | 备注 |
 | --- | --- | --- | --- | --- | --- |
-| Zerochan 引擎（JSON 搜索 / 详情 / 热门） | `packages/booru_clients/lib/src/zerochan` | `external_sites/boorusama_adapters.rs` | `booru.search`, `booru.post_detail`, `booru.popular` | `RUST_DONE` | 本轮新增 |
-| Sankaku REST v2 引擎（搜索 / 详情 / 补全 / Bearer 鉴权） | `packages/booru_clients/lib/src/sankaku` | `external_sites/boorusama_adapters.rs`, `capabilities_and_discovery.rs` | `booru.search`, `booru.post_detail`, `booru.autocomplete` | `RUST_DONE` | 本轮新增 |
-| Philomena 引擎（Derpibooru / Furbooru 等搜索 / 详情 / 评论 / 补全） | `packages/booru_clients/lib/src/philomena` | `external_sites/boorusama_adapters.rs`, `capabilities_and_discovery.rs` | `booru.search`, `booru.post_detail`, `booru.post_comments`, `booru.autocomplete` | `RUST_DONE` | 本轮新增 |
-| Szurubooru 自托管引擎（Token Auth / 搜索 / 详情 / 补全） | `packages/booru_clients/lib/src/szurubooru` | `external_sites/boorusama_adapters.rs`, `capabilities_and_discovery.rs` | `booru.search`, `booru.post_detail`, `booru.autocomplete` | `RUST_DONE` | 本轮新增 |
-| Hydrus Network 本地自托管引擎（Client API Access Key / 搜索 + 元数据批量拉取） | `packages/booru_clients/lib/src/hydrus` | `external_sites/boorusama_adapters.rs` | `booru.search`, `booru.post_detail` | `RUST_DONE` | 本轮新增，自动注入 `Hydrus-Client-API-Access-Key` 媒体头 |
+| Zerochan 引擎（JSON 搜索 / 详情 / 热门） | `packages/booru_clients/lib/src/zerochan` | `external_sites/boorusama_adapters.rs` | `booru.search`, `booru.post_detail`, `booru.popular` | `DONE` | 本轮新增 |
+| Sankaku REST v2 引擎（搜索 / 详情 / 补全 / Bearer 鉴权） | `packages/booru_clients/lib/src/sankaku` | `external_sites/boorusama_adapters.rs`, `capabilities_and_discovery.rs` | `booru.search`, `booru.post_detail`, `booru.autocomplete` | `DONE` | 本轮新增 |
+| Philomena 引擎（Derpibooru / Furbooru 等搜索 / 详情 / 评论 / 补全） | `packages/booru_clients/lib/src/philomena` | `external_sites/boorusama_adapters.rs`, `capabilities_and_discovery.rs` | `booru.search`, `booru.post_detail`, `booru.post_comments`, `booru.autocomplete` | `DONE` | 本轮新增 |
+| Szurubooru 自托管引擎（Token Auth / 搜索 / 详情 / 补全） | `packages/booru_clients/lib/src/szurubooru` | `external_sites/boorusama_adapters.rs`, `capabilities_and_discovery.rs` | `booru.search`, `booru.post_detail`, `booru.autocomplete` | `DONE` | 本轮新增 |
+| Hydrus Network 本地自托管引擎（Client API Access Key / 搜索 + 元数据批量拉取） | `packages/booru_clients/lib/src/hydrus` | `external_sites/boorusama_adapters.rs` | `booru.search`, `booru.post_detail` | `DONE` | 本轮新增，自动注入 `Hydrus-Client-API-Access-Key` 媒体头 |
 | 完整多行黑名单语法（AND / `-NOT` / `~OR` / 通配符 / 元标签范围） | `lib/core/blacklists/` | `external_sites/blacklist_and_dtext.rs` | `booru.blacklist_eval` / `evaluateExternalBlacklistRust` | `DONE` | 已接入外部站点搜索结果过滤与黑名单过滤计数胶囊 |
 | DText 标记语言解析器（Wiki / 标签搜索 / 引用 / 标题 / 剧透 / 外链） | `lib/core/dtext/` | `external_sites/blacklist_and_dtext.rs` | `booru.parse_dtext` / `parseDtextRust` | `DONE` | 已接入 `PtiloDtextRichView`（详情简介、翻译注释与画师说明复用） |
 | 其余长尾引擎（Shimmie2 / Eshuushuu / Nozomi / Hybooru） | `packages/booru_clients/lib/src/{shimmie2,eshuushuu,nozomi,hybooru}` | `external_sites/longtail_adapters.rs` | `booru.search`, `booru.post_detail`, `booru.capabilities` | `DONE` | Wave 4 已完整移植 4 大长尾引擎（全 17 引擎齐备） |
