@@ -32,14 +32,17 @@ vec4 evalEnergyDockPill(
   float dir,
   vec3 cTop,
   vec3 cMid,
-  vec3 cCore
+  vec3 cCore,
+  float freeShape
 ) {
   vec2 safeRes = max(res, vec2(1.0));
   vec2 center = safeRes * 0.5;
   vec2 halfSize = safeRes * 0.5 - vec2(0.5);
 
   float d = dockPillSdStadium(px - center, halfSize);
-  float mask = 1.0 - smoothstep(-0.75, 0.75, d);
+  // freeShape = 1: outline is supplied by a host-side clip path (M3E shape /
+  // morph); the stadium SDF is bypassed so non-capsule corners survive.
+  float mask = mix(1.0 - smoothstep(-0.75, 0.75, d), 1.0, step(0.5, freeShape));
   if (mask <= 0.001) {
     return vec4(0.0);
   }
