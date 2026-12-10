@@ -9,10 +9,13 @@
 // Uniform layout (setFloat index):
 //  0-1 u_res      size in logical px
 //  2   u_t        sweep progress 0..1 (button) / edge position 0..1 (bar)
-//  3   u_mode     0 = button sweep, 1 = progress leading edge
+//  3   u_mode     0 = button sweep, 1 = progress leading edge,
+//                 2 = rounded-rect border orbit (image load frame)
 //  4-6 u_core     ignitionCore rgb
 //  7-9 u_edge     ignitionEdge rgb
 //  10  u_alpha    global strength 0..1
+//  11  u_radius   border corner radius in logical px (mode 2 only)
+//  12  u_progress <0 = indeterminate orbit (u_t loops 0..1), else 0..1 fill
 
 uniform vec2 u_res;
 uniform float u_t;
@@ -20,6 +23,8 @@ uniform float u_mode;
 uniform vec3 u_core;
 uniform vec3 u_edge;
 uniform float u_alpha;
+uniform float u_radius;
+uniform float u_progress;
 
 out vec4 fragColor;
 
@@ -29,10 +34,41 @@ float hash(vec2 p) {
   return fract(p.x * p.y);
 }
 
+float sdRoundBox(vec2 p, vec2 b, float r) {
+  vec2 q = abs(p) - b + vec2(r);
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+// Mode 2: light head orbiting the rounded-rect border with a feathered tail.
+void borderOrbit(vec2 px) {
+  vec2 halfRes = u_res * 0.5;
+  vec2 p = px - halfRes;
+  float stroke = 2.0;
+  float r = clamp(u_radius, 0.0, min(halfRes.x, halfRes.y));
+  float d = sdRoundBox(p, halfRes - vec2(stroke), max(r - stroke, 0.0));
+  float ring = 1.0 - smoothstep(0.0, stroke + 1.2, abs(d));
+  float halo = (1.0 - smoothstep(0.0, 10.0, abs(d))) * 0.35;
+  if (ring + halo <= 0.001) { fragColor = vec4(0.0); return; }
+  // Normalised perimeter coordinate, clockwise from top-centre.
+  float s = fract(atan(p.x / max(halfRes.x, 1.0), -p.y / max(halfRes.y, 1.0)) / 6.2831853 + 1.0);
+  float head = u_progress < 0.0 ? fract(u_t) : clamp(u_progress, 0.0, 1.0);
+  float behind = fract(head - s);
+  float tailLen = 0.32;
+  float edge = 1.0 - smoothstep(0.0, 0.012, behind);
+  float trail = pow(1.0 - clamp(behind / tailLen, 0.0, 1.0), 2.0);
+  float filled = (u_progress >= 0.0 && s <= head) ? 0.38 : 0.0;
+  float grain = 0.9 + 0.1 * hash(floor(px * 0.5) + floor(u_t * 60.0));
+  float k = max(max(edge, trail * 0.7), filled);
+  vec3 col = mix(u_edge, u_core, edge);
+  float a = clamp((ring * k + halo * (edge + trail * 0.4)) * grain * u_alpha, 0.0, 1.0);
+  fragColor = vec4(col * a, a); // premultiplied
+}
+
 void main() {
   vec2 px = FlutterFragCoord().xy;
   vec2 uv = px / max(u_res, vec2(1.0));
   float aspect = u_res.x / max(u_res.y, 1.0);
+  if (u_mode > 1.5) { borderOrbit(px); return; }
 
   float lead;
   float tail;
