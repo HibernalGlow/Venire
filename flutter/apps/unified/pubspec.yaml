@@ -1,5 +1,6 @@
 name: venire_unified_app
 description: Venire 全量聚合分发外壳（主入口聚焦 Rossi 与 Ptilo，Fushi 仅作底层能力复用不设独立 UI 入口）
+version: 1.0.0+2002
 publish_to: none
 resolution: workspace
 
