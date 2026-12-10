@@ -13,7 +13,11 @@ extension _NovelReaderSurfaceHost on _NovelReaderViewState {
     {
       previous?.progress.removeListener(_onNightProgressChanged);
       previous?.controlsVisible.removeListener(_onNightControlsChanged);
+      previous?.host.settings.removeListener(_onNightSettingsChanged);
       _shellScope = scope;
+      // 内核 loadSettings()（启动或从完整设置页返回）会用它自己存的值覆盖，
+      // 这里每次变动后把 Venire 偏好重推一遍；值相同时同步函数不会写入。
+      scope.host.settings.addListener(_onNightSettingsChanged);
       scope.progress.addListener(_onNightProgressChanged);
       scope.controlsVisible.addListener(_onNightControlsChanged);
       _marksBridge?.dispose();
@@ -87,10 +91,12 @@ extension _NovelReaderSurfaceHost on _NovelReaderViewState {
     if (target.readerFont != prefs.readerFont) {
       target.setReaderFont(prefs.readerFont);
     }
-    final clampedPadding = prefs.horizontalPadding.clamp(
-      ReaderSettingsController.minPagePadding,
-      ReaderSettingsController.maxPagePadding,
-    ).toDouble();
+    final clampedPadding = prefs.horizontalPadding
+        .clamp(
+          ReaderSettingsController.minPagePadding,
+          ReaderSettingsController.maxPagePadding,
+        )
+        .toDouble();
     if ((target.paddingHorizontal - clampedPadding).abs() >= 0.001 ||
         target.paddingTop != 0 ||
         target.paddingBottom != 0) {
@@ -128,6 +134,12 @@ extension _NovelReaderSurfaceHost on _NovelReaderViewState {
     if ((target.autoPageSpeed - normalizedAutoSpeed).abs() >= 0.001) {
       target.setAutoPageSpeed(normalizedAutoSpeed);
     }
+  }
+
+  void _onNightSettingsChanged() {
+    final scope = _shellScope;
+    if (!mounted || scope == null) return;
+    _syncPreferencesToNightReader(scope.host.settings);
   }
 
   void _onNightProgressChanged() {
@@ -178,232 +190,293 @@ extension _NovelReaderSurfaceHost on _NovelReaderViewState {
     );
     final insets = MediaQuery.paddingOf(context);
 
-    return ColoredBox(
-      color: paper,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final isWide = constraints.maxWidth >= 720;
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  insets.left,
-                  insets.top + 26,
-                  insets.right,
-                  insets.bottom + 24,
-                ),
-                child: ClipRect(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      scope.content,
-                      if (controlsVisible || _activePanel != null)
-                        _ControlsDismissOverlay(
-                          onDismiss: () {
-                            if (_activePanel != null) {
-                              _closePanel();
-                            } else {
-                              scope.host.menu.dismissControls();
-                            }
-                          },
-                        ),
-                    ],
+    return VenireExpressiveThemeBridge(
+      child: ColoredBox(
+        color: paper,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isWide = constraints.maxWidth >= 720;
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    insets.left,
+                    insets.top + 26,
+                    insets.right,
+                    insets.bottom + 24,
                   ),
-                ),
-              ),
-              if (!controlsVisible)
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: (req?.reserveTopTrailingSpace ?? false) ? 156 : 0,
-                  child: NovelReaderAmbientBar(
-                    leftText: _currentChapterTitle(),
-                    rightText: prefs.readingMode.label,
-                    inkColor: ink,
-                    isTop: true,
-                    onTap: () => scope.host.menu.showControls(),
-                  ),
-                ),
-              if (!controlsVisible)
-                Positioned(
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  child: NovelReaderAmbientBar(
-                    leftText: isAutoPaging
-                        ? '自动滚屏中 · 点击暂停'
-                        : (req?.authorName ?? ''),
-                    rightText: progressPct,
-                    inkColor: ink,
-                    isTop: false,
-                    onTap: () {
-                      if (isAutoPaging) {
-                        scope.coordinator.toggleAutoPage();
-                      } else {
-                        scope.host.menu.showControls();
-                      }
-                    },
-                  ),
-                ),
-              Align(
-                alignment: Alignment.topLeft,
-                child: NovelFloatingHeaderPill(
-                  visible: controlsVisible,
-                  title: req?.title ?? '小说阅读器',
-                  authorName: req?.authorName,
-                  seriesTitle: req?.seriesTitle,
-                  reserveTopTrailingSpace:
-                      req?.reserveTopTrailingSpace ?? false,
-                  canPop: canPop,
-                  onBack: scope.onExit,
-                  onOpenAuthor: delegate?.onOpenAuthor,
-                  onOpenSeriesToc: req?.onOpenSeriesToc,
-                  onOpenInBubble: delegate?.onOpenInBubble,
-                ),
-              ),
-              if (isWide)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: NovelFloatingSideRail(
-                    visible: chromeVisible,
-                    isDarkPaper: isDarkPaper,
-                    bookmarked: _bookmarked,
-                    kept: _kept,
-                    watchLater: _watchLater,
-                    marksCount: _marks.length,
-                    ttsActive: _ttsActive,
-                    hasSeries: (req?.seriesTitle ?? '').isNotEmpty,
-                    onOpenToc: () => _openPanel(_ReaderPanel.outline),
-                    onOpenSearch: () => _openPanel(_ReaderPanel.search),
-                    onOpenMarks: () => _openPanel(_ReaderPanel.marks),
-                    onToggleTts: _toggleTts,
-                    onToggleDayNight: scope.onToggleDayNight,
-                    onOpenTypography: () => _openPanel(_ReaderPanel.settings),
-                    onOpenMore: () => _openPanel(_ReaderPanel.more),
-                    onToggleBookmark: onToggleBookmark,
-                    onToggleKeep: onToggleKeep,
-                    onToggleWatchLater: onToggleWatchLater,
-                    onOpenSeriesToc: req?.onOpenSeriesToc,
-                  ),
-                ),
-              Align(
-                alignment: Alignment.bottomCenter,
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_ttsActive && _ttsIndex < _ttsSentences.length) ...[
-                          NovelTtsFloatingPill(
-                            playing: _ttsPlaying,
-                            sentenceIndex: _ttsIndex,
-                            sentenceCount: _ttsSentences.length,
-                            previewText: _ttsSentences[_ttsIndex].text,
-                            speed: prefs.ttsSpeed,
-                            onPrev: _ttsIndex > 0
-                                ? () {
-                                    _mutateState(() => _ttsIndex--);
-                                    _jumpToOffset(
-                                      _ttsSentences[_ttsIndex].start,
-                                    );
-                                    if (_ttsPlaying) _scheduleTtsTick();
-                                  }
-                                : null,
-                            onPlayPause: () {
-                              if (_ttsPlaying) {
-                                _stopTts();
-                              } else {
-                                _mutateState(() => _ttsPlaying = true);
-                                _scheduleTtsTick();
-                              }
-                            },
-                            onNext: _ttsIndex + 1 < _ttsSentences.length
-                                ? () {
-                                    _mutateState(() => _ttsIndex++);
-                                    _jumpToOffset(
-                                      _ttsSentences[_ttsIndex].start,
-                                    );
-                                    if (_ttsPlaying) _scheduleTtsTick();
-                                  }
-                                : null,
-                            onCycleSpeed: () {
-                              const speeds = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
-                              final i = speeds.indexWhere(
-                                (s) => (s - prefs.ttsSpeed).abs() < 0.05,
-                              );
-                              prefs.setTtsSpeed(
-                                speeds[(i + 1) % speeds.length],
-                              );
-                            },
-                            onOpenVoiceSettings: () => _openPanel(
-                              _ReaderPanel.settings,
-                              settingsSection: 2,
+                  child: ClipRect(
+                    child: LayoutBuilder(
+                      builder: (context, viewportConstraints) {
+                        final viewportW = viewportConstraints.maxWidth;
+                        _viewportWidthPx = viewportW;
+                        final pageContent = RepaintBoundary(
+                          key: _pageBoundaryKey,
+                          child: scope.content,
+                        );
+                        return Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            AnimatedBuilder(
+                              animation: _pageSlideController,
+                              child: pageContent,
+                              builder: (context, child) {
+                                final outgoing = _outgoingPageImage;
+                                if (outgoing != null &&
+                                    _pageSlideController.isAnimating &&
+                                    viewportW > 0) {
+                                  final t = Curves.easeOutCubic.transform(
+                                    _pageSlideController.value,
+                                  );
+                                  final dir = _slideDirection.toDouble();
+                                  return Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      Transform.translate(
+                                        offset: Offset(-dir * viewportW * t, 0),
+                                        child: RawImage(
+                                          image: outgoing,
+                                          fit: BoxFit.fill,
+                                        ),
+                                      ),
+                                      Transform.translate(
+                                        offset: Offset(
+                                          dir * viewportW * (1 - t),
+                                          0,
+                                        ),
+                                        child: child,
+                                      ),
+                                    ],
+                                  );
+                                }
+                                if (_horizontalDragPx != 0) {
+                                  return Transform.translate(
+                                    offset: Offset(_horizontalDragPx, 0),
+                                    child: child,
+                                  );
+                                }
+                                return child!;
+                              },
                             ),
-                            onClose: () => _stopTts(hideBar: true),
-                          ),
-                          const SizedBox(height: 8),
-                        ],
-                        AnimatedSlide(
-                          offset: chromeVisible
-                              ? Offset.zero
-                              : const Offset(0, 0.8),
-                          duration: const Duration(milliseconds: 260),
-                          curve: const Cubic(0.22, 1.0, 0.36, 1.0),
-                          child: AnimatedOpacity(
-                            opacity: chromeVisible ? 1 : 0,
-                            duration: const Duration(milliseconds: 180),
-                            child: IgnorePointer(
-                              ignoring: !chromeVisible,
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  NovelFloatingScrubberCapsule(
-                                    progress: _progress,
-                                    progressPillText: progressPillText,
-                                    paperColor: paper,
-                                    imageMarkers: _imageMarkers,
-                                    request: req,
-                                    onScrubProgress: _scrubProgress,
-                                    onJumpToMarker: _jumpToImageMarker,
-                                    onPrevChapter: req?.onOpenPrevChapter,
-                                    onNextChapter: req?.onOpenNextChapter,
-                                  ),
-                                  if (!isWide) ...[
-                                    const SizedBox(height: 8),
-                                    NovelCompactFloatingToolbar(
-                                      isDarkPaper: isDarkPaper,
-                                      bookmarked: _bookmarked,
-                                      ttsActive: _ttsActive,
-                                      onOpenToc: () =>
-                                          _openPanel(_ReaderPanel.outline),
-                                      onOpenSearch: () =>
-                                          _openPanel(_ReaderPanel.search),
-                                      onToggleTts: _toggleTts,
-                                      onToggleDayNight: scope.onToggleDayNight,
-                                      onOpenMore: () =>
-                                          _openPanel(_ReaderPanel.more),
-                                      onOpenTypography: () =>
-                                          _openPanel(_ReaderPanel.settings),
-                                      onToggleBookmark: onToggleBookmark,
-                                    ),
-                                  ],
-                                ],
+                            if (controlsVisible || _activePanel != null)
+                              _ControlsDismissOverlay(
+                                onDismiss: () {
+                                  if (_activePanel != null) {
+                                    _closePanel();
+                                  } else {
+                                    scope.host.menu.dismissControls();
+                                  }
+                                },
                               ),
-                            ),
-                          ),
-                        ),
-                      ],
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ),
-              ),
-              if (_activePanel != null) _buildActiveSheet(isWide),
-            ],
-          );
-        },
+                if (!controlsVisible)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: (req?.reserveTopTrailingSpace ?? false) ? 156 : 0,
+                    child: NovelReaderAmbientBar(
+                      leftText: _currentChapterTitle(),
+                      rightText: prefs.readingMode.label,
+                      inkColor: ink,
+                      isTop: true,
+                      onTap: () => scope.host.menu.showControls(),
+                    ),
+                  ),
+                if (!controlsVisible)
+                  Positioned(
+                    bottom: 0,
+                    left: 0,
+                    right: 0,
+                    child: NovelReaderAmbientBar(
+                      leftText: isAutoPaging
+                          ? '自动滚屏中 · 点击暂停'
+                          : (req?.authorName ?? ''),
+                      rightText: progressPct,
+                      inkColor: ink,
+                      isTop: false,
+                      onTap: () {
+                        if (isAutoPaging) {
+                          scope.coordinator.toggleAutoPage();
+                        } else {
+                          scope.host.menu.showControls();
+                        }
+                      },
+                    ),
+                  ),
+                Align(
+                  alignment: Alignment.topLeft,
+                  child: NovelFloatingHeaderPill(
+                    visible: controlsVisible,
+                    title: req?.title ?? '小说阅读器',
+                    authorName: req?.authorName,
+                    seriesTitle: req?.seriesTitle,
+                    reserveTopTrailingSpace:
+                        req?.reserveTopTrailingSpace ?? false,
+                    canPop: canPop,
+                    onBack: scope.onExit,
+                    onOpenAuthor: delegate?.onOpenAuthor,
+                    onOpenSeriesToc: req?.onOpenSeriesToc,
+                    onOpenInBubble: delegate?.onOpenInBubble,
+                  ),
+                ),
+                if (isWide)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: NovelFloatingSideRail(
+                      visible: chromeVisible,
+                      isDarkPaper: isDarkPaper,
+                      bookmarked: _bookmarked,
+                      kept: _kept,
+                      watchLater: _watchLater,
+                      marksCount: _marks.length,
+                      ttsActive: _ttsActive,
+                      hasSeries: (req?.seriesTitle ?? '').isNotEmpty,
+                      onOpenToc: () => _openPanel(_ReaderPanel.outline),
+                      onOpenSearch: () => _openPanel(_ReaderPanel.search),
+                      onOpenMarks: () => _openPanel(_ReaderPanel.marks),
+                      onToggleTts: _toggleTts,
+                      onToggleDayNight: scope.onToggleDayNight,
+                      onOpenTypography: () => _openPanel(_ReaderPanel.settings),
+                      onOpenMore: () => _openPanel(_ReaderPanel.more),
+                      onToggleBookmark: onToggleBookmark,
+                      onToggleKeep: onToggleKeep,
+                      onToggleWatchLater: onToggleWatchLater,
+                      onOpenSeriesToc: req?.onOpenSeriesToc,
+                    ),
+                  ),
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_ttsActive &&
+                              _ttsIndex < _ttsSentences.length) ...[
+                            NovelTtsFloatingPill(
+                              playing: _ttsPlaying,
+                              sentenceIndex: _ttsIndex,
+                              sentenceCount: _ttsSentences.length,
+                              previewText: _ttsSentences[_ttsIndex].text,
+                              speed: prefs.ttsSpeed,
+                              onPrev: _ttsIndex > 0
+                                  ? () {
+                                      _mutateState(() => _ttsIndex--);
+                                      _jumpToOffset(
+                                        _ttsSentences[_ttsIndex].start,
+                                      );
+                                      if (_ttsPlaying) _scheduleTtsTick();
+                                    }
+                                  : null,
+                              onPlayPause: () {
+                                if (_ttsPlaying) {
+                                  _stopTts();
+                                } else {
+                                  _mutateState(() => _ttsPlaying = true);
+                                  _scheduleTtsTick();
+                                }
+                              },
+                              onNext: _ttsIndex + 1 < _ttsSentences.length
+                                  ? () {
+                                      _mutateState(() => _ttsIndex++);
+                                      _jumpToOffset(
+                                        _ttsSentences[_ttsIndex].start,
+                                      );
+                                      if (_ttsPlaying) _scheduleTtsTick();
+                                    }
+                                  : null,
+                              onCycleSpeed: () {
+                                const speeds = [
+                                  0.75,
+                                  1.0,
+                                  1.25,
+                                  1.5,
+                                  1.75,
+                                  2.0,
+                                ];
+                                final i = speeds.indexWhere(
+                                  (s) => (s - prefs.ttsSpeed).abs() < 0.05,
+                                );
+                                prefs.setTtsSpeed(
+                                  speeds[(i + 1) % speeds.length],
+                                );
+                              },
+                              onOpenVoiceSettings: () => _openPanel(
+                                _ReaderPanel.settings,
+                                settingsSection: 2,
+                              ),
+                              onClose: () => _stopTts(hideBar: true),
+                            ),
+                            const SizedBox(height: 8),
+                          ],
+                          AnimatedSlide(
+                            offset: chromeVisible
+                                ? Offset.zero
+                                : const Offset(0, 0.8),
+                            duration: const Duration(milliseconds: 260),
+                            curve: const Cubic(0.22, 1.0, 0.36, 1.0),
+                            child: AnimatedOpacity(
+                              opacity: chromeVisible ? 1 : 0,
+                              duration: const Duration(milliseconds: 180),
+                              child: IgnorePointer(
+                                ignoring: !chromeVisible,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    NovelFloatingScrubberCapsule(
+                                      progress: _progress,
+                                      progressPillText: progressPillText,
+                                      paperColor: paper,
+                                      imageMarkers: _imageMarkers,
+                                      request: req,
+                                      onScrubProgress: _scrubProgress,
+                                      onJumpToMarker: _jumpToImageMarker,
+                                      onPrevChapter: req?.onOpenPrevChapter,
+                                      onNextChapter: req?.onOpenNextChapter,
+                                    ),
+                                    if (!isWide) ...[
+                                      const SizedBox(height: 8),
+                                      NovelCompactFloatingToolbar(
+                                        isDarkPaper: isDarkPaper,
+                                        bookmarked: _bookmarked,
+                                        ttsActive: _ttsActive,
+                                        onOpenToc: () =>
+                                            _openPanel(_ReaderPanel.outline),
+                                        onOpenSearch: () =>
+                                            _openPanel(_ReaderPanel.search),
+                                        onToggleTts: _toggleTts,
+                                        onToggleDayNight:
+                                            scope.onToggleDayNight,
+                                        onOpenMore: () =>
+                                            _openPanel(_ReaderPanel.more),
+                                        onOpenTypography: () =>
+                                            _openPanel(_ReaderPanel.settings),
+                                        onToggleBookmark: onToggleBookmark,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                if (_activePanel != null) _buildActiveSheet(isWide),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
