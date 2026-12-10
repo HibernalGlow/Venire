@@ -1,9 +1,18 @@
+import 'package:audio_service_platform_interface/audio_service_platform_interface.dart';
+import 'package:night_reader/core/playback/tts_service.dart';
+import 'package:night_reader/core/playback/audio_focus.dart';
+import 'package:audio_session/audio_session.dart';
+
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:night_reader/features/reader/text_view/reader_text_view.dart';
 import 'package:night_reader_kernel/night_reader_kernel.dart';
 import 'package:venire_contracts/venire_contracts.dart';
+import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_novel_reader/venire_novel_reader.dart';
 import 'package:venire_shapes/venire_shapes.dart';
 
@@ -97,8 +106,7 @@ void main() {
               seriesTitle: '测试系列',
               description: '这是一段简介文字。',
               tags: const ['科幻', '短篇'],
-              contentText:
-                  '[chapter:序章]\n第一段正文，包含关键词星海。\n[newpage]\n[chapter:第二章]\n第二段正文，再次出现星海。',
+              contentText: '[chapter:序章]\n第一段正文，包含关键词星海。\n[newpage]\n[chapter:第二章]\n第二段正文，再次出现星海。',
               onOpenNextChapter: () => nextTapped = true,
               sessionDelegate: ReaderSessionDelegate(
                 onToggleBookmark: () async {
@@ -162,12 +170,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 开启句级朗读胶囊条
+    // 朗读按钮走内核系统 TTS（flutter_tts）
+    final ttsCalls = _mockFlutterTts();
     await tester.tap(find.byKey(const ValueKey('novel_reader_tts_btn')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('朗读 · 第'), findsOneWidget);
-    await tester.tap(find.byTooltip('关闭朗读'));
-    await tester.pumpAndSettle();
+    for (var i = 0; i < 20 && !ttsCalls.contains('speak'); i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(ttsCalls, contains('speak'));
+    expect(find.textContaining('朗读 · 第'), findsNothing);
     await _unmountReader(tester);
   });
 
@@ -264,20 +275,19 @@ void main() {
     expect(tick1, findsOneWidget);
 
     // 单击轨道刻度线直接跳转，无需先展开预览
-    await tester.tap(tick0);
+    await tester.tap(tick1);
     await tester.pumpAndSettle();
     expect(
-      find.byKey(const ValueKey('novel_reader_image_preview_0')),
+      find.byKey(const ValueKey('novel_reader_image_preview_1')),
       findsNothing,
     );
-    expect(find.text('已跳转到第 1 张插图'), findsOneWidget);
+    expect(find.text('已跳转到第 2 张插图'), findsOneWidget);
 
-    final marker0 = find.byKey(const ValueKey('novel_reader_image_marker_0'));
-    final marker1 = find.byKey(const ValueKey('novel_reader_image_marker_1'));
-    expect(marker0, findsOneWidget);
-    expect(marker1, findsOneWidget);
+    ScaffoldMessenger.of(tester.element(tick0)).hideCurrentSnackBar();
+    await tester.pumpAndSettle();
 
-    await tester.tap(marker0);
+    // 长按轨道刻度线固定插图预览浮卡，再点击「跳转」按钮跳转
+    await tester.longPress(tick0);
     await tester.pumpAndSettle();
     expect(
       find.byKey(const ValueKey('novel_reader_image_preview_0')),
@@ -293,10 +303,6 @@ void main() {
       findsNothing,
     );
     expect(find.text('已跳转到第 1 张插图'), findsOneWidget);
-
-    await tester.longPress(marker1);
-    await tester.pumpAndSettle();
-    expect(find.text('已跳转到第 2 张插图'), findsOneWidget);
     await _unmountReader(tester);
   });
 
@@ -454,15 +460,14 @@ void main() {
       find.byKey(const ValueKey('novel_reader_sheet_close_btn')),
     );
     await tester.pumpAndSettle();
+    final ttsCalls = _mockFlutterTts();
     await tester.tap(find.byType(ReaderTextView));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(ReaderTextView));
     await tester.pumpAndSettle();
-    expect(find.textContaining('朗读 · 第'), findsOneWidget);
+    expect(ttsCalls, contains('speak'));
 
-    // 关闭朗读胶囊，点击左上角（仍为唤起菜单）重新显示控制栏后打开设置重置九宫格
-    await tester.tap(find.byTooltip('关闭朗读'));
-    await tester.pumpAndSettle();
+    // 点击左上角（仍为唤起菜单）重新显示控制栏后打开设置重置九宫格
     final readerRect = tester.getRect(find.byType(ReaderTextView));
     await tester.tapAt(readerRect.topLeft + const Offset(24, 24));
     await tester.pumpAndSettle();
@@ -475,6 +480,166 @@ void main() {
     expect(prefs.isClickActionsDefault, isTrue);
     await _unmountReader(tester);
   });
+
+  testWidgets('进度条 M3ESlider 继承宿主 Theme 配色而非回退默认紫色', (tester) async {
+    final prefs = NovelReaderTypographyPreferences();
+    addTearDown(prefs.dispose);
+    final emeraldScheme = ColorScheme.fromSeed(
+      seedColor: const Color(0xFF006D3B),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(colorScheme: emeraldScheme, useMaterial3: true),
+        home: Scaffold(
+          body: NovelReaderView(
+            request: const OpenNovelRequest(
+              sourceId: 'pixiv',
+              uri: 'novel:9001',
+              title: '主题继承测试',
+              contentText: '正文内容测试。',
+            ),
+            preferences: prefs,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final sliderContext = tester.element(find.byType(M3ESlider));
+    final sliderTheme = Theme.of(sliderContext).colorScheme;
+    expect(sliderTheme.primary.toARGB32(), emeraldScheme.primary.toARGB32());
+    expect(
+      find.ancestor(
+        of: find.byType(M3ESlider),
+        matching: find.byType(VenireExpressiveThemeBridge),
+      ),
+      findsOneWidget,
+    );
+    await _unmountReader(tester);
+  });
+
+  testWidgets('九宫格左右绑定翻页与跨章在双页模式下正常触发', (tester) async {
+    tester.view.physicalSize = const Size(1000, 760);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final prefs = NovelReaderTypographyPreferences()
+      ..setReadingMode(NovelReadingMode.dualPage)
+      ..setClickAction(3, ReaderTapAction.prevPage.code)
+      ..setClickAction(5, ReaderTapAction.nextPage.code)
+      ..setClickAction(1, ReaderTapAction.prevChapter.code)
+      ..setClickAction(7, ReaderTapAction.nextChapter.code);
+    addTearDown(prefs.dispose);
+
+    var prevChapterCalls = 0;
+    var nextChapterCalls = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NovelReaderView(
+            request: OpenNovelRequest(
+              sourceId: 'pixiv',
+              uri: 'novel:9002',
+              title: '九宫格双页翻页测试',
+              contentText: '[chapter:第一章]\n短章测试内容。',
+              onOpenPrevChapter: () => prevChapterCalls++,
+              onOpenNextChapter: () => nextChapterCalls++,
+            ),
+            preferences: prefs,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 第一次点击正文关闭控制栏
+    await tester.tap(find.byType(ReaderTextView));
+    await tester.pumpAndSettle();
+
+    final rect = tester.getRect(find.byType(ReaderTextView));
+    // 点击九宫格右中 (col=2, row=1) -> nextPage -> 边界触发下一章
+    await tester.tapAt(Offset(rect.right - 32, rect.center.dy));
+    await tester.pumpAndSettle();
+    expect(nextChapterCalls, 1);
+
+    // 点击九宫格左中 (col=0, row=1) -> prevPage -> 边界触发上一章
+    await tester.tapAt(Offset(rect.left + 32, rect.center.dy));
+    await tester.pumpAndSettle();
+    expect(prevChapterCalls, 1);
+
+    // 点击九宫格上中 (col=1, row=0) -> prevChapter
+    await tester.tapAt(Offset(rect.center.dx, rect.top + 32));
+    await tester.pumpAndSettle();
+    expect(prevChapterCalls, 2);
+
+    // 点击九宫格下中 (col=1, row=2) -> nextChapter
+    await tester.tapAt(Offset(rect.center.dx, rect.bottom - 32));
+    await tester.pumpAndSettle();
+    expect(nextChapterCalls, 2);
+
+    await _unmountReader(tester);
+  });
+}
+
+class _ReadyAudioPlatform extends AudioServicePlatform {
+  @override
+  void setHandlerCallbacks(AudioHandlerCallbacks callbacks) {}
+  @override
+  Future<void> configure(ConfigureRequest request) async {}
+  @override
+  Future<void> setState(SetStateRequest request) async {}
+  @override
+  Future<void> setMediaItem(SetMediaItemRequest request) async {}
+  @override
+  Future<void> setQueue(SetQueueRequest request) async {}
+}
+
+class _GrantingAudioSession implements AudioFocusPlatform {
+  @override
+  Future<bool> activate() async => true;
+  @override
+  Future<void> deactivate() async {}
+  @override
+  Stream<AudioInterruptionEvent> get interruptions => const Stream.empty();
+  @override
+  Stream<void> get becomingNoisy => const Stream.empty();
+}
+
+/// 拦截内核 flutter_tts 通道，返回收到的方法名。
+List<String> _mockFlutterTts() {
+  final calls = <String>[];
+  const channel = MethodChannel('flutter_tts');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(channel, (call) async {
+    calls.add(call.method);
+    switch (call.method) {
+      case 'getLanguages':
+        return <String>['zh-CN'];
+      case 'getEngines' || 'getVoices':
+        return <Object>[];
+    }
+    return 1;
+  });
+  const pathChannel = MethodChannel('plugins.flutter.io/path_provider');
+  messenger.setMockMethodCallHandler(
+    pathChannel,
+    (call) async => Directory.systemTemp.path,
+  );
+  // 测试环境没有 audio_session：换成总是给焦点的假会话（同内核测试）。
+  // 测试环境没有 audio_service：换成马上开好的媒体工作阶段（同内核测试）。
+  AudioServicePlatform.instance = _ReadyAudioPlatform();
+  TTSService().audioFocus = AudioFocus(platform: _GrantingAudioSession());
+  TTSService.debugEngineReplyWait = const Duration(milliseconds: 200);
+  addTearDown(() {
+    TTSService.debugEngineReplyWait = null;
+    messenger.setMockMethodCallHandler(channel, null);
+    messenger.setMockMethodCallHandler(pathChannel, null);
+  });
+  return calls;
 }
 
 Future<void> _unmountReader(WidgetTester tester) async {

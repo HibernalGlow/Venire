@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:night_reader/features/reader/features/settings/reader_settings_controller.dart';
 import 'package:night_reader/features/reader/screen/reader_page.dart'
@@ -59,8 +61,16 @@ class NovelReaderView extends StatefulWidget {
   State<NovelReaderView> createState() => _NovelReaderViewState();
 }
 
-class _NovelReaderViewState extends State<NovelReaderView> {
+class _NovelReaderViewState extends State<NovelReaderView>
+    with TickerProviderStateMixin {
   final FocusNode _focusNode = FocusNode();
+  final GlobalKey _pageBoundaryKey = GlobalKey();
+  late final AnimationController _pageSlideController;
+  ui.Image? _outgoingPageImage;
+  int _slideDirection = 1;
+  double _horizontalDragPx = 0.0;
+  double _viewportWidthPx = 0.0;
+
   night_reader.ReaderEmbeddedShellScope? _shellScope;
   late NightReaderDocument _nightDocument;
   NightReaderMarksBridge? _marksBridge;
@@ -107,6 +117,10 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   @override
   void initState() {
     super.initState();
+    _pageSlideController = AnimationController(
+      vsync: this,
+      duration: widget.preferences.pageTurnSpeed.duration,
+    )..addStatusListener(_onPageSlideStatus);
     _lastEyeCareMinutes = widget.preferences.eyeCareMinutes;
     _lastHostVisualPrefs = _captureHostVisualPrefs();
     widget.preferences.addListener(_onPrefsChanged);
@@ -146,6 +160,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   void _detachScope() {
     _shellScope?.progress.removeListener(_onNightProgressChanged);
     _shellScope?.controlsVisible.removeListener(_onNightControlsChanged);
+    _shellScope?.host.settings.removeListener(_onNightSettingsChanged);
     _shellScope = null;
   }
 
@@ -268,6 +283,10 @@ class _NovelReaderViewState extends State<NovelReaderView> {
       _lastEyeCareMinutes = mins;
       _resetEyeCareTimer();
     }
+    final slideDuration = widget.preferences.pageTurnSpeed.duration;
+    if (_pageSlideController.duration != slideDuration) {
+      _pageSlideController.duration = slideDuration;
+    }
     final scope = _shellScope;
     if (scope != null) {
       _syncPreferencesToNightReader(scope.host.settings);
@@ -326,21 +345,95 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     _sendHostProgress(onProgress, page, math.max(1, _pageStarts.length));
   }
 
+  void _onPageSlideStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed ||
+        status == AnimationStatus.dismissed) {
+      _disposeOutgoingPageImage();
+    }
+  }
+
+  void _disposeOutgoingPageImage() {
+    final img = _outgoingPageImage;
+    if (img == null) return;
+    _outgoingPageImage = null;
+    img.dispose();
+    if (mounted) setState(() {});
+  }
+
+  Future<ui.Image?> _capturePageSnapshot() async {
+    final renderObject = _pageBoundaryKey.currentContext?.findRenderObject();
+    if (renderObject is! RenderRepaintBoundary) return null;
+    if (!renderObject.hasSize || renderObject.size.isEmpty) return null;
+    try {
+      final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0;
+      return await renderObject.toImage(pixelRatio: dpr);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _turnPage({required bool forward}) async {
     final scope = _shellScope;
     if (scope == null) return;
     final runtime = scope.host.runtime;
     final before = runtime?.state.visibleLocation;
-    await scope.coordinator.movePage(forward: forward);
-    if (!mounted) return;
+    final useHorizontalSlide =
+        widget.preferences.readingMode != NovelReadingMode.scroll;
+    if (!useHorizontalSlide) {
+      await scope.coordinator.movePage(forward: forward);
+      if (!mounted) return;
+      final after = runtime?.state.visibleLocation;
+      if (before != null && after == before) {
+        if (forward) {
+          widget.request?.onOpenNextChapter?.call();
+        } else {
+          widget.request?.onOpenPrevChapter?.call();
+        }
+      }
+      return;
+    }
+
+    final duration = widget.preferences.pageTurnSpeed.duration;
+    final snapshot = duration > Duration.zero
+        ? await _capturePageSnapshot()
+        : null;
+    if (!mounted) {
+      snapshot?.dispose();
+      return;
+    }
+    await scope.coordinator.movePage(forward: forward, animate: false);
+    if (!mounted) {
+      snapshot?.dispose();
+      return;
+    }
     final after = runtime?.state.visibleLocation;
     if (before != null && after == before) {
+      snapshot?.dispose();
+      if (_horizontalDragPx != 0) {
+        setState(() => _horizontalDragPx = 0.0);
+      }
       if (forward) {
         widget.request?.onOpenNextChapter?.call();
       } else {
         widget.request?.onOpenPrevChapter?.call();
       }
+      return;
     }
+    if (duration <= Duration.zero || snapshot == null) {
+      snapshot?.dispose();
+      if (_horizontalDragPx != 0) {
+        setState(() => _horizontalDragPx = 0.0);
+      }
+      return;
+    }
+    _pageSlideController.stop();
+    _outgoingPageImage?.dispose();
+    setState(() {
+      _outgoingPageImage = snapshot;
+      _slideDirection = forward ? 1 : -1;
+      _horizontalDragPx = 0.0;
+    });
+    unawaited(_pageSlideController.forward(from: 0));
   }
 
   void _jumpToOffset(int offset) {
@@ -415,6 +508,11 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   Future<void> _toggleTts() async {
     if (_ttsActive) {
       _stopTts(hideBar: true);
+      return;
+    }
+    final kernelTts = _shellScope?.host.tts;
+    if (kernelTts != null) {
+      unawaited(kernelTts.toggle());
       return;
     }
     final sentences = <NovelTtsSentence>[];
@@ -641,6 +739,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
           preferences: widget.preferences,
           initialSection: _settingsInitialSection,
           nightSettings: _shellScope?.host.settings,
+          onOpenFullSettings: () => _shellScope?.onOpenReadingPreferences(),
         ),
       ),
       _ReaderPanel.more => (
@@ -700,12 +799,51 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   void dispose() {
     widget.preferences.removeListener(_onPrefsChanged);
     _detachScope();
+    _pageSlideController.removeStatusListener(_onPageSlideStatus);
+    _pageSlideController.dispose();
+    _outgoingPageImage?.dispose();
+    _outgoingPageImage = null;
     _ttsTimer?.cancel();
     _eyeCareTimer?.cancel();
     _focusNode.dispose();
     _marksBridge?.dispose();
     _controller?.dispose();
     super.dispose();
+  }
+
+  void _handleHorizontalDragUpdate(DragUpdateDetails details) {
+    if (_activePanel != null || (_shellScope?.controlsVisible.value ?? false)) {
+      return;
+    }
+    setState(() => _horizontalDragPx += details.delta.dx);
+  }
+
+  void _handleHorizontalDragEnd(DragEndDetails details) {
+    final drag = _horizontalDragPx;
+    if (_activePanel != null || (_shellScope?.controlsVisible.value ?? false)) {
+      if (drag != 0) setState(() => _horizontalDragPx = 0.0);
+      return;
+    }
+    final v = details.primaryVelocity ?? 0;
+    final distanceThreshold =
+        (_viewportWidthPx > 0 ? _viewportWidthPx : 360.0) * 0.2;
+    if (v.abs() >= 240) {
+      unawaited(_turnPage(forward: v < 0));
+      return;
+    }
+    if (drag.abs() >= distanceThreshold) {
+      unawaited(_turnPage(forward: drag < 0));
+      return;
+    }
+    if (drag != 0) {
+      setState(() => _horizontalDragPx = 0.0);
+    }
+  }
+
+  void _handleHorizontalDragCancel() {
+    if (_horizontalDragPx != 0) {
+      setState(() => _horizontalDragPx = 0.0);
+    }
   }
 
   @override
@@ -717,6 +855,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     final ink = prefs.resolveInk(scheme);
     final isDarkPaper = prefs.isDarkFor(scheme);
     final controlsVisible = _shellScope?.controlsVisible.value ?? true;
+    final allowHorizontalTurn = prefs.readingMode != NovelReadingMode.scroll;
 
     final reader = Focus(
       focusNode: _focusNode,
@@ -728,13 +867,15 @@ class _NovelReaderViewState extends State<NovelReaderView> {
           dim: prefs.dimLevel,
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
-            onHorizontalDragEnd: prefs.readingMode == NovelReadingMode.scroll
-                ? null
-                : (details) {
-                    final v = details.primaryVelocity ?? 0;
-                    if (v == 0) return;
-                    unawaited(_turnPage(forward: v < 0));
-                  },
+            onHorizontalDragUpdate: allowHorizontalTurn
+                ? _handleHorizontalDragUpdate
+                : null,
+            onHorizontalDragEnd: allowHorizontalTurn
+                ? _handleHorizontalDragEnd
+                : null,
+            onHorizontalDragCancel: allowHorizontalTurn
+                ? _handleHorizontalDragCancel
+                : null,
             child: night_reader.ReaderPage(
               key: ObjectKey(_nightDocument),
               book: _nightDocument.book,
@@ -746,15 +887,19 @@ class _NovelReaderViewState extends State<NovelReaderView> {
               backgroundColor: paper,
               textColor: ink,
               infoColor: ink.withValues(alpha: 0.55),
-              scrollPhysics: prefs.readingMode == NovelReadingMode.scroll
-                  ? null
-                  : const NeverScrollableScrollPhysics(),
+              scrollPhysics: allowHorizontalTurn
+                  ? const NeverScrollableScrollPhysics()
+                  : null,
               onExit: () => Navigator.of(context).maybePop(),
               onToggleDayNight: () => prefs.toggleDayNight(
                 isDarkPaper ? Brightness.dark : Brightness.light,
               ),
               onOpenChapters: () => _openPanel(_ReaderPanel.outline),
               onToggleTts: _toggleTts,
+              onTurnPage: ({required bool forward}) =>
+                  _turnPage(forward: forward),
+              onNextChapter: req?.onOpenNextChapter,
+              onPrevChapter: req?.onOpenPrevChapter,
               shellBuilder: _buildExpressiveShell,
             ),
           ),
