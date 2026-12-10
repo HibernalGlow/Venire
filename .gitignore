@@ -50,3 +50,6 @@ lostlits.tsv
 
 # Kotlin/Gradle 编译会话缓存。
 .kotlin/
+
+# Flutter 工具运行日志（flutter_01.log 等）。
+flutter_*.log
