@@ -4,3 +4,6 @@ export 'src/venire_settings_section.dart';
 export 'src/venire_settings_scroll_spy.dart';
 export 'src/venire_settings_sticky_outline_bar.dart';
 export 'src/venire_settings_search.dart';
+export 'src/venire_settings_focus_accordion.dart';
+export 'src/venire_settings_mode_switcher.dart';
+export 'src/venire_settings_live_preview.dart';

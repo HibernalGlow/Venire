@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SettingsLivePreview · overflow: callout Demo</title>
+<style>
+:root{--bg:#f6f3fa;--surface:#fff;--on:#1d1b20;--muted:#6b6676;--primary:#6750a4;--pc:#eaddff;--outline:#cac4d0}
+@media (prefers-color-scheme:dark){:root{--bg:#141218;--surface:#211f26;--on:#e6e0e9;--muted:#a59fb0;--primary:#d0bcff;--pc:#4f378b;--outline:#49454f}}
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--on)}
+header{padding:16px 20px 4px;font-size:20px;font-weight:600}
+main{padding:0 20px 40px;max-width:1200px}
+.muted{color:var(--muted)}
+.wrap{position:relative;display:grid;grid-template-columns:230px 1fr 230px;gap:48px;align-items:start}
+.side{position:relative;min-height:100%}
+.stage{position:relative;aspect-ratio:16/9;background:linear-gradient(135deg,#2b2440,#5b4a8a);border-radius:20px;color:#fff;overflow:hidden}
+.el{position:absolute;padding:6px 10px;border-radius:10px;outline:2px solid transparent;transition:outline-color .15s,opacity .2s;cursor:pointer}
+.el.hi{outline-color:var(--primary)}
+.el.hidden{opacity:.45;outline:2px dashed #fff8;background:none!important}
+.el.hidden>.c{visibility:hidden}
+.num{display:none;position:absolute;top:-8px;left:-8px;width:18px;height:18px;border-radius:50%;background:var(--primary);color:#000;font-size:11px;text-align:center;line-height:18px}
+#e-title{top:12px;left:12px;background:rgba(0,0,0,.4)}
+#e-speed{top:12px;right:12px;background:#0006}
+#e-gesture{top:30%;left:6%;width:28%;height:38%;border:1px dashed #fff6;display:flex;align-items:center;justify-content:center;font-size:12px}
+#e-thumb{bottom:44px;right:18%;width:96px;height:54px;background:#fff3;border-radius:8px;font-size:11px;display:flex;align-items:flex-end}
+#e-sub{bottom:68px;left:50%;transform:translateX(-50%);background:#000a;font-size:18px;white-space:nowrap}
+#e-page{bottom:10px;left:12px;right:12px;background:#0006;display:flex;gap:10px;align-items:center}
+#e-page .barx{flex:1;height:4px;background:#fff4;border-radius:2px;position:relative}#e-page .barx::after{content:'';position:absolute;inset:0 48% 0 0;background:#fff;border-radius:2px}
+.card{position:absolute;left:0;right:0;background:var(--surface);border:1px solid var(--outline);border-radius:14px;padding:8px 12px;transition:top .25s,border-color .15s,box-shadow .15s}
+.card.hi{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary)}
+.card .h{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer}
+.card .h b{flex:1}
+.card .tag{font-size:11px;color:var(--muted);display:none}.card.off .tag{display:inline}
+.card.off .ctl{opacity:.5}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;font-size:13px}
+.row input[type=range]{width:110px}
+.cnum{display:none;width:18px;height:18px;border-radius:50%;background:var(--primary);color:#000;font-size:11px;text-align:center;line-height:18px}
+svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+svg path{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-dasharray:5 4;opacity:.7;transition:stroke .15s}
+svg path.hi{stroke:var(--primary);stroke-width:2.5;opacity:1}
+svg circle{fill:var(--muted)}svg circle.hi{fill:var(--primary)}
+.extra{margin-top:16px;background:var(--surface);border-radius:20px;padding:14px 18px}
+/* 窄屏：不拉引线，卡片在预览下方排成列表，元素显示编号 */
+@media (max-width:760px){.wrap{grid-template-columns:1fr;gap:12px}.stage{order:-1}svg{display:none}
+ .side{min-height:0!important}.card{position:static;margin-bottom:8px}.num,.cnum{display:inline-block}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>SettingsLivePreview · 溢出策略 overflow: callout</header>
+<main>
+<p class="muted">预览里元素太多、原地放不下控件时，从元素拉虚线引线到预览两侧的标注卡片。悬停或聚焦元素、卡片任一侧会联动高亮；点元素跳到对应卡片，点卡片标题回到元素。窄屏改为预览下方的编号列表。</p>
+<div class="wrap" id="wrap">
+<div class="side" id="left" aria-label="左侧标注"></div>
+<div class="stage" id="stage" aria-label="播放器预览">
+<div class="el" id="e-title" data-k="title" tabindex="0"><span class="num"></span><span class="c">第 3 集 · 标题栏</span></div>
+<div class="el" id="e-speed" data-k="speed" tabindex="0"><span class="num"></span><span class="c">1.0×</span></div>
+<div class="el" id="e-gesture" data-k="gesture" tabindex="0"><span class="num"></span><span class="c">双击：快退 10s</span></div>
+<div class="el" id="e-thumb" data-k="thumb" tabindex="0"><span class="num"></span><span class="c">缩略帧 12:34</span></div>
+<div class="el" id="e-sub" data-k="sub" tabindex="0"><span class="num"></span><span class="c">这是一行字幕示例</span></div>
+<div class="el" id="e-page" data-k="page" tabindex="0"><span class="num"></span><span class="c" style="display:flex;gap:10px;align-items:center;flex:1"><span class="barx"></span><span id="ptime">12:34 / 24:00</span></span></div>
+</div>
+<div class="side" id="right" aria-label="右侧标注"></div>
+<svg id="svg" aria-hidden="true"></svg>
+</div>
+<div class="extra"><b>预览表达不了的项</b>
+<div class="row">进度恢复阈值 (秒)<input type="range" min="0" max="120" value="10"></div></div>
+</main>
+<script>
+const D={
+ title:{n:'标题栏',ctl:[['透明度','range',0,100,40]]},
+ speed:{n:'速度角标',ctl:[['默认速度','select',['1.0×','1.25×','1.5×','2.0×']]]},
+ gesture:{n:'手势区',ctl:[['双击动作','select',['快退 10s','暂停','全屏']],['区域宽度 %','range',15,45,28]]},
+ thumb:{n:'缩略帧',ctl:[['尺寸','range',64,160,96]]},
+ sub:{n:'字幕',ctl:[['字号','range',12,32,18],['描边','select',['无','细','粗']]]},
+ page:{n:'进度/时间',ctl:[['格式','select',['已播/总长','剩余时间']]]}};
+const keys=Object.keys(D);keys.forEach(k=>D[k].vis=true);
+const $=s=>document.querySelector(s),wrap=$('#wrap'),stage=$('#stage'),svg=$('#svg');
+const elOf=k=>stage.querySelector(`.el[data-k="${k}"]`);
+const cardOf=k=>wrap.querySelector(`.card[data-k="${k}"]`);
+function ctlHtml(k,[label,type,a,b,c],j){return type==='range'
+ ?`<div class="row">${label}<input type="range" min="${a}" max="${b}" value="${c}" data-k="${k}" data-j="${j}" aria-label="${D[k].n} ${label}"></div>`
+ :`<div class="row">${label}<select data-k="${k}" data-j="${j}" aria-label="${D[k].n} ${label}">${a.map(o=>`<option>${o}</option>`).join('')}</select></div>`}
+keys.forEach((k,i)=>{const c=document.createElement('div');c.className='card';c.dataset.k=k;
+ c.innerHTML=`<div class="h" tabindex="0" role="button" aria-label="定位到预览中的${D[k].n}"><span class="cnum">${i+1}</span><b>${D[k].n}</b><span class="tag">已隐藏</span><label class="row" style="padding:0"><input type="checkbox" class="vis" checked aria-label="显示${D[k].n}">显示</label></div><div class="ctl">${D[k].ctl.map((x,j)=>ctlHtml(k,x,j)).join('')}</div>`;
+ elOf(k).querySelector('.num').textContent=i+1;
+ $('#right').appendChild(c);});
+// 应用改动到预览
+function apply(k,j,v){const e=elOf(k),c=e.querySelector('.c');
+ if(k==='title')e.style.background=`rgba(0,0,0,${v/100})`;
+ if(k==='speed')c.textContent=v;
+ if(k==='gesture'&&j===0)c.textContent='双击：'+v;
+ if(k==='gesture'&&j===1)e.style.width=v+'%';
+ if(k==='thumb'){e.style.width=v+'px';e.style.height=v*9/16+'px'}
+ if(k==='sub'&&j===0)c.style.fontSize=v+'px';
+ if(k==='sub'&&j===1)c.style.textShadow={无:'none',细:'0 0 2px #000',粗:'0 0 2px #000,0 0 4px #000,0 0 6px #000'}[v];
+ if(k==='page')$('#ptime').textContent=v==='剩余时间'?'-11:26':'12:34 / 24:00';
+ requestAnimationFrame(layout);}
+wrap.addEventListener('input',e=>{const t=e.target;if(t.dataset.j!==undefined)apply(t.dataset.k,+t.dataset.j,t.value)});
+wrap.addEventListener('change',e=>{if(!e.target.classList.contains('vis'))return;const k=e.target.closest('.card').dataset.k;
+ D[k].vis=e.target.checked;elOf(k).classList.toggle('hidden',!D[k].vis);cardOf(k).classList.toggle('off',!D[k].vis);});
+// 联动高亮
+let hi=null;function setHi(k){hi=k;keys.forEach(x=>{elOf(x).classList.toggle('hi',x===k);cardOf(x).classList.toggle('hi',x===k)});
+ svg.querySelectorAll('[data-k]').forEach(p=>p.classList.toggle('hi',p.dataset.k===k));}
+keys.forEach(k=>{[elOf(k),cardOf(k)].forEach(n=>{n.addEventListener('mouseenter',()=>setHi(k));n.addEventListener('mouseleave',()=>setHi(null));
+ n.addEventListener('focusin',()=>setHi(k));n.addEventListener('focusout',()=>setHi(null));});
+ const go=()=>{const f=cardOf(k).querySelector('.ctl input,.ctl select');f.focus({preventScroll:false})};
+ elOf(k).addEventListener('click',go);elOf(k).addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}});
+ const h=cardOf(k).querySelector('.h');const back=e=>{if(e.target.closest('label'))return;elOf(k).focus()};
+ h.addEventListener('click',back);h.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();back(e)}});});
+// 布局：按元素位置分左右、按纵向排序避免交叉，再画引线
+const narrow=()=>matchMedia('(max-width:760px)').matches;
+function layout(){svg.innerHTML='';if(narrow()){keys.forEach(k=>$('#right').appendChild(cardOf(k)));return}
+ const W=wrap.getBoundingClientRect(),S=stage.getBoundingClientRect(),mid=S.left+S.width/2;
+ const info=keys.map(k=>{const r=elOf(k).getBoundingClientRect();return{k,r,cy:r.top+r.height/2-W.top,side:(r.left+r.width/2)<mid?'left':'right'}});
+ let maxBottom=S.height;
+ ['left','right'].forEach(side=>{const col=$('#'+side),list=info.filter(x=>x.side===side).sort((a,b)=>a.cy-b.cy);
+ list.forEach(x=>col.appendChild(cardOf(x.k)));
+ let y=0;list.forEach(x=>{const c=cardOf(x.k),h=c.offsetHeight;let top=Math.max(y,x.cy-h/2);c.style.top=top+'px';y=top+h+10;x.top=top;x.h=h});
+ maxBottom=Math.max(maxBottom,y);});
+ $('#left').style.minHeight=$('#right').style.minHeight=maxBottom+'px';
+ const ns='http://www.w3.org/2000/svg';
+ info.forEach(x=>{const c=cardOf(x.k).getBoundingClientRect(),r=x.r;
+ const ex=x.side==='left'?r.left-W.left:r.right-W.left,ey=x.cy;
+ const cx=x.side==='left'?c.right-W.left:c.left-W.left,cy=c.top-W.top+Math.min(22,c.height/2);
+ const dx=(cx-ex)/2;const p=document.createElementNS(ns,'path');p.dataset.k=x.k;
+ p.setAttribute('d',`M${ex},${ey} C${ex+dx},${ey} ${cx-dx},${cy} ${cx},${cy}`);svg.appendChild(p);
+ const d=document.createElementNS(ns,'circle');d.dataset.k=x.k;d.setAttribute('cx',ex);d.setAttribute('cy',ey);d.setAttribute('r',3.5);svg.appendChild(d);});
+ if(hi)setHi(hi);}
+new ResizeObserver(()=>layout()).observe(wrap);addEventListener('resize',layout);
+layout();
+</script>
+</body>
+</html>
