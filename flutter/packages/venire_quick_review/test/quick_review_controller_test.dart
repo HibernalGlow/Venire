@@ -55,5 +55,34 @@ void main() {
       expect(ctrl.statuses['103'], QuickReviewReadState.unread);
       expect(ctrl.statuses['104'], QuickReviewReadState.skipped);
     });
+
+    test('GAP-REV-006 外站作品使用复合已读键，pixiv 插画保持裸 id', () {
+      expect(
+        QuickReviewController.compositeWorkKey('42', sourceId: 'danbooru'),
+        'danbooru:illust:42',
+      );
+      expect(
+        QuickReviewController.compositeWorkKey('danbooru:illust:42',
+            sourceId: 'pixiv'),
+        'danbooru:illust:42',
+      );
+
+      final ctrl = QuickReviewController();
+      addTearDown(ctrl.dispose);
+
+      final booru = ctrl.markPageSeen('42', 0, 1, sourceId: 'danbooru');
+      expect(booru, QuickReviewReadState.read);
+      expect(ctrl.statuses['danbooru:illust:42'], QuickReviewReadState.read);
+      expect(ctrl.statuses.containsKey('42'), isFalse);
+
+      final pixiv = ctrl.markPageSeen('42', 0, 1, sourceId: 'pixiv');
+      expect(pixiv, QuickReviewReadState.read);
+      expect(ctrl.statuses['42'], QuickReviewReadState.read);
+
+      // 多页外站作品仅看首张 → 部分已看，不串到 pixiv 键
+      final multi = ctrl.markPageSeen('7', 0, 3, sourceId: 'gelbooru');
+      expect(multi, isNot(QuickReviewReadState.read));
+      expect(ctrl.statuses.containsKey('7'), isFalse);
+    });
   });
 }
