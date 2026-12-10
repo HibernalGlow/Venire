@@ -463,6 +463,7 @@ class _VenireSettingScrollSpyScopeState
         ),
       );
     });
+    SchedulerBinding.instance.ensureVisualUpdate();
   }
 
   @override
