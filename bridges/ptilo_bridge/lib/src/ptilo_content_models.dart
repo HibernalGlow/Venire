@@ -205,6 +205,19 @@ final class PtiloTrendingTag {
       : tag;
 }
 
+final class PtiloAutocompleteTag {
+  const PtiloAutocompleteTag({required this.name, this.translatedName});
+
+  factory PtiloAutocompleteTag.fromJson(Map<String, Object?> json) =>
+      PtiloAutocompleteTag(
+        name: (json['name'] as String?) ?? '',
+        translatedName: json['translatedName'] as String?,
+      );
+
+  final String name;
+  final String? translatedName;
+}
+
 final class PtiloIllustComment {
   const PtiloIllustComment({
     required this.id,
