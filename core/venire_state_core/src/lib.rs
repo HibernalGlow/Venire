@@ -1,0 +1,36 @@
+//! Venire 100% framework-agnostic Rust state core powered by Crux (ADR-0028).
+//!
+//! Hard architectural boundary:
+//! - ZERO dependencies on Flutter, `flutter_rust_bridge`, `uniffi`, `jni`, or any GUI crate.
+//! - Pure synchronous Crux `VenireApp` for deterministic unit testing and replay.
+//! - Crux 0.20 `EffectRouter` three-lane architecture (`Buffer` / `Parked` / `Serialized`)
+//!   keeping heavy `HostOperation` side-effects inside Rust while reserving
+//!   `Serialized` and `Parked` lanes for future official Crux Flutter / CMP / Web shells.
+
+pub mod app;
+pub mod domain;
+pub mod effect;
+pub mod revision;
+pub mod runtime;
+
+pub use app::{VenireApp, VenireEvent, VenireModel, VenireViewModel};
+pub use domain::{
+    account_sync::{AccountProfile, AccountSyncEvent, AccountSyncView, SyncStatus},
+    artist_workspace::{
+        ActiveArtistSummary, ArtistWorkspaceEvent, ArtistWorkspaceTab, ArtistWorkspaceView,
+    },
+    download::{DownloadEvent, DownloadQueueView, DownloadStatus, DownloadSummary, DownloadTask},
+    library_guard::{
+        AccountLibraryState, ArtworkMuteQuery, ContentSource, LibraryGuardEvent, LibraryGuardView,
+    },
+    novel_progress::{NovelProgressEntry, NovelProgressEvent, NovelProgressView},
+};
+pub use effect::{
+    HostAck, HostOperation, OpaqueHandleRef, OpaqueShellOperation, SerializedVenireEffect,
+    SerializedVenireEffectFfi, ShellBridgeAck, ShellBridgeOperation, VenireEffect,
+};
+pub use revision::{Revisioned, StateError};
+pub use runtime::{
+    HostDispatchMode, HostEffectHandler, NoopHostHandler, ParkedOpaqueEffect, RuntimeConfig,
+    VenireRoutes, VenireStateRuntime,
+};
