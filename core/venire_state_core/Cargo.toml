@@ -1,0 +1,19 @@
+[package]
+name = "venire_state_core"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "100% framework-agnostic Rust domain state core for Venire powered by Crux (ADR-0028). Zero Flutter/FRB/UniFFI/UI dependencies."
+
+[dependencies]
+crux_core = "0.20"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+tokio = { version = "1.44", features = ["rt-multi-thread", "sync", "time", "macros"] }
+
+[dev-dependencies]
+tokio = { version = "1.44", features = ["rt-multi-thread", "sync", "time", "macros", "test-util"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("typegen"))'] }

@@ -30,3 +30,5 @@
 | [ADR-0024](./0024-fushi-novel-reader-deep-integration.md) | Fushi 小说阅读器深度接入、跨模块契约与气泡共生规范 | 扩展 `OpenNovelRequest` 支持 Rust 缓存插图解析、Pixiv 语法（Ruby/跳页/链接）、系列上下章、TXT 导出与 `reserveTopTrailingSpace` 防气泡重叠；`VenireNovelReaderHost.prewarm` + 微任务零帧初始化；Ptilo 全量会话委托与阅读进度持久化 | 已采纳 |
 | [ADR-0025](./0025-novel-reader-rust-core-and-fushi-replacement.md) | 小说阅读器 Rust Core 与 Fushi 阅读器替换 | 新建 `core/venire_novel_core`，以 UTF-16 源偏移为位置真源，替换 Fushi Widget 内的解析/分页/进度逻辑 | 提议 |
 | [ADR-0026](./0026-ptilo-multi-source-artist-workspace.md) | Ptilo 多站混合画师工作区 | Rust `ArtistIdentity` + `SourceHandle` 统一画师身份；`artist.works` 混合流（复合游标/去重/故障隔离）；来源多选+双击聚焦、按能力显示 Tab、内联搜索/排序/只看收藏/跳页；M1–M5 渐进落地 | 提议 |
+| [ADR-0027](./0027-content-first-spatial-widget-spec.md) | Venire 内容优先空间化小组件规范 | 三层解耦（Content Surface / Interaction Overlay / Contextual Inspector）；去强制顶栏与 M3E 双轨异形小组件；跨框架 `VenireWidgetPlacement` v2 契约 | 已采纳 |
+| [ADR-0028](./0028-crux-framework-agnostic-rust-state-core.md) | 基于 Crux 的框架无关 Rust 状态管理核心（`venire_state_core`） | 新建零 UI/零 FRB/零 UniFFI 的纯 Rust `core/venire_state_core`（`crux_core 0.20+`）；Rust 侧 `EffectMiddleware` 消费重副作用；单调 `revision` 快照与 50–100ms 进度节流；Flutter/CMP/CLI 薄壳渐进切流 | 已采纳 |
