@@ -1,12 +1,14 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui show FragmentProgram, FragmentShader;
 import 'dart:ui' show lerpDouble;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
+import '../energy/venire_energy_shader_bridge.dart';
 import '../energy/venire_energy_theme.dart';
 import '../energy/widgets/energy_decorators.dart';
 import '../expressive_shapes.dart';
@@ -14,12 +16,15 @@ import 'venire_dock.dart';
 
 part 'venire_energy_dock_item.dart';
 
-/// EnergyUI 专属多色悬浮底栏：
-/// - 4 官方主色（蓝/红/黄/绿）+ 2 谐和辅色（紫蓝/青蓝）按索引一一对应；
-/// - 外胶囊为纯中性极简发丝框 + 轻微四色羽化底晕；
-/// - 选中切换采用「连续滑动发光能量束」动效：单一全圆角胶囊（恒定 `height / 2`，
-///   绝不退化为圆角矩形）沿目标方向弹性拉伸滑行，同步完成跨色族 Hue-Shifting 渐变
-///   插值与中程生物光晕脉冲，抵达后平滑收敛。
+/// EnergyUI 专属光学悬浮底栏（双 GLSL `.frag` 着色器驱动）：
+/// - 外胶囊遵循 Radical Muted Grayscale（深色 `#0E1015` 极简黑曜石发丝框 / 浅色纯白胶囊），
+///   由 `energy_dock_aura.frag` 仅在当前激活胶囊位置局域点亮锐利棱镜轮廓与指数羽化底晕，
+///   彻底摒弃低质全宽彩虹滚动条与无限空转循环；
+/// - 选中胶囊由 `energy_dock_pill.frag` 驱动：
+///   - 深色模式对齐 Google AI Era `Create` 黑曜石光学玻璃胶囊 + 内部 Borealis 极光地平线
+///     与底部锐利前沿光脊；
+///   - 浅色模式呈丝绸级 Hue-Shifting 内部光场与 1+1=3 珍珠微光弧；
+/// - 切换与液态拖拽时触发单次定向锐利前沿光波扫掠，落位后平滑收敛归零。
 class VenireEnergyFloatingDock extends StatefulWidget {
   const VenireEnergyFloatingDock({
     super.key,
@@ -47,7 +52,8 @@ class VenireEnergyFloatingDock extends StatefulWidget {
 
 class _VenireEnergyFloatingDockState extends State<VenireEnergyFloatingDock>
     with TickerProviderStateMixin {
-  static const Duration _slideDuration = Duration(milliseconds: 340);
+  static const Duration _slideDuration = Duration(milliseconds: 360);
+  static const double _dockInset = 6.0;
 
   late final AnimationController _slideController = AnimationController(
     vsync: this,
@@ -68,19 +74,17 @@ class _VenireEnergyFloatingDockState extends State<VenireEnergyFloatingDock>
   late final AnimationController _liftController = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 180),
-    reverseDuration: const Duration(milliseconds: 260),
+    reverseDuration: const Duration(milliseconds: 280),
   );
 
-  /// Looping phase (0→1) driving the flowing / breathing under-glow aura.
-  late final AnimationController _glowController = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 8),
-  );
   final GlobalKey _hostKey = GlobalKey();
   bool _dragging = false;
   bool _settling = false;
   int? _settleTarget;
   int _hoverIndex = -1;
+
+  ui.FragmentProgram? _pillProgram;
+  ui.FragmentProgram? _auraProgram;
 
   static final SpringDescription _snapSpring = SpringDescription(
     mass: 1,
@@ -93,6 +97,26 @@ class _VenireEnergyFloatingDockState extends State<VenireEnergyFloatingDock>
           as _RenderEnergySlidingIndicator?;
 
   int get _lastIndex => widget.destinations.length - 1;
+
+  void _syncShaders() {
+    final pill = VenireEnergyShaderBridge.I.dockPillProgram;
+    final aura = VenireEnergyShaderBridge.I.dockAuraProgram;
+    if (identical(pill, _pillProgram) && identical(aura, _auraProgram)) {
+      return;
+    }
+    _pillProgram = pill;
+    _auraProgram = aura;
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _warmUpShaders() async {
+    await VenireEnergyShaderBridge.I.warmUp();
+    if (mounted) {
+      _syncShaders();
+    }
+  }
 
   void _onDragStart(DragStartDetails details) {
     final host = _host;
@@ -168,20 +192,17 @@ class _VenireEnergyFloatingDockState extends State<VenireEnergyFloatingDock>
     super.initState();
     _fromIndex = widget.selectedIndex;
     _toIndex = widget.selectedIndex;
-    if (!widget.reduceMotion) _glowController.repeat();
+    _syncShaders();
+    if (_pillProgram == null || _auraProgram == null) {
+      _warmUpShaders();
+    }
   }
 
   @override
   void didUpdateWidget(covariant VenireEnergyFloatingDock oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.reduceMotion != widget.reduceMotion) {
-      if (widget.reduceMotion) {
-        _glowController
-          ..stop()
-          ..value = 0.0;
-      } else {
-        _glowController.repeat();
-      }
+    if (_pillProgram == null || _auraProgram == null) {
+      _syncShaders();
     }
     // The drag gesture owns the capsule while active / settling to its target.
     if (_dragging || (_settling && widget.selectedIndex == _settleTarget)) {
@@ -217,7 +238,6 @@ class _VenireEnergyFloatingDockState extends State<VenireEnergyFloatingDock>
     _slideController.dispose();
     _posController.dispose();
     _liftController.dispose();
-    _glowController.dispose();
     super.dispose();
   }
 
@@ -226,7 +246,12 @@ class _VenireEnergyFloatingDockState extends State<VenireEnergyFloatingDock>
     final textTheme = Theme.of(context).textTheme;
     final energy = context.venireEnergy;
     final isDark = energy.brightness == Brightness.dark;
-    final dockBg = isDark ? energy.surfaceContainerHigh : Colors.white;
+    // Radical Muted Grayscale outer dock body: clean matte obsidian in Dark
+    // Mode, crisp pure white in Light Mode (Google AI Mode pill language).
+    final dockBg = isDark ? const Color(0xFF121318) : Colors.white;
+    final dockBorder = isDark
+        ? const Color(0xFF22252C)
+        : const Color(0xFFE2E6EE);
 
     return SafeArea(
       top: false,
@@ -239,67 +264,47 @@ class _VenireEnergyFloatingDockState extends State<VenireEnergyFloatingDock>
             mainAxisSize: MainAxisSize.min,
             children: [
               RepaintBoundary(
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: RepaintBoundary(
-                          child: CustomPaint(
-                            painter: _EnergyDockUnderGlowPainter(
-                              isDark: isDark,
-                              phase: _glowController,
+                child: Padding(
+                  padding: const EdgeInsets.all(_dockInset),
+                  child: _EnergyDockDragArea(
+                    onStart: _onDragStart,
+                    onUpdate: _onDragUpdate,
+                    onEnd: _onDragEnd,
+                    onCancel: _onDragCancel,
+                    child: _EnergySlidingIndicatorHost(
+                      key: _hostKey,
+                      dragPosition: _posController,
+                      dragActive: _dragging || _settling,
+                      lift: _liftController,
+                      fromIndex: _fromIndex,
+                      toIndex: _toIndex,
+                      animation: _slideController,
+                      isDark: isDark,
+                      dockInset: _dockInset,
+                      dockBg: dockBg,
+                      dockBorder: dockBorder,
+                      pillProgram: _pillProgram,
+                      auraProgram: _auraProgram,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final (index, destination)
+                              in widget.destinations.indexed)
+                            _EnergyDockItem(
+                              index: index,
+                              destination: destination,
+                              selected: widget.selectedIndex == index,
+                              labelMode: widget.labelMode,
+                              reduceMotion: widget.reduceMotion,
+                              brightness: energy.brightness,
+                              unselectedNeutral: energy.onSurfaceVariant,
+                              labelStyle: textTheme.labelLarge,
+                              onTap: () => widget.onSelected(index),
                             ),
-                          ),
-                        ),
+                        ],
                       ),
                     ),
-                    Material(
-                      color: dockBg,
-                      shadowColor: Colors.transparent,
-                      elevation: 0,
-                      shape: StadiumBorder(
-                        side: BorderSide(color: energy.outlineVariant),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: _EnergyDockDragArea(
-                          onStart: _onDragStart,
-                          onUpdate: _onDragUpdate,
-                          onEnd: _onDragEnd,
-                          onCancel: _onDragCancel,
-                          child: _EnergySlidingIndicatorHost(
-                            key: _hostKey,
-                            dragPosition: _posController,
-                            dragActive: _dragging || _settling,
-                            lift: _liftController,
-                            fromIndex: _fromIndex,
-                            toIndex: _toIndex,
-                            animation: _slideController,
-                            isDark: isDark,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                for (final (index, destination)
-                                    in widget.destinations.indexed)
-                                  _EnergyDockItem(
-                                    index: index,
-                                    destination: destination,
-                                    selected: widget.selectedIndex == index,
-                                    labelMode: widget.labelMode,
-                                    reduceMotion: widget.reduceMotion,
-                                    brightness: energy.brightness,
-                                    unselectedNeutral: energy.onSurfaceVariant,
-                                    labelStyle: textTheme.labelLarge,
-                                    onTap: () => widget.onSelected(index),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
               if (widget.hub != null &&
@@ -315,73 +320,6 @@ class _VenireEnergyFloatingDockState extends State<VenireEnergyFloatingDock>
   }
 }
 
-/// Subtle 4-color feathered Gaussian under-glow aura behind the neutral outer
-/// dock pill (grounded in `sheet_ai-era_03_Google_in_AI_Era_02`: continuous
-/// atmospheric under-glow with zero stepped rings or hard borders, isolated in
-/// its own [RepaintBoundary] so sliding indicator repaints never re-blur it).
-class _EnergyDockUnderGlowPainter extends CustomPainter {
-  _EnergyDockUnderGlowPainter({required this.isDark, required this.phase})
-    : super(repaint: phase);
-
-  final bool isDark;
-
-  /// 0→1 looping phase; repaints this layer only (no widget rebuilds).
-  final Animation<double> phase;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Rect.fromLTWH(
-      10,
-      4,
-      math.max(0, size.width - 20),
-      size.height,
-    );
-    final rrect = RRect.fromRectAndRadius(
-      rect,
-      Radius.circular(size.height / 2),
-    );
-    final t = phase.value;
-    final breath = 0.5 + 0.5 * math.sin(t * 2 * math.pi * 2);
-    final alpha = (isDark ? 0.22 : 0.16) * (0.8 + 0.35 * breath);
-    final blur = (isDark ? 18.0 : 16.0) + 4.0 * breath;
-    final paint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.centerLeft,
-        end: Alignment.centerRight,
-        tileMode: TileMode.mirror,
-        transform: _GlowFlowTransform(t),
-        colors: [
-          VenireEnergyAccentFamily.blue.ambientGlow.withValues(alpha: alpha),
-          VenireEnergyAccentFamily.red.ambientGlow.withValues(alpha: alpha),
-          VenireEnergyAccentFamily.yellow.ambientGlow.withValues(alpha: alpha),
-          VenireEnergyAccentFamily.green.ambientGlow.withValues(alpha: alpha),
-        ],
-      ).createShader(rect)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur);
-    canvas.drawRRect(rrect, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _EnergyDockUnderGlowPainter oldDelegate) =>
-      oldDelegate.isDark != isDark || oldDelegate.phase != phase;
-}
-
-/// Slides the mirrored 4-color gradient horizontally by two widths per loop,
-/// so the hue band flows seamlessly without a visible seam.
-class _GlowFlowTransform extends GradientTransform {
-  const _GlowFlowTransform(this.t);
-
-  final double t;
-
-  @override
-  Matrix4? transform(Rect bounds, {TextDirection? textDirection}) =>
-      Matrix4.translationValues(bounds.width * 2 * t, 0, 0);
-}
-
-/// Paints the continuous sliding luminous energy capsule directly behind the
-/// [Row] children using their exact laid-out [RenderBox] rects (zero post-frame
-/// lag, zero per-frame Widget rebuilds via direct [Animation] listener, and
-/// always a pure full-radius stadium pill).
 /// Horizontal drag surface for the liquid drag-to-follow capsule. Taps still
 /// reach the item InkWells; the drag only wins once horizontal slop is passed.
 class _EnergyDockDragArea extends StatelessWidget {
@@ -401,16 +339,14 @@ class _EnergyDockDragArea extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        dragStartBehavior: DragStartBehavior.down,
-        onHorizontalDragStart: onStart,
-        onHorizontalDragUpdate: onUpdate,
-        onHorizontalDragEnd: onEnd,
-        onHorizontalDragCancel: onCancel,
-        child: child,
-      ),
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      dragStartBehavior: DragStartBehavior.down,
+      onHorizontalDragStart: onStart,
+      onHorizontalDragUpdate: onUpdate,
+      onHorizontalDragEnd: onEnd,
+      onHorizontalDragCancel: onCancel,
+      child: child,
     );
   }
 }
@@ -422,9 +358,14 @@ class _EnergySlidingIndicatorHost extends SingleChildRenderObjectWidget {
     required this.toIndex,
     required this.animation,
     required this.isDark,
+    required this.dockInset,
+    required this.dockBg,
+    required this.dockBorder,
     required this.dragPosition,
     required this.dragActive,
     required this.lift,
+    required this.pillProgram,
+    required this.auraProgram,
     required super.child,
   });
 
@@ -432,9 +373,14 @@ class _EnergySlidingIndicatorHost extends SingleChildRenderObjectWidget {
   final int? toIndex;
   final Animation<double> animation;
   final bool isDark;
+  final double dockInset;
+  final Color dockBg;
+  final Color dockBorder;
   final Animation<double> dragPosition;
   final bool dragActive;
   final Animation<double> lift;
+  final ui.FragmentProgram? pillProgram;
+  final ui.FragmentProgram? auraProgram;
 
   @override
   _RenderEnergySlidingIndicator createRenderObject(BuildContext context) {
@@ -443,9 +389,14 @@ class _EnergySlidingIndicatorHost extends SingleChildRenderObjectWidget {
       toIndex: toIndex,
       animation: animation,
       isDark: isDark,
+      dockInset: dockInset,
+      dockBg: dockBg,
+      dockBorder: dockBorder,
       dragPosition: dragPosition,
       dragActive: dragActive,
       lift: lift,
+      pillProgram: pillProgram,
+      auraProgram: auraProgram,
     );
   }
 
@@ -459,10 +410,37 @@ class _EnergySlidingIndicatorHost extends SingleChildRenderObjectWidget {
       ..toIndex = toIndex
       ..animation = animation
       ..isDark = isDark
+      ..dockInset = dockInset
+      ..dockBg = dockBg
+      ..dockBorder = dockBorder
       ..dragPosition = dragPosition
       ..dragActive = dragActive
-      ..lift = lift;
+      ..lift = lift
+      ..pillProgram = pillProgram
+      ..auraProgram = auraProgram;
   }
+}
+
+/// Resolved frame state for the active capsule, used to paint the outer aura
+/// and inner optical pill atomically in one `paint()` pass with zero lag.
+class _ResolvedPillFrame {
+  const _ResolvedPillFrame({
+    required this.localRect,
+    required this.topColor,
+    required this.midColor,
+    required this.coreColor,
+    required this.glowColor,
+    required this.pulse,
+    required this.dir,
+  });
+
+  final Rect localRect;
+  final Color topColor;
+  final Color midColor;
+  final Color coreColor;
+  final Color glowColor;
+  final double pulse;
+  final double dir;
 }
 
 class _RenderEnergySlidingIndicator extends RenderProxyBox {
@@ -471,21 +449,48 @@ class _RenderEnergySlidingIndicator extends RenderProxyBox {
     required int? toIndex,
     required Animation<double> animation,
     required bool isDark,
+    required double dockInset,
+    required Color dockBg,
+    required Color dockBorder,
     required Animation<double> dragPosition,
     required bool dragActive,
     required Animation<double> lift,
+    required ui.FragmentProgram? pillProgram,
+    required ui.FragmentProgram? auraProgram,
   }) : _fromIndex = fromIndex,
        _toIndex = toIndex,
        _animation = animation,
        _isDark = isDark,
+       _dockInset = dockInset,
+       _dockBg = dockBg,
+       _dockBorder = dockBorder,
        _dragPosition = dragPosition,
        _dragActive = dragActive,
-       _lift = lift;
+       _lift = lift,
+       _pillProgram = pillProgram,
+       _auraProgram = auraProgram {
+    _pillShader = pillProgram?.fragmentShader();
+    _auraShader = auraProgram?.fragmentShader();
+  }
+
+  static const double _auraPadX = 24.0;
+  static const double _auraPadY = 20.0;
 
   int? _fromIndex;
   int? _toIndex;
   Animation<double> _animation;
   bool _isDark;
+  double _dockInset;
+  Color _dockBg;
+  Color _dockBorder;
+  Animation<double> _dragPosition;
+  bool _dragActive;
+  Animation<double> _lift;
+  ui.FragmentProgram? _pillProgram;
+  ui.FragmentShader? _pillShader;
+  ui.FragmentProgram? _auraProgram;
+  ui.FragmentShader? _auraShader;
+  double _lastDragPos = 0.0;
 
   set fromIndex(int? value) {
     if (_fromIndex == value) return;
@@ -501,13 +506,9 @@ class _RenderEnergySlidingIndicator extends RenderProxyBox {
 
   set animation(Animation<double> value) {
     if (identical(_animation, value)) return;
-    if (attached) {
-      _animation.removeListener(markNeedsPaint);
-    }
+    if (attached) _animation.removeListener(markNeedsPaint);
     _animation = value;
-    if (attached) {
-      _animation.addListener(markNeedsPaint);
-    }
+    if (attached) _animation.addListener(markNeedsPaint);
     markNeedsPaint();
   }
 
@@ -517,9 +518,23 @@ class _RenderEnergySlidingIndicator extends RenderProxyBox {
     markNeedsPaint();
   }
 
-  Animation<double> _dragPosition;
-  bool _dragActive;
-  Animation<double> _lift;
+  set dockInset(double value) {
+    if (_dockInset == value) return;
+    _dockInset = value;
+    markNeedsPaint();
+  }
+
+  set dockBg(Color value) {
+    if (_dockBg == value) return;
+    _dockBg = value;
+    markNeedsPaint();
+  }
+
+  set dockBorder(Color value) {
+    if (_dockBorder == value) return;
+    _dockBorder = value;
+    markNeedsPaint();
+  }
 
   set dragPosition(Animation<double> value) {
     if (identical(_dragPosition, value)) return;
@@ -543,6 +558,22 @@ class _RenderEnergySlidingIndicator extends RenderProxyBox {
     markNeedsPaint();
   }
 
+  set pillProgram(ui.FragmentProgram? value) {
+    if (identical(_pillProgram, value)) return;
+    _pillShader?.dispose();
+    _pillProgram = value;
+    _pillShader = value?.fragmentShader();
+    markNeedsPaint();
+  }
+
+  set auraProgram(ui.FragmentProgram? value) {
+    if (identical(_auraProgram, value)) return;
+    _auraShader?.dispose();
+    _auraProgram = value;
+    _auraShader = value?.fragmentShader();
+    markNeedsPaint();
+  }
+
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
@@ -557,6 +588,15 @@ class _RenderEnergySlidingIndicator extends RenderProxyBox {
     _dragPosition.removeListener(markNeedsPaint);
     _lift.removeListener(markNeedsPaint);
     super.detach();
+  }
+
+  @override
+  void dispose() {
+    _pillShader?.dispose();
+    _pillShader = null;
+    _auraShader?.dispose();
+    _auraShader = null;
+    super.dispose();
   }
 
   List<Rect> _slotRects() {
@@ -602,143 +642,6 @@ class _RenderEnergySlidingIndicator extends RenderProxyBox {
     return lastIndex.toDouble();
   }
 
-  void _paintCapsule(
-    Canvas canvas,
-    Rect pillRect,
-    VenireEnergyAccentFamily fromFamily,
-    VenireEnergyAccentFamily toFamily,
-    double colorT,
-    double pulse,
-  ) {
-    final pillRRect = RRect.fromRectAndRadius(
-      pillRect,
-      Radius.circular(pillRect.height / 2),
-    );
-    final startColor = Color.lerp(
-      fromFamily.pillStartColor,
-      toFamily.pillStartColor,
-      colorT,
-    )!;
-    final endColor = Color.lerp(
-      fromFamily.pillEndColor,
-      toFamily.pillEndColor,
-      colorT,
-    )!;
-    final glowColor = Color.lerp(
-      fromFamily.ambientGlow,
-      toFamily.ambientGlow,
-      colorT,
-    )!;
-
-    // Single continuous feathered bioluminescent wake (constant blur sigma
-    // avoids per-frame kernel churn while keeping zero concentric ripples).
-    canvas.drawRRect(
-      pillRRect.shift(const Offset(0, 2.5)),
-      Paint()
-        ..color = glowColor.withValues(
-          alpha: ((_isDark ? 0.36 : 0.26) + pulse * 0.14).clamp(0.0, 1.0),
-        )
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10.0),
-    );
-
-    canvas.drawRRect(
-      pillRRect,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [startColor, endColor],
-        ).createShader(pillRect),
-    );
-
-    // Liquid-glass specular: top sheen + rim, brighter while lifted.
-    canvas.drawRRect(
-      pillRRect.deflate(0.6),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.0 + pulse * 0.6
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Colors.white.withValues(alpha: 0.42 + pulse * 0.35),
-            Colors.white.withValues(alpha: 0.06),
-          ],
-        ).createShader(pillRect),
-    );
-    if (pulse > 0.01) {
-      final sheen = Rect.fromLTRB(
-        pillRect.left + pillRect.height * 0.35,
-        pillRect.top + 2,
-        pillRect.right - pillRect.height * 0.35,
-        pillRect.top + pillRect.height * 0.42,
-      );
-      if (sheen.width > 0) {
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(sheen, Radius.circular(sheen.height / 2)),
-          Paint()
-            ..shader = LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Colors.white.withValues(alpha: 0.22 * pulse),
-                Colors.white.withValues(alpha: 0.0),
-              ],
-            ).createShader(sheen),
-        );
-      }
-    }
-  }
-
-  /// Returns true when the drag capsule was painted.
-  bool _paintDragCapsule(Canvas canvas, Offset offset) {
-    if (!_dragActive) return false;
-    final rects = _slotRects();
-    if (rects.isEmpty) return false;
-    final lastIndex = rects.length - 1;
-    final p = _dragPosition.value;
-    int a;
-    int b;
-    double f;
-    Rect base;
-    if (p <= 0) {
-      a = b = 0;
-      f = 0;
-      base = rects.first.shift(Offset(p * rects.first.width * 0.5, 0));
-    } else if (p >= lastIndex) {
-      a = b = lastIndex;
-      f = 0;
-      base = rects[lastIndex].shift(
-        Offset((p - lastIndex) * rects[lastIndex].width * 0.5, 0),
-      );
-    } else {
-      a = p.floor();
-      b = a + 1;
-      f = p - a;
-      base = Rect.lerp(rects[a], rects[b], f)!;
-    }
-    final liftT = Curves.easeOutCubic.transform(_lift.value.clamp(0.0, 1.0));
-    // Liquid stretch: capsule elongates between slots, swells when lifted.
-    final between = math.sin(f * math.pi);
-    final grow = liftT * 3.0;
-    final stretch = between * 7.0;
-    final rect = Rect.fromLTRB(
-      offset.dx + base.left - grow - stretch,
-      offset.dy + base.top - grow + between * 1.5,
-      offset.dx + base.right + grow + stretch,
-      offset.dy + base.bottom + grow - between * 1.5,
-    );
-    _paintCapsule(
-      canvas,
-      rect,
-      VenireEnergyAccentFamily.forIndex(a),
-      VenireEnergyAccentFamily.forIndex(b),
-      Curves.easeInOutCubic.transform(f),
-      math.max(liftT, between * 0.6),
-    );
-    return true;
-  }
-
   (Rect? fromRect, Rect? toRect, int count) _resolveSlotRects(
     int? from,
     int to,
@@ -763,115 +666,329 @@ class _RenderEnergySlidingIndicator extends RenderProxyBox {
     return (fromRect, toRect, index);
   }
 
-  @override
-  void paint(PaintingContext context, Offset offset) {
-    if (_paintDragCapsule(context.canvas, offset)) {
-      super.paint(context, offset);
+  _ResolvedPillFrame? _resolveActivePillFrame() {
+    if (_dragActive) {
+      final rects = _slotRects();
+      if (rects.isEmpty) return null;
+      final lastIndex = rects.length - 1;
+      final p = _dragPosition.value;
+      final dir = (p - _lastDragPos).abs() > 0.001
+          ? (p > _lastDragPos ? 1.0 : -1.0)
+          : 0.0;
+      _lastDragPos = p;
+
+      int a;
+      int b;
+      double f;
+      Rect base;
+      if (p <= 0) {
+        a = b = 0;
+        f = 0;
+        base = rects.first.shift(Offset(p * rects.first.width * 0.5, 0));
+      } else if (p >= lastIndex) {
+        a = b = lastIndex;
+        f = 0;
+        base = rects[lastIndex].shift(
+          Offset((p - lastIndex) * rects[lastIndex].width * 0.5, 0),
+        );
+      } else {
+        a = p.floor();
+        b = a + 1;
+        f = p - a;
+        base = Rect.lerp(rects[a], rects[b], f)!;
+      }
+      final liftT = Curves.easeOutCubic.transform(_lift.value.clamp(0.0, 1.0));
+      final between = math.sin(f * math.pi);
+      final grow = liftT * 2.5;
+      final stretch = between * 6.5;
+      final localRect = Rect.fromLTRB(
+        base.left - grow - stretch,
+        base.top - grow + between * 1.2,
+        base.right + grow + stretch,
+        base.bottom + grow - between * 1.2,
+      );
+      return _buildPillFrame(
+        localRect: localRect,
+        fromFamily: VenireEnergyAccentFamily.forIndex(a),
+        toFamily: VenireEnergyAccentFamily.forIndex(b),
+        colorT: Curves.easeInOutCubic.transform(f),
+        pulse: math.max(liftT, between * 0.65),
+        dir: dir,
+      );
+    }
+
+    final to = _toIndex;
+    if (to == null || to < 0) return null;
+    final (rawFromRect, toRect, count) = _resolveSlotRects(_fromIndex, to);
+    if (toRect == null) return null;
+    final from = (_fromIndex != null && _fromIndex! >= 0 && _fromIndex! < count)
+        ? _fromIndex!
+        : to;
+    final fromRect = rawFromRect ?? toRect;
+    final t = _animation.value.clamp(0.0, 1.0);
+
+    // Elastic leading/trailing stretch: leading edge rushes ahead while
+    // trailing edge glides smoothly — always staying a true full-radius
+    // stadium pill (never a rounded rectangle!).
+    final leadT = Curves.easeOutCubic.transform((t / 0.62).clamp(0.0, 1.0));
+    final trailT = Curves.easeInOutCubic.transform(
+      ((t - 0.18) / 0.82).clamp(0.0, 1.0),
+    );
+    final movingRight = toRect.left >= fromRect.left;
+    final left = movingRight
+        ? lerpDouble(fromRect.left, toRect.left, trailT)!
+        : lerpDouble(fromRect.left, toRect.left, leadT)!;
+    final right = movingRight
+        ? lerpDouble(fromRect.right, toRect.right, leadT)!
+        : lerpDouble(fromRect.right, toRect.right, trailT)!;
+    final top = lerpDouble(fromRect.top, toRect.top, t)!;
+    final height = lerpDouble(fromRect.height, toRect.height, t)!;
+
+    return _buildPillFrame(
+      localRect: Rect.fromLTRB(left, top, right, top + height),
+      fromFamily: VenireEnergyAccentFamily.forIndex(from),
+      toFamily: VenireEnergyAccentFamily.forIndex(to),
+      colorT: Curves.easeInOutCubic.transform(t),
+      pulse: from == to ? 0.0 : math.sin(t * math.pi),
+      dir: from == to ? 0.0 : (movingRight ? 1.0 : -1.0),
+    );
+  }
+
+  _ResolvedPillFrame _buildPillFrame({
+    required Rect localRect,
+    required VenireEnergyAccentFamily fromFamily,
+    required VenireEnergyAccentFamily toFamily,
+    required double colorT,
+    required double pulse,
+    required double dir,
+  }) {
+    // Both Dark and Light modes use bright, high-energy Hue-Shifting stops
+    // (pillStartColor/midColor -> pillEndColor -> ignitionCore), keeping
+    // white foreground glyphs crisp (especially on Yellow/Cyan).
+    final topColor = Color.lerp(
+      _isDark ? fromFamily.midColor : fromFamily.pillStartColor,
+      _isDark ? toFamily.midColor : toFamily.pillStartColor,
+      colorT,
+    )!;
+    final midColor = Color.lerp(
+      fromFamily.pillEndColor,
+      toFamily.pillEndColor,
+      colorT,
+    )!;
+    final coreColor = Color.lerp(
+      fromFamily.ignitionCore,
+      toFamily.ignitionCore,
+      colorT,
+    )!;
+    final glowColor = Color.lerp(
+      fromFamily.ambientGlow,
+      toFamily.ambientGlow,
+      colorT,
+    )!;
+    return _ResolvedPillFrame(
+      localRect: localRect,
+      topColor: topColor,
+      midColor: midColor,
+      coreColor: coreColor,
+      glowColor: glowColor,
+      pulse: pulse.clamp(0.0, 1.0),
+      dir: dir.clamp(-1.0, 1.0),
+    );
+  }
+
+  void _paintOuterAura(
+    Canvas canvas,
+    Rect outerRect,
+    _ResolvedPillFrame pill,
+    Offset offset,
+  ) {
+    final auraRect = Rect.fromLTRB(
+      outerRect.left - _auraPadX,
+      outerRect.top - _auraPadY,
+      outerRect.right + _auraPadX,
+      outerRect.bottom + _auraPadY,
+    );
+    final pillCenterX = offset.dx + pill.localRect.center.dx;
+    final focusX = ((pillCenterX - outerRect.left) / math.max(outerRect.width, 1.0))
+        .clamp(0.0, 1.0);
+    final focusW = (pill.localRect.width / math.max(outerRect.width, 1.0))
+        .clamp(0.12, 0.85);
+
+    final shader = _auraShader;
+    if (shader != null) {
+      shader
+        ..setFloat(0, auraRect.width)
+        ..setFloat(1, auraRect.height)
+        ..setFloat(2, _auraPadX)
+        ..setFloat(3, _auraPadY)
+        ..setFloat(4, focusX)
+        ..setFloat(5, focusW)
+        ..setFloat(6, _isDark ? 1.0 : 0.0)
+        ..setFloat(7, pill.pulse)
+        ..setFloat(8, pill.glowColor.r)
+        ..setFloat(9, pill.glowColor.g)
+        ..setFloat(10, pill.glowColor.b)
+        ..setFloat(11, pill.coreColor.r)
+        ..setFloat(12, pill.coreColor.g)
+        ..setFloat(13, pill.coreColor.b);
+
+      canvas.save();
+      canvas.translate(auraRect.left, auraRect.top);
+      canvas.drawRect(Offset.zero & auraRect.size, Paint()..shader = shader);
+      canvas.restore();
       return;
     }
-    final to = _toIndex;
-    if (to != null && to >= 0) {
-      final (rawFromRect, toRect, count) = _resolveSlotRects(_fromIndex, to);
-      if (toRect != null) {
-        final from =
-            (_fromIndex != null && _fromIndex! >= 0 && _fromIndex! < count)
-            ? _fromIndex!
-            : to;
-        final fromRect = rawFromRect ?? toRect;
-        final t = _animation.value.clamp(0.0, 1.0);
 
-        // Elastic leading/trailing stretch: leading edge rushes ahead while
-        // trailing edge glides smoothly — always staying a true full-radius
-        // stadium pill (never a rounded rectangle!).
-        final leadT = Curves.easeOutCubic.transform((t / 0.62).clamp(0.0, 1.0));
-        final trailT = Curves.easeInOutCubic.transform(
-          ((t - 0.18) / 0.82).clamp(0.0, 1.0),
-        );
-        final movingRight = toRect.left >= fromRect.left;
-        final left = movingRight
-            ? lerpDouble(fromRect.left, toRect.left, trailT)!
-            : lerpDouble(fromRect.left, toRect.left, leadT)!;
-        final right = movingRight
-            ? lerpDouble(fromRect.right, toRect.right, leadT)!
-            : lerpDouble(fromRect.right, toRect.right, trailT)!;
-        final top = lerpDouble(fromRect.top, toRect.top, t)!;
-        final height = lerpDouble(fromRect.height, toRect.height, t)!;
+    // Graceful Canvas 2D Fallback (localized feather beneath focusX).
+    final cx = outerRect.left + outerRect.width * focusX;
+    final cy = outerRect.top + outerRect.height * (_isDark ? 0.56 : 0.68);
+    final glowW = math.max(outerRect.height * 1.4, outerRect.width * focusW * 1.5);
+    final glowRect = Rect.fromCenter(
+      center: Offset(cx, cy),
+      width: glowW,
+      height: outerRect.height * 1.08,
+    );
+    final alpha = (_isDark ? 0.28 : 0.22) + pill.pulse * 0.12;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(glowRect, Radius.circular(glowRect.height / 2)),
+      Paint()
+        ..color = pill.glowColor.withValues(alpha: alpha.clamp(0.0, 1.0))
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, _isDark ? 16.0 : 18.0),
+    );
+  }
 
-        final pillRect = Rect.fromLTRB(
-          offset.dx + left,
-          offset.dy + top,
-          offset.dx + right,
-          offset.dy + top + height,
-        );
-        final pillRadius = Radius.circular(height / 2);
-        final pillRRect = RRect.fromRectAndRadius(pillRect, pillRadius);
+  void _paintOuterDockChrome(Canvas canvas, Rect outerRect, RRect outerRRect) {
+    // 1. Subtle neutral ambient elevation shadow
+    canvas.drawRRect(
+      outerRRect.shift(Offset(0, _isDark ? 6.0 : 4.0)),
+      Paint()
+        ..color = _isDark ? const Color(0x66000000) : const Color(0x140B1220)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, _isDark ? 12.0 : 10.0),
+    );
+    // 2. Pure neutral grayscale dock body
+    canvas.drawRRect(outerRRect, Paint()..color = _dockBg);
+    // 3. Crisp 1px neutral hairline border
+    canvas.drawRRect(
+      outerRRect.deflate(0.5),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0
+        ..color = _dockBorder,
+    );
+  }
 
-        final fromFamily = VenireEnergyAccentFamily.forIndex(from);
-        final toFamily = VenireEnergyAccentFamily.forIndex(to);
-        final colorT = Curves.easeInOutCubic.transform(t);
-        final startColor = Color.lerp(
-          fromFamily.pillStartColor,
-          toFamily.pillStartColor,
-          colorT,
-        )!;
-        final endColor = Color.lerp(
-          fromFamily.pillEndColor,
-          toFamily.pillEndColor,
-          colorT,
-        )!;
-        final glowColor = Color.lerp(
-          fromFamily.ambientGlow,
-          toFamily.ambientGlow,
-          colorT,
-        )!;
+  void _paintActivePill(Canvas canvas, Rect pillRect, _ResolvedPillFrame pill) {
+    if (pillRect.width <= 0 || pillRect.height <= 0) return;
 
-        // Bioluminescent bloom peaks subtly mid-flight and settles cleanly.
-        final flightPulse = from == to ? 0.0 : math.sin(t * math.pi);
-        final canvas = context.canvas;
+    final pillRRect = RRect.fromRectAndRadius(
+      pillRect,
+      Radius.circular(pillRect.height / 2),
+    );
 
-        // 1. Single continuous feathered bioluminescent wake (constant blur
-        // sigma avoids per-frame kernel churn while keeping zero ripples).
-        canvas.drawRRect(
-          pillRRect.shift(const Offset(0, 2.5)),
-          Paint()
-            ..color = glowColor.withValues(
-              alpha: ((_isDark ? 0.36 : 0.26) + flightPulse * 0.12).clamp(
-                0.0,
-                1.0,
-              ),
-            )
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10.0),
-        );
+    // 1. Subtle grounded wake right under the capsule inside the dock tray
+    canvas.drawRRect(
+      pillRRect.shift(const Offset(0, 1.5)),
+      Paint()
+        ..color = pill.glowColor.withValues(
+          alpha: ((_isDark ? 0.26 : 0.20) + pill.pulse * 0.14).clamp(0.0, 1.0),
+        )
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9.0),
+    );
 
-        // 2. Hue-Shifted luminous capsule body
-        canvas.drawRRect(
-          pillRRect,
-          Paint()
-            ..shader = LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [startColor, endColor],
-            ).createShader(pillRect),
-        );
+    // 2. GLSL `.frag` Optical Energy Capsule (Obsidian Borealis / Light Silk)
+    final shader = _pillShader;
+    if (shader != null) {
+      shader
+        ..setFloat(0, pillRect.width)
+        ..setFloat(1, pillRect.height)
+        ..setFloat(2, _isDark ? 1.0 : 0.0)
+        ..setFloat(3, pill.pulse)
+        ..setFloat(4, pill.dir)
+        ..setFloat(5, pill.topColor.r)
+        ..setFloat(6, pill.topColor.g)
+        ..setFloat(7, pill.topColor.b)
+        ..setFloat(8, pill.midColor.r)
+        ..setFloat(9, pill.midColor.g)
+        ..setFloat(10, pill.midColor.b)
+        ..setFloat(11, pill.coreColor.r)
+        ..setFloat(12, pill.coreColor.g)
+        ..setFloat(13, pill.coreColor.b);
 
-        // 3. Crisp specular glass highlight rim (stronger on leading edge mid-flight)
-        canvas.drawRRect(
-          pillRRect.deflate(0.6),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.0 + flightPulse * 0.5
-            ..shader = LinearGradient(
-              begin: movingRight ? Alignment.centerRight : Alignment.centerLeft,
-              end: movingRight ? Alignment.centerLeft : Alignment.centerRight,
-              colors: [
-                Colors.white.withValues(alpha: 0.42 + flightPulse * 0.35),
-                Colors.white.withValues(alpha: 0.06),
-              ],
-            ).createShader(pillRect),
-        );
-      }
+      canvas.save();
+      canvas.translate(pillRect.left, pillRect.top);
+      canvas.drawRect(Offset.zero & pillRect.size, Paint()..shader = shader);
+      canvas.restore();
+      return;
     }
 
+    // 3. Graceful Canvas 2D Fallback (mirrors Obsidian Borealis / Silk optics)
+    _paintFallbackCapsule(canvas, pillRect, pillRRect, pill);
+  }
+
+  void _paintFallbackCapsule(
+    Canvas canvas,
+    Rect pillRect,
+    RRect pillRRect,
+    _ResolvedPillFrame pill,
+  ) {
+    canvas.drawRRect(
+      pillRRect,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(0.18, 0.65),
+          radius: 1.35,
+          stops: const [0.0, 0.52, 1.0],
+          colors: [
+            Color.lerp(pill.midColor, pill.coreColor, 0.48 + pill.pulse * 0.20)!,
+            pill.midColor,
+            pill.topColor,
+          ],
+        ).createShader(pillRect),
+    );
+    canvas.drawRRect(
+      pillRRect.deflate(0.6),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.white.withValues(alpha: _isDark ? 0.24 : 0.34),
+            pill.coreColor.withValues(alpha: 0.42),
+          ],
+        ).createShader(pillRect),
+    );
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final canvas = context.canvas;
+    final innerRect = offset & size;
+    final outerRect = innerRect.inflate(_dockInset);
+    final outerRRect = RRect.fromRectAndRadius(
+      outerRect,
+      Radius.circular(outerRect.height / 2),
+    );
+    final pill = _resolveActivePillFrame();
+
+    // Layer 1: Localized GLSL outer contour & exponential under-glow aura.
+    if (pill != null) {
+      _paintOuterAura(canvas, outerRect, pill, offset);
+    }
+
+    // Layer 2: Neutral grayscale outer dock container.
+    _paintOuterDockChrome(canvas, outerRect, outerRRect);
+
+    // Layer 3: GLSL active optical capsule clipped cleanly to the dock tray.
+    if (pill != null) {
+      canvas.save();
+      canvas.clipRRect(outerRRect);
+      _paintActivePill(canvas, pill.localRect.shift(offset), pill);
+      canvas.restore();
+    }
+
+    // Layer 4: Foreground icons, labels & badges.
     super.paint(context, offset);
   }
 }

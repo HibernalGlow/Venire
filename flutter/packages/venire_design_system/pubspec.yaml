@@ -35,3 +35,5 @@ flutter:
     - shaders/adapters/flutter/borealis_dome.frag
     - shaders/adapters/flutter/thinking_morph.frag
     - shaders/adapters/flutter/energy_sweep.frag
+    - shaders/adapters/flutter/energy_dock_pill.frag
+    - shaders/adapters/flutter/energy_dock_aura.frag
