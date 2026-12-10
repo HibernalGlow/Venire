@@ -45,3 +45,13 @@
 - CMP 的 `SpatialAdaptiveGestures.kt` 在底栏展开后，将上推和从列表非顶端起手的纵拖交给列表；从顶端下拉则还原画布。同一拖动锁定后，每次增量作用于当前夹紧位置。
 - Flutter `SingleChildScrollView` 负责原生手势识别、滚动物理和惯性。`NestedScrollView` 用于协调两个滚动位置，刷新指示器则在达标时触发操作；两者都不能把这一整段顶端拖动交给非滚动的主图几何。`venire_bento_detail` 的 `DetailEdgeDragScrollController` 仅在手势从顶端向外起步时转发 `Drag` 生命周期，仍由原来的 `SpatialAdaptiveEngine` 和 `VenireMotion` 决定状态与吸附，不新增识别器或重写列表控件。
 - `ptilo_detail_vertical_drag_test.dart` 覆盖解码缓存键稳定、主图淡出后同手反向、点图打开阅读器以及列表滚动与顶端还原的交接。Widget 测试不替代双端实机帧时间对照。
+
+### 设置容器（避免超长瀑布）
+
+- 设置页的分区组织与预览编辑统一复用 `venire_settings_kit` 的同一组组件，业务模块不得另写容器、气泡定位或引线绘制：
+  - `VenireSettingsFocusAccordion`：分区相互独立时使用，同一时刻只展开一个，其余收为摘要行；展开态可受控。
+  - `VenireSettingsModeSwitcher`：仅用于多选一（如播放器后端，默认 Rossi），复用 `VenireSettingSegmentedTabs`，默认禁用横滑以免与页面横滑/返回手势冲突。
+  - `VenireSettingsLivePreview`：有预览时优先在预览元素上直接编辑，不为每项另加开关行。默认 `overflow: auto` 即「原地优先」：每项先在元素旁原地弹出气泡（按实测尺寸定位，下方不足翻到上方、碰边收回、随滚动跟随；窄屏在预览下方原地展开）；气泡实测仍放不下，或该项在预览画面中不出现（无对应 `VenirePreviewTarget`，引线锚到预览边缘），才退到虚线引线 + 两侧控件卡片（窄屏退化为编号列表）。单项可用 `placement: inline / callout` 固定方式；`overflow: popover / callout` 保留为整体强制模式。隐藏元素保留虚线占位；引线卡片即等价列表视图，承担读屏与键盘路径。
+- 组件不持有文案，标题、摘要与无障碍标签由调用方经 slang 传入；持久化仍走调用方原有真实读写（如 Ptilo `PtiloSettingsStore.setValue`）。
+- 参考接入：Ptilo 设置「浏览」分区的 `PtiloBrowseSandboxStage`，原 9 个重复开关（足迹、私密收藏、取消收藏、关注、私密关注、相关推荐、三场景已收藏过滤）改在预览中编辑：足迹、私密收藏、关注（内含默认私密关注）、相关推荐、取消收藏与当前场景的已收藏过滤走原地气泡；另外两个场景的过滤在画面中不出现，走引线卡片。分组标题与搜索直达锚点保留。
+- 测试：`venire_settings_containers_test.dart`、`venire_settings_popover_layout_test.dart`、`venire_settings_auto_overflow_test.dart` 覆盖 auto 下原地气泡与不出现项走引线、单开折叠、多选一往返、气泡弹出/Esc 关闭/窄屏内联、跟随滚动与翻转、callout 隐藏标记。尚未完成：Ptilo 沙盒的 widget 测试（`tmp_stage_preview_test.dart` 因既有构造参数过期无法编译）、真机原版/Venire 截图对账、`ModeSwitcher` 测高副本对有状态页面的影响验证。

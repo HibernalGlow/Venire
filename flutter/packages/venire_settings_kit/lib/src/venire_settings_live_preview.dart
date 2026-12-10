@@ -9,10 +9,25 @@ import 'venire_settings_controls.dart';
 
 /// 预览元素的属性编辑器放不下时的溢出策略。
 enum VenireLivePreviewOverflow {
-  /// 原地弹出气泡（窄屏：预览下方原地展开）。
+  /// 原地优先：每项先在元素旁弹出气泡，实测放不下或预览中不出现时退到引线卡片。
+  auto,
+
+  /// 强制原地弹出气泡（窄屏：预览下方原地展开）。
   popover,
 
-  /// 引线标注：虚线从元素连到预览两侧的控件卡片（窄屏：编号列表）。
+  /// 强制引线标注：虚线从元素连到预览两侧的控件卡片（窄屏：编号列表）。
+  callout,
+}
+
+/// 单项的放置偏好，仅在 [VenireLivePreviewOverflow.auto] 下生效。
+enum VenireLivePreviewPlacement {
+  /// 先原地气泡，放不下再引线；预览中没有对应 [VenirePreviewTarget] 时引线。
+  auto,
+
+  /// 始终原地气泡。
+  inline,
+
+  /// 始终引线卡片（用于预览画面中不会出现的项）。
   callout,
 }
 
@@ -39,6 +54,7 @@ class VenireLivePreviewItem {
     required this.visible,
     required this.onVisibleChanged,
     required this.editorBuilder,
+    this.placement = VenireLivePreviewPlacement.auto,
   });
 
   final String id;
@@ -46,6 +62,9 @@ class VenireLivePreviewItem {
   final bool visible;
   final ValueChanged<bool> onVisibleChanged;
   final WidgetBuilder editorBuilder;
+
+  /// 仅 [VenireLivePreviewOverflow.auto] 下生效。
+  final VenireLivePreviewPlacement placement;
 }
 
 /// 在 [VenireSettingsLivePreview.stageBuilder] 内包裹预览元素，使其可点选、可锚定。
@@ -70,7 +89,7 @@ class VenireSettingsLivePreview extends StatefulWidget {
     required this.items,
     required this.stageBuilder,
     required this.strings,
-    this.overflow = VenireLivePreviewOverflow.popover,
+    this.overflow = VenireLivePreviewOverflow.auto,
     this.narrowBreakpoint,
     this.calloutCardWidth = 230,
     this.calloutGap = 48,
@@ -147,8 +166,26 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
     return topLeft & target.size;
   }
 
+  ScrollPosition? _scrollPos;
+
+  void _onScroll() {
+    // 气泡按锚点实测定位，滚动时需要重算位置
+    if (_selected != null && mounted) setState(() {});
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final pos = Scrollable.maybeOf(context)?.position;
+    if (!identical(pos, _scrollPos)) {
+      _scrollPos?.removeListener(_onScroll);
+      _scrollPos = pos?..addListener(_onScroll);
+    }
+  }
+
   @override
   void dispose() {
+    _scrollPos?.removeListener(_onScroll);
     for (final f in _focus.values) {
       f.dispose();
     }
@@ -175,15 +212,89 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
     _fn(id).requestFocus();
   }
 
+  /// 当前已挂载的 [VenirePreviewTarget] id（帧后按 GlobalKey 实测），用于判定「预览中不出现」。
+  Set<String> _knownTargets = const {};
+  bool _targetsSynced = false;
+
+  /// 实测气泡放不下而退到引线的项。
+  final _forcedCallout = <String>{};
+  final _popoverKey = GlobalKey();
+  final _stageKey = GlobalKey();
+
+  bool _isCallout(VenireLivePreviewItem item) {
+    switch (widget.overflow) {
+      case VenireLivePreviewOverflow.popover:
+        return false;
+      case VenireLivePreviewOverflow.callout:
+        return true;
+      case VenireLivePreviewOverflow.auto:
+        switch (item.placement) {
+          case VenireLivePreviewPlacement.inline:
+            return false;
+          case VenireLivePreviewPlacement.callout:
+            return true;
+          case VenireLivePreviewPlacement.auto:
+            return _forcedCallout.contains(item.id) ||
+                (_targetsSynced && !_knownTargets.contains(item.id));
+        }
+    }
+  }
+
   void _syncPortal() {
-    final wantOverlay = widget.overflow == VenireLivePreviewOverflow.popover &&
-        !_narrow &&
-        _selected != null;
+    final sel = _item(_selected);
+    final wantOverlay = sel != null && !_narrow && !_isCallout(sel);
     wantOverlay ? _portal.show() : _portal.hide();
+    if (wantOverlay && widget.overflow == VenireLivePreviewOverflow.auto) {
+      _checkPopoverFits(sel.id);
+    }
+  }
+
+  /// 气泡实测上下都放不下（被裁出视口）时，该项退到引线卡片。
+  void _checkPopoverFits(String id) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _selected != id) return;
+      final box = _popoverKey.currentContext?.findRenderObject() as RenderBox?;
+      final overlay = box == null
+          ? null
+          : Overlay.of(_popoverKey.currentContext!).context.findRenderObject()
+              as RenderBox?;
+      if (box == null || overlay == null || !box.hasSize) return;
+      final r = overlay.globalToLocal(box.localToGlobal(Offset.zero)) &
+          box.size;
+      final fits = r.top >= 0 &&
+          r.bottom <= overlay.size.height &&
+          r.width <= overlay.size.width;
+      if (!fits) {
+        setState(() {
+          _forcedCallout.add(id);
+          _selected = null;
+        });
+        _portal.hide();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _focusCard(id);
+        });
+      }
+    });
+  }
+
+  void _focusCard(String id) {
+    final ctx = _ck(id).currentContext;
+    if (ctx == null) return;
+    Scrollable.ensureVisible(ctx, alignment: 0.3);
+    final scope = _cs(id);
+    FocusNode? first;
+    for (final n in scope.traversalDescendants) {
+      if (n.canRequestFocus && !n.skipTraversal) {
+        first = n;
+        break;
+      }
+    }
+    (first ?? scope).requestFocus();
   }
 
   void _onTargetTap(String id) {
-    if (widget.overflow == VenireLivePreviewOverflow.popover) {
+    final item = _item(id);
+    if (item != null && !_isCallout(item)) {
       _open(id);
     } else {
       // callout：焦点落到对应卡片编辑区的第一个控件
@@ -208,8 +319,7 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
     final scheme = Theme.of(context).colorScheme;
     final visible = item?.visible ?? true;
     final active = _highlight == id || _selected == id;
-    final showNumber =
-        widget.overflow == VenireLivePreviewOverflow.callout && _narrow;
+    final showNumber = item != null && _isCallout(item) && _narrow;
 
     Widget body = AnimatedOpacity(
       opacity: visible ? 1 : 0.45,
@@ -348,8 +458,8 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
   }
 
   // ---- popover ----
-  Widget _buildPopover(BuildContext context) {
-    final stage = Builder(builder: widget.stageBuilder);
+  Widget _buildPopover(BuildContext context, {Widget? body}) {
+    final stage = body ?? Builder(builder: widget.stageBuilder);
     final item = _item(_selected);
     final inline = _narrow && item != null;
     final duration = VenireMotionScope.isOff(context)
@@ -426,8 +536,19 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
       final side = <String, bool>{};
       final cy = <String, double>{};
       final rects = <String, Rect>{};
-      for (final i in widget.items) {
-        final r = rectOf(_tk(i.id));
+      final stageRect = rectOf(_stageKey);
+      var orphan = 0;
+      for (final i in widget.items.where(_isCallout)) {
+        var r = rectOf(_tk(i.id));
+        if (r == null && stageRect != null) {
+          // 预览中不出现的项：引线锚到预览左右边缘，交替分配
+          final left = orphan.isEven;
+          final y = (stageRect.top + 24 + (orphan ~/ 2) * 32)
+              .clamp(stageRect.top, stageRect.bottom);
+          final x = left ? stageRect.left : stageRect.right;
+          r = Rect.fromCenter(center: Offset(x, y), width: 0, height: 0);
+          orphan++;
+        }
         if (r == null) continue;
         rects[i.id] = r;
         side[i.id] = r.center.dx < mid;
@@ -466,14 +587,18 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
   }
 
   Widget _buildCallout(BuildContext context) {
-    final stage = Builder(builder: widget.stageBuilder);
+    final stage = KeyedSubtree(
+      key: _stageKey,
+      child: Builder(builder: widget.stageBuilder),
+    );
+    final calloutItems = widget.items.where(_isCallout).toList();
     if (_narrow) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           stage,
-          for (final item in widget.items) ...[
+          for (final item in calloutItems) ...[
             const SizedBox(height: 8),
             _editorCard(item),
           ],
@@ -482,8 +607,9 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
     }
     _scheduleMeasure();
     final ordered = [
-      for (final id in _order) ?_item(id),
-      for (final i in widget.items)
+      for (final id in _order)
+        if (_item(id) case final i? when _isCallout(i)) i,
+      for (final i in calloutItems)
         if (!_order.contains(i.id)) i,
     ];
     Widget column(bool left) => SizedBox(
@@ -532,10 +658,29 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
     );
   }
 
+  void _scheduleTargetSync() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // 不依赖 build 期登记：const 目标在父级重建时不会重建
+      final mountedIds = {
+        for (final i in widget.items)
+          if (_targetKeys[i.id]?.currentContext?.mounted ?? false) i.id,
+      };
+      if (!_targetsSynced || !setEquals(mountedIds, _knownTargets)) {
+        setState(() {
+          _targetsSynced = true;
+          _knownTargets = mountedIds;
+        });
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    _scheduleTargetSync();
+    final hasCallout = widget.items.any(_isCallout);
     final breakpoint = widget.narrowBreakpoint ??
-        (widget.overflow == VenireLivePreviewOverflow.callout ? 760 : 560);
+        (widget.overflow == VenireLivePreviewOverflow.popover ? 560 : 760);
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): _close,
@@ -553,9 +698,18 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
                 if (mounted) _syncPortal();
               });
             }
-            return widget.overflow == VenireLivePreviewOverflow.popover
-                ? _buildPopover(context)
-                : _buildCallout(context);
+            switch (widget.overflow) {
+              case VenireLivePreviewOverflow.popover:
+                return _buildPopover(context);
+              case VenireLivePreviewOverflow.callout:
+                return _buildCallout(context);
+              case VenireLivePreviewOverflow.auto:
+                // 原地气泡优先；仅有引线项时才铺开两侧卡片
+                return _buildPopover(
+                  context,
+                  body: hasCallout ? _buildCallout(context) : null,
+                );
+            }
           },
         ),
       ),
