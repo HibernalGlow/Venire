@@ -139,12 +139,6 @@ class PixezHoster {
   }
 
   Map<String, String> exportOverrides() => Map.unmodifiable(_dynamicMap);
-
-  /// 1:1 对齐 `Hoster.header`：Pixiv 图床防盗链请求头。
-  static Map<String, String> imageHeaders() => const {
-    'referer': 'https://app-api.pixiv.net/',
-    'User-Agent': 'PixivIOSApp/5.8.0',
-  };
 }
 
 /// 1:1 映射 `ref/pixez-flutter` `rhttp` `ClientSettings` 的不可变直连规格对象。
