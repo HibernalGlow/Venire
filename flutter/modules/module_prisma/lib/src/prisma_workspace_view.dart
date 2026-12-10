@@ -3,7 +3,6 @@ import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 import 'package:venire_source_contracts/venire_source_contracts.dart';
 
-
 import '../i18n/strings.g.dart';
 import 'prisma_artists_entry.dart';
 import 'prisma_http_transport.dart';
@@ -56,15 +55,9 @@ final class PrismaModule implements VenireUiModule {
   }
 
   @override
-  Widget buildWorkspace(
-    BuildContext context,
-    CapabilityDispatcher dispatcher,
-  ) {
+  Widget buildWorkspace(BuildContext context, CapabilityDispatcher dispatcher) {
     PrismaSourceRegistrar.registerAll(_registry, _httpTransport);
-    return PrismaWorkspaceView(
-      registry: _registry,
-      dispatcher: dispatcher,
-    );
+    return PrismaWorkspaceView(registry: _registry, dispatcher: dispatcher);
   }
 }
 
@@ -188,7 +181,9 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
       return _buildWorkDetail(_openedWork!, scheme);
     }
 
-    final minPage = activeSource?.descriptor.zeroBasedPagination == true ? 0 : 1;
+    final minPage = activeSource?.descriptor.zeroBasedPagination == true
+        ? 0
+        : 1;
     final displayPage = activeSource?.descriptor.zeroBasedPagination == true
         ? _page + 1
         : _page;
@@ -207,15 +202,13 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
                   children: [
                     Text(
                       t.prisma.workspaceTitle(count: sources.length),
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     Text(
                       t.prisma.workspaceSubtitle,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: scheme.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -227,6 +220,20 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
                 onPressed: () => openPrismaArtistsCatalog(
                   context,
                   registry: widget.registry,
+                  onOpenInReader: (_, work) => widget.dispatcher.dispatch(
+                    OpenMediaRequest(
+                      sourceId: work.sourceId,
+                      uri: work.originalUrl.isNotEmpty
+                          ? work.originalUrl
+                          : 'venire://${work.sourceId}/work/${work.id}',
+                      title: work.title,
+                      pageUrls: work.resolvedPageUrls,
+                      headers: work.mediaHeaders,
+                      artistName: work.artistName,
+                      coverUrl: work.previewUrl,
+                      tags: work.tags,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -266,8 +273,9 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                  onSubmitted: (_) =>
-                      _runSearch(targetPage: _initialPageFor(_selectedSourceId)),
+                  onSubmitted: (_) => _runSearch(
+                    targetPage: _initialPageFor(_selectedSourceId),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -343,9 +351,8 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
                         '• $note',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: scheme.onSurfaceVariant),
                       ),
                     ),
                 ],
@@ -357,9 +364,8 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 child: Text(
                   t.prisma.emptyResults,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ),
             for (final work in _result!.works)
@@ -451,19 +457,15 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
           ),
           const SizedBox(height: 14),
           Text(
-            t.prisma.authorAndScore(
-              artist: work.artistName,
-              score: work.score,
-            ),
+            t.prisma.authorAndScore(artist: work.artistName, score: work.score),
             style: Theme.of(context).textTheme.titleSmall,
           ),
           if (work.sourceUrl.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
               t.prisma.sourceLinkLabel(url: work.sourceUrl),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ],
           if (work.description.isNotEmpty) ...[
@@ -477,9 +479,7 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
           Wrap(
             spacing: 6,
             runSpacing: 6,
-            children: [
-              for (final tag in work.tags) Chip(label: Text('#$tag')),
-            ],
+            children: [for (final tag in work.tags) Chip(label: Text('#$tag'))],
           ),
           if (work.attachments.isNotEmpty) ...[
             const SizedBox(height: 10),
@@ -527,9 +527,8 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 t.prisma.commentsEmpty,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: scheme.onSurfaceVariant),
               ),
             )
           else

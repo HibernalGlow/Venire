@@ -1,9 +1,10 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:venire_source_contracts/venire_source_contracts.dart';
 
 import 'creator_ui/creator_list_page.dart';
 import 'creator_ui/creator_profile_page.dart';
+import 'creator_ui/creator_work_detail_page.dart';
 import 'creator_ui/pawchive_accounts_sheet.dart';
 import 'pawchive_artist_bridge.dart';
 import 'pawchive_source_adapter.dart';
@@ -12,9 +13,18 @@ import 'prisma_port/artists/domain/pawchive_sync_service.dart';
 import 'prisma_port/shim/result.dart';
 import 'prisma_port/shim/settings_service.dart';
 
-/// 宿主注入的作品打开方式（如经 CapabilityDispatcher 发 OpenMediaRequest 给 Rossi）。
-typedef CreatorWorkOpener =
-    void Function(BuildContext context, MediaWork work, List<MediaWork> all);
+/// 宿主注入的画师页打开方式（如接入 Ptilo 统一画师工作区 `_PtiloArtistWorkspace`）。
+typedef CreatorProfileOpener = void Function(
+  BuildContext context,
+  CreatorSummary creator,
+);
+
+/// 宿主注入的作品打开方式（如接入 Ptilo 站内详情页或经 CapabilityDispatcher 发 OpenMediaRequest 给 Rossi）。
+typedef CreatorWorkOpener = void Function(
+  BuildContext context,
+  MediaWork work,
+  List<MediaWork> all,
+);
 
 /// 是否可以打开创作者目录（注册表中存在 Pawchive 适配器）。
 bool canOpenPrismaArtistsCatalog(ContentSourceRegistry registry) =>
@@ -24,7 +34,9 @@ bool canOpenPrismaArtistsCatalog(ContentSourceRegistry registry) =>
 bool openPrismaArtistsCatalog(
   BuildContext context, {
   ContentSourceRegistry? registry,
+  CreatorProfileOpener? onOpenCreator,
   CreatorWorkOpener? onOpenWork,
+  void Function(BuildContext context, MediaWork work)? onOpenInReader,
 }) {
   final reg = registry ?? ContentSourceRegistry.instance;
   final source = reg.byId(PawchiveArtistBridge.providerId);
@@ -40,17 +52,31 @@ bool openPrismaArtistsCatalog(
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
+  void openDetail(BuildContext ctx, MediaWork w) {
+    Navigator.of(ctx).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CreatorWorkDetailPage(
+          work: w,
+          onOpenLink: openLink,
+          onOpenInReader: onOpenInReader,
+        ),
+      ),
+    );
+  }
+
   void openWork(BuildContext ctx, MediaWork w, List<MediaWork> all) {
     if (onOpenWork != null) {
       onOpenWork(ctx, w, all);
-    } else if (w.sourceUrl.isNotEmpty) {
-      openLink(w.sourceUrl);
-    } else if (w.originalUrl.isNotEmpty) {
-      openLink(w.originalUrl);
+    } else {
+      openDetail(ctx, w);
     }
   }
 
   void openCreator(BuildContext ctx, CreatorSummary c) {
+    if (onOpenCreator != null) {
+      onOpenCreator(ctx, c);
+      return;
+    }
     Navigator.of(ctx).push(
       MaterialPageRoute<void>(
         builder: (_) => CreatorProfilePage(
@@ -58,10 +84,8 @@ bool openPrismaArtistsCatalog(
           creator: c.ref,
           initialName: c.effectiveName,
           onOpenWork: openWork,
-          // 契约暂无 OpenVideoRequest：视频先走外链兜底。
-          onPlayVideo: (_, w) => openLink(
-            w.originalUrl.isNotEmpty ? w.originalUrl : w.sourceUrl,
-          ),
+          // 视频在应用内详情页内嵌播放。
+          onPlayVideo: openDetail,
           onOpenLink: openLink,
         ),
       ),
