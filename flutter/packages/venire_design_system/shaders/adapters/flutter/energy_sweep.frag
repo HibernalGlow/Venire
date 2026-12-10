@@ -39,28 +39,35 @@ float sdRoundBox(vec2 p, vec2 b, float r) {
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
 }
 
-// Mode 2: light head orbiting the rounded-rect border with a feathered tail.
+// Mode 2: twin counter-heads orbiting the border, spectral tail + inward bloom.
 void borderOrbit(vec2 px) {
-  vec2 halfRes = u_res * 0.5;
-  vec2 p = px - halfRes;
-  float stroke = 2.0;
-  float r = clamp(u_radius, 0.0, min(halfRes.x, halfRes.y));
-  float d = sdRoundBox(p, halfRes - vec2(stroke), max(r - stroke, 0.0));
-  float ring = 1.0 - smoothstep(0.0, stroke + 1.2, abs(d));
-  float halo = (1.0 - smoothstep(0.0, 10.0, abs(d))) * 0.35;
-  if (ring + halo <= 0.001) { fragColor = vec4(0.0); return; }
-  // Normalised perimeter coordinate, clockwise from top-centre.
-  float s = fract(atan(p.x / max(halfRes.x, 1.0), -p.y / max(halfRes.y, 1.0)) / 6.2831853 + 1.0);
-  float head = u_progress < 0.0 ? fract(u_t) : clamp(u_progress, 0.0, 1.0);
-  float behind = fract(head - s);
-  float tailLen = 0.32;
-  float edge = 1.0 - smoothstep(0.0, 0.012, behind);
-  float trail = pow(1.0 - clamp(behind / tailLen, 0.0, 1.0), 2.0);
-  float filled = (u_progress >= 0.0 && s <= head) ? 0.38 : 0.0;
-  float grain = 0.9 + 0.1 * hash(floor(px * 0.5) + floor(u_t * 60.0));
-  float k = max(max(edge, trail * 0.7), filled);
-  vec3 col = mix(u_edge, u_core, edge);
-  float a = clamp((ring * k + halo * (edge + trail * 0.4)) * grain * u_alpha, 0.0, 1.0);
+  vec2 hs = u_res * 0.5;
+  vec2 p = px - hs;
+  float stroke = 2.5;
+  float r = clamp(u_radius, 0.0, min(hs.x, hs.y));
+  float d = sdRoundBox(p, hs - vec2(stroke), max(r - stroke, 0.0));
+  float s = fract(atan(p.x, -p.y) / 6.2831853 + 1.0);
+  bool indet = u_progress < 0.0;
+  float head = indet ? fract(u_t) : clamp(u_progress, 0.0, 1.0);
+  float tail = 0.42;
+  float b1 = fract(head - s);
+  float b2 = fract(head + 0.5 - s);
+  float t1 = pow(1.0 - clamp(b1 / tail, 0.0, 1.0), 2.4) * smoothstep(0.0, 0.012, b1);
+  float t2 = indet ? pow(1.0 - clamp(b2 / tail, 0.0, 1.0), 2.4) * smoothstep(0.0, 0.012, b2) : 0.0;
+  float e1 = 1.0 - smoothstep(0.0, 0.012, b1);
+  float e2 = indet ? 1.0 - smoothstep(0.0, 0.012, b2) : 0.0;
+  float filled = indet ? 0.0 : 0.75 * smoothstep(0.0, 0.02, s) * (1.0 - smoothstep(head - 0.02, head, s));
+  float k = max(max(t1, t2), filled);
+  float e = max(e1, e2);
+  float ring = 1.0 - smoothstep(0.0, 1.2, abs(d + stroke * 0.5) - stroke * 0.5);
+  // Inward bloom confined to a ~24px band so angular boundaries never cut across the image.
+  float band = smoothstep(-24.0, -6.0, d);
+  float inner = d < 0.0 ? exp(d / 9.0) * band * k * 0.5 : 0.0;
+  float outer = d > 0.0 ? exp(-d / 6.0) * e * 0.7 : 0.0;
+  float flow = 0.5 + 0.5 * sin(s * 12.5663706 + u_t * 6.2831853);
+  vec3 spectrum = mix(u_edge, u_core, flow);
+  vec3 col = mix(spectrum, vec3(1.0), e * 0.6);
+  float a = clamp((ring * (k + e) + inner + outer) * u_alpha, 0.0, 1.0);
   fragColor = vec4(col * a, a); // premultiplied
 }
 

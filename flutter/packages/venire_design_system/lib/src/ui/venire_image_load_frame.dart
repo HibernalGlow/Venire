@@ -102,6 +102,9 @@ class _VenireImageLoadFrameState extends State<VenireImageLoadFrame>
                   radius: widget.borderRadius,
                   core: family.ignitionCore,
                   edge: family.ignitionEdge,
+                  alpha: Theme.of(context).brightness == Brightness.light
+                      ? 1.0
+                      : 0.95,
                 ),
               ),
             );
@@ -177,8 +180,10 @@ class _EnergyBorderPainter extends CustomPainter {
     required this.radius,
     required this.core,
     required this.edge,
+    this.alpha = 0.95,
   });
 
+  final double alpha;
   final ui.FragmentProgram program;
   final double t;
   final double? progress;
@@ -200,7 +205,7 @@ class _EnergyBorderPainter extends CustomPainter {
       ..setFloat(7, edge.r)
       ..setFloat(8, edge.g)
       ..setFloat(9, edge.b)
-      ..setFloat(10, 0.95)
+      ..setFloat(10, alpha)
       ..setFloat(11, radius)
       ..setFloat(12, progress ?? -1.0);
     canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
@@ -214,6 +219,45 @@ class _EnergyBorderPainter extends CustomPainter {
       old.core != core ||
       old.edge != edge ||
       !identical(old.program, program);
+}
+
+/// 从路径上找到最接近 [target] 的弧长位置（用于把起点对齐顶部中点）。
+double _offsetNearest(ui.PathMetric m, Offset target) {
+  var best = 0.0;
+  var bestD = double.infinity;
+  for (var i = 0; i < 128; i++) {
+    final o = m.length * i / 128;
+    final tg = m.getTangentForOffset(o);
+    if (tg == null) continue;
+    final dd = (tg.position - target).distanceSquared;
+    if (dd < bestD) {
+      bestD = dd;
+      best = o;
+    }
+  }
+  return best;
+}
+
+/// 沿路径生成两端收尖的波浪描边（M3E wavy）。
+Path _wavy(ui.PathMetric m, double from, double to, double amp, double wl, double phase) {
+  final path = Path();
+  final len = m.length;
+  final span = math.max(to - from, 1e-3);
+  var first = true;
+  for (var dist = from; dist <= to; dist += 1.5) {
+    final tg = m.getTangentForOffset(dist % len);
+    if (tg == null) continue;
+    final n = Offset(-tg.vector.dy, tg.vector.dx);
+    final taper = math.sin(math.pi * ((dist - from) / span).clamp(0.0, 1.0));
+    final o = tg.position + n * (amp * taper * math.sin(dist / wl * 2 * math.pi - phase));
+    if (first) {
+      path.moveTo(o.dx, o.dy);
+      first = false;
+    } else {
+      path.lineTo(o.dx, o.dy);
+    }
+  }
+  return path;
 }
 
 class _ExpressiveBorderPainter extends CustomPainter {
@@ -236,34 +280,37 @@ class _ExpressiveBorderPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    const stroke = 3.0;
-    final rrect = _frameRRect(size, radius, stroke / 2);
+    const amp = 3.0;
+    const inset = 6.0;
+    final rrect = _frameRRect(size, radius, inset);
     canvas.drawRRect(
       rrect,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = stroke
+        ..strokeWidth = 3
         ..color = track,
     );
     final metric = (Path()..addRRect(rrect)).computeMetrics().first;
     final len = metric.length;
+    final origin = _offsetNearest(metric, Offset(size.width / 2, inset));
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
+      ..strokeWidth = 4
       ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
       ..color = active;
+    final phase = t * 2 * math.pi * 4;
     final p = progress;
     if (p != null) {
-      if (p > 0) canvas.drawPath(metric.extractPath(0, len * p), paint);
+      if (p > 0) {
+        canvas.drawPath(_wavy(metric, origin, origin + len * p, amp, 22, phase), paint);
+      }
       return;
     }
     if (!animated) return;
-    // M3E 风格：弧长随周期呼吸（0.12 ↔ 0.34 周长），头部匀速前进。
-    final seg = len * (0.12 + 0.22 * (0.5 - 0.5 * math.cos(t * 2 * math.pi)));
-    final start = len * t;
-    final end = start + seg;
-    canvas.drawPath(metric.extractPath(start, math.min(end, len)), paint);
-    if (end > len) canvas.drawPath(metric.extractPath(0, end - len), paint);
+    final seg = len * (0.14 + 0.24 * (0.5 - 0.5 * math.cos(t * 2 * math.pi)));
+    final start = origin + len * t;
+    canvas.drawPath(_wavy(metric, start, start + seg, amp, 22, phase), paint);
   }
 
   @override

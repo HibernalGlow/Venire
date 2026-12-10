@@ -5,13 +5,19 @@ import 'package:venire_design_system/venire_design_system.dart';
 Widget _tile(String label, double? progress, Color bg, Color fg) => Column(
   mainAxisSize: MainAxisSize.min,
   children: [
-    SizedBox(
+    ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: SizedBox(
       width: 180,
       height: 220,
       child: VenireImageLoadFrame(
         progress: progress,
-        child: ColoredBox(color: bg),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: ColoredBox(color: bg),
+        ),
       ),
+    ),
     ),
     const SizedBox(height: 6),
     Text(label, style: TextStyle(color: fg, fontSize: 12)),
