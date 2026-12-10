@@ -45,6 +45,7 @@ abstract class VenireModuleActivity : FlutterActivity() {
         ptiloRefreshRateHost = PtiloRefreshRateHost(this, flutterEngine.dartExecutor.binaryMessenger)
         venireApp.ptiloBridgeHost.attachTo(flutterEngine)
         rossiFilePicker.attachTo(flutterEngine)
+        PtiloFileOpenHost(this).attachTo(flutterEngine)
         venireApp.freyaStoreHost.attachTo(flutterEngine)
         val channel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
