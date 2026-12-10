@@ -15,6 +15,7 @@ dependencies:
   slang: ^4.6.0
   slang_flutter: ^4.6.0
   venire_design_system: any
+  venire_notifications: any
   venire_diagnostics: any
   venire_shell_ui: any
   venire_workspace_bubbles: any

@@ -12,6 +12,7 @@ workspace:
   - flutter/packages/venire_runtime
   - flutter/packages/venire_shapes
   - flutter/packages/venire_design_system
+  - flutter/packages/venire_notifications
   - flutter/packages/venire_gesture_commands
   - flutter/packages/venire_settings_kit
   - flutter/packages/venire_shell_ui

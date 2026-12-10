@@ -1,0 +1,17 @@
+name: venire_notifications
+description: Venire 统一应用内通知体系公用包（融合 Rossi ADR-0020 门禁/节流/九宫格可配 Toast 与原版 Ptilo 通知中心/通道认领/会话勿扰协议，供 Ptilo / Rossi / Unified 共享）
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  venire_design_system: any
+  flutter_local_notifications: ^23.0.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
