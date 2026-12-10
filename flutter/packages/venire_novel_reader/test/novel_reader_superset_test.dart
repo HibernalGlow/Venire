@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:night_reader/features/reader/text_view/reader_text_view.dart';
 import 'package:night_reader_kernel/night_reader_kernel.dart';
 import 'package:venire_contracts/venire_contracts.dart';
@@ -7,8 +8,10 @@ import 'package:venire_novel_reader/venire_novel_reader.dart';
 import 'package:venire_shapes/venire_shapes.dart';
 
 void main() {
-  testWidgets('默认 Night Reader 滚动面可滚动、非纯黑且返回按钮可退出', (tester) async {
-    final prefs = NovelReaderTypographyPreferences();
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+  testWidgets('Night Reader 滚动面可滚动、非纯黑且返回按钮可退出', (tester) async {
+    final prefs = NovelReaderTypographyPreferences()
+      ..setReadingMode(NovelReadingMode.scroll);
     addTearDown(prefs.dispose);
     var popped = false;
     final longText = '[chapter:第一章 夜航]\n${'春江潮水连海平，海上明月共潮生。\n' * 60}';
@@ -68,6 +71,7 @@ void main() {
     await tester.tap(backBtn);
     await tester.pumpAndSettle();
     expect(popped, isTrue);
+    await _unmountReader(tester);
   });
 
   testWidgets('宽屏 CMP 悬浮侧边工具岛、3 分页排版设置面板、目录、朗读与会话委托', (tester) async {
@@ -93,7 +97,8 @@ void main() {
               seriesTitle: '测试系列',
               description: '这是一段简介文字。',
               tags: const ['科幻', '短篇'],
-              contentText: '[chapter:序章]\n第一段正文，包含关键词星海。\n[newpage]\n[chapter:第二章]\n第二段正文，再次出现星海。',
+              contentText:
+                  '[chapter:序章]\n第一段正文，包含关键词星海。\n[newpage]\n[chapter:第二章]\n第二段正文，再次出现星海。',
               onOpenNextChapter: () => nextTapped = true,
               sessionDelegate: ReaderSessionDelegate(
                 onToggleBookmark: () async {
@@ -163,6 +168,7 @@ void main() {
     expect(find.textContaining('朗读 · 第'), findsOneWidget);
     await tester.tap(find.byTooltip('关闭朗读'));
     await tester.pumpAndSettle();
+    await _unmountReader(tester);
   });
 
   testWidgets('窄屏自动回落为底部 M3E Floating Toolbar', (tester) async {
@@ -193,6 +199,7 @@ void main() {
 
     expect(find.byType(NovelCompactFloatingToolbar), findsOneWidget);
     expect(find.byType(NovelFloatingSideRail), findsNothing);
+    await _unmountReader(tester);
   });
 
   testWidgets('气泡模式 reserveTopTrailingSpace 隐藏返回按钮避免与控制岛冲突', (tester) async {
@@ -219,9 +226,10 @@ void main() {
 
     expect(find.byKey(const ValueKey('novel_reader_back_btn')), findsNothing);
     expect(find.text('气泡小说'), findsOneWidget);
+    await _unmountReader(tester);
   });
 
-  testWidgets('进度条插图断点支持点击固定预览、跳转按钮及长按快跳', (tester) async {
+  testWidgets('进度条插图断点支持轨道刻度线单击直跳、预览跳转及长按快跳', (tester) async {
     tester.view.physicalSize = const Size(1280, 820);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -250,6 +258,20 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    final tick0 = find.byKey(const ValueKey('novel_reader_image_tick_0'));
+    final tick1 = find.byKey(const ValueKey('novel_reader_image_tick_1'));
+    expect(tick0, findsOneWidget);
+    expect(tick1, findsOneWidget);
+
+    // 单击轨道刻度线直接跳转，无需先展开预览
+    await tester.tap(tick0);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('novel_reader_image_preview_0')),
+      findsNothing,
+    );
+    expect(find.text('已跳转到第 1 张插图'), findsOneWidget);
+
     final marker0 = find.byKey(const ValueKey('novel_reader_image_marker_0'));
     final marker1 = find.byKey(const ValueKey('novel_reader_image_marker_1'));
     expect(marker0, findsOneWidget);
@@ -275,6 +297,7 @@ void main() {
     await tester.longPress(marker1);
     await tester.pumpAndSettle();
     expect(find.text('已跳转到第 2 张插图'), findsOneWidget);
+    await _unmountReader(tester);
   });
 
   testWidgets('无 Rust 核心时左右分页与双页模式仍由 ReaderPage 统一承载且不报未加载', (tester) async {
@@ -317,6 +340,7 @@ void main() {
     expect(find.text('Rust 小说核心未加载'), findsNothing);
     expect(find.byType(ReaderTextView), findsOneWidget);
     expect(find.byKey(const ValueKey('novel_reader_pages')), findsNothing);
+    await _unmountReader(tester);
   });
 
   testWidgets('全局 VenireShapeScope 驱动阅读器按钮形态并杜绝普通圆角矩形', (tester) async {
@@ -353,6 +377,7 @@ void main() {
       find.descendant(of: fab, matching: find.byType(ClipPath)),
       findsOneWidget,
     );
+    await _unmountReader(tester);
   });
 
   testWidgets('九宫格点击区域配置、重置、朗读桥接与原版阅读设置同步', (tester) async {
@@ -372,8 +397,7 @@ void main() {
               sourceId: 'pixiv',
               uri: 'novel:8008',
               title: '九宫格测试小说',
-              contentText:
-                  '[chapter:第一章]\n${'星海航行的第一句正文。第二句正文继续展开。\n' * 16}',
+              contentText: '[chapter:第一章]\n${'星海航行的第一句正文。第二句正文继续展开。\n' * 16}',
             ),
             preferences: prefs,
           ),
@@ -449,5 +473,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('novel_tap_grid_reset_btn')));
     await tester.pumpAndSettle();
     expect(prefs.isClickActionsDefault, isTrue);
+    await _unmountReader(tester);
   });
+}
+
+Future<void> _unmountReader(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(milliseconds: 1));
 }

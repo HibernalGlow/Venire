@@ -1,9 +1,12 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:night_reader/core/fonts/app_font.dart';
 import 'package:night_reader/features/reader/features/settings/reader_page_turn_speed.dart';
 import 'package:night_reader_kernel/night_reader_kernel.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// 阅读翻页模式（ADR-0025 §3：滚动 / 仿真分页 / 宽屏双页）。
 enum NovelReadingMode {
@@ -67,7 +70,7 @@ final class NovelReaderTypographyPreferences extends ChangeNotifier {
   static const int minLineChars = 10;
   static const int maxLineChars = 60;
 
-  NovelReadingMode _readingMode = NovelReadingMode.scroll;
+  NovelReadingMode _readingMode = NovelReadingMode.dualPage;
   NovelPaperPreset _themePreset = NovelPaperPreset.followTheme;
   double _fontSize = 18.0;
   double _titleFontSize = 22.0;
@@ -157,6 +160,144 @@ final class NovelReaderTypographyPreferences extends ChangeNotifier {
   void _set(void Function() apply) {
     apply();
     notifyListeners();
+    _scheduleSave();
+  }
+
+  static const String storageKey = 'venire.novel_reader.typography.v1';
+  bool _restoring = false;
+  bool _savePending = false;
+
+  /// 同一轮事件里的多次修改合并成一次写入；不用 Timer，避免测试残留计时器。
+  void _scheduleSave() {
+    if (_restoring || _savePending) return;
+    _savePending = true;
+    scheduleMicrotask(() {
+      _savePending = false;
+      unawaited(_saveNow());
+    });
+  }
+
+  Future<void> _saveNow() async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setString(storageKey, jsonEncode(toJson()));
+    } catch (_) {}
+  }
+
+  /// 启动时恢复上次保存的偏好；读取失败保持默认值。
+  Future<void> load() async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      final raw = sp.getString(storageKey);
+      if (raw == null) return;
+      final m = jsonDecode(raw);
+      if (m is Map<String, dynamic>) applyJson(m);
+    } catch (_) {}
+  }
+
+  Map<String, dynamic> toJson() => {
+    'readingMode': _readingMode.name,
+    'themePreset': _themePreset.name,
+    'fontSize': _fontSize,
+    'titleFontSize': _titleFontSize,
+    'titleSpacing': _titleSpacing,
+    'lineHeight': _lineHeight,
+    'paragraphSpacing': _paragraphSpacing,
+    'chapterSpacing': _chapterSpacing,
+    'letterSpacing': _letterSpacing,
+    'horizontalPadding': _horizontalPadding,
+    'indentChars': _indentChars,
+    'lineChars': _lineChars,
+    'justifyText': _justifyText,
+    'bodyBold': _bodyBold,
+    'titleBold': _titleBold,
+    'titleCenter': _titleCenter,
+    'readerFont': _readerFont.name,
+    'pageTurnOverlap': _pageTurnOverlap,
+    'pageTurnSpeed': _pageTurnSpeed.name,
+    'chineseConvert': _chineseConvert,
+    'showIllustrations': _showIllustrations,
+    'volumeKeyPage': _volumeKeyPage,
+    'volumeKeyReversed': _volumeKeyReversed,
+    'clickActions': _clickActions,
+    'maxContentWidth': _maxContentWidth,
+    'dimLevel': _dimLevel,
+    'ttsSpeed': _ttsSpeed,
+    'autoScrollSpeed': _autoScrollSpeed,
+    'tapToTranslateEnabled': _tapToTranslateEnabled,
+    'eyeCareMinutes': _eyeCareMinutes,
+    'paper': _paper?.toARGB32(),
+    'ink': _ink?.toARGB32(),
+  };
+
+  @visibleForTesting
+  void applyJson(Map<String, dynamic> m) {
+    T? en<T extends Enum>(List<T> values, Object? v) {
+      for (final e in values) {
+        if (e.name == v) return e;
+      }
+      return null;
+    }
+
+    double d(String k, double cur) => (m[k] as num?)?.toDouble() ?? cur;
+    int i(String k, int cur) => (m[k] as num?)?.toInt() ?? cur;
+    bool b(String k, bool cur) => m[k] is bool ? m[k] as bool : cur;
+    _restoring = true;
+    try {
+      _set(() {
+        _readingMode =
+            en(NovelReadingMode.values, m['readingMode']) ?? _readingMode;
+        _themePreset =
+            en(NovelPaperPreset.values, m['themePreset']) ?? _themePreset;
+        _fontSize = d('fontSize', _fontSize);
+        _titleFontSize = d('titleFontSize', _titleFontSize);
+        _titleSpacing = d('titleSpacing', _titleSpacing);
+        _lineHeight = normalizeLineHeight(d('lineHeight', _lineHeight));
+        _paragraphSpacing = d('paragraphSpacing', _paragraphSpacing);
+        _chapterSpacing = d('chapterSpacing', _chapterSpacing);
+        _letterSpacing = d('letterSpacing', _letterSpacing);
+        _horizontalPadding = d('horizontalPadding', _horizontalPadding);
+        _indentChars = i('indentChars', _indentChars);
+        _lineChars = i(
+          'lineChars',
+          _lineChars,
+        ).clamp(minLineChars, maxLineChars);
+        _justifyText = b('justifyText', _justifyText);
+        _bodyBold = b('bodyBold', _bodyBold);
+        _titleBold = b('titleBold', _titleBold);
+        _titleCenter = b('titleCenter', _titleCenter);
+        _readerFont = en(AppFont.values, m['readerFont']) ?? _readerFont;
+        _pageTurnOverlap = i('pageTurnOverlap', _pageTurnOverlap);
+        _pageTurnSpeed =
+            en(ReaderPageTurnSpeed.values, m['pageTurnSpeed']) ??
+            _pageTurnSpeed;
+        _chineseConvert = i('chineseConvert', _chineseConvert);
+        _showIllustrations = b('showIllustrations', _showIllustrations);
+        _volumeKeyPage = b('volumeKeyPage', _volumeKeyPage);
+        _volumeKeyReversed = b('volumeKeyReversed', _volumeKeyReversed);
+        final ca = m['clickActions'];
+        if (ca is List && ca.length == _clickActions.length) {
+          _clickActions = [
+            for (final v in ca)
+              ReaderTapAction.fromCode((v as num).toInt()).code,
+          ];
+        }
+        _maxContentWidth = d('maxContentWidth', _maxContentWidth);
+        _dimLevel = d('dimLevel', _dimLevel);
+        _ttsSpeed = d('ttsSpeed', _ttsSpeed);
+        _autoScrollSpeed = d('autoScrollSpeed', _autoScrollSpeed);
+        _tapToTranslateEnabled = b(
+          'tapToTranslateEnabled',
+          _tapToTranslateEnabled,
+        );
+        _eyeCareMinutes = i('eyeCareMinutes', _eyeCareMinutes);
+        final pv = m['paper'], iv = m['ink'];
+        _paper = pv is int ? Color(pv) : null;
+        _ink = iv is int ? Color(iv) : null;
+      });
+    } finally {
+      _restoring = false;
+    }
   }
 
   void setReadingMode(NovelReadingMode mode) {
@@ -336,7 +477,7 @@ final class NovelReaderTypographyPreferences extends ChangeNotifier {
   });
 
   void resetDefaults() => _set(() {
-    _readingMode = NovelReadingMode.scroll;
+    _readingMode = NovelReadingMode.dualPage;
     _themePreset = NovelPaperPreset.followTheme;
     _fontSize = 18.0;
     _titleFontSize = 22.0;

@@ -179,11 +179,13 @@ class _NovelFloatingScrubberCapsuleState
                                     }
                                   },
                                   onTogglePin: (marker) {
+                                    if (_pinnedIndex == marker.index) {
+                                      HapticFeedback.selectionClick();
+                                      _jumpToMarker(marker);
+                                      return;
+                                    }
                                     setState(() {
-                                      _pinnedIndex =
-                                          _pinnedIndex == marker.index
-                                          ? null
-                                          : marker.index;
+                                      _pinnedIndex = marker.index;
                                     });
                                   },
                                   onLongPressJump: (marker) {
@@ -191,21 +193,55 @@ class _NovelFloatingScrubberCapsuleState
                                     _jumpToMarker(marker);
                                   },
                                 ),
-                              M3ESlider(
-                                value: effectiveProgress,
-                                min: 0.0,
-                                max: 1.0,
-                                onChanged: (v) {
-                                  setState(() {
-                                    _dragProgress = v;
-                                    _pinnedIndex = null;
-                                  });
-                                  widget.onScrubProgress(v);
-                                },
-                                onChangeEnd: (v) {
-                                  setState(() => _dragProgress = null);
-                                  widget.onScrubProgress(v);
-                                },
+                              Stack(
+                                alignment: Alignment.center,
+                                clipBehavior: Clip.none,
+                                children: [
+                                  M3ESlider(
+                                    value: effectiveProgress,
+                                    min: 0.0,
+                                    max: 1.0,
+                                    onChanged: (v) {
+                                      setState(() {
+                                        _dragProgress = v;
+                                        _pinnedIndex = null;
+                                      });
+                                      widget.onScrubProgress(v);
+                                    },
+                                    onChangeEnd: (v) {
+                                      setState(() => _dragProgress = null);
+                                      widget.onScrubProgress(v);
+                                    },
+                                  ),
+                                  if (widget.imageMarkers.isNotEmpty)
+                                    Positioned.fill(
+                                      child: _ImageTrackTicks(
+                                        markers: widget.imageMarkers,
+                                        progress: effectiveProgress,
+                                        activeIndex: activeMarker?.index,
+                                        paperColor: widget.paperColor,
+                                        onHoverChanged: (marker, hovered) {
+                                          if (hovered) {
+                                            if (_hoveredIndex != marker.index) {
+                                              setState(
+                                                () => _hoveredIndex =
+                                                    marker.index,
+                                              );
+                                            }
+                                          } else if (_hoveredIndex ==
+                                              marker.index) {
+                                            setState(
+                                              () => _hoveredIndex = null,
+                                            );
+                                          }
+                                        },
+                                        onTapJump: (marker) {
+                                          HapticFeedback.selectionClick();
+                                          _jumpToMarker(marker);
+                                        },
+                                      ),
+                                    ),
+                                ],
                               ),
                             ],
                           ),
@@ -327,6 +363,83 @@ class _ImageMarkerLane extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+/// 进度条轨道上的插图刻度线：与上方圆点对齐，支持单点直接跳转、悬停预览，
+/// 且不拦截横向拖动滑块。
+class _ImageTrackTicks extends StatelessWidget {
+  const _ImageTrackTicks({
+    required this.markers,
+    required this.progress,
+    required this.activeIndex,
+    required this.paperColor,
+    required this.onHoverChanged,
+    required this.onTapJump,
+  });
+
+  final List<NovelImageMarker> markers;
+  final double progress;
+  final int? activeIndex;
+  final Color paperColor;
+  final void Function(NovelImageMarker marker, bool hovered) onHoverChanged;
+  final ValueChanged<NovelImageMarker> onTapJump;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const inset = 12.0;
+        const hitWidth = 22.0;
+        final usable = (constraints.maxWidth - inset * 2).clamp(1.0, 9999.0);
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            for (final marker in markers)
+              Positioned(
+                left:
+                    inset +
+                    usable * marker.fraction.clamp(0.0, 1.0) -
+                    hitWidth / 2,
+                top: 0,
+                bottom: 0,
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  onEnter: (_) => onHoverChanged(marker, true),
+                  onExit: (_) => onHoverChanged(marker, false),
+                  child: GestureDetector(
+                    key: ValueKey('novel_reader_image_tick_${marker.index}'),
+                    behavior: HitTestBehavior.translucent,
+                    onTap: () => onTapJump(marker),
+                    child: SizedBox(
+                      width: hitWidth,
+                      child: Center(
+                        child: AnimatedContainer(
+                          duration: VenireMotion.fastEffects,
+                          curve: VenireMotion.fastSpatialCurve,
+                          width: activeIndex == marker.index ? 4.0 : 2.5,
+                          height: activeIndex == marker.index ? 18.0 : 14.0,
+                          decoration: BoxDecoration(
+                            color: marker.fraction <= progress
+                                ? scheme.onPrimary
+                                : scheme.primary,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: paperColor.withValues(alpha: 0.85),
+                              width: 0.75,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
