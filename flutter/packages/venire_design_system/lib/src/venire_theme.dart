@@ -9,6 +9,7 @@ import 'motion/venire_motion_theme.dart';
 import 'navigation/venire_page_transitions.dart';
 import 'navigation/venire_predictive_back.dart';
 import 'theme_pack.dart';
+import 'ui/venire_refresh_style.dart';
 import 'venire_motion_tier.dart';
 import 'venire_ui_strings.dart';
 
@@ -207,6 +208,7 @@ abstract final class VenireTheme {
     bool amoledBlack = false,
     ColorScheme? systemScheme,
     VenireMotionTier motionTier = VenireMotionTier.rich,
+    VenireRefreshStyle refreshStyle = VenireRefreshStyle.auto,
   }) {
     final effectivePackId =
         themePackId ??
@@ -220,12 +222,18 @@ abstract final class VenireTheme {
       systemScheme: systemScheme,
     );
     final existingMotion = theme.extension<VenireMotionTheme>();
-    if (existingMotion != null && existingMotion.tier == motionTier) {
+    final existingRefresh = theme.extension<VenireRefreshTheme>();
+    if (existingMotion != null &&
+        existingMotion.tier == motionTier &&
+        existingRefresh != null &&
+        existingRefresh.style == refreshStyle) {
       return theme;
     }
     final nextExtensions = Map<Object, ThemeExtension<dynamic>>.of(
       theme.extensions,
-    )..[VenireMotionTheme] = VenireMotionTheme(tier: motionTier);
+    )
+      ..[VenireMotionTheme] = VenireMotionTheme(tier: motionTier)
+      ..[VenireRefreshTheme] = VenireRefreshTheme(style: refreshStyle);
     return theme.copyWith(extensions: nextExtensions.values);
   }
 }

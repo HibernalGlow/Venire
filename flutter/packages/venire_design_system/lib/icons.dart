@@ -25,3 +25,4 @@ export 'package:prism_ui/icons/icons.dart'
 export 'src/icons/animated_glyph_icon.dart';
 export 'src/icons/app_glyphs.dart';
 export 'src/icons/morphing_glyph.dart';
+export 'src/icons/venire_glyph_resolver.dart';
