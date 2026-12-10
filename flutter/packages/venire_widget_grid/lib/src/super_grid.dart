@@ -5,7 +5,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:venire_design_system/venire_design_system.dart';
-import 'package:venire_widget_board/venire_widget_board.dart';
 
 import 'card_layout_scope.dart';
 import 'card_resize_handle.dart';
@@ -16,6 +15,12 @@ typedef CardResizeCallback = void Function(
   Key key,
   int widthSpan,
   int heightSpan,
+);
+typedef CardFreeResizeCallback = void Function(
+  Key key,
+  int widthSpan,
+  int heightSpan,
+  double heightDp,
 );
 typedef CardRemoveCallback = void Function(Key key);
 
@@ -31,6 +36,7 @@ class SuperGrid extends StatefulWidget {
     this.mainAxisExtent = 96,
     this.onChanged,
     this.onResizeCard,
+    this.onResizeCardFree,
     this.onRemoveCard,
     this.canRemoveCard,
     this.minimumCardWidth,
@@ -51,6 +57,7 @@ class SuperGrid extends StatefulWidget {
   final int crossAxisCount;
   final ValueChanged<List<GridItem>>? onChanged;
   final CardResizeCallback? onResizeCard;
+  final CardFreeResizeCallback? onResizeCardFree;
   final CardRemoveCallback? onRemoveCard;
   final bool Function(Key key)? canRemoveCard;
   final double Function(Key key)? minimumCardWidth;
@@ -142,20 +149,23 @@ class SuperGridState extends State<SuperGrid> {
   }
 
   int _widthSpan(GridItem item) =>
-      item.logicalWidthSpan ??
-      (item.crossAxisCellCount / widget.crossAxisCount * 4).round().clamp(1, 4);
+      (item.logicalWidthSpan ?? item.crossAxisCellCount).clamp(
+        1,
+        widget.crossAxisCount,
+      );
 
-  int _columnsFor(int span, [Key? key]) => resolveCrossAxisCellCount(
-    widthSpan: span,
-    band: switch (widget.crossAxisCount) {
-      4 => WorkspaceGridBand.compact,
-      8 => WorkspaceGridBand.medium,
-      _ => WorkspaceGridBand.expanded,
-    },
-    availableWidth: _gridWidth,
-    minimumWidth: key == null ? 0 : widget.minimumCardWidth?.call(key) ?? 0,
-    spacing: widget.crossAxisSpacing,
-  ).clamp(1, widget.crossAxisCount);
+  int _columnsFor(int span, [Key? key]) {
+    final clamped = span.clamp(1, widget.crossAxisCount);
+    final minWidth = key == null
+        ? 0.0
+        : widget.minimumCardWidth?.call(key) ?? 0.0;
+    if (minWidth <= 0 || _gridWidth <= 0) return clamped;
+    final trackW =
+        (_gridWidth + widget.crossAxisSpacing) / widget.crossAxisCount;
+    if (trackW <= 0) return clamped;
+    final minCols = ((minWidth + widget.crossAxisSpacing) / trackW).ceil();
+    return math.max(clamped, minCols).clamp(1, widget.crossAxisCount);
+  }
 
   double _widthForSpan(int span, [Key? key]) =>
       (_gridWidth + widget.crossAxisSpacing) *
@@ -167,7 +177,7 @@ class SuperGridState extends State<SuperGrid> {
     final render = _cardKeys[item.key]?.currentContext?.findRenderObject();
     if (render is! RenderBox || !render.hasSize) return;
     final grid = _gridKey.currentContext?.findRenderObject();
-    if (grid is! RenderBox) return;
+    if (grid is! RenderBox || !grid.hasSize) return;
     final origin = render.localToGlobal(Offset.zero, ancestor: grid);
     setState(() {
       // 右侧卡片只能拉到面板边缘，避免越过列边界时突然跳到下一行。
@@ -190,18 +200,19 @@ class SuperGridState extends State<SuperGrid> {
       start.width,
     );
     final minimumHeight = math.min(
-      widget.minimumCardHeight?.call(_resizeKey!) ?? widget.mainAxisExtent,
+      widget.minimumCardHeight?.call(_resizeKey!) ?? 96.0,
       start.height,
     );
-    final maxSpan = widget.maxHeightSpan?.call(_resizeKey!) ?? 4;
+    final maxSpan = widget.maxHeightSpan?.call(_resizeKey!) ?? 6;
+    final maxHeight = math.max(
+      start.height,
+      math.max(widget.mainAxisExtent * maxSpan, 640.0),
+    );
     setState(() {
       _resizeDelta = delta;
       _previewSize = Size(
         (start.width + delta.dx).clamp(minimumWidth, _resizeMaximumWidth),
-        (start.height + delta.dy).clamp(
-          minimumHeight,
-          math.max(start.height, widget.mainAxisExtent * maxSpan),
-        ),
+        (start.height + delta.dy).clamp(minimumHeight, maxHeight),
       );
     });
   }
@@ -218,7 +229,11 @@ class SuperGridState extends State<SuperGrid> {
       var span = _widthSpan(item);
       if (_resizeDelta.dx.abs() > 1) {
         var distance = (preview.width - _widthForSpan(span, key)).abs();
-        for (var candidate = 1; candidate <= 4; candidate++) {
+        for (
+          var candidate = 1;
+          candidate <= widget.crossAxisCount;
+          candidate++
+        ) {
           final candidateWidth = _widthForSpan(candidate, key);
           final minimumWidth = math.min(
             widget.minimumCardWidth?.call(key) ?? 0,
@@ -232,14 +247,22 @@ class SuperGridState extends State<SuperGrid> {
           }
         }
       }
-      final maxSpan = widget.maxHeightSpan?.call(key) ?? 4;
+      final maxSpan = widget.maxHeightSpan?.call(key) ?? 6;
       final height = _resizeDelta.dy.abs() > 1
           ? ((preview.height + widget.mainAxisSpacing) /
                     (widget.mainAxisExtent + widget.mainAxisSpacing))
                 .round()
                 .clamp(1, maxSpan)
           : (item.mainAxisCellCount ?? 1).round().clamp(1, maxSpan);
-      widget.onResizeCard?.call(key, span, height);
+      final snappedHeightDp = ((preview.height / 12.0).round() * 12.0).clamp(
+        96.0,
+        720.0,
+      );
+      if (widget.onResizeCardFree != null) {
+        widget.onResizeCardFree!(key, span, height, snappedHeightDp);
+      } else {
+        widget.onResizeCard?.call(key, span, height);
+      }
     }
     if (mounted) {
       setState(() {
@@ -260,13 +283,14 @@ class SuperGridState extends State<SuperGrid> {
     final fillingRemaining =
         widget.isFillingRemainingHeight?.call(key) ?? false;
     final strings = VenireUiStringsScope.of(context);
-    final snappedColSpan = preview == null
+    final trackW =
+        (_gridWidth + widget.crossAxisSpacing) / widget.crossAxisCount;
+    final snappedColSpan = preview == null || trackW <= 0
         ? _widthSpan(item)
-        : ((preview.width + widget.crossAxisSpacing) /
-                  ((_gridWidth + widget.crossAxisSpacing) /
-                      widget.crossAxisCount))
-              .round()
-              .clamp(1, widget.crossAxisCount);
+        : ((preview.width + widget.crossAxisSpacing) / trackW).round().clamp(
+            1,
+            widget.crossAxisCount,
+          );
     final maxRowSpan = widget.maxHeightSpan?.call(key) ?? 4;
     final snappedRowSpan = preview == null
         ? (item.mainAxisCellCount ?? 1).round().clamp(1, maxRowSpan)
@@ -319,11 +343,12 @@ class SuperGridState extends State<SuperGrid> {
                 resizeHandle:
                     widget.editing &&
                         item.mainAxisCellCount != null &&
-                        widget.onResizeCard != null
+                        (widget.onResizeCard != null ||
+                            widget.onResizeCardFree != null)
                     ? CardResizeHandle(
                         label: preview == null
                             ? strings.dragToResize
-                            : '$snappedColSpan×$snappedRowSpan (${preview.width.round()}×${preview.height.round()})',
+                            : '$snappedColSpan列 · ${preview.height.round()}dp',
                         onStart: () => _startResize(item),
                         onUpdate: _updateResize,
                         onEnd: () => _finishResize(),
@@ -373,7 +398,9 @@ class SuperGridState extends State<SuperGrid> {
                     shape: VenireShapes.pillShape,
                   ),
                   child: Text(
-                    '$snappedColSpan × $snappedRowSpan',
+                    widget.onResizeCardFree != null
+                        ? '$snappedColSpan 列 · ${((preview.height / 12.0).round() * 12)} dp'
+                        : '$snappedColSpan × $snappedRowSpan',
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: scheme.onPrimary,
                       fontWeight: FontWeight.w800,
@@ -408,7 +435,9 @@ class SuperGridState extends State<SuperGrid> {
               GridItem(
                 key: item.key,
                 crossAxisCellCount:
-                    _resizeKey == item.key && _previewSize != null
+                    _resizeKey == item.key &&
+                        _previewSize != null &&
+                        (_gridWidth + widget.crossAxisSpacing) > 0
                     ? math.max(
                         item.crossAxisCellCount,
                         ((_previewSize!.width + widget.crossAxisSpacing) /

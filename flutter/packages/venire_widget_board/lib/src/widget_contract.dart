@@ -41,12 +41,7 @@ enum WidgetSizeClass {
 }
 
 /// 融合自 Ptilo `PtiloWidgetAccentRole`：映射 `venire_design_system` MD3E 语义色阶。
-enum WidgetAccentRole {
-  primary,
-  secondary,
-  tertiary,
-  neutral,
-}
+enum WidgetAccentRole { primary, secondary, tertiary, neutral }
 
 WidgetSizeClass resolveWidgetSizeClass(WidgetSpan effectiveSpan) {
   if (effectiveSpan.cols >= 4 && effectiveSpan.rows >= 2) {
@@ -81,6 +76,62 @@ List<WidgetSpan> availableSpansForColumns({
   return unique;
 }
 
+/// 响应式看板度量（根据可用宽度自适应列数、单元格行高与间距）。
+final class ResponsiveWidgetBoardMetrics {
+  const ResponsiveWidgetBoardMetrics({
+    required this.columns,
+    required this.cellHeight,
+    required this.spacing,
+    required this.cellWidth,
+  });
+
+  final int columns;
+  final double cellHeight;
+  final double spacing;
+  final double cellWidth;
+}
+
+/// 按容器可用宽度计算均衡的列数与行高，避免窄屏挤压、平板过窄或超宽屏过扁。
+ResponsiveWidgetBoardMetrics resolveResponsiveBoardMetrics({
+  required double availableWidth,
+  int? preferredColumns,
+  double? baseCellHeight,
+  double? spacing,
+  double minCellHeight = 128.0,
+  double maxCellHeight = 224.0,
+  double targetAspectRatio = 1.48,
+}) {
+  final safeWidth = availableWidth.isFinite && availableWidth > 0
+      ? availableWidth
+      : 360.0;
+  final resolvedSpacing = spacing ?? (safeWidth < 560 ? 10.0 : 12.0);
+  final maxReasonableCols = safeWidth < 560 ? 2 : (safeWidth < 840 ? 3 : 4);
+  final cols = preferredColumns != null
+      ? preferredColumns.clamp(1, maxReasonableCols)
+      : maxReasonableCols;
+  final rawCellW = (safeWidth - resolvedSpacing * (cols - 1)) / cols;
+  final cellW = rawCellW.clamp(112.0, 480.0);
+  final effectiveMaxH = baseCellHeight != null && baseCellHeight > maxCellHeight
+      ? baseCellHeight
+      : maxCellHeight;
+  final effectiveMinH = baseCellHeight != null && baseCellHeight < minCellHeight
+      ? baseCellHeight
+      : minCellHeight;
+  final aspectDerived = cellW / targetAspectRatio;
+  final resolvedHeight = baseCellHeight != null
+      ? (baseCellHeight * 0.62 + aspectDerived * 0.38).clamp(
+          effectiveMinH,
+          effectiveMaxH,
+        )
+      : aspectDerived.clamp(effectiveMinH, effectiveMaxH);
+  return ResponsiveWidgetBoardMetrics(
+    columns: cols,
+    cellHeight: resolvedHeight,
+    spacing: resolvedSpacing,
+    cellWidth: cellW,
+  );
+}
+
 /// 传给小组件渲染器的统一响应式上下文（融合 Rossi `WorkspaceCardChrome` + Ptilo `PtiloWidgetScope`）。
 final class VenireWidgetScope {
   const VenireWidgetScope({
@@ -98,6 +149,10 @@ final class VenireWidgetScope {
     this.chromeMode = WidgetChromeMode.header,
     this.shapeToken,
     this.groupId,
+    this.customHeightDp,
+    this.isStacked = false,
+    this.stackIndex = 0,
+    this.stackCount = 1,
   });
 
   final String id;
@@ -114,6 +169,10 @@ final class VenireWidgetScope {
   final WidgetChromeMode chromeMode;
   final String? shapeToken;
   final String? groupId;
+  final double? customHeightDp;
+  final bool isStacked;
+  final int stackIndex;
+  final int stackCount;
 
   WidgetSizeClass get sizeClass => resolveWidgetSizeClass(effectiveSpan);
   bool get isCompact => sizeClass == WidgetSizeClass.compact;
@@ -214,6 +273,7 @@ final class VenireWidgetPlacement {
     this.chromeMode = WidgetChromeMode.header,
     this.shapeToken,
     this.groupId,
+    this.customHeightDp,
   });
 
   final String id;
@@ -224,6 +284,9 @@ final class VenireWidgetPlacement {
   final String? shapeToken;
   final String? groupId;
 
+  /// 自由高度（dp，可选；为空时按网格行跨度自动计算）。
+  final double? customHeightDp;
+
   VenireWidgetPlacement copyWith({
     WidgetSpan? span,
     bool? visible,
@@ -233,6 +296,8 @@ final class VenireWidgetPlacement {
     bool clearShapeToken = false,
     String? groupId,
     bool clearGroupId = false,
+    double? customHeightDp,
+    bool clearCustomHeight = false,
   }) {
     return VenireWidgetPlacement(
       id: id,
@@ -242,6 +307,9 @@ final class VenireWidgetPlacement {
       chromeMode: chromeMode ?? this.chromeMode,
       shapeToken: clearShapeToken ? null : (shapeToken ?? this.shapeToken),
       groupId: clearGroupId ? null : (groupId ?? this.groupId),
+      customHeightDp: clearCustomHeight
+          ? null
+          : (customHeightDp ?? this.customHeightDp),
     );
   }
 
@@ -254,16 +322,18 @@ final class VenireWidgetPlacement {
     'chromeMode': chromeMode.name,
     if (shapeToken != null && shapeToken!.isNotEmpty) 'shapeToken': shapeToken,
     if (groupId != null && groupId!.isNotEmpty) 'groupId': groupId,
+    if (customHeightDp != null) 'customHeightDp': customHeightDp,
   };
 
   factory VenireWidgetPlacement.fromJson(Map<String, Object?> json) {
     final rawStyle = json['surfaceStyle'] as String?;
     final rawChrome = json['chromeMode'] as String?;
+    final rawHeight = (json['customHeightDp'] as num?)?.toDouble();
     return VenireWidgetPlacement(
       id: (json['id'] as String?) ?? '',
       span: WidgetSpan(
         cols: (json['cols'] as num?)?.toInt().clamp(1, 4) ?? 2,
-        rows: (json['rows'] as num?)?.toInt().clamp(1, 3) ?? 1,
+        rows: (json['rows'] as num?)?.toInt().clamp(1, 6) ?? 1,
       ),
       visible: (json['visible'] as bool?) ?? true,
       surfaceStyle:
@@ -274,6 +344,7 @@ final class VenireWidgetPlacement {
           WidgetChromeMode.header,
       shapeToken: json['shapeToken'] as String?,
       groupId: json['groupId'] as String?,
+      customHeightDp: rawHeight?.clamp(96.0, 720.0),
     );
   }
 
@@ -286,7 +357,8 @@ final class VenireWidgetPlacement {
       other.surfaceStyle == surfaceStyle &&
       other.chromeMode == chromeMode &&
       other.shapeToken == shapeToken &&
-      other.groupId == groupId;
+      other.groupId == groupId &&
+      other.customHeightDp == customHeightDp;
 
   @override
   int get hashCode => Object.hash(
@@ -297,5 +369,6 @@ final class VenireWidgetPlacement {
     chromeMode,
     shapeToken,
     groupId,
+    customHeightDp,
   );
 }

@@ -144,6 +144,7 @@ class RenderGrid extends RenderBox
 
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    if (!hasSize || size.isEmpty) return false;
     return defaultHitTestChildren(result, position: position);
   }
 
@@ -183,9 +184,13 @@ class RenderGrid extends RenderBox
   }
 
   Size _computeSize({required BoxConstraints constraints}) {
-    final crossAxisExtent = mainAxis == Axis.vertical
+    final rawCrossAxisExtent = mainAxis == Axis.vertical
         ? constraints.maxWidth
         : constraints.maxHeight;
+    final crossAxisExtent =
+        rawCrossAxisExtent.isFinite && rawCrossAxisExtent > 0
+        ? rawCrossAxisExtent
+        : 0.0;
     final stride = gridStride(
       crossAxisExtent: crossAxisExtent,
       crossAxisCount: crossAxisCount,
@@ -207,9 +212,12 @@ class RenderGrid extends RenderBox
         childParentData,
         crossAxisCount,
       );
-      final childCrossAxisExtent =
+      final rawChildCrossAxisExtent =
           childParentData.crossAxisExtentOverride ??
           (stride * crossAxisCellCount - crossAxisSpacing);
+      final childCrossAxisExtent = rawChildCrossAxisExtent.isFinite
+          ? math.max(0.0, rawChildCrossAxisExtent)
+          : 0.0;
 
       double childMainAxisExtent;
       if (childParentData.mainAxisCellCount == null) {
@@ -221,9 +229,12 @@ class RenderGrid extends RenderBox
             ? child.size.height
             : child.size.width;
       } else {
-        childMainAxisExtent =
+        final rawMainExtent =
             (mainAxisExtent ?? stride) * childParentData.mainAxisCellCount! -
             mainAxisSpacing;
+        childMainAxisExtent = rawMainExtent.isFinite
+            ? math.max(0.0, rawMainExtent)
+            : 0.0;
         final childConstraints = BoxConstraints.tight(
           mainAxis == Axis.vertical
               ? Size(childCrossAxisExtent, childMainAxisExtent)
