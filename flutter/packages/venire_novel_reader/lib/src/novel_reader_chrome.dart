@@ -231,9 +231,7 @@ class NovelFloatingSideRail extends StatelessWidget {
           tooltip: bookmarked ? '取消收藏' : '收藏',
           selected: bookmarked,
           icon: Icon(
-            bookmarked
-                ? Icons.favorite_rounded
-                : Icons.favorite_border_rounded,
+            bookmarked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
           ),
           onPressed: onToggleBookmark,
         ),
@@ -251,9 +249,7 @@ class NovelFloatingSideRail extends StatelessWidget {
           tooltip: watchLater ? '移出稍后再看' : '加入稍后再看',
           selected: watchLater,
           icon: Icon(
-            watchLater
-                ? Icons.watch_later_rounded
-                : Icons.watch_later_outlined,
+            watchLater ? Icons.watch_later_rounded : Icons.watch_later_outlined,
           ),
           onPressed: onToggleWatchLater,
         ),
@@ -588,17 +584,15 @@ class NovelReaderAmbientBar extends StatelessWidget {
                 leftText,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(
-                  context,
-                ).textTheme.labelSmall?.copyWith(color: infoColor),
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: infoColor),
               ),
             ),
             const SizedBox(width: 12),
             Text(
               rightText,
-              style: Theme.of(
-                context,
-              ).textTheme.labelSmall?.copyWith(color: infoColor),
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: infoColor),
             ),
           ],
         ),

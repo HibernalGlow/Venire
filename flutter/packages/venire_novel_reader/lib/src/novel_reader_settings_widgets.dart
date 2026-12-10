@@ -92,10 +92,7 @@ class NovelExpressiveSliderCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (trailing != null) ...[
-                trailing!,
-                const SizedBox(width: 8),
-              ],
+              if (trailing != null) ...[trailing!, const SizedBox(width: 8)],
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: ShapeDecoration(
@@ -171,7 +168,11 @@ class NovelExpressiveOptionCard<T> extends StatelessWidget {
               for (final (value, title) in options)
                 ConnectedButtonOption<T>(
                   value: value,
-                  label: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  label: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
             ],
           ),
@@ -183,15 +184,14 @@ class NovelExpressiveOptionCard<T> extends StatelessWidget {
 
 /// 九宫格点击区域自定义卡片：点击任意格子弹出统一 M3E 对话框选择动作。
 class NovelTapActionGridCard extends StatelessWidget {
-  const NovelTapActionGridCard({
-    super.key,
-    required this.preferences,
-  });
+  const NovelTapActionGridCard({super.key, required this.preferences});
 
   final NovelReaderTypographyPreferences preferences;
 
   Future<void> _pickAction(BuildContext context, int zoneIndex) async {
-    final current = ReaderTapAction.fromCode(preferences.clickActions[zoneIndex]);
+    final current = ReaderTapAction.fromCode(
+      preferences.clickActions[zoneIndex],
+    );
     final zoneName = kNovelTapZoneNames[zoneIndex];
     final chosen = await showVenireDialog<ReaderTapAction>(
       context: context,
@@ -267,9 +267,8 @@ class NovelTapActionGridCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       '点击格子自定义手势，支持翻页、目录、朗读与日夜切换',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: scheme.onSurfaceVariant),
                     ),
                   ],
                 ),

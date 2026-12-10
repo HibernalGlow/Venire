@@ -15,6 +15,7 @@ dependencies:
   night_reader_kernel:
     path: ../../../vendor/Night-Reader/packages/night_reader_kernel
   drift: ^2.35.2
+  shared_preferences: ^2.5.6
   flutter_cache_manager: ^3.4.5
   venire_contracts: any
   venire_shapes: any
@@ -24,6 +25,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   test: ^1.25.0
+  audio_service_platform_interface: ^0.1.3
 
 flutter:
   uses-material-design: true

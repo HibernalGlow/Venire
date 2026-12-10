@@ -51,7 +51,7 @@ final class NightReaderDocument {
           end: page.index + 1 < pages.length
               ? pages[page.index + 1].sourceStart
               : sourceLength,
-          wordCount: '${page.withoutImages.displayText.length}',
+          wordCount: '${page.estimatedLength}',
         ),
     ];
   }
@@ -124,21 +124,34 @@ final class NightReaderDocument {
 }
 
 final class _HostChapter {
-  _HostChapter(
-    this.index,
-    this.sourceStart,
-    List<NovelContentBlock> blocks,
-    String source,
-  ) {
+  _HostChapter(this.index, this.sourceStart, this._blocks, this._source)
+    : estimatedLength = _blocks.fold<int>(
+        0,
+        (sum, b) => b.kind == NovelBlockKind.image ? sum : sum + b.text.length,
+      );
+
+  final List<NovelContentBlock> _blocks;
+  final String _source;
+
+  /// 不展开正文就能给出的字数估计（目录 / 进度用）。
+  final int estimatedLength;
+  bool _built = false;
+
+  /// 首次用到这一页时才构建显示文本与偏移表；打开书时不再全书预建。
+  void _ensureBuilt() {
+    if (_built) return;
+    _built = true;
+    final blocks = _blocks;
+    final source = _source;
     final raw = StringBuffer();
     var display = 0;
     var paragraphCount = 0;
     var pendingImages = <NovelContentBlock>[];
     for (final block in blocks) {
       if (block.kind == NovelBlockKind.image) {
-        if (imageKeys.length >= IllustrationMarkers.maxPerChapter) continue;
-        raw.writeln(IllustrationMarkers.placeholder(imageKeys.length));
-        imageKeys.add('${block.imageKind}:${block.imageId ?? block.text}');
+        if (_imageKeys.length >= IllustrationMarkers.maxPerChapter) continue;
+        raw.writeln(IllustrationMarkers.placeholder(_imageKeys.length));
+        _imageKeys.add('${block.imageKind}:${block.imageId ?? block.text}');
         pendingImages.add(block);
         continue;
       }
@@ -181,28 +194,40 @@ final class _HostChapter {
       _runs.add((source: image.startOffset, display: display, length: 0));
     }
     _raw = raw.toString();
-    withoutImages = content(
-      List<ReaderIllustrationSlot?>.filled(imageKeys.length, null),
-    );
   }
 
   final int index;
   final int sourceStart;
-  final imageKeys = <String>[];
+  final _imageKeys = <String>[];
   final _runs = <({int source, int display, int length})>[];
   late final String _raw;
-  late final ReaderContent withoutImages;
+  ReaderContent? _withoutImages;
 
-  ReaderContent content(List<ReaderIllustrationSlot?> slots) =>
-      ReaderContent.fromRaw(
-        chapterIndex: index,
-        title: '',
-        rawText: _raw,
-        repairBrokenLines: false,
-        illustrationSlots: slots,
-      );
+  List<String> get imageKeys {
+    _ensureBuilt();
+    return _imageKeys;
+  }
+
+  ReaderContent get withoutImages {
+    _ensureBuilt();
+    return _withoutImages ??= content(
+      List<ReaderIllustrationSlot?>.filled(_imageKeys.length, null),
+    );
+  }
+
+  ReaderContent content(List<ReaderIllustrationSlot?> slots) {
+    _ensureBuilt();
+    return ReaderContent.fromRaw(
+      chapterIndex: index,
+      title: '',
+      rawText: _raw,
+      repairBrokenLines: false,
+      illustrationSlots: slots,
+    );
+  }
 
   int displayOffsetOf(int source) {
+    _ensureBuilt();
     for (final run in _runs) {
       if (source <= run.source + run.length) {
         return run.display + (source - run.source).clamp(0, run.length);
@@ -212,6 +237,7 @@ final class _HostChapter {
   }
 
   int sourceOffsetOf(int charOffset) {
+    _ensureBuilt();
     var source = sourceStart;
     for (final run in _runs) {
       if (charOffset < run.display) return source;

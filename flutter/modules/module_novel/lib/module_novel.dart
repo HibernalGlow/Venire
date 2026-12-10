@@ -28,7 +28,8 @@ final class NovelModule
   IconData get icon => Icons.menu_book_rounded;
 
   @override
-  Future<void> initialize(CapabilityDispatcher dispatcher) async {}
+  Future<void> initialize(CapabilityDispatcher dispatcher) =>
+      _preferences.load();
 
   @override
   Future<void> dispose() async => _preferences.dispose();
@@ -53,6 +54,8 @@ final class NovelModule
   }
 
   @override
-  Widget buildWorkspace(BuildContext context, CapabilityDispatcher dispatcher) =>
-      Center(child: Text(descriptor.summary));
+  Widget buildWorkspace(
+    BuildContext context,
+    CapabilityDispatcher dispatcher,
+  ) => Center(child: Text(descriptor.summary));
 }
