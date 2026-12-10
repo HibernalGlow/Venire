@@ -212,7 +212,6 @@ extension _NovelReaderSurfaceHost on _NovelReaderViewState {
                         final viewportW = viewportConstraints.maxWidth;
                         _viewportWidthPx = viewportW;
                         final pageContent = RepaintBoundary(
-                          key: _pageBoundaryKey,
                           child: scope.content,
                         );
                         return Stack(
@@ -222,41 +221,12 @@ extension _NovelReaderSurfaceHost on _NovelReaderViewState {
                               animation: _pageSlideController,
                               child: pageContent,
                               builder: (context, child) {
-                                final outgoing = _outgoingPageImage;
-                                if (outgoing != null &&
-                                    _pageSlideController.isAnimating &&
-                                    viewportW > 0) {
-                                  final t = Curves.easeOutCubic.transform(
-                                    _pageSlideController.value,
-                                  );
-                                  final dir = _slideDirection.toDouble();
-                                  return Stack(
-                                    fit: StackFit.expand,
-                                    children: [
-                                      Transform.translate(
-                                        offset: Offset(-dir * viewportW * t, 0),
-                                        child: RawImage(
-                                          image: outgoing,
-                                          fit: BoxFit.fill,
-                                        ),
-                                      ),
-                                      Transform.translate(
-                                        offset: Offset(
-                                          dir * viewportW * (1 - t),
-                                          0,
-                                        ),
-                                        child: child,
-                                      ),
-                                    ],
-                                  );
-                                }
-                                if (_horizontalDragPx != 0) {
-                                  return Transform.translate(
-                                    offset: Offset(_horizontalDragPx, 0),
-                                    child: child,
-                                  );
-                                }
-                                return child!;
+                                // 始终包一层 Transform：层级一变正文子树会被重挂，
+                                // 引擎随之重新 restore，期间的翻页命令会被丢弃。
+                                return Transform.translate(
+                                  offset: Offset(_pageOffsetPx, 0),
+                                  child: child,
+                                );
                               },
                             ),
                             if (controlsVisible || _activePanel != null)

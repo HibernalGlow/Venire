@@ -64,12 +64,16 @@ class NovelReaderView extends StatefulWidget {
 class _NovelReaderViewState extends State<NovelReaderView>
     with TickerProviderStateMixin {
   final FocusNode _focusNode = FocusNode();
-  final GlobalKey _pageBoundaryKey = GlobalKey();
   late final AnimationController _pageSlideController;
-  ui.Image? _outgoingPageImage;
-  int _slideDirection = 1;
+  bool _slideActive = false;
+  bool _turning = false;
+  Completer<void>? _activeTurn;
+  double _slideFrom = 0.0;
+  double _slideTo = 0.0;
+  Curve _slideCurve = Curves.linear;
   double _horizontalDragPx = 0.0;
   double _viewportWidthPx = 0.0;
+  DateTime _lastWheelTurnAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   night_reader.ReaderEmbeddedShellScope? _shellScope;
   late NightReaderDocument _nightDocument;
@@ -120,7 +124,7 @@ class _NovelReaderViewState extends State<NovelReaderView>
     _pageSlideController = AnimationController(
       vsync: this,
       duration: widget.preferences.pageTurnSpeed.duration,
-    )..addStatusListener(_onPageSlideStatus);
+    );
     _lastEyeCareMinutes = widget.preferences.eyeCareMinutes;
     _lastHostVisualPrefs = _captureHostVisualPrefs();
     widget.preferences.addListener(_onPrefsChanged);
@@ -345,31 +349,42 @@ class _NovelReaderViewState extends State<NovelReaderView>
     _sendHostProgress(onProgress, page, math.max(1, _pageStarts.length));
   }
 
-  void _onPageSlideStatus(AnimationStatus status) {
-    if (status == AnimationStatus.completed ||
-        status == AnimationStatus.dismissed) {
-      _disposeOutgoingPageImage();
-    }
+  /// 当前页面水平偏移：动画中取插值，否则跟手拖动量。
+  double get _pageOffsetPx {
+    if (!_slideActive) return _horizontalDragPx;
+    final t = _slideCurve.transform(_pageSlideController.value);
+    return _slideFrom + (_slideTo - _slideFrom) * t;
   }
 
-  void _disposeOutgoingPageImage() {
-    final img = _outgoingPageImage;
-    if (img == null) return;
-    _outgoingPageImage = null;
-    img.dispose();
-    if (mounted) setState(() {});
-  }
-
-  Future<ui.Image?> _capturePageSnapshot() async {
-    final renderObject = _pageBoundaryKey.currentContext?.findRenderObject();
-    if (renderObject is! RenderRepaintBoundary) return null;
-    if (!renderObject.hasSize || renderObject.size.isEmpty) return null;
+  /// 不做离屏截图（Impeller 下 toImage 会丢字形图集），直接平移实时页面。
+  Future<void> _animateSlide(
+    double from,
+    double to,
+    Duration duration,
+    Curve curve,
+  ) async {
+    if (!mounted) return;
+    setState(() {
+      _slideActive = true;
+      _slideFrom = from;
+      _slideTo = to;
+      _slideCurve = curve;
+      _horizontalDragPx = 0.0;
+    });
+    _pageSlideController.duration = duration;
     try {
-      final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0;
-      return await renderObject.toImage(pixelRatio: dpr);
-    } catch (_) {
-      return null;
+      await _pageSlideController.forward(from: 0).orCancel;
+    } on TickerCanceled {
+      // 组件销毁时取消，忽略。
     }
+  }
+
+  void _endSlide() {
+    if (!mounted) return;
+    setState(() {
+      _slideActive = false;
+      _horizontalDragPx = 0.0;
+    });
   }
 
   Future<void> _turnPage({required bool forward}) async {
@@ -393,47 +408,86 @@ class _NovelReaderViewState extends State<NovelReaderView>
       return;
     }
 
-    final duration = widget.preferences.pageTurnSpeed.duration;
-    final snapshot = duration > Duration.zero
-        ? await _capturePageSnapshot()
-        : null;
-    if (!mounted) {
-      snapshot?.dispose();
-      return;
+    // 动画中又来一次翻页：立刻结束当前滑动，等它收尾后再翻，不丢弃点击。
+    var interrupted = false;
+    while (_turning) {
+      interrupted = true;
+      _pageSlideController.stop();
+      await _activeTurn?.future;
+      if (!mounted) return;
     }
-    await scope.coordinator.movePage(forward: forward, animate: false);
-    if (!mounted) {
-      snapshot?.dispose();
-      return;
+    if (interrupted) {
+      // 被打断的滑动在 _endSlide 里归零偏移，但要到下一帧才重新布局；
+      // 页面仍在可视区外时内核取不到可见位置，换页会失效。
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
     }
-    final after = runtime?.state.visibleLocation;
-    if (before != null && after == before) {
-      snapshot?.dispose();
-      if (_horizontalDragPx != 0) {
-        setState(() => _horizontalDragPx = 0.0);
+    _turning = true;
+    final turnDone = Completer<void>();
+    _activeTurn = turnDone;
+    try {
+      final duration = widget.preferences.pageTurnSpeed.duration;
+      final animate = duration > Duration.zero;
+      final w = _viewportWidthPx > 0 ? _viewportWidthPx : 360.0;
+      final dir = forward ? 1.0 : -1.0;
+      final half = duration ~/ 2;
+      final startPx = _horizontalDragPx;
+
+      // 页面必须留在可视区内再换页：完全滑出后内核取不到可见位置，换页会失效。
+      // 2) 内核无动画换页
+      // 上一次换页还在排版时（实时位置为 null），引擎会把新命令判为过期并丢弃：
+      // 先等正文排好（最多 10 帧）再下命令。
+      for (
+        var i = 0;
+        i < 10 && runtime != null && runtime.captureVisibleLocation() == null;
+        i++
+      ) {
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted) return;
       }
-      if (forward) {
-        widget.request?.onOpenNextChapter?.call();
-      } else {
-        widget.request?.onOpenPrevChapter?.call();
+      final beforeLive = runtime?.captureVisibleLocation() ?? before;
+      await scope.coordinator.movePage(forward: forward, animate: false);
+      if (!mounted) return;
+      // 内核换页后 state 要到下一帧才刷新，等一帧再读实时位置判断章首/章尾。
+      // 换页提交是异步的：最多等 8 帧，直到位置变化。
+      var after =
+          runtime?.captureVisibleLocation() ?? runtime?.state.visibleLocation;
+      for (var i = 0; i < 8; i++) {
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted) return;
+        after =
+            runtime?.captureVisibleLocation() ?? runtime?.state.visibleLocation;
+        if (after != null &&
+            (after.charOffset != beforeLive?.charOffset ||
+                after.chapterIndex != beforeLive?.chapterIndex)) {
+          break;
+        }
       }
-      return;
-    }
-    if (duration <= Duration.zero || snapshot == null) {
-      snapshot?.dispose();
-      if (_horizontalDragPx != 0) {
-        setState(() => _horizontalDragPx = 0.0);
+      if (beforeLive != null &&
+          after != null &&
+          after.charOffset == beforeLive.charOffset &&
+          after.chapterIndex == beforeLive.chapterIndex) {
+        // 章首/章尾：滑回原位，再切章
+        if (animate) {
+          await _animateSlide(startPx, 0, half, Curves.easeOutCubic);
+        }
+        _endSlide();
+        if (forward) {
+          widget.request?.onOpenNextChapter?.call();
+        } else {
+          widget.request?.onOpenPrevChapter?.call();
+        }
+        return;
       }
-      return;
+      // 3) 新页从另一侧滑入
+      if (animate) {
+        await _animateSlide(dir * w, 0, duration, Curves.easeOutCubic);
+      }
+      _endSlide();
+    } finally {
+      _turning = false;
+      turnDone.complete();
     }
-    _pageSlideController.stop();
-    _outgoingPageImage?.dispose();
-    setState(() {
-      _outgoingPageImage = snapshot;
-      _slideDirection = forward ? 1 : -1;
-      _horizontalDragPx = 0.0;
-    });
-    unawaited(_pageSlideController.forward(from: 0));
   }
 
   void _jumpToOffset(int offset) {
@@ -799,10 +853,7 @@ class _NovelReaderViewState extends State<NovelReaderView>
   void dispose() {
     widget.preferences.removeListener(_onPrefsChanged);
     _detachScope();
-    _pageSlideController.removeStatusListener(_onPageSlideStatus);
     _pageSlideController.dispose();
-    _outgoingPageImage?.dispose();
-    _outgoingPageImage = null;
     _ttsTimer?.cancel();
     _eyeCareTimer?.cancel();
     _focusNode.dispose();
@@ -812,7 +863,9 @@ class _NovelReaderViewState extends State<NovelReaderView>
   }
 
   void _handleHorizontalDragUpdate(DragUpdateDetails details) {
-    if (_activePanel != null || (_shellScope?.controlsVisible.value ?? false)) {
+    if (_turning ||
+        _activePanel != null ||
+        (_shellScope?.controlsVisible.value ?? false)) {
       return;
     }
     setState(() => _horizontalDragPx += details.delta.dx);
@@ -837,6 +890,52 @@ class _NovelReaderViewState extends State<NovelReaderView>
     }
     if (drag != 0) {
       setState(() => _horizontalDragPx = 0.0);
+    }
+  }
+
+  /// 桌面端输入：分页模式下滚轮翻页，右键切换控制栏。原版 Night-Reader 无鼠标适配。
+  Widget _wrapDesktopInput(Widget child, {required bool paged}) {
+    return Listener(
+      onPointerSignal: paged ? _handlePointerSignal : null,
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onSecondaryTap: _toggleControlsFromMouse,
+        child: child,
+      ),
+    );
+  }
+
+  void _handlePointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent) return;
+    if (_activePanel != null || (_shellScope?.controlsVisible.value ?? false)) {
+      return;
+    }
+    final d = event.scrollDelta;
+    final delta = d.dy.abs() >= d.dx.abs() ? d.dy : d.dx;
+    if (delta.abs() < 4) return;
+    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+      // 触控板/滚轮一次手势会连发很多事件：节流，避免一下翻多页。
+      final now = DateTime.now();
+      if (now.difference(_lastWheelTurnAt) <
+          const Duration(milliseconds: 220)) {
+        return;
+      }
+      _lastWheelTurnAt = now;
+      unawaited(_turnPage(forward: delta > 0));
+    });
+  }
+
+  void _toggleControlsFromMouse() {
+    final scope = _shellScope;
+    if (scope == null) return;
+    if (_activePanel != null) {
+      _closePanel();
+      return;
+    }
+    if (scope.controlsVisible.value) {
+      scope.host.menu.dismissControls();
+    } else {
+      scope.host.menu.showControls();
     }
   }
 
@@ -914,7 +1013,7 @@ class _NovelReaderViewState extends State<NovelReaderView>
         Colors.black.withValues(alpha: prefs.dimLevel),
         paper,
       ),
-      child: reader,
+      child: _wrapDesktopInput(reader, paged: allowHorizontalTurn),
     );
   }
 }
