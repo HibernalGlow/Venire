@@ -1,0 +1,17 @@
+name: venire_side_detail
+description: Venire 领域无关侧栏详情公共组件（Rossi / 泳道 / Ptilo 共用；多图内嵌标签页或缩略条，按宽度自动切换）
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  venire_design_system: any
+  venire_bento_detail: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
