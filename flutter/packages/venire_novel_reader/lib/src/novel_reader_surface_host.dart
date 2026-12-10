@@ -3,7 +3,14 @@ part of 'novel_reader_view.dart';
 extension _NovelReaderSurfaceHost on _NovelReaderViewState {
   void _bindScope(night_reader.ReaderEmbeddedShellScope scope) {
     final previous = _shellScope;
-    if (!identical(previous, scope)) {
+    // ReaderPage 每次 build 都会新建 scope，但 host / progress / controlsVisible
+    // 在整个会话内不变。只有 host 换了才重绑；否则每次翻页触发的重建都会重建
+    // 书签同步桥（重新拉后端 + upsertAll → 内核 marks 全量重算）并重推全部设置。
+    if (previous != null && identical(previous.host, scope.host)) {
+      _shellScope = scope;
+      return;
+    }
+    {
       previous?.progress.removeListener(_onNightProgressChanged);
       previous?.controlsVisible.removeListener(_onNightControlsChanged);
       _shellScope = scope;
@@ -32,65 +39,107 @@ extension _NovelReaderSurfaceHost on _NovelReaderViewState {
 
   void _syncPreferencesToNightReader(ReaderSettingsController target) {
     final prefs = widget.preferences;
-    target.setTypography(
-      fontSize: prefs.fontSize,
-      titleFontSize: prefs.titleFontSize,
-      titleSpacing: prefs.titleSpacing,
-      lineHeight: prefs.lineHeight,
-      letterSpacing: prefs.letterSpacing,
-      paragraphSpacing: prefs.paragraphSpacing,
-      chapterSpacing: prefs.chapterSpacing,
-      textIndent: prefs.indentChars,
-    );
-    target.setBodyBold(prefs.bodyBold);
-    target.setTitleBold(prefs.titleBold);
-    target.setTitleCenter(prefs.titleCenter);
-    target.setReaderFont(prefs.readerFont);
-    target.setPagePadding(
-      horizontal: prefs.horizontalPadding,
-      top: 0,
-      bottom: 0,
-    );
-    target.setLineChars(prefs.lineChars);
-    target.setJustifyText(prefs.justifyText);
-    target.setPageTurnOverlap(prefs.pageTurnOverlap);
-    target.setPageTurnSpeed(prefs.pageTurnSpeed);
-    if (prefs.chineseConvert != _lastSyncedChineseConvert) {
-      _lastSyncedChineseConvert = prefs.chineseConvert;
+    // 仅在排版字段实际变化时才推送，避免修改音量键/九宫格等交互设置时触发排版写入或重排。
+    final fontSizeChanged = (target.fontSize - prefs.fontSize).abs() >= 0.001;
+    final titleFontSizeChanged =
+        (target.titleFontSize - prefs.titleFontSize).abs() >= 0.001;
+    final titleSpacingChanged =
+        (target.titleSpacing - prefs.titleSpacing).abs() >= 0.001;
+    final lineHeightChanged =
+        (target.lineHeight - prefs.lineHeight).abs() >= 0.001;
+    final letterSpacingChanged =
+        (target.letterSpacing - prefs.letterSpacing).abs() >= 0.001;
+    final paragraphSpacingChanged =
+        (target.paragraphSpacing - prefs.paragraphSpacing).abs() >= 0.001;
+    final chapterSpacingChanged =
+        (target.chapterSpacing - prefs.chapterSpacing).abs() >= 0.001;
+    final textIndentChanged = target.textIndent != prefs.indentChars;
+    if (fontSizeChanged ||
+        titleFontSizeChanged ||
+        titleSpacingChanged ||
+        lineHeightChanged ||
+        letterSpacingChanged ||
+        paragraphSpacingChanged ||
+        chapterSpacingChanged ||
+        textIndentChanged) {
+      target.setTypography(
+        fontSize: fontSizeChanged ? prefs.fontSize : null,
+        titleFontSize: titleFontSizeChanged ? prefs.titleFontSize : null,
+        titleSpacing: titleSpacingChanged ? prefs.titleSpacing : null,
+        lineHeight: lineHeightChanged ? prefs.lineHeight : null,
+        letterSpacing: letterSpacingChanged ? prefs.letterSpacing : null,
+        paragraphSpacing: paragraphSpacingChanged
+            ? prefs.paragraphSpacing
+            : null,
+        chapterSpacing: chapterSpacingChanged ? prefs.chapterSpacing : null,
+        textIndent: textIndentChanged ? prefs.indentChars : null,
+      );
+    }
+    if (target.bodyBold != prefs.bodyBold) {
+      target.setBodyBold(prefs.bodyBold);
+    }
+    if (target.titleBold != prefs.titleBold) {
+      target.setTitleBold(prefs.titleBold);
+    }
+    if (target.titleCenter != prefs.titleCenter) {
+      target.setTitleCenter(prefs.titleCenter);
+    }
+    if (target.readerFont != prefs.readerFont) {
+      target.setReaderFont(prefs.readerFont);
+    }
+    final clampedPadding = prefs.horizontalPadding.clamp(
+      ReaderSettingsController.minPagePadding,
+      ReaderSettingsController.maxPagePadding,
+    ).toDouble();
+    if ((target.paddingHorizontal - clampedPadding).abs() >= 0.001 ||
+        target.paddingTop != 0 ||
+        target.paddingBottom != 0) {
+      target.setPagePadding(horizontal: clampedPadding, top: 0, bottom: 0);
+    }
+    if (target.lineChars != prefs.lineChars) {
+      target.setLineChars(prefs.lineChars);
+    }
+    if (target.justifyText != prefs.justifyText) {
+      target.setJustifyText(prefs.justifyText);
+    }
+    if (target.pageTurnOverlap != prefs.pageTurnOverlap) {
+      target.setPageTurnOverlap(prefs.pageTurnOverlap);
+    }
+    if (target.pageTurnSpeed != prefs.pageTurnSpeed) {
+      target.setPageTurnSpeed(prefs.pageTurnSpeed);
+    }
+    if (target.chineseConvert != prefs.chineseConvert) {
       target.setChineseConvert(prefs.chineseConvert);
     }
     if (target.showIllustrations != prefs.showIllustrations) {
       target.setShowIllustrations(prefs.showIllustrations);
     }
-    target.setVolumeKeyPage(prefs.volumeKeyPage);
-    target.setVolumeKeyReversed(prefs.volumeKeyReversed);
-    final actions = prefs.clickActions;
-    for (var i = 0; i < actions.length && i < target.clickActions.length; i++) {
-      if (target.clickActions[i] != actions[i]) {
-        target.setClickAction(i, actions[i]);
-      }
+    if (target.volumeKeyPage != prefs.volumeKeyPage) {
+      target.setVolumeKeyPage(prefs.volumeKeyPage);
     }
+    if (target.volumeKeyReversed != prefs.volumeKeyReversed) {
+      target.setVolumeKeyReversed(prefs.volumeKeyReversed);
+    }
+    target.setClickActions(prefs.clickActions);
     final normalizedAutoSpeed = (prefs.autoScrollSpeed / 600).clamp(
       ReaderSettingsController.minAutoPageSpeed,
       ReaderSettingsController.maxAutoPageSpeed,
     );
-    target.setAutoPageSpeed(normalizedAutoSpeed);
+    if ((target.autoPageSpeed - normalizedAutoSpeed).abs() >= 0.001) {
+      target.setAutoPageSpeed(normalizedAutoSpeed);
+    }
   }
 
   void _onNightProgressChanged() {
     if (!mounted) return;
+    _ensureRust();
     final scope = _shellScope;
     final snap = scope?.progress.value;
     final runtime = scope?.host.runtime;
     if (snap == null || runtime == null) return;
     final offset = _nightDocument.offsetOf(runtime.state.visibleLocation);
     final progress = (snap.bookPercent / 100).clamp(0.0, 1.0);
-    _recordBodyProgress(
-      offset,
-      snap.chapterIndex,
-      snap.chapterCount,
-      progress,
-    );
+    _recordBodyProgress(offset, snap.chapterIndex, snap.chapterCount, progress);
   }
 
   void _onNightControlsChanged() {
@@ -144,21 +193,23 @@ extension _NovelReaderSurfaceHost on _NovelReaderViewState {
                   insets.right,
                   insets.bottom + 24,
                 ),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    scope.content,
-                    if (controlsVisible || _activePanel != null)
-                      _ControlsDismissOverlay(
-                        onDismiss: () {
-                          if (_activePanel != null) {
-                            _closePanel();
-                          } else {
-                            scope.host.menu.dismissControls();
-                          }
-                        },
-                      ),
-                  ],
+                child: ClipRect(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      scope.content,
+                      if (controlsVisible || _activePanel != null)
+                        _ControlsDismissOverlay(
+                          onDismiss: () {
+                            if (_activePanel != null) {
+                              _closePanel();
+                            } else {
+                              scope.host.menu.dismissControls();
+                            }
+                          },
+                        ),
+                    ],
+                  ),
                 ),
               ),
               if (!controlsVisible)
@@ -404,7 +455,8 @@ class _ControlsDismissOverlayState extends State<_ControlsDismissOverlay> {
       onPointerMove: (event) {
         if (event.pointer != _pointer || _dismissed) return;
         final down = _downPosition;
-        if (down != null && (event.position - down).distanceSquared > slopSquared) {
+        if (down != null &&
+            (event.position - down).distanceSquared > slopSquared) {
           _dismissed = true;
           widget.onDismiss();
         }

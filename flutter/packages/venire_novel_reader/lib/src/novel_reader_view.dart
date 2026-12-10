@@ -10,6 +10,8 @@ import 'package:night_reader/features/reader/screen/reader_page.dart'
 import 'package:night_reader/features/reader/session/reader_open_target.dart';
 import 'package:night_reader_kernel/night_reader_kernel.dart';
 import 'package:venire_contracts/venire_contracts.dart';
+import 'package:venire_design_system/venire_design_system.dart'
+    show VenireExpressiveThemeBridge;
 
 import 'night_reader_document.dart';
 import 'night_reader_marks_bridge.dart';
@@ -26,6 +28,15 @@ import 'rust_novel_native.dart';
 part 'novel_reader_surface_host.dart';
 
 enum _ReaderPanel { outline, marks, search, settings, more }
+
+typedef _HostVisualPrefs = ({
+  NovelReadingMode readingMode,
+  NovelPaperPreset themePreset,
+  Color? paper,
+  Color? ink,
+  double dimLevel,
+  double ttsSpeed,
+});
 
 /// Venire 的阅读界面：直接嵌入 Night Reader 原版 [night_reader.ReaderPage]，
 /// 仅接管 MD3E 外壳、Pixiv 插图断点与宿主操作。
@@ -78,19 +89,31 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   int _ttsIndex = 0;
   Timer? _ttsTimer;
   Timer? _eyeCareTimer;
-  int _lastSyncedChineseConvert = 0;
+  int _lastEyeCareMinutes = 0;
+  late _HostVisualPrefs _lastHostVisualPrefs;
+
+  _HostVisualPrefs _captureHostVisualPrefs() {
+    final p = widget.preferences;
+    return (
+      readingMode: p.readingMode,
+      themePreset: p.themePreset,
+      paper: p.paper,
+      ink: p.ink,
+      dimLevel: p.dimLevel,
+      ttsSpeed: _ttsActive ? p.ttsSpeed : 0.0,
+    );
+  }
 
   @override
   void initState() {
     super.initState();
+    _lastEyeCareMinutes = widget.preferences.eyeCareMinutes;
+    _lastHostVisualPrefs = _captureHostVisualPrefs();
     widget.preferences.addListener(_onPrefsChanged);
     _syncRequestMeta();
     _parseBlocks();
     _resetEyeCareTimer();
-    // 延后到首帧渲染后再静默初始化 Rust 核心，避免阻塞进入阅读器首帧。
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _openRust();
-    });
+    // Rust 核心等内核首屏排好（首次上报进度）后再开，避免与首章排版抢资源。
   }
 
   @override
@@ -112,7 +135,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
       _activePanel = null;
       _syncRequestMeta();
       _parseBlocks();
-      _openRust();
+      _rustRequested = false;
     }
   }
 
@@ -192,6 +215,15 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     }
   }
 
+  bool _rustRequested = false;
+
+  /// 只启动一次；首屏后或首次需要搜索/朗读时调用。
+  void _ensureRust() {
+    if (_rustRequested) return;
+    _rustRequested = true;
+    unawaited(_openRust());
+  }
+
   Future<void> _openRust() async {
     final ok = await ensureVenireNovelRustInitialized();
     if (!ok) return;
@@ -231,12 +263,20 @@ class _NovelReaderViewState extends State<NovelReaderView> {
   }
 
   void _onPrefsChanged() {
-    _resetEyeCareTimer();
+    final mins = widget.preferences.eyeCareMinutes;
+    if (mins != _lastEyeCareMinutes) {
+      _lastEyeCareMinutes = mins;
+      _resetEyeCareTimer();
+    }
     final scope = _shellScope;
     if (scope != null) {
       _syncPreferencesToNightReader(scope.host.settings);
     }
-    if (mounted) setState(() {});
+    final nextVisual = _captureHostVisualPrefs();
+    if (nextVisual != _lastHostVisualPrefs) {
+      _lastHostVisualPrefs = nextVisual;
+      if (mounted) setState(() {});
+    }
   }
 
   void _resetEyeCareTimer() {
@@ -262,12 +302,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     if (_activePanel != null) setState(() => _activePanel = null);
   }
 
-  void _recordBodyProgress(
-    int offset,
-    int page,
-    int total,
-    double progress,
-  ) {
+  void _recordBodyProgress(int offset, int page, int total, double progress) {
     if (!mounted) return;
     if (_currentOffset == offset && (_progress - progress).abs() <= 0.004) {
       return;
@@ -383,6 +418,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
       return;
     }
     final sentences = <NovelTtsSentence>[];
+    _ensureRust();
     final c = _controller;
     if (c != null && !c.isDisposed) {
       final raw = await c.speechFrom(_currentOffset, limit: 1800);
@@ -464,6 +500,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
     required bool caseSensitive,
   }) async {
     final src = widget.contentText;
+    _ensureRust();
     final c = _controller;
     if (c != null && !c.isDisposed) {
       final res = await c.search(
@@ -603,6 +640,7 @@ class _NovelReaderViewState extends State<NovelReaderView> {
         NovelTypographySettingsPanel(
           preferences: widget.preferences,
           initialSection: _settingsInitialSection,
+          nightSettings: _shellScope?.host.settings,
         ),
       ),
       _ReaderPanel.more => (
@@ -646,11 +684,15 @@ class _NovelReaderViewState extends State<NovelReaderView> {
         ),
       ),
     };
-    return NovelExpressiveSheet(
-      title: title,
-      isWide: isWide,
-      onClose: _closePanel,
-      child: child,
+    return Positioned.fill(
+      child: VenireExpressiveThemeBridge(
+        child: NovelExpressiveSheet(
+          title: title,
+          isWide: isWide,
+          onClose: _closePanel,
+          child: child,
+        ),
+      ),
     );
   }
 
@@ -684,25 +726,37 @@ class _NovelReaderViewState extends State<NovelReaderView> {
         key: const ValueKey('novel_reader_view'),
         child: ReaderDimOverlay(
           dim: prefs.dimLevel,
-          child: night_reader.ReaderPage(
-            key: ObjectKey(_nightDocument),
-            book: _nightDocument.book,
-            initialChapters: _nightDocument.chapters,
-            openTarget: _initialOpenTarget,
-            embedded: true,
-            initialControlsVisible: true,
-            embeddedContentLoader: _nightDocument.load,
-            backgroundColor: paper,
-            textColor: ink,
-            infoColor: ink.withValues(alpha: 0.55),
-            enableDiskCache: false,
-            onExit: () => Navigator.of(context).maybePop(),
-            onToggleDayNight: () => prefs.toggleDayNight(
-              isDarkPaper ? Brightness.dark : Brightness.light,
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragEnd: prefs.readingMode == NovelReadingMode.scroll
+                ? null
+                : (details) {
+                    final v = details.primaryVelocity ?? 0;
+                    if (v == 0) return;
+                    unawaited(_turnPage(forward: v < 0));
+                  },
+            child: night_reader.ReaderPage(
+              key: ObjectKey(_nightDocument),
+              book: _nightDocument.book,
+              initialChapters: _nightDocument.chapters,
+              openTarget: _initialOpenTarget,
+              embedded: true,
+              initialControlsVisible: true,
+              embeddedContentLoader: _nightDocument.load,
+              backgroundColor: paper,
+              textColor: ink,
+              infoColor: ink.withValues(alpha: 0.55),
+              scrollPhysics: prefs.readingMode == NovelReadingMode.scroll
+                  ? null
+                  : const NeverScrollableScrollPhysics(),
+              onExit: () => Navigator.of(context).maybePop(),
+              onToggleDayNight: () => prefs.toggleDayNight(
+                isDarkPaper ? Brightness.dark : Brightness.light,
+              ),
+              onOpenChapters: () => _openPanel(_ReaderPanel.outline),
+              onToggleTts: _toggleTts,
+              shellBuilder: _buildExpressiveShell,
             ),
-            onOpenChapters: () => _openPanel(_ReaderPanel.outline),
-            onToggleTts: _toggleTts,
-            shellBuilder: _buildExpressiveShell,
           ),
         ),
       ),

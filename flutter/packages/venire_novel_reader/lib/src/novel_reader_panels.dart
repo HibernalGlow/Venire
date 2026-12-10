@@ -4,6 +4,10 @@ import 'package:night_reader/features/reader/features/settings/reader_page_turn_
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shapes/venire_shapes.dart';
 
+import 'package:night_reader/features/reader/features/settings/reader_settings_controller.dart';
+
+import 'novel_reader_advanced_settings.dart';
+import 'novel_reader_preview_toggles.dart';
 import 'novel_reader_settings_widgets.dart';
 import 'novel_typography.dart';
 
@@ -109,47 +113,45 @@ class NovelExpressiveSheet extends StatelessWidget {
       ),
     );
 
-    return Positioned.fill(
-      child: Stack(
-        children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onClose,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              color: Colors.black.withValues(alpha: isWide ? 0.22 : 0.45),
-            ),
+    return Stack(
+      children: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onClose,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            color: Colors.black.withValues(alpha: isWide ? 0.22 : 0.45),
           ),
-          Align(
-            alignment: isWide ? Alignment.centerRight : Alignment.bottomCenter,
-            child: Padding(
-              padding: isWide
-                  ? EdgeInsets.fromLTRB(
-                      18,
-                      media.padding.top + 18,
-                      18,
-                      media.padding.bottom + 18,
-                    )
-                  : EdgeInsets.only(bottom: media.viewInsets.bottom),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: isWide ? 380 : 680,
-                  maxHeight: isWide
-                      ? media.size.height * 0.88
-                      : media.size.height * 0.72,
-                ),
-                child: SizedBox(
-                  width: isWide ? 380 : double.infinity,
-                  height: isWide
-                      ? media.size.height * 0.88
-                      : media.size.height * 0.68,
-                  child: card,
-                ),
+        ),
+        Align(
+          alignment: isWide ? Alignment.centerRight : Alignment.bottomCenter,
+          child: Padding(
+            padding: isWide
+                ? EdgeInsets.fromLTRB(
+                    18,
+                    media.padding.top + 18,
+                    18,
+                    media.padding.bottom + 18,
+                  )
+                : EdgeInsets.only(bottom: media.viewInsets.bottom),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: isWide ? 380 : 680,
+                maxHeight: isWide
+                    ? media.size.height * 0.88
+                    : media.size.height * 0.72,
+              ),
+              child: SizedBox(
+                width: isWide ? 380 : double.infinity,
+                height: isWide
+                    ? media.size.height * 0.88
+                    : media.size.height * 0.68,
+                child: card,
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -198,8 +200,11 @@ class NovelTypographySettingsPanel extends StatefulWidget {
     required this.preferences,
     this.initialSection = 0,
     this.compact = false,
+    this.nightSettings,
   });
 
+  /// 内嵌 Night Reader 会话的设置 controller；有它时显示「进阶」分区。
+  final ReaderSettingsController? nightSettings;
   final NovelReaderTypographyPreferences preferences;
   final int initialSection;
   final bool compact;
@@ -213,17 +218,24 @@ class _NovelTypographySettingsPanelState
     extends State<NovelTypographySettingsPanel> {
   late int _section;
 
+  List<String> get _labels => [
+    '外观主题',
+    '排版参数',
+    '朗读与辅助',
+    if (widget.nightSettings != null) '进阶',
+  ];
+
   @override
   void initState() {
     super.initState();
-    _section = widget.initialSection.clamp(0, 2);
+    _section = widget.initialSection.clamp(0, 3);
   }
 
   @override
   void didUpdateWidget(covariant NovelTypographySettingsPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialSection != widget.initialSection) {
-      _section = widget.initialSection.clamp(0, 2);
+      _section = widget.initialSection.clamp(0, 3);
     }
   }
 
@@ -235,7 +247,11 @@ class _NovelTypographySettingsPanelState
         final content = switch (_section) {
           0 => _buildAppearanceSection(context),
           1 => _buildTypographySection(context),
-          _ => _buildAssistSection(context),
+          2 => _buildAssistSection(context),
+          _ =>
+            widget.nightSettings == null
+                ? _buildAssistSection(context)
+                : NovelAdvancedReaderSettings(settings: widget.nightSettings!),
         };
         if (widget.compact) {
           return Column(
@@ -243,7 +259,7 @@ class _NovelTypographySettingsPanelState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               NovelExpressiveSegmentedTabs(
-                labels: const ['外观主题', '排版参数', '朗读与辅助'],
+                labels: _labels,
                 selectedIndex: _section,
                 onSelect: (i) => setState(() => _section = i),
               ),
@@ -255,7 +271,7 @@ class _NovelTypographySettingsPanelState
         return Column(
           children: [
             NovelExpressiveSegmentedTabs(
-              labels: const ['外观主题', '排版参数', '朗读与辅助'],
+              labels: _labels,
               selectedIndex: _section,
               onSelect: (i) => setState(() => _section = i),
             ),
@@ -302,9 +318,8 @@ class _NovelTypographySettingsPanelState
             children: [
               Text(
                 '纸张与夜间主题',
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+                style: Theme.of(context).textTheme.labelLarge
+                    ?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 10),
               Wrap(
@@ -393,9 +408,8 @@ class _NovelTypographySettingsPanelState
                 children: [
                   Text(
                     '字号',
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: Theme.of(context).textTheme.labelLarge
+                        ?.copyWith(fontWeight: FontWeight.w600),
                   ),
                   const Spacer(),
                   ConnectedButtonGroup(
@@ -529,30 +543,7 @@ class _NovelTypographySettingsPanelState
           onChanged: prefs.setMaxContentWidth,
         ),
         const SizedBox(height: 10),
-        VenireSettingsToggleList(
-          toggles: [
-            VenireSettingToggle(
-              title: '正文两端对齐',
-              value: prefs.justifyText,
-              onChanged: prefs.setJustifyText,
-            ),
-            VenireSettingToggle(
-              title: '正文加粗',
-              value: prefs.bodyBold,
-              onChanged: prefs.setBodyBold,
-            ),
-            VenireSettingToggle(
-              title: '标题加粗',
-              value: prefs.titleBold,
-              onChanged: prefs.setTitleBold,
-            ),
-            VenireSettingToggle(
-              title: '标题居中',
-              value: prefs.titleCenter,
-              onChanged: prefs.setTitleCenter,
-            ),
-          ],
-        ),
+        NovelTypographyToggleStage(preferences: prefs),
       ],
     );
   }
@@ -595,7 +586,9 @@ class _NovelTypographySettingsPanelState
               title: '反转音量键方向',
               description: '音量上改为下一页、音量下改为上一页',
               value: prefs.volumeKeyReversed,
-              onChanged: prefs.volumeKeyPage ? prefs.setVolumeKeyReversed : null,
+              onChanged: prefs.volumeKeyPage
+                  ? prefs.setVolumeKeyReversed
+                  : null,
             ),
           ],
         ),
@@ -684,10 +677,8 @@ class _PaperThemeSwatch extends StatelessWidget {
               alignment: Alignment.center,
               child: Text(
                 selected ? '✓' : '文',
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: inkColor,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: Theme.of(context).textTheme.titleSmall
+                    ?.copyWith(color: inkColor, fontWeight: FontWeight.w700),
               ),
             ),
             const SizedBox(height: 4),
