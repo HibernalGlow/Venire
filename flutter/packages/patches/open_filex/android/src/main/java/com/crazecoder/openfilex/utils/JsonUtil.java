@@ -1,4 +1,4 @@
-package com.crazecoder.openfile.utils;
+package com.crazecoder.openfilex.utils;
 
 import org.json.JSONException;
 import org.json.JSONObject;

@@ -20,7 +20,7 @@ flutter:
   plugin:
     platforms:
       android:
-        package: com.crazecoder.openfile
+        package: com.crazecoder.openfilex
         pluginClass: OpenFilePlugin
       ios:
         pluginClass: OpenFilePlugin
