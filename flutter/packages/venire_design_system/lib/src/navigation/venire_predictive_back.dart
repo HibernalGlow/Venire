@@ -166,7 +166,14 @@ class VenirePredictiveBackContainer extends StatefulWidget {
     this.predictiveEnabled = true,
     this.showDestinationScrim = true,
     this.interceptPopScope = false,
+    this.background,
   });
+
+  /// 返回后将显示的真实目的地（如详情页下方的列表与底栏）。
+  ///
+  /// 提供时始终绘制在缩放层之下且不随手势缩放，侧滑露出的区域即真实预览，
+  /// 而不是黑底。调用方不得再在 [child] 内部重复绘制同一背景。
+  final Widget? background;
 
   final bool enabled;
   final bool predictiveEnabled;
@@ -305,56 +312,97 @@ class _VenirePredictiveBackContainerState
         !reduceMotion &&
         p > 0.001;
 
-    Widget content = widget.child;
-    if (active) {
-      final scheme = Theme.of(context).colorScheme;
-      final scale = 1.0 - 0.1 * p;
-      final direction = _isEdgeLeft ? 1.0 : -1.0;
-      final dx = direction * 12.0 * p;
-      final radius = 32.0 * p;
-
-      content = Stack(
-        fit: StackFit.passthrough,
-        children: [
-          if (widget.showDestinationScrim)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: ColoredBox(
-                  color: scheme.onSurface.withValues(
-                    alpha: 0.18 * (1.0 - p * 0.5),
-                  ),
-                ),
-              ),
+    if (widget.background == null) {
+      return _wrapPopScope(_buildLegacy(context, active, p));
+    }
+    // 提供真实目的地时：树形在手势前后保持不变（静止时为恒等变换），
+    // 避免手势开始时子树重新挂载导致详情页滚动位置/控制器状态丢失。
+    final ap = active ? p : 0.0;
+    final scheme = Theme.of(context).colorScheme;
+    final direction = _isEdgeLeft ? 1.0 : -1.0;
+    final Widget content = Stack(
+      fit: StackFit.passthrough,
+      children: [
+        if (widget.background != null)
+          Positioned.fill(
+            child: IgnorePointer(
+              ignoring: !active,
+              child: widget.background!,
             ),
-          Transform.translate(
-            offset: Offset(dx, 0),
-            child: Transform.scale(
-              scale: scale,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(radius),
-                child: widget.child,
+          ),
+        if (widget.showDestinationScrim)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ColoredBox(
+                color: active
+                    ? scheme.onSurface.withValues(alpha: 0.18 * (1.0 - ap * 0.5))
+                    : const Color(0x00000000),
               ),
             ),
           ),
-        ],
-      );
-    }
+        Transform.translate(
+          offset: Offset(direction * 12.0 * ap, 0),
+          child: Transform.scale(
+            scale: 1.0 - 0.1 * ap,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(32.0 * ap),
+              clipBehavior: active ? Clip.antiAlias : Clip.none,
+              child: widget.child,
+            ),
+          ),
+        ),
+      ],
+    );
 
-    if (widget.interceptPopScope && widget.enabled) {
-      return PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) {
-            if (_holdsGesture || _isCancelling) {
-              setState(_resetGesture);
-            }
-            widget.onBack();
+    return _wrapPopScope(content);
+  }
+
+  Widget _wrapPopScope(Widget content) {
+    if (!(widget.interceptPopScope && widget.enabled)) return content;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          if (_holdsGesture || _isCancelling) {
+            setState(_resetGesture);
           }
-        },
-        child: content,
-      );
-    }
+          widget.onBack();
+        }
+      },
+      child: content,
+    );
+  }
 
-    return content;
+  /// 未提供 [VenirePredictiveBackContainer.background] 时的原始树形，
+  /// 保证既有调用方（主 Feed、气泡、评论子页等）布局与挂载行为完全不变。
+  Widget _buildLegacy(BuildContext context, bool active, double p) {
+    if (!active) return widget.child;
+    final scheme = Theme.of(context).colorScheme;
+    final direction = _isEdgeLeft ? 1.0 : -1.0;
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        if (widget.showDestinationScrim)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ColoredBox(
+                color: scheme.onSurface.withValues(
+                  alpha: 0.18 * (1.0 - p * 0.5),
+                ),
+              ),
+            ),
+          ),
+        Transform.translate(
+          offset: Offset(direction * 12.0 * p, 0),
+          child: Transform.scale(
+            scale: 1.0 - 0.1 * p,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(32.0 * p),
+              child: widget.child,
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }

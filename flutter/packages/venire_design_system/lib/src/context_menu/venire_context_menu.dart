@@ -1,5 +1,5 @@
-/// Venire 通用上下文菜单（Flutter 适配层）：右键 / 长按 / Shift+F10 / 读屏动作触发，
-/// 按 [resolveVenireContextMenu] 的计划渲染「顶部图标条 / 顶部行 / 列表 / 更多 / 底部行 / 底部图标条」。
+/// Venire 通用上下文菜单（Flutter 适配层）：右键 / 长按 / Shift+F10 / 读屏动作 / 锚定按钮触发，
+/// 按 [resolveVenireContextMenu] 的计划渲染「顶部图标条 / 顶部固定行 / 常规列表 / 更多 / 底部固定行 / 底部图标条」。
 /// 浮层复用 [showVenireAnchoredMenu]（prism `AnchoredPopupRoute`，含 avoid 避让卡片）。
 library;
 
@@ -10,25 +10,34 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:prism_ui/popup.dart' as prism_popup;
+import 'package:prism_ui/press_region.dart' as prism_press;
+import 'package:prism_ui/shape.dart' as prism_shape;
 
 import '../venire_more_menu.dart';
+import '../venire_prism_bridge.dart';
+import '../venire_prism_motion_wrappers.dart';
 import 'venire_context_menu_model.dart';
 
+export 'venire_context_menu_editor.dart';
 export 'venire_context_menu_model.dart';
 
 /// 一项长什么样（打开那一刻现算）。
 class VenireContextMenuEntryView {
   const VenireContextMenuEntryView({
+    this.key,
     required this.label,
     this.icon,
     this.subtitle,
+    this.detail,
     this.checked,
     this.onPressed,
   });
 
+  final Key? key;
   final String label;
   final IconData? icon;
   final String? subtitle;
+  final String? detail;
   final bool? checked;
   final VoidCallback? onPressed;
 }
@@ -67,21 +76,32 @@ List<VenireMoreMenuItem> buildVenireContextMenuItems(
   VenireContextMenuViewOf viewOf, {
   String moreLabel = 'More',
   VoidCallback? onMore,
+  String? topSectionTitle,
+  String? listSectionTitle,
+  String? bottomSectionTitle,
 }) {
   final items = <VenireMoreMenuItem>[];
   var sectionStart = true;
-  void section(List<VenireContextMenuPlannedEntry> entries) {
+  final hasPinnedRows = plan.topRows.isNotEmpty || plan.bottomRows.isNotEmpty;
+
+  void section(
+    List<VenireContextMenuPlannedEntry> entries, {
+    String? title,
+  }) {
     int? lastGroup;
-    for (final p in entries) {
+    for (var i = 0; i < entries.length; i++) {
+      final p = entries[i];
       final v = viewOf(p.entry);
       items.add(
         VenireMoreMenuItem(
-          key: ValueKey('venire_ctx_${p.entry.id}'),
+          key: v.key ?? ValueKey('venire_ctx_${p.entry.id}'),
           label: v.label,
           icon: v.icon,
           subtitle: v.subtitle,
+          detail: v.detail,
           checked: v.checked,
           danger: p.entry.danger,
+          sectionTitle: i == 0 ? title : null,
           dividerBefore:
               items.isNotEmpty &&
               (sectionStart || (lastGroup != null && lastGroup != p.entry.group)),
@@ -94,8 +114,8 @@ List<VenireMoreMenuItem> buildVenireContextMenuItems(
     sectionStart = true;
   }
 
-  section(plan.topRows);
-  section(plan.list);
+  section(plan.topRows, title: topSectionTitle);
+  section(plan.list, title: hasPinnedRows ? listSectionTitle : null);
   if (plan.collapsed.isNotEmpty && onMore != null) {
     items.add(
       VenireMoreMenuItem(
@@ -107,7 +127,7 @@ List<VenireMoreMenuItem> buildVenireContextMenuItems(
       ),
     );
   }
-  section(plan.bottomRows);
+  section(plan.bottomRows, title: bottomSectionTitle);
   return items;
 }
 
@@ -117,14 +137,16 @@ Future<void> showVenireContextMenu({
   required Offset globalPosition,
   required VenireContextMenuDefinition definition,
   required VenireContextMenuViewOf viewOf,
+  VenireContextMenuLayout? layout,
   Rect? avoidRect,
+  prism_popup.PopupPlacement placement = prism_popup.PopupPlacement.belowPoint,
   String moreLabel = 'More',
-}) async {
-  final prefs = VenireContextMenuPreferences.maybeOf(context);
-  final plan = resolveVenireContextMenu(
-    definition,
-    prefs?.layoutOf(definition.scope),
-  );
+  String? topSectionTitle,
+  String? listSectionTitle,
+  String? bottomSectionTitle,
+  VoidCallback? onCustomize,
+  String? customizeLabel,
+}) {
   final navBox =
       Navigator.maybeOf(context)?.context.findRenderObject() as RenderBox?;
   Rect toLocal(Rect r) => navBox == null
@@ -135,6 +157,45 @@ Future<void> showVenireContextMenu({
         );
   final anchor = toLocal(globalPosition & const Size(1, 1));
   final avoid = avoidRect == null ? null : toLocal(avoidRect);
+  return showVenireAnchoredContextMenu(
+    context: context,
+    anchorOf: () => anchor,
+    avoid: avoid,
+    placement: placement,
+    definition: definition,
+    viewOf: viewOf,
+    layout: layout,
+    moreLabel: moreLabel,
+    topSectionTitle: topSectionTitle,
+    listSectionTitle: listSectionTitle,
+    bottomSectionTitle: bottomSectionTitle,
+    onCustomize: onCustomize,
+    customizeLabel: customizeLabel,
+  );
+}
+
+/// 在指定锚点矩形弹出完整三段式上下文菜单（顶部图标条 / 顶部固定 / 常规 / 折叠更多 / 底部固定 / 底部图标条）。
+Future<void> showVenireAnchoredContextMenu({
+  required BuildContext context,
+  required Rect? Function() anchorOf,
+  required VenireContextMenuDefinition definition,
+  required VenireContextMenuViewOf viewOf,
+  VenireContextMenuLayout? layout,
+  Rect? avoid,
+  prism_popup.PopupPlacement placement =
+      prism_popup.PopupPlacement.overAnchorEnd,
+  double minWidth = 180,
+  double maxWidth = 296,
+  String moreLabel = 'More',
+  String? topSectionTitle,
+  String? listSectionTitle,
+  String? bottomSectionTitle,
+  VoidCallback? onCustomize,
+  String? customizeLabel,
+}) async {
+  final prefs = VenireContextMenuPreferences.maybeOf(context);
+  final effectiveLayout = layout ?? prefs?.layoutOf(definition.scope);
+  final plan = resolveVenireContextMenu(definition, effectiveLayout);
 
   Widget? strip(List<VenireContextMenuPlannedEntry> entries, {required bool top}) {
     if (entries.isEmpty) return null;
@@ -148,12 +209,17 @@ Future<void> showVenireContextMenu({
     plan,
     viewOf,
     moreLabel: moreLabel,
+    topSectionTitle: topSectionTitle,
+    listSectionTitle: listSectionTitle,
+    bottomSectionTitle: bottomSectionTitle,
     onMore: () => unawaited(
       showVenireAnchoredMenu(
         context: context,
-        anchorOf: () => anchor,
+        anchorOf: anchorOf,
         avoid: avoid,
-        placement: prism_popup.PopupPlacement.belowPoint,
+        placement: placement,
+        minWidth: minWidth,
+        maxWidth: maxWidth,
         items: buildVenireContextMenuItems(
           VenireContextMenuPlan(list: plan.collapsed),
           viewOf,
@@ -161,26 +227,152 @@ Future<void> showVenireContextMenu({
       ),
     ),
   );
-  if (prefs?.onCustomize != null) {
+  final effectiveCustomize =
+      onCustomize ??
+      (prefs?.onCustomize != null
+          ? () => prefs!.onCustomize!(context, definition)
+          : null);
+  if (effectiveCustomize != null) {
     items.add(
       VenireMoreMenuItem(
         key: const ValueKey('venire_ctx_customize'),
-        label: prefs!.customizeLabel ?? 'Customize this menu…',
+        label: customizeLabel ?? prefs?.customizeLabel ?? 'Customize this menu…',
         icon: Icons.tune_rounded,
         dividerBefore: items.isNotEmpty,
-        onPressed: () => prefs.onCustomize!(context, definition),
+        onPressed: effectiveCustomize,
       ),
     );
   }
   await showVenireAnchoredMenu(
     context: context,
-    anchorOf: () => anchor,
+    anchorOf: anchorOf,
     avoid: avoid,
-    placement: prism_popup.PopupPlacement.belowPoint,
+    placement: placement,
+    minWidth: minWidth,
+    maxWidth: maxWidth,
     header: strip(plan.topStrip, top: true),
     footer: strip(plan.bottomStrip, top: false),
     items: items,
   );
+}
+
+/// 锚定式「⋮ 更多」按钮，弹出与右键菜单完全同源的三段式上下文菜单
+/// （顶部固定图标条/行 + 常规列表 + 底部固定行/图标条，支持自定义排序与持久化）。
+class VenireContextMenuButton extends StatelessWidget {
+  const VenireContextMenuButton({
+    super.key,
+    required this.definitionBuilder,
+    required this.viewOfBuilder,
+    this.layoutBuilder,
+    this.onCustomize,
+    this.customizeLabel,
+    this.tooltip,
+    this.icon = Icons.more_vert_rounded,
+    this.iconSize = 20,
+    this.size = 38,
+    this.placement = prism_popup.PopupPlacement.overAnchorEnd,
+    this.minWidth = 180,
+    this.maxWidth = 296,
+    this.moreLabel = '更多',
+    this.topSectionTitle,
+    this.listSectionTitle,
+    this.bottomSectionTitle,
+    this.enabled = true,
+    this.child,
+  });
+
+  final VenireContextMenuDefinition Function(BuildContext context)
+  definitionBuilder;
+  final VenireContextMenuViewOf Function(BuildContext context) viewOfBuilder;
+  final VenireContextMenuLayout? Function(BuildContext context)? layoutBuilder;
+  final VoidCallback? onCustomize;
+  final String? customizeLabel;
+  final String? tooltip;
+  final IconData icon;
+  final double iconSize;
+  final double size;
+  final prism_popup.PopupPlacement placement;
+  final double minWidth;
+  final double maxWidth;
+  final String moreLabel;
+  final String? topSectionTitle;
+  final String? listSectionTitle;
+  final String? bottomSectionTitle;
+  final bool enabled;
+  final Widget? child;
+
+  Rect? _anchorRect(BuildContext context) {
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return null;
+    final navBox =
+        Navigator.maybeOf(context)?.context.findRenderObject() as RenderBox?;
+    final global = box.localToGlobal(Offset.zero) & box.size;
+    if (navBox == null) return global;
+    return Rect.fromPoints(
+      navBox.globalToLocal(global.topLeft),
+      navBox.globalToLocal(global.bottomRight),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final defaultFill = scheme.brightness == Brightness.dark
+        ? scheme.surfaceContainerHigh
+        : scheme.surfaceContainer;
+
+    final trigger =
+        child ??
+        SizedBox(
+          width: size,
+          height: size,
+          child: Center(
+            child: Icon(icon, size: iconSize, color: scheme.onSurfaceVariant),
+          ),
+        );
+
+    final button = Builder(
+      builder: (btnCtx) {
+        final pressable = prism_press.PressRegion(
+          onTap: enabled
+              ? () => unawaited(
+                  showVenireAnchoredContextMenu(
+                    context: btnCtx,
+                    anchorOf: () => _anchorRect(btnCtx),
+                    placement: placement,
+                    minWidth: minWidth,
+                    maxWidth: maxWidth,
+                    definition: definitionBuilder(btnCtx),
+                    viewOf: viewOfBuilder(btnCtx),
+                    layout: layoutBuilder?.call(btnCtx),
+                    moreLabel: moreLabel,
+                    topSectionTitle: topSectionTitle,
+                    listSectionTitle: listSectionTitle,
+                    bottomSectionTitle: bottomSectionTitle,
+                    onCustomize: onCustomize,
+                    customizeLabel: customizeLabel,
+                  ),
+                )
+              : null,
+          fill: child == null ? defaultFill : null,
+          shape: prism_shape.AppShape.all(14),
+          overlay: prism_press.PressRegion.pressOverlay,
+          child: trigger,
+        );
+        return VenirePrismThemeBridge(
+          child: VenireElasticPress(
+            enabled: enabled,
+            child: enabled
+                ? pressable
+                : Opacity(opacity: 0.38, child: pressable),
+          ),
+        );
+      },
+    );
+
+    if (tooltip == null || tooltip!.isEmpty) return button;
+    return Tooltip(message: tooltip!, child: button);
+  }
 }
 
 class _VenireContextMenuIconStrip extends StatelessWidget {
@@ -206,11 +398,15 @@ class _VenireContextMenuIconStrip extends StatelessWidget {
           children: [
             for (final (entry, view) in cells)
               IconButton(
-                key: ValueKey('venire_ctx_strip_${entry.id}'),
+                key: view.key ?? ValueKey('venire_ctx_strip_${entry.id}'),
                 tooltip: view.label,
                 iconSize: 18,
                 visualDensity: VisualDensity.compact,
-                color: entry.danger ? scheme.error : scheme.onSurface,
+                color: entry.danger
+                    ? scheme.error
+                    : (view.checked == true
+                          ? scheme.primary
+                          : scheme.onSurface),
                 icon: Icon(view.icon ?? Icons.circle_outlined),
                 onPressed: entry.enabled && view.onPressed != null
                     ? () {

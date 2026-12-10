@@ -147,4 +147,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(backCount, 1);
   });
+
+  testWidgets('提供 background 时目的地不随手势缩放且前景状态不重挂载', (
+    tester,
+  ) async {
+    final fgKey = GlobalKey();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: VenirePredictiveBackContainer(
+            enabled: true,
+            onBack: () {},
+            background: const SizedBox.expand(child: Text('Feed')),
+            child: SizedBox.expand(key: fgKey, child: const Text('Detail')),
+          ),
+        ),
+      ),
+    );
+    final feedSizeBefore = tester.getSize(find.text('Feed'));
+    final fgElement = fgKey.currentContext;
+    await _sendBackGesture(tester, 'startBackGesture', _gestureEvent(0.15));
+    await tester.pump();
+    await _sendBackGesture(
+      tester,
+      'updateBackGestureProgress',
+      _gestureEvent(0.6),
+    );
+    await tester.pump();
+    expect(find.text('Feed'), findsOneWidget);
+    expect(tester.getSize(find.text('Feed')), feedSizeBefore);
+    expect(fgKey.currentContext, same(fgElement));
+    await _sendBackGesture(tester, 'cancelBackGesture');
+    await tester.pumpAndSettle();
+    expect(fgKey.currentContext, same(fgElement));
+  });
 }

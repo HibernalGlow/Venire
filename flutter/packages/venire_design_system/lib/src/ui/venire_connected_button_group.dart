@@ -97,7 +97,7 @@ class ConnectedButtonCorners {
     bottomRight: Radius.circular(bottomRight),
   );
 
-  /// 按位置、方向与状态自动计算四角圆角（按压态优先于选中态）。
+  /// 按位置、方向与状态自动计算四角圆角（按压态 > 选中/悬停态 > 静息态；悬停时中间段由圆角矩形平滑形变为椭圆胶囊）。
   factory ConnectedButtonCorners.resolve({
     required ConnectedButtonPosition position,
     required Axis direction,
@@ -108,6 +108,7 @@ class ConnectedButtonCorners {
     required double pressedOuterCorner,
     required bool selected,
     required bool pressed,
+    bool hovered = false,
   }) {
     if (pressed) {
       return _forPosition(
@@ -117,7 +118,7 @@ class ConnectedButtonCorners {
         inner: pressedInnerCorner,
       );
     }
-    if (selected) {
+    if (selected || hovered) {
       return ConnectedButtonCorners.all(selectedCorner);
     }
     return _forPosition(
@@ -753,6 +754,7 @@ class _ConnectedButtonSegmentState extends State<_ConnectedButtonSegment> {
           pressedOuterCorner: widget.pressedOuterCorner,
           selected: selected,
           pressed: enabled && _pressed,
+          hovered: enabled && _hovered,
         );
     final radius = corners.toBorderRadius();
 

@@ -38,15 +38,41 @@ class _VenireControlDialSwipeState<T>
 
   T? get _action {
     if (_movement.distance < _triggerDistance) return null;
+    final slots = widget.bindings.radialActions;
+    if (slots.isEmpty) return null;
     final inward = widget.anchoredRight ? -_movement.dx : _movement.dx;
     final angle = math.atan2(-_movement.dy, inward) * 180 / math.pi;
-    // Keep the three slots stable even when a petal is disabled or hidden.
-    return switch (angle) {
-      >= -22.5 && < 22.5 => widget.bindings.horizontalAction,
-      >= 22.5 && < 67.5 => widget.bindings.diagonalAction,
-      >= 67.5 && <= 112.5 => widget.bindings.upAction,
-      _ => null,
-    };
+
+    // 1..4 槽位保持经典 0° / 45° / 90° / 115° 稳定扇区，兼容已有手势习惯与单测。
+    if (slots.length <= 4) {
+      if (angle >= -22.5 && angle < 22.5) return slots[0];
+      if (angle >= 22.5 && angle < 67.5) {
+        return slots.length > 1 ? slots[1] : null;
+      }
+      if (angle >= 67.5 && angle <= 112.5) {
+        return slots.length > 2 ? slots[2] : null;
+      }
+      if (angle > 112.5 && angle <= 140.0) {
+        return slots.length > 3 ? slots[3] : null;
+      }
+      return null;
+    }
+
+    // 5..8 槽位按真实扇叶角度匹配最近扇区，所有新增按钮位置均可直接滑动触发。
+    final angles = computeVenireDialInwardAngles(slots.length);
+    final step = angles.length > 1 ? (angles[1] - angles[0]).abs() : 45.0;
+    final maxDelta = math.max(18.0, step * 0.65);
+    var bestIndex = -1;
+    var bestDelta = double.infinity;
+    for (var i = 0; i < angles.length; i++) {
+      final delta = (angle - angles[i]).abs();
+      if (delta < bestDelta) {
+        bestDelta = delta;
+        bestIndex = i;
+      }
+    }
+    if (bestIndex < 0 || bestDelta > maxDelta) return null;
+    return slots[bestIndex];
   }
 
   void _update(DragUpdateDetails details) {
