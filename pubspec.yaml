@@ -21,6 +21,7 @@ workspace:
   - flutter/packages/venire_workspace_bubbles
   - flutter/packages/venire_novel_reader
   - flutter/packages/venire_bento_detail
+  - flutter/packages/venire_side_detail
   - flutter/packages/venire_quick_review
   - flutter/packages/venire_widget_board
   - flutter/packages/venire_widget_grid
