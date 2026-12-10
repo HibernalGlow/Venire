@@ -33,6 +33,7 @@ class VenireApp extends StatefulWidget {
     this.amoledBlack = false,
     this.initialUseDynamicColor = true,
     this.initialMotionTier = VenireMotionTier.rich,
+    this.initialRefreshStyle = VenireRefreshStyle.auto,
     this.initialThemeMode = ThemeMode.dark,
     this.onPresetChanged,
     this.onThemePackIdChanged,
@@ -40,6 +41,7 @@ class VenireApp extends StatefulWidget {
     this.onAmoledBlackChanged,
     this.onUseDynamicColorChanged,
     this.onMotionTierChanged,
+    this.onRefreshStyleChanged,
     this.enablePlatformMenuBar = true,
     this.androidTaskModuleId,
     this.locale,
@@ -63,12 +65,14 @@ class VenireApp extends StatefulWidget {
   final bool initialUseDynamicColor;
   final ValueChanged<bool>? onUseDynamicColorChanged;
   final VenireMotionTier initialMotionTier;
+  final VenireRefreshStyle initialRefreshStyle;
   final ThemeMode initialThemeMode;
   final ValueChanged<VenirePalettePreset>? onPresetChanged;
   final ValueChanged<String>? onThemePackIdChanged;
   final ValueChanged<ThemeMode>? onThemeModeChanged;
   final ValueChanged<bool>? onAmoledBlackChanged;
   final ValueChanged<VenireMotionTier>? onMotionTierChanged;
+  final ValueChanged<VenireRefreshStyle>? onRefreshStyleChanged;
   final bool enablePlatformMenuBar;
   final String? androidTaskModuleId;
 
@@ -90,6 +94,7 @@ class _VenireAppState extends State<VenireApp> {
   late bool _amoledBlack;
   late bool _useDynamicColor;
   late VenireMotionTier _motionTier;
+  late VenireRefreshStyle _refreshStyle;
   late final VenireModuleRegistry _registry;
   late final VenireShellController _controller;
   VenireWindowService? _windowService;
@@ -104,6 +109,7 @@ class _VenireAppState extends State<VenireApp> {
     _amoledBlack = widget.amoledBlack;
     _useDynamicColor = widget.initialUseDynamicColor;
     _motionTier = widget.initialMotionTier;
+    _refreshStyle = widget.initialRefreshStyle;
     final preferredEntry = widget.preferredEntryModuleId;
     _registry = VenireModuleRegistry(
       [...widget.modules, ...widget.embeddedModules],
@@ -130,12 +136,14 @@ class _VenireAppState extends State<VenireApp> {
       amoledBlack: _amoledBlack,
       useDynamicColor: _useDynamicColor,
       motionTier: _motionTier,
+      refreshStyle: _refreshStyle,
       setThemeMode: _setThemeMode,
       setPreset: _setPreset,
       setThemePackId: _setThemePackId,
       setAmoledBlack: _setAmoledBlack,
       setUseDynamicColor: _setUseDynamicColor,
       setMotionTier: _setMotionTier,
+      setRefreshStyle: _setRefreshStyle,
       windowService: _windowService,
       ensureModuleInitialized: _ensureModuleInitialized,
       lastErrorOf: _registry.lastErrorOf,
@@ -187,12 +195,14 @@ class _VenireAppState extends State<VenireApp> {
       amoledBlack: _amoledBlack,
       useDynamicColor: _useDynamicColor,
       motionTier: _motionTier,
+      refreshStyle: _refreshStyle,
       setThemeMode: _setThemeMode,
       setPreset: _setPreset,
       setThemePackId: _setThemePackId,
       setAmoledBlack: _setAmoledBlack,
       setUseDynamicColor: _setUseDynamicColor,
       setMotionTier: _setMotionTier,
+      setRefreshStyle: _setRefreshStyle,
       ensureModuleInitialized: _ensureModuleInitialized,
       dispatcher: _registry,
       forceNotify: forceNotify,
@@ -275,6 +285,15 @@ class _VenireAppState extends State<VenireApp> {
     widget.onMotionTierChanged?.call(tier);
   }
 
+  void _setRefreshStyle(VenireRefreshStyle style) {
+    if (_refreshStyle == style) return;
+    setState(() {
+      _refreshStyle = style;
+      _syncController();
+    });
+    widget.onRefreshStyleChanged?.call(style);
+  }
+
   @override
   void didUpdateWidget(VenireApp oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -330,9 +349,12 @@ class _VenireAppState extends State<VenireApp> {
               ],
               builder: (_, child) => VenireMotionScope(
                 tier: _motionTier,
-                child: VenirePrismThemeBridge(
-                  child: VenireThemeCrossFade(
-                    child: child ?? const SizedBox.shrink(),
+                child: VenireRefreshStyleScope(
+                  style: _refreshStyle,
+                  child: VenirePrismThemeBridge(
+                    child: VenireThemeCrossFade(
+                      child: child ?? const SizedBox.shrink(),
+                    ),
                   ),
                 ),
               ),

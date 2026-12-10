@@ -25,6 +25,8 @@ class VenireShellController extends ChangeNotifier {
     ValueChanged<bool>? setUseDynamicColor,
     VenireMotionTier motionTier = VenireMotionTier.rich,
     ValueChanged<VenireMotionTier>? setMotionTier,
+    VenireRefreshStyle refreshStyle = VenireRefreshStyle.auto,
+    ValueChanged<VenireRefreshStyle>? setRefreshStyle,
     VenireWindowService? windowService,
     Future<void> Function(String moduleId)? ensureModuleInitialized,
     Object? Function(String moduleId)? lastErrorOf,
@@ -41,12 +43,14 @@ class VenireShellController extends ChangeNotifier {
        _amoledBlack = amoledBlack,
        _useDynamicColor = useDynamicColor,
        _motionTier = motionTier,
+       _refreshStyle = refreshStyle,
        _setThemeMode = setThemeMode,
        _setPreset = setPreset,
        _setThemePackId = setThemePackId,
        _setAmoledBlack = setAmoledBlack,
        _setUseDynamicColor = setUseDynamicColor,
        _setMotionTier = setMotionTier,
+       _setRefreshStyle = setRefreshStyle,
        _windowService = windowService,
        _ensureModuleInitialized = ensureModuleInitialized,
        _dispatcher = dispatcher;
@@ -63,12 +67,14 @@ class VenireShellController extends ChangeNotifier {
   bool _amoledBlack;
   bool _useDynamicColor;
   VenireMotionTier _motionTier;
+  VenireRefreshStyle _refreshStyle;
   ValueChanged<ThemeMode> _setThemeMode;
   ValueChanged<VenirePalettePreset> _setPreset;
   ValueChanged<String>? _setThemePackId;
   ValueChanged<bool>? _setAmoledBlack;
   ValueChanged<bool>? _setUseDynamicColor;
   ValueChanged<VenireMotionTier>? _setMotionTier;
+  ValueChanged<VenireRefreshStyle>? _setRefreshStyle;
   final VenireWindowService? _windowService;
   Future<void> Function(String moduleId)? _ensureModuleInitialized;
   CapabilityDispatcher? _dispatcher;
@@ -88,6 +94,7 @@ class VenireShellController extends ChangeNotifier {
   /// 系统动态取色是否启用（Expressive 与 Energy 共用）。
   bool get useDynamicColor => _useDynamicColor;
   VenireMotionTier get motionTier => _motionTier;
+  VenireRefreshStyle get refreshStyle => _refreshStyle;
   bool get isDarkMode => _themeMode == ThemeMode.dark;
   VenireWindowService? get windowService => _windowService;
   CapabilityDispatcher? get dispatcher => _dispatcher;
@@ -126,6 +133,9 @@ class VenireShellController extends ChangeNotifier {
 
   void setMotionTier(VenireMotionTier tier) => _setMotionTier?.call(tier);
 
+  void setRefreshStyle(VenireRefreshStyle style) =>
+      _setRefreshStyle?.call(style);
+
   void cyclePreset() {
     final values = VenirePalettePreset.values;
     _setPreset(values[(_preset.index + 1) % values.length]);
@@ -148,6 +158,8 @@ class VenireShellController extends ChangeNotifier {
     ValueChanged<bool>? setUseDynamicColor,
     VenireMotionTier? motionTier,
     ValueChanged<VenireMotionTier>? setMotionTier,
+    VenireRefreshStyle? refreshStyle,
+    ValueChanged<VenireRefreshStyle>? setRefreshStyle,
     Future<void> Function(String moduleId)? ensureModuleInitialized,
     Object? Function(String moduleId)? lastErrorOf,
     CapabilityDispatcher? dispatcher,
@@ -157,6 +169,7 @@ class VenireShellController extends ChangeNotifier {
     final nextAmoled = amoledBlack ?? _amoledBlack;
     final nextDynamic = useDynamicColor ?? _useDynamicColor;
     final nextMotionTier = motionTier ?? _motionTier;
+    final nextRefreshStyle = refreshStyle ?? _refreshStyle;
     final changed =
         forceNotify ||
         _activeModuleId != activeModuleId ||
@@ -166,6 +179,7 @@ class VenireShellController extends ChangeNotifier {
         _amoledBlack != nextAmoled ||
         _useDynamicColor != nextDynamic ||
         _motionTier != nextMotionTier ||
+        _refreshStyle != nextRefreshStyle ||
         _modules.length != modules.length;
     _modules = modules;
     _activeModuleId = activeModuleId;
@@ -180,6 +194,7 @@ class VenireShellController extends ChangeNotifier {
     _amoledBlack = nextAmoled;
     _useDynamicColor = nextDynamic;
     _motionTier = nextMotionTier;
+    _refreshStyle = nextRefreshStyle;
     _setThemeMode = setThemeMode;
     _setPreset = setPreset;
     if (setThemePackId != null) {
@@ -193,6 +208,9 @@ class VenireShellController extends ChangeNotifier {
     }
     if (setMotionTier != null) {
       _setMotionTier = setMotionTier;
+    }
+    if (setRefreshStyle != null) {
+      _setRefreshStyle = setRefreshStyle;
     }
     if (ensureModuleInitialized != null) {
       _ensureModuleInitialized = ensureModuleInitialized;
