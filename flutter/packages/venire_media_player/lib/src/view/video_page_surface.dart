@@ -40,6 +40,7 @@ class VideoPageTarget {
     required this.readBytes,
     this.sizeBytes = 0,
     this.siblingEntryNames = const <String>[],
+    this.headers = const <String, String>{},
   });
 
   final String sourcePath;
@@ -51,8 +52,14 @@ class VideoPageTarget {
   final int sizeBytes;
   final List<String> siblingEntryNames;
 
+  /// 网络流（http/https）请求头，如 Referer / Cookie。
+  final Map<String, String> headers;
+
   bool get playable => true;
 }
+
+bool _isNetworkPath(String path) =>
+    path.startsWith('http://') || path.startsWith('https://');
 
 class VideoPageSettings {
   const VideoPageSettings({
@@ -327,7 +334,8 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
         return;
       }
       _materializedPath = resolved;
-      final uri = 'file://${Uri.file(resolved).path}';
+      final isNetwork = _isNetworkPath(resolved);
+      final uri = isNetwork ? resolved : 'file://${Uri.file(resolved).path}';
       _preview?.setSource(uri);
       await controller.attach(transport);
       if (!_isCurrent(generation)) return;
@@ -359,6 +367,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
           hardwareDecode: widget.settings.hardwareDecode,
           deinterlace: widget.settings.deinterlace,
           volume: widget.settings.volumePercent,
+          headers: target.headers,
         ),
       );
       if (!_isCurrent(generation)) return;
@@ -367,9 +376,11 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
       await transport.setFilter(_filter);
       await transport.setSubtitleStyle(_subtitleStyle);
       if (!_isCurrent(generation)) return;
-      await _attachSidecarSubtitles(resolved, generation);
-      if (!_isCurrent(generation)) return;
-      unawaited(_loadWaveform(resolved));
+      if (!isNetwork) {
+        await _attachSidecarSubtitles(resolved, generation);
+        if (!_isCurrent(generation)) return;
+        unawaited(_loadWaveform(resolved));
+      }
       _armHideTimer();
     } catch (e) {
       if (_isCurrent(generation)) setState(() => _error = e.toString());
@@ -380,6 +391,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     final direct = await target.resolveDirectPath();
     if (direct != null) {
       _isArchive = false;
+      if (_isNetworkPath(direct)) return direct;
       return File(direct).existsSync() ? direct : null;
     }
     _isArchive = true;
@@ -869,10 +881,10 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
                   top: 4,
                   child: VenireExpressiveThemeBridge(
                     child: M3EIconButton(
-                      tooltip:
-                          MaterialLocalizations.of(context).closeButtonTooltip,
-                      semanticLabel:
-                          MaterialLocalizations.of(context).closeButtonTooltip,
+                      tooltip: MaterialLocalizations.of(context)
+                          .closeButtonTooltip,
+                      semanticLabel: MaterialLocalizations.of(context)
+                          .closeButtonTooltip,
                       variant: M3EIconButtonVariant.tonal,
                       size: M3EIconButtonSize.xs,
                       icon: const Icon(Icons.close),
