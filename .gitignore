@@ -46,7 +46,7 @@ lostlits.tsv
 .unlazy/
 
 # Flutter golden 测试失败产物，每次运行重新生成，不入库。
-test/failures/
+**/test/failures/
 
 # Kotlin/Gradle 编译会话缓存。
 .kotlin/
