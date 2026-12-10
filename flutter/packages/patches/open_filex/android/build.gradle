@@ -1,4 +1,4 @@
-group 'com.crazecoder.openfile'
+group 'com.crazecoder.openfilex'
 version '1.0-SNAPSHOT'
 
 buildscript {

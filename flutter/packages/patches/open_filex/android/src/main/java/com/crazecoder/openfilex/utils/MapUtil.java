@@ -1,4 +1,4 @@
-package com.crazecoder.openfile.utils;
+package com.crazecoder.openfilex.utils;
 
 import java.util.HashMap;
 import java.util.Map;

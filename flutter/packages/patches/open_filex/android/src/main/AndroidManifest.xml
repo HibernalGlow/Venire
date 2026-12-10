@@ -12,8 +12,8 @@
 
     <application>
         <provider
-            android:name="com.crazecoder.openfile.FileProvider"
-            android:authorities="${applicationId}.fileProvider.com.crazecoder.openfile"
+            android:name="com.crazecoder.openfilex.FileProvider"
+            android:authorities="${applicationId}.fileProvider.com.crazecoder.openfilex"
             android:exported="false"
             android:grantUriPermissions="true"
             tools:replace="android:authorities">
