@@ -912,7 +912,9 @@ class _RenderEnergySlidingIndicator extends RenderProxyBox {
         ..setFloat(10, pill.midColor.b)
         ..setFloat(11, pill.coreColor.r)
         ..setFloat(12, pill.coreColor.g)
-        ..setFloat(13, pill.coreColor.b);
+        ..setFloat(13, pill.coreColor.b)
+        // u_free_shape: 0 = shader stadium SDF owns the outline (no host clip path yet).
+        ..setFloat(14, 0.0);
 
       canvas.save();
       canvas.translate(pillRect.left, pillRect.top);
