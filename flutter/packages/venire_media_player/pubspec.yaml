@@ -1,6 +1,7 @@
 name: venire_media_player
 description: Shared Material 3 Expressive media player package extracted from Rossi with open adapter contracts.
 publish_to: none
+resolution: workspace
 version: 0.1.0
 
 environment:
@@ -30,10 +31,3 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
-# Only applied when resolving/testing venire_media_player standalone
-# (`m3e_collection` -> `m3e_design` constrains `dynamic_color ^1.8.1`, while
-# `venire_design_system` requires `^2.1.0`). Downstream root packages (Venire
-# or external Rossi) supply their own `dependency_overrides`.
-dependency_overrides:
-  dynamic_color: ^2.1.0
-  meta: ^1.19.0

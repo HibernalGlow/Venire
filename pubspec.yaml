@@ -28,6 +28,7 @@ workspace:
   - flutter/packages/venire_ui_parity
   - flutter/packages/venire_secure_store
   - flutter/packages/venire_search
+  - flutter/packages/venire_media_player
   - bridges/ptilo_bridge
   - flutter/modules/module_rossi
   - flutter/modules/module_ptilo
@@ -43,6 +44,11 @@ workspace:
 dependency_overrides:
   meta: ^1.19.0
   dynamic_color: ^2.1.0
+  # open_filex（Ptilo）与 open_file_android（Rossi/zephyr）都声明 namespace
+  # com.crazecoder.openfile，聚合版 Android manifest 合并会冲突。本地 patch 仅把
+  # open_filex 的 namespace 改成 com.crazecoder.openfilex，其余与 4.7.0 完全一致。
+  open_filex:
+    path: flutter/packages/patches/open_filex
   # Night Reader ships a matching fork of its XPath engine.
   xpath_selector:
     path: vendor/Night-Reader/third_party/xpath_selector
