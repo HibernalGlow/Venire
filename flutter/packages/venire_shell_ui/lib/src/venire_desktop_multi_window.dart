@@ -42,8 +42,10 @@ void runVenireApp({
   Color? customSeedColor,
   bool amoledBlack = false,
   VenireMotionTier initialMotionTier = VenireMotionTier.rich,
+  VenireRefreshStyle initialRefreshStyle = VenireRefreshStyle.auto,
   ThemeMode initialThemeMode = ThemeMode.dark,
   ValueChanged<VenireMotionTier>? onMotionTierChanged,
+  ValueChanged<VenireRefreshStyle>? onRefreshStyleChanged,
   bool openAllDesktopWindowsOnStart = false,
 }) {
   WidgetsFlutterBinding.ensureInitialized();
@@ -65,8 +67,10 @@ void runVenireApp({
         customSeedColor: customSeedColor,
         amoledBlack: amoledBlack,
         initialMotionTier: initialMotionTier,
+        initialRefreshStyle: initialRefreshStyle,
         initialThemeMode: initialThemeMode,
         onMotionTierChanged: onMotionTierChanged,
+        onRefreshStyleChanged: onRefreshStyleChanged,
         openAllModulesOnStart: openAllDesktopWindowsOnStart,
       ),
     );
@@ -82,8 +86,10 @@ void runVenireApp({
       customSeedColor: customSeedColor,
       amoledBlack: amoledBlack,
       initialMotionTier: initialMotionTier,
+      initialRefreshStyle: initialRefreshStyle,
       initialThemeMode: initialThemeMode,
       onMotionTierChanged: onMotionTierChanged,
+      onRefreshStyleChanged: onRefreshStyleChanged,
       androidTaskModuleId: routeEntry,
     ),
   );
@@ -165,8 +171,10 @@ class VenireDesktopMultiWindowApp extends StatefulWidget {
     this.customSeedColor,
     this.amoledBlack = false,
     this.initialMotionTier = VenireMotionTier.rich,
+    this.initialRefreshStyle = VenireRefreshStyle.auto,
     this.initialThemeMode = ThemeMode.dark,
     this.onMotionTierChanged,
+    this.onRefreshStyleChanged,
     this.openAllModulesOnStart = false,
   });
 
@@ -177,8 +185,10 @@ class VenireDesktopMultiWindowApp extends StatefulWidget {
   final Color? customSeedColor;
   final bool amoledBlack;
   final VenireMotionTier initialMotionTier;
+  final VenireRefreshStyle initialRefreshStyle;
   final ThemeMode initialThemeMode;
   final ValueChanged<VenireMotionTier>? onMotionTierChanged;
+  final ValueChanged<VenireRefreshStyle>? onRefreshStyleChanged;
   final bool openAllModulesOnStart;
 
   @override
@@ -197,6 +207,7 @@ class _VenireDesktopMultiWindowAppState
   late VenirePalettePreset _preset;
   late ThemeMode _themeMode;
   late VenireMotionTier _motionTier;
+  late VenireRefreshStyle _refreshStyle;
   late String _focusedModuleId;
 
   @override
@@ -205,6 +216,7 @@ class _VenireDesktopMultiWindowAppState
     _preset = widget.initialPreset;
     _themeMode = widget.initialThemeMode;
     _motionTier = widget.initialMotionTier;
+    _refreshStyle = widget.initialRefreshStyle;
     _registry = VenireModuleRegistry(
       widget.modules,
       preferredEntryModuleId: widget.preferredEntryModuleId,
@@ -278,9 +290,11 @@ class _VenireDesktopMultiWindowAppState
       themeMode: _themeMode,
       preset: _preset,
       motionTier: _motionTier,
+      refreshStyle: _refreshStyle,
       setThemeMode: _setThemeMode,
       setPreset: _setPreset,
       setMotionTier: _setMotionTier,
+      setRefreshStyle: _setRefreshStyle,
       windowService: _windowService,
       ensureModuleInitialized: _ensureModuleInitialized,
       dispatcher: _registry,
@@ -373,6 +387,15 @@ class _VenireDesktopMultiWindowAppState
     widget.onMotionTierChanged?.call(tier);
   }
 
+  void _setRefreshStyle(VenireRefreshStyle style) {
+    if (_refreshStyle == style) return;
+    setState(() {
+      _refreshStyle = style;
+      _syncAllShellControllers();
+    });
+    widget.onRefreshStyleChanged?.call(style);
+  }
+
   void _syncAllShellControllers({bool forceNotify = false}) {
     for (final entry in _shellControllers.entries) {
       entry.value.syncState(
@@ -383,9 +406,11 @@ class _VenireDesktopMultiWindowAppState
         themeMode: _themeMode,
         preset: _preset,
         motionTier: _motionTier,
+        refreshStyle: _refreshStyle,
         setThemeMode: _setThemeMode,
         setPreset: _setPreset,
         setMotionTier: _setMotionTier,
+        setRefreshStyle: _setRefreshStyle,
         ensureModuleInitialized: _ensureModuleInitialized,
         dispatcher: _registry,
         forceNotify: forceNotify,
@@ -465,9 +490,12 @@ class _VenireDesktopMultiWindowAppState
           ],
           builder: (_, child) => VenireMotionScope(
             tier: _motionTier,
-            child: VenirePrismThemeBridge(
-              child: VenireThemeCrossFade(
-                child: child ?? const SizedBox.shrink(),
+            child: VenireRefreshStyleScope(
+              style: _refreshStyle,
+              child: VenirePrismThemeBridge(
+                child: VenireThemeCrossFade(
+                  child: child ?? const SizedBox.shrink(),
+                ),
               ),
             ),
           ),
