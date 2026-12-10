@@ -62,6 +62,19 @@ Flutter 新增 `PtiloSourceCapabilityRegistry`（启动时拉取并缓存），�
 | Moebooru | 池（pool）映射为多章书；`rating:safe` 默认；tag 类型字段差异由 Rust 方言吸收 |
 | 挑战页站点 | `booru.challenge_plan` 驱动 WebView 过挑战后回写会话 |
 
+### D7 待拍板决策（草案，2026-12-10，未经确认，勿据此改代码）
+
+依据 `external-sites-pixiv-branch-audit.md` 复核结论起草。每条给出选项与建议默认值，确认后改为正式决策。
+
+| # | 决策点 | 选项 | 建议默认 | 依据 |
+| --- | --- | --- | --- | --- |
+| Q1 | 规范键是否含 `workType` | A：沿用 D2 `{sourceId}:{workType}:{nativeId}`；B：`{sourceId}:{nativeId}`，`workType` 另存 | A，另在 D1 补 `id_format`（numeric / composite / hash） | 审计第 1 项：多数外部来源 nativeId 为纯数字，与同号 Pixiv 冲突；Pawchive 为复合 id |
+| Q2 | Pixiv 旧键兼容期 | A：只读兼容一个发布版本后退役；B：永久双读；C：一次性迁移不兼容 | A：新写入只用规范键，读取时把 `illust:<id>`、QuickReview 裸 `workId`、`keptIds` 视为 `pixiv:*:<id>` | 审计待复核第 10 项 |
+| Q3 | 保留 / 稍后再看 / 屏蔽是否按来源存 | A：表加 `source_id` 列，迁移时旧行填 `pixiv`；B：维持仅 Pixiv，外部仅本地内存 | A | 第 12 项现为 Flutter 侧临时守卫，Rust 仍不识别来源 |
+| Q4 | `media.fetch_image` 是否加 `sourceId` / `headers` | A：加参数，Kotlin 按来源选 Referer 与客户端；B：维持仅 `pximg.net` 走代理 | 先 B（已落地 ptilo `631fd8f44`），D3 落地时再做 A | 第 17 项 |
+| Q5 | 显示名来源 | A：统一取 `source.capabilities.display_name`，删 `_sourceDisplayFor` 硬编码；B：保留硬编码兜底 | A，注册表缺项时回落原始 id | 第 16 项：三种命名口径，yande.re 被显示为 Moebooru |
+| Q6 | `sourceId` 默认值 | A：按 D2 去掉默认值、构造必填；B：保留 `'pixiv'` 默认 | A | 第 15 项：现有 16 处省略调用点均为 Pixiv 语义，改必填仅需补参数 |
+
 ## 4. 任务拆分（可并行，按依赖分波）
 
 | 波 | 任务 | 层 | 依赖 |
