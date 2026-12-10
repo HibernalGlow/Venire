@@ -10,23 +10,23 @@
 *{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--on)}
 header{padding:16px 20px;font-size:20px;font-weight:600}
 .tabs{display:flex;gap:4px;padding:0 20px 12px}
-.seg{display:inline-flex;border:1px solid var(--outline);border-radius:999px;overflow:hidden}
+.seg{display:inline-flex;border:1px solid var(--outline);border-radius:999px;overflow:hidden;flex-wrap:wrap}
 .seg button{border:0;background:none;color:var(--on);padding:8px 16px;cursor:pointer;font:inherit}
 .seg button[aria-pressed=true]{background:var(--pc);font-weight:600}
-main{padding:0 20px 40px;max-width:1100px}
+main{padding:0 20px 40px;max-width:900px}
 .page{display:none}.page.on{display:block}
-.card{background:var(--surface);border-radius:var(--r);margin-bottom:8px;overflow:hidden;transition:border-radius .25s}
+.card{background:var(--surface);border-radius:var(--r);margin-bottom:8px;overflow:hidden}
 .acc-h{width:100%;display:flex;justify-content:space-between;align-items:center;border:0;background:none;color:inherit;padding:16px 18px;font:inherit;cursor:pointer;text-align:left}
 .acc-h b{font-size:15px}.acc-h small{color:var(--muted);display:block}
 .chev{transition:transform .25s}.card.open .chev{transform:rotate(180deg)}
 .acc-b{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s}.card.open .acc-b{grid-template-rows:1fr}
-.acc-b>div{overflow:hidden}.acc-b .inner{padding:0 18px 16px}
-.row{display:flex;justify-content:space-between;align-items:center;padding:8px 0}
-input[type=range]{width:160px}
+.acc-b>div{overflow:hidden}.inner{padding:0 18px 16px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0}
+input[type=range]{width:140px}
 .switcher{overflow:hidden;border-radius:var(--r)}
 .track{display:flex;transition:transform .35s}
 .track>section{min-width:100%;padding:20px;background:var(--surface)}
-.split{display:grid;grid-template-columns:1fr 300px;gap:16px}@media(max-width:760px){.split{grid-template-columns:1fr}}
+.wrap{position:relative}
 .stage{position:relative;aspect-ratio:16/9;background:linear-gradient(135deg,#2b2440,#5b4a8a);border-radius:var(--r);color:#fff;overflow:hidden}
 .el{position:absolute;padding:6px 10px;border-radius:10px;cursor:pointer;outline:2px solid transparent;transition:outline-color .15s,opacity .2s}
 .el:hover,.el:focus-visible{outline-color:#fff8}.el.sel{outline-color:var(--primary)}
@@ -37,8 +37,16 @@ input[type=range]{width:160px}
 #e-title{top:12px;left:12px;background:#0006}#e-page{bottom:12px;right:12px;background:#0006}
 #e-sub{bottom:48px;left:50%;transform:translateX(-50%);background:#000a;font-size:18px}
 #e-speed{top:12px;right:12px;background:#0006}
-.panel h3{margin:0 0 8px}.muted{color:var(--muted)}
-.crumb{margin-top:10px;font-size:13px;color:var(--muted)}
+/* 原地弹出气泡 */
+.pop{position:absolute;z-index:5;width:260px;background:var(--surface);color:var(--on);border-radius:16px;padding:12px 14px;box-shadow:0 8px 28px #0005;opacity:0;transform:scale(.92);transform-origin:var(--ox,50%) var(--oy,0);pointer-events:none;transition:opacity .16s,transform .2s}
+.pop.on{opacity:1;transform:scale(1);pointer-events:auto}
+.pop::before{content:'';position:absolute;left:var(--ax,50%);width:12px;height:12px;background:var(--surface);transform:translateX(-50%) rotate(45deg)}
+.pop.below::before{top:-6px}.pop.above::before{bottom:-6px}
+.pop h4{margin:0 0 4px;display:flex;justify-content:space-between}
+.pop .x{border:0;background:none;color:var(--muted);cursor:pointer;font-size:16px}
+/* 窄屏：在预览正下方原地展开 */
+@media (max-width:560px){.pop{position:static;width:auto;margin-top:8px;box-shadow:none;border:1px solid var(--outline);display:none;transform:none}.pop.on{display:block}.pop::before{display:none}}
+.muted{color:var(--muted)}.crumb{margin-top:10px;font-size:13px;color:var(--muted)}
 .listview{display:none}.listview.on{display:block}
 .chip{border:1px solid var(--outline);border-radius:8px;padding:4px 10px;background:none;color:inherit;cursor:pointer;font:inherit}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -52,36 +60,30 @@ input[type=range]{width:160px}
 <button aria-pressed="false" data-p="p3">SettingsLivePreview</button>
 </div></div>
 <main>
+<div class="page on" id="p1"><p class="muted">一次只展开一个分区，其余收起成摘要行。</p><div id="acc"></div></div>
 
-<!-- 1 聚焦折叠 -->
-<div class="page on" id="p1">
-<p class="muted">一次只展开一个分区，其余收起成摘要行，页面高度基本不变。</p>
-<div id="acc"></div>
-</div>
-
-<!-- 2 横向多选一 -->
 <div class="page" id="p2">
-<p class="muted">播放器后端是多选一，用横向切换表达“切换”。未配置时默认 Rossi。</p>
+<p class="muted">播放器后端多选一，横向切换。未配置时默认 Rossi。</p>
 <div class="seg" id="modes" role="radiogroup" aria-label="播放器后端" style="margin-bottom:12px">
 <button aria-pressed="true" data-i="0">Rossi（默认）</button><button aria-pressed="false" data-i="1">mpv</button><button aria-pressed="false" data-i="2">ExoPlayer</button></div>
 <div class="switcher"><div class="track" id="track">
 <section><h3>Rossi</h3><div class="row">硬件解码<input type="checkbox" checked></div><div class="row">缩略帧<input type="checkbox" checked></div></section>
 <section><h3>mpv</h3><div class="row">vo 输出<select><option>gpu-next</option><option>gpu</option></select></div><div class="row">缓存 (MB)<input type="range" min="16" max="512" value="128"></div></section>
 <section><h3>ExoPlayer</h3><div class="row">隧道播放<input type="checkbox"></div><div class="row">首帧缓冲 (ms)<input type="range" min="200" max="5000" value="1500"></div></section>
-</div></div>
-</div>
+</div></div></div>
 
-<!-- 3 预览直接操作 -->
 <div class="page" id="p3">
-<p class="muted">点预览里的元素在原位编辑；悬停点眼睛图标切换显隐，隐藏后留虚线占位。列表里只放预览表达不了的项。</p>
+<p class="muted">点预览里的元素，属性气泡在原位弹出（窄屏在预览下方原地展开）。Esc 或点空白处关闭。</p>
 <div style="margin-bottom:10px"><button class="chip" id="toggleList" aria-pressed="false">切换为列表视图（无障碍回退）</button></div>
-<div class="split">
-<div>
+<div id="previewArea">
+<div class="wrap" id="wrap">
 <div class="stage" id="stage" aria-label="播放器预览">
-<div class="el" id="e-title" tabindex="0" data-k="title"><span>第 3 集 · 标题栏</span><button class="eye" aria-label="切换标题栏显隐">👁</button></div>
-<div class="el" id="e-speed" tabindex="0" data-k="speed"><span>1.0×</span><button class="eye" aria-label="切换速度显隐">👁</button></div>
-<div class="el" id="e-sub" tabindex="0" data-k="sub"><span>这是一行字幕示例</span><button class="eye" aria-label="切换字幕显隐">👁</button></div>
-<div class="el" id="e-page" tabindex="0" data-k="page"><span>12:34 / 24:00</span><button class="eye" aria-label="切换进度显隐">👁</button></div>
+<div class="el" id="e-title" tabindex="0" data-k="title" aria-haspopup="dialog"><span>第 3 集 · 标题栏</span><button class="eye" aria-label="切换标题栏显隐">👁</button></div>
+<div class="el" id="e-speed" tabindex="0" data-k="speed" aria-haspopup="dialog"><span>1.0×</span><button class="eye" aria-label="切换速度显隐">👁</button></div>
+<div class="el" id="e-sub" tabindex="0" data-k="sub" aria-haspopup="dialog"><span>这是一行字幕示例</span><button class="eye" aria-label="切换字幕显隐">👁</button></div>
+<div class="el" id="e-page" tabindex="0" data-k="page" aria-haspopup="dialog"><span>12:34 / 24:00</span><button class="eye" aria-label="切换进度显隐">👁</button></div>
+</div>
+<div class="pop" id="pop" role="dialog" aria-modal="false"></div>
 </div>
 <div class="crumb" id="crumb"></div>
 <div class="card" style="margin-top:12px"><div class="inner" style="padding:14px 18px">
@@ -90,24 +92,21 @@ input[type=range]{width:160px}
 <div class="row">双击手势<select><option>快进/快退 10s</option><option>暂停</option></select></div>
 </div></div>
 </div>
-<div class="card panel"><div class="inner" style="padding:16px 18px" id="panel"><h3>属性</h3><p class="muted">点击预览中的元素开始编辑</p></div></div>
-</div>
 <div class="listview card" id="listview"><div class="inner" style="padding:16px 18px" id="listInner"></div></div>
 </div>
 </main>
 <script>
-// 顶部 demo 切换
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));
  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id===b.dataset.p));});
 
 // 1 Accordion
+const st={dyn:true,mode:'跟随系统',dual:false,fs:18,conc:3,wifi:true,spd:'1.0',subOn:true};
 const sections=[
  {t:'主题',s:()=>`${st.dyn?'动态取色':'固定色'} · ${st.mode}`,body:`<div class="row">动态取色<input type="checkbox" data-b="dyn" checked></div><div class="row">明暗<select data-b="mode"><option>跟随系统</option><option>深色</option><option>浅色</option></select></div>`},
  {t:'阅读器',s:()=>`${st.dual?'双页':'单页'} · 字号 ${st.fs}`,body:`<div class="row">双页<input type="checkbox" data-b="dual"></div><div class="row">字号<input type="range" min="12" max="28" value="18" data-b="fs"></div>`},
  {t:'下载',s:()=>`并发 ${st.conc} · ${st.wifi?'仅 Wi‑Fi':'任意网络'}`,body:`<div class="row">并发数<input type="range" min="1" max="8" value="3" data-b="conc"></div><div class="row">仅 Wi‑Fi<input type="checkbox" data-b="wifi" checked></div>`},
  {t:'播放器',s:()=>`速度 ${st.spd}× · 字幕${st.subOn?'开':'关'}`,body:`<div class="row">默认速度<select data-b="spd"><option>1.0</option><option>1.25</option><option>1.5</option><option>2.0</option></select></div><div class="row">字幕<input type="checkbox" data-b="subOn" checked></div>`}];
-const st={dyn:true,mode:'跟随系统',dual:false,fs:18,conc:3,wifi:true,spd:'1.0',subOn:true};
 const acc=document.getElementById('acc');
 sections.forEach((s,i)=>{const c=document.createElement('div');c.className='card'+(i===0?' open':'');
  c.innerHTML=`<button class="acc-h" aria-expanded="${i===0}"><span><b>${s.t}</b><small class="sum"></small></span><span class="chev">▾</span></button><div class="acc-b"><div><div class="inner">${s.body}</div></div></div>`;
@@ -124,38 +123,56 @@ document.querySelectorAll('#modes button').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('#modes button').forEach(x=>x.setAttribute('aria-pressed',x===b));
  track.style.transform=`translateX(-${b.dataset.i*100}%)`;});
 
-// 3 Live preview
+// 3 Live preview + 原地弹出
 const props={
- title:{name:'标题栏',vis:true,f:[['位置',['左上','居中']],['透明度',[0,100,60]]]},
- speed:{name:'速度角标',vis:true,f:[['默认速度',['1.0×','1.25×','1.5×','2.0×']]]},
- sub:{name:'字幕',vis:true,f:[['字号',[12,36,18]],['描边',['无','细','粗']]]},
- page:{name:'进度/时间',vis:true,f:[['格式',['已播/总长','剩余时间']]]}};
-let cur=null;const panel=document.getElementById('panel');
-function fieldHtml(k,[label,v],j){return Array.isArray(v)&&typeof v[0]==='number'
- ?`<div class="row">${label}<input type="range" min="${v[0]}" max="${v[1]}" value="${v[2]}" data-k="${k}" data-j="${j}"></div>`
- :`<div class="row">${label}<select data-k="${k}" data-j="${j}">${v.map(o=>`<option>${o}</option>`).join('')}</select></div>`}
-function select(k){cur=k;document.querySelectorAll('.el').forEach(e=>e.classList.toggle('sel',e.dataset.k===k));
- const p=props[k];panel.innerHTML=`<h3>${p.name}</h3><div class="row">显示<input type="checkbox" ${p.vis?'checked':''} id="visBox"></div>${p.f.map((f,j)=>fieldHtml(k,f,j)).join('')}`;
- document.getElementById('visBox').onchange=e=>setVis(k,e.target.checked);crumb();}
+ title:{name:'标题栏',vis:true,f:[['位置',['左上','居中']],['透明度',[0,100,40]]],v:{}},
+ speed:{name:'速度角标',vis:true,f:[['默认速度',['1.0×','1.25×','1.5×','2.0×']]],v:{}},
+ sub:{name:'字幕',vis:true,f:[['字号',[12,36,18]],['描边',['无','细','粗']]],v:{}},
+ page:{name:'进度/时间',vis:true,f:[['格式',['已播/总长','剩余时间']]],v:{}}};
+const pop=document.getElementById('pop'),wrap=document.getElementById('wrap');let cur=null,opener=null;
+function fieldHtml(k,[label,v],j){const val=props[k].v[j];return typeof v[0]==='number'
+ ?`<div class="row">${label}<input type="range" min="${v[0]}" max="${v[1]}" value="${val??v[2]}" data-k="${k}" data-j="${j}"></div>`
+ :`<div class="row">${label}<select data-k="${k}" data-j="${j}">${v.map(o=>`<option ${o===val?'selected':''}>${o}</option>`).join('')}</select></div>`}
+function place(el){if(matchMedia('(max-width:560px)').matches){pop.className='pop on';return}
+ const W=wrap.getBoundingClientRect(),E=el.getBoundingClientRect(),pw=260,ph=pop.offsetHeight||160,gap=10;
+ let left=E.left-W.left+E.width/2-pw/2;left=Math.max(0,Math.min(left,W.width-pw));
+ const below=(E.bottom-W.top+gap+ph)<=W.height||E.top-W.top<ph+gap;
+ const top=below?E.bottom-W.top+gap:E.top-W.top-gap-ph;
+ const ax=E.left-W.left+E.width/2-left;
+ pop.style.left=left+'px';pop.style.top=top+'px';pop.style.setProperty('--ax',Math.max(16,Math.min(ax,pw-16))+'px');
+ pop.style.setProperty('--ox',ax+'px');pop.style.setProperty('--oy',below?'0':'100%');
+ pop.className='pop on '+(below?'below':'above');}
+function open(k){cur=k;opener=document.querySelector(`.el[data-k=${k}]`);
+ document.querySelectorAll('.el').forEach(e=>e.classList.toggle('sel',e.dataset.k===k));
+ const p=props[k];pop.setAttribute('aria-label',p.name+' 属性');
+ pop.innerHTML=`<h4>${p.name}<button class="x" aria-label="关闭">✕</button></h4><div class="row">显示<input type="checkbox" ${p.vis?'checked':''} id="visBox"></div>${p.f.map((f,j)=>fieldHtml(k,f,j)).join('')}`;
+ pop.querySelector('.x').onclick=close;document.getElementById('visBox').onchange=e=>setVis(k,e.target.checked);
+ pop.className='pop';requestAnimationFrame(()=>{place(opener);pop.querySelector('input,select').focus({preventScroll:true})});}
+function close(){if(!cur)return;pop.className='pop';document.querySelectorAll('.el').forEach(e=>e.classList.remove('sel'));opener&&opener.focus();cur=null;}
 function setVis(k,v){props[k].vis=v;document.querySelector(`.el[data-k=${k}]`).classList.toggle('hidden',!v);
  if(cur===k){const b=document.getElementById('visBox');if(b)b.checked=v}crumb();renderList();}
 function crumb(){document.getElementById('crumb').textContent='当前组合：'+Object.values(props).map(p=>(p.vis?'✓ ':'✗ ')+p.name).join(' → ');}
 document.querySelectorAll('.el').forEach(e=>{
- e.onclick=ev=>{if(ev.target.classList.contains('eye'))return;select(e.dataset.k)};
- e.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();select(e.dataset.k)}};
+ e.onclick=ev=>{if(ev.target.classList.contains('eye'))return;ev.stopPropagation();cur===e.dataset.k?close():open(e.dataset.k)};
+ e.onkeydown=ev=>{if(ev.target!==e)return;if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();open(e.dataset.k)}};
  e.querySelector('.eye').onclick=ev=>{ev.stopPropagation();setVis(e.dataset.k,!props[e.dataset.k].vis)};});
-function applyField(k,j,val){if(k==='sub'&&j===0)document.querySelector('#e-sub span').style.fontSize=val+'px';
+pop.addEventListener('click',e=>e.stopPropagation());
+document.addEventListener('click',close);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+addEventListener('resize',()=>cur&&place(opener));
+function applyField(k,j,val){props[k].v[j]=val;
+ if(k==='sub'&&j===0)document.querySelector('#e-sub span').style.fontSize=val+'px';
+ if(k==='sub'&&j===1)document.querySelector('#e-sub span').style.textShadow={无:'none',细:'0 0 2px #000',粗:'0 0 2px #000,0 0 4px #000,0 0 6px #000'}[val];
  if(k==='speed'&&j===0)document.querySelector('#e-speed span').textContent=val;
  if(k==='title'&&j===1)document.getElementById('e-title').style.background=`rgba(0,0,0,${val/100})`;
- if(k==='title'&&j===0){const t=document.getElementById('e-title');t.style.left=val==='居中'?'50%':'12px';t.style.transform=val==='居中'?'translateX(-50%)':''}
+ if(k==='title'&&j===0){const t=document.getElementById('e-title');t.style.left=val==='居中'?'50%':'12px';t.style.transform=val==='居中'?'translateX(-50%)':'';requestAnimationFrame(()=>place(t))}
  if(k==='page'&&j===0)document.querySelector('#e-page span').textContent=val==='剩余时间'?'-11:26':'12:34 / 24:00';}
 document.addEventListener('input',e=>{const k=e.target.dataset.k,j=e.target.dataset.j;if(k&&j!==undefined)applyField(k,+j,e.target.value)});
-// 列表回退：同一状态的等价视图
-const lv=document.getElementById('listview'),split=document.querySelector('#p3 .split');
+const lv=document.getElementById('listview'),area=document.getElementById('previewArea');
 function renderList(){document.getElementById('listInner').innerHTML='<h3>预览元素（列表视图）</h3>'+Object.entries(props).map(([k,p])=>
  `<div class="row">${p.name}<input type="checkbox" aria-label="显示${p.name}" ${p.vis?'checked':''} data-lv="${k}"></div>`).join('');
  lv.querySelectorAll('[data-lv]').forEach(c=>c.onchange=()=>setVis(c.dataset.lv,c.checked));}
-document.getElementById('toggleList').onclick=e=>{const on=!lv.classList.contains('on');lv.classList.toggle('on',on);split.style.display=on?'none':'';e.target.setAttribute('aria-pressed',on);renderList();};
+document.getElementById('toggleList').onclick=e=>{e.stopPropagation();close();const on=!lv.classList.contains('on');lv.classList.toggle('on',on);area.style.display=on?'none':'';e.target.setAttribute('aria-pressed',on);renderList();};
 crumb();renderList();
 </script>
 </body>
