@@ -93,10 +93,17 @@ class _EnergyDockItemState extends State<_EnergyDockItem>
   @override
   Widget build(BuildContext context) {
     final family = VenireEnergyAccentFamily.forIndex(widget.index);
-    final restingColor = family.restingTint(
-      widget.unselectedNeutral,
-      widget.brightness,
-    );
+    final isDark = widget.brightness == Brightness.dark;
+    // Radical Muted Grayscale resting icons: pure neutral grayscale with only a
+    // restrained whisper of the slot's dominant hue so the active Energy optical
+    // capsule pops like real light instead of competing with rainbow idle tabs.
+    final restingColor =
+        Color.lerp(
+          widget.unselectedNeutral,
+          isDark ? family.midColor : family.topColor,
+          isDark ? 0.18 : 0.14,
+        ) ??
+        widget.unselectedNeutral;
     final activeColor = family.onPillForeground;
     final badgeCount = widget.destination.badgeCount;
     final hasBadge = badgeCount != null && badgeCount > 0;
