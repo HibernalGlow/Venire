@@ -1,12 +1,14 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_source_contracts/venire_source_contracts.dart';
 
-/// 创作者主页（对标 P 站画师页），针对创作者归档站点优化视频 / 附件 / 文字帖。
+/// 创作者主页（对标 P 站画师页），支持可自定义顶部工作区与视频 / 附件 / 文字帖瀑布流。
 ///
-/// 只依赖 [CreatorCatalogCapability] 与 venire_design_system；
+/// 只依赖 [CreatorCatalogCapability] 与 `venire_design_system` 公共组件；
 /// 打开作品、播放视频、外链等动作通过回调交给宿主（Rossi / 外链兜底）。
 class CreatorProfilePage extends StatefulWidget {
   const CreatorProfilePage({
@@ -18,6 +20,8 @@ class CreatorProfilePage extends StatefulWidget {
     this.onPlayVideo,
     this.onOpenLink,
     this.onDownloadWorks,
+    this.initialWorkspaceConfig,
+    this.persistWorkspaceConfig = true,
   });
 
   final CreatorCatalogCapability catalog;
@@ -38,12 +42,19 @@ class CreatorProfilePage extends StatefulWidget {
   final void Function(BuildContext context, List<MediaWork> works)?
   onDownloadWorks;
 
+  final VenireTopWorkspaceConfig? initialWorkspaceConfig;
+  final bool persistWorkspaceConfig;
+
   @override
   State<CreatorProfilePage> createState() => _CreatorProfilePageState();
 }
 
+enum _ProfileSection { all, images, video, attachments, text, announcements }
+
 class _CreatorProfilePageState extends State<CreatorProfilePage> {
   static const int _pageSize = 50;
+  static const String _workspacePrefsKey =
+      'prisma.creator_profile.top_workspace_v1';
 
   final _scrollController = ScrollController();
 
@@ -52,6 +63,9 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
 
   CreatorWorkFilter _filter = CreatorWorkFilter.all;
   bool _showAnnouncements = false;
+  bool _showProfileCard = true;
+  late VenireTopWorkspaceConfig _workspaceConfig;
+
   final List<MediaWork> _works = [];
   int _nextOffset = 0;
   bool _loading = false;
@@ -65,9 +79,31 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
 
   bool get _selecting => _selected.isNotEmpty;
 
+  _ProfileSection get _activeSection {
+    if (_showAnnouncements) return _ProfileSection.announcements;
+    return switch (_filter) {
+      CreatorWorkFilter.all => _ProfileSection.all,
+      CreatorWorkFilter.images => _ProfileSection.images,
+      CreatorWorkFilter.video => _ProfileSection.video,
+      CreatorWorkFilter.attachments => _ProfileSection.attachments,
+      CreatorWorkFilter.text => _ProfileSection.text,
+    };
+  }
+
   @override
   void initState() {
     super.initState();
+    _workspaceConfig =
+        widget.initialWorkspaceConfig ??
+        const VenireTopWorkspaceConfig(
+          showInlineSearch: false,
+          mergeHeaderRows: true,
+          tabDisplayMode: VenireTopWorkspaceTabMode.expanded,
+        );
+    if (widget.persistWorkspaceConfig &&
+        widget.initialWorkspaceConfig == null) {
+      unawaited(_loadWorkspaceConfig());
+    }
     _scrollController.addListener(_onScroll);
     _favSub = widget.catalog.watchFavorites().listen((next) {
       if (mounted) setState(() => _favorites = next);
@@ -81,6 +117,26 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
     _favSub?.cancel();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadWorkspaceConfig() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_workspacePrefsKey);
+      if (raw == null || !mounted) return;
+      setState(() {
+        _workspaceConfig = VenireTopWorkspaceConfig.tryParseJsonString(raw);
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _saveWorkspaceConfig(VenireTopWorkspaceConfig next) async {
+    setState(() => _workspaceConfig = next);
+    if (!widget.persistWorkspaceConfig) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_workspacePrefsKey, next.toJsonString());
+    } catch (_) {}
   }
 
   Future<void> _loadProfile() async {
@@ -109,7 +165,6 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
     final gen = _generation;
     setState(() => _loading = true);
     try {
-      // 过滤后的页可能很少，连续拉取直到有结果或到底，避免空白页。
       var added = 0;
       while (added == 0 && _hasMore) {
         final page = await widget.catalog.fetchWorks(
@@ -136,9 +191,21 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
     if (pos.pixels >= pos.maxScrollExtent - 800) _loadMore();
   }
 
-  void _setFilter(CreatorWorkFilter f) {
-    if (!_showAnnouncements && _filter == f) return;
-    _filter = f;
+  void _selectSection(_ProfileSection section) {
+    if (section == _ProfileSection.announcements) {
+      if (!_showAnnouncements) setState(() => _showAnnouncements = true);
+      return;
+    }
+    final nextFilter = switch (section) {
+      _ProfileSection.all => CreatorWorkFilter.all,
+      _ProfileSection.images => CreatorWorkFilter.images,
+      _ProfileSection.video => CreatorWorkFilter.video,
+      _ProfileSection.attachments => CreatorWorkFilter.attachments,
+      _ProfileSection.text => CreatorWorkFilter.text,
+      _ProfileSection.announcements => _filter,
+    };
+    if (!_showAnnouncements && _filter == nextFilter) return;
+    _filter = nextFilter;
     _showAnnouncements = false;
     _reloadWorks();
   }
@@ -188,47 +255,122 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
     return service;
   }
 
+  List<VenireTopWorkspaceTabOption<_ProfileSection>> _buildTabs() {
+    final announcements = _profile?.announcements.length ?? 0;
+    return [
+      VenireTopWorkspaceTabOption<_ProfileSection>(
+        key: const ValueKey('creator_profile_filter_all'),
+        value: _ProfileSection.all,
+        label: CreatorWorkFilter.all.label,
+        iconBuilder: (_) => const Icon(Icons.grid_view_rounded, size: 16),
+      ),
+      VenireTopWorkspaceTabOption<_ProfileSection>(
+        key: const ValueKey('creator_profile_filter_images'),
+        value: _ProfileSection.images,
+        label: CreatorWorkFilter.images.label,
+        iconBuilder: (_) => const Icon(Icons.palette_outlined, size: 16),
+      ),
+      VenireTopWorkspaceTabOption<_ProfileSection>(
+        key: const ValueKey('creator_profile_filter_video'),
+        value: _ProfileSection.video,
+        label: CreatorWorkFilter.video.label,
+        iconBuilder: (_) => const Icon(Icons.videocam_outlined, size: 16),
+      ),
+      VenireTopWorkspaceTabOption<_ProfileSection>(
+        key: const ValueKey('creator_profile_filter_attachments'),
+        value: _ProfileSection.attachments,
+        label: CreatorWorkFilter.attachments.label,
+        iconBuilder: (_) => const Icon(Icons.attach_file_rounded, size: 16),
+      ),
+      VenireTopWorkspaceTabOption<_ProfileSection>(
+        key: const ValueKey('creator_profile_filter_text'),
+        value: _ProfileSection.text,
+        label: CreatorWorkFilter.text.label,
+        iconBuilder: (_) => const Icon(Icons.notes_rounded, size: 16),
+      ),
+      if (announcements > 0)
+        VenireTopWorkspaceTabOption<_ProfileSection>(
+          key: const ValueKey('creator_profile_filter_announcements'),
+          value: _ProfileSection.announcements,
+          label: '公告',
+          badgeText: '$announcements',
+          iconBuilder: (_) => const Icon(Icons.campaign_outlined, size: 16),
+        ),
+    ];
+  }
+
+  List<VenireTopWorkspaceActionSpec> _buildActionSpecs(bool isFav) {
+    final originUrl = _profile?.url ?? '';
+    return [
+      VenireTopWorkspaceActionSpec(
+        id: 'favorite',
+        key: const ValueKey('creator_profile_favorite'),
+        label: isFav ? '取消收藏' : '收藏画师',
+        tooltip: isFav ? '取消收藏' : '收藏',
+        selected: isFav,
+        icon: Icon(
+          isFav ? Icons.star_rounded : Icons.star_outline_rounded,
+          size: 18,
+        ),
+        onPressed: () => widget.catalog.toggleFavorite(widget.creator),
+      ),
+      if (widget.onOpenLink != null && originUrl.isNotEmpty)
+        VenireTopWorkspaceActionSpec(
+          id: 'open_origin',
+          key: const ValueKey('creator_profile_open_origin'),
+          label: '打开原站',
+          tooltip: '打开原站',
+          icon: const Icon(Icons.open_in_new_rounded, size: 18),
+          onPressed: () => widget.onOpenLink!(originUrl),
+        ),
+      VenireTopWorkspaceActionSpec(
+        id: 'refresh',
+        key: const ValueKey('creator_profile_refresh'),
+        label: '刷新',
+        tooltip: '刷新',
+        icon: const Icon(Icons.refresh_rounded, size: 18),
+        onPressed: () {
+          _loadProfile();
+          _reloadWorks();
+        },
+      ),
+      VenireTopWorkspaceActionSpec(
+        id: 'profile_card',
+        key: const ValueKey('creator_profile_toggle_card'),
+        label: _showProfileCard ? '收起画师资料卡' : '展开画师资料卡',
+        tooltip: _showProfileCard ? '收起画师资料卡' : '展开画师资料卡',
+        selected: _showProfileCard,
+        icon: const Icon(Icons.badge_outlined, size: 18),
+        defaultPlacement: VenireTopWorkspaceItemPlacement.overflow,
+        onPressed: () => setState(() => _showProfileCard = !_showProfileCard),
+      ),
+    ];
+  }
+
+  Future<void> _openTopWorkspaceCustomizer(bool isFav) async {
+    final updated = await showVenireTopWorkspaceCustomizer<_ProfileSection>(
+      context,
+      title: _name,
+      initialConfig: _workspaceConfig,
+      actionSpecs: _buildActionSpecs(isFav),
+      tabs: _buildTabs(),
+      initialSelectedTab: _activeSection,
+      supportsInlineSearch: false,
+    );
+    if (updated != null && mounted) {
+      await _saveWorkspaceConfig(updated);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final isFav = _favorites.contains(widget.creator);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _selecting ? '已选 ${_selected.length} 项' : _name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        leading: _selecting
-            ? IconButton(
-                tooltip: '取消选择',
-                onPressed: () => setState(_selected.clear),
-                icon: const Icon(Icons.close_rounded),
-              )
-            : null,
-        actions: [
-          if (_selecting && widget.onDownloadWorks != null)
-            IconButton(
-              key: const ValueKey('creator_profile_bulk_download'),
-              tooltip: '批量下载',
-              onPressed: () => widget.onDownloadWorks!(
-                context,
-                _works.where((w) => _selected.contains(w.id)).toList(),
-              ),
-              icon: const Icon(Icons.download_rounded),
-            ),
-          if (!_selecting)
-            IconButton(
-              key: const ValueKey('creator_profile_favorite'),
-              tooltip: isFav ? '取消收藏' : '收藏',
-              onPressed: () => widget.catalog.toggleFavorite(widget.creator),
-              icon: Icon(
-                isFav ? Icons.star_rounded : Icons.star_outline_rounded,
-              ),
-            ),
-        ],
-      ),
-      body: RefreshIndicator(
+      backgroundColor: scheme.surface,
+      body: VenireTopEdgeRefresh(
         onRefresh: () async {
           unawaited(_loadProfile());
           await _reloadWorks();
@@ -236,15 +378,64 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
         child: CustomScrollView(
           controller: _scrollController,
           slivers: [
-            SliverToBoxAdapter(child: _buildHeader(context)),
-            SliverToBoxAdapter(child: _buildFilterBar(context)),
+            SliverToBoxAdapter(
+              child: _selecting
+                  ? VenirePageHeader(
+                      title: '已选 ${_selected.length} 项',
+                      showBack: true,
+                      onBack: () => setState(_selected.clear),
+                      backTooltip: '取消选择',
+                      actions: [
+                        VenirePageHeaderAction(
+                          tooltip: _selected.length == _works.length
+                              ? '取消全选'
+                              : '全选当前列表',
+                          icon: _selected.length == _works.length
+                              ? Icons.deselect_rounded
+                              : Icons.select_all_rounded,
+                          onPressed: () => setState(() {
+                            if (_selected.length == _works.length) {
+                              _selected.clear();
+                            } else {
+                              _selected.addAll(_works.map((w) => w.id));
+                            }
+                          }),
+                        ),
+                        if (widget.onDownloadWorks != null)
+                          VenirePageHeaderAction(
+                            key: const ValueKey(
+                              'creator_profile_bulk_download',
+                            ),
+                            tooltip: '批量下载',
+                            icon: Icons.download_rounded,
+                            onPressed: () => widget.onDownloadWorks!(
+                              context,
+                              _works
+                                  .where((w) => _selected.contains(w.id))
+                                  .toList(),
+                            ),
+                          ),
+                      ],
+                    )
+                  : VenireTopWorkspaceBar<_ProfileSection>(
+                      key: const ValueKey('creator_profile_top_workspace'),
+                      title: _name,
+                      subtitle: _serviceLabel(widget.creator.service),
+                      config: _workspaceConfig,
+                      actionSpecs: _buildActionSpecs(isFav),
+                      tabs: _buildTabs(),
+                      selectedTab: _activeSection,
+                      onTabChanged: _selectSection,
+                      onOpenCustomize: () => _openTopWorkspaceCustomizer(isFav),
+                    ),
+            ),
+            if (_showProfileCard)
+              SliverToBoxAdapter(child: _buildHeader(context)),
             if (_showAnnouncements)
               ..._buildAnnouncementSlivers(context)
             else
               ..._buildWorkSlivers(context),
-            SliverPadding(
-              padding: EdgeInsets.only(bottom: bottomInset + 104),
-            ),
+            SliverPadding(padding: EdgeInsets.only(bottom: bottomInset + 88)),
           ],
         ),
       ),
@@ -263,7 +454,7 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
     ];
     final links = p?.links ?? const <SourceCreatorLink>[];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
@@ -281,7 +472,8 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
             ),
           VenireCreatorHeaderCard(
             name: _name,
-            subtitle: '${_serviceLabel(widget.creator.service)} · '
+            subtitle:
+                '${_serviceLabel(widget.creator.service)} · '
                 'ID ${widget.creator.creatorId}',
             avatar: VenireCreatorAvatar(
               name: _name,
@@ -290,10 +482,16 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
             ),
             banner: (p?.bannerUrl ?? '').isEmpty
                 ? null
-                : Image.network(
-                    p!.bannerUrl,
+                : CachedNetworkImage(
+                    imageUrl: p!.bannerUrl,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) =>
+                    memCacheWidth: (MediaQuery.sizeOf(context).width *
+                            MediaQuery.devicePixelRatioOf(context))
+                        .round(),
+                    fadeInDuration: const Duration(milliseconds: 120),
+                    placeholder: (_, _) =>
+                        ColoredBox(color: scheme.surfaceContainerHighest),
+                    errorWidget: (_, _, _) =>
                         ColoredBox(color: scheme.surfaceContainerHighest),
                   ),
             badgeLabel: _serviceLabel(widget.creator.service),
@@ -326,41 +524,6 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
     );
   }
 
-  Widget _buildFilterBar(BuildContext context) {
-    final announcements = _profile?.announcements.length ?? 0;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-      child: Row(
-        spacing: 6,
-        children: [
-          for (final f in CreatorWorkFilter.values)
-            VenireSelectablePill(
-              key: ValueKey('creator_profile_filter_${f.name}'),
-              selected: !_showAnnouncements && _filter == f,
-              label: f.label,
-              icon: switch (f) {
-                CreatorWorkFilter.all => Icons.grid_view_rounded,
-                CreatorWorkFilter.images => Icons.palette_outlined,
-                CreatorWorkFilter.video => Icons.videocam_outlined,
-                CreatorWorkFilter.attachments => Icons.attach_file_rounded,
-                CreatorWorkFilter.text => Icons.notes_rounded,
-              },
-              onTap: () => _setFilter(f),
-            ),
-          if (announcements > 0)
-            VenireSelectablePill(
-              key: const ValueKey('creator_profile_filter_announcements'),
-              selected: _showAnnouncements,
-              label: '公告 $announcements',
-              icon: Icons.campaign_outlined,
-              onTap: () => setState(() => _showAnnouncements = true),
-            ),
-        ],
-      ),
-    );
-  }
-
   List<Widget> _buildWorkSlivers(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return [
@@ -384,10 +547,10 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.all(12),
-            child: VenireStatusBanner(
-              title: '这里还没有${_filter.label}内容',
+            child: VenireEmptyState(
+              compact: true,
               icon: Icons.inbox_outlined,
-              tone: VenireTone.neutral,
+              title: '这里还没有${_filter.label}内容',
             ),
           ),
         ),
@@ -427,10 +590,18 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
                         color: scheme.onSurfaceVariant,
                       ),
                     )
-                  : Image.network(
-                      w.previewUrl,
+                  : CachedNetworkImage(
+                      imageUrl: w.previewUrl,
+                      httpHeaders: w.mediaHeaders,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) =>
+                      // 瀑布流卡片约 240 逻辑像素宽，按 DPR 限制解码尺寸。
+                      memCacheWidth:
+                          (240 * MediaQuery.devicePixelRatioOf(context))
+                              .round(),
+                      fadeInDuration: const Duration(milliseconds: 120),
+                      placeholder: (_, _) =>
+                          ColoredBox(color: scheme.surfaceContainerHighest),
+                      errorWidget: (_, _, _) =>
                           ColoredBox(color: scheme.surfaceContainerHighest),
                     ),
             );
@@ -441,7 +612,7 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
         const SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.all(16),
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: M3ELoadingIndicator()),
           ),
         ),
     ];
@@ -458,24 +629,22 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
           separatorBuilder: (_, _) => const SizedBox(height: 8),
           itemBuilder: (context, i) {
             final a = items[i];
-            return Card.filled(
-              margin: EdgeInsets.zero,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 6,
-                  children: [
-                    if (a.addedAt != null)
-                      Text(
-                        _formatDate(a.addedAt!),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
+            return VenireSurfaceCard(
+              padding: const EdgeInsets.all(12),
+              pressFeedback: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 6,
+                children: [
+                  if (a.addedAt != null)
+                    Text(
+                      _formatDate(a.addedAt!),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
-                    SelectionArea(child: Text(a.content)),
-                  ],
-                ),
+                    ),
+                  SelectionArea(child: Text(a.content)),
+                ],
               ),
             );
           },

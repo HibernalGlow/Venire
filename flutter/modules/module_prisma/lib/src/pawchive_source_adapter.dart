@@ -1,5 +1,10 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:isolate';
+
 import 'package:venire_source_contracts/venire_source_contracts.dart';
 
+import 'pawchive_creators_disk_cache.dart';
 import 'pawchive_models.dart';
 import 'pawchive_post_mapper.dart';
 import 'prisma_http_transport.dart';
@@ -19,7 +24,9 @@ final class PawchiveSourceAdapter
     ContentSourceDescriptor? descriptor,
     int maxDetailCacheEntries = 250,
     Duration creatorsCacheTtl = const Duration(minutes: 30),
-  }) : _transport = transport ?? DartIoPrismaHttpTransport(),
+    PawchiveCreatorsDiskCache? diskCache,
+  }) : _diskCache = diskCache,
+       _transport = transport ?? DartIoPrismaHttpTransport(),
        descriptor = descriptor ?? defaultDescriptor,
        _maxDetailCacheEntries = maxDetailCacheEntries,
        _creatorsCacheTtl = creatorsCacheTtl;
@@ -69,6 +76,14 @@ final class PawchiveSourceAdapter
   final Map<String, List<SourceWorkComment>> _commentsCache = {};
   List<SourceCreatorProfile>? _cachedCreators;
   DateTime? _lastCreatorsFetchAt;
+  final PawchiveCreatorsDiskCache? _diskCache;
+  Future<List<SourceCreatorProfile>?>? _diskRead;
+  Future<List<SourceCreatorProfile>>? _creatorsInflight;
+  final StreamController<void> _refreshedController =
+      StreamController<void>.broadcast();
+
+  /// 网络刷新成功（全量列表已更新）时触发，供 UI 静默重拉。
+  Stream<void> get creatorsRefreshed => _refreshedController.stream;
 
   void clearCaches() {
     _detailCache.clear();
@@ -523,7 +538,35 @@ final class PawchiveSourceAdapter
     }
   }
 
+  /// 冷启动：内存为空时先返回磁盘快照（stale），同时后台刷新；并发请求合并为一次。
   Future<List<SourceCreatorProfile>> _ensureCreatorsLoaded({
+    SourceSiteCredentials? credentials,
+  }) async {
+    final disk = _diskCache;
+    if (_cachedCreators == null && disk != null) {
+      // 所有并发调用方共享同一次读盘，避免后到者落空去等网络。
+      final first = _diskRead == null;
+      final snapshot = await (_diskRead ??= disk.read());
+      if (snapshot != null && snapshot.isNotEmpty) {
+        _cachedCreators ??= snapshot; // _lastCreatorsFetchAt 为 null → 视为过期
+        if (first) {
+          unawaited(
+            _fetchCreatorsDeduped(credentials).then((_) {}, onError: (_) {}),
+          );
+        }
+        return _cachedCreators!;
+      }
+    }
+    return _fetchCreatorsDeduped(credentials);
+  }
+
+  Future<List<SourceCreatorProfile>> _fetchCreatorsDeduped(
+    SourceSiteCredentials? credentials,
+  ) => _creatorsInflight ??= _fetchCreatorsFromNetwork(
+    credentials: credentials,
+  ).whenComplete(() => _creatorsInflight = null);
+
+  Future<List<SourceCreatorProfile>> _fetchCreatorsFromNetwork({
     SourceSiteCredentials? credentials,
   }) async {
     final cached = _cachedCreators;
@@ -541,13 +584,31 @@ final class PawchiveSourceAdapter
         headers: _requestHeaders(effectiveBase, credentials),
         timeout: const Duration(seconds: 25),
       );
-      final creators = PawchivePostMapper.parseCreators(
-        resp.parseJson(),
-        sourceId: descriptor.id,
-        baseUrl: effectiveBase,
-      );
+      final sourceId = descriptor.id;
+      final List<SourceCreatorProfile> creators;
+      if (resp.decodedJson != null) {
+        // 测试/注入传输层已给出解码结果，直接映射。
+        creators = PawchivePostMapper.parseCreators(
+          resp.decodedJson,
+          sourceId: sourceId,
+          baseUrl: effectiveBase,
+        );
+      } else {
+        // 全量创作者 JSON 体积大：解码 + 映射放到后台 isolate，避免 UI 掉帧。
+        final body = resp.body;
+        creators = await Isolate.run(() {
+          final trimmed = body.trim();
+          return PawchivePostMapper.parseCreators(
+            trimmed.isEmpty ? null : jsonDecode(trimmed),
+            sourceId: sourceId,
+            baseUrl: effectiveBase,
+          );
+        });
+      }
       _cachedCreators = creators;
       _lastCreatorsFetchAt = DateTime.now();
+      if (_diskCache != null) unawaited(_diskCache.write(creators));
+      if (!_refreshedController.isClosed) _refreshedController.add(null);
       return creators;
     } catch (error) {
       if (cached != null) return cached;

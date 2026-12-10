@@ -103,10 +103,22 @@ final class DartIoPrismaHttpTransport implements PrismaHttpTransport {
   final int _maxRetryAttempts;
   final Duration _maxRetryAfter;
 
+  /// 共享客户端：复用连接池与 keep-alive，避免每个请求重复 TCP/TLS 握手。
+  io.HttpClient? _sharedClient;
+
+  io.HttpClient get _client => _sharedClient ??= _clientFactory();
+
+  /// 主动释放连接池（例如切换账号/代理后）。下次请求会惰性重建。
+  void close({bool force = false}) {
+    _sharedClient?.close(force: force);
+    _sharedClient = null;
+  }
+
   static io.HttpClient _defaultClientFactory() {
     final client = io.HttpClient();
     client.idleTimeout = const Duration(seconds: 120);
     client.maxConnectionsPerHost = 15;
+    client.autoUncompress = true;
     return client;
   }
 
@@ -120,7 +132,7 @@ final class DartIoPrismaHttpTransport implements PrismaHttpTransport {
     Object? lastError;
 
     for (var attempt = 0; attempt <= _maxRetryAttempts; attempt++) {
-      final client = _clientFactory();
+      final client = _client;
       try {
         final request = await client.getUrl(uri).timeout(timeout);
         mergedHeaders.forEach((key, value) {
@@ -179,9 +191,9 @@ final class DartIoPrismaHttpTransport implements PrismaHttpTransport {
             cause: e,
           );
         }
+        // 连接层错误时丢弃可能已损坏的连接池，下次重试重建。
+        close(force: true);
         await Future<void>.delayed(_exponentialBackoff(attempt, is429: false));
-      } finally {
-        client.close(force: true);
       }
     }
 

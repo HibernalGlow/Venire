@@ -3,13 +3,17 @@ import 'dart:async';
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:venire_source_contracts/venire_source_contracts.dart';
 
+import 'package:module_prisma/src/creator_ui/creator_catalog_refreshable.dart';
 import 'package:module_prisma/src/pawchive_source_adapter.dart';
 import 'package:module_prisma/src/prisma_port/shim/backend.dart';
 
 /// Bridges Venire's [PawchiveSourceAdapter] to [CreatorCatalogCapability]
 /// (and legacy [ArtistProvider] during migration).
 class PawchiveArtistBridge extends ContentProvider
-    implements ArtistProvider, CreatorCatalogCapability {
+    implements
+        ArtistProvider,
+        CreatorCatalogCapability,
+        CreatorCatalogRefreshable {
   PawchiveArtistBridge(
     this._adapter, {
     Set<CreatorRef> initialFavorites = const {},
@@ -22,6 +26,9 @@ class PawchiveArtistBridge extends ContentProvider
   final Future<void> Function(Set<CreatorRef> favorites)? _onFavoritesChanged;
   final StreamController<Set<CreatorRef>> _favoritesController =
       StreamController<Set<CreatorRef>>.broadcast();
+
+  @override
+  Stream<void> get catalogRefreshed => _adapter.creatorsRefreshed;
 
   static const providerId = 'pawchive';
   static const int _defaultWorksPageSize = 50;
@@ -95,9 +102,7 @@ class PawchiveArtistBridge extends ContentProvider
       page: 1,
       limit: 12,
     );
-    final summaries = <CreatorSummary>[];
-    for (final c in creators) {
-      List<MediaWork> previews = const [];
+    Future<CreatorSummary> withPreviews(SourceCreatorProfile c) async {
       try {
         final posts = await _adapter.fetchCreatorPosts(
           SourceCreatorPostsQuery(
@@ -108,12 +113,26 @@ class PawchiveArtistBridge extends ContentProvider
             limit: 4,
           ),
         );
-        previews = posts
-            .where((w) => w.previewUrl.isNotEmpty)
-            .take(3)
-            .toList(growable: false);
-      } catch (_) {}
-      summaries.add(_toSummary(c, previewWorks: previews));
+        return _toSummary(
+          c,
+          previewWorks: posts
+              .where((w) => w.previewUrl.isNotEmpty)
+              .take(3)
+              .toList(growable: false),
+        );
+      } catch (_) {
+        return _toSummary(c);
+      }
+    }
+
+    // 限并发 6 的分批并行：总耗时 ≈ ceil(N/6) 次往返，而不是 N 次串行。
+    const batch = 6;
+    final summaries = <CreatorSummary>[];
+    for (var i = 0; i < creators.length; i += batch) {
+      final end = (i + batch).clamp(0, creators.length);
+      summaries.addAll(
+        await Future.wait(creators.sublist(i, end).map(withPreviews)),
+      );
     }
     return summaries;
   }

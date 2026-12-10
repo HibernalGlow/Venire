@@ -1,6 +1,8 @@
 import 'package:venire_source_contracts/venire_source_contracts.dart';
 
+import 'pawchive_creators_disk_cache.dart';
 import 'pawchive_source_adapter.dart';
+import 'prisma_creator_page_host.dart';
 import 'prisma_http_transport.dart';
 import 'prisma_query_dialect.dart';
 import 'prisma_site_adapter.dart';
@@ -24,7 +26,10 @@ final class PrismaSourceRegistrar {
   static List<ContentSource> _archiveAdapters({
     PrismaHttpTransport? httpTransport,
   }) => [
-    PawchiveSourceAdapter(transport: httpTransport),
+    PawchiveSourceAdapter(
+      transport: httpTransport,
+      diskCache: PawchiveCreatorsDiskCache(),
+    ),
     PrismaSiteAdapter(
       descriptor: ContentSourceDescriptor(
         id: 'kemono',
@@ -595,6 +600,8 @@ final class PrismaSourceRegistrar {
     final target = registry ?? ContentSourceRegistry.instance;
     final adapters = buildAllAdapters(httpTransport: httpTransport);
     target.registerAll(adapters);
+    // 让 Ptilo 等宿主直接复用 Prisma 的创作者主页（同一个 CreatorProfilePage）。
+    registerPrismaCreatorPageHosts(target);
     return adapters;
   }
 }

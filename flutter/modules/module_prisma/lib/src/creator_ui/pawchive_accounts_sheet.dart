@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
 import 'package:module_prisma/src/prisma_port/artists/domain/pawchive_accounts_store.dart';

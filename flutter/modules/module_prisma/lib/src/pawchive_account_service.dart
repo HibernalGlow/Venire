@@ -46,6 +46,18 @@ final class DartIoPawchiveAccountTransport implements PawchiveAccountTransport {
 
   final Duration timeout;
 
+  /// 共享客户端：复用 keep-alive 连接，避免每次登录/校验请求重复握手。
+  io.HttpClient? _sharedClient;
+
+  io.HttpClient get _client => _sharedClient ??= io.HttpClient()
+    ..idleTimeout = const Duration(seconds: 60)
+    ..maxConnectionsPerHost = 6;
+
+  void close({bool force = false}) {
+    _sharedClient?.close(force: force);
+    _sharedClient = null;
+  }
+
   @override
   Future<PawchiveRawResponse> send(
     String method,
@@ -53,7 +65,7 @@ final class DartIoPawchiveAccountTransport implements PawchiveAccountTransport {
     Map<String, String> headers = const {},
     Map<String, String>? form,
   }) async {
-    final client = io.HttpClient();
+    final client = _client;
     try {
       final req = await client.openUrl(method, uri).timeout(timeout);
       req.followRedirects = false;
@@ -76,11 +88,12 @@ final class DartIoPawchiveAccountTransport implements PawchiveAccountTransport {
         headers: out,
       );
     } on TimeoutException catch (e) {
+      close(force: true);
       throw PawchiveAccountException(PawchiveAccountError.network, '$e');
     } on io.IOException catch (e) {
+      // 连接层错误时丢弃可能损坏的连接池，下次请求重建。
+      close(force: true);
       throw PawchiveAccountException(PawchiveAccountError.network, '$e');
-    } finally {
-      client.close(force: true);
     }
   }
 }
