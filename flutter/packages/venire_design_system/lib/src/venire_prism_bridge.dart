@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' as material;
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' as mui;
 import 'package:prism_ui/l10n.dart' as prism_l10n;
 import 'package:prism_ui/liquid_glass.dart' as prism_glass;
 import 'package:prism_ui/theme_data.dart' as prism;
@@ -209,10 +210,23 @@ class VenirePrismThemeBridge extends StatelessWidget {
       ),
     );
 
-    if (!hasPrismL10n) {
+    // `material_ui` 是 Flutter Material 的 fork，其 AppBar 等组件查找的是
+    // `mui.MaterialLocalizations` 类型，Flutter 的 GlobalMaterialLocalizations
+    // 无法满足；缺失时在此补齐，覆盖宿主所有 Navigator 路由。
+    final hasMuiL10n =
+        Localizations.of<mui.MaterialLocalizations>(
+          context,
+          mui.MaterialLocalizations,
+        ) !=
+        null;
+
+    if (!hasPrismL10n || !hasMuiL10n) {
       wrapped = Localizations.override(
         context: context,
-        delegates: const [VenirePrismUiLocalizationsDelegate()],
+        delegates: [
+          if (!hasPrismL10n) const VenirePrismUiLocalizationsDelegate(),
+          if (!hasMuiL10n) mui.GlobalMaterialLocalizations.delegate,
+        ],
         child: wrapped,
       );
     }

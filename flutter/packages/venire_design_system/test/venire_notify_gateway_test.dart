@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:venire_design_system/venire_design_system.dart';
+import 'package:venire_design_system/src/notify/venire_notify_gateway.dart';
 
 void main() {
   const overwrite = VenireNotifyTopic(
