@@ -151,11 +151,11 @@ class VenireWidgetCardShell extends StatelessWidget {
   }
 
   Widget? _resolveTrailing(ColorScheme scheme, bool effectiveEditing) {
-    if (trailing != null) return trailing;
     if (effectiveEditing && editControls != null) {
       // 编辑控件在窄卡里必须可收缩并换行，否则固定宽度会顶爆标题 Row。
       return Flexible(fit: FlexFit.loose, child: editControls!);
     }
+    if (trailing != null) return trailing;
     if (extraTrailing == null && onOpenFullView == null) return null;
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -194,7 +194,8 @@ class VenireWidgetCardShell extends StatelessWidget {
         badgeText != null && (!hideBadgeWhenEditing || !effectiveEditing);
 
     if (chromeMode == WidgetChromeMode.minimal) {
-      final minimalShape = effectiveShape ?? iconShape ?? M3EShapeKind.clover4Leaf;
+      final minimalShape =
+          effectiveShape ?? iconShape ?? M3EShapeKind.clover4Leaf;
       final isTinted = surfaceStyle == WidgetSurfaceStyle.tinted;
       Widget minimal = Row(
         children: [
@@ -203,9 +204,7 @@ class VenireWidgetCardShell extends StatelessWidget {
             width: 22,
             height: 22,
             color: isTinted ? scheme.surface.withValues(alpha: 0.72) : accentBg,
-            child: Center(
-              child: Icon(icon, size: 13, color: accentFg),
-            ),
+            child: Center(child: Icon(icon, size: 13, color: accentFg)),
           ),
           const SizedBox(width: 7),
           Expanded(
@@ -231,10 +230,8 @@ class VenireWidgetCardShell extends StatelessWidget {
               ),
               child: Text(
                 badgeText!,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: accentFg,
-                  fontWeight: FontWeight.w800,
-                ),
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: accentFg, fontWeight: FontWeight.w800),
               ),
             ),
             if (resolvedTrailing != null) const SizedBox(width: 6),
@@ -280,18 +277,16 @@ class VenireWidgetCardShell extends StatelessWidget {
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+                style: Theme.of(context).textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.w700),
               ),
               if (subtitle != null)
                 Text(
                   subtitle!,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
             ],
           ),
@@ -345,9 +340,8 @@ class VenireWidgetCardShell extends StatelessWidget {
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(fontWeight: FontWeight.w700),
               ),
             ),
             if (editControls != null) ...[
@@ -372,13 +366,15 @@ class VenireWidgetCardShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final layoutScope =
-        useCardLayoutScope ? CardLayoutScope.maybeOf(context) : null;
+    final layoutScope = useCardLayoutScope
+        ? CardLayoutScope.maybeOf(context)
+        : null;
     final effectiveEditing = isEditing || (layoutScope?.editing ?? false);
     final effectiveInspect =
         onInspect ?? VenireWidgetInspectScope.maybeOf(context);
     final shuffleSeed = VenireWidgetShapeSeedScope.of(context);
-    final effectiveShape = surfaceShape ??
+    final effectiveShape =
+        surfaceShape ??
         resolveShapeKind(
           shapeToken,
           seedKey: seedKey ?? title,
@@ -387,7 +383,8 @@ class VenireWidgetCardShell extends StatelessWidget {
         iconShape;
     final (accentBg, accentFg) = resolveAccentColors(scheme, accentRole);
     final isAmbient = chromeMode == WidgetChromeMode.ambient;
-    final isFrameless = surfaceStyle == WidgetSurfaceStyle.borderless ||
+    final isFrameless =
+        surfaceStyle == WidgetSurfaceStyle.borderless ||
         surfaceStyle == WidgetSurfaceStyle.transparent;
 
     // 无边框/透明模式在展示态去掉厚重内边距，让信息与卡片直接贴合网格边缘；编辑态恢复轻微留白便于选中与缩放。
@@ -418,7 +415,9 @@ class VenireWidgetCardShell extends StatelessWidget {
                   effectiveEditing,
                   layoutScope,
                 ),
-                SizedBox(height: chromeMode == WidgetChromeMode.minimal ? 8 : 10),
+                SizedBox(
+                  height: chromeMode == WidgetChromeMode.minimal ? 8 : 10,
+                ),
                 if (expandBody) Expanded(child: content) else content,
               ],
             ),
@@ -426,29 +425,25 @@ class VenireWidgetCardShell extends StatelessWidget {
 
     final effectiveTap = effectiveEditing ? effectiveInspect : onCardTap;
     final interactiveBody = effectiveTap != null
-        ? InkWell(
-            onTap: effectiveTap,
-            child: body,
-          )
+        ? InkWell(onTap: effectiveTap, child: body)
         : body;
 
     final Color surfaceColor = switch (surfaceStyle) {
       WidgetSurfaceStyle.card => scheme.surfaceContainerLow,
       WidgetSurfaceStyle.tinted => accentBg.withValues(alpha: 0.92),
-      WidgetSurfaceStyle.borderless => effectiveEditing
-          ? scheme.primaryContainer.withValues(alpha: 0.12)
-          : Colors.transparent,
-      WidgetSurfaceStyle.transparent => effectiveEditing
-          ? scheme.primaryContainer.withValues(alpha: 0.10)
-          : Colors.transparent,
+      WidgetSurfaceStyle.borderless =>
+        effectiveEditing
+            ? scheme.primaryContainer.withValues(alpha: 0.12)
+            : Colors.transparent,
+      WidgetSurfaceStyle.transparent =>
+        effectiveEditing
+            ? scheme.primaryContainer.withValues(alpha: 0.10)
+            : Colors.transparent,
       WidgetSurfaceStyle.expressiveShape => accentBg,
     };
 
     final BorderSide borderSide = effectiveEditing
-        ? BorderSide(
-            color: scheme.primary.withValues(alpha: 0.72),
-            width: 1.5,
-          )
+        ? BorderSide(color: scheme.primary.withValues(alpha: 0.72), width: 1.5)
         : switch (surfaceStyle) {
             WidgetSurfaceStyle.card => BorderSide(
               color: scheme.outlineVariant.withValues(alpha: 0.30),
@@ -466,8 +461,12 @@ class VenireWidgetCardShell extends StatelessWidget {
       surface = LayoutBuilder(
         key: cardKey,
         builder: (context, constraints) {
-          final w = constraints.hasBoundedWidth ? constraints.maxWidth : 160.0;
-          final h = constraints.hasBoundedHeight ? constraints.maxHeight : 160.0;
+          final w = constraints.hasBoundedWidth && constraints.maxWidth > 0
+              ? constraints.maxWidth
+              : 160.0;
+          final h = constraints.hasBoundedHeight && constraints.maxHeight > 0
+              ? constraints.maxHeight
+              : 160.0;
           // 窄列（w < 120dp）时下限必须退化为 w，否则 clamp 的 min > max 会抛错。
           final minShapeW = w < 120.0 ? w : 120.0;
           final maxShapeW = (h * 1.32).clamp(minShapeW, w);
@@ -506,8 +505,9 @@ class VenireWidgetCardShell extends StatelessWidget {
         ),
       );
     } else {
-      final tintedAccentShape =
-          surfaceStyle == WidgetSurfaceStyle.tinted ? effectiveShape : null;
+      final tintedAccentShape = surfaceStyle == WidgetSurfaceStyle.tinted
+          ? effectiveShape
+          : null;
       final Widget decoratedBody = tintedAccentShape != null
           ? Stack(
               fit: expandBody ? StackFit.expand : StackFit.loose,
@@ -531,7 +531,8 @@ class VenireWidgetCardShell extends StatelessWidget {
           : interactiveBody;
       surface = Material(
         key: cardKey,
-        type: surfaceColor == Colors.transparent && borderSide == BorderSide.none
+        type:
+            surfaceColor == Colors.transparent && borderSide == BorderSide.none
             ? MaterialType.transparency
             : MaterialType.canvas,
         color: surfaceColor,

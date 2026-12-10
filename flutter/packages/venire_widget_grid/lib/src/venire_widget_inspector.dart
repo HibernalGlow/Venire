@@ -2,15 +2,24 @@ import 'package:flutter/material.dart' hide WidgetSpan;
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_widget_board/venire_widget_board.dart';
 
+/// 堆叠候选小组件摘要。
+typedef VenireStackCandidate = ({String id, String title, String? groupId});
+
 /// Layer 3 · Contextual Inspector（ADR-0027）：
-/// 在编辑态下按需弹出单小组件属性检查器，集中配置外观、MD3E 异形轮廓、顶栏显隐与尺寸跨度，
-/// 避免把配置项塞入正常展示态容器。
+/// 在编辑态下按需弹出单小组件属性检查器，集中配置外观、MD3E 异形轮廓、顶栏显隐、
+/// 自由宽高（列数 / 行数 / 自由像素高度）以及小组件堆叠分组。
 Future<void> showVenireWidgetInspector(
   BuildContext context, {
   required String title,
   required VenireWidgetPlacement placement,
   required List<WidgetSpan> availableSpans,
   required ValueChanged<VenireWidgetPlacement> onChanged,
+  int maxColumns = 4,
+  int maxRows = 6,
+  double? currentResolvedHeightDp,
+  List<VenireStackCandidate> stackCandidates = const [],
+  ValueChanged<String>? onStackWith,
+  VoidCallback? onUnstack,
 }) {
   final isWide = MediaQuery.sizeOf(context).width >= 600;
   Widget buildBody(BuildContext ctx) => _VenireWidgetInspectorContent(
@@ -18,6 +27,12 @@ Future<void> showVenireWidgetInspector(
     initialPlacement: placement,
     availableSpans: availableSpans,
     onChanged: onChanged,
+    maxColumns: maxColumns.clamp(1, 4),
+    maxRows: maxRows.clamp(1, 6),
+    currentResolvedHeightDp: currentResolvedHeightDp,
+    stackCandidates: stackCandidates,
+    onStackWith: onStackWith,
+    onUnstack: onUnstack,
     onClose: () => Navigator.of(ctx).pop(),
   );
 
@@ -30,7 +45,7 @@ Future<void> showVenireWidgetInspector(
         ),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
+          constraints: const BoxConstraints(maxWidth: 460),
           child: buildBody(ctx),
         ),
       ),
@@ -50,6 +65,12 @@ class _VenireWidgetInspectorContent extends StatefulWidget {
     required this.initialPlacement,
     required this.availableSpans,
     required this.onChanged,
+    required this.maxColumns,
+    required this.maxRows,
+    required this.currentResolvedHeightDp,
+    required this.stackCandidates,
+    required this.onStackWith,
+    required this.onUnstack,
     required this.onClose,
   });
 
@@ -57,6 +78,12 @@ class _VenireWidgetInspectorContent extends StatefulWidget {
   final VenireWidgetPlacement initialPlacement;
   final List<WidgetSpan> availableSpans;
   final ValueChanged<VenireWidgetPlacement> onChanged;
+  final int maxColumns;
+  final int maxRows;
+  final double? currentResolvedHeightDp;
+  final List<VenireStackCandidate> stackCandidates;
+  final ValueChanged<String>? onStackWith;
+  final VoidCallback? onUnstack;
   final VoidCallback onClose;
 
   @override
@@ -77,6 +104,23 @@ class _VenireWidgetInspectorContentState
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final hasCustomHeight = _current.customHeightDp != null;
+    final sliderHeight =
+        (_current.customHeightDp ?? widget.currentResolvedHeightDp ?? 180.0)
+            .clamp(108.0, 564.0);
+    final currentGroup = _current.groupId;
+    final isStacked = currentGroup != null && currentGroup.isNotEmpty;
+    final peersInStack = isStacked
+        ? widget.stackCandidates
+              .where((c) => c.id != _current.id && c.groupId == currentGroup)
+              .toList(growable: false)
+        : const <VenireStackCandidate>[];
+    final stackTargets = widget.stackCandidates
+        .where(
+          (c) =>
+              c.id != _current.id && (!isStacked || c.groupId != currentGroup),
+        )
+        .toList(growable: false);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
@@ -112,7 +156,9 @@ class _VenireWidgetInspectorContentState
                         ),
                       ),
                       Text(
-                        '${_current.id} · ${_current.span}',
+                        hasCustomHeight
+                            ? '${_current.id} · ${_current.span.cols}列 × ${_current.customHeightDp!.round()}dp'
+                            : '${_current.id} · ${_current.span}',
                         style: textTheme.labelSmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
@@ -142,9 +188,17 @@ class _VenireWidgetInspectorContentState
                 for (final (style, label, icon) in const [
                   (WidgetSurfaceStyle.card, '卡片', Icons.crop_square_rounded),
                   (WidgetSurfaceStyle.tinted, '柔和色调', Icons.palette_outlined),
-                  (WidgetSurfaceStyle.borderless, '无边框', Icons.border_clear_rounded),
+                  (
+                    WidgetSurfaceStyle.borderless,
+                    '无边框',
+                    Icons.border_clear_rounded,
+                  ),
                   (WidgetSurfaceStyle.transparent, '透明', Icons.opacity_rounded),
-                  (WidgetSurfaceStyle.expressiveShape, '异形', Icons.interests_rounded),
+                  (
+                    WidgetSurfaceStyle.expressiveShape,
+                    '异形',
+                    Icons.interests_rounded,
+                  ),
                 ])
                   ChoiceChip(
                     avatar: Icon(icon, size: 15),
@@ -186,7 +240,7 @@ class _VenireWidgetInspectorContentState
             ),
             const SizedBox(height: 8),
             ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 168),
+              constraints: const BoxConstraints(maxHeight: 156),
               child: SingleChildScrollView(
                 child: Wrap(
                   spacing: 6,
@@ -200,9 +254,10 @@ class _VenireWidgetInspectorContentState
                       leading: Icon(
                         Icons.shuffle_rounded,
                         size: 16,
-                        color: VenireExpressiveShapes.isRandomToken(
-                          _current.shapeToken,
-                        )
+                        color:
+                            VenireExpressiveShapes.isRandomToken(
+                              _current.shapeToken,
+                            )
                             ? scheme.onPrimaryContainer
                             : scheme.primary,
                       ),
@@ -261,28 +316,268 @@ class _VenireWidgetInspectorContentState
                 ),
               ],
             ),
-            if (widget.availableSpans.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              Text(
-                '尺寸跨度',
-                style: textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: scheme.onSurfaceVariant,
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Text(
+                  '自由宽高',
+                  style: textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
+                const Spacer(),
+                if (hasCustomHeight)
+                  TextButton(
+                    onPressed: () =>
+                        _emit(_current.copyWith(clearCustomHeight: true)),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    child: const Text('恢复自动高度'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            // 自由列宽（1..maxColumns）
+            Row(
+              children: [
+                SizedBox(
+                  width: 52,
+                  child: Text(
+                    '列宽',
+                    style: textTheme.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (var col = 1; col <= widget.maxColumns; col++)
+                        ChoiceChip(
+                          label: Text('$col 列'),
+                          selected:
+                              _current.span.cols.clamp(1, widget.maxColumns) ==
+                              col,
+                          onSelected: (_) => _emit(
+                            _current.copyWith(
+                              span: WidgetSpan(
+                                cols: col,
+                                rows: _current.span.rows,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            // 自由行高（1..maxRows）
+            Row(
+              children: [
+                SizedBox(
+                  width: 52,
+                  child: Text(
+                    '行高',
+                    style: textTheme.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (var row = 1; row <= widget.maxRows; row++)
+                        ChoiceChip(
+                          label: Text('$row 行'),
+                          selected:
+                              !hasCustomHeight && _current.span.rows == row,
+                          onSelected: (_) => _emit(
+                            _current.copyWith(
+                              span: WidgetSpan(
+                                cols: _current.span.cols,
+                                rows: row,
+                              ),
+                              clearCustomHeight: true,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            // 连续自由高度滑块（108..564dp，12dp 步进）
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(14),
               ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        '精确高度',
+                        style: textTheme.labelMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        hasCustomHeight
+                            ? '${sliderHeight.round()} dp'
+                            : '自动 (${sliderHeight.round()} dp)',
+                        style: textTheme.labelSmall?.copyWith(
+                          color: hasCustomHeight
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Slider(
+                    value: sliderHeight,
+                    min: 108.0,
+                    max: 564.0,
+                    divisions: 38,
+                    onChanged: (v) {
+                      final snapped = (v / 12.0).round() * 12.0;
+                      _emit(_current.copyWith(customHeightDp: snapped));
+                    },
+                  ),
+                ],
+              ),
+            ),
+            if (widget.availableSpans.isNotEmpty) ...[
               const SizedBox(height: 8),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: 6,
+                runSpacing: 6,
                 children: [
                   for (final span in widget.availableSpans)
-                    ChoiceChip(
-                      label: Text('${span.cols}×${span.rows}'),
-                      selected: _current.span == span,
-                      onSelected: (_) => _emit(_current.copyWith(span: span)),
+                    ActionChip(
+                      visualDensity: VisualDensity.compact,
+                      label: Text('快捷 ${span.cols}×${span.rows}'),
+                      onPressed: () => _emit(
+                        _current.copyWith(span: span, clearCustomHeight: true),
+                      ),
                     ),
                 ],
               ),
+            ],
+            if (widget.onStackWith != null &&
+                (isStacked || stackTargets.isNotEmpty)) ...[
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Text(
+                    '小组件堆叠（手势 / 导航条切换）',
+                    style: textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const Spacer(),
+                  if (isStacked)
+                    TextButton.icon(
+                      onPressed: () {
+                        if (widget.onUnstack != null) {
+                          widget.onUnstack!();
+                        } else {
+                          _emit(_current.copyWith(clearGroupId: true));
+                        }
+                        widget.onClose();
+                      },
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      icon: const Icon(Icons.layers_clear_rounded, size: 15),
+                      label: const Text('移出堆叠'),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              if (isStacked && peersInStack.isNotEmpty) ...[
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: scheme.primaryContainer.withValues(alpha: 0.42),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.layers_rounded,
+                        size: 16,
+                        color: scheme.primary,
+                      ),
+                      Text(
+                        '当前同组：',
+                        style: textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Chip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text(widget.title),
+                      ),
+                      for (final peer in peersInStack)
+                        Chip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text(peer.title),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+              if (stackTargets.isNotEmpty) ...[
+                Text(
+                  isStacked ? '切换到其他堆叠组' : '与以下小组件堆叠到同一槽位',
+                  style: textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final target in stackTargets)
+                      ActionChip(
+                        avatar: Icon(
+                          target.groupId != null && target.groupId!.isNotEmpty
+                              ? Icons.layers_rounded
+                              : Icons.add_to_photos_outlined,
+                          size: 15,
+                        ),
+                        label: Text(target.title),
+                        onPressed: () {
+                          widget.onStackWith!(target.id);
+                          widget.onClose();
+                        },
+                      ),
+                  ],
+                ),
+              ],
             ],
             const SizedBox(height: 18),
             Align(

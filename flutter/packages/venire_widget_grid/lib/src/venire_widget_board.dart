@@ -7,6 +7,7 @@ import 'grid.dart';
 import 'super_grid.dart';
 import 'venire_widget_card_shell.dart';
 import 'venire_widget_inspector.dart';
+import 'venire_widget_stack.dart';
 import 'workspace_card_metrics.dart';
 
 typedef VenireAsyncSlotPacker = Future<WidgetPackResult?> Function(
@@ -27,6 +28,7 @@ class VenireWidgetEditControls extends StatelessWidget {
     this.moveUpTooltip = '前移',
     this.moveDownTooltip = '后移',
     this.inspectTooltip = '外观与样式',
+    this.customHeightDp,
   });
 
   final int colSpan;
@@ -38,11 +40,14 @@ class VenireWidgetEditControls extends StatelessWidget {
   final String moveUpTooltip;
   final String moveDownTooltip;
   final String inspectTooltip;
+  final double? customHeightDp;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    // Wrap 而非 Row：窄卡片（~120dp）放不下「外观 + 前/后移 + 跨度」时换行，避免 RenderFlex 溢出。
+    final sizeLabel = customHeightDp != null
+        ? '$colSpan列·${customHeightDp!.round()}'
+        : '$colSpan×$rowSpan';
     return Wrap(
       spacing: 2,
       runSpacing: 2,
@@ -106,7 +111,7 @@ class VenireWidgetEditControls extends StatelessWidget {
         ActionChip(
           visualDensity: VisualDensity.compact,
           padding: EdgeInsets.zero,
-          label: Text('$colSpan×$rowSpan', style: const TextStyle(fontSize: 10)),
+          label: Text(sizeLabel, style: const TextStyle(fontSize: 10)),
           onPressed: onCycleSpan,
         ),
       ],
@@ -159,16 +164,17 @@ class VenireWidgetBoardHeader extends StatelessWidget {
         const SizedBox(width: 8),
         Text(
           title,
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.w800),
         ),
         const Spacer(),
         if (onShuffleShapes != null) ...[
           FilledButton.tonalIcon(
             onPressed: onShuffleShapes,
             style: FilledButton.styleFrom(
-              backgroundColor: scheme.secondaryContainer.withValues(alpha: 0.72),
+              backgroundColor: scheme.secondaryContainer.withValues(
+                alpha: 0.72,
+              ),
               foregroundColor: scheme.onSecondaryContainer,
               visualDensity: VisualDensity.compact,
               shape: const StadiumBorder(),
@@ -177,9 +183,8 @@ class VenireWidgetBoardHeader extends StatelessWidget {
             icon: const Icon(Icons.shuffle_rounded, size: 15),
             label: Text(
               shuffleShapesLabel,
-              style: Theme.of(
-                context,
-              ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.labelMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
           const SizedBox(width: 8),
@@ -216,9 +221,8 @@ class VenireWidgetBoardHeader extends StatelessWidget {
           ),
           label: Text(
             isEditing ? doneLabel : editLabel,
-            style: Theme.of(
-              context,
-            ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.labelMedium
+                ?.copyWith(fontWeight: FontWeight.w700),
           ),
         ),
       ],
@@ -226,9 +230,24 @@ class VenireWidgetBoardHeader extends StatelessWidget {
   }
 }
 
+/// 内部槽位模型：单个小组件或共享同一 `groupId` 的堆叠小组件组。
+final class _BoardSlot {
+  const _BoardSlot({required this.slotId, required this.members, this.groupId});
+
+  final String slotId;
+  final List<VenireWidgetPlacement> members;
+  final String? groupId;
+
+  VenireWidgetPlacement get leader => members.first;
+  bool get isStacked => members.length > 1;
+}
+
 /// Venire 全项目共用小组件网格看板（以 Rossi `SuperGrid` + `WorkspaceCardMetrics` + `CardLayoutScope` 为底座）。
 ///
-/// 供 Rossi、Ptilo、Prisma 等所有模块共享同一套排布、拖拽排序、右下角缩放、Layer 3 检查器与跨度轮换引擎。
+/// 支持：
+/// - 按容器宽度自适应的响应式列数与行高（`adaptiveSizing`）；
+/// - 自由宽高（右下角手柄拖拽自由高度 + Layer 3 检查器列/行/精确高度滑块）；
+/// - 小组件堆叠（同 `groupId` 自动聚合为堆叠槽位，支持左右手势滑动与底部导航条切换）。
 class VenireWidgetBoard extends StatefulWidget {
   const VenireWidgetBoard({
     super.key,
@@ -244,7 +263,10 @@ class VenireWidgetBoard extends StatefulWidget {
     required this.itemBuilder,
     this.asyncPacker,
     this.cycleSpans = defaultCycleSpans,
-    this.maxHeightSpan = 3,
+    this.maxHeightSpan = 6,
+    this.adaptiveSizing = true,
+    this.minCellHeight = 128.0,
+    this.maxCellHeight = 224.0,
     this.hiddenCards = const <HiddenCardEntry>[],
     this.onRestoreCard,
     this.canRemoveCard,
@@ -260,13 +282,14 @@ class VenireWidgetBoard extends StatefulWidget {
     List<VenireWidgetPlacement> placements, {
     required int seed,
   }) {
-    final tokens = VenireExpressiveShapes.assignUniqueRandomTokens(
-      [for (final p in placements) p.id],
-      shuffleSeed: seed,
-    );
+    final tokens = VenireExpressiveShapes.assignUniqueRandomTokens([
+      for (final p in placements) p.id,
+    ], shuffleSeed: seed);
     return [
       for (final p in placements)
-        p.copyWith(shapeToken: tokens[p.id] ?? VenireExpressiveShapes.randomToken),
+        p.copyWith(
+          shapeToken: tokens[p.id] ?? VenireExpressiveShapes.randomToken,
+        ),
     ];
   }
 
@@ -274,6 +297,7 @@ class VenireWidgetBoard extends StatefulWidget {
     WidgetSpan.compact1x1,
     WidgetSpan.wide2x1,
     WidgetSpan.medium2x2,
+    WidgetSpan.full4x1,
     WidgetSpan.expanded4x2,
   ];
 
@@ -295,6 +319,9 @@ class VenireWidgetBoard extends StatefulWidget {
   final VenireAsyncSlotPacker? asyncPacker;
   final List<WidgetSpan> cycleSpans;
   final int maxHeightSpan;
+  final bool adaptiveSizing;
+  final double minCellHeight;
+  final double maxCellHeight;
   final List<HiddenCardEntry> hiddenCards;
   final ValueChanged<String>? onRestoreCard;
   final bool Function(String id)? canRemoveCard;
@@ -309,25 +336,61 @@ class VenireWidgetBoard extends StatefulWidget {
 }
 
 class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
+  static const double _stackNavReserveHeight = 36.0;
+
   WidgetPackResult? _asyncPacked;
   int _lastPackKey = -1;
 
+  List<_BoardSlot> _buildSlots(List<VenireWidgetPlacement> visible) {
+    final groupBuckets = <String, List<VenireWidgetPlacement>>{};
+    for (final p in visible) {
+      final gid = p.groupId;
+      if (gid != null && gid.isNotEmpty) {
+        groupBuckets.putIfAbsent(gid, () => <VenireWidgetPlacement>[]).add(p);
+      }
+    }
+    final consumedGroups = <String>{};
+    final slots = <_BoardSlot>[];
+    for (final p in visible) {
+      final gid = p.groupId;
+      if (gid != null && gid.isNotEmpty) {
+        final members = groupBuckets[gid]!;
+        if (members.length > 1) {
+          if (consumedGroups.add(gid)) {
+            slots.add(
+              _BoardSlot(
+                slotId: members.first.id,
+                members: List<VenireWidgetPlacement>.unmodifiable(members),
+                groupId: gid,
+              ),
+            );
+          }
+          continue;
+        }
+      }
+      slots.add(_BoardSlot(slotId: p.id, members: [p]));
+    }
+    return slots;
+  }
+
   Future<void> _syncAsyncPack(
-    List<VenireWidgetPlacement> visiblePlacements,
+    List<_BoardSlot> slots,
+    int effectiveColumns,
   ) async {
     final packer = widget.asyncPacker;
     if (packer == null) return;
+    final leaders = [for (final s in slots) s.leader];
     final key = Object.hash(
-      widget.columns,
+      effectiveColumns,
       Object.hashAll([
-        for (final p in visiblePlacements)
+        for (final p in leaders)
           Object.hash(p.id, p.span.cols, p.span.rows, p.visible),
       ]),
     );
     if (key == _lastPackKey) return;
     _lastPackKey = key;
     try {
-      final result = await packer(visiblePlacements, widget.columns);
+      final result = await packer(leaders, effectiveColumns);
       if (!mounted || result == null || result.rects.isEmpty) return;
       setState(() => _asyncPacked = result);
     } catch (_) {
@@ -342,17 +405,80 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
           if (p.id != id) return p;
           final idx = spans.indexOf(p.span);
           final nextSpan = spans[(idx + 1) % spans.length];
-          return p.copyWith(span: nextSpan);
+          return p.copyWith(span: nextSpan, clearCustomHeight: true);
         })
         .toList(growable: false);
     widget.onUpdatePlacements(next);
   }
 
   void _updateSinglePlacement(VenireWidgetPlacement updated) {
+    final gid = updated.groupId;
     final next = widget.placements
-        .map((p) => p.id == updated.id ? updated : p)
+        .map((p) {
+          if (p.id == updated.id) return updated;
+          if (gid != null && gid.isNotEmpty && p.groupId == gid) {
+            return p.copyWith(
+              span: updated.span,
+              customHeightDp: updated.customHeightDp,
+              clearCustomHeight: updated.customHeightDp == null,
+            );
+          }
+          return p;
+        })
         .toList(growable: false);
     widget.onUpdatePlacements(next);
+  }
+
+  void _stackWidgets(String sourceId, String targetId) {
+    if (sourceId == targetId) return;
+    final target = widget.placements.where((p) => p.id == targetId).firstOrNull;
+    if (target == null) return;
+    final groupId = (target.groupId != null && target.groupId!.isNotEmpty)
+        ? target.groupId!
+        : 'stack_$targetId';
+    final next = widget.placements
+        .map((p) {
+          if (p.id == targetId) {
+            return p.copyWith(groupId: groupId);
+          }
+          if (p.id == sourceId) {
+            return p.copyWith(
+              groupId: groupId,
+              span: target.span,
+              customHeightDp: target.customHeightDp,
+              clearCustomHeight: target.customHeightDp == null,
+            );
+          }
+          return p;
+        })
+        .toList(growable: false);
+    widget.onUpdatePlacements(_cleanupSingletonGroups(next));
+  }
+
+  void _unstackWidget(String id) {
+    final next = widget.placements
+        .map((p) => p.id == id ? p.copyWith(clearGroupId: true) : p)
+        .toList(growable: false);
+    widget.onUpdatePlacements(_cleanupSingletonGroups(next));
+  }
+
+  List<VenireWidgetPlacement> _cleanupSingletonGroups(
+    List<VenireWidgetPlacement> list,
+  ) {
+    final counts = <String, int>{};
+    for (final p in list) {
+      final gid = p.groupId;
+      if (gid != null && gid.isNotEmpty) {
+        counts[gid] = (counts[gid] ?? 0) + 1;
+      }
+    }
+    return [
+      for (final p in list)
+        if (p.groupId != null && (counts[p.groupId!] ?? 0) <= 1)
+          p.copyWith(clearGroupId: true)
+        else
+          p,
+    ];
   }
 
   void _moveWidget(String id, int delta) {
@@ -366,33 +492,212 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
     widget.onUpdatePlacements(list);
   }
 
-  void _reorderFromGrid(List<GridItem> reordered) {
+  void _reorderFromGrid(List<GridItem> reordered, List<_BoardSlot> slots) {
+    final slotById = {for (final s in slots) s.slotId: s};
+    final orderedIds = <String>[];
+    for (final item in reordered) {
+      if (item.key is ValueKey<String>) {
+        final slotId = (item.key! as ValueKey<String>).value;
+        final slot = slotById[slotId];
+        if (slot != null) {
+          for (final m in slot.members) {
+            orderedIds.add(m.id);
+          }
+        } else {
+          orderedIds.add(slotId);
+        }
+      }
+    }
     final byId = {for (final p in widget.placements) p.id: p};
-    final orderedIds = <String>[
-      for (final item in reordered)
-        if (item.key is ValueKey<String>)
-          (item.key! as ValueKey<String>).value,
-    ];
+    final seen = orderedIds.toSet();
     final next = <VenireWidgetPlacement>[
       for (final id in orderedIds)
         if (byId.containsKey(id)) byId[id]!,
       for (final p in widget.placements)
-        if (!orderedIds.contains(p.id)) p,
+        if (!seen.contains(p.id)) p,
     ];
     widget.onUpdatePlacements(next);
   }
 
-  void _resizeFromGrid(Key key, int widthSpan, int heightSpan) {
+  void _resizeFromGridFree(
+    Key key,
+    int widthSpan,
+    int heightSpan,
+    double heightDp,
+    List<_BoardSlot> slots,
+  ) {
     if (key is! ValueKey<String>) return;
-    final id = key.value;
+    final slotId = key.value;
+    final slot = slots.where((s) => s.slotId == slotId).firstOrNull;
+    final memberIds = slot != null
+        ? {for (final m in slot.members) m.id}
+        : <String>{slotId};
+    final nextSpan = WidgetSpan(
+      cols: widthSpan.clamp(1, 4),
+      rows: heightSpan.clamp(1, widget.maxHeightSpan),
+    );
+    final contentHeightDp =
+        (slot != null && slot.isStacked
+                ? heightDp - _stackNavReserveHeight
+                : heightDp)
+            .clamp(96.0, 720.0);
+    final next = widget.placements
+        .map(
+          (p) => memberIds.contains(p.id)
+              ? p.copyWith(span: nextSpan, customHeightDp: contentHeightDp)
+              : p,
+        )
+        .toList(growable: false);
+    widget.onUpdatePlacements(next);
+  }
+
+  void _resizeFromGrid(
+    Key key,
+    int widthSpan,
+    int heightSpan,
+    List<_BoardSlot> slots,
+  ) {
+    if (key is! ValueKey<String>) return;
+    final slotId = key.value;
+    final slot = slots.where((s) => s.slotId == slotId).firstOrNull;
+    final memberIds = slot != null
+        ? {for (final m in slot.members) m.id}
+        : <String>{slotId};
     final nextSpan = WidgetSpan(
       cols: widthSpan.clamp(1, 4),
       rows: heightSpan.clamp(1, widget.maxHeightSpan),
     );
     final next = widget.placements
-        .map((p) => p.id == id ? p.copyWith(span: nextSpan) : p)
+        .map(
+          (p) => memberIds.contains(p.id)
+              ? p.copyWith(span: nextSpan, clearCustomHeight: true)
+              : p,
+        )
         .toList(growable: false);
     widget.onUpdatePlacements(next);
+  }
+
+  GridItem _buildGridItem({
+    required WidgetSlotRect rect,
+    required _BoardSlot? slot,
+    required ResponsiveWidgetBoardMetrics metrics,
+    required List<VenireStackCandidate> stackCandidates,
+  }) {
+    final leader =
+        slot?.leader ??
+        VenireWidgetPlacement(
+          id: rect.id,
+          span: WidgetSpan(cols: rect.colSpan, rows: rect.rowSpan),
+        );
+    final isStacked = slot != null && slot.isStacked;
+    final baseContentHeightDp =
+        leader.customHeightDp ??
+        (rect.rowSpan * metrics.cellHeight +
+            (rect.rowSpan - 1) * metrics.spacing);
+    final totalSlotHeightDp = isStacked
+        ? baseContentHeightDp + _stackNavReserveHeight
+        : baseContentHeightDp;
+    final fractionalMainAxisCells =
+        (totalSlotHeightDp + metrics.spacing) /
+        (metrics.cellHeight + metrics.spacing);
+    final slotWidthDp =
+        rect.colSpan * metrics.cellWidth + (rect.colSpan - 1) * metrics.spacing;
+
+    Widget buildMember(
+      BuildContext context,
+      VenireWidgetPlacement placement, {
+      required int stackIndex,
+      required int stackCount,
+    }) {
+      final span = WidgetSpan(cols: rect.colSpan, rows: rect.rowSpan);
+      final scope = VenireWidgetScope(
+        id: placement.id,
+        effectiveSpan: span,
+        declaredSpan: placement.span,
+        widthDp: slotWidthDp,
+        heightDp: baseContentHeightDp,
+        isEditing: widget.isEditing,
+        surfaceStyle: placement.surfaceStyle,
+        chromeMode: placement.chromeMode,
+        shapeToken: placement.shapeToken,
+        groupId: placement.groupId,
+        customHeightDp: placement.customHeightDp,
+        isStacked: stackCount > 1,
+        stackIndex: stackIndex,
+        stackCount: stackCount,
+      );
+      void openInspector() => showVenireWidgetInspector(
+        context,
+        title: widget.titleResolver?.call(placement.id) ?? placement.id,
+        placement: placement,
+        availableSpans: availableSpansForColumns(
+          supportedSpans: widget.cycleSpans,
+          columns: metrics.columns,
+        ),
+        maxColumns: metrics.columns,
+        maxRows: widget.maxHeightSpan,
+        currentResolvedHeightDp: baseContentHeightDp,
+        stackCandidates: stackCandidates,
+        onStackWith: (targetId) => _stackWidgets(placement.id, targetId),
+        onUnstack: () => _unstackWidget(placement.id),
+        onChanged: _updateSinglePlacement,
+      );
+      final editControls = VenireWidgetEditControls(
+        colSpan: rect.colSpan,
+        rowSpan: rect.rowSpan,
+        customHeightDp: placement.customHeightDp,
+        moveUpTooltip: widget.moveUpTooltip,
+        moveDownTooltip: widget.moveDownTooltip,
+        onInspect: openInspector,
+        onMoveUp: () => _moveWidget(placement.id, -1),
+        onMoveDown: () => _moveWidget(placement.id, 1),
+        onCycleSpan: () => _cycleSpan(placement.id),
+      );
+      return VenireWidgetShapeSeedScope(
+        shuffleSeed: widget.shapeShuffleSeed,
+        child: VenireWidgetInspectScope(
+          onInspect: openInspector,
+          child: widget.itemBuilder(context, scope, editControls),
+        ),
+      );
+    }
+
+    return GridItem(
+      key: ValueKey<String>(rect.id),
+      crossAxisCellCount: rect.colSpan.clamp(1, metrics.columns),
+      mainAxisCellCount: fractionalMainAxisCells,
+      logicalWidthSpan: rect.colSpan.clamp(1, metrics.columns),
+      child: KeyedSubtree(
+        key: ValueKey('${widget.slotKeyPrefix}${rect.id}'),
+        child: Builder(
+          builder: (context) {
+            if (!isStacked) {
+              return buildMember(context, leader, stackIndex: 0, stackCount: 1);
+            }
+            return VenireWidgetStack(
+              stackId: slot.groupId ?? slot.slotId,
+              isEditing: widget.isEditing,
+              expandContent: true,
+              entries: [
+                for (var i = 0; i < slot.members.length; i++)
+                  VenireWidgetStackEntry(
+                    id: slot.members[i].id,
+                    title:
+                        widget.titleResolver?.call(slot.members[i].id) ??
+                        slot.members[i].id,
+                    child: buildMember(
+                      context,
+                      slot.members[i],
+                      stackIndex: i,
+                      stackCount: slot.members.length,
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
   }
 
   @override
@@ -400,35 +705,66 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
     final visible = widget.placements
         .where((p) => p.visible)
         .toList(growable: false);
-    final placementById = {for (final p in visible) p.id: p};
-    _syncAsyncPack(visible);
-    final packed =
-        (_asyncPacked != null &&
-            _asyncPacked!.columns == widget.columns &&
-            _asyncPacked!.rects.length == visible.length)
-        ? _asyncPacked!
-        : packWidgetSlots(
-            items: [for (final p in visible) (id: p.id, span: p.span)],
-            columns: widget.columns,
-          );
+    final slots = _buildSlots(visible);
+    final slotById = {for (final s in slots) s.slotId: s};
+    final stackCandidates = <VenireStackCandidate>[
+      for (final p in visible)
+        (
+          id: p.id,
+          title: widget.titleResolver?.call(p.id) ?? p.id,
+          groupId: p.groupId,
+        ),
+    ];
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final totalW = constraints.maxWidth;
-        final cellW =
-            (totalW - widget.spacing * (widget.columns - 1)) / widget.columns;
+        final rawTotalW = constraints.maxWidth;
+        final totalW = rawTotalW.isFinite && rawTotalW > 0 ? rawTotalW : 360.0;
+        final metrics = widget.adaptiveSizing
+            ? resolveResponsiveBoardMetrics(
+                availableWidth: totalW,
+                preferredColumns: widget.columns,
+                baseCellHeight: widget.cellHeight,
+                spacing: widget.spacing,
+                minCellHeight: widget.minCellHeight,
+                maxCellHeight: widget.maxCellHeight,
+              )
+            : ResponsiveWidgetBoardMetrics(
+                columns: widget.columns,
+                cellHeight: widget.cellHeight,
+                spacing: widget.spacing,
+                cellWidth:
+                    ((totalW - widget.spacing * (widget.columns - 1)) /
+                            widget.columns)
+                        .clamp(112.0, 480.0),
+              );
+
+        _syncAsyncPack(slots, metrics.columns);
+        final packed =
+            (_asyncPacked != null &&
+                _asyncPacked!.columns == metrics.columns &&
+                _asyncPacked!.rects.length == slots.length &&
+                _asyncPacked!.rects.every((r) => slotById.containsKey(r.id)))
+            ? _asyncPacked!
+            : packWidgetSlots(
+                items: [
+                  for (final s in slots) (id: s.slotId, span: s.leader.span),
+                ],
+                columns: metrics.columns,
+              );
+
         final band = WorkspaceGridBand.of(totalW);
         return WorkspaceCardMetrics(
-          unitHeight: widget.cellHeight,
-          crossAxisCount: widget.columns,
+          unitHeight: metrics.cellHeight,
+          crossAxisCount: metrics.columns,
           band: band,
           child: SuperGrid(
             key: widget.gridKey,
             editing: widget.isEditing,
-            crossAxisCount: widget.columns,
-            mainAxisSpacing: widget.spacing,
-            crossAxisSpacing: widget.spacing,
-            mainAxisExtent: widget.cellHeight,
+            crossAxisCount: metrics.columns,
+            mainAxisSpacing: metrics.spacing,
+            crossAxisSpacing: metrics.spacing,
+            mainAxisExtent: metrics.cellHeight,
             maxHeightSpan: (_) => widget.maxHeightSpan,
             hiddenCards: widget.hiddenCards,
             onRestoreCard: widget.onRestoreCard,
@@ -444,73 +780,18 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
                       widget.onRemoveCard!(key.value);
                     }
                   },
-            onChanged: _reorderFromGrid,
-            onResizeCard: _resizeFromGrid,
+            onChanged: (reordered) => _reorderFromGrid(reordered, slots),
+            onResizeCard: (key, w, h) => _resizeFromGrid(key, w, h, slots),
+            onResizeCardFree: (key, w, h, hDp) =>
+                _resizeFromGridFree(key, w, h, hDp, slots),
             onToggleEditing: widget.onToggleEditing,
             children: [
               for (final rect in packed.rects)
-                GridItem(
-                  key: ValueKey<String>(rect.id),
-                  crossAxisCellCount: rect.colSpan.clamp(1, widget.columns),
-                  mainAxisCellCount: rect.rowSpan.toDouble(),
-                  logicalWidthSpan: rect.colSpan.clamp(1, 4),
-                  child: KeyedSubtree(
-                    key: ValueKey('${widget.slotKeyPrefix}${rect.id}'),
-                    child: Builder(
-                      builder: (context) {
-                        final span = WidgetSpan(
-                          cols: rect.colSpan,
-                          rows: rect.rowSpan,
-                        );
-                        final placement =
-                            placementById[rect.id] ??
-                            VenireWidgetPlacement(id: rect.id, span: span);
-                        final scope = VenireWidgetScope(
-                          id: rect.id,
-                          effectiveSpan: span,
-                          declaredSpan: placement.span,
-                          widthDp:
-                              rect.colSpan * cellW +
-                              (rect.colSpan - 1) * widget.spacing,
-                          heightDp:
-                              rect.rowSpan * widget.cellHeight +
-                              (rect.rowSpan - 1) * widget.spacing,
-                          isEditing: widget.isEditing,
-                          surfaceStyle: placement.surfaceStyle,
-                          chromeMode: placement.chromeMode,
-                          shapeToken: placement.shapeToken,
-                          groupId: placement.groupId,
-                        );
-                        void openInspector() => showVenireWidgetInspector(
-                          context,
-                          title: widget.titleResolver?.call(rect.id) ?? rect.id,
-                          placement: placement,
-                          availableSpans: availableSpansForColumns(
-                            supportedSpans: widget.cycleSpans,
-                            columns: widget.columns,
-                          ),
-                          onChanged: _updateSinglePlacement,
-                        );
-                        final editControls = VenireWidgetEditControls(
-                          colSpan: rect.colSpan,
-                          rowSpan: rect.rowSpan,
-                          moveUpTooltip: widget.moveUpTooltip,
-                          moveDownTooltip: widget.moveDownTooltip,
-                          onInspect: openInspector,
-                          onMoveUp: () => _moveWidget(rect.id, -1),
-                          onMoveDown: () => _moveWidget(rect.id, 1),
-                          onCycleSpan: () => _cycleSpan(rect.id),
-                        );
-                        return VenireWidgetShapeSeedScope(
-                          shuffleSeed: widget.shapeShuffleSeed,
-                          child: VenireWidgetInspectScope(
-                            onInspect: openInspector,
-                            child: widget.itemBuilder(context, scope, editControls),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
+                _buildGridItem(
+                  rect: rect,
+                  slot: slotById[rect.id],
+                  metrics: metrics,
+                  stackCandidates: stackCandidates,
                 ),
             ],
           ),
