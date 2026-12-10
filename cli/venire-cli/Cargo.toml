@@ -14,3 +14,4 @@ rossi-cli.workspace = true
 tokio.workspace = true
 venire-cli-core.workspace = true
 venire-cli-cross.workspace = true
+venire_state_core = { path = "../../core/venire_state_core" }

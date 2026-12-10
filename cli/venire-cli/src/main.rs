@@ -103,4 +103,54 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&tmp_freya);
     }
+
+    #[test]
+    fn venire_cli_drives_venire_state_core_without_ffi() {
+        use std::sync::Arc;
+        use venire_state_core::{
+            AccountProfile, AccountSyncEvent, HostDispatchMode, LibraryGuardEvent,
+            NoopHostHandler, NovelProgressEvent, RuntimeConfig, VenireEvent, VenireStateRuntime,
+        };
+
+        let runtime = VenireStateRuntime::new(
+            Arc::new(NoopHostHandler),
+            RuntimeConfig {
+                host_mode: HostDispatchMode::Buffered,
+                ..RuntimeConfig::default()
+            },
+        );
+        runtime
+            .dispatch(VenireEvent::AccountSync(AccountSyncEvent::UpsertAccount {
+                profile: AccountProfile {
+                    account_id: "cli:1".into(),
+                    display_name: "CLI User".into(),
+                    provider: "pixiv".into(),
+                },
+                activate: true,
+            }))
+            .expect("upsert account");
+        runtime
+            .dispatch(VenireEvent::LibraryGuard(LibraryGuardEvent::SetKept {
+                key: "pixiv:42".into(),
+                kept: true,
+            }))
+            .expect("set kept");
+        let rev = runtime
+            .dispatch(VenireEvent::NovelProgress(
+                NovelProgressEvent::UpdateProgress {
+                    novel_id: "novel:9".into(),
+                    chapter_index: 1,
+                    char_offset: 120,
+                    total_chars: Some(240),
+                    progress: 0.5,
+                },
+            ))
+            .expect("update novel progress");
+
+        let snap = runtime.view();
+        assert_eq!(rev, 3);
+        assert_eq!(snap.revision, 3);
+        assert!(snap.data.library_guard.kept_keys.contains(&"pixiv:42".to_string()));
+        assert_eq!(snap.data.novel_progress.total_tracked, 1);
+    }
 }
