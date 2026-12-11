@@ -4,6 +4,7 @@ import 'package:venire_contracts/venire_contracts.dart';
 
 import 'fushi_novel_reader_preferences.dart';
 
+import 'package:venire_design_system/venire_design_system.dart';
 /// 从正文解析出的目录节点（支持 Pixiv `[chapter:...]`、`[newpage]` 与常见中英文章节标题）。
 class FushiNovelOutlineEntry {
   const FushiNovelOutlineEntry({
@@ -123,10 +124,7 @@ class FushiReaderExpressiveSheet extends StatelessWidget {
                                   onPressed: onClose,
                                   visualDensity: VisualDensity.compact,
                                   tooltip: '关闭',
-                                  icon: const Icon(
-                                    Icons.close_rounded,
-                                    size: 18,
-                                  ),
+                                  icon: const GlyphIcon(AppGlyphs.close, size: 18),
                                 ),
                               ],
                             ),
@@ -348,11 +346,7 @@ class FushiNovelOutlinePanel extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 18,
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  GlyphIcon(AppGlyphs.chevronForward, size: 18, color: scheme.onSurfaceVariant),
                 ],
               ),
             ),
@@ -422,11 +416,11 @@ class _FushiNovelSearchPanelState extends State<FushiNovelSearchPanel> {
           controller: _controller,
           decoration: InputDecoration(
             hintText: '搜索正文关键词',
-            prefixIcon: const Icon(Icons.search_rounded, size: 20),
+            prefixIcon: const GlyphIcon(AppGlyphs.search, size: 20),
             suffixIcon: query.isEmpty
                 ? null
                 : IconButton(
-                    icon: const Icon(Icons.clear_rounded, size: 18),
+                    icon: const GlyphIcon(AppGlyphs.close, size: 18),
                     onPressed: () {
                       _controller.clear();
                       widget.onQueryChanged('');
@@ -557,7 +551,7 @@ class FushiNovelMorePanel extends StatelessWidget {
                 children: [
                   SwitchListTile(
                     key: const ValueKey('fushi_more_tap_translate_switch'),
-                    secondary: const Icon(Icons.translate_rounded, size: 20),
+                    secondary: const GlyphIcon(AppGlyphs.translate, size: 20),
                     title: const Text('点击段落触发窗口翻译'),
                     subtitle: const Text('开启后轻点任意段落呼出悬浮译文窗；平时也可划词触发'),
                     value: preferences.tapToTranslateEnabled,
@@ -571,10 +565,7 @@ class FushiNovelMorePanel extends StatelessWidget {
                   ),
                   SwitchListTile(
                     key: const ValueKey('fushi_more_auto_scroll_switch'),
-                    secondary: const Icon(
-                      Icons.slow_motion_video_rounded,
-                      size: 20,
-                    ),
+                    secondary: const GlyphIcon(AppGlyphs.speed, size: 20),
                     title: const Text('自动滚动阅读'),
                     subtitle: const Text('以柔和匀速自动向下推进正文'),
                     value: autoScrollEnabled,
@@ -594,12 +585,12 @@ class FushiNovelMorePanel extends StatelessWidget {
                     onClose();
                     onOpenTranslateNow();
                   },
-                  icon: const Icon(Icons.g_translate_rounded, size: 18),
+                  icon: const GlyphIcon(AppGlyphs.translate, size: 18),
                   label: const Text('打开窗口翻译'),
                 ),
                 FilledButton.tonalIcon(
                   onPressed: onAddBookmark,
-                  icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+                  icon: const GlyphIcon(AppGlyphs.bookmark, size: 18),
                   label: const Text('添加当前书签'),
                 ),
                 FilledButton.tonalIcon(
@@ -609,7 +600,7 @@ class FushiNovelMorePanel extends StatelessWidget {
                       const SnackBar(content: Text('已复制全文到剪贴板')),
                     );
                   },
-                  icon: const Icon(Icons.copy_all_rounded, size: 18),
+                  icon: const GlyphIcon(AppGlyphs.copy, size: 18),
                   label: const Text('复制全文'),
                 ),
                 if (delegate?.onOpenAuthor != null)
@@ -618,7 +609,7 @@ class FushiNovelMorePanel extends StatelessWidget {
                       onClose();
                       delegate!.onOpenAuthor!.call();
                     },
-                    icon: const Icon(Icons.person_outline_rounded, size: 18),
+                    icon: const GlyphIcon(AppGlyphs.account, size: 18),
                     label: const Text('打开作者页'),
                   ),
               ],
@@ -653,7 +644,7 @@ class FushiNovelMorePanel extends StatelessWidget {
                         onClose();
                       },
                       trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                        icon: const GlyphIcon(AppGlyphs.delete, size: 18),
                         onPressed: () => onDeleteBookmark(mark.id),
                       ),
                     ),
@@ -725,11 +716,7 @@ class FushiNovelTranslateCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(
-                    Icons.translate_rounded,
-                    size: 18,
-                    color: scheme.primary,
-                  ),
+                  GlyphIcon(AppGlyphs.translate, size: 18, color: scheme.primary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -748,13 +735,13 @@ class FushiNovelTranslateCard extends StatelessWidget {
                         const SnackBar(content: Text('已复制选中片段')),
                       );
                     },
-                    icon: const Icon(Icons.copy_rounded, size: 18),
+                    icon: const GlyphIcon(AppGlyphs.copy, size: 18),
                   ),
                   IconButton(
                     tooltip: '关闭窗口翻译',
                     visualDensity: VisualDensity.compact,
                     onPressed: onClose,
-                    icon: const Icon(Icons.close_rounded, size: 18),
+                    icon: const GlyphIcon(AppGlyphs.close, size: 18),
                   ),
                 ],
               ),
