@@ -1,0 +1,248 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'venire_detail_media_mode.dart';
+import 'venire_detail_thumbnail_strip.dart';
+
+/// 共享多图切换区外观自定义弹窗结果（同时覆盖模式/位置与缩略条外观）。
+@immutable
+class VenireSideDetailAppearance {
+  const VenireSideDetailAppearance({
+    required this.config,
+    required this.thumbnailSettings,
+  });
+
+  final VenireSideDetailConfig config;
+  final VenireThumbnailBarSettings thumbnailSettings;
+}
+
+/// 领域无关的多图切换区外观自定义弹窗（内置真实 [VenireDetailThumbnailStrip] 实时预览）。
+///
+/// Rossi、泳道或任何没有自定义设置弹窗的宿主都可直接调用，立即获得与 Ptilo CMP 对等的能力。
+Future<VenireSideDetailAppearance?> showVenireSideDetailCustomizeSheet(
+  BuildContext context, {
+  required VenireSideDetailConfig initialConfig,
+  required VenireThumbnailBarSettings initialThumbnailSettings,
+  required ValueChanged<VenireSideDetailAppearance> onChanged,
+  String title = '多图切换区外观',
+  String resetLabel = '恢复默认',
+  String doneLabel = '完成',
+}) {
+  var config = initialConfig;
+  var thumb = initialThumbnailSettings;
+  var previewPage = 0;
+
+  void emit() {
+    onChanged(
+      VenireSideDetailAppearance(config: config, thumbnailSettings: thumb),
+    );
+  }
+
+  return showModalBottomSheet<VenireSideDetailAppearance>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    useSafeArea: true,
+    builder: (sheetCtx) => StatefulBuilder(
+      builder: (ctx, setState) {
+        final scheme = Theme.of(ctx).colorScheme;
+        final tt = Theme.of(ctx).textTheme;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: tt.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        setState(() {
+                          config = VenireSideDetailConfig(
+                            tabsMinWidth: initialConfig.tabsMinWidth,
+                          );
+                          thumb = const VenireThumbnailBarSettings();
+                        });
+                        emit();
+                      },
+                      child: Text(resetLabel),
+                    ),
+                    FilledButton.tonal(
+                      onPressed: () => Navigator.of(sheetCtx).pop(
+                        VenireSideDetailAppearance(
+                          config: config,
+                          thumbnailSettings: thumb,
+                        ),
+                      ),
+                      child: Text(doneLabel),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerLowest,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: scheme.outlineVariant.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Center(
+                    child: VenireDetailThumbnailStrip(
+                      pageCount: 9,
+                      activePage: previewPage,
+                      settings: thumb,
+                      onSelectPage: (i) => setState(() => previewPage = i),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text('切换模式', style: tt.labelLarge),
+                const SizedBox(height: 8),
+                SegmentedButton<VenireDetailMediaMode>(
+                  segments: const [
+                    ButtonSegment(
+                      value: VenireDetailMediaMode.auto,
+                      label: Text('自动'),
+                    ),
+                    ButtonSegment(
+                      value: VenireDetailMediaMode.tabs,
+                      label: Text('标签页'),
+                    ),
+                    ButtonSegment(
+                      value: VenireDetailMediaMode.strip,
+                      label: Text('缩略条'),
+                    ),
+                  ],
+                  selected: {config.mediaMode},
+                  onSelectionChanged: (s) {
+                    setState(
+                      () => config = config.copyWith(mediaMode: s.first),
+                    );
+                    emit();
+                  },
+                ),
+                const SizedBox(height: 14),
+                Text('标签栏位置', style: tt.labelLarge),
+                const SizedBox(height: 8),
+                SegmentedButton<VenireDetailTabsPlacement>(
+                  segments: const [
+                    ButtonSegment(
+                      value: VenireDetailTabsPlacement.overlay,
+                      label: Text('画布内嵌'),
+                    ),
+                    ButtonSegment(
+                      value: VenireDetailTabsPlacement.outside,
+                      label: Text('画布下方'),
+                    ),
+                  ],
+                  selected: {config.tabsPlacement},
+                  onSelectionChanged: (s) {
+                    setState(
+                      () => config = config.copyWith(tabsPlacement: s.first),
+                    );
+                    emit();
+                  },
+                ),
+                const SizedBox(height: 14),
+                Text('缩略条容器风格', style: tt.labelLarge),
+                const SizedBox(height: 8),
+                SegmentedButton<VenireThumbnailContainerStyle>(
+                  segments: const [
+                    ButtonSegment(
+                      value: VenireThumbnailContainerStyle.capsule,
+                      label: Text('胶囊'),
+                    ),
+                    ButtonSegment(
+                      value: VenireThumbnailContainerStyle.roundedCard,
+                      label: Text('卡片'),
+                    ),
+                    ButtonSegment(
+                      value: VenireThumbnailContainerStyle.translucentGlass,
+                      label: Text('毛玻璃'),
+                    ),
+                    ButtonSegment(
+                      value: VenireThumbnailContainerStyle.seamlessFlat,
+                      label: Text('极简'),
+                    ),
+                  ],
+                  selected: {thumb.containerStyle},
+                  onSelectionChanged: (s) {
+                    setState(
+                      () => thumb = thumb.copyWith(containerStyle: s.first),
+                    );
+                    emit();
+                  },
+                ),
+                const SizedBox(height: 14),
+                Text('缩略图形状', style: tt.labelLarge),
+                const SizedBox(height: 8),
+                SegmentedButton<VenireThumbnailItemShape>(
+                  segments: const [
+                    ButtonSegment(
+                      value: VenireThumbnailItemShape.expressiveMorph,
+                      label: Text('动态形变'),
+                    ),
+                    ButtonSegment(
+                      value: VenireThumbnailItemShape.circle,
+                      label: Text('圆形'),
+                    ),
+                    ButtonSegment(
+                      value: VenireThumbnailItemShape.roundedSquare,
+                      label: Text('圆角方'),
+                    ),
+                  ],
+                  selected: {thumb.itemShape},
+                  onSelectionChanged: (s) {
+                    setState(() => thumb = thumb.copyWith(itemShape: s.first));
+                    emit();
+                  },
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Text('缩略图尺寸', style: tt.labelLarge),
+                    const Spacer(),
+                    Text('${thumb.thumbnailSize.round()} dp'),
+                  ],
+                ),
+                Slider(
+                  value: thumb.thumbnailSize.clamp(32, 56),
+                  min: 32,
+                  max: 56,
+                  divisions: 12,
+                  onChanged: (v) {
+                    setState(
+                      () => thumb = thumb.copyWith(
+                        thumbnailSize: v.roundToDouble(),
+                      ),
+                    );
+                    emit();
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('显示页码角标'),
+                  value: thumb.showPageIndicator,
+                  onChanged: (v) {
+                    setState(() => thumb = thumb.copyWith(showPageIndicator: v));
+                    emit();
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}

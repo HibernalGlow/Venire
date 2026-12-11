@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:venire_design_system/venire_design_system.dart';
 /// 页码角标位置（对齐 CMP `ThumbnailPageIndicatorPosition`）。
