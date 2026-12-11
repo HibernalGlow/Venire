@@ -4,12 +4,19 @@ version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 
+[features]
+default = []
+# In-process GGUF translation via the shared Freya model runtime (needs cmake).
+gguf = ["dep:venire-model-runtime", "venire-model-runtime/llama"]
+metal = ["gguf", "venire-model-runtime/metal"]
+
 [dependencies]
 futures-util = "0.3"
 reqwest = { version = "0.13", default-features = false, features = ["form", "json", "rustls"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
+venire-model-runtime = { path = "../venire_model_runtime", optional = true }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt"] }
