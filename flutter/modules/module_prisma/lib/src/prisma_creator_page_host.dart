@@ -28,6 +28,8 @@ void registerPrismaCreatorPageHosts(ContentSourceRegistry registry) {
         creatorId: request.creatorId,
       ),
       name: request.name,
+      onOpenWork: request.onOpenWork,
+      onBack: request.onBack,
     );
   });
 }
@@ -38,11 +40,15 @@ class _PrismaCreatorProfileHost extends StatefulWidget {
     required this.source,
     required this.creator,
     required this.name,
+    this.onOpenWork,
+    this.onBack,
   });
 
   final PawchiveSourceAdapter source;
   final CreatorRef creator;
   final String name;
+  final void Function(Object work, List<Object> all)? onOpenWork;
+  final VoidCallback? onBack;
 
   @override
   State<_PrismaCreatorProfileHost> createState() =>
@@ -66,7 +72,14 @@ class _PrismaCreatorProfileHostState extends State<_PrismaCreatorProfileHost> {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
-  void _openDetail(BuildContext ctx, MediaWork work) {
+  void _openDetail(BuildContext ctx, MediaWork work, [List<MediaWork>? all]) {
+    // 宿主（Ptilo）接管时直接打开宿主现有的详情页，不再另推一套。
+    final hostOpen = widget.onOpenWork;
+    if (hostOpen != null) {
+      hostOpen(work, all ?? [work]);
+      return;
+    }
+    if (VenireCreatorPageHost.openWork(work, all)) return;
     Navigator.of(ctx).push(
       MaterialPageRoute<void>(
         builder: (_) =>
@@ -81,9 +94,10 @@ class _PrismaCreatorProfileHostState extends State<_PrismaCreatorProfileHost> {
       catalog: _bridge,
       creator: widget.creator,
       initialName: widget.name.isEmpty ? null : widget.name,
-      onOpenWork: (ctx, work, all) => _openDetail(ctx, work),
-      onPlayVideo: _openDetail,
+      onOpenWork: _openDetail,
+      onPlayVideo: (ctx, work) => _openDetail(ctx, work),
       onOpenLink: _openLink,
+      onBack: widget.onBack,
     );
   }
 }
