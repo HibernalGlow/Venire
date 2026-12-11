@@ -58,8 +58,17 @@ class VideoPageTarget {
   bool get playable => true;
 }
 
-bool _isNetworkPath(String path) =>
-    path.startsWith('http://') || path.startsWith('https://');
+bool _isNetworkPath(String path) {
+  final lower = path.trim().toLowerCase();
+  return lower.startsWith('http://') ||
+      lower.startsWith('https://') ||
+      lower.startsWith('rtsp://') ||
+      lower.startsWith('rtmp://') ||
+      lower.startsWith('rtmps://') ||
+      lower.startsWith('mms://') ||
+      lower.startsWith('udp://') ||
+      lower.startsWith('rtp://');
+}
 
 class VideoPageSettings {
   const VideoPageSettings({
@@ -887,7 +896,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
                           .closeButtonTooltip,
                       variant: M3EIconButtonVariant.tonal,
                       size: M3EIconButtonSize.xs,
-                      icon: const Icon(Icons.close),
+                      icon: const GlyphIcon(AppGlyphs.close),
                       onPressed: () => setState(() => _pip = false),
                     ),
                   ),
