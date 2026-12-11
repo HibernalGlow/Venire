@@ -65,6 +65,67 @@ void main() {
       expect(kotlin.invocations, 0);
     },
   );
+
+  test(
+    'cloud providers return typed Rust errors without Kotlin fallback',
+    skip: library == null ? 'Set PTILO_RUST_LIB to a rebuilt library' : false,
+    () async {
+      final kotlin = _NoKotlin();
+      final transport = PtiloBackendRouter(
+        rustTransport: PtiloRustFrbTransport(libraryPath: library),
+        kotlinTransport: kotlin,
+        config: PtiloBackendRoutingConfig.singleRustFirst,
+      );
+      addTearDown(transport.disconnect);
+      for (final (params, code) in [
+        (
+          {'provider': 'index_translate', 'target': 'xx'},
+          'TRANSLATION_UNSUPPORTED_LANGUAGE',
+        ),
+        (
+          {'provider': 'baidu', 'appId': '', 'secret': 'dummy'},
+          'TRANSLATION_CREDENTIALS',
+        ),
+        ({'provider': 'microsoft', 'key': ''}, 'TRANSLATION_CREDENTIALS'),
+      ]) {
+        final result = await transport.invoke('translation.translate', {
+          'target': 'en',
+          'texts': ['test'],
+          ...params,
+        });
+        expect(result.backend, 'rust-frb-2.12.0');
+        expect(result.error?.code, code);
+        expect(result.error?.retryable, false);
+      }
+      expect(kotlin.invocations, 0);
+    },
+  );
+
+  test(
+    'public Index Translate returns a real translation without credentials',
+    skip:
+        library == null || Platform.environment['PTILO_TEST_LIVE_INDEX'] != '1'
+        ? 'Set PTILO_RUST_LIB and opt in with PTILO_TEST_LIVE_INDEX=1'
+        : false,
+    () async {
+      final kotlin = _NoKotlin();
+      final transport = PtiloBackendRouter(
+        rustTransport: PtiloRustFrbTransport(libraryPath: library),
+        kotlinTransport: kotlin,
+        config: PtiloBackendRoutingConfig.singleRustFirst,
+      );
+      addTearDown(transport.disconnect);
+      final result = await PtiloCoreClient(transport: transport)
+          .translateTexts({
+            'provider': 'index_translate',
+            'target': 'zh-CN',
+            'texts': ['Hello, world!'],
+          });
+      expect(result.single, contains('世界'));
+      expect(kotlin.invocations, 0);
+    },
+    timeout: const Timeout(Duration(seconds: 130)),
+  );
 }
 
 final class _NoKotlin implements PtiloCoreTransport {

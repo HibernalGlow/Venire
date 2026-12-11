@@ -8,8 +8,10 @@ use reqwest::{Client, RequestBuilder, Url};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-// Same public, keyless endpoint used by the CMP GoogleWebTranslator.
+mod cloud;
 mod gguf;
+
+pub use cloud::{IndexModel, Secret};
 
 const GOOGLE: &str = "https://translate.googleapis.com/translate_a/single";
 
@@ -17,6 +19,23 @@ const GOOGLE: &str = "https://translate.googleapis.com/translate_a/single";
 #[serde(tag = "provider", rename_all = "snake_case")]
 pub enum Provider {
     Google,
+    #[serde(rename_all = "camelCase")]
+    Baidu {
+        app_id: Secret,
+        secret: Secret,
+    },
+    #[serde(rename_all = "camelCase")]
+    IndexTranslate {
+        #[serde(default)]
+        model: IndexModel,
+        #[serde(default)]
+        enable_thinking: bool,
+    },
+    #[serde(rename_all = "camelCase")]
+    Microsoft {
+        key: Secret,
+        region: Option<String>,
+    },
     #[serde(rename_all = "camelCase")]
     LocalModel {
         base_url: String,
@@ -47,6 +66,14 @@ pub enum Error {
     Transport,
     #[error("translation provider returned HTTP {0}")]
     Http(u16),
+    #[error("translation provider credentials were rejected or are missing")]
+    Credentials,
+    #[error("translation provider has rate limited the request or exhausted its quota")]
+    RateLimited,
+    #[error("translation provider does not support this language")]
+    UnsupportedLanguage,
+    #[error("translation provider rejected the request (code {0})")]
+    Provider(u32),
     #[error("translation provider did not return a valid translation")]
     InvalidResponse,
 }
@@ -68,11 +95,24 @@ impl Translator {
         google_url: &str,
     ) -> Result<Vec<String>, Error> {
         request.validate()?;
-        if let Provider::Gguf { models_dir, model_id } = &request.provider {
+        if let Some(result) = self
+            .translate_cloud(request, &cloud::Endpoints::PUBLIC)
+            .await
+        {
+            return result;
+        }
+        if let Provider::Gguf {
+            models_dir,
+            model_id,
+        } = &request.provider
+        {
             return gguf::translate(models_dir, model_id, request).await;
         }
         let local = match &request.provider {
-            Provider::Gguf { .. } => unreachable!(),
+            Provider::Gguf { .. }
+            | Provider::Baidu { .. }
+            | Provider::IndexTranslate { .. }
+            | Provider::Microsoft { .. } => unreachable!(),
             Provider::Google => None,
             Provider::LocalModel { base_url, model } => {
                 if model.trim().is_empty() || model.len() > 256 {
@@ -185,6 +225,10 @@ fn local_endpoint(base: &str) -> Result<Url, Error> {
 }
 
 async fn response(builder: RequestBuilder) -> Result<Value, Error> {
+    bounded_response(builder, 1024 * 1024).await
+}
+
+async fn bounded_response(builder: RequestBuilder, max_bytes: usize) -> Result<Value, Error> {
     let mut response = builder.send().await.map_err(|_| Error::Transport)?;
     if !response.status().is_success() {
         return Err(Error::Http(response.status().as_u16()));
@@ -192,7 +236,7 @@ async fn response(builder: RequestBuilder) -> Result<Value, Error> {
     // Bound allocation even if the configured server sends a chunked response.
     let mut data = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(|_| Error::Transport)? {
-        if data.len() + chunk.len() > 1024 * 1024 {
+        if data.len() + chunk.len() > max_bytes {
             return Err(Error::InvalidResponse);
         }
         data.extend_from_slice(&chunk);

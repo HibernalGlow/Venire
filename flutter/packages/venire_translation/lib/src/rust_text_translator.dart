@@ -12,6 +12,33 @@ final class RustTextTranslator {
   Future<List<String>> google(TranslationRequest request) =>
       _invoke({...request.toJson(), 'provider': 'google'});
 
+  TranslationBackend baidu({required String appId, required String secret}) =>
+      (request) => _invoke({
+        ...request.toJson(),
+        'provider': 'baidu',
+        'appId': appId,
+        'secret': secret,
+      });
+
+  TranslationBackend indexTranslate({
+    String? model,
+    bool enableThinking = false,
+  }) =>
+      (request) => _invoke({
+        ...request.toJson(),
+        'provider': 'index_translate',
+        if (model != null) 'model': model,
+        'enableThinking': enableThinking,
+      });
+
+  TranslationBackend microsoft({required String key, String? region}) =>
+      (request) => _invoke({
+        ...request.toJson(),
+        'provider': 'microsoft',
+        'key': key,
+        if (region != null && region.isNotEmpty) 'region': region,
+      });
+
   TranslationBackend localModel({
     required String baseUrl,
     required String model,
