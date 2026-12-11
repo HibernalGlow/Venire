@@ -8,13 +8,12 @@ import 'package:venire_settings_kit/src/venire_settings_scroll_spy.dart';
 import 'package:venire_settings_kit/src/venire_settings_section.dart';
 
 /// 可选自定义分组图标构建器（供 Rossi 渲染自定义 `GlyphIcon` 等）。
-typedef VenireSettingSectionIconBuilder =
-    Widget? Function(
-      BuildContext context,
-      VenireSettingSectionSpec spec,
-      Color color,
-      double size,
-    );
+typedef VenireSettingSectionIconBuilder = Widget? Function(
+  BuildContext context,
+  VenireSettingSectionSpec spec,
+  Color color,
+  double size,
+);
 
 /// 移动端与长设置页顶部的 MD3 Expressive「吸顶可展开目录胶囊（Sticky Outline Pill）」。
 ///
@@ -356,10 +355,7 @@ class _VenireSettingStickyOutlineBarState
         constraints: BoxConstraints(
           minWidth: menuWidth,
           maxWidth: menuWidth,
-          maxHeight: math.min(
-            360.0,
-            MediaQuery.sizeOf(context).height * 0.55,
-          ),
+          maxHeight: math.min(360.0, MediaQuery.sizeOf(context).height * 0.55),
         ),
         child: Container(
           key: const ValueKey('setting-sticky-outline-menu'),
