@@ -10,23 +10,36 @@ enum VenireDetailMediaMode {
   strip,
 }
 
+/// tabs 模式下标签栏的位置。
+enum VenireDetailTabsPlacement {
+  /// 半透明胶囊叠加在图片左上角（默认）。
+  overlay,
+
+  /// 放在图片外：宿主经 `outsideTabsBuilder` 指定详情页区域，缺省置于图片下方。
+  outside,
+}
+
 /// 宿主提供的配置。阈值不设默认值：各宿主传入自己已有的断点
 /// （Ptilo 640 = 紧凑判断；Rossi 760 = 内联详情双栏判断）。
 class VenireSideDetailConfig {
   const VenireSideDetailConfig({
     required this.tabsMinWidth,
     this.mediaMode = VenireDetailMediaMode.auto,
+    this.tabsPlacement = VenireDetailTabsPlacement.overlay,
   });
 
   final double tabsMinWidth;
   final VenireDetailMediaMode mediaMode;
+  final VenireDetailTabsPlacement tabsPlacement;
 
   VenireSideDetailConfig copyWith({
     double? tabsMinWidth,
     VenireDetailMediaMode? mediaMode,
+    VenireDetailTabsPlacement? tabsPlacement,
   }) => VenireSideDetailConfig(
     tabsMinWidth: tabsMinWidth ?? this.tabsMinWidth,
     mediaMode: mediaMode ?? this.mediaMode,
+    tabsPlacement: tabsPlacement ?? this.tabsPlacement,
   );
 }
 
