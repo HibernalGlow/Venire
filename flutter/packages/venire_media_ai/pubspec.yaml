@@ -1,0 +1,25 @@
+name: venire_media_ai
+description: Venire 共享端侧媒体 AI（Shaft ncnn CLI：Real-CUGAN / Real-ESRGAN 超分、rembg 抠图、RIFE 补帧）。模型统一存放在 .freya/shared/models，由宿主注入目录；Rossi / Ptilo / unified 共用。
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  path: ^1.9.0
+  crypto: ^3.0.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.venire.media_ai
+        pluginClass: VenireMediaAiPlugin
