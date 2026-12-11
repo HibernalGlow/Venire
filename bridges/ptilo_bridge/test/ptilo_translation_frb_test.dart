@@ -67,6 +67,122 @@ void main() {
   );
 
   test(
+    'Rust FRB splits, distributes and falls back only for a failed segment',
+    skip: library == null ? 'Set PTILO_RUST_LIB to a rebuilt library' : false,
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final calls = <(String, String)>[];
+      server.listen((request) async {
+        final body = jsonDecode(await utf8.decoder.bind(request).join()) as Map;
+        final model = body['model'] as String;
+        final text = (body['messages'] as List).last['content'] as String;
+        calls.add((model, text));
+        request.response.headers.contentType = ContentType.json;
+        if (text == 'second' && model == 'peer') {
+          request.response.statusCode = 503;
+        } else {
+          request.response.write(
+            jsonEncode({
+              'choices': [
+                {
+                  'message': {'content': text.toUpperCase()},
+                },
+              ],
+            }),
+          );
+        }
+        await request.response.close();
+      });
+      final kotlin = _NoKotlin();
+      final transport = PtiloBackendRouter(
+        rustTransport: PtiloRustFrbTransport(libraryPath: library),
+        kotlinTransport: kotlin,
+        config: PtiloBackendRoutingConfig.singleRustFirst,
+      );
+      addTearDown(transport.disconnect);
+      final client = PtiloCoreClient(transport: transport);
+      final payload = <String, Object?>{
+        'target': 'ja',
+        'texts': ['first\n\nsecond', 'third'],
+        'concurrency': 2,
+        'segmentChars': 160,
+        'parallelProviders': [0, 1],
+        'providers': [
+          for (final model in ['primary', 'peer'])
+            {
+              'provider': 'local_model',
+              'baseUrl': 'http://127.0.0.1:${server.port}/v1',
+              'model': model,
+            },
+        ],
+      };
+      expect(await client.translateTextPlan(payload), [
+        'FIRST\n\nSECOND',
+        'THIRD',
+      ]);
+      expect(
+        calls,
+        unorderedEquals([
+          ('primary', 'first'),
+          ('peer', 'second'),
+          ('primary', 'second'),
+          ('primary', 'third'),
+        ]),
+      );
+      expect(
+        calls.indexOf(('peer', 'second')),
+        lessThan(calls.indexOf(('primary', 'second'))),
+      );
+      final invalid = await transport.invoke('translation.translate', {
+        ...payload,
+        'concurrency': 9,
+      });
+      expect(invalid.backend, 'rust-frb-2.12.0');
+      expect(invalid.error?.code, 'INVALID_ARGUMENT');
+      expect(kotlin.invocations, 0);
+    },
+  );
+
+  test(
+    'detail policy round-trips through Rust settings export and import',
+    skip: library == null || Platform.environment['PTILO_RUST_DB_PATH'] == null
+        ? 'Set PTILO_RUST_LIB and an isolated PTILO_RUST_DB_PATH'
+        : false,
+    () async {
+      final kotlin = _NoKotlin();
+      final transport = PtiloBackendRouter(
+        rustTransport: PtiloRustFrbTransport(libraryPath: library),
+        kotlinTransport: kotlin,
+        config: PtiloBackendRoutingConfig.singleRustFirst,
+      );
+      addTearDown(transport.disconnect);
+      final client = PtiloCoreClient(transport: transport);
+      const key = 'ptiloExtensions.detailTranslation';
+      final policy = {
+        'automatic': true,
+        'engine': 'index_translate',
+        'model': 'Index-Translate-9B',
+        'fallbacks': ['google', 'local_model'],
+        'parallel': ['local_model'],
+        'concurrency': 4,
+        'segmentChars': 320,
+      };
+      await client.setSetting(key, jsonEncode(policy));
+      expect(jsonDecode((await client.getSetting(key))!), policy);
+      final exported = await client.exportSettingsJson();
+      expect(
+        (jsonDecode(exported) as Map)['ptiloExtensions']['detailTranslation'],
+        policy,
+      );
+      await client.setSetting(key, '{}');
+      await client.importSettingsJson(exported);
+      expect(jsonDecode((await client.getSetting(key))!), policy);
+      expect(kotlin.invocations, 0);
+    },
+  );
+
+  test(
     'cloud providers return typed Rust errors without Kotlin fallback',
     skip: library == null ? 'Set PTILO_RUST_LIB to a rebuilt library' : false,
     () async {

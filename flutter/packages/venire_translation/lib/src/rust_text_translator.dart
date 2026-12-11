@@ -1,5 +1,15 @@
 import 'text_translation.dart';
 
+/// Supported wire IDs from the shared Rust provider (Parfait protocol reference).
+enum IndexTranslationModel {
+  twoB('Index-Translate-2B'),
+  nineB('Index-Translate-9B'),
+  thirtyFiveBA3B('Index-Translate-35B-A3B');
+
+  const IndexTranslationModel(this.id);
+  final String id;
+}
+
 typedef TranslationRpc = Future<List<String>> Function(Map<String, Object?>);
 
 /// Adapts an app's generated Rust transport to the shared Flutter contract.

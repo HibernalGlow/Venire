@@ -10,12 +10,14 @@ use serde_json::{Value, json};
 
 mod cloud;
 mod gguf;
+mod plan;
 
 pub use cloud::{IndexModel, Secret};
+pub use plan::TranslationPlan;
 
 const GOOGLE: &str = "https://translate.googleapis.com/translate_a/single";
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "provider", rename_all = "snake_case")]
 pub enum Provider {
     Google,
@@ -174,22 +176,25 @@ impl Translator {
 
 impl Request {
     fn validate(&self) -> Result<(), Error> {
-        fn language(tag: &str) -> bool {
-            !tag.is_empty()
-                && tag.len() <= 35
-                && tag
-                    .split('-')
-                    .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_alphanumeric()))
-        }
-        if !language(&self.target) || self.source.as_deref().is_some_and(|s| !language(s)) {
-            return Err(Error::Invalid("invalid translation language tag"));
-        }
-        if self.texts.len() > 256 || self.texts.iter().map(String::len).sum::<usize>() > 128 * 1024
-        {
-            return Err(Error::Invalid("translation batch is too large"));
-        }
-        Ok(())
+        validate_input(self.source.as_deref(), &self.target, &self.texts)
     }
+}
+
+fn validate_input(source: Option<&str>, target: &str, texts: &[String]) -> Result<(), Error> {
+    fn language(tag: &str) -> bool {
+        !tag.is_empty()
+            && tag.len() <= 35
+            && tag
+                .split('-')
+                .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_alphanumeric()))
+    }
+    if !language(target) || source.is_some_and(|s| !language(s)) {
+        return Err(Error::Invalid("invalid translation language tag"));
+    }
+    if texts.len() > 256 || texts.iter().map(String::len).sum::<usize>() > 128 * 1024 {
+        return Err(Error::Invalid("translation batch is too large"));
+    }
+    Ok(())
 }
 
 fn local_endpoint(base: &str) -> Result<Url, Error> {

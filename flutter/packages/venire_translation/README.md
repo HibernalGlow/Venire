@@ -24,18 +24,31 @@ The same Rust RPC can be consumed through the existing UniFFI dispatcher.
 For local inference, start a runner first (for example, llama.cpp on
 `http://127.0.0.1:8080/v1` or Ollama on `http://127.0.0.1:11434/v1`), and enter
 its actual model identifier. The crate does not install or launch models. Local
-requests do not use proxies or follow redirects; neither an unavailable local
-model nor a failed Apple request sends text to Google.
+requests do not use proxies or follow redirects. There is no implicit fallback
+from local inference or Apple to an online service.
 
 Ptilo leaves fetched DTOs and tag/action identifiers unchanged. The translation
 control affects only the visible detail metadata, including title, author,
 caption, tags and comments. It has no effect on the reading view or on
 publishing a comment. Apple currently uses Japanese as the source in this UI.
 
-Ptilo opens its credential prompt from the detail translation engine menu.
-The Baidu/Azure credentials are held only in the current detail scope, never
-written to settings. On a failed request, it leaves the original visible and
-does not send the text to a fallback provider.
+The detail translation dropdown contains an opt-in automatic mode and a
+settings dialog. It persists the default engine, Index model, ordered fallback
+list, segment length, and concurrency in `ptiloExtensions.detailTranslation`.
+Manual engine/model selection applies to the current work. The Index submenu
+exposes Parfait's three model IDs: `Index-Translate-2B`, `Index-Translate-9B`, and
+`Index-Translate-35B-A3B`. Availability depends on the public service.
+
+Rust segments at paragraph, sentence, or grapheme boundaries and rejoins in
+source order. The parallel pool gives each segment one starting engine; only
+failed segments try other explicitly listed engines. Serial mode disables
+round-robin, and no fallback is configured by default. Apple is a native phase
+in the fallback order, not a concurrent HTTP engine. Fields that cannot be
+translated retain their originals; successful fields stay visible.
+
+Baidu/Azure credentials are configured from the engine menu and kept in the
+OS secure store, not in the settings payload or sync. If secure storage fails,
+the entered credentials are usable only in the current detail scope.
 
 Protocol reference: Parfait (`Lopution/Parfait`, revision
 `e9ff99974a90d15c38d69f55e899ba6a0cc9cccb`, AGPL-3.0),

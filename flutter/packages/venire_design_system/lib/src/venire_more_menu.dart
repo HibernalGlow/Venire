@@ -46,6 +46,7 @@ class VenireMoreMenuItem {
     this.checked,
     this.dividerBefore = false,
     this.sectionTitle,
+    this.subItems = const [],
   });
 
   final Key? key;
@@ -59,6 +60,8 @@ class VenireMoreMenuItem {
   final bool? checked;
   final bool dividerBefore;
   final String? sectionTitle;
+  /// Nested choices rendered by the shared Prism menu on anchored item menus.
+  final List<VenireMoreMenuItem> subItems;
 }
 
 /// 弹出锚定式弹簧「更多菜单」：
@@ -97,17 +100,39 @@ Future<void> showVenireAnchoredMenu({
               ? scheme.surfaceContainerHigh
               : scheme.surfaceBright,
           builder: (popupContext) => VenirePrismThemeBridge(
-            child: _VenireMoreMenuSurface(
-              items: items,
-              minWidth: minWidth,
-              maxWidth: maxWidth,
-              header: header,
-              footer: footer,
-            ),
+            child:
+                header == null &&
+                    footer == null &&
+                    items.any((item) => item.subItems.isNotEmpty)
+                ? prism_popup.PopupMenu(
+                    items: items.map(_prismMenuItem).toList(),
+                  )
+                : _VenireMoreMenuSurface(
+                    items: items,
+                    minWidth: minWidth,
+                    maxWidth: maxWidth,
+                    header: header,
+                    footer: footer,
+                  ),
           ),
         ),
       );
 }
+
+prism_popup.PopupMenuItem _prismMenuItem(VenireMoreMenuItem item) =>
+    prism_popup.PopupMenuItem(
+      label: item.label,
+      detail: item.detail,
+      subtitle: item.subtitle,
+      glyph: item.icon == null ? null : VenireGlyphs.resolve(item.icon!)?.glyph,
+      onPressed: item.onPressed,
+      danger: item.danger,
+      checked: item.checked,
+      section: item.dividerBefore || item.sectionTitle != null
+          ? prism_popup.PopupMenuSection(title: item.sectionTitle)
+          : null,
+      subItems: item.subItems.map(_prismMenuItem).toList(),
+    );
 
 /// 锚定在触发控件旁的通用轻量浮层（与 [showVenireAnchoredMenu] 共用 FlClash
 /// `AnchoredPopupRoute` 弹簧展开与浮层色），内容由 [builder] 自定义，
