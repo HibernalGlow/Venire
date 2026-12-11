@@ -56,7 +56,7 @@ class VenireSettingSliderCard extends StatelessWidget {
             Row(
               children: [
                 if (leadingIcon != null) ...[
-                  Icon(leadingIcon, size: 17, color: scheme.primary),
+                  VenireAutoGlyphIcon.fromIconData(leadingIcon, size: 17, color: scheme.primary),
                   const SizedBox(width: 8),
                 ],
                 Expanded(
@@ -95,6 +95,8 @@ class VenireSettingOptionCard<T> extends StatelessWidget {
     required this.selected,
     required this.options,
     required this.onSelected,
+    this.optionIconBuilder,
+    this.displayMode = ConnectedButtonDisplayMode.expanded,
     this.leadingIcon,
     this.subtitle,
     this.expand = true,
@@ -106,6 +108,8 @@ class VenireSettingOptionCard<T> extends StatelessWidget {
   final T selected;
   final List<(T, String)> options;
   final ValueChanged<T> onSelected;
+  final Widget? Function(T value)? optionIconBuilder;
+  final ConnectedButtonDisplayMode displayMode;
   final bool expand;
 
   @override
@@ -131,7 +135,7 @@ class VenireSettingOptionCard<T> extends StatelessWidget {
             Row(
               children: [
                 if (leadingIcon != null) ...[
-                  Icon(leadingIcon, size: 17, color: scheme.primary),
+                  VenireAutoGlyphIcon.fromIconData(leadingIcon, size: 17, color: scheme.primary),
                   const SizedBox(width: 8),
                 ],
                 Expanded(
@@ -164,12 +168,14 @@ class VenireSettingOptionCard<T> extends StatelessWidget {
                 equalWidth: true,
                 size: ConnectedButtonSize.s,
                 style: ConnectedButtonStyle.tonal,
+                displayMode: displayMode,
                 selected: selected,
                 onChanged: onSelected,
                 options: [
                   for (final (value, title) in options)
                     ConnectedButtonOption<T>(
                       value: value,
+                      icon: optionIconBuilder?.call(value),
                       label: Text(
                         title,
                         maxLines: 1,
@@ -206,12 +212,26 @@ class VenireSettingSegmentedTabs extends StatelessWidget {
     required this.selectedIndex,
     required this.onSelect,
     this.icons,
+    this.glyphs,
+    this.displayMode = ConnectedButtonDisplayMode.expanded,
   });
 
   final List<String> labels;
   final List<IconData?>? icons;
+  final List<Glyph?>? glyphs;
   final int selectedIndex;
   final ValueChanged<int> onSelect;
+  final ConnectedButtonDisplayMode displayMode;
+
+  Widget? _resolveIcon(int i) {
+    if (glyphs != null && i < glyphs!.length && glyphs![i] != null) {
+      return GlyphIcon(glyphs![i]!, size: 15);
+    }
+    if (icons != null && i < icons!.length && icons![i] != null) {
+      return VenireAutoGlyphIcon.fromIconData(icons![i], size: 15);
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -219,15 +239,14 @@ class VenireSettingSegmentedTabs extends StatelessWidget {
       equalWidth: true,
       size: ConnectedButtonSize.s,
       style: ConnectedButtonStyle.tonal,
+      displayMode: displayMode,
       selected: selectedIndex,
       onChanged: onSelect,
       options: [
         for (var i = 0; i < labels.length; i++)
           ConnectedButtonOption<int>(
             value: i,
-            icon: (icons != null && i < icons!.length && icons![i] != null)
-                ? Icon(icons![i], size: 15)
-                : null,
+            icon: _resolveIcon(i),
             label: Text(
               labels[i],
               maxLines: 1,

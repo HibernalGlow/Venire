@@ -132,11 +132,7 @@ class VenireControlDialSettingsTile<T> extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: Icon(
-                      Icons.track_changes_rounded,
-                      size: 18,
-                      color: scheme.onPrimaryContainer,
-                    ),
+                    child: GlyphIcon(AppGlyphs.target, size: 18, color: scheme.onPrimaryContainer),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -190,7 +186,7 @@ class VenireControlDialSettingsTile<T> extends StatelessWidget {
                   FilledButton.tonalIcon(
                     key: ValueKey('${keyPrefix}_open_customizer'),
                     onPressed: () => _openSheet(context),
-                    icon: const Icon(Icons.tune_rounded, size: 16),
+                    icon: const GlyphIcon(AppGlyphs.sliders, size: 16),
                     label: const Text('自定义按钮'),
                   ),
                 ],
@@ -324,11 +320,7 @@ class VenireControlDialCustomizerCard<T> extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(
-                Icons.track_changes_rounded,
-                size: 18,
-                color: scheme.primary,
-              ),
+              GlyphIcon(AppGlyphs.target, size: 18, color: scheme.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Column(
@@ -410,6 +402,37 @@ class VenireControlDialCustomizerCard<T> extends StatelessWidget {
                 ),
             ],
           ),
+          const SizedBox(height: 12),
+          Text(
+            '操作条按钮显示模式',
+            style: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          ConnectedButtonGroup.singleSelect<ConnectedButtonDisplayMode>(
+            key: ValueKey('${keyPrefix}_bar_display_mode'),
+            size: ConnectedButtonSize.xs,
+            height: 34,
+            selected: bindings.barDisplayMode,
+            options: const [
+              ConnectedButtonOption(
+                value: ConnectedButtonDisplayMode.expanded,
+                icon: GlyphIcon(AppGlyphs.unfold, size: 15),
+                label: Text('图标加文字'),
+              ),
+              ConnectedButtonOption(
+                value: ConnectedButtonDisplayMode.iconOnly,
+                icon: GlyphIcon(AppGlyphs.compress, size: 15),
+                label: Text('只显示图标'),
+              ),
+              ConnectedButtonOption(
+                value: ConnectedButtonDisplayMode.selectedLabel,
+                icon: GlyphIcon(AppGlyphs.checkCircle, size: 15),
+                label: Text('仅选中展开'),
+              ),
+            ],
+            onChanged: (mode) =>
+                onChanged(bindings.copyWith(barDisplayMode: mode)),
+          ),
           const SizedBox(height: 14),
           Divider(
             height: 1,
@@ -429,7 +452,7 @@ class VenireControlDialCustomizerCard<T> extends StatelessWidget {
               FilledButton.tonalIcon(
                 key: ValueKey('${keyPrefix}_add_slot'),
                 onPressed: canAddMore ? _addSlot : null,
-                icon: const Icon(Icons.add_rounded, size: 16),
+                icon: const GlyphIcon(AppGlyphs.add, size: 16),
                 label: const Text('添加位置'),
                 style: FilledButton.styleFrom(
                   visualDensity: VisualDensity.compact,
@@ -564,7 +587,7 @@ class _DialSlotBindingRow<T> extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          Icon(icon, size: 17, color: scheme.onSurfaceVariant),
+          VenireAutoGlyphIcon.fromIconData(icon, size: 17, color: scheme.onSurfaceVariant),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -584,7 +607,7 @@ class _DialSlotBindingRow<T> extends StatelessWidget {
               constraints: const BoxConstraints.tightFor(width: 28, height: 28),
               padding: EdgeInsets.zero,
               iconSize: 16,
-              icon: const Icon(Icons.keyboard_arrow_up_rounded),
+              icon: const GlyphIcon(AppGlyphs.chevronUp),
             ),
             IconButton(
               tooltip: '下移位置',
@@ -593,7 +616,7 @@ class _DialSlotBindingRow<T> extends StatelessWidget {
               constraints: const BoxConstraints.tightFor(width: 28, height: 28),
               padding: EdgeInsets.zero,
               iconSize: 16,
-              icon: const Icon(Icons.keyboard_arrow_down_rounded),
+              icon: const GlyphIcon(AppGlyphs.chevronDown),
             ),
           ],
           Builder(
@@ -631,13 +654,9 @@ class _DialSlotBindingRow<T> extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    currentSpec.icon,
-                    size: 15,
-                    color: currentSpec.isNone
+                  VenireAutoGlyphIcon.fromIconData(currentSpec.icon, size: 15, color: currentSpec.isNone
                         ? scheme.onSurfaceVariant
-                        : scheme.onSecondaryContainer,
-                  ),
+                        : scheme.onSecondaryContainer),
                   const SizedBox(width: 6),
                   Text(
                     currentSpec.label,
@@ -649,11 +668,7 @@ class _DialSlotBindingRow<T> extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 2),
-                  Icon(
-                    Icons.arrow_drop_down_rounded,
-                    size: 16,
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  GlyphIcon(AppGlyphs.caretDown, size: 16, color: scheme.onSurfaceVariant),
                 ],
               ),
             ),
@@ -668,7 +683,7 @@ class _DialSlotBindingRow<T> extends StatelessWidget {
               padding: EdgeInsets.zero,
               iconSize: 16,
               color: scheme.onSurfaceVariant,
-              icon: const Icon(Icons.close_rounded),
+              icon: const GlyphIcon(AppGlyphs.close),
             ),
           ],
         ],

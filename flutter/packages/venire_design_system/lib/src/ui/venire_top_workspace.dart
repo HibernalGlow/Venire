@@ -10,37 +10,46 @@ import 'venire_adaptive_layout.dart';
 import 'venire_connected_button_group.dart';
 import 'venire_page_chrome.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// 顶部工作区内置「自定义顶部工作区」默认动作 ID。
 const String kVenireTopWorkspaceCustomizeActionId = '_venire_customize_workspace';
 
 /// 顶部工作区分段 Tab 显示形态（跨 Ptilo / Prisma / Rossi 统一复用）。
 enum VenireTopWorkspaceTabMode {
-  expanded('展开'),
-  compact('紧凑'),
-  selectedOnly('仅选中展开');
+  expanded('展开', AppGlyphs.unfold),
+  compact('仅图标', AppGlyphs.compress),
+  selectedOnly('仅选中展开', AppGlyphs.checkCircle);
 
-  const VenireTopWorkspaceTabMode(this.label);
+  const VenireTopWorkspaceTabMode(this.label, this.glyph);
   final String label;
+  final Glyph glyph;
+
+  ConnectedButtonDisplayMode get toDisplayMode => switch (this) {
+    expanded => ConnectedButtonDisplayMode.expanded,
+    compact => ConnectedButtonDisplayMode.iconOnly,
+    selectedOnly => ConnectedButtonDisplayMode.selectedLabel,
+  };
 
   static VenireTopWorkspaceTabMode fromWire(
     Object? raw, {
     VenireTopWorkspaceTabMode fallback = VenireTopWorkspaceTabMode.expanded,
   }) => switch (raw) {
     'expanded' => expanded,
-    'compact' => compact,
-    'selectedOnly' => selectedOnly,
+    'compact' || 'iconOnly' => compact,
+    'selectedOnly' || 'selectedLabel' => selectedOnly,
     _ => fallback,
   };
 }
 
 /// 顶部工作区单个按钮的显示位置（跨 Ptilo / Prisma / Rossi 统一复用）。
 enum VenireTopWorkspaceItemPlacement {
-  visible('显示'),
-  overflow('更多'),
-  hidden('隐藏');
+  visible('显示', AppGlyphs.eye),
+  overflow('更多', AppGlyphs.more),
+  hidden('隐藏', AppGlyphs.eyeOff);
 
-  const VenireTopWorkspaceItemPlacement(this.label);
+  const VenireTopWorkspaceItemPlacement(this.label, this.glyph);
   final String label;
+  final Glyph glyph;
 
   static VenireTopWorkspaceItemPlacement fromWire(Object? raw) => switch (raw) {
     'visible' => visible,
@@ -123,6 +132,7 @@ class VenireTopWorkspaceConfig {
     this.showInlineSearch = true,
     this.mergeHeaderRows = true,
     this.tabDisplayMode = VenireTopWorkspaceTabMode.expanded,
+    this.actionDisplayMode = ConnectedButtonDisplayMode.iconOnly,
     this.actions = const [],
   });
 
@@ -132,8 +142,11 @@ class VenireTopWorkspaceConfig {
   /// 宽屏下是否将标题、分段 Tab 与动作按钮组合并到单行顶部工作区。
   final bool mergeHeaderRows;
 
-  /// 分段 Tab 展示形态（展开 / 紧凑 / 仅选中展开）。
+  /// 分段 Tab 展示形态（展开 / 仅图标 / 仅选中展开）。
   final VenireTopWorkspaceTabMode tabDisplayMode;
+
+  /// 动作按钮组显示形态（仅图标 / 仅选中展开 / 图标加文字）。
+  final ConnectedButtonDisplayMode actionDisplayMode;
 
   /// 动作按钮排序与「显示 / 更多 / 隐藏」分配。
   final List<VenireTopWorkspaceItemRule> actions;
@@ -144,11 +157,13 @@ class VenireTopWorkspaceConfig {
     bool? showInlineSearch,
     bool? mergeHeaderRows,
     VenireTopWorkspaceTabMode? tabDisplayMode,
+    ConnectedButtonDisplayMode? actionDisplayMode,
     List<VenireTopWorkspaceItemRule>? actions,
   }) => VenireTopWorkspaceConfig(
     showInlineSearch: showInlineSearch ?? this.showInlineSearch,
     mergeHeaderRows: mergeHeaderRows ?? this.mergeHeaderRows,
     tabDisplayMode: tabDisplayMode ?? this.tabDisplayMode,
+    actionDisplayMode: actionDisplayMode ?? this.actionDisplayMode,
     actions: actions ?? this.actions,
   );
 
@@ -157,6 +172,7 @@ class VenireTopWorkspaceConfig {
     'showInlineSearch': showInlineSearch,
     'mergeHeaderRows': mergeHeaderRows,
     'tabDisplayMode': tabDisplayMode.name,
+    'actionDisplayMode': actionDisplayMode.name,
     'actions': [for (final r in actions) r.toJson()],
   };
 
@@ -181,6 +197,10 @@ class VenireTopWorkspaceConfig {
       mergeHeaderRows: json['mergeHeaderRows'] as bool? ?? true,
       tabDisplayMode: VenireTopWorkspaceTabMode.fromWire(
         json['tabDisplayMode'],
+      ),
+      actionDisplayMode: ConnectedButtonDisplayMode.fromWire(
+        json['actionDisplayMode'],
+        fallback: ConnectedButtonDisplayMode.iconOnly,
       ),
       actions: parsedActions,
     );
@@ -216,6 +236,7 @@ class VenireTopWorkspaceConfig {
       other.showInlineSearch == showInlineSearch &&
       other.mergeHeaderRows == mergeHeaderRows &&
       other.tabDisplayMode == tabDisplayMode &&
+      other.actionDisplayMode == actionDisplayMode &&
       listEquals(other.actions, actions);
 
   @override
@@ -223,6 +244,7 @@ class VenireTopWorkspaceConfig {
     showInlineSearch,
     mergeHeaderRows,
     tabDisplayMode,
+    actionDisplayMode,
     Object.hashAll(actions),
   );
 }
@@ -292,7 +314,7 @@ VenireTopWorkspaceActionSpec buildVenireTopWorkspaceCustomizeActionSpec({
   key: key,
   label: label,
   tooltip: label,
-  icon: const Icon(Icons.tune_rounded, size: 17),
+  icon: const GlyphIcon(AppGlyphs.sliders, size: 17),
   onPressed: onOpenCustomize,
   defaultPlacement: defaultPlacement,
 );
@@ -324,16 +346,12 @@ class VenireAdaptiveSegmentedTabs<T> extends StatelessWidget {
       size: size,
       height: height,
       spacing: spacing,
+      displayMode: mode.toDisplayMode,
       selected: selected,
       options: [
         for (final opt in options)
           () {
             final isSelected = opt.value == selected;
-            final showLabel = switch (mode) {
-              VenireTopWorkspaceTabMode.expanded => true,
-              VenireTopWorkspaceTabMode.compact => false,
-              VenireTopWorkspaceTabMode.selectedOnly => isSelected,
-            };
             final labelText =
                 opt.badgeText != null && opt.badgeText!.isNotEmpty
                 ? '${opt.label} ${opt.badgeText}'
@@ -342,8 +360,9 @@ class VenireAdaptiveSegmentedTabs<T> extends StatelessWidget {
               key: opt.key,
               value: opt.value,
               icon: opt.iconBuilder(isSelected),
-              label: showLabel ? Text(labelText, maxLines: 1) : null,
-              tooltip: showLabel ? null : (opt.tooltip ?? labelText),
+              label: Text(labelText, maxLines: 1),
+              overflowLabel: labelText,
+              tooltip: opt.tooltip,
             );
           }(),
       ],
@@ -368,6 +387,7 @@ class VenireCustomizableActionGroup extends StatelessWidget {
     this.size = ConnectedButtonSize.s,
     this.height = 38,
     this.spacing = 2.0,
+    this.displayMode = ConnectedButtonDisplayMode.iconOnly,
     this.autoOverflow = true,
     this.maxVisibleItems,
     this.overflowTooltip = '更多操作',
@@ -385,6 +405,7 @@ class VenireCustomizableActionGroup extends StatelessWidget {
   final ConnectedButtonSize size;
   final double height;
   final double spacing;
+  final ConnectedButtonDisplayMode displayMode;
   final bool autoOverflow;
   final int? maxVisibleItems;
   final String overflowTooltip;
@@ -427,7 +448,7 @@ class VenireCustomizableActionGroup extends StatelessWidget {
             ConnectedButtonItem(
               key: spec.key,
               icon: spec.icon,
-              label: spec.buttonLabel,
+              label: spec.buttonLabel ?? Text(spec.label, maxLines: 1),
               tooltip: spec.tooltip ?? spec.label,
               overflowLabel: spec.label,
               selected: spec.selected,
@@ -489,6 +510,7 @@ class VenireCustomizableActionGroup extends StatelessWidget {
       size: size,
       height: height,
       spacing: spacing,
+      displayMode: displayMode,
       autoOverflow: hasExplicitRules ? false : autoOverflow,
       maxVisibleItems: hasExplicitRules ? null : maxVisibleItems,
       overflowKey: overflowKey,
@@ -555,26 +577,18 @@ class VenireTopWorkspaceActionRuleListCard extends StatelessWidget {
                               InkWell(
                                 borderRadius: BorderRadius.circular(6),
                                 onTap: i > 0 ? () => onMove(i, -1) : null,
-                                child: Icon(
-                                  Icons.keyboard_arrow_up_rounded,
-                                  size: 16,
-                                  color: i > 0
+                                child: GlyphIcon(AppGlyphs.chevronUp, size: 16, color: i > 0
                                       ? scheme.onSurfaceVariant
-                                      : scheme.onSurface.withValues(alpha: 0.2),
-                                ),
+                                      : scheme.onSurface.withValues(alpha: 0.2)),
                               ),
                               InkWell(
                                 borderRadius: BorderRadius.circular(6),
                                 onTap: i < rules.length - 1
                                     ? () => onMove(i, 1)
                                     : null,
-                                child: Icon(
-                                  Icons.keyboard_arrow_down_rounded,
-                                  size: 16,
-                                  color: i < rules.length - 1
+                                child: GlyphIcon(AppGlyphs.chevronDown, size: 16, color: i < rules.length - 1
                                       ? scheme.onSurfaceVariant
-                                      : scheme.onSurface.withValues(alpha: 0.2),
-                                ),
+                                      : scheme.onSurface.withValues(alpha: 0.2)),
                               ),
                             ],
                           ),
@@ -626,6 +640,7 @@ class VenireTopWorkspaceActionRuleListCard extends StatelessWidget {
                             ))
                               ConnectedButtonOption(
                                 value: p,
+                                icon: GlyphIcon(p.glyph, size: 14),
                                 label: Text(p.label),
                               ),
                           ],
@@ -729,7 +744,7 @@ class VenireTopWorkspaceBar<T> extends StatelessWidget {
             onPressed: previewOnly
                 ? () {}
                 : (onBack ?? () => navigator?.maybePop()),
-            icon: const Icon(Icons.arrow_back_rounded, size: 20),
+            icon: const GlyphIcon(AppGlyphs.arrowBack, size: 20),
           ),
         if (leadingIcon != null && !canPop)
           Container(
@@ -740,11 +755,7 @@ class VenireTopWorkspaceBar<T> extends StatelessWidget {
               borderRadius: BorderRadius.circular(11),
             ),
             alignment: Alignment.center,
-            child: Icon(
-              leadingIcon,
-              size: 18,
-              color: scheme.onSecondaryContainer,
-            ),
+            child: VenireAutoGlyphIcon.fromIconData(leadingIcon, size: 18, color: scheme.onSecondaryContainer),
           ),
         Flexible(
           child: Column(
@@ -786,6 +797,7 @@ class VenireTopWorkspaceBar<T> extends StatelessWidget {
     final actionGroup = VenireCustomizableActionGroup(
       specs: actionSpecs,
       rules: config.actions,
+      displayMode: config.actionDisplayMode,
       onOpenCustomize: onOpenCustomize,
       autoOverflow: false,
       previewOnly: previewOnly,
@@ -808,8 +820,10 @@ class VenireTopWorkspaceBar<T> extends StatelessWidget {
                 if (showSearch)
                   Flexible(
                     flex: 0,
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: constraints.maxWidth * 0.42,
+                      ),
                       child: tabWidget,
                     ),
                   )
@@ -817,10 +831,7 @@ class VenireTopWorkspaceBar<T> extends StatelessWidget {
                   Expanded(
                     child: Align(
                       alignment: AlignmentDirectional.centerStart,
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: tabWidget,
-                      ),
+                      child: tabWidget,
                     ),
                   ),
               if (showSearch)
@@ -835,7 +846,15 @@ class VenireTopWorkspaceBar<T> extends StatelessWidget {
                 )
               else if (tabWidget == null)
                 const Spacer(),
-              actionGroup,
+              Flexible(
+                flex: 0,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: constraints.maxWidth * 0.42,
+                  ),
+                  child: actionGroup,
+                ),
+              ),
             ],
           );
         }
@@ -849,7 +868,15 @@ class VenireTopWorkspaceBar<T> extends StatelessWidget {
               spacing: 8,
               children: [
                 Expanded(child: buildTitleBlock()),
-                actionGroup,
+                Flexible(
+                  flex: 0,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: constraints.maxWidth * 0.62,
+                    ),
+                    child: actionGroup,
+                  ),
+                ),
               ],
             ),
             if (showSecondaryRow)
@@ -859,9 +886,14 @@ class VenireTopWorkspaceBar<T> extends StatelessWidget {
                 Row(
                   spacing: 8,
                   children: [
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: tabWidget,
+                    Flexible(
+                      flex: 0,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: constraints.maxWidth * 0.52,
+                        ),
+                        child: tabWidget,
+                      ),
                     ),
                     Expanded(child: inlineSearchBuilder!(context)),
                   ],
@@ -870,10 +902,7 @@ class VenireTopWorkspaceBar<T> extends StatelessWidget {
                 if (tabWidget != null)
                   Align(
                     alignment: AlignmentDirectional.centerStart,
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: tabWidget,
-                    ),
+                    child: tabWidget,
                   ),
                 if (showSearch) inlineSearchBuilder!(context),
               ],
@@ -1022,7 +1051,7 @@ class _VenireTopWorkspaceCustomizerSheetState<T>
             child: Row(
               spacing: 8,
               children: [
-                Icon(Icons.tune_rounded, size: 20, color: scheme.primary),
+                GlyphIcon(AppGlyphs.sliders, size: 20, color: scheme.primary),
                 Expanded(
                   child: Text(
                     '自定义「${widget.title}」顶部工作区',
@@ -1054,11 +1083,7 @@ class _VenireTopWorkspaceCustomizerSheetState<T>
                   Row(
                     spacing: 5,
                     children: [
-                      Icon(
-                        Icons.visibility_outlined,
-                        size: 13,
-                        color: scheme.primary,
-                      ),
+                      GlyphIcon(AppGlyphs.eye, size: 13, color: scheme.primary),
                       Text(
                         '实时预览（修改下方选项即时生效）',
                         style: theme.textTheme.labelSmall?.copyWith(
@@ -1132,10 +1157,10 @@ class _VenireTopWorkspaceCustomizerSheetState<T>
                       ),
                       if (hasTabs)
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                           child: VenireAdaptiveLabeledControlRow(
                             label: Text(
-                              'Tab 展开样式',
+                              'Tab 显示模式',
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 fontWeight: FontWeight.w600,
                               ),
@@ -1150,6 +1175,7 @@ class _VenireTopWorkspaceCustomizerSheetState<T>
                                 for (final m in VenireTopWorkspaceTabMode.values)
                                   ConnectedButtonOption(
                                     value: m,
+                                    icon: GlyphIcon(m.glyph, size: 14),
                                     label: Text(m.label),
                                   ),
                               ],
@@ -1161,6 +1187,50 @@ class _VenireTopWorkspaceCustomizerSheetState<T>
                             ),
                           ),
                         ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                        child: VenireAdaptiveLabeledControlRow(
+                          label: Text(
+                            '动作按钮显示模式',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          control: ConnectedButtonGroup.singleSelect<
+                            ConnectedButtonDisplayMode
+                          >(
+                            size: ConnectedButtonSize.xs,
+                            height: 32,
+                            selected: _draft.actionDisplayMode,
+                            options: const [
+                              ConnectedButtonOption(
+                                value: ConnectedButtonDisplayMode.expanded,
+                                icon: GlyphIcon(AppGlyphs.unfold, size: 14),
+                                label: Text('图标加文字'),
+                              ),
+                              ConnectedButtonOption(
+                                value: ConnectedButtonDisplayMode.iconOnly,
+                                icon: GlyphIcon(AppGlyphs.compress, size: 14),
+                                label: Text('只显示图标'),
+                              ),
+                              ConnectedButtonOption(
+                                value:
+                                    ConnectedButtonDisplayMode.selectedLabel,
+                                icon: GlyphIcon(
+                                  AppGlyphs.checkCircle,
+                                  size: 14,
+                                ),
+                                label: Text('仅选中展开'),
+                              ),
+                            ],
+                            onChanged: (mode) => setState(
+                              () => _draft = _draft.copyWith(
+                                actionDisplayMode: mode,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
