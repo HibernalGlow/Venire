@@ -12,6 +12,8 @@ mixin _PtiloCoreClientDownloads {
     String? relativePath,
     String? title,
     String size = 'original',
+    bool? writeTagsToImageExif,
+    bool? autoExportIllustCaption,
   }) async {
     final resp = await transport.invoke('download.illust', {
       'illustId': illustId,
@@ -21,10 +23,48 @@ mixin _PtiloCoreClientDownloads {
         'relativePath': relativePath.trim(),
       if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
       if (size.isNotEmpty) 'size': size,
+      if (writeTagsToImageExif != null)
+        'writeTagsToImageExif': writeTagsToImageExif,
+      if (autoExportIllustCaption != null)
+        'autoExportIllustCaption': autoExportIllustCaption,
     });
     _ensureOk(resp);
     _ensureEnvelopeOk(resp);
     return _unwrapDataMap(resp);
+  }
+
+  Future<Map<String, Object?>?> getSharedWorkMetadata({
+    required String source,
+    required String workId,
+  }) async {
+    try {
+      final resp = await transport.invoke('download.get_work_metadata', {
+        'source': source,
+        'workId': workId,
+      });
+      _ensureOk(resp);
+      return _unwrapDataMap(resp);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> saveSharedWorkMetadata({
+    required String source,
+    required String workId,
+    required Map<String, Object?> metadata,
+  }) async {
+    try {
+      final resp = await transport.invoke('download.save_work_metadata', {
+        'source': source,
+        'workId': workId,
+        'metadata': metadata,
+      });
+      _ensureOk(resp);
+      return _unwrapDataMap(resp)['saved'] == true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<String> getDefaultDownloadDir() async {

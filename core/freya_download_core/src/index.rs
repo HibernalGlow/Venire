@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
+
+use serde::{Deserialize, Serialize};
 
 use freya_core::FreyaLayout;
 
@@ -78,6 +80,7 @@ pub fn register_asset(
         source: source.clone(),
         work_id: work_id.to_string(),
         assets: BTreeMap::new(),
+        metadata: None,
     });
     index.version = SHARED_DOWNLOAD_INDEX_VERSION;
     index
@@ -94,6 +97,53 @@ pub fn register_asset(
     }
 
     Ok(Some(entry))
+}
+
+pub fn save_work_metadata(
+    layout: &FreyaLayout,
+    source: &str,
+    work_id: &str,
+    mut metadata: SharedWorkMetadata,
+) -> Result<SharedWorkMetadata, DownloadStoreError> {
+    let source_clean = source.trim().to_ascii_lowercase();
+    let work_clean = work_id.trim();
+    if source_clean.is_empty() || work_clean.is_empty() {
+        return Err(DownloadStoreError::InvalidArgument(
+            "source and work_id must be non-empty".into(),
+        ));
+    }
+    metadata.source = source_clean.clone();
+    metadata.work_id = work_clean.to_string();
+    if metadata.updated_at_ms <= 0 {
+        metadata.updated_at_ms = now_unix_ms();
+    }
+    let index_path = layout.shared_download_index_path(&source_clean, work_clean);
+    let mut index =
+        read_work_index(layout, &source_clean, work_clean).unwrap_or(SharedWorkDownloadIndex {
+            version: SHARED_DOWNLOAD_INDEX_VERSION,
+            source: source_clean,
+            work_id: work_clean.to_string(),
+            assets: BTreeMap::new(),
+            metadata: None,
+        });
+    index.version = SHARED_DOWNLOAD_INDEX_VERSION;
+    index.metadata = Some(metadata.clone());
+    let payload = serde_json::to_vec(&index)?;
+    atomic_write_bytes(&index_path, &payload, false)?;
+    Ok(metadata)
+}
+
+pub fn read_work_metadata(
+    layout: &FreyaLayout,
+    source: &str,
+    work_id: &str,
+) -> Option<SharedWorkMetadata> {
+    let source_clean = source.trim().to_ascii_lowercase();
+    let work_clean = work_id.trim();
+    if source_clean.is_empty() || work_clean.is_empty() {
+        return None;
+    }
+    read_work_index(layout, &source_clean, work_clean)?.metadata
 }
 
 fn mirror_legacy_pixiv_page_index(
@@ -242,4 +292,258 @@ fn now_unix_ms() -> i64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0)
+}
+
+const XMP_HEADER: &[u8] = b"http://ns.adobe.com/xap/1.0/\0";
+const MAX_XMP_IMAGE_BYTES: u64 = 32 * 1024 * 1024;
+const XMP_HEADER_SCAN_BYTES: usize = 65_536;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct SharedWorkTag {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub translated_name: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct SharedWorkMetadata {
+    pub work_id: String,
+    #[serde(default)]
+    pub source: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub caption: String,
+    #[serde(default)]
+    pub author_id: String,
+    #[serde(default)]
+    pub author_name: String,
+    #[serde(default)]
+    pub author_account: String,
+    #[serde(default)]
+    pub author_avatar_url: String,
+    #[serde(default)]
+    pub tags: Vec<SharedWorkTag>,
+    #[serde(default)]
+    pub work_type: String,
+    #[serde(default)]
+    pub page_count: u32,
+    #[serde(default)]
+    pub width: u32,
+    #[serde(default)]
+    pub height: u32,
+    #[serde(default)]
+    pub total_bookmarks: u64,
+    #[serde(default)]
+    pub total_views: u64,
+    #[serde(default)]
+    pub create_date: String,
+    #[serde(default)]
+    pub is_r18: bool,
+    #[serde(default)]
+    pub is_ai: bool,
+    #[serde(default)]
+    pub source_url: String,
+    #[serde(default)]
+    pub preview_url: String,
+    #[serde(default)]
+    pub page_urls: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub series_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub series_title: Option<String>,
+    #[serde(default)]
+    pub updated_at_ms: i64,
+}
+
+impl SharedWorkMetadata {
+    pub fn canonical_source_url(&self) -> String {
+        let trimmed = self.source_url.trim();
+        if !trimmed.is_empty() {
+            return trimmed.to_string();
+        }
+        if self.source.eq_ignore_ascii_case("pixiv") || self.source.trim().is_empty() {
+            format!("https://www.pixiv.net/artworks/{}", self.work_id.trim())
+        } else {
+            String::new()
+        }
+    }
+
+    pub fn tag_names(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        for tag in &self.tags {
+            let clean = tag.name.trim();
+            if !clean.is_empty() && !out.iter().any(|existing: &String| existing == clean) {
+                out.push(clean.to_string());
+            }
+        }
+        out
+    }
+}
+
+/// Formats artwork metadata in the exact sidecar `.txt` schema shared by
+/// Pixiv-Shaft (`IllustCaptionExporter.kt`) and PARFAIT (`caption_exporter.dart`).
+pub fn format_caption_txt(meta: &SharedWorkMetadata) -> String {
+    let mut lines = Vec::new();
+    lines.push(format!("标题：{}", meta.title.trim()));
+    if !meta.author_name.trim().is_empty() {
+        lines.push(format!("作者：{}", meta.author_name.trim()));
+    }
+    if !meta.author_id.trim().is_empty() {
+        lines.push(format!("作者ID：{}", meta.author_id.trim()));
+    }
+    if !meta.work_id.trim().is_empty() {
+        lines.push(format!("作品ID：{}", meta.work_id.trim()));
+    }
+    let link = meta.canonical_source_url();
+    if !link.is_empty() {
+        lines.push(format!("作品链接：{link}"));
+    }
+    let tags = meta.tag_names();
+    if !tags.is_empty() {
+        lines.push(format!("标签：{}", tags.join(", ")));
+    }
+    let cleaned_caption = normalize_caption_breaks(&meta.caption);
+    if !cleaned_caption.is_empty() {
+        lines.push(format!("简介：\n{cleaned_caption}"));
+    }
+    lines.join("\n\n")
+}
+
+fn normalize_caption_breaks(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut rest = raw;
+    while !rest.is_empty() {
+        if let Some(pos) = rest.find('<') {
+            out.push_str(&rest[..pos]);
+            let after_lt = &rest[pos..];
+            if let Some(end) = after_lt.find('>') {
+                let tag = after_lt[1..end].trim().to_ascii_lowercase();
+                if tag == "br" || tag == "br/" || tag == "br /" {
+                    out.push('\n');
+                } else {
+                    out.push_str(&after_lt[..=end]);
+                }
+                rest = &after_lt[end + 1..];
+            } else {
+                out.push_str(after_lt);
+                break;
+            }
+        } else {
+            out.push_str(rest);
+            break;
+        }
+    }
+    out.trim().to_string()
+}
+
+/// Writes the Shaft & PARFAIT compatible `<stem>.txt` sidecar right next to `image_path`.
+pub fn export_caption_sidecar(
+    image_path: &Path,
+    meta: &SharedWorkMetadata,
+) -> Result<PathBuf, DownloadStoreError> {
+    let txt_path = image_path.with_extension("txt");
+    let content = format_caption_txt(meta);
+    atomic_write_bytes(&txt_path, content.as_bytes(), false)?;
+    Ok(txt_path)
+}
+
+/// Injects Pixiv-Shaft compatible XMP `dc:subject` keywords into a JPEG image
+/// as an independent APP1 segment right after the SOI (`FF D8`) marker.
+pub fn inject_jpeg_xmp_keywords(
+    image_path: &Path,
+    tags: &[String],
+) -> Result<bool, DownloadStoreError> {
+    let ext = image_path
+        .extension()
+        .and_then(|s| s.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    if ext != "jpg" && ext != "jpeg" {
+        return Ok(false);
+    }
+    let mut clean_tags: Vec<String> = Vec::new();
+    for raw in tags {
+        let trimmed = raw.trim();
+        if !trimmed.is_empty() && !clean_tags.iter().any(|t| t == trimmed) {
+            clean_tags.push(trimmed.to_string());
+        }
+    }
+    if clean_tags.is_empty() {
+        return Ok(false);
+    }
+    let meta = fs::metadata(image_path)?;
+    if meta.len() < 4 || meta.len() > MAX_XMP_IMAGE_BYTES {
+        return Ok(false);
+    }
+    let original = fs::read(image_path)?;
+    if original.len() < 4 || original[0] != 0xFF || original[1] != 0xD8 {
+        return Ok(false);
+    }
+    let scan_end = original.len().min(XMP_HEADER_SCAN_BYTES);
+    if contains_subsequence(&original[..scan_end], XMP_HEADER) {
+        return Ok(false);
+    }
+    let xmp_xml = build_xmp_packet(&clean_tags);
+    let xmp_bytes = xmp_xml.as_bytes();
+    let payload_len = XMP_HEADER.len() + xmp_bytes.len();
+    let segment_len = payload_len + 2;
+    if segment_len > u16::MAX as usize {
+        return Ok(false);
+    }
+    let mut output = Vec::with_capacity(original.len() + 2 + segment_len);
+    output.extend_from_slice(&original[..2]);
+    output.push(0xFF);
+    output.push(0xE1);
+    output.push(((segment_len >> 8) & 0xFF) as u8);
+    output.push((segment_len & 0xFF) as u8);
+    output.extend_from_slice(XMP_HEADER);
+    output.extend_from_slice(xmp_bytes);
+    output.extend_from_slice(&original[2..]);
+    atomic_write_bytes(image_path, &output, false)?;
+    Ok(true)
+}
+
+fn build_xmp_packet(tags: &[String]) -> String {
+    let mut items = String::new();
+    for tag in tags {
+        items.push_str("<rdf:li>");
+        items.push_str(&escape_xml(tag));
+        items.push_str("</rdf:li>");
+    }
+    format!(
+        "<?xpacket begin=\"\u{feff}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\
+<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\
+<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\
+<rdf:Description rdf:about=\"\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\">\
+<dc:subject><rdf:Bag>{items}</rdf:Bag></dc:subject>\
+</rdf:Description>\
+</rdf:RDF>\
+</x:xmpmeta>\
+<?xpacket end=\"w\"?>"
+    )
+}
+
+fn escape_xml(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for ch in input.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&apos;"),
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+fn contains_subsequence(haystack: &[u8], needle: &[u8]) -> bool {
+    if needle.is_empty() || haystack.len() < needle.len() {
+        return false;
+    }
+    haystack.windows(needle.len()).any(|w| w == needle)
 }

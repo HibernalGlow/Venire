@@ -11,7 +11,9 @@ pub use fs_ops::{
     is_published_file, normalize_format, shared_fallback_asset_path,
 };
 pub use index::{
-    RegisterAssetRequest, find_asset, list_work_assets, read_work_index, register_asset,
+    RegisterAssetRequest, SharedWorkMetadata, SharedWorkTag, export_caption_sidecar, find_asset,
+    format_caption_txt, inject_jpeg_xmp_keywords, list_work_assets, read_work_index,
+    read_work_metadata, register_asset, save_work_metadata,
 };
 
 pub const SHARED_DOWNLOAD_INDEX_VERSION: u32 = 1;
@@ -97,4 +99,6 @@ pub struct SharedWorkDownloadIndex {
     pub work_id: String,
     #[serde(default)]
     pub assets: std::collections::BTreeMap<String, SharedAssetEntry>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metadata: Option<SharedWorkMetadata>,
 }

@@ -132,3 +132,68 @@ fn falls_back_to_shared_downloads_dir_and_copies_atomically() {
     assert_eq!(size, 10);
     assert_eq!(fs::read(&copied_dest).unwrap(), b"video-data");
 }
+
+#[test]
+fn persists_work_metadata_exports_shaft_parfait_txt_and_injects_jpeg_xmp() {
+    let tmp = tempdir().unwrap();
+    let layout = FreyaLayout::new(tmp.path().join(".freya"));
+    freya_core::ensure_root_skeleton(&layout).unwrap();
+
+    let meta = crate::SharedWorkMetadata {
+        work_id: "12345678".into(),
+        source: "pixiv".into(),
+        title: "Starlight".into(),
+        caption: "Line 1<br />Line 2<br>Line 3".into(),
+        author_id: "9988".into(),
+        author_name: "Alice".into(),
+        author_account: "alice_art".into(),
+        tags: vec![
+            crate::SharedWorkTag {
+                name: "original".into(),
+                translated_name: Some("原创".into()),
+            },
+            crate::SharedWorkTag {
+                name: "blue & sky".into(),
+                translated_name: None,
+            },
+        ],
+        work_type: "illust".into(),
+        page_count: 2,
+        width: 1920,
+        height: 1080,
+        total_bookmarks: 420,
+        total_views: 9001,
+        ..Default::default()
+    };
+
+    crate::save_work_metadata(&layout, "pixiv", "12345678", meta.clone()).unwrap();
+    let loaded = crate::read_work_metadata(&layout, "pixiv", "12345678").unwrap();
+    assert_eq!(loaded.title, "Starlight");
+    assert_eq!(loaded.author_name, "Alice");
+    assert_eq!(loaded.tags.len(), 2);
+
+    let txt = crate::format_caption_txt(&loaded);
+    assert!(txt.contains("标题：Starlight"));
+    assert!(txt.contains("作者：Alice"));
+    assert!(txt.contains("作者ID：9988"));
+    assert!(txt.contains("作品ID：12345678"));
+    assert!(txt.contains("作品链接：https://www.pixiv.net/artworks/12345678"));
+    assert!(txt.contains("标签：original, blue & sky"));
+    assert!(txt.contains("简介：\nLine 1\nLine 2\nLine 3"));
+
+    let jpg_path = tmp.path().join("12345678_p0.jpg");
+    fs::write(&jpg_path, [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x02, 0xFF, 0xD9]).unwrap();
+    let tag_names = loaded.tag_names();
+    assert!(crate::inject_jpeg_xmp_keywords(&jpg_path, &tag_names).unwrap());
+    let after_first = fs::read(&jpg_path).unwrap();
+    assert_eq!(&after_first[..4], &[0xFF, 0xD8, 0xFF, 0xE1]);
+    let as_str = String::from_utf8_lossy(&after_first);
+    assert!(as_str.contains("http://ns.adobe.com/xap/1.0/"));
+    assert!(as_str.contains("<rdf:li>original</rdf:li>"));
+    assert!(as_str.contains("<rdf:li>blue &amp; sky</rdf:li>"));
+    assert!(!crate::inject_jpeg_xmp_keywords(&jpg_path, &tag_names).unwrap());
+
+    let sidecar = crate::export_caption_sidecar(&jpg_path, &loaded).unwrap();
+    assert_eq!(sidecar, tmp.path().join("12345678_p0.txt"));
+    assert!(fs::read_to_string(&sidecar).unwrap().contains("标题：Starlight"));
+}
