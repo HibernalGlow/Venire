@@ -168,6 +168,8 @@ android {
     packaging {
         jniLibs {
             pickFirsts += "**/libc++_shared.so"
+            // venire_media_ai：Shaft ncnn CLI 以 lib*_ncnn.so 形式随包分发，需解压到 nativeLibraryDir 才能 exec。
+            useLegacyPackaging = true
         }
     }
 }
