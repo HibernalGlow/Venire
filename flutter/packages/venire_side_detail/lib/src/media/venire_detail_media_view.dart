@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:venire_bento_detail/venire_bento_detail.dart';
+import 'package:venire_design_system/venire_design_system.dart';
 
 import 'venire_detail_media_mode.dart';
 import 'venire_detail_thumbnail_strip.dart';
@@ -8,6 +9,7 @@ import 'venire_detail_thumbnail_strip.dart';
 /// 侧栏详情多图区：在面板内部切页，不再依赖外部 dock。
 ///
 /// - 选中页由本组件持有，tabs ↔ strip 切换时保持不变；
+/// - 切换作品时可通过 [mediaKey] 或变更 [initialPage] 自动重置页码；
 /// - 底座复用 `CenteredMediaCarousel`（关闭其内置缩略条）；
 /// - strip 模式使用 [VenireDetailThumbnailStrip]（移植自 CMP，可按
 ///   [thumbnailSettings] 自定义）；
@@ -20,7 +22,10 @@ class VenireDetailMediaView extends StatefulWidget {
     required this.pageCount,
     required this.pageBuilder,
     required this.pageLabel,
+    this.mediaKey,
     this.initialPage = 0,
+    this.autofocus = false,
+    this.focusBeforeOpen = true,
     this.onPageChanged,
     this.onOpenPage,
     this.thumbnailSettings = const VenireThumbnailBarSettings(),
@@ -39,7 +44,17 @@ class VenireDetailMediaView extends StatefulWidget {
 
   /// 页签文字与语义标签，例如 `context.t.ptilo.detail_page(n: i + 1)`。
   final String Function(int index) pageLabel;
+
+  /// 作品/媒体身份标识：变更时即使 [pageCount] 相同，也会按 [initialPage] 重置当前页。
+  final Object? mediaKey;
   final int initialPage;
+
+  /// 是否在挂载时自动抢占键盘焦点。默认 false，避免在详情页/泳道里误抢父级方向键焦点；
+  /// 用户点击/交互画布后会通过 `Listener.onPointerDown` 自动获取焦点。
+  final bool autofocus;
+
+  /// 多图轮播点击露边相邻页时，是否先聚焦再打开。
+  final bool focusBeforeOpen;
   final ValueChanged<int>? onPageChanged;
 
   /// 点击聚焦页：进入 `VenireImageReaderHost` 阅读器由宿主处理。
@@ -48,7 +63,7 @@ class VenireDetailMediaView extends StatefulWidget {
   /// 缩略条外观（纯值对象，持久化由宿主负责）。
   final VenireThumbnailBarSettings thumbnailSettings;
 
-  /// 缩略图内容；为空时缩略条显示页码。
+  /// 缩略图内容；为空时回退为缩略缩放的 [pageBuilder]。
   final Widget Function(BuildContext context, int index)? thumbnailBuilder;
 
   /// 点击页码角标：展开全部页面（宿主负责弹出网格）。
@@ -71,8 +86,9 @@ class VenireDetailMediaView extends StatefulWidget {
 class _VenireDetailMediaViewState extends State<VenireDetailMediaView>
     with TickerProviderStateMixin {
   late int _page;
-  final FocusNode _focus = FocusNode(debugLabel: "venire_side_detail_media");
+  final FocusNode _focus = FocusNode(debugLabel: 'venire_side_detail_media');
   TabController? _tabs;
+  bool _syncingTabs = false;
 
   int get _count => widget.pageCount.clamp(1, 200);
 
@@ -80,23 +96,39 @@ class _VenireDetailMediaViewState extends State<VenireDetailMediaView>
   void initState() {
     super.initState();
     _page = widget.initialPage.clamp(0, _count - 1);
-    _syncTabController();
+    _rebuildTabController();
   }
 
   @override
   void didUpdateWidget(covariant VenireDetailMediaView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.pageCount != widget.pageCount) {
+    final mediaChanged = oldWidget.mediaKey != widget.mediaKey;
+    final initialChanged = oldWidget.initialPage != widget.initialPage;
+    final countChanged = oldWidget.pageCount != widget.pageCount;
+
+    if (mediaChanged || initialChanged) {
+      _page = widget.initialPage.clamp(0, _count - 1);
+    } else if (countChanged) {
       _page = _page.clamp(0, _count - 1);
-      _syncTabController();
+    }
+
+    if (countChanged) {
+      _rebuildTabController();
+    } else if ((mediaChanged || initialChanged) &&
+        _tabs != null &&
+        _tabs!.index != _page) {
+      _syncingTabs = true;
+      _tabs!.index = _page;
+      _syncingTabs = false;
     }
   }
 
-  void _syncTabController() {
+  void _rebuildTabController() {
     _tabs?.dispose();
     _tabs = _count > 1
         ? (TabController(length: _count, initialIndex: _page, vsync: this)
             ..addListener(() {
+              if (_syncingTabs) return;
               final i = _tabs!.index;
               if (!_tabs!.indexIsChanging) _select(i);
             }))
@@ -109,7 +141,9 @@ class _VenireDetailMediaViewState extends State<VenireDetailMediaView>
     setState(() => _page = i);
     if (_tabs != null && _tabs!.index != i) {
       final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+      _syncingTabs = true;
       _tabs!.animateTo(i, duration: reduce ? Duration.zero : null);
+      _syncingTabs = false;
     }
     widget.onPageChanged?.call(i);
   }
@@ -272,7 +306,7 @@ class _VenireDetailMediaViewState extends State<VenireDetailMediaView>
           pageCount: _count,
           initialPage: _page,
           activePage: _page,
-          focusBeforeOpen: true,
+          focusBeforeOpen: widget.focusBeforeOpen,
           showThumbnailStrip: false,
           onPageChanged: _select,
           onPageTap: widget.onOpenPage,
@@ -322,23 +356,50 @@ class _VenireDetailMediaViewState extends State<VenireDetailMediaView>
                     key: const ValueKey('venire_side_detail_tabs_overlay'),
                     decoration: ShapeDecoration(
                       color: scheme.surfaceContainerHigh.withValues(
-                        alpha: 0.82,
+                        alpha: 0.86,
                       ),
-                      shape: const StadiumBorder(),
+                      shape: StadiumBorder(
+                        side: BorderSide(
+                          color: scheme.outlineVariant.withValues(alpha: 0.35),
+                        ),
+                      ),
                     ),
-                    child: TabBar(
-                      key: const ValueKey('venire_side_detail_tabs'),
-                      controller: _tabs,
-                      isScrollable: true,
-                      tabAlignment: TabAlignment.start,
-                      dividerColor: Colors.transparent,
-                      indicatorSize: TabBarIndicatorSize.label,
-                      labelPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                      ),
-                      tabs: [
-                        for (var i = 0; i < _count; i++)
-                          Tab(height: 34, text: widget.pageLabel(i)),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: TabBar(
+                            key: const ValueKey('venire_side_detail_tabs'),
+                            controller: _tabs,
+                            isScrollable: true,
+                            tabAlignment: TabAlignment.start,
+                            dividerColor: Colors.transparent,
+                            indicatorSize: TabBarIndicatorSize.label,
+                            labelPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                            ),
+                            tabs: [
+                              for (var i = 0; i < _count; i++)
+                                Tab(height: 34, text: widget.pageLabel(i)),
+                            ],
+                          ),
+                        ),
+                        if (widget.onOpenCustomization != null)
+                          IconButton(
+                            key: const ValueKey(
+                              'venire_side_detail_tabs_customize',
+                            ),
+                            tooltip: widget.customizeTooltip,
+                            iconSize: 16,
+                            visualDensity: VisualDensity.compact,
+                            onPressed: widget.onOpenCustomization,
+                            icon: VenireAutoGlyphIcon.fromIconData(
+                              Icons.style_outlined,
+                              color: scheme.onSurfaceVariant.withValues(
+                                alpha: 0.8,
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -380,7 +441,7 @@ class _VenireDetailMediaViewState extends State<VenireDetailMediaView>
           type: MaterialType.transparency,
           child: Focus(
             focusNode: _focus,
-            autofocus: true,
+            autofocus: widget.autofocus,
             onKeyEvent: _onKey,
             child: Listener(
               onPointerDown: (_) => _focus.requestFocus(),

@@ -1,10 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter/material.dart';
-import 'package:venire_design_system/venire_design_system.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:venire_side_detail/venire_side_detail.dart';
 
 Widget _wrap(Widget child) => MaterialApp(
-  theme: ThemeData(extensions: const [VenireDesignTokens.expressive]),
+  theme: ThemeData(),
   home: Scaffold(
     body: Center(child: SizedBox(width: 600, child: child)),
   ),
@@ -183,7 +182,7 @@ void main() {
   testWidgets('媒体视图 strip 模式：用新缩略条，且不重复右上角计数', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        theme: ThemeData(extensions: const [VenireDesignTokens.expressive]),
+        theme: ThemeData(),
         home: Scaffold(
           body: Center(
             child: SizedBox(
@@ -218,7 +217,7 @@ void main() {
   });
 
   Widget mediaView() => MaterialApp(
-    theme: ThemeData(extensions: const [VenireDesignTokens.expressive]),
+    theme: ThemeData(),
     home: Scaffold(
       body: Center(
         child: SizedBox(
