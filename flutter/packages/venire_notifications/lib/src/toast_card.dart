@@ -158,11 +158,7 @@ class _VenireToastCardState extends State<VenireToastCard>
                                   shape: VenireShapes.allShape(10),
                                 ),
                                 alignment: Alignment.center,
-                                child: Icon(
-                                  _resolveIcon(),
-                                  size: 17,
-                                  color: accent,
-                                ),
+                                child: VenireAutoGlyphIcon.fromIconData(_resolveIcon(), size: 17, color: accent),
                               ),
                               const SizedBox(width: 10),
                             ],
@@ -295,7 +291,7 @@ class _ToastIconAction extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         child: Padding(
           padding: const EdgeInsets.all(5),
-          child: Icon(icon, size: 15, color: color.withValues(alpha: 0.85)),
+          child: VenireAutoGlyphIcon.fromIconData(icon, size: 15, color: color.withValues(alpha: 0.85)),
         ),
       ),
     );

@@ -10,6 +10,7 @@ import '../expressive_shapes.dart';
 import '../venire_motion_tier.dart';
 import 'venire_refresh_style.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// Phase of a pull-to-refresh indicator, shared by the live `EasyRefresh`
 /// header and settings preview widgets.
 enum VenireRefreshVisualPhase { idle, dragging, armed, refreshing, completed }
@@ -206,17 +207,13 @@ class _VenireRefreshIndicatorVisualState
                   : scheme.surfaceContainerHigh,
               child: Transform.rotate(
                 angle: -turns * math.pi * 2,
-                child: Icon(
-                  isCompleted
+                child: VenireAutoGlyphIcon.fromIconData(isCompleted
                       ? Icons.check_rounded
                       : (isArmed
                             ? Icons.refresh_rounded
-                            : Icons.arrow_downward_rounded),
-                  size: size * 0.44,
-                  color: isArmed || isCompleted
+                            : Icons.arrow_downward_rounded), size: size * 0.44, color: isArmed || isCompleted
                       ? scheme.onPrimaryContainer
-                      : scheme.primary,
-                ),
+                      : scheme.primary),
               ),
             ),
           ),
@@ -278,22 +275,14 @@ class _VenireRefreshIndicatorVisualState
             ),
             child: Center(
               child: isCompleted
-                  ? Icon(
-                      Icons.check_rounded,
-                      size: size * 0.42,
-                      color: energy.onSurface,
-                    )
+                  ? GlyphIcon(AppGlyphs.check, size: size * 0.42, color: energy.onSurface)
                   : isRefreshing
                   ? const SizedBox.shrink()
                   : Transform.rotate(
                       angle: isArmed
                           ? math.pi
                           : progress.clamp(0.0, 1.0) * math.pi,
-                      child: Icon(
-                        Icons.arrow_downward_rounded,
-                        size: size * 0.38,
-                        color: energy.onSurface,
-                      ),
+                      child: GlyphIcon(AppGlyphs.arrowDown, size: size * 0.38, color: energy.onSurface),
                     ),
             ),
           ),
@@ -386,15 +375,11 @@ class _VenireRefreshIndicatorVisualState
                   ],
                 ),
                 alignment: Alignment.center,
-                child: Icon(
-                  isCompleted
+                child: VenireAutoGlyphIcon.fromIconData(isCompleted
                       ? Icons.check_rounded
                       : (isRefreshing
                             ? Icons.auto_awesome_rounded
-                            : Icons.refresh_rounded),
-                  size: size * 0.34,
-                  color: scheme.primary,
-                ),
+                            : Icons.refresh_rounded), size: size * 0.34, color: scheme.primary),
               ),
             ],
           ),
@@ -445,17 +430,13 @@ class _VenireRefreshIndicatorVisualState
               sweepFraction: sweepFraction,
             ),
             child: Center(
-              child: Icon(
-                isCompleted
+              child: VenireAutoGlyphIcon.fromIconData(isCompleted
                     ? Icons.check_rounded
                     : (isRefreshing
                           ? Icons.sync_rounded
                           : (isArmed
                                 ? Icons.refresh_rounded
-                                : Icons.arrow_downward_rounded)),
-                size: size * 0.40,
-                color: scheme.primary,
-              ),
+                                : Icons.arrow_downward_rounded)), size: size * 0.40, color: scheme.primary),
             ),
           ),
         );
@@ -512,15 +493,11 @@ class _VenireRefreshIndicatorVisualState
               angle: isCompleted
                   ? 0
                   : (isArmed ? math.pi : progress.clamp(0.0, 1.0) * math.pi),
-              child: Icon(
-                isCompleted
+              child: VenireAutoGlyphIcon.fromIconData(isCompleted
                     ? Icons.check_rounded
-                    : Icons.arrow_downward_rounded,
-                size: 16,
-                color: isCompleted || isArmed
+                    : Icons.arrow_downward_rounded, size: 16, color: isCompleted || isArmed
                     ? scheme.primary
-                    : scheme.onSurfaceVariant,
-              ),
+                    : scheme.onSurfaceVariant),
             ),
           const SizedBox(width: 8),
           Container(

@@ -5,6 +5,7 @@ import '../venire_energy_theme.dart';
 import '../venire_energy_tokens.dart';
 import 'energy_decorators.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// Utility-First AI Mode Pill Input.
 /// Grounded 1:1 in sheet_ai-era_03_Google_in_AI_Era_02:
 /// Calm neutral pill at rest; activates a feathered Gaussian Under-Glow Halo
@@ -56,13 +57,9 @@ class VenireEnergyPillInput extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(
-              Icons.search_rounded,
-              size: 20,
-              color: aiModeEnabled
+            GlyphIcon(AppGlyphs.search, size: 20, color: aiModeEnabled
                   ? (isDark ? activeFamily.midColor : activeFamily.topColor)
-                  : energy.onSurfaceVariant,
-            ),
+                  : energy.onSurfaceVariant),
             const SizedBox(width: 12),
             Expanded(
               child: TextField(
@@ -87,13 +84,13 @@ class VenireEnergyPillInput extends StatelessWidget {
                 height: 36,
                 family: activeFamily,
                 onPressed: onToggleAiMode,
-                icon: const Icon(Icons.auto_awesome_rounded, size: 15),
+                icon: const GlyphIcon(AppGlyphs.sparkle, fill: 1.0, size: 15),
                 label: const Text('AI Mode ON'),
               )
             else
               OutlinedButton.icon(
                 onPressed: onToggleAiMode,
-                icon: const Icon(Icons.auto_awesome_outlined, size: 15),
+                icon: const GlyphIcon(AppGlyphs.sparkle, size: 15),
                 label: const Text('AI Mode'),
               ),
           ],

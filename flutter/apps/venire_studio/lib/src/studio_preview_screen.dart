@@ -97,7 +97,7 @@ class _VenireStudioPreviewScreenState<T>
               _interactionState = VenireInteractionState.normal;
               _composition = VenireCompositionPreset.full;
             }),
-            icon: const Icon(Icons.restart_alt_rounded),
+            icon: const GlyphIcon(AppGlyphs.reset),
           ),
         ],
       ),
@@ -129,7 +129,7 @@ class _VenireStudioPreviewScreenState<T>
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.tune_rounded, size: 18),
+                          GlyphIcon(AppGlyphs.sliders, size: 18),
                           SizedBox(width: 8),
                           Text('展开 Controls / State / Theme / Code'),
                         ],

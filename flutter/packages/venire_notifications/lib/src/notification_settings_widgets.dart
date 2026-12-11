@@ -166,7 +166,7 @@ class VenireNotifyTopicsSection extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.tune_rounded, size: 18, color: scheme.primary),
+              GlyphIcon(AppGlyphs.sliders, size: 18, color: scheme.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -178,7 +178,7 @@ class VenireNotifyTopicsSection extends StatelessWidget {
                 TextButton.icon(
                   key: const ValueKey('venire_notify_topics_reset'),
                   onPressed: onReset,
-                  icon: const Icon(Icons.restart_alt_rounded, size: 16),
+                  icon: const GlyphIcon(AppGlyphs.reset, size: 16),
                   label: Text(resetLabel),
                 ),
             ],
@@ -193,11 +193,7 @@ class VenireNotifyTopicsSection extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.info_outline_rounded,
-                    size: 16,
-                    color: scheme.onSecondaryContainer,
-                  ),
+                  GlyphIcon(AppGlyphs.info, size: 16, color: scheme.onSecondaryContainer),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -217,11 +213,7 @@ class VenireNotifyTopicsSection extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(
                 children: [
-                  Icon(
-                    topic.icon ?? Icons.notifications_none_rounded,
-                    size: 19,
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  VenireAutoGlyphIcon.fromIconData(topic.icon ?? Icons.notifications_none_rounded, size: 19, color: scheme.onSurfaceVariant),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -256,11 +248,7 @@ class VenireNotifyTopicsSection extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.touch_app_outlined,
-                size: 15,
-                color: scheme.onSurfaceVariant,
-              ),
+              GlyphIcon(AppGlyphs.touch, size: 15, color: scheme.onSurfaceVariant),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(

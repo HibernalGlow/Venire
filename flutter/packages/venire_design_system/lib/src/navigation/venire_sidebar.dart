@@ -18,6 +18,7 @@ import '../energy/widgets/energy_decorators.dart';
 import '../expressive_motion.dart';
 import '../venire_prism_bridge.dart';
 import '../venire_prism_motion_wrappers.dart';
+import 'package:venire_design_system/icons.dart';
 import 'venire_action_group.dart';
 
 part 'venire_sidebar_panes.dart';

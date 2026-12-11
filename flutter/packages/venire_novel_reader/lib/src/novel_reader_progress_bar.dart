@@ -146,10 +146,7 @@ class _NovelFloatingScrubberCapsuleState
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
                             onPressed: widget.onPrevChapter,
-                            icon: const Icon(
-                              Icons.chevron_left_rounded,
-                              size: 16,
-                            ),
+                            icon: const GlyphIcon(AppGlyphs.chevronBack, size: 16),
                             label: Text(
                               '上一章',
                               style: Theme.of(context).textTheme.labelMedium
@@ -245,10 +242,7 @@ class _NovelFloatingScrubberCapsuleState
                             ),
                             onPressed: widget.onNextChapter,
                             iconAlignment: IconAlignment.end,
-                            icon: const Icon(
-                              Icons.chevron_right_rounded,
-                              size: 16,
-                            ),
+                            icon: const GlyphIcon(AppGlyphs.chevronForward, size: 16),
                             label: Text(
                               '下一章',
                               style: Theme.of(context).textTheme.labelMedium
@@ -433,11 +427,7 @@ class _ImageMarkerPreviewCard extends StatelessWidget {
                       : Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              Icons.image_outlined,
-                              size: 28,
-                              color: scheme.onSurfaceVariant,
-                            ),
+                            GlyphIcon(AppGlyphs.photos, size: 28, color: scheme.onSurfaceVariant),
                             const SizedBox(height: 4),
                             Text(
                               '插图 ${marker.index + 1}',

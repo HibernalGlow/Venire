@@ -299,11 +299,7 @@ class VenireSettingSearchBar extends StatelessWidget {
       elevation: const WidgetStatePropertyAll(0),
       backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainerHigh),
       textStyle: WidgetStatePropertyAll(Theme.of(context).textTheme.bodyMedium),
-      leading: Icon(
-        Icons.search_rounded,
-        size: 18,
-        color: scheme.onSurfaceVariant,
-      ),
+      leading: GlyphIcon(AppGlyphs.search, size: 18, color: scheme.onSurfaceVariant),
       trailing: [
         if (query.isNotEmpty)
           IconButton(
@@ -313,7 +309,7 @@ class VenireSettingSearchBar extends StatelessWidget {
               onChanged('');
               onClear?.call();
             },
-            icon: const Icon(Icons.close_rounded, size: 16),
+            icon: const GlyphIcon(AppGlyphs.close, size: 16),
           ),
       ],
     );
@@ -366,10 +362,7 @@ class VenireSettingSearchResultsList<T> extends StatelessWidget {
         ];
         return M3EListItem(
           key: itemKeyBuilder?.call(hit, idx),
-          leading: Icon(
-            hit.isFieldHit ? Icons.tune_rounded : hit.categoryIcon,
-            size: 20,
-          ),
+          leading: VenireAutoGlyphIcon.fromIconData(hit.isFieldHit ? Icons.tune_rounded : hit.categoryIcon, size: 20),
           headline: hit.title,
           supportingText: subtitleParts.join(' · '),
           trailing: Column(

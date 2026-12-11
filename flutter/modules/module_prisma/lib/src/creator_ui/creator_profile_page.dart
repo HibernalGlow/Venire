@@ -266,31 +266,31 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
         key: const ValueKey('creator_profile_filter_all'),
         value: _ProfileSection.all,
         label: CreatorWorkFilter.all.label,
-        iconBuilder: (_) => const Icon(Icons.grid_view_rounded, size: 16),
+        iconBuilder: (_) => const GlyphIcon(AppGlyphs.dashboard, fill: 1.0, size: 16),
       ),
       VenireTopWorkspaceTabOption<_ProfileSection>(
         key: const ValueKey('creator_profile_filter_images'),
         value: _ProfileSection.images,
         label: CreatorWorkFilter.images.label,
-        iconBuilder: (_) => const Icon(Icons.palette_outlined, size: 16),
+        iconBuilder: (_) => const GlyphIcon(AppGlyphs.palette, size: 16),
       ),
       VenireTopWorkspaceTabOption<_ProfileSection>(
         key: const ValueKey('creator_profile_filter_video'),
         value: _ProfileSection.video,
         label: CreatorWorkFilter.video.label,
-        iconBuilder: (_) => const Icon(Icons.videocam_outlined, size: 16),
+        iconBuilder: (_) => const GlyphIcon(AppGlyphs.playCircle, size: 16),
       ),
       VenireTopWorkspaceTabOption<_ProfileSection>(
         key: const ValueKey('creator_profile_filter_attachments'),
         value: _ProfileSection.attachments,
         label: CreatorWorkFilter.attachments.label,
-        iconBuilder: (_) => const Icon(Icons.attach_file_rounded, size: 16),
+        iconBuilder: (_) => const GlyphIcon(AppGlyphs.attach, size: 16),
       ),
       VenireTopWorkspaceTabOption<_ProfileSection>(
         key: const ValueKey('creator_profile_filter_text'),
         value: _ProfileSection.text,
         label: CreatorWorkFilter.text.label,
-        iconBuilder: (_) => const Icon(Icons.notes_rounded, size: 16),
+        iconBuilder: (_) => const GlyphIcon(AppGlyphs.textShort, size: 16),
       ),
       if (announcements > 0)
         VenireTopWorkspaceTabOption<_ProfileSection>(
@@ -298,7 +298,7 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
           value: _ProfileSection.announcements,
           label: '公告',
           badgeText: '$announcements',
-          iconBuilder: (_) => const Icon(Icons.campaign_outlined, size: 16),
+          iconBuilder: (_) => const GlyphIcon(AppGlyphs.bell, size: 16),
         ),
     ];
   }
@@ -312,10 +312,7 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
         label: isFav ? '取消收藏' : '收藏画师',
         tooltip: isFav ? '取消收藏' : '收藏',
         selected: isFav,
-        icon: Icon(
-          isFav ? Icons.star_rounded : Icons.star_outline_rounded,
-          size: 18,
-        ),
+        icon: VenireAutoGlyphIcon.fromIconData(isFav ? Icons.star_rounded : Icons.star_outline_rounded, size: 18),
         onPressed: () => widget.catalog.toggleFavorite(widget.creator),
       ),
       if (widget.onOpenLink != null && originUrl.isNotEmpty)
@@ -324,7 +321,7 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
           key: const ValueKey('creator_profile_open_origin'),
           label: '打开原站',
           tooltip: '打开原站',
-          icon: const Icon(Icons.open_in_new_rounded, size: 18),
+          icon: const GlyphIcon(AppGlyphs.openExternal, size: 18),
           onPressed: () => widget.onOpenLink!(originUrl),
         ),
       VenireTopWorkspaceActionSpec(
@@ -332,7 +329,7 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
         key: const ValueKey('creator_profile_refresh'),
         label: '刷新',
         tooltip: '刷新',
-        icon: const Icon(Icons.refresh_rounded, size: 18),
+        icon: const GlyphIcon(AppGlyphs.refresh, size: 18),
         onPressed: () {
           _loadProfile();
           _reloadWorks();
@@ -344,7 +341,7 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
         label: _showProfileCard ? '收起画师资料卡' : '展开画师资料卡',
         tooltip: _showProfileCard ? '收起画师资料卡' : '展开画师资料卡',
         selected: _showProfileCard,
-        icon: const Icon(Icons.badge_outlined, size: 18),
+        icon: const GlyphIcon(AppGlyphs.account, size: 18),
         defaultPlacement: VenireTopWorkspaceItemPlacement.overflow,
         onPressed: () => setState(() => _showProfileCard = !_showProfileCard),
       ),
@@ -507,7 +504,7 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
                 IconButton.filledTonal(
                   tooltip: '打开原站',
                   onPressed: () => widget.onOpenLink!(p!.url),
-                  icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                  icon: const GlyphIcon(AppGlyphs.openExternal, size: 18),
                 ),
             ],
             footer: links.isEmpty
@@ -589,12 +586,9 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
                   : w.previewUrl.isEmpty
                   ? ColoredBox(
                       color: scheme.surfaceContainerHighest,
-                      child: Icon(
-                        isVideo
+                      child: VenireAutoGlyphIcon.fromIconData(isVideo
                             ? Icons.movie_outlined
-                            : Icons.insert_drive_file_outlined,
-                        color: scheme.onSurfaceVariant,
-                      ),
+                            : Icons.insert_drive_file_outlined, color: scheme.onSurfaceVariant),
                     )
                   : CachedNetworkImage(
                       imageUrl: w.previewUrl,
@@ -688,7 +682,7 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
                 children: [
                   for (final url in links)
                     ActionChip(
-                      avatar: const Icon(Icons.link_rounded, size: 16),
+                      avatar: const GlyphIcon(AppGlyphs.link, size: 16),
                       label: Text(
                         Uri.tryParse(url)?.host ?? url,
                         maxLines: 1,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:venire_design_system/energy.dart';
 
+import 'package:venire_design_system/venire_design_system.dart';
 /// Studio wrapper around the built-in [VenireEnergyPlaygroundView] from
 /// `venire_design_system`.
 class VenireEnergyPlaygroundPage extends StatelessWidget {
@@ -25,7 +26,7 @@ class VenireEnergyPlaygroundPage extends StatelessWidget {
       animate: animate,
       trailingAction: TextButton.icon(
         onPressed: onOpenStudioCatalog,
-        icon: const Icon(Icons.widgets_outlined, size: 18),
+        icon: const GlyphIcon(AppGlyphs.apps, size: 18),
         label: const Text('M3E Studio'),
       ),
     );

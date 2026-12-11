@@ -5,6 +5,7 @@ import '../expressive_shapes.dart';
 import 'theme/calm_colors.dart';
 import 'theme/calm_theme.dart';
 
+import 'package:venire_design_system/icons.dart';
 enum CalmBadgeTone { accent, tonal, neutral, success, warning, danger }
 
 /// 严格垂直居中的胶囊徽章（支持等宽数字与可选前缀图标）。
@@ -56,7 +57,7 @@ class CalmBadge extends StatelessWidget {
             const SizedBox(width: 5),
           ],
           if (icon != null) ...[
-            Icon(icon, size: m.badge + 1, color: fg),
+            VenireAutoGlyphIcon.fromIconData(icon, size: m.badge + 1, color: fg),
             const SizedBox(width: 4),
           ],
           Text(
@@ -117,7 +118,7 @@ class CalmFilterChip extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               if (selected) ...[
-                Icon(Icons.check_rounded, size: m.label + 1.5, color: c.accent),
+                GlyphIcon(AppGlyphs.check, size: m.label + 1.5, color: c.accent),
                 const SizedBox(width: 4),
               ],
               Flexible(
@@ -187,7 +188,7 @@ class CalmInputChip extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               if (icon != null) ...[
-                Icon(icon, size: m.label + 1, color: c.text3),
+                VenireAutoGlyphIcon.fromIconData(icon, size: m.label + 1, color: c.text3),
                 const SizedBox(width: 5),
               ],
               Flexible(
@@ -219,11 +220,7 @@ class CalmInputChip extends StatelessWidget {
                         shape: VenireShapes.allShape(closeBox / 2),
                       ),
                       alignment: Alignment.center,
-                      child: Icon(
-                        Icons.close_rounded,
-                        size: m.isPhone ? 13 : 11,
-                        color: c.text2,
-                      ),
+                      child: GlyphIcon(AppGlyphs.close, size: m.isPhone ? 13 : 11, color: c.text2),
                     ),
                   ),
                 ),
@@ -314,11 +311,7 @@ class _SegmentItem extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               if (icon != null) ...[
-                Icon(
-                  icon,
-                  size: m.label + 2,
-                  color: active ? c.accent : c.text2,
-                ),
+                VenireAutoGlyphIcon.fromIconData(icon, size: m.label + 2, color: active ? c.accent : c.text2),
                 const SizedBox(width: 5),
               ],
               Text(

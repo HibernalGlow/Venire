@@ -6,6 +6,7 @@ import '../venire_energy_motion.dart';
 import '../venire_energy_state.dart';
 import '../venire_energy_theme.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// Single dominant hue families grounded 1:1 in Google AI Era 01_img_01,
 /// 02_img_02 (5 iconic single-hue app icons), and 04_img_04, extended with
 /// 2 harmonious auxiliary families (violet & cyan) for 6-slot multi-color
@@ -215,20 +216,7 @@ class _VenireEnergyOverlapBadgeState extends State<VenireEnergyOverlapBadge> {
             VenireEnergyAccentFamily.violet => const Alignment(0.14, 0.0),
             VenireEnergyAccentFamily.cyan => const Alignment(-0.10, 0.02),
           },
-          child: Icon(
-            widget.icon,
-            size: widget.size * 0.48,
-            color: Colors.white,
-            shadows: [
-              Shadow(
-                color: widget.family == VenireEnergyAccentFamily.yellow
-                    ? const Color(0x52994A00)
-                    : const Color(0x30000000),
-                blurRadius: 4,
-                offset: const Offset(0, 1.0),
-              ),
-            ],
-          ),
+          child: VenireAutoGlyphIcon.fromIconData(widget.icon, size: widget.size * 0.48, color: Colors.white),
         ),
       ),
     );

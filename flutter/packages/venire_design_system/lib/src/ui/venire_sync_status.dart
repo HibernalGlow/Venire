@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:material_3_expressive/material_3_expressive.dart'
     show M3ELoadingIndicator;
 
+import 'package:venire_design_system/icons.dart';
 /// 通用同步阶段：任何数据同步（采集、云同步、备份…）映射到这里即可复用指示器。
 enum VenireSyncPhase { idle, running, paused, partial, done, error }
 
@@ -196,7 +197,7 @@ class _VenireSyncIndicatorState extends State<VenireSyncIndicator> {
             height: 24,
             child: FittedBox(child: M3ELoadingIndicator(color: fg, size: 24)),
           )
-        : Icon(icon, size: 20, color: fg);
+        : VenireAutoGlyphIcon.fromIconData(icon, size: 20, color: fg);
 
     final label = Row(
       mainAxisSize: MainAxisSize.min,
@@ -231,13 +232,13 @@ class _VenireSyncIndicatorState extends State<VenireSyncIndicator> {
 
     final actions = <Widget>[
       if (s.isActive && widget.onPause != null)
-        IconButton.filledTonal(tooltip: str.pause, onPressed: widget.onPause, icon: const Icon(Icons.pause_rounded)),
+        IconButton.filledTonal(tooltip: str.pause, onPressed: widget.onPause, icon: const GlyphIcon(AppGlyphs.pause)),
       if (s.canResume && widget.onResume != null)
-        IconButton.filledTonal(tooltip: str.resume, onPressed: widget.onResume, icon: const Icon(Icons.play_arrow_rounded)),
+        IconButton.filledTonal(tooltip: str.resume, onPressed: widget.onResume, icon: const GlyphIcon(AppGlyphs.play, fill: 1.0)),
       if (s.phase == VenireSyncPhase.error && widget.onRetry != null)
-        IconButton.filledTonal(tooltip: str.retry, onPressed: widget.onRetry, icon: const Icon(Icons.refresh_rounded)),
+        IconButton.filledTonal(tooltip: str.retry, onPressed: widget.onRetry, icon: const GlyphIcon(AppGlyphs.refresh)),
       if ((s.isActive || s.canResume) && widget.onCancel != null)
-        IconButton(tooltip: str.cancel, onPressed: widget.onCancel, icon: const Icon(Icons.close_rounded)),
+        IconButton(tooltip: str.cancel, onPressed: widget.onCancel, icon: const GlyphIcon(AppGlyphs.close)),
     ];
 
     return Semantics(

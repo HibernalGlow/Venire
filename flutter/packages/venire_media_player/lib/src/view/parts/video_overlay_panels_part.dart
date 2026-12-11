@@ -108,8 +108,8 @@ class _VolumePanel extends StatelessWidget {
                   variant: M3EIconButtonVariant.tonal,
                   size: M3EIconButtonSize.sm,
                   isSelected: snapshot.muted,
-                  icon: const Icon(Icons.volume_up),
-                  selectedIcon: const Icon(Icons.volume_off),
+                  icon: const GlyphIcon(AppGlyphs.volume),
+                  selectedIcon: const GlyphIcon(AppGlyphs.volumeOff),
                   onPressed: () => controller.toggleMute(),
                 ),
               ),
@@ -171,11 +171,9 @@ class _SubtitlePanel extends StatelessWidget {
                   headline: track?.title ?? labels.subtitleOff,
                   supportingText: track?.language,
                   selected: isSelected,
-                  leading: Icon(
-                    isSelected
+                  leading: VenireAutoGlyphIcon.fromIconData(isSelected
                         ? Icons.radio_button_checked
-                        : Icons.radio_button_unchecked,
-                  ),
+                        : Icons.radio_button_unchecked),
                 );
               },
             ),
@@ -326,15 +324,10 @@ class _ColorDot extends StatelessWidget {
           selectedIcon: CircleAvatar(
             radius: 10,
             backgroundColor: color,
-            child: Icon(
-              Icons.check,
-              size: 14,
-              color:
-                  ThemeData.estimateBrightnessForColor(color) ==
+            child: GlyphIcon(AppGlyphs.check, size: 14, color: ThemeData.estimateBrightnessForColor(color) ==
                       Brightness.light
                   ? Colors.black
-                  : Colors.white,
-            ),
+                  : Colors.white),
           ),
         ),
       ),

@@ -68,11 +68,9 @@ class _TrackPanel extends StatelessWidget {
               headline: track?.title ?? offLabel,
               supportingText: track?.language,
               selected: isSelected,
-              leading: Icon(
-                isSelected
+              leading: VenireAutoGlyphIcon.fromIconData(isSelected
                     ? Icons.radio_button_checked
-                    : Icons.radio_button_unchecked,
-              ),
+                    : Icons.radio_button_unchecked),
             );
           },
         ),
@@ -216,10 +214,10 @@ class VideoControlOverlay extends StatelessWidget {
         isSelected: snapshot.playing,
         icon:
             icons?.playPauseBuilder?.call(false) ??
-            const Icon(Icons.play_arrow_rounded),
+            const GlyphIcon(AppGlyphs.play, fill: 1.0),
         selectedIcon:
             icons?.playPauseBuilder?.call(true) ??
-            const Icon(Icons.pause_rounded),
+            const GlyphIcon(AppGlyphs.pause),
         onPressed: () => controller.togglePlay(),
       ),
     );
@@ -230,7 +228,7 @@ class VideoControlOverlay extends StatelessWidget {
         semanticLabel: labels.backward,
         variant: M3EIconButtonVariant.standard,
         size: M3EIconButtonSize.sm,
-        icon: icons?.skipPrevious ?? const Icon(Icons.replay_10),
+        icon: icons?.skipPrevious ?? const GlyphIcon(AppGlyphs.seekBackward),
         onPressed: () => controller.seekBackward(),
       ),
     );
@@ -241,7 +239,7 @@ class VideoControlOverlay extends StatelessWidget {
         semanticLabel: labels.forward,
         variant: M3EIconButtonVariant.standard,
         size: M3EIconButtonSize.sm,
-        icon: icons?.skipNext ?? const Icon(Icons.forward_10),
+        icon: icons?.skipNext ?? const GlyphIcon(AppGlyphs.seekForward),
         onPressed: () => controller.seekForward(),
       ),
     );
@@ -362,11 +360,9 @@ class VideoControlOverlay extends StatelessWidget {
             isSelected: snapshot.isFullscreen ? true : null,
             icon:
                 icons?.fullscreen ??
-                Icon(
-                  snapshot.isFullscreen
+                VenireAutoGlyphIcon.fromIconData(snapshot.isFullscreen
                       ? Icons.fullscreen_exit
-                      : Icons.fullscreen,
-                ),
+                      : Icons.fullscreen),
             onPressed: onFullscreen,
           ),
         ),
@@ -382,9 +378,9 @@ class VideoControlOverlay extends StatelessWidget {
             isSelected: pinned,
             icon:
                 icons?.pinBuilder?.call(false) ??
-                const Icon(Icons.push_pin_outlined),
+                const GlyphIcon(AppGlyphs.pin),
             selectedIcon:
-                icons?.pinBuilder?.call(true) ?? const Icon(Icons.push_pin),
+                icons?.pinBuilder?.call(true) ?? const GlyphIcon(AppGlyphs.pin, fill: 1.0),
             onPressed: onTogglePin,
           ),
         ),
@@ -395,7 +391,7 @@ class VideoControlOverlay extends StatelessWidget {
       child: _PopoverMenuButton(
         label: labels.more,
         tooltip: labels.more,
-        icon: icons?.more ?? const Icon(Icons.more_horiz),
+        icon: icons?.more ?? const GlyphIcon(AppGlyphs.moreCircle),
         panelsOpen: panelsOpen,
         builder: (context, close) {
           final entries = <({IconData icon, String title, VoidCallback? onTap, bool selected})?>[
@@ -533,7 +529,7 @@ class VideoControlOverlay extends StatelessWidget {
                   headline: row.title,
                   selected: row.selected,
                   enabled: row.onTap != null,
-                  leading: Icon(row.icon),
+                  leading: VenireAutoGlyphIcon.fromIconData(row.icon),
                 );
               },
             ),

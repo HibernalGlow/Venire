@@ -138,7 +138,7 @@ class _AccordionTile extends StatelessWidget {
                 child: Row(
                   children: [
                     if (section.icon != null) ...[
-                      Icon(section.icon, size: 20, color: scheme.primary),
+                      VenireAutoGlyphIcon.fromIconData(section.icon, size: 20, color: scheme.primary),
                       const SizedBox(width: 10),
                     ],
                     Expanded(
@@ -160,11 +160,7 @@ class _AccordionTile extends StatelessWidget {
                       turns: expanded ? 0.5 : 0.0,
                       duration: duration,
                       curve: VenireMotion.standardSpatialCurve,
-                      child: Icon(
-                        Icons.expand_more_rounded,
-                        size: 20,
-                        color: scheme.onSurfaceVariant,
-                      ),
+                      child: GlyphIcon(AppGlyphs.chevronDown, size: 20, color: scheme.onSurfaceVariant),
                     ),
                   ],
                 ),

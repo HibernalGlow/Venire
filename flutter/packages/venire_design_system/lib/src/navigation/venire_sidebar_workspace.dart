@@ -120,7 +120,7 @@ class _VenireSidebarWorkspaceHeader extends StatelessWidget {
             value: '__manage__',
             child: Row(
               children: [
-                Icon(Icons.workspaces_outline, size: 18, color: scheme.primary),
+                GlyphIcon(AppGlyphs.apps, size: 18, color: scheme.primary),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -260,11 +260,7 @@ class _VenireSidebarWorkspaceHeader extends StatelessWidget {
                             ),
                             Opacity(
                               opacity: geo.labelOpacity,
-                              child: Icon(
-                                Icons.unfold_more_rounded,
-                                size: 16,
-                                color: scheme.onSurfaceVariant,
-                              ),
+                              child: GlyphIcon(AppGlyphs.unfold, size: 16, color: scheme.onSurfaceVariant),
                             ),
                           ],
                         ),
@@ -352,11 +348,7 @@ class _VenireSidebarWorkspaceQuickStrip extends StatelessWidget {
                     child: SizedBox(
                       width: 26,
                       height: 26,
-                      child: Icon(
-                        Icons.add_rounded,
-                        size: 16,
-                        color: scheme.onSurfaceVariant,
-                      ),
+                      child: GlyphIcon(AppGlyphs.add, size: 16, color: scheme.onSurfaceVariant),
                     ),
                   ),
                 ),

@@ -5,6 +5,7 @@ import '../expressive_motion.dart';
 import '../expressive_shapes.dart';
 import 'theme/calm_theme.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// 常规二态复选框（柔和圆角方框 + 缩放对勾）。
 class CalmCheckbox extends StatelessWidget {
   const CalmCheckbox({
@@ -52,11 +53,7 @@ class CalmCheckbox extends StatelessWidget {
               scale: value ? 1.0 : 0.0,
               duration: duration,
               curve: VenireMotion.snappyPressCurve,
-              child: Icon(
-                Icons.check_rounded,
-                size: effectiveSize * 0.72,
-                color: c.accentFg,
-              ),
+              child: GlyphIcon(AppGlyphs.check, size: effectiveSize * 0.72, color: c.accentFg),
             ),
           ),
         ),
@@ -249,7 +246,7 @@ class _StepperBtn extends StatelessWidget {
               shadows: c.shadowSm,
             ),
             alignment: Alignment.center,
-            child: Icon(icon, size: size * 0.58, color: c.text),
+            child: VenireAutoGlyphIcon.fromIconData(icon, size: size * 0.58, color: c.text),
           ),
         ),
       ),

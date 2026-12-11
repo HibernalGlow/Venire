@@ -8,6 +8,7 @@ import 'expressive_shapes.dart';
 import 'venire_motion_tier.dart';
 import 'venire_prism_bridge.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// Motion-tier-aware switch facade.
 ///
 /// - `rich` / `standard`: mounts FlClash `prism_ui` draggable overshoot switch.
@@ -275,13 +276,9 @@ class _StaticVenireCheckbox extends StatelessWidget {
                 ),
                 alignment: Alignment.center,
                 child: checkedOrMixed
-                    ? Icon(
-                        value == null
+                    ? VenireAutoGlyphIcon.fromIconData(value == null
                             ? Icons.remove_rounded
-                            : Icons.check_rounded,
-                        size: 14,
-                        color: markColor,
-                      )
+                            : Icons.check_rounded, size: 14, color: markColor)
                     : null,
               ),
             ),

@@ -5,6 +5,7 @@ import '../motion/venire_motion_theme.dart';
 import 'venire_connected_button_group.dart';
 import 'venire_surface.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// Material 3 Expressive 悬停浮现容器：
 /// - 静止态隐藏浮层并透传指针事件，让媒体画布获得最大展示空间；
 /// - 指针进入触发区（全区域或顶部触发带）或浮层本身时，以 M3E 弹簧曲线平滑位移 + 缩放 + 淡入；
@@ -192,7 +193,7 @@ class VenireExpressiveFloatingHeader extends StatelessWidget {
                 ),
               ),
               alignment: Alignment.center,
-              child: Icon(icon, size: 16, color: badgeFg),
+              child: VenireAutoGlyphIcon.fromIconData(icon, size: 16, color: badgeFg),
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -246,7 +247,7 @@ class VenireHoverBackPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: scheme.onSurface),
+          VenireAutoGlyphIcon.fromIconData(icon, size: 16, color: scheme.onSurface),
           const SizedBox(width: 4),
           Text(
             label,

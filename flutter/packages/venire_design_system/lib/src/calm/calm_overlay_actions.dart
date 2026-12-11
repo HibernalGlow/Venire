@@ -12,6 +12,7 @@ import 'theme/calm_colors.dart';
 import 'theme/calm_metrics.dart';
 import 'theme/calm_theme.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// 上下文弹出菜单项（支持图标、快捷键、分割线与危险态）。
 class CalmPopupMenuEntry<T> {
   const CalmPopupMenuEntry.item({
@@ -558,11 +559,7 @@ class _MenuActionRowState extends State<_MenuActionRow> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               if (widget.icon != null) ...[
-                Icon(
-                  widget.icon,
-                  size: iconSize,
-                  color: widget.danger ? c.danger : c.text2,
-                ),
+                VenireAutoGlyphIcon.fromIconData(widget.icon, size: iconSize, color: widget.danger ? c.danger : c.text2),
                 const SizedBox(width: 9),
               ],
               Expanded(

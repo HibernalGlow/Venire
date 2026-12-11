@@ -335,7 +335,7 @@ class _NavArrowButton extends StatelessWidget {
           child: SizedBox(
             width: 24,
             height: 24,
-            child: Icon(icon, size: 16, color: scheme.onSurfaceVariant),
+            child: VenireAutoGlyphIcon.fromIconData(icon, size: 16, color: scheme.onSurfaceVariant),
           ),
         ),
       ),

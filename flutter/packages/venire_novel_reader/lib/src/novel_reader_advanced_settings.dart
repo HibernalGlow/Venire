@@ -75,10 +75,10 @@ class NovelAdvancedReaderSettings extends StatelessWidget {
               margin: EdgeInsets.zero,
               child: ListTile(
                 key: const ValueKey('novel_reader_full_settings_entry'),
-                leading: const Icon(Icons.tune_rounded),
+                leading: const GlyphIcon(AppGlyphs.sliders),
                 title: const Text('完整阅读偏好'),
                 subtitle: const Text('Night Reader 原版设置页'),
-                trailing: const Icon(Icons.chevron_right_rounded),
+                trailing: const GlyphIcon(AppGlyphs.chevronForward),
                 onTap: onOpenFullSettings,
               ),
             ),
@@ -246,6 +246,7 @@ class NovelAdvancedReaderSettings extends StatelessWidget {
             label: '时间格式',
             selected: settings.use24HourClock,
             options: const [(true, '24 小时制'), (false, '12 小时制')],
+            optionIconBuilder: (_) => const GlyphIcon(AppGlyphs.clock, size: 16),
             onSelected: settings.setUse24HourClock,
           ),
         ],
@@ -319,6 +320,14 @@ class NovelAdvancedReaderSettings extends StatelessWidget {
               for (final o in ReaderOrientation.values)
                 (o, _orientationLabel(o)),
             ],
+            optionIconBuilder: (o) => GlyphIcon(
+              switch (o) {
+                ReaderOrientation.system => AppGlyphs.devices,
+                ReaderOrientation.portrait => AppGlyphs.cropPortrait,
+                ReaderOrientation.landscape => AppGlyphs.panorama,
+              },
+              size: 16,
+            ),
             onSelected: settings.setOrientation,
           ),
           const SizedBox(height: 10),

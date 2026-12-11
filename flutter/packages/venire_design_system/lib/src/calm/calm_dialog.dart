@@ -6,6 +6,7 @@ import 'calm_button.dart';
 import 'calm_feedback.dart' show CalmTone;
 import 'theme/calm_theme.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// 基础弹窗容器（桌面居中圆角卡片 / 手机底部带抓手滑出，头部严格居中对齐）。
 class CalmDialogSurface extends StatelessWidget {
   const CalmDialogSurface({
@@ -88,7 +89,7 @@ class CalmDialogSurface extends StatelessWidget {
                       shape: VenireShapes.allShape(11),
                     ),
                     alignment: Alignment.center,
-                    child: Icon(icon, size: m.isPhone ? 20 : 18, color: iconFg),
+                    child: VenireAutoGlyphIcon.fromIconData(icon, size: m.isPhone ? 20 : 18, color: iconFg),
                   ),
                   const SizedBox(width: 11),
                 ],

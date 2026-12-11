@@ -5,6 +5,7 @@ import '../expressive_shapes.dart';
 import 'venire_connected_button_group.dart';
 import 'venire_surface.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// 一个页面头部操作按钮的配置。
 class VenirePageHeaderAction {
   const VenirePageHeaderAction({
@@ -74,7 +75,7 @@ class VenirePageHeader extends StatelessWidget {
                   foregroundColor: scheme.onSurface,
                 ),
                 onPressed: onBack ?? () => navigator?.maybePop(),
-                icon: const Icon(Icons.arrow_back_rounded, size: 20),
+                icon: const GlyphIcon(AppGlyphs.arrowBack, size: 20),
               ),
             Expanded(
               child: Padding(
@@ -112,7 +113,7 @@ class VenirePageHeader extends StatelessWidget {
                   for (final a in actions)
                     ConnectedButtonItem(
                       key: a.key,
-                      icon: Icon(a.icon, size: 18),
+                      icon: VenireAutoGlyphIcon.fromIconData(a.icon, size: 18),
                       tooltip: a.tooltip,
                       selected: a.selected,
                       onPressed: a.onPressed,
@@ -228,11 +229,7 @@ class _VenireSearchFieldState extends State<VenireSearchField> {
           child: Row(
             spacing: 6,
             children: [
-              Icon(
-                widget.leadingIcon,
-                size: widget.compact ? 17 : 19,
-                color: scheme.onSurfaceVariant,
-              ),
+              VenireAutoGlyphIcon.fromIconData(widget.leadingIcon, size: widget.compact ? 17 : 19, color: scheme.onSurfaceVariant),
               Expanded(
                 child: Theme(
                   data: theme.copyWith(
@@ -278,7 +275,7 @@ class _VenireSearchFieldState extends State<VenireSearchField> {
                   iconSize: 16,
                   color: scheme.onSurfaceVariant,
                   onPressed: _clear,
-                  icon: const Icon(Icons.close_rounded),
+                  icon: const GlyphIcon(AppGlyphs.close),
                 ),
               if (showSubmit)
                 FilledButton(

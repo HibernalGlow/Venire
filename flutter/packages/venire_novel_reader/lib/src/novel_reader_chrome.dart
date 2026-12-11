@@ -71,7 +71,7 @@ class NovelFloatingHeaderPill extends StatelessWidget {
                       size: 46,
                       backgroundColor: scheme.primary,
                       foregroundColor: scheme.onPrimary,
-                      icon: const Icon(Icons.arrow_back_rounded),
+                      icon: const GlyphIcon(AppGlyphs.arrowBack),
                       onPressed: onBack,
                     ),
                     const SizedBox(width: 10),
@@ -106,11 +106,7 @@ class NovelFloatingHeaderPill extends StatelessWidget {
                                   width: 34,
                                   height: 34,
                                   color: scheme.secondaryContainer,
-                                  child: Icon(
-                                    Icons.menu_book_rounded,
-                                    size: 16,
-                                    color: scheme.onSecondaryContainer,
-                                  ),
+                                  child: GlyphIcon(AppGlyphs.openBook, fill: 1.0, size: 16, color: scheme.onSecondaryContainer),
                                 ),
                                 const SizedBox(width: 10),
                                 Flexible(
@@ -160,7 +156,7 @@ class NovelFloatingHeaderPill extends StatelessWidget {
                       variant: M3EIconButtonVariant.tonal,
                       shape: M3EIconButtonShapeVariant.round,
                       size: M3EIconButtonSize.md,
-                      icon: const Icon(Icons.bubble_chart_outlined),
+                      icon: const GlyphIcon(AppGlyphs.apps),
                       onPressed: onOpenInBubble,
                     ),
                   ],
@@ -230,27 +226,21 @@ class NovelFloatingSideRail extends StatelessWidget {
         ConnectedButtonItem(
           tooltip: bookmarked ? '取消收藏' : '收藏',
           selected: bookmarked,
-          icon: Icon(
-            bookmarked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-          ),
+          icon: VenireAutoGlyphIcon.fromIconData(bookmarked ? Icons.favorite_rounded : Icons.favorite_border_rounded),
           onPressed: onToggleBookmark,
         ),
       if (onToggleKeep != null)
         ConnectedButtonItem(
           tooltip: kept ? '已留存 Keep' : '留存 Keep',
           selected: kept,
-          icon: Icon(
-            kept ? Icons.bookmark_added_rounded : Icons.bookmark_add_outlined,
-          ),
+          icon: VenireAutoGlyphIcon.fromIconData(kept ? Icons.bookmark_added_rounded : Icons.bookmark_add_outlined),
           onPressed: onToggleKeep,
         ),
       if (onToggleWatchLater != null)
         ConnectedButtonItem(
           tooltip: watchLater ? '移出稍后再看' : '加入稍后再看',
           selected: watchLater,
-          icon: Icon(
-            watchLater ? Icons.watch_later_rounded : Icons.watch_later_outlined,
-          ),
+          icon: VenireAutoGlyphIcon.fromIconData(watchLater ? Icons.watch_later_rounded : Icons.watch_later_outlined),
           onPressed: onToggleWatchLater,
         ),
     ];
@@ -323,7 +313,7 @@ class NovelFloatingSideRail extends StatelessWidget {
                           tooltip: '目录',
                           variant: M3EIconButtonVariant.standard,
                           size: M3EIconButtonSize.sm,
-                          icon: const Icon(Icons.format_list_bulleted_rounded),
+                          icon: const GlyphIcon(AppGlyphs.layoutList),
                           onPressed: onOpenToc,
                         ),
                         if (hasSeries && onOpenSeriesToc != null) ...[
@@ -332,9 +322,7 @@ class NovelFloatingSideRail extends StatelessWidget {
                             tooltip: '系列目录',
                             variant: M3EIconButtonVariant.standard,
                             size: M3EIconButtonSize.sm,
-                            icon: const Icon(
-                              Icons.collections_bookmark_outlined,
-                            ),
+                            icon: const GlyphIcon(AppGlyphs.book),
                             onPressed: onOpenSeriesToc,
                           ),
                         ],
@@ -344,7 +332,7 @@ class NovelFloatingSideRail extends StatelessWidget {
                           tooltip: '搜索正文',
                           variant: M3EIconButtonVariant.standard,
                           size: M3EIconButtonSize.sm,
-                          icon: const Icon(Icons.search_rounded),
+                          icon: const GlyphIcon(AppGlyphs.search),
                           onPressed: onOpenSearch,
                         ),
                         const SizedBox(height: 4),
@@ -359,7 +347,7 @@ class NovelFloatingSideRail extends StatelessWidget {
                               ? M3EIconButtonShapeVariant.square
                               : M3EIconButtonShapeVariant.round,
                           size: M3EIconButtonSize.sm,
-                          icon: const Icon(Icons.label_outline_rounded),
+                          icon: const GlyphIcon(AppGlyphs.sell),
                           onPressed: onOpenMarks,
                         ),
                         const SizedBox(height: 4),
@@ -374,7 +362,7 @@ class NovelFloatingSideRail extends StatelessWidget {
                               : M3EIconButtonShapeVariant.round,
                           isSelected: ttsActive,
                           size: M3EIconButtonSize.sm,
-                          icon: const Icon(Icons.graphic_eq_rounded),
+                          icon: const GlyphIcon(AppGlyphs.equalizer),
                           onPressed: onToggleTts,
                         ),
                         const SizedBox(height: 4),
@@ -382,11 +370,9 @@ class NovelFloatingSideRail extends StatelessWidget {
                           tooltip: isDarkPaper ? '切换日间主题' : '切换夜间主题',
                           variant: M3EIconButtonVariant.standard,
                           size: M3EIconButtonSize.sm,
-                          icon: Icon(
-                            isDarkPaper
+                          icon: VenireAutoGlyphIcon.fromIconData(isDarkPaper
                                 ? Icons.light_mode_rounded
-                                : Icons.dark_mode_rounded,
-                          ),
+                                : Icons.dark_mode_rounded),
                           onPressed: onToggleDayNight,
                         ),
                         const SizedBox(height: 4),
@@ -395,7 +381,7 @@ class NovelFloatingSideRail extends StatelessWidget {
                           tooltip: '更多操作',
                           variant: M3EIconButtonVariant.standard,
                           size: M3EIconButtonSize.sm,
-                          icon: const Icon(Icons.more_horiz_rounded),
+                          icon: const GlyphIcon(AppGlyphs.moreCircle),
                           onPressed: onOpenMore,
                         ),
                       ],
@@ -412,7 +398,7 @@ class NovelFloatingSideRail extends StatelessWidget {
                   backgroundColor: scheme.primary,
                   foregroundColor: scheme.onPrimary,
                   shadowColor: scheme.primary,
-                  icon: const Icon(Icons.palette_outlined),
+                  icon: const GlyphIcon(AppGlyphs.palette),
                   onPressed: onOpenTypography,
                 ),
               ],
@@ -481,46 +467,42 @@ class NovelCompactFloatingToolbar extends StatelessWidget {
                   ConnectedButtonItem(
                     key: const ValueKey('novel_reader_toc_btn'),
                     tooltip: '目录',
-                    icon: const Icon(Icons.format_list_bulleted_rounded),
+                    icon: const GlyphIcon(AppGlyphs.layoutList),
                     onPressed: onOpenToc,
                   ),
                   ConnectedButtonItem(
                     key: const ValueKey('novel_reader_search_btn'),
                     tooltip: '搜索',
-                    icon: const Icon(Icons.search_rounded),
+                    icon: const GlyphIcon(AppGlyphs.search),
                     onPressed: onOpenSearch,
                   ),
                   ConnectedButtonItem(
                     key: const ValueKey('novel_reader_tts_btn'),
                     tooltip: ttsActive ? '停止朗读' : '听书朗读',
                     selected: ttsActive,
-                    icon: const Icon(Icons.graphic_eq_rounded),
+                    icon: const GlyphIcon(AppGlyphs.equalizer),
                     onPressed: onToggleTts,
                   ),
                   if (onToggleBookmark != null)
                     ConnectedButtonItem(
                       tooltip: bookmarked ? '取消收藏' : '收藏',
                       selected: bookmarked,
-                      icon: Icon(
-                        bookmarked
+                      icon: VenireAutoGlyphIcon.fromIconData(bookmarked
                             ? Icons.favorite_rounded
-                            : Icons.favorite_border_rounded,
-                      ),
+                            : Icons.favorite_border_rounded),
                       onPressed: onToggleBookmark,
                     ),
                   ConnectedButtonItem(
                     tooltip: isDarkPaper ? '切换日间主题' : '切换夜间主题',
-                    icon: Icon(
-                      isDarkPaper
+                    icon: VenireAutoGlyphIcon.fromIconData(isDarkPaper
                           ? Icons.light_mode_rounded
-                          : Icons.dark_mode_rounded,
-                    ),
+                          : Icons.dark_mode_rounded),
                     onPressed: onToggleDayNight,
                   ),
                   ConnectedButtonItem(
                     key: const ValueKey('novel_reader_more_btn'),
                     tooltip: '更多',
-                    icon: const Icon(Icons.more_horiz_rounded),
+                    icon: const GlyphIcon(AppGlyphs.moreCircle),
                     onPressed: onOpenMore,
                   ),
                 ],
@@ -537,7 +519,7 @@ class NovelCompactFloatingToolbar extends StatelessWidget {
             backgroundColor: scheme.primary,
             foregroundColor: scheme.onPrimary,
             shadowColor: scheme.primary,
-            icon: const Icon(Icons.palette_outlined),
+            icon: const GlyphIcon(AppGlyphs.palette),
             onPressed: onOpenTypography,
           ),
         ],

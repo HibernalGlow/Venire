@@ -463,27 +463,27 @@ class _FloatingStripActionButtons extends StatelessWidget {
       ConnectedButtonItem(
         key: const ValueKey('floating_strip_add_feed'),
         tooltip: '回到主界面添加气泡',
-        icon: const Icon(Icons.add_rounded),
+        icon: const GlyphIcon(AppGlyphs.add),
         onPressed: onCollapseToFeed,
       ),
       ConnectedButtonItem(
         key: const ValueKey('floating_strip_fullscreen'),
         tooltip: '切换为独占全屏',
         selected: true,
-        icon: const Icon(Icons.open_in_full_rounded),
+        icon: const GlyphIcon(AppGlyphs.openInFull),
         onPressed: onExpandFullscreen,
       ),
       ConnectedButtonItem(
         key: const ValueKey('floating_strip_collapse'),
         tooltip: '收起气泡',
-        icon: const Icon(Icons.keyboard_arrow_down_rounded),
+        icon: const GlyphIcon(AppGlyphs.chevronDown),
         onPressed: onCollapseToFeed,
       ),
       if (onCloseActiveWorkspace != null)
         ConnectedButtonItem(
           key: const ValueKey('floating_strip_close'),
           tooltip: '关闭当前工作区',
-          icon: Icon(Icons.close_rounded, color: scheme.error),
+          icon: GlyphIcon(AppGlyphs.close, color: scheme.error),
           onPressed: onCloseActiveWorkspace,
         ),
     ];

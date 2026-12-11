@@ -5,6 +5,7 @@ import 'package:prism_ui/icons/glyph_icon.dart' show GlyphIcon;
 import '../icons/animated_glyph_icon.dart';
 import '../venire_motion_tier.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// 底栏图标来源（sealed，一次覆盖三方底栏的图标类型）。
 ///
 /// - [VenireGlyphIcon]：prism `Glyph`（`NavigationDockDestination` 硬要求，支持未选中描边 / 选中填充双态）；
@@ -56,7 +57,7 @@ final class VenireIconDataIcon extends VenireNavIcon {
     required double size,
     Color? color,
   }) =>
-      Icon(selected ? (selectedIcon ?? icon) : icon, size: size, color: color);
+      VenireAutoGlyphIcon.fromIconData(selected ? (selectedIcon ?? icon) : icon, size: size, color: color);
 }
 
 /// 任意 Widget 图标（Ptilo 矢量图标等）。

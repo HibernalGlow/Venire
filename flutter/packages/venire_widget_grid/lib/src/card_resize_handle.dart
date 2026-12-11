@@ -111,13 +111,9 @@ class _CardResizeHandleState extends State<CardResizeHandle> {
                             ]
                           : const [],
                     ),
-                    child: Icon(
-                      Icons.open_in_full_rounded,
-                      size: 16,
-                      color: _pressed
+                    child: GlyphIcon(AppGlyphs.openInFull, size: 16, color: _pressed
                           ? scheme.onPrimary
-                          : scheme.onSecondaryContainer,
-                    ),
+                          : scheme.onSecondaryContainer),
                   ),
                 ),
               ),

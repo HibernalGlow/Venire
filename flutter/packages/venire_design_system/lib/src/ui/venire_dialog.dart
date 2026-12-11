@@ -8,6 +8,7 @@ import '../motion/venire_motion_theme.dart';
 import '../venire_prism_bridge.dart';
 import '../venire_prism_motion_wrappers.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// 统一 M3E 对话框壳体（融合 Rossi `showCalmDialog` 与 FlClash `FadeScaleEnterBox`）：
 /// - 28dp M3E 圆角 + `surfaceContainerHigh` 表面层级；
 /// - EnergyUI 下自动呈现中性深灰/纯白发丝边框壳体、顶部全光谱能量微光线与 1+1=3 交叠图标；
@@ -98,11 +99,7 @@ class VenireDialogShell extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 alignment: Alignment.center,
-                                child: Icon(
-                                  icon,
-                                  size: 20,
-                                  color: scheme.onPrimaryContainer,
-                                ),
+                                child: VenireAutoGlyphIcon.fromIconData(icon, size: 20, color: scheme.onPrimaryContainer),
                               ),
                             const SizedBox(width: 12),
                           ],

@@ -123,13 +123,13 @@ final class M3EButtonDefinition
       mainAxisSize: MainAxisSize.min,
       children: [
         if (composition.hasLeading) ...[
-          const Icon(Icons.auto_awesome_rounded, size: 18),
+          const GlyphIcon(AppGlyphs.sparkle, fill: 1.0, size: 18),
           const SizedBox(width: 8),
         ],
         const Text('保存更改'),
         if (composition.hasTrailing) ...[
           const SizedBox(width: 8),
-          const Icon(Icons.arrow_forward_rounded, size: 16),
+          const GlyphIcon(AppGlyphs.arrowForward, size: 16),
         ],
       ],
     );
@@ -249,7 +249,7 @@ final class M3ESwitchDefinition
       );
     }
     return VenireSwitchListTile(
-      secondary: composition.hasLeading ? const Icon(Icons.bolt_rounded) : null,
+      secondary: composition.hasLeading ? const GlyphIcon(AppGlyphs.bolt) : null,
       title: const Text('免翻直连模式'),
       subtitle: composition.hasTrailing
           ? const Text('仅对 Pixiv 官方域名启用直连回退')
@@ -374,7 +374,7 @@ final class M3ESliderDefinition
       child: Row(
         children: [
           if (composition.hasLeading) ...[
-            const Icon(Icons.volume_down_rounded),
+            const GlyphIcon(AppGlyphs.volume),
             const SizedBox(width: 8),
           ],
           Expanded(
@@ -632,11 +632,7 @@ final class M3ECardDefinition
                 width: 40,
                 height: 40,
                 color: scheme.primaryContainer,
-                child: Icon(
-                  Icons.palette_rounded,
-                  size: 20,
-                  color: scheme.onPrimaryContainer,
-                ),
+                child: GlyphIcon(AppGlyphs.palette, fill: 1.0, size: 20, color: scheme.onPrimaryContainer),
               ),
               const SizedBox(width: 12),
             ],
@@ -664,7 +660,7 @@ final class M3ECardDefinition
               ),
             ),
             if (composition.hasTrailing)
-              const Icon(Icons.chevron_right_rounded),
+              const GlyphIcon(AppGlyphs.chevronForward),
           ],
         ),
       ),
@@ -765,28 +761,28 @@ final class VenireFloatingNavDefinition
   static const _allDestinations = [
     VenireFloatingDestination(
       label: '推荐',
-      icon: Icon(Icons.auto_awesome_outlined),
-      selectedIcon: Icon(Icons.auto_awesome_rounded),
+      icon: GlyphIcon(AppGlyphs.sparkle),
+      selectedIcon: GlyphIcon(AppGlyphs.sparkle, fill: 1.0),
     ),
     VenireFloatingDestination(
       label: '发现',
-      icon: Icon(Icons.grid_view_outlined),
-      selectedIcon: Icon(Icons.grid_view_rounded),
+      icon: GlyphIcon(AppGlyphs.dashboard),
+      selectedIcon: GlyphIcon(AppGlyphs.dashboard, fill: 1.0),
     ),
     VenireFloatingDestination(
       label: '动态',
-      icon: Icon(Icons.view_day_outlined),
-      selectedIcon: Icon(Icons.view_day_rounded),
+      icon: GlyphIcon(AppGlyphs.viewAgenda),
+      selectedIcon: GlyphIcon(AppGlyphs.viewAgenda, fill: 1.0),
     ),
     VenireFloatingDestination(
       label: '我的',
-      icon: Icon(Icons.person_outline_rounded),
-      selectedIcon: Icon(Icons.person_rounded),
+      icon: GlyphIcon(AppGlyphs.account),
+      selectedIcon: GlyphIcon(AppGlyphs.account, fill: 1.0),
     ),
     VenireFloatingDestination(
       label: '设置',
-      icon: Icon(Icons.settings_outlined),
-      selectedIcon: Icon(Icons.settings_rounded),
+      icon: GlyphIcon(AppGlyphs.settings),
+      selectedIcon: GlyphIcon(AppGlyphs.settings, fill: 1.0),
     ),
   ];
 

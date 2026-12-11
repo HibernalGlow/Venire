@@ -285,12 +285,12 @@ class _PawchiveAccountsSheetState extends State<PawchiveAccountsSheet> {
                       IconButton(
                         tooltip: '同步此账号',
                         onPressed: _busy ? null : () => _sync(only: a),
-                        icon: const Icon(Icons.sync_rounded),
+                        icon: const GlyphIcon(AppGlyphs.sync),
                       ),
                       IconButton(
                         tooltip: '移除',
                         onPressed: _busy ? null : () => _removeAccount(a),
-                        icon: const Icon(Icons.delete_outline_rounded),
+                        icon: const GlyphIcon(AppGlyphs.delete),
                       ),
                     ],
                   ),
@@ -361,14 +361,14 @@ class _PawchiveAccountsSheetState extends State<PawchiveAccountsSheet> {
                     onPressed: _busy
                         ? null
                         : () => setState(() => _addOpen = true),
-                    icon: const Icon(Icons.person_add_alt_rounded),
+                    icon: const GlyphIcon(AppGlyphs.account),
                     label: const Text('添加账号'),
                   ),
                 if (_accounts.isNotEmpty)
                   FilledButton.icon(
                     key: const ValueKey('pawchive_sync_all_btn'),
                     onPressed: _busy ? null : _sync,
-                    icon: const Icon(Icons.sync_rounded),
+                    icon: const GlyphIcon(AppGlyphs.sync),
                     label: const Text('全部同步'),
                   ),
               ],

@@ -57,7 +57,7 @@ Future<void> showMediaHistorySheet(
                           MaterialLocalizations.of(context).closeButtonTooltip,
                       variant: M3EIconButtonVariant.standard,
                       size: M3EIconButtonSize.sm,
-                      icon: const Icon(Icons.close),
+                      icon: const GlyphIcon(AppGlyphs.close),
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                   ],
@@ -145,7 +145,7 @@ class MediaHistoryView extends StatelessWidget {
                     ? '$progressText · ${labels.completedTag}'
                     : progressText,
                 overline: entry.subtitle,
-                leading: const Icon(Icons.history),
+                leading: const GlyphIcon(AppGlyphs.history),
                 trailing: onRemove == null
                     ? null
                     : M3EIconButton(
@@ -153,7 +153,7 @@ class MediaHistoryView extends StatelessWidget {
                         semanticLabel: '${labels.removeEntry} ${entry.title}',
                         variant: M3EIconButtonVariant.standard,
                         size: M3EIconButtonSize.xs,
-                        icon: const Icon(Icons.delete_outline),
+                        icon: const GlyphIcon(AppGlyphs.delete),
                         onPressed: () => onRemove!(entry),
                       ),
               );

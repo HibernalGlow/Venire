@@ -108,7 +108,7 @@ class _VenireSettingStickyOutlineBarState
     final custom = widget.iconBuilder?.call(context, spec, color, size);
     if (custom != null) return custom;
     if (spec.icon != null) {
-      return Icon(spec.icon, size: size, color: color);
+      return VenireAutoGlyphIcon.fromIconData(spec.icon, size: size, color: color);
     }
     return null;
   }
@@ -296,13 +296,9 @@ class _VenireSettingStickyOutlineBarState
                                       VenireMotion.defaultEffects,
                                     ),
                                     curve: VenireMotion.standardSpatialCurve,
-                                    child: Icon(
-                                      Icons.chevron_right_rounded,
-                                      size: 18,
-                                      color: _expanded
+                                    child: GlyphIcon(AppGlyphs.chevronForward, size: 18, color: _expanded
                                           ? scheme.onSecondaryContainer
-                                          : scheme.onSurfaceVariant,
-                                    ),
+                                          : scheme.onSurfaceVariant),
                                   ),
                                 ],
                               ),

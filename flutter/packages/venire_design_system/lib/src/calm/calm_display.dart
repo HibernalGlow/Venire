@@ -5,6 +5,7 @@ import '../expressive_motion.dart';
 import '../expressive_shapes.dart';
 import 'theme/calm_theme.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// 胶囊线性进度条（支持定长与不定长动画态、标签与等宽进度文本）。
 ///
 /// Venire 修改版：内部走 `M3EProgressIndicator.linear`（Expressive），
@@ -158,11 +159,7 @@ class CalmAvatar extends StatelessWidget {
                     leadingDistribution: TextLeadingDistribution.even,
                   ),
                 )
-              : Icon(
-                  icon ?? Icons.person_rounded,
-                  size: size * 0.48,
-                  color: fg,
-                ),
+              : VenireAutoGlyphIcon.fromIconData(icon ?? Icons.person_rounded, size: size * 0.48, color: fg),
         ),
         if (badge != null && badge!.isNotEmpty)
           Positioned(

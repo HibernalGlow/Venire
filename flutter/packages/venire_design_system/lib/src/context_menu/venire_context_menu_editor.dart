@@ -4,6 +4,7 @@ import '../ui/venire_connected_button_group.dart';
 import '../venire_prism_motion.dart';
 import 'venire_context_menu.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// 通用 Venire 上下文菜单自定义面板（基于 [VenireContextMenuDefinition] 与 [VenireContextMenuLayout]）：
 /// 支持将每个条目固定到「顶部固定 / 常规 / 底部固定」、切换「仅图标条」、
 /// 设置「显示 / 折叠 / 隐藏」以及段内上下排序，改动即时回调持久化。
@@ -120,12 +121,12 @@ class _VenireContextMenuEditorBodyState
               TextButton.icon(
                 key: const ValueKey('venire_ctx_editor_reset'),
                 onPressed: () => _apply(const VenireContextMenuLayout()),
-                icon: const Icon(Icons.restart_alt_rounded, size: 16),
+                icon: const GlyphIcon(AppGlyphs.reset, size: 16),
                 label: const Text('恢复默认'),
               ),
               IconButton.filledTonal(
                 onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close_rounded, size: 18),
+                icon: const GlyphIcon(AppGlyphs.close, size: 18),
                 tooltip: '完成',
               ),
             ],
@@ -246,13 +247,9 @@ class _VenireContextMenuEditorBodyState
                               ),
                             )
                           : null,
-                      child: Icon(
-                        Icons.keyboard_arrow_up_rounded,
-                        size: 16,
-                        color: index > 0
+                      child: GlyphIcon(AppGlyphs.chevronUp, size: 16, color: index > 0
                             ? scheme.onSurfaceVariant
-                            : scheme.onSurface.withValues(alpha: 0.2),
-                      ),
+                            : scheme.onSurface.withValues(alpha: 0.2)),
                     ),
                     InkWell(
                       borderRadius: BorderRadius.circular(6),
@@ -267,20 +264,16 @@ class _VenireContextMenuEditorBodyState
                               ),
                             )
                           : null,
-                      child: Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: 16,
-                        color: index < total - 1
+                      child: GlyphIcon(AppGlyphs.chevronDown, size: 16, color: index < total - 1
                             ? scheme.onSurfaceVariant
-                            : scheme.onSurface.withValues(alpha: 0.2),
-                      ),
+                            : scheme.onSurface.withValues(alpha: 0.2)),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 6),
               if (view.icon != null) ...[
-                Icon(view.icon, size: 17, color: scheme.onSurfaceVariant),
+                VenireAutoGlyphIcon.fromIconData(view.icon, size: 17, color: scheme.onSurfaceVariant),
                 const SizedBox(width: 8),
               ],
               Expanded(
@@ -297,11 +290,7 @@ class _VenireContextMenuEditorBodyState
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   tooltip: '隐藏此项',
-                  icon: Icon(
-                    Icons.visibility_off_outlined,
-                    size: 16,
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  icon: GlyphIcon(AppGlyphs.eyeOff, size: 16, color: scheme.onSurfaceVariant),
                   onPressed: () => _apply(
                     setVenireContextMenuVisibility(
                       widget.definition,
@@ -332,14 +321,17 @@ class _VenireContextMenuEditorBodyState
                     options: const [
                       ConnectedButtonOption(
                         value: VenireContextMenuPin.top,
+                        icon: GlyphIcon(AppGlyphs.vAlignTop, size: 13),
                         label: Text('置顶'),
                       ),
                       ConnectedButtonOption(
                         value: VenireContextMenuPin.none,
+                        icon: GlyphIcon(AppGlyphs.alignVerticalCenter, size: 13),
                         label: Text('常规'),
                       ),
                       ConnectedButtonOption(
                         value: VenireContextMenuPin.bottom,
+                        icon: GlyphIcon(AppGlyphs.vAlignBottom, size: 13),
                         label: Text('置底'),
                       ),
                     ],
@@ -404,11 +396,7 @@ class _VenireContextMenuEditorBodyState
       child: Row(
         children: [
           if (view.icon != null) ...[
-            Icon(
-              view.icon,
-              size: 17,
-              color: scheme.onSurface.withValues(alpha: 0.4),
-            ),
+            VenireAutoGlyphIcon.fromIconData(view.icon, size: 17, color: scheme.onSurface.withValues(alpha: 0.4)),
             const SizedBox(width: 8),
           ],
           Expanded(

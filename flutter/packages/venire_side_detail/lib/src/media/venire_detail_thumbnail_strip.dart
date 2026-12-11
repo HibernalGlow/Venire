@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'package:venire_design_system/venire_design_system.dart';
 /// 页码角标位置（对齐 CMP `ThumbnailPageIndicatorPosition`）。
 enum VenireThumbnailIndicatorPosition { right, left }
 
@@ -291,10 +292,7 @@ class _VenireDetailThumbnailStripState
             iconSize: 16,
             visualDensity: VisualDensity.compact,
             onPressed: widget.onOpenCustomization,
-            icon: Icon(
-              Icons.style_outlined,
-              color: s.onSurfaceVariant.withValues(alpha: 0.75),
-            ),
+            icon: VenireAutoGlyphIcon.fromIconData(Icons.style_outlined, color: s.onSurfaceVariant.withValues(alpha: 0.75)),
           );
     if (!cfg.showPageIndicator) return customize;
     final dim = math.max(cfg.thumbnailSize - 2, 32.0);

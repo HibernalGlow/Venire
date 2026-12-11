@@ -9,6 +9,7 @@ import 'venire_performance_charts.dart';
 import 'venire_performance_metrics.dart';
 import 'venire_performance_monitor.dart';
 
+import 'package:venire_design_system/venire_design_system.dart';
 /// 跨模块共用的「调试与性能监控中心」视图（Ptilo 与 Rossi 共用）：
 /// - Tab 0：性能监控中心（健康评分仪表盘、KPI 网格、预警建议、FPS/帧耗时/RSS/网络实时折线图、ImageCache 与 Rust 引擎指标）
 /// - Tab 1：Rust + Flutter 统一日志（来源/级别过滤、搜索、同步 Rust 环形日志、一键复制诊断日志、一键截屏+打包反馈）
@@ -152,7 +153,7 @@ class _VenireDiagnosticsCenterViewState
             if (widget.onBack != null) ...[
               IconButton.filledTonal(
                 onPressed: widget.onBack,
-                icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                icon: const GlyphIcon(AppGlyphs.arrowBack, size: 18),
                 tooltip: '返回',
               ),
               const SizedBox(width: 10),
@@ -187,19 +188,19 @@ class _VenireDiagnosticsCenterViewState
             FilledButton.icon(
               key: const ValueKey('diag_one_click_copy_logs_btn'),
               onPressed: _handleCopyLogsOnly,
-              icon: const Icon(Icons.copy_all_rounded, size: 17),
+              icon: const GlyphIcon(AppGlyphs.copy, size: 17),
               label: const Text('一键复制诊断日志'),
             ),
             FilledButton.tonalIcon(
               key: const ValueKey('diag_one_click_screenshot_btn'),
               onPressed: _handleScreenshotAndCopy,
-              icon: const Icon(Icons.screenshot_monitor_rounded, size: 17),
+              icon: const GlyphIcon(AppGlyphs.devices, size: 17),
               label: const Text('截图 + 复制反馈包'),
             ),
             OutlinedButton.icon(
               key: const ValueKey('diag_sync_rust_btn'),
               onPressed: _syncingRust ? null : _syncRust,
-              icon: const Icon(Icons.refresh_rounded, size: 17),
+              icon: const GlyphIcon(AppGlyphs.refresh, size: 17),
               label: Text(_syncingRust ? '同步中...' : '刷新 / 同步 Rust'),
             ),
           ],
@@ -214,11 +215,7 @@ class _VenireDiagnosticsCenterViewState
             ),
             child: Row(
               children: [
-                Icon(
-                  Icons.check_circle_outline_rounded,
-                  size: 18,
-                  color: scheme.onSecondaryContainer,
-                ),
+                GlyphIcon(AppGlyphs.checkCircle, size: 18, color: scheme.onSecondaryContainer),
                 const SizedBox(width: 8),
                 Expanded(
                   child: SelectableText(
@@ -232,7 +229,7 @@ class _VenireDiagnosticsCenterViewState
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   onPressed: () => setState(() => _bannerNotice = null),
-                  icon: const Icon(Icons.close_rounded, size: 16),
+                  icon: const GlyphIcon(AppGlyphs.close, size: 16),
                 ),
               ],
             ),
@@ -248,12 +245,12 @@ class _VenireDiagnosticsCenterViewState
           segments: const [
             ButtonSegment<int>(
               value: 0,
-              icon: Icon(Icons.speed_rounded, size: 18),
+              icon: GlyphIcon(AppGlyphs.speed, size: 18),
               label: Text('性能监控中心'),
             ),
             ButtonSegment<int>(
               value: 1,
-              icon: Icon(Icons.terminal_rounded, size: 18),
+              icon: GlyphIcon(AppGlyphs.code, size: 18),
               label: Text('Rust + Flutter 日志'),
             ),
           ],
@@ -300,12 +297,9 @@ class _VenireDiagnosticsCenterViewState
                     children: [
                       TextButton.icon(
                         onPressed: () => _perf.setPaused(!isPaused),
-                        icon: Icon(
-                          isPaused
+                        icon: VenireAutoGlyphIcon.fromIconData(isPaused
                               ? Icons.play_circle_outline_rounded
-                              : Icons.pause_circle_outline_rounded,
-                          size: 18,
-                        ),
+                              : Icons.pause_circle_outline_rounded, size: 18),
                         label: Text(isPaused ? '继续采样' : '暂停'),
                       ),
                       IconButton(
@@ -313,7 +307,7 @@ class _VenireDiagnosticsCenterViewState
                         onPressed: () => _handleQuickAction(
                           VenirePerformanceQuickAction.resetSessionMetrics,
                         ),
-                        icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                        icon: const GlyphIcon(AppGlyphs.reset, size: 18),
                       ),
                     ],
                   ),
@@ -523,7 +517,7 @@ class _VenireDiagnosticsCenterViewState
                     onPressed: () => _handleQuickAction(
                       VenirePerformanceQuickAction.clearImageCache,
                     ),
-                    icon: const Icon(Icons.cleaning_services_rounded, size: 15),
+                    icon: const GlyphIcon(AppGlyphs.broom, fill: 1.0, size: 15),
                     label: const Text('释放图片缓存'),
                   ),
                   child: Column(
@@ -720,7 +714,7 @@ class _VenireDiagnosticsCenterViewState
                     onChanged: (v) => setState(() => _query = v),
                     decoration: InputDecoration(
                       isDense: true,
-                      prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                      prefixIcon: const GlyphIcon(AppGlyphs.search, size: 18),
                       hintText: '过滤关键词（如 400、bookmark、pixiv、RPC）...',
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
@@ -735,7 +729,7 @@ class _VenireDiagnosticsCenterViewState
                     await _logs.clearAll();
                     if (mounted) setState(() => _bannerNotice = '已清空 Rust 与 Flutter 缓冲日志');
                   },
-                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                  icon: const GlyphIcon(AppGlyphs.delete, size: 18),
                 ),
               ],
             ),
@@ -885,7 +879,7 @@ class _KpiCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(icon, size: 15, color: scheme.primary),
+                VenireAutoGlyphIcon.fromIconData(icon, size: 15, color: scheme.primary),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
@@ -947,7 +941,7 @@ class _DiagnosticRow extends StatelessWidget {
               color: container,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, size: 18, color: accent),
+            child: VenireAutoGlyphIcon.fromIconData(icon, size: 18, color: accent),
           ),
           const SizedBox(width: 10),
           Expanded(

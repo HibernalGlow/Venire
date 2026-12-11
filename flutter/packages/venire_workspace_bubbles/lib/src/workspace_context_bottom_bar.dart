@@ -100,14 +100,14 @@ class WorkspaceContextBottomBar extends StatelessWidget {
           key: ValueKey(minimizeTestTag),
           tooltip: '收起为气泡',
           selected: rhythmMode,
-          icon: const Icon(Icons.keyboard_arrow_down_rounded),
+          icon: const GlyphIcon(AppGlyphs.chevronDown),
           onPressed: onMinimize,
         )
       else if (onPopOutToBubble != null)
         ConnectedButtonItem(
           key: const ValueKey('special_panel_pop_out_bubble'),
           tooltip: '转为悬浮气泡',
-          icon: const Icon(Icons.open_in_new_rounded),
+          icon: const GlyphIcon(AppGlyphs.openExternal),
           onPressed: onPopOutToBubble,
         ),
       if (inBubble && effectiveToggleFloating != null)
@@ -115,11 +115,9 @@ class WorkspaceContextBottomBar extends StatelessWidget {
           key: const ValueKey('workspace_toggle_floating_mode'),
           tooltip: isFloating ? '切换为独占全屏' : '切换为悬浮台',
           selected: isFloating,
-          icon: Icon(
-            isFloating
+          icon: VenireAutoGlyphIcon.fromIconData(isFloating
                 ? Icons.open_in_full_rounded
-                : Icons.picture_in_picture_alt_rounded,
-          ),
+                : Icons.picture_in_picture_alt_rounded),
           onPressed: effectiveToggleFloating,
         ),
     ];
@@ -128,7 +126,7 @@ class WorkspaceContextBottomBar extends StatelessWidget {
         ? ConnectedButtonItem(
             key: ValueKey(closeTestTag),
             tooltip: '关闭',
-            icon: Icon(Icons.close_rounded, color: scheme.error),
+            icon: GlyphIcon(AppGlyphs.close, color: scheme.error),
             onPressed: onClose,
           )
         : null;

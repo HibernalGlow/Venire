@@ -78,10 +78,7 @@ class QuickReviewBottomBar extends StatelessWidget {
                     onPressed: onPreviousBatch,
                     icon: Transform.rotate(
                       angle: math.pi,
-                      child: const Icon(
-                        Icons.keyboard_arrow_right_rounded,
-                        size: 18,
-                      ),
+                      child: const GlyphIcon(AppGlyphs.chevronForward, size: 18),
                     ),
                   ),
                   ConnectedButtonItem(
@@ -90,24 +87,21 @@ class QuickReviewBottomBar extends StatelessWidget {
                     selected: true,
                     enabled: enabled,
                     onPressed: onNextBatch,
-                    icon: const Icon(
-                      Icons.keyboard_arrow_right_rounded,
-                      size: 18,
-                    ),
+                    icon: const GlyphIcon(AppGlyphs.chevronForward, size: 18),
                   ),
                   ConnectedButtonItem(
                     key: const ValueKey('quick_review_complete_batch'),
                     tooltip: '本批全部标为已读',
                     enabled: enabled,
                     onPressed: onCompleteBatch,
-                    icon: const Icon(Icons.check_rounded, size: 18),
+                    icon: const GlyphIcon(AppGlyphs.check, size: 18),
                   ),
                   ConnectedButtonItem(
                     key: const ValueKey('quick_review_end_batch'),
                     tooltip: '结束批次',
                     enabled: enabled,
                     onPressed: onEndBatch,
-                    icon: const Icon(Icons.stop_rounded, size: 18),
+                    icon: const GlyphIcon(AppGlyphs.stopCircle, fill: 1.0, size: 18),
                   ),
                 ],
               ),

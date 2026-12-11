@@ -14,6 +14,7 @@ import 'package:prism_ui/typography.dart' as prism_typo;
 import 'venire_prism_bridge.dart';
 import 'venire_prism_motion_wrappers.dart';
 
+import 'package:venire_design_system/icons.dart';
 export 'package:prism_ui/popup.dart' show PopupPlacement;
 
 const _kCardInset = 8.0;
@@ -247,11 +248,7 @@ class VenireMoreMenuButton extends StatelessWidget {
                 width: size,
                 height: size,
                 child: Center(
-                  child: Icon(
-                    icon,
-                    size: iconSize,
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  child: VenireAutoGlyphIcon.fromIconData(icon, size: iconSize, color: scheme.onSurfaceVariant),
                 ),
               );
 
@@ -424,7 +421,7 @@ class _VenireMoreMenuRow extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
               ] else if (item.icon != null) ...[
-                Icon(item.icon, size: _kItemIconSize, color: fg),
+                VenireAutoGlyphIcon.fromIconData(item.icon, size: _kItemIconSize, color: fg),
                 const SizedBox(width: 12),
               ],
               Expanded(
@@ -469,7 +466,7 @@ class _VenireMoreMenuRow extends StatelessWidget {
               ),
               if (showCheck) ...[
                 const SizedBox(width: 8),
-                Icon(Icons.check_rounded, size: _kCheckIconSize, color: fg),
+                GlyphIcon(AppGlyphs.check, size: _kCheckIconSize, color: fg),
               ],
             ],
           ),

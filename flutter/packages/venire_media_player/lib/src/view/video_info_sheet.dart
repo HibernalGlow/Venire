@@ -133,7 +133,7 @@ class _VideoInfoSheetState extends State<_VideoInfoSheet> {
                   semanticLabel: closeTooltip,
                   variant: M3EIconButtonVariant.standard,
                   size: M3EIconButtonSize.sm,
-                  icon: const Icon(Icons.close),
+                  icon: const GlyphIcon(AppGlyphs.close),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],

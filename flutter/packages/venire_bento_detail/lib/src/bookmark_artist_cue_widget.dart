@@ -301,11 +301,7 @@ class _BookmarkArtistAnchorState extends State<BookmarkArtistAnchor>
                         ),
                       ),
                       const SizedBox(width: 2),
-                      Icon(
-                        Icons.keyboard_arrow_right_rounded,
-                        size: 16,
-                        color: scheme.tertiary,
-                      ),
+                      GlyphIcon(AppGlyphs.chevronForward, size: 16, color: scheme.tertiary),
                     ],
                   ),
                 ),
@@ -368,13 +364,9 @@ class _BookmarkArtistAnchorState extends State<BookmarkArtistAnchor>
       child: ScaleTransition(
         scale: _heartScale,
         child: IconButton(
-          icon: Icon(
-            widget.bookmarked ? Icons.favorite : Icons.favorite_border,
-            size: widget.compact ? 16 : 18,
-            color: widget.bookmarked
+          icon: VenireAutoGlyphIcon.fromIconData(widget.bookmarked ? Icons.favorite : Icons.favorite_border, size: widget.compact ? 16 : 18, color: widget.bookmarked
                 ? const Color(0xFF81D4C2)
-                : Colors.white70,
-          ),
+                : Colors.white70),
           padding: widget.compact ? EdgeInsets.zero : null,
           constraints: widget.compact
               ? const BoxConstraints.tightFor(width: 32, height: 32)

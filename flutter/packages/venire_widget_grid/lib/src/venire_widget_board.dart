@@ -70,11 +70,7 @@ class VenireWidgetEditControls extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.palette_outlined,
-                        size: 13,
-                        color: scheme.onPrimaryContainer,
-                      ),
+                      GlyphIcon(AppGlyphs.palette, size: 13, color: scheme.onPrimaryContainer),
                       const SizedBox(width: 3),
                       Text(
                         '外观',
@@ -98,7 +94,7 @@ class VenireWidgetEditControls extends StatelessWidget {
           constraints: const BoxConstraints.tightFor(width: 24, height: 24),
           tooltip: moveUpTooltip,
           onPressed: onMoveUp,
-          icon: const Icon(Icons.arrow_upward_rounded, size: 14),
+          icon: const GlyphIcon(AppGlyphs.arrowUp, size: 14),
         ),
         IconButton(
           visualDensity: VisualDensity.compact,
@@ -106,7 +102,7 @@ class VenireWidgetEditControls extends StatelessWidget {
           constraints: const BoxConstraints.tightFor(width: 24, height: 24),
           tooltip: moveDownTooltip,
           onPressed: onMoveDown,
-          icon: const Icon(Icons.arrow_downward_rounded, size: 14),
+          icon: const GlyphIcon(AppGlyphs.arrowDown, size: 14),
         ),
         ActionChip(
           visualDensity: VisualDensity.compact,
@@ -180,7 +176,7 @@ class VenireWidgetBoardHeader extends StatelessWidget {
               shape: const StadiumBorder(),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             ),
-            icon: const Icon(Icons.shuffle_rounded, size: 15),
+            icon: const GlyphIcon(AppGlyphs.shuffle, size: 15),
             label: Text(
               shuffleShapesLabel,
               style: Theme.of(context).textTheme.labelMedium
@@ -215,10 +211,7 @@ class VenireWidgetBoardHeader extends StatelessWidget {
             shape: const StadiumBorder(),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           ),
-          icon: Icon(
-            isEditing ? Icons.check_rounded : Icons.edit_rounded,
-            size: 15,
-          ),
+          icon: VenireAutoGlyphIcon.fromIconData(isEditing ? Icons.check_rounded : Icons.edit_rounded, size: 15),
           label: Text(
             isEditing ? doneLabel : editLabel,
             style: Theme.of(context).textTheme.labelMedium

@@ -5,6 +5,7 @@ import 'venire_carousel.dart';
 import 'venire_chips_and_badges.dart';
 import 'venire_feedback.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// 安全提取首字素（支持 Emoji 与复合字符，避免 UTF-16 截断报错）。
 String safeCreatorInitial(String name, {String fallback = '?'}) {
   final trimmed = name.trim();
@@ -269,11 +270,7 @@ class VenireRecommendedCreatorCard extends StatelessWidget {
                       ),
                     ),
                     trailing ??
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          size: 16,
-                          color: scheme.onSurfaceVariant,
-                        ),
+                        GlyphIcon(AppGlyphs.chevronForward, size: 16, color: scheme.onSurfaceVariant),
                   ],
                 ),
               ),
@@ -374,11 +371,7 @@ class VenireCreatorWorkCard extends StatelessWidget {
                           color: Colors.black.withValues(alpha: 0.56),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(
-                          Icons.play_arrow_rounded,
-                          color: Colors.white,
-                          size: 28,
-                        ),
+                        child: const GlyphIcon(AppGlyphs.play, fill: 1.0, color: Colors.white, size: 28),
                       ),
                     ),
                   if (pageCount > 1 || attachmentCount > 0 || isVideo)
@@ -463,7 +456,7 @@ class _OverlayPill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 3,
         children: [
-          if (icon != null) Icon(icon, size: 12, color: Colors.white),
+          if (icon != null) VenireAutoGlyphIcon.fromIconData(icon, size: 12, color: Colors.white),
           Text(
             label,
             style: const TextStyle(

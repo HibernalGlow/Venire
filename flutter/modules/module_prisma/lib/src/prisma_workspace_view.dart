@@ -8,6 +8,7 @@ import 'prisma_artists_entry.dart';
 import 'prisma_http_transport.dart';
 import 'prisma_site_catalog.dart';
 
+import 'package:venire_design_system/venire_design_system.dart';
 /// Venire 隔离模块：Prisma 多源图站、创作者归档与漫画/轻小说客户端。
 final class PrismaModule implements VenireUiModule {
   PrismaModule({
@@ -194,7 +195,7 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
         children: [
           Row(
             children: [
-              Icon(Icons.auto_awesome_mosaic_rounded, color: scheme.primary),
+              GlyphIcon(AppGlyphs.dashboard, color: scheme.primary),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -216,7 +217,7 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
               IconButton(
                 key: const ValueKey('prisma_open_artists'),
                 tooltip: 'Artists',
-                icon: const Icon(Icons.person_search_rounded),
+                icon: const GlyphIcon(AppGlyphs.search),
                 onPressed: () => openPrismaArtistsCatalog(
                   context,
                   registry: widget.registry,
@@ -317,7 +318,7 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
             Card(
               color: scheme.errorContainer,
               child: ListTile(
-                leading: Icon(Icons.error_outline_rounded, color: scheme.error),
+                leading: GlyphIcon(AppGlyphs.error, color: scheme.error),
                 title: Text(t.prisma.requestFailed(error: _errorMessage!)),
                 trailing: FilledButton.tonal(
                   onPressed: () => _runSearch(),
@@ -427,7 +428,7 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
+          icon: const GlyphIcon(AppGlyphs.arrowBack),
           onPressed: () => setState(() => _openedWork = null),
         ),
         title: Text(t.prisma.detailTitle(sourceName: work.sourceDisplayName)),
@@ -491,7 +492,7 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
               ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.attach_file_rounded, size: 18),
+                leading: const GlyphIcon(AppGlyphs.attach, size: 18),
                 title: Text(att.name),
                 subtitle: Text(
                   t.prisma.attachmentSizeMb(
@@ -536,7 +537,7 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
               ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.comment_outlined, size: 18),
+                leading: const GlyphIcon(AppGlyphs.comment, size: 18),
                 title: Text(cm.authorName),
                 subtitle: Text(cm.body),
               ),
@@ -554,7 +555,7 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
                 ),
               );
             },
-            icon: const Icon(Icons.fullscreen_rounded),
+            icon: const GlyphIcon(AppGlyphs.fullscreen),
             label: Text(t.prisma.handoffRossiButton),
           ),
         ],

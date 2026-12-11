@@ -46,7 +46,7 @@ Future<void> showMediaPlaylistSheet(
                           MaterialLocalizations.of(context).closeButtonTooltip,
                       variant: M3EIconButtonVariant.standard,
                       size: M3EIconButtonSize.sm,
-                      icon: const Icon(Icons.close),
+                      icon: const GlyphIcon(AppGlyphs.close),
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                   ],
@@ -117,9 +117,7 @@ class MediaPlaylistView extends StatelessWidget {
           supportingText: item.subtitle,
           trailingText: durationText,
           selected: selected,
-          leading: Icon(
-            selected ? Icons.play_circle_filled : Icons.movie_outlined,
-          ),
+          leading: VenireAutoGlyphIcon.fromIconData(selected ? Icons.play_circle_filled : Icons.movie_outlined),
         );
       },
     );

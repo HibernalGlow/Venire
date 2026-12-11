@@ -203,10 +203,7 @@ class _CreatorWorkDetailPageState extends State<CreatorWorkDetailPage> {
                       ),
                       errorWidget: (_, _, _) => SizedBox(
                         height: 120,
-                        child: Icon(
-                          Icons.broken_image_outlined,
-                          color: scheme.onSurfaceVariant,
-                        ),
+                        child: GlyphIcon(AppGlyphs.brokenImage, color: scheme.onSurfaceVariant),
                       ),
                     ),
                   ),
@@ -227,7 +224,7 @@ class _CreatorWorkDetailPageState extends State<CreatorWorkDetailPage> {
             children: [
               for (final a in _files)
                 ListTile(
-                  leading: const Icon(Icons.attach_file_rounded),
+                  leading: const GlyphIcon(AppGlyphs.attach),
                   title: Text(a.name),
                   subtitle: a.sizeBytes > 0
                       ? Text(
@@ -236,7 +233,7 @@ class _CreatorWorkDetailPageState extends State<CreatorWorkDetailPage> {
                       : Text(a.kind),
                   trailing: widget.onOpenLink == null
                       ? null
-                      : const Icon(Icons.download_rounded),
+                      : const GlyphIcon(AppGlyphs.download),
                   onTap: widget.onOpenLink == null || a.url.isEmpty
                       ? null
                       : () => widget.onOpenLink!(a.url),

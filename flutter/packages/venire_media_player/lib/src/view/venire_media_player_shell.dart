@@ -189,7 +189,7 @@ class _VenireMediaPlayerShellState extends State<VenireMediaPlayerShell> {
                                       semanticLabel: labels.previousItem,
                                       variant: M3EIconButtonVariant.standard,
                                       size: M3EIconButtonSize.sm,
-                                      icon: const Icon(Icons.skip_previous),
+                                      icon: const GlyphIcon(AppGlyphs.skipPrevious),
                                       onPressed: snapshot.hasPreviousItem
                                           ? () => widget.controller
                                                 .previousPlaylistItem()
@@ -209,7 +209,7 @@ class _VenireMediaPlayerShellState extends State<VenireMediaPlayerShell> {
                                       semanticLabel: labels.nextItem,
                                       variant: M3EIconButtonVariant.standard,
                                       size: M3EIconButtonSize.sm,
-                                      icon: const Icon(Icons.skip_next),
+                                      icon: const GlyphIcon(AppGlyphs.skipNext),
                                       onPressed: snapshot.hasNextItem
                                           ? () => widget.controller
                                                 .nextPlaylistItem()
@@ -283,17 +283,17 @@ class _VenireMediaPlayerShellState extends State<VenireMediaPlayerShell> {
                       destinations: <VenireFloatingDestination>[
                         VenireFloatingDestination(
                           label: labels.playerTab,
-                          icon: const Icon(Icons.play_circle_outline),
-                          selectedIcon: const Icon(Icons.play_circle_filled),
+                          icon: const GlyphIcon(AppGlyphs.playCircle),
+                          selectedIcon: const GlyphIcon(AppGlyphs.playCircle, fill: 1.0),
                         ),
                         VenireFloatingDestination(
                           label: labels.playlist,
-                          icon: const Icon(Icons.queue_music_outlined),
-                          selectedIcon: const Icon(Icons.queue_music),
+                          icon: const GlyphIcon(AppGlyphs.music),
+                          selectedIcon: const GlyphIcon(AppGlyphs.music),
                         ),
                         VenireFloatingDestination(
                           label: labels.history,
-                          icon: const Icon(Icons.history),
+                          icon: const GlyphIcon(AppGlyphs.history),
                         ),
                       ],
                     ),
