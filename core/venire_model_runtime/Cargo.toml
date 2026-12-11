@@ -1,0 +1,23 @@
+[package]
+name = "venire-model-runtime"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Framework-agnostic shared model store and in-process runtime for Freya apps (.freya/shared/models): catalog, manifest, download/import, lazy load and idle unload. The models dir is injected by the host (resolved via freya_core), never derived here."
+
+[features]
+default = []
+# In-process llama.cpp GGUF inference. Off by default so catalog/manifest/idle logic
+# can be tested without cmake. Hosts enable `llama` (+ `metal` on Apple).
+llama = ["dep:llama-cpp-2"]
+metal = ["llama", "llama-cpp-2/metal"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+sha2 = "0.10"
+llama-cpp-2 = { version = "0.1.161", default-features = false, features = ["android-shared-stdcxx"], optional = true }
+
+[dev-dependencies]
+tempfile = "3"
