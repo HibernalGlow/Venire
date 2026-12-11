@@ -22,7 +22,11 @@ class CreatorProfilePage extends StatefulWidget {
     this.onDownloadWorks,
     this.initialWorkspaceConfig,
     this.persistWorkspaceConfig = true,
+    this.onBack,
   });
+
+  /// 宿主接管顶栏返回（如 Ptilo 气泡只退一级）；为空时回退到 `Navigator.maybePop`。
+  final VoidCallback? onBack;
 
   final CreatorCatalogCapability catalog;
   final CreatorRef creator;
@@ -419,6 +423,8 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
                     )
                   : VenireTopWorkspaceBar<_ProfileSection>(
                       key: const ValueKey('creator_profile_top_workspace'),
+                      showBack: widget.onBack != null ? true : null,
+                      onBack: widget.onBack,
                       title: _name,
                       subtitle: _serviceLabel(widget.creator.service),
                       config: _workspaceConfig,

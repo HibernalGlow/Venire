@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:venire_design_system/venire_design_system.dart'
+    show VenireCreatorPageHost;
 import 'package:venire_source_contracts/venire_source_contracts.dart';
 
 import 'creator_ui/creator_list_page.dart';
@@ -52,7 +54,9 @@ bool openPrismaArtistsCatalog(
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
-  void openDetail(BuildContext ctx, MediaWork w) {
+  void openDetail(BuildContext ctx, MediaWork w, [List<MediaWork>? all]) {
+    // 唯一入口：宿主注册了作品打开器就交给宿主详情页。
+    if (VenireCreatorPageHost.openWork(w, all)) return;
     Navigator.of(ctx).push(
       MaterialPageRoute<void>(
         builder: (_) => CreatorWorkDetailPage(
@@ -68,7 +72,7 @@ bool openPrismaArtistsCatalog(
     if (onOpenWork != null) {
       onOpenWork(ctx, w, all);
     } else {
-      openDetail(ctx, w);
+      openDetail(ctx, w, all);
     }
   }
 
