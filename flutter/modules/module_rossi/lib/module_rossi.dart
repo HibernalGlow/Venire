@@ -206,7 +206,7 @@ final class RossiModule
       return const Card(
         margin: EdgeInsets.zero,
         child: ListTile(
-          leading: Icon(Icons.menu_book_rounded),
+          leading: GlyphIcon(AppGlyphs.openBook, fill: 1.0),
           title: Text('Rossi 图片与漫画阅读器设置（测试桩）'),
         ),
       );
@@ -553,7 +553,7 @@ final class RossiModule
                         ),
                       ),
                     ),
-                    icon: const Icon(Icons.settings_outlined),
+                    icon: const GlyphIcon(AppGlyphs.settings),
                     label: const Text('设置与工作区'),
                   ),
                 ],
@@ -580,10 +580,7 @@ final class RossiModule
                           child: ListTile(
                             title: Text(req.title ?? req.uri),
                             subtitle: Text('已无损承接 · ${req.uri}'),
-                            trailing: Icon(
-                              Icons.check_circle,
-                              color: scheme.primary,
-                            ),
+                            trailing: GlyphIcon(AppGlyphs.checkCircle, fill: 1.0, color: scheme.primary),
                           ),
                         ),
                     ],

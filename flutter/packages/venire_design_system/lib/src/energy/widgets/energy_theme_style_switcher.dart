@@ -7,6 +7,7 @@ import '../venire_energy_theme.dart';
 import 'energy_decorators.dart';
 import 'energy_playground_view.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// 共享界面风格选项（可用于 Ptilo / Rossi / Unified 等任意模块）。
 @immutable
 class VenireThemeStyleOption<T> {
@@ -248,7 +249,7 @@ class VenireThemeStyleSwitcherCard<T> extends StatelessWidget {
             onPressed:
                 onOpenPlayground ??
                 () => _defaultOpenPlayground(context, isEnergyActive),
-            icon: const Icon(Icons.science_outlined, size: 16),
+            icon: const GlyphIcon(AppGlyphs.science, size: 16),
             label: Text(playgroundButtonLabel),
           ),
         ],

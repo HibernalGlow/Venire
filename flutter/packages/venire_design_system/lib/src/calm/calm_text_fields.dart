@@ -5,6 +5,7 @@ import '../expressive_shapes.dart';
 import 'theme/calm_metrics.dart';
 import 'theme/calm_theme.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// 胶囊风格输入框 / 搜索框（带清空按钮、快捷键徽章、错误提示）。
 class CalmTextField extends StatefulWidget {
   const CalmTextField({
@@ -105,7 +106,7 @@ class _CalmTextFieldState extends State<CalmTextField> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               if (widget.prefixIcon != null) ...[
-                Icon(widget.prefixIcon, size: iconSize, color: c.text3),
+                VenireAutoGlyphIcon.fromIconData(widget.prefixIcon, size: iconSize, color: c.text3),
                 const SizedBox(width: 8),
               ],
               Expanded(
@@ -135,13 +136,9 @@ class _CalmTextFieldState extends State<CalmTextField> {
                   onTap: () => setState(() => _obscured = !_obscured),
                   child: Padding(
                     padding: const EdgeInsets.only(left: 6),
-                    child: Icon(
-                      _obscured
+                    child: VenireAutoGlyphIcon.fromIconData(_obscured
                           ? Icons.visibility_off_rounded
-                          : Icons.visibility_rounded,
-                      size: iconSize,
-                      color: c.text3,
-                    ),
+                          : Icons.visibility_rounded, size: iconSize, color: c.text3),
                   ),
                 )
               else if (widget.clearable && hasText)
@@ -152,11 +149,7 @@ class _CalmTextFieldState extends State<CalmTextField> {
                   },
                   child: Padding(
                     padding: const EdgeInsets.only(left: 6),
-                    child: Icon(
-                      Icons.close_rounded,
-                      size: iconSize,
-                      color: c.text3,
-                    ),
+                    child: GlyphIcon(AppGlyphs.close, size: iconSize, color: c.text3),
                   ),
                 )
               else if (widget.shortcutHint != null)

@@ -18,6 +18,7 @@ import '../venire_prism_bridge.dart';
 import '../venire_prism_motion_wrappers.dart';
 import 'venire_context_menu_model.dart';
 
+import 'package:venire_design_system/icons.dart';
 export 'venire_context_menu_editor.dart';
 export 'venire_context_menu_model.dart';
 
@@ -327,7 +328,7 @@ class VenireContextMenuButton extends StatelessWidget {
           width: size,
           height: size,
           child: Center(
-            child: Icon(icon, size: iconSize, color: scheme.onSurfaceVariant),
+            child: VenireAutoGlyphIcon.fromIconData(icon, size: iconSize, color: scheme.onSurfaceVariant),
           ),
         );
 
@@ -407,7 +408,7 @@ class _VenireContextMenuIconStrip extends StatelessWidget {
                     : (view.checked == true
                           ? scheme.primary
                           : scheme.onSurface),
-                icon: Icon(view.icon ?? Icons.circle_outlined),
+                icon: VenireAutoGlyphIcon.fromIconData(view.icon ?? Icons.circle_outlined),
                 onPressed: entry.enabled && view.onPressed != null
                     ? () {
                         HapticFeedback.selectionClick();

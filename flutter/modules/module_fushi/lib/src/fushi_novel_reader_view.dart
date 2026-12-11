@@ -337,13 +337,13 @@ class _FushiEmbeddedNovelReaderViewState
           children: [
             if (req.onOpenSeriesToc != null)
               ListTile(
-                leading: const Icon(Icons.collections_bookmark_rounded),
+                leading: const GlyphIcon(AppGlyphs.book, fill: 1.0),
                 title: Text(
                   (req.seriesTitle ?? '').isNotEmpty
                       ? '系列目录：${req.seriesTitle}'
                       : '查看完整系列目录',
                 ),
-                trailing: const Icon(Icons.chevron_right_rounded),
+                trailing: const GlyphIcon(AppGlyphs.chevronForward),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
                   req.onOpenSeriesToc!();
@@ -481,13 +481,13 @@ class _FushiEmbeddedNovelReaderViewState
                       IconButton(
                         tooltip: '返回',
                         onPressed: () => Navigator.of(context).maybePop(),
-                        icon: const Icon(Icons.arrow_back_rounded),
+                        icon: const GlyphIcon(AppGlyphs.arrowBack),
                       ),
                       const SizedBox(width: 2),
                     ],
                     const Chip(
                       visualDensity: VisualDensity.compact,
-                      avatar: Icon(Icons.auto_stories_rounded, size: 15),
+                      avatar: GlyphIcon(AppGlyphs.openBook, fill: 1.0, size: 15),
                       label: Text('Fushi 小说'),
                     ),
                     const SizedBox(width: 8),
@@ -539,13 +539,9 @@ class _FushiEmbeddedNovelReaderViewState
                           final next = await delegate!.onToggleBookmark!();
                           if (mounted) setState(() => _bookmarked = next);
                         },
-                        icon: Icon(
-                          _bookmarked
+                        icon: VenireAutoGlyphIcon.fromIconData(_bookmarked
                               ? Icons.favorite_rounded
-                              : Icons.favorite_border_rounded,
-                          size: 19,
-                          color: _bookmarked ? scheme.primary : null,
-                        ),
+                              : Icons.favorite_border_rounded, size: 19, color: _bookmarked ? scheme.primary : null),
                       ),
                     if (delegate?.onToggleKeep != null)
                       IconButton(
@@ -554,13 +550,9 @@ class _FushiEmbeddedNovelReaderViewState
                           final next = await delegate!.onToggleKeep!();
                           if (mounted) setState(() => _kept = next);
                         },
-                        icon: Icon(
-                          _kept
+                        icon: VenireAutoGlyphIcon.fromIconData(_kept
                               ? Icons.bookmark_added_rounded
-                              : Icons.bookmark_add_outlined,
-                          size: 19,
-                          color: _kept ? scheme.tertiary : null,
-                        ),
+                              : Icons.bookmark_add_outlined, size: 19, color: _kept ? scheme.tertiary : null),
                       ),
                     if (delegate?.onToggleWatchLater != null)
                       IconButton(
@@ -569,51 +561,42 @@ class _FushiEmbeddedNovelReaderViewState
                           final next = await delegate!.onToggleWatchLater!();
                           if (mounted) setState(() => _watchLater = next);
                         },
-                        icon: Icon(
-                          _watchLater
+                        icon: VenireAutoGlyphIcon.fromIconData(_watchLater
                               ? Icons.watch_later_rounded
-                              : Icons.watch_later_outlined,
-                          size: 19,
-                        ),
+                              : Icons.watch_later_outlined, size: 19),
                       ),
                     if (req.onOpenSeriesToc != null)
                       IconButton(
                         key: const ValueKey('fushi_novel_series_btn'),
                         tooltip: '系列目录',
                         onPressed: req.onOpenSeriesToc,
-                        icon: const Icon(
-                          Icons.collections_bookmark_outlined,
-                          size: 19,
-                        ),
+                        icon: const GlyphIcon(AppGlyphs.book, size: 19),
                       ),
                     IconButton(
                       key: const ValueKey('fushi_novel_toc_btn'),
                       tooltip: '目录与分页 (${_pages.length} 页)',
                       onPressed: _showTocDialog,
-                      icon: const Icon(Icons.format_list_bulleted_rounded),
+                      icon: const GlyphIcon(AppGlyphs.layoutList),
                     ),
                     IconButton(
                       key: const ValueKey('fushi_novel_tts_btn'),
                       tooltip: _ttsActive ? '关闭语音朗读' : 'TTS 语音朗读',
                       onPressed: _toggleTtsBar,
-                      icon: Icon(
-                        _ttsActive
+                      icon: VenireAutoGlyphIcon.fromIconData(_ttsActive
                             ? Icons.record_voice_over_rounded
-                            : Icons.record_voice_over_outlined,
-                        color: _ttsActive ? scheme.primary : null,
-                      ),
+                            : Icons.record_voice_over_outlined, color: _ttsActive ? scheme.primary : null),
                     ),
                     IconButton(
                       key: const ValueKey('fushi_novel_search_btn'),
                       tooltip: '搜索正文',
                       onPressed: _showInNovelSearchSheet,
-                      icon: const Icon(Icons.search_rounded),
+                      icon: const GlyphIcon(AppGlyphs.search),
                     ),
                     IconButton(
                       key: const ValueKey('fushi_novel_typography_btn'),
                       tooltip: '排版与护眼主题',
                       onPressed: _showTypographySheet,
-                      icon: const Icon(Icons.tune_rounded),
+                      icon: const GlyphIcon(AppGlyphs.sliders),
                     ),
                     PopupMenuButton<String>(
                       tooltip: '更多与导出',
@@ -637,7 +620,7 @@ class _FushiEmbeddedNovelReaderViewState
                             child: ListTile(
                               dense: true,
                               contentPadding: EdgeInsets.zero,
-                              leading: Icon(Icons.save_alt_rounded, size: 18),
+                              leading: GlyphIcon(AppGlyphs.download, size: 18),
                               title: Text('导出本地 TXT 文件'),
                             ),
                           ),
@@ -647,7 +630,7 @@ class _FushiEmbeddedNovelReaderViewState
                             child: ListTile(
                               dense: true,
                               contentPadding: EdgeInsets.zero,
-                              leading: Icon(Icons.merge_type_rounded, size: 18),
+                              leading: GlyphIcon(AppGlyphs.split, size: 18),
                               title: Text('打开批量合并工坊'),
                             ),
                           ),
@@ -656,7 +639,7 @@ class _FushiEmbeddedNovelReaderViewState
                           child: ListTile(
                             dense: true,
                             contentPadding: EdgeInsets.zero,
-                            leading: Icon(Icons.copy_rounded, size: 18),
+                            leading: GlyphIcon(AppGlyphs.copy, size: 18),
                             title: Text('复制纯文本全文 (TXT)'),
                           ),
                         ),
@@ -665,7 +648,7 @@ class _FushiEmbeddedNovelReaderViewState
                           child: ListTile(
                             dense: true,
                             contentPadding: EdgeInsets.zero,
-                            leading: Icon(Icons.description_outlined, size: 18),
+                            leading: GlyphIcon(AppGlyphs.article, size: 18),
                             title: Text('复制 Markdown 格式全文'),
                           ),
                         ),
@@ -675,10 +658,7 @@ class _FushiEmbeddedNovelReaderViewState
                             child: ListTile(
                               dense: true,
                               contentPadding: EdgeInsets.zero,
-                              leading: Icon(
-                                Icons.person_outline_rounded,
-                                size: 18,
-                              ),
+                              leading: GlyphIcon(AppGlyphs.account, size: 18),
                               title: Text('打开作者主页'),
                             ),
                           ),
@@ -700,11 +680,7 @@ class _FushiEmbeddedNovelReaderViewState
                       ),
                       child: Row(
                         children: [
-                          Icon(
-                            Icons.graphic_eq_rounded,
-                            size: 18,
-                            color: scheme.onSecondaryContainer,
-                          ),
+                          GlyphIcon(AppGlyphs.equalizer, size: 18, color: scheme.onSecondaryContainer),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
@@ -722,18 +698,16 @@ class _FushiEmbeddedNovelReaderViewState
                             onPressed: _ttsParagraphIndex > 0
                                 ? () => setState(() => _ttsParagraphIndex--)
                                 : null,
-                            icon: const Icon(Icons.skip_previous_rounded),
+                            icon: const GlyphIcon(AppGlyphs.skipPrevious),
                           ),
                           IconButton(
                             tooltip: _ttsPlaying ? '暂停朗读' : '继续朗读',
                             onPressed: _ttsPlaying
                                 ? _pauseTtsPlayback
                                 : _startTtsPlayback,
-                            icon: Icon(
-                              _ttsPlaying
+                            icon: VenireAutoGlyphIcon.fromIconData(_ttsPlaying
                                   ? Icons.pause_circle_rounded
-                                  : Icons.play_circle_rounded,
-                            ),
+                                  : Icons.play_circle_rounded),
                           ),
                           IconButton(
                             tooltip: '下一段',
@@ -742,7 +716,7 @@ class _FushiEmbeddedNovelReaderViewState
                                     activePage.paragraphs.length
                                 ? () => setState(() => _ttsParagraphIndex++)
                                 : null,
-                            icon: const Icon(Icons.skip_next_rounded),
+                            icon: const GlyphIcon(AppGlyphs.skipNext),
                           ),
                           ActionChip(
                             label: Text(
@@ -800,7 +774,7 @@ class _FushiEmbeddedNovelReaderViewState
                         onPressed: _currentPage > 0
                             ? () => _goToPage(_currentPage - 1)
                             : null,
-                        icon: const Icon(Icons.chevron_left_rounded),
+                        icon: const GlyphIcon(AppGlyphs.chevronBack),
                       ),
                       Expanded(
                         child: Slider(
@@ -821,7 +795,7 @@ class _FushiEmbeddedNovelReaderViewState
                         onPressed: _currentPage + 1 < _pages.length
                             ? () => _goToPage(_currentPage + 1)
                             : null,
-                        icon: const Icon(Icons.chevron_right_rounded),
+                        icon: const GlyphIcon(AppGlyphs.chevronForward),
                       ),
                     ],
                   ),

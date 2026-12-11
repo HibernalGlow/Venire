@@ -260,20 +260,14 @@ class _CreatorListPageState extends State<CreatorListPage> {
       key: const ValueKey('creator_list_tab_catalog'),
       value: _ListTab.catalog,
       label: '目录',
-      iconBuilder: (selected) => Icon(
-        selected ? Icons.explore_rounded : Icons.explore_outlined,
-        size: 16,
-      ),
+      iconBuilder: (selected) => VenireAutoGlyphIcon.fromIconData(selected ? Icons.explore_rounded : Icons.explore_outlined, size: 16),
     ),
     VenireTopWorkspaceTabOption<_ListTab>(
       key: const ValueKey('creator_list_tab_favorites'),
       value: _ListTab.favorites,
       label: '收藏',
       badgeText: _favorites.isEmpty ? null : '${_favorites.length}',
-      iconBuilder: (selected) => Icon(
-        selected ? Icons.star_rounded : Icons.star_outline_rounded,
-        size: 16,
-      ),
+      iconBuilder: (selected) => VenireAutoGlyphIcon.fromIconData(selected ? Icons.star_rounded : Icons.star_outline_rounded, size: 16),
     ),
   ];
 
@@ -283,7 +277,7 @@ class _CreatorListPageState extends State<CreatorListPage> {
       key: const ValueKey('creator_list_toggle_filters_btn'),
       label: _showFilters ? '收起筛选栏' : '展开筛选栏',
       tooltip: _showFilters ? '收起筛选栏' : '展开筛选栏',
-      icon: const Icon(Icons.filter_list_rounded, size: 18),
+      icon: const GlyphIcon(AppGlyphs.sliders, size: 18),
       selected: _showFilters && _tab == _ListTab.catalog,
       onPressed: () => setState(() => _showFilters = !_showFilters),
     ),
@@ -293,7 +287,7 @@ class _CreatorListPageState extends State<CreatorListPage> {
         key: const ValueKey('creator_list_accounts_btn'),
         label: '账号与同步',
         tooltip: '账号与同步',
-        icon: const Icon(Icons.manage_accounts_outlined, size: 18),
+        icon: const GlyphIcon(AppGlyphs.account, size: 18),
         onPressed: widget.onOpenAccounts,
       ),
     VenireTopWorkspaceActionSpec(
@@ -301,7 +295,7 @@ class _CreatorListPageState extends State<CreatorListPage> {
       key: const ValueKey('creator_list_refresh_btn'),
       label: '刷新',
       tooltip: '刷新',
-      icon: const Icon(Icons.refresh_rounded, size: 18),
+      icon: const GlyphIcon(AppGlyphs.refresh, size: 18),
       onPressed: () {
         _loadRecommended();
         _reload();
@@ -312,7 +306,7 @@ class _CreatorListPageState extends State<CreatorListPage> {
       key: const ValueKey('creator_list_toggle_recommended_btn'),
       label: _showRecommendedSection ? '隐藏推荐画师' : '显示推荐画师',
       tooltip: _showRecommendedSection ? '隐藏推荐画师' : '显示推荐画师',
-      icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+      icon: const GlyphIcon(AppGlyphs.sparkle, size: 18),
       selected: _showRecommendedSection,
       defaultPlacement: VenireTopWorkspaceItemPlacement.overflow,
       onPressed: () => setState(
@@ -391,6 +385,12 @@ class _CreatorListPageState extends State<CreatorListPage> {
 
   Widget _buildFilterBar(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    Glyph sortGlyph(CreatorCatalogSort s) => switch (s) {
+      CreatorCatalogSort.popularityDesc => AppGlyphs.fire,
+      CreatorCatalogSort.updatedDesc => AppGlyphs.clock,
+      CreatorCatalogSort.nameAsc => AppGlyphs.sortAlpha,
+    };
+
     final sortGroup = ConnectedButtonGroup.singleSelect<CreatorCatalogSort>(
       size: ConnectedButtonSize.xs,
       height: 32,
@@ -400,6 +400,7 @@ class _CreatorListPageState extends State<CreatorListPage> {
         for (final s in CreatorCatalogSort.values)
           ConnectedButtonOption<CreatorCatalogSort>(
             value: s,
+            icon: GlyphIcon(sortGlyph(s), size: 14),
             label: Text(s.label, maxLines: 1),
           ),
       ],
@@ -456,10 +457,7 @@ class _CreatorListPageState extends State<CreatorListPage> {
                 else ...[
                   Align(
                     alignment: AlignmentDirectional.centerStart,
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: sortGroup,
-                    ),
+                    child: sortGroup,
                   ),
                   serviceStrip,
                 ],
@@ -774,10 +772,7 @@ class _CreatorListPageState extends State<CreatorListPage> {
                   )
                 : IconButton.styleFrom(foregroundColor: scheme.onSurfaceVariant),
             onPressed: () => widget.catalog.toggleFavorite(c.ref),
-            icon: Icon(
-              isFav ? Icons.star_rounded : Icons.star_outline_rounded,
-              size: 20,
-            ),
+            icon: VenireAutoGlyphIcon.fromIconData(isFav ? Icons.star_rounded : Icons.star_outline_rounded, size: 20),
           ),
         ],
       ),

@@ -8,6 +8,7 @@ import '../expressive_shapes.dart';
 import '../venire_prism_bridge.dart';
 import 'venire_navigation_entries.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// [VenireNavigationCustomizationDialog] 的全部展示文案，支持各业务模块注入本地化翻译。
 @immutable
 class VenireNavigationCustomizationLabels {
@@ -617,7 +618,7 @@ class _LayoutTab extends StatelessWidget {
         dense: true,
         leading: spec != null
             ? _entryLeadingIcon(context, spec, size: 20)
-            : const Icon(Icons.circle_outlined, size: 20),
+            : const GlyphIcon(AppGlyphs.ring, size: 20),
         title: Text(spec?.label ?? id),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
@@ -628,24 +629,21 @@ class _LayoutTab extends StatelessWidget {
                 tooltip: inMain ? labels.moveToActions : labels.moveToMain,
                 onPressed: () => onMove(section, id),
                 visualDensity: VisualDensity.compact,
-                icon: Icon(
-                  inMain
+                icon: VenireAutoGlyphIcon.fromIconData(inMain
                       ? Icons.arrow_downward_rounded
-                      : Icons.arrow_upward_rounded,
-                  size: 18,
-                ),
+                      : Icons.arrow_upward_rounded, size: 18),
               ),
             IconButton(
               tooltip: labels.hide,
               onPressed: canRemove ? () => onRemove(section, id) : null,
               visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.close_rounded, size: 18),
+              icon: const GlyphIcon(AppGlyphs.close, size: 18),
             ),
             ReorderableDragStartListener(
               index: index,
               child: const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 8),
-                child: Icon(Icons.drag_handle_rounded, size: 18),
+                child: GlyphIcon(AppGlyphs.dragHandle, size: 18),
               ),
             ),
           ],

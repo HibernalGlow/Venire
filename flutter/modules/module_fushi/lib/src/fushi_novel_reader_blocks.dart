@@ -147,7 +147,7 @@ extension _FushiNovelReaderBlocks on _FushiEmbeddedNovelReaderViewState {
               child: OutlinedButton.icon(
                 key: const ValueKey('fushi_novel_prev_chapter_btn'),
                 onPressed: req.onOpenPrevChapter,
-                icon: const Icon(Icons.chevron_left_rounded, size: 18),
+                icon: const GlyphIcon(AppGlyphs.chevronBack, size: 18),
                 label: Text(
                   (req.prevChapterTitle ?? '').isNotEmpty
                       ? req.prevChapterTitle!
@@ -164,7 +164,7 @@ extension _FushiNovelReaderBlocks on _FushiEmbeddedNovelReaderViewState {
               child: FilledButton.tonalIcon(
                 key: const ValueKey('fushi_novel_next_chapter_btn'),
                 onPressed: req.onOpenNextChapter,
-                icon: const Icon(Icons.chevron_right_rounded, size: 18),
+                icon: const GlyphIcon(AppGlyphs.chevronForward, size: 18),
                 label: Text(
                   (req.nextChapterTitle ?? '').isNotEmpty
                       ? req.nextChapterTitle!
@@ -295,10 +295,7 @@ extension _FushiNovelReaderBlocks on _FushiEmbeddedNovelReaderViewState {
         child: Align(
           alignment: Alignment.centerLeft,
           child: ActionChip(
-            avatar: const Icon(
-              Icons.subdirectory_arrow_right_rounded,
-              size: 16,
-            ),
+            avatar: const GlyphIcon(AppGlyphs.chevronForward, size: 16),
             label: Text('跳转到第 $pageNumber 页'),
             onPressed: () => _goToPage(pageNumber - 1),
           ),

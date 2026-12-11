@@ -4,6 +4,7 @@ import '../venire_energy_motion.dart';
 import '../venire_energy_theme.dart';
 import 'energy_decorators.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// Single-dominant-hue bioluminescent app icon grounded 1:1 in Google AI Era
 /// 02_img_02.jpg with MouseRegion hover ignition, ambient bioluminescent aura,
 /// and optional Monochrome Silhouette verification mode.
@@ -113,11 +114,7 @@ class _VenireEnergyBiolumIconState extends State<VenireEnergyBiolumIcon> {
                           color: scheme.onSurface,
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: Icon(
-                          widget.icon,
-                          color: scheme.surface,
-                          size: 24,
-                        ),
+                        child: VenireAutoGlyphIcon.fromIconData(widget.icon, color: scheme.surface, size: 24),
                       ),
                     ),
                   ],

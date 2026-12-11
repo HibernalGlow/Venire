@@ -83,11 +83,7 @@ class _VenireStudioHomeState extends State<VenireStudioHome> {
                         width: 34,
                         height: 34,
                         color: scheme.primaryContainer,
-                        child: Icon(
-                          def.category.icon,
-                          size: 18,
-                          color: scheme.onPrimaryContainer,
-                        ),
+                        child: VenireAutoGlyphIcon.fromIconData(def.category.icon, size: 18, color: scheme.onPrimaryContainer),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -99,7 +95,7 @@ class _VenireStudioHomeState extends State<VenireStudioHome> {
                               ?.copyWith(fontWeight: FontWeight.w800),
                         ),
                       ),
-                      const Icon(Icons.arrow_forward_rounded, size: 18),
+                      const GlyphIcon(AppGlyphs.arrowForward, size: 18),
                     ],
                   ),
                   Text(
@@ -137,10 +133,7 @@ class _VenireStudioHomeState extends State<VenireStudioHome> {
                       width: 40,
                       height: 40,
                       color: scheme.primaryContainer,
-                      child: Icon(
-                        Icons.design_services_rounded,
-                        color: scheme.onPrimaryContainer,
-                      ),
+                      child: GlyphIcon(AppGlyphs.paintbrush, color: scheme.onPrimaryContainer),
                     ),
                     const SizedBox(height: 6),
                     Text(
@@ -155,7 +148,7 @@ class _VenireStudioHomeState extends State<VenireStudioHome> {
               destinations: [
                 for (final cat in VenireStudioCategory.values)
                   NavigationRailDestination(
-                    icon: Icon(cat.icon),
+                    icon: VenireAutoGlyphIcon.fromIconData(cat.icon),
                     label: Text('${cat.shortName} · ${cat.label}'),
                   ),
               ],
@@ -206,8 +199,8 @@ class _VenireStudioHomeState extends State<VenireStudioHome> {
                 for (final cat in VenireStudioCategory.values)
                   VenireFloatingDestination(
                     label: cat.shortName,
-                    icon: Icon(cat.icon),
-                    selectedIcon: Icon(cat.icon),
+                    icon: VenireAutoGlyphIcon.fromIconData(cat.icon),
+                    selectedIcon: VenireAutoGlyphIcon.fromIconData(cat.icon),
                   ),
               ],
             ),

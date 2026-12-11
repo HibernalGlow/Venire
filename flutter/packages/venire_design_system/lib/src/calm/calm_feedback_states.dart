@@ -7,6 +7,7 @@ import 'calm_button.dart';
 import 'theme/calm_metrics.dart';
 import 'theme/calm_theme.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// 轻盈空状态占位。
 class CalmEmptyState extends StatelessWidget {
   const CalmEmptyState({
@@ -47,7 +48,7 @@ class CalmEmptyState extends StatelessWidget {
               shadows: c.shadowSm,
             ),
             alignment: Alignment.center,
-            child: Icon(icon, size: iconCircle * 0.48, color: c.text3),
+            child: VenireAutoGlyphIcon.fromIconData(icon, size: iconCircle * 0.48, color: c.text3),
           ),
           const SizedBox(height: 10),
           Text(
@@ -127,11 +128,7 @@ class CalmErrorState extends StatelessWidget {
                   shape: VenireShapes.allShape(m.isPhone ? 17 : 15),
                 ),
                 alignment: Alignment.center,
-                child: Icon(
-                  Icons.wifi_off_rounded,
-                  size: m.isPhone ? 17 : 15,
-                  color: c.warning,
-                ),
+                child: GlyphIcon(AppGlyphs.wifiOff, size: m.isPhone ? 17 : 15, color: c.warning),
               ),
               const SizedBox(width: 9),
               Expanded(
@@ -185,11 +182,7 @@ class CalmErrorState extends StatelessWidget {
                       Clipboard.setData(ClipboardData(text: errorDetail));
                       onCopied?.call();
                     },
-                    child: Icon(
-                      Icons.copy_rounded,
-                      size: m.isPhone ? 16 : 13.5,
-                      color: c.text3,
-                    ),
+                    child: GlyphIcon(AppGlyphs.copy, size: m.isPhone ? 16 : 13.5, color: c.text3),
                   ),
                 ),
               ],

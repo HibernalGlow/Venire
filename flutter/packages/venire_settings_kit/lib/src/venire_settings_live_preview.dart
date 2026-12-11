@@ -456,7 +456,7 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
                   if (closable)
                     IconButton(
                       tooltip: widget.strings.close,
-                      icon: const Icon(Icons.close_rounded, size: 18),
+                      icon: const GlyphIcon(AppGlyphs.close, size: 18),
                       onPressed: _close,
                     ),
                 ],

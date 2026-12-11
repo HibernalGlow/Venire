@@ -171,7 +171,7 @@ class WorkspaceBubbleAvatar extends StatelessWidget {
         null => Icons.recommend_rounded,
       };
       inner = Center(
-        child: Icon(icon, size: size * 0.5, color: scheme.onSecondaryContainer),
+        child: VenireAutoGlyphIcon.fromIconData(icon, size: size * 0.5, color: scheme.onSecondaryContainer),
       );
     } else if (avatarUrl.isNotEmpty && imageBuilder != null) {
       inner = ClipRRect(
@@ -180,13 +180,9 @@ class WorkspaceBubbleAvatar extends StatelessWidget {
       );
     } else if (isNovel || isNovelSeries) {
       inner = Center(
-        child: Icon(
-          Icons.menu_book_rounded,
-          size: size * 0.48,
-          color: isNovelSeries
+        child: GlyphIcon(AppGlyphs.openBook, fill: 1.0, size: size * 0.48, color: isNovelSeries
               ? scheme.onPrimaryContainer
-              : scheme.onTertiaryContainer,
-        ),
+              : scheme.onTertiaryContainer),
       );
     } else {
       final label = workspace.displayTitle.trim().isEmpty

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'fushi_novel_reader_preferences.dart';
 
+import 'package:venire_design_system/venire_design_system.dart';
 /// Fushi 原地嵌入式小说阅读器设置面板（供 Ptilo「阅读器与操作」设置页与阅读器内底栏共用）。
 class FushiEmbeddedNovelReaderSettingsPanel extends StatelessWidget {
   const FushiEmbeddedNovelReaderSettingsPanel({
@@ -25,11 +26,7 @@ class FushiEmbeddedNovelReaderSettingsPanel extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(
-                    Icons.auto_stories_rounded,
-                    size: 20,
-                    color: scheme.primary,
-                  ),
+                  GlyphIcon(AppGlyphs.openBook, fill: 1.0, size: 20, color: scheme.primary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(

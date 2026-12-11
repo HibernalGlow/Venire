@@ -174,7 +174,7 @@ class VenireWidgetCardShell extends StatelessWidget {
             ),
             tooltip: openFullViewTooltip,
             onPressed: onOpenFullView,
-            icon: const Icon(Icons.chevron_right_rounded, size: 18),
+            icon: const GlyphIcon(AppGlyphs.chevronForward, size: 18),
           ),
       ],
     );
@@ -204,7 +204,7 @@ class VenireWidgetCardShell extends StatelessWidget {
             width: 22,
             height: 22,
             color: isTinted ? scheme.surface.withValues(alpha: 0.72) : accentBg,
-            child: Center(child: Icon(icon, size: 13, color: accentFg)),
+            child: Center(child: VenireAutoGlyphIcon.fromIconData(icon, size: 13, color: accentFg)),
           ),
           const SizedBox(width: 7),
           Expanded(
@@ -252,7 +252,7 @@ class VenireWidgetCardShell extends StatelessWidget {
             width: 32,
             height: 32,
             color: accentBg,
-            child: Center(child: Icon(icon, size: 16, color: accentFg)),
+            child: Center(child: VenireAutoGlyphIcon.fromIconData(icon, size: 16, color: accentFg)),
           )
         : Container(
             width: 30,
@@ -262,7 +262,7 @@ class VenireWidgetCardShell extends StatelessWidget {
               shape: VenireShapes.allShape(10),
             ),
             alignment: Alignment.center,
-            child: Icon(icon, size: 16, color: accentFg),
+            child: VenireAutoGlyphIcon.fromIconData(icon, size: 16, color: accentFg),
           );
 
     Widget header = Row(
@@ -333,7 +333,7 @@ class VenireWidgetCardShell extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.drag_indicator_rounded, size: 14, color: scheme.primary),
+            GlyphIcon(AppGlyphs.dragHandle, size: 14, color: scheme.primary),
             const SizedBox(width: 4),
             Flexible(
               child: Text(

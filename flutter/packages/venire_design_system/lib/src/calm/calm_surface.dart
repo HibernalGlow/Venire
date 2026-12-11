@@ -5,6 +5,7 @@ import '../expressive_shapes.dart';
 import 'theme/calm_metrics.dart';
 import 'theme/calm_theme.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// 轻盈浮空卡片：大圆角 + 极轻弥散阴影，去厚重边框。
 ///
 /// Venire 修改版：圆角继承 [VenireShapes] 超椭圆令牌（原版是内联圆弧）。
@@ -142,11 +143,7 @@ class CalmSectionHeader extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 2),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: m.caption + 3,
-                      color: c.text3,
-                    ),
+                    GlyphIcon(AppGlyphs.chevronForward, size: m.caption + 3, color: c.text3),
                   ],
                 ),
               ),
@@ -299,11 +296,7 @@ class _CalmExpansionTileState extends State<CalmExpansionTile> {
             turns: _expanded ? 0.5 : 0,
             duration: duration,
             curve: VenireMotion.standardSpatialCurve,
-            child: Icon(
-              Icons.keyboard_arrow_down_rounded,
-              size: m.isMobile ? 22 : 18,
-              color: c.text3,
-            ),
+            child: GlyphIcon(AppGlyphs.chevronDown, size: m.isMobile ? 22 : 18, color: c.text3),
           ),
         ),
         AnimatedCrossFade(

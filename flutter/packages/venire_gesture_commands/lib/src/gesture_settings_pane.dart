@@ -632,7 +632,7 @@ class _VenireGestureSettingsPaneState extends State<VenireGestureSettingsPane> {
                             tooltip: strings.deleteCustomTooltip,
                             onPressed: () =>
                                 widget.store.deleteCustomTemplate(tpl.id),
-                            icon: const Icon(Icons.close_rounded, size: 16),
+                            icon: const GlyphIcon(AppGlyphs.close, size: 16),
                           ),
                         ],
                       ],

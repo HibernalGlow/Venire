@@ -293,11 +293,7 @@ class _TopBarInPlaceWorkspaceBubbleState
                         turns: isExpanded ? 0.5 : 0.0,
                         duration: VenireMotion.fastEffects,
                         curve: VenireMotion.fastSpatialCurve,
-                        child: Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          size: 16,
-                          color: fgColor,
-                        ),
+                        child: GlyphIcon(AppGlyphs.chevronDown, size: 16, color: fgColor),
                       ),
                     ],
                   ],
@@ -514,11 +510,7 @@ class _TopBarInPlaceOverlayLayerState extends State<_TopBarInPlaceOverlayLayer> 
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                _dropHot ? Icons.delete_rounded : Icons.close_rounded,
-                size: 16,
-                color: _dropHot ? scheme.onError : scheme.onErrorContainer,
-              ),
+              VenireAutoGlyphIcon.fromIconData(_dropHot ? Icons.delete_rounded : Icons.close_rounded, size: 16, color: _dropHot ? scheme.onError : scheme.onErrorContainer),
               const SizedBox(width: 8),
               Text(
                 _dropHot ? '松手关闭该工作区' : '拖到此处关闭工作区',
@@ -577,16 +569,14 @@ class _TopBarInPlaceOverlayLayerState extends State<_TopBarInPlaceOverlayLayer> 
         ),
       ConnectedButtonItem(
         tooltip: '返回主界面打开新工作区',
-        icon: const Icon(Icons.add_rounded),
+        icon: const GlyphIcon(AppGlyphs.add),
         onPressed: widget.onOpenDiscoverFeed,
       ),
       ConnectedButtonItem(
         tooltip: '收起工作区工具条',
-        icon: Icon(
-          isHorizontal
+        icon: VenireAutoGlyphIcon.fromIconData(isHorizontal
               ? Icons.keyboard_arrow_down_rounded
-              : Icons.keyboard_arrow_up_rounded,
-        ),
+              : Icons.keyboard_arrow_up_rounded),
         onPressed: widget.onCollapse,
       ),
     ];
@@ -727,11 +717,7 @@ class _TopBarInPlaceOverlayLayerState extends State<_TopBarInPlaceOverlayLayer> 
           children: [
             Row(
               children: [
-                Icon(
-                  Icons.workspaces_rounded,
-                  size: 15,
-                  color: scheme.primary,
-                ),
+                GlyphIcon(AppGlyphs.apps, fill: 1.0, size: 15, color: scheme.primary),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
@@ -801,7 +787,7 @@ class _TopBarInPlaceOverlayLayerState extends State<_TopBarInPlaceOverlayLayer> 
                           ),
                           onPressed: () =>
                               widget.onDismissWorkspace(ws.workspaceId),
-                          icon: const Icon(Icons.close_rounded),
+                          icon: const GlyphIcon(AppGlyphs.close),
                         ),
                       ],
                     ),

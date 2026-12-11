@@ -211,7 +211,7 @@ class _VenireImageReaderHostState extends State<VenireImageReaderHost> {
                                 const SnackBar(content: Text('已复制初始化报错详情')),
                               );
                             },
-                            icon: const Icon(Icons.copy_rounded, size: 16),
+                            icon: const GlyphIcon(AppGlyphs.copy, size: 16),
                             label: const Text('复制报错'),
                           ),
                       ],

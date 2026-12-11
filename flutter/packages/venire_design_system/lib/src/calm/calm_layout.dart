@@ -9,6 +9,7 @@ import 'theme/calm_colors.dart';
 import 'theme/calm_metrics.dart';
 import 'theme/calm_theme.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// 统一轻盈页面顶栏（替代厚重 AppBar，支持返回键、标题/副标题、徽章与右侧操作）。
 class CalmAppBar extends StatelessWidget {
   const CalmAppBar({
@@ -283,13 +284,9 @@ class _CalmExpandableTextState extends State<CalmExpandableText> {
                             leadingDistribution: TextLeadingDistribution.even,
                           ),
                         ),
-                        Icon(
-                          _expanded
+                        VenireAutoGlyphIcon.fromIconData(_expanded
                               ? Icons.keyboard_arrow_up_rounded
-                              : Icons.keyboard_arrow_down_rounded,
-                          size: m.caption + 3,
-                          color: c.accent,
-                        ),
+                              : Icons.keyboard_arrow_down_rounded, size: m.caption + 3, color: c.accent),
                       ],
                     ),
                   ),
@@ -372,11 +369,7 @@ class CalmColorGrid extends StatelessWidget {
                       ),
                       alignment: Alignment.center,
                       child: seed == selected
-                          ? Icon(
-                              Icons.check_rounded,
-                              size: dotSize * 0.72,
-                              color: Colors.white,
-                            )
+                          ? GlyphIcon(AppGlyphs.check, size: dotSize * 0.72, color: Colors.white)
                           : null,
                     ),
                     const SizedBox(width: 7),

@@ -7,6 +7,7 @@ import '../motion/venire_motion_theme.dart';
 import '../venire_motion_tier.dart';
 import '../venire_prism_motion_wrappers.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// 表面卡片样式变体（融合 Rossi `CalmCard` 与 Material 3 Expressive 层次）。
 enum VenireSurfaceVariant {
   tonal,
@@ -256,7 +257,7 @@ class VenireSectionHeader extends StatelessWidget {
       child: Row(
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 18, color: scheme.primary),
+            VenireAutoGlyphIcon.fromIconData(icon, size: 18, color: scheme.primary),
             const SizedBox(width: 8),
           ],
           Expanded(
@@ -369,7 +370,7 @@ class _VenireCollapsibleCardState extends State<VenireCollapsibleCard> {
               child: Row(
                 children: [
                   if (widget.icon != null) ...[
-                    Icon(widget.icon, size: 20, color: scheme.primary),
+                    VenireAutoGlyphIcon.fromIconData(widget.icon, size: 20, color: scheme.primary),
                     const SizedBox(width: 10),
                   ],
                   Expanded(
@@ -405,11 +406,7 @@ class _VenireCollapsibleCardState extends State<VenireCollapsibleCard> {
                     turns: _expanded ? 0.5 : 0.0,
                     duration: duration,
                     curve: VenireMotion.standardSpatialCurve,
-                    child: Icon(
-                      Icons.expand_more_rounded,
-                      size: 20,
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    child: GlyphIcon(AppGlyphs.chevronDown, size: 20, color: scheme.onSurfaceVariant),
                   ),
                 ],
               ),

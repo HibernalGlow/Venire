@@ -136,11 +136,7 @@ class _VenireWidgetInspectorContentState
                   width: 34,
                   height: 34,
                   color: scheme.primaryContainer,
-                  child: Icon(
-                    Icons.tune_rounded,
-                    size: 18,
-                    color: scheme.onPrimaryContainer,
-                  ),
+                  child: GlyphIcon(AppGlyphs.sliders, size: 18, color: scheme.onPrimaryContainer),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -168,7 +164,7 @@ class _VenireWidgetInspectorContentState
                 ),
                 IconButton(
                   onPressed: widget.onClose,
-                  icon: const Icon(Icons.close_rounded, size: 20),
+                  icon: const GlyphIcon(AppGlyphs.close, size: 20),
                 ),
               ],
             ),
@@ -201,7 +197,7 @@ class _VenireWidgetInspectorContentState
                   ),
                 ])
                   ChoiceChip(
-                    avatar: Icon(icon, size: 15),
+                    avatar: VenireAutoGlyphIcon.fromIconData(icon, size: 15),
                     label: Text(label),
                     selected: _current.surfaceStyle == style,
                     onSelected: (_) => _emit(
@@ -251,16 +247,11 @@ class _VenireWidgetInspectorContentState
                         _current.shapeToken,
                       ),
                       label: '随机形状',
-                      leading: Icon(
-                        Icons.shuffle_rounded,
-                        size: 16,
-                        color:
-                            VenireExpressiveShapes.isRandomToken(
+                      leading: GlyphIcon(AppGlyphs.shuffle, size: 16, color: VenireExpressiveShapes.isRandomToken(
                               _current.shapeToken,
                             )
                             ? scheme.onPrimaryContainer
-                            : scheme.primary,
-                      ),
+                            : scheme.primary),
                       onTap: () => _emit(
                         _current.copyWith(
                           shapeToken: VenireExpressiveShapes.randomToken,
@@ -304,14 +295,17 @@ class _VenireWidgetInspectorContentState
               options: const [
                 ConnectedButtonOption(
                   value: WidgetChromeMode.ambient,
+                  icon: GlyphIcon(AppGlyphs.eyeOff, size: 14),
                   label: Text('无标题'),
                 ),
                 ConnectedButtonOption(
                   value: WidgetChromeMode.minimal,
+                  icon: GlyphIcon(AppGlyphs.viewAgenda, size: 14),
                   label: Text('轻眉标'),
                 ),
                 ConnectedButtonOption(
                   value: WidgetChromeMode.header,
+                  icon: GlyphIcon(AppGlyphs.layoutList, size: 14),
                   label: Text('完整标题'),
                 ),
               ],
@@ -505,7 +499,7 @@ class _VenireWidgetInspectorContentState
                       style: TextButton.styleFrom(
                         visualDensity: VisualDensity.compact,
                       ),
-                      icon: const Icon(Icons.layers_clear_rounded, size: 15),
+                      icon: const GlyphIcon(AppGlyphs.layersClear, size: 15),
                       label: const Text('移出堆叠'),
                     ),
                 ],
@@ -523,11 +517,7 @@ class _VenireWidgetInspectorContentState
                     runSpacing: 6,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Icon(
-                        Icons.layers_rounded,
-                        size: 16,
-                        color: scheme.primary,
-                      ),
+                      GlyphIcon(AppGlyphs.layers, fill: 1.0, size: 16, color: scheme.primary),
                       Text(
                         '当前同组：',
                         style: textTheme.labelSmall?.copyWith(
@@ -563,12 +553,9 @@ class _VenireWidgetInspectorContentState
                   children: [
                     for (final target in stackTargets)
                       ActionChip(
-                        avatar: Icon(
-                          target.groupId != null && target.groupId!.isNotEmpty
+                        avatar: VenireAutoGlyphIcon.fromIconData(target.groupId != null && target.groupId!.isNotEmpty
                               ? Icons.layers_rounded
-                              : Icons.add_to_photos_outlined,
-                          size: 15,
-                        ),
+                              : Icons.add_to_photos_outlined, size: 15),
                         label: Text(target.title),
                         onPressed: () {
                           widget.onStackWith!(target.id);

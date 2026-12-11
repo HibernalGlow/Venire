@@ -109,11 +109,7 @@ class _FloatingToolsBubbleState extends State<FloatingToolsBubble> {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                Icon(
-                  widget.config.primaryIcon,
-                  size: 24,
-                  color: scheme.onPrimaryContainer,
-                ),
+                VenireAutoGlyphIcon.fromIconData(widget.config.primaryIcon, size: 24, color: scheme.onPrimaryContainer),
                 if (badgeCount > 0)
                   Positioned(
                     top: 4,
@@ -354,11 +350,7 @@ class _FusedCornerCapsuleState extends State<FusedCornerCapsule> {
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
-                          Icon(
-                            tools.primaryIcon,
-                            size: 20,
-                            color: scheme.onSecondaryContainer,
-                          ),
+                          VenireAutoGlyphIcon.fromIconData(tools.primaryIcon, size: 20, color: scheme.onSecondaryContainer),
                           if (badgeCount > 0)
                             Positioned(
                               top: 2,
@@ -459,7 +451,7 @@ class ExpandedTopBarToolsStrip extends StatelessWidget {
     final controlItems = <ConnectedButtonItem>[
       ConnectedButtonItem(
         tooltip: '展开顶部标题栏',
-        icon: const Icon(Icons.keyboard_arrow_up_rounded),
+        icon: const GlyphIcon(AppGlyphs.chevronUp),
         onPressed: () {
           onDismiss();
           config.onRestoreTopBar();
@@ -468,7 +460,7 @@ class ExpandedTopBarToolsStrip extends StatelessWidget {
       if (!fused)
         ConnectedButtonItem(
           tooltip: '收起标题栏工具',
-          icon: const Icon(Icons.keyboard_arrow_down_rounded),
+          icon: const GlyphIcon(AppGlyphs.chevronDown),
           onPressed: onDismiss,
         ),
     ];
@@ -560,7 +552,7 @@ class _CollapsedToolTile extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          item.leadingWidget ?? Icon(item.icon, size: 18, color: fg),
+          item.leadingWidget ?? VenireAutoGlyphIcon.fromIconData(item.icon, size: 18, color: fg),
           const SizedBox(width: 6),
           Text(
             item.label,

@@ -10,6 +10,7 @@ import '../venire_prism_bridge.dart';
 import '../venire_prism_motion.dart';
 import '../venire_ui_strings.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// 语义色调（融合 Rossi CalmUI 语义反馈与 Material 3 Expressive ColorScheme）。
 enum VenireTone {
   neutral,
@@ -164,11 +165,7 @@ abstract final class VenireToast {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (resolvedIcon != null) ...[
-                    Icon(
-                      resolvedIcon,
-                      size: 18,
-                      color: energy != null ? energyAccent : colors.onContainer,
-                    ),
+                    VenireAutoGlyphIcon.fromIconData(resolvedIcon, size: 18, color: energy != null ? energyAccent : colors.onContainer),
                     const SizedBox(width: 8),
                   ],
                   Flexible(
@@ -298,11 +295,7 @@ class VenireStatusBanner extends StatelessWidget {
       child: Row(
         children: [
           if (icon != null) ...[
-            Icon(
-              icon,
-              size: 20,
-              color: energy != null ? energyIconColor : colors.onContainer,
-            ),
+            VenireAutoGlyphIcon.fromIconData(icon, size: 20, color: energy != null ? energyIconColor : colors.onContainer),
             const SizedBox(width: 10),
           ],
           Expanded(
@@ -339,11 +332,7 @@ class VenireStatusBanner extends StatelessWidget {
             const SizedBox(width: 4),
             IconButton(
               onPressed: onDismiss,
-              icon: Icon(
-                Icons.close_rounded,
-                size: 18,
-                color: bannerTextColor,
-              ),
+              icon: GlyphIcon(AppGlyphs.close, size: 18, color: bannerTextColor),
               visualDensity: VisualDensity.compact,
               constraints: const BoxConstraints.tightFor(
                 width: 30,
@@ -467,11 +456,7 @@ class VenireEmptyState extends StatelessWidget {
                     borderRadius: BorderRadius.circular(compact ? 14 : 18),
                   ),
                   alignment: Alignment.center,
-                  child: Icon(
-                    icon,
-                    size: compact ? 22 : 28,
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  child: VenireAutoGlyphIcon.fromIconData(icon, size: compact ? 22 : 28, color: scheme.onSurfaceVariant),
                 ),
               SizedBox(height: compact ? 10 : 14),
               Text(
@@ -542,7 +527,7 @@ class VenireErrorState extends StatelessWidget {
                   borderRadius: BorderRadius.circular(18),
                 ),
                 alignment: Alignment.center,
-                child: Icon(icon, size: 28, color: scheme.onErrorContainer),
+                child: VenireAutoGlyphIcon.fromIconData(icon, size: 28, color: scheme.onErrorContainer),
               ),
               const SizedBox(height: 14),
               Text(
@@ -567,7 +552,7 @@ class VenireErrorState extends StatelessWidget {
                 const SizedBox(height: 16),
                 FilledButton.tonalIcon(
                   onPressed: onRetry,
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  icon: const GlyphIcon(AppGlyphs.refresh, size: 18),
                   label: Text(
                     retryLabel ?? VenireUiStringsScope.of(context).retry,
                   ),

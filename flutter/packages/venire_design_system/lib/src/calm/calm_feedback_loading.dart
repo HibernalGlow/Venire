@@ -5,6 +5,7 @@ import '../venire_ui_strings.dart';
 import 'calm_button.dart';
 import 'theme/calm_theme.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// 轻盈环形加载指示器（可带右侧短提示文案）。
 ///
 /// Venire 修改版：内部走 `M3ELoadingIndicator`（Expressive），
@@ -92,11 +93,7 @@ class CalmBottomLoader extends StatelessWidget {
           CalmBottomLoaderStatus.error => Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.error_outline_rounded,
-                size: m.isPhone ? 17 : 15,
-                color: c.danger,
-              ),
+              GlyphIcon(AppGlyphs.error, size: m.isPhone ? 17 : 15, color: c.danger),
               const SizedBox(width: 6),
               Text(
                 errorText ?? s.loadFailed,

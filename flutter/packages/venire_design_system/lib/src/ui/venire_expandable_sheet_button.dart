@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../venire_prism_motion.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// 通用「可展开浮层抽屉」入口按钮（提取自关注动态页的「全部」筛选按钮）：
 /// - 静止态采用中性描边胶囊（[OutlinedButton]），激活态切换为柔和填充胶囊（[FilledButton.tonal]）；
 /// - 点击后弹出 [VenireAdaptiveSheet]（手机端为支持上滑铺满的多档位悬浮弹簧抽屉，宽屏端为右侧滑入抽屉）。
@@ -60,7 +61,7 @@ class VenireExpandableSheetButton extends StatelessWidget {
     final child = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(effectiveIcon, size: iconSize),
+        VenireAutoGlyphIcon.fromIconData(effectiveIcon, size: iconSize),
         if (hasLabel) ...[
           const SizedBox(width: 5),
           Flexible(
@@ -73,7 +74,7 @@ class VenireExpandableSheetButton extends StatelessWidget {
         ],
         if (trailingIcon != null) ...[
           const SizedBox(width: 2),
-          Icon(trailingIcon, size: iconSize - 2),
+          VenireAutoGlyphIcon.fromIconData(trailingIcon, size: iconSize - 2),
         ],
       ],
     );

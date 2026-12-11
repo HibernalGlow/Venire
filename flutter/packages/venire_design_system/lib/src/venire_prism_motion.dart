@@ -10,6 +10,7 @@ import 'motion/venire_motion_theme.dart';
 import 'venire_motion_tier.dart';
 import 'venire_prism_bridge.dart';
 
+import 'package:venire_design_system/icons.dart';
 // 直接透出 vendor/FlClash/plugins/prism_ui 的核心动效与容器原语，
 // 零拷贝文件，直接跟随 vendor/FlClash 上游更新。
 export 'package:prism_ui/animated_entries.dart'
@@ -76,6 +77,7 @@ class _VenireRetainedTabSwitcherState extends State<VenireRetainedTabSwitcher>
   late int _activeIndex;
   int? _exitingIndex;
   double _direction = 1.0;
+  final Map<int, Widget> _frozenSlots = {};
 
   late final AnimationController _controller;
   late final Animation<double> _fadeIn;
@@ -170,6 +172,7 @@ class _VenireRetainedTabSwitcherState extends State<VenireRetainedTabSwitcher>
 
   @override
   Widget build(BuildContext context) {
+    _frozenSlots.removeWhere((i, _) => i >= widget.children.length);
     return ClipRect(
       child: Stack(
         fit: StackFit.expand,
@@ -185,6 +188,10 @@ class _VenireRetainedTabSwitcherState extends State<VenireRetainedTabSwitcher>
     final isActive = index == _activeIndex;
     final isExiting = index == _exitingIndex;
     final isVisible = isActive || isExiting;
+    if (isVisible || !_frozenSlots.containsKey(index)) {
+      _frozenSlots[index] = child;
+    }
+    final effectiveChild = _frozenSlots[index]!;
 
     // 保持恒定的子树拓扑结构（SlideTransition -> FadeTransition -> RepaintBoundary），
     // 防止切页起止时改变父节点类型导致页面 State 被卸载重建，并让位移与透明度直接走
@@ -214,7 +221,7 @@ class _VenireRetainedTabSwitcherState extends State<VenireRetainedTabSwitcher>
               position: position,
               child: FadeTransition(
                 opacity: opacity,
-                child: RepaintBoundary(child: child),
+                child: RepaintBoundary(child: effectiveChild),
               ),
             ),
           ),
@@ -297,7 +304,7 @@ abstract final class VenireAdaptiveSheet {
                         IconButton(
                           tooltip: barrierLabel,
                           onPressed: () => Navigator.of(sheetContext).pop(),
-                          icon: const Icon(Icons.close_rounded, size: 20),
+                          icon: const GlyphIcon(AppGlyphs.close, size: 20),
                         ),
                       ],
                     ),

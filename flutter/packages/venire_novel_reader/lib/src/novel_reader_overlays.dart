@@ -5,6 +5,7 @@ import 'package:venire_contracts/venire_contracts.dart';
 import 'novel_reader_models.dart';
 import 'novel_reader_panels.dart';
 
+import 'package:venire_design_system/venire_design_system.dart';
 /// 目录 / 书签 / 标注三栏抽屉面板（M3E 圆角卡片 + 分段胶囊，支持指定初始分栏）。
 class NovelTocMarksSheet extends StatefulWidget {
   const NovelTocMarksSheet({
@@ -62,10 +63,7 @@ class _NovelTocMarksSheetState extends State<NovelTocMarksSheet> {
             clipBehavior: Clip.antiAlias,
             child: ListTile(
               dense: true,
-              leading: Icon(
-                Icons.collections_bookmark_rounded,
-                color: scheme.onSecondaryContainer,
-              ),
+              leading: GlyphIcon(AppGlyphs.book, fill: 1.0, color: scheme.onSecondaryContainer),
               title: Text(
                 (widget.seriesTitle ?? '').isNotEmpty
                     ? '系列目录：${widget.seriesTitle}'
@@ -73,7 +71,7 @@ class _NovelTocMarksSheetState extends State<NovelTocMarksSheet> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              trailing: const Icon(Icons.chevron_right_rounded),
+              trailing: const GlyphIcon(AppGlyphs.chevronForward),
               onTap: () {
                 widget.onClose();
                 widget.onOpenSeriesToc!();
@@ -87,6 +85,11 @@ class _NovelTocMarksSheetState extends State<NovelTocMarksSheet> {
             '目录 (${widget.outline.length})',
             '书签 (${bookmarks.length})',
             '标注 (${highlights.length})',
+          ],
+          glyphs: const [
+            AppGlyphs.layoutList,
+            AppGlyphs.bookmark,
+            AppGlyphs.comment,
           ],
           selectedIndex: _tab,
           onSelect: (i) => setState(() => _tab = i),
@@ -209,7 +212,7 @@ class _NovelTocMarksSheetState extends State<NovelTocMarksSheet> {
         FilledButton.icon(
           style: FilledButton.styleFrom(shape: const StadiumBorder()),
           onPressed: onAction,
-          icon: const Icon(Icons.add_rounded, size: 18),
+          icon: const GlyphIcon(AppGlyphs.add, size: 18),
           label: Text(actionLabel),
         ),
         const SizedBox(height: 10),
@@ -351,9 +354,9 @@ class _NovelSearchSheetState extends State<NovelSearchSheet> {
           onSubmitted: (_) => _runSearch(),
           decoration: InputDecoration(
             hintText: '搜索正文关键词',
-            prefixIcon: const Icon(Icons.search_rounded),
+            prefixIcon: const GlyphIcon(AppGlyphs.search),
             suffixIcon: IconButton(
-              icon: const Icon(Icons.arrow_forward_rounded),
+              icon: const GlyphIcon(AppGlyphs.arrowForward),
               onPressed: _runSearch,
             ),
             border: OutlineInputBorder(
@@ -777,11 +780,7 @@ class NovelTtsFloatingPill extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.graphic_eq_rounded,
-                  size: 18,
-                  color: scheme.onTertiaryContainer,
-                ),
+                GlyphIcon(AppGlyphs.equalizer, size: 18, color: scheme.onTertiaryContainer),
                 const SizedBox(width: 6),
                 Flexible(
                   child: Column(
@@ -815,7 +814,7 @@ class NovelTtsFloatingPill extends StatelessWidget {
                   tooltip: '上一句',
                   visualDensity: VisualDensity.compact,
                   onPressed: onPrev,
-                  icon: const Icon(Icons.skip_previous_rounded, size: 16),
+                  icon: const GlyphIcon(AppGlyphs.skipPrevious, size: 16),
                 ),
                 const SizedBox(width: 4),
                 FilledButton(
@@ -832,7 +831,7 @@ class NovelTtsFloatingPill extends StatelessWidget {
                   tooltip: '下一句',
                   visualDensity: VisualDensity.compact,
                   onPressed: onNext,
-                  icon: const Icon(Icons.skip_next_rounded, size: 16),
+                  icon: const GlyphIcon(AppGlyphs.skipNext, size: 16),
                 ),
                 const SizedBox(width: 4),
                 Material(
@@ -861,14 +860,14 @@ class NovelTtsFloatingPill extends StatelessWidget {
                   visualDensity: VisualDensity.compact,
                   onPressed: onOpenVoiceSettings,
                   color: scheme.onTertiaryContainer,
-                  icon: const Icon(Icons.tune_rounded, size: 18),
+                  icon: const GlyphIcon(AppGlyphs.sliders, size: 18),
                 ),
                 IconButton(
                   tooltip: '关闭朗读',
                   visualDensity: VisualDensity.compact,
                   onPressed: onClose,
                   color: scheme.onTertiaryContainer,
-                  icon: const Icon(Icons.stop_rounded, size: 18),
+                  icon: const GlyphIcon(AppGlyphs.stopCircle, fill: 1.0, size: 18),
                 ),
               ],
             ),
@@ -983,7 +982,7 @@ void showNovelImagePreviewDialog(
             right: 8,
             child: IconButton.filledTonal(
               onPressed: () => Navigator.of(ctx).pop(),
-              icon: const Icon(Icons.close_rounded),
+              icon: const GlyphIcon(AppGlyphs.close),
             ),
           ),
         ],

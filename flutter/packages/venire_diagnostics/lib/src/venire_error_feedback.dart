@@ -7,6 +7,7 @@ import 'venire_log_hub.dart';
 import 'venire_performance_monitor.dart';
 import 'venire_screenshot_host.dart';
 
+import 'package:venire_design_system/venire_design_system.dart';
 /// 报错时的一键日志复制 + 截屏反馈工具（Release 构建下开箱即用）。
 abstract final class VenireErrorFeedback {
   /// 记录异常并弹出带「复制/截图」按钮的 SnackBar，点击即可一键复制日志或截屏打包反馈。
@@ -196,10 +197,7 @@ class _VenireErrorFeedbackSheetState extends State<_VenireErrorFeedbackSheet> {
                       color: scheme.errorContainer,
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: Icon(
-                      Icons.bug_report_rounded,
-                      color: scheme.onErrorContainer,
-                    ),
+                    child: GlyphIcon(AppGlyphs.bug, fill: 1.0, color: scheme.onErrorContainer),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -248,13 +246,13 @@ class _VenireErrorFeedbackSheetState extends State<_VenireErrorFeedbackSheet> {
                   FilledButton.icon(
                     key: const ValueKey('venire_feedback_copy_logs_btn'),
                     onPressed: _busy ? null : () => _copyReport(withScreenshot: false),
-                    icon: const Icon(Icons.copy_all_rounded, size: 18),
+                    icon: const GlyphIcon(AppGlyphs.copy, size: 18),
                     label: const Text('一键复制错误 + 日志'),
                   ),
                   FilledButton.tonalIcon(
                     key: const ValueKey('venire_feedback_copy_with_shot_btn'),
                     onPressed: _busy ? null : () => _copyReport(withScreenshot: true),
-                    icon: const Icon(Icons.screenshot_monitor_rounded, size: 18),
+                    icon: const GlyphIcon(AppGlyphs.devices, size: 18),
                     label: Text(
                       _screenshot?.filePath != null
                           ? '复制反馈包（含截图路径）'

@@ -321,11 +321,7 @@ class ExpressiveSectionContainer extends StatelessWidget {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       alignment: Alignment.center,
-                      child: Icon(
-                        icon,
-                        size: 16,
-                        color: scheme.onSecondaryContainer,
-                      ),
+                      child: VenireAutoGlyphIcon.fromIconData(icon, size: 16, color: scheme.onSecondaryContainer),
                     ),
                     const SizedBox(width: 10),
                   ],
@@ -355,11 +351,7 @@ class ExpressiveSectionContainer extends StatelessWidget {
                   if (trailing != null)
                     trailing!
                   else if (onHeaderTap != null)
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: 18,
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    GlyphIcon(AppGlyphs.chevronForward, size: 18, color: scheme.onSurfaceVariant),
                 ],
               ),
             ),

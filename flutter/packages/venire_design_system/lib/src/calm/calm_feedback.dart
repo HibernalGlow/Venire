@@ -10,6 +10,7 @@ import 'calm_button.dart';
 import 'theme/calm_metrics.dart';
 import 'theme/calm_theme.dart';
 
+import 'package:venire_design_system/icons.dart';
 enum CalmTone { info, success, warning, danger }
 
 /// 页面内语义横幅（低干扰柔和底色 + 左侧图标 + 可选右侧操作）。
@@ -53,13 +54,9 @@ class CalmStatusBanner extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Icon(
-            icon,
-            size: m.isPhone
+          VenireAutoGlyphIcon.fromIconData(icon, size: m.isPhone
                 ? 19
-                : (m.mode == CalmLayoutMode.tablet ? 17.5 : 16),
-            color: fg,
-          ),
+                : (m.mode == CalmLayoutMode.tablet ? 17.5 : 16), color: fg),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -159,11 +156,7 @@ class CalmToastCard extends StatelessWidget {
                           shape: VenireShapes.allShape(10),
                         ),
                         alignment: Alignment.center,
-                        child: Icon(
-                          icon,
-                          size: iconBoxSize * 0.53,
-                          color: accent,
-                        ),
+                        child: VenireAutoGlyphIcon.fromIconData(icon, size: iconBoxSize * 0.53, color: accent),
                       ),
                       const SizedBox(width: 11),
                       Expanded(
@@ -222,11 +215,7 @@ class CalmToastCard extends StatelessWidget {
                                 ),
                               ),
                               alignment: Alignment.center,
-                              child: Icon(
-                                Icons.close_rounded,
-                                size: m.isPhone ? 17 : 15,
-                                color: c.text3,
-                              ),
+                              child: GlyphIcon(AppGlyphs.close, size: m.isPhone ? 17 : 15, color: c.text3),
                             ),
                           ),
                         ),

@@ -273,7 +273,7 @@ class _BubbleInlineEntry extends StatelessWidget {
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.close_rounded, size: 15),
+                icon: const GlyphIcon(AppGlyphs.close, size: 15),
                 tooltip: '关闭 ${item.displayTitle} 工作区',
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints.tightFor(

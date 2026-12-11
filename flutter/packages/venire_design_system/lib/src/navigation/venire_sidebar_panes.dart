@@ -254,7 +254,7 @@ class _RailSidebarPane extends StatelessWidget {
         destination: VenireSidebarDestination(
           id: '__customize__',
           label: label,
-          icon: const Icon(Icons.tune_rounded),
+          icon: const GlyphIcon(AppGlyphs.sliders),
         ),
         selected: false,
         width: geo.rowWidth,

@@ -763,7 +763,7 @@ class _VenireHostShellState extends State<VenireHostShell> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline, size: 40),
+              const GlyphIcon(AppGlyphs.error, size: 40),
               const SizedBox(height: 12),
               Text('${module.descriptor.displayName} 模块初始化失败（已隔离）'),
               const SizedBox(height: 8),
@@ -819,7 +819,7 @@ class VenireWindowPane extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline, size: 40),
+              const GlyphIcon(AppGlyphs.error, size: 40),
               const SizedBox(height: 12),
               Text('${module.descriptor.displayName} 模块初始化失败（已隔离）'),
               const SizedBox(height: 8),
@@ -951,7 +951,7 @@ class _VenireEmbeddedModuleHostState extends State<VenireEmbeddedModuleHost> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline, size: 36),
+              const GlyphIcon(AppGlyphs.error, size: 36),
               const SizedBox(height: 12),
               Text('${module.descriptor.displayName} 模块初始化失败'),
               if (_lastInitError != null) ...[

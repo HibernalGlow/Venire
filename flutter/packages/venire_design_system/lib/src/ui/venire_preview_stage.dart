@@ -4,6 +4,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import '../expressive_shapes.dart';
 import '../venire_ui_strings.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// Expressive 预览舞台外壳：
 /// 把设置控件升级为一块可实时观察、可真实交互的小舞台。
 ///
@@ -70,11 +71,7 @@ class VenirePreviewStage extends StatelessWidget {
                   width: 34,
                   height: 34,
                   color: scheme.primaryContainer,
-                  child: Icon(
-                    icon,
-                    size: 17,
-                    color: scheme.onPrimaryContainer,
-                  ),
+                  child: VenireAutoGlyphIcon.fromIconData(icon, size: 17, color: scheme.onPrimaryContainer),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -123,11 +120,7 @@ class VenirePreviewStage extends StatelessWidget {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Icon(
-                    Icons.touch_app_rounded,
-                    size: 14,
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  GlyphIcon(AppGlyphs.touch, fill: 1.0, size: 14, color: scheme.onSurfaceVariant),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -246,11 +239,7 @@ class VenireVisualOptionCard<T> extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (selected) ...[
-                  Icon(
-                    Icons.check_circle_rounded,
-                    size: 13,
-                    color: scheme.onPrimaryContainer,
-                  ),
+                  GlyphIcon(AppGlyphs.checkCircle, fill: 1.0, size: 13, color: scheme.onPrimaryContainer),
                   const SizedBox(width: 4),
                 ],
                 Flexible(
@@ -306,13 +295,9 @@ class VenireStageStatusChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(
-              icon,
-              size: 12,
-              color: emphasized
+            VenireAutoGlyphIcon.fromIconData(icon, size: 12, color: emphasized
                   ? scheme.onPrimaryContainer
-                  : scheme.onSurfaceVariant,
-            ),
+                  : scheme.onSurfaceVariant),
             const SizedBox(width: 4),
           ],
           Text(

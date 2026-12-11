@@ -12,6 +12,7 @@ import 'energy_region_scan.dart';
 import 'energy_thinking_morph.dart';
 import 'energy_voice_beacon.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// Built-in interactive Venire EnergyUI Playground embedded directly in
 /// `venire_design_system` so both `venire_studio` and real host apps
 /// (Unified / Ptilo / Rossi) can launch it straight from Settings with live
@@ -94,12 +95,9 @@ class _VenireEnergyPlaygroundViewState
               child: OutlinedButton.icon(
                 key: const ValueKey('energy_playground_toggle_style'),
                 onPressed: widget.onToggleThemeStyle,
-                icon: Icon(
-                  widget.isEnergyStyle
+                icon: VenireAutoGlyphIcon.fromIconData(widget.isEnergyStyle
                       ? Icons.auto_awesome_rounded
-                      : Icons.palette_outlined,
-                  size: 16,
-                ),
+                      : Icons.palette_outlined, size: 16),
                 label: Text(
                   widget.isEnergyStyle ? '当前：EnergyUI' : '当前：Expressive',
                 ),
@@ -111,9 +109,7 @@ class _VenireEnergyPlaygroundViewState
               key: const ValueKey('energy_playground_toggle_brightness'),
               tooltip: isDark ? '切换浅色' : '切换深色',
               onPressed: widget.onToggleBrightness,
-              icon: Icon(
-                isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-              ),
+              icon: VenireAutoGlyphIcon.fromIconData(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
             ),
           const SizedBox(width: 10),
         ],
@@ -317,11 +313,7 @@ class _VenireEnergyPlaygroundViewState
                           children: [
                             Row(
                               children: [
-                                Icon(
-                                  Icons.document_scanner_outlined,
-                                  size: 18,
-                                  color: cs.onSurface,
-                                ),
+                                GlyphIcon(AppGlyphs.cropFree, size: 18, color: cs.onSurface),
                                 const SizedBox(width: 8),
                                 Text(
                                   'Rossi OCR / Ptilo 局部光刃扫描',

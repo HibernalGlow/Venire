@@ -281,7 +281,7 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.grid_view_rounded, size: 20),
+                        const GlyphIcon(AppGlyphs.dashboard, fill: 1.0, size: 20),
                         const SizedBox(width: 10),
                         Text('浏览布局', style: textTheme.titleSmall),
                       ],

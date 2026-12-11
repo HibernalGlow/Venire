@@ -8,6 +8,7 @@ import '../venire_motion_tier.dart';
 import 'venire_feedback.dart';
 import 'venire_surface.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// 紧凑胶囊徽标（参考 Rossi `CalmBadge` + M3E 全圆角语法）。
 class VenireBadge extends StatelessWidget {
   const VenireBadge({
@@ -60,11 +61,7 @@ class VenireBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(
-              icon,
-              size: compact ? 12 : 14,
-              color: fgColor,
-            ),
+            VenireAutoGlyphIcon.fromIconData(icon, size: compact ? 12 : 14, color: fgColor),
             SizedBox(width: compact ? 3 : 4),
           ],
           Text(
@@ -177,7 +174,7 @@ class VenireSegmentedTabs<T> extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (item.icon != null) ...[
-              Icon(item.icon, size: compact ? 15 : 16, color: fg),
+              VenireAutoGlyphIcon.fromIconData(item.icon, size: compact ? 15 : 16, color: fg),
               const SizedBox(width: 5),
             ],
             Flexible(
@@ -277,7 +274,7 @@ class VenireAnimatedPill extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (icon != null) ...[
-                Icon(icon, size: 16, color: fg),
+                VenireAutoGlyphIcon.fromIconData(icon, size: 16, color: fg),
                 const SizedBox(width: 6),
               ],
               Flexible(
@@ -369,7 +366,7 @@ class VenireSelectablePill extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 16, color: fg),
+              VenireAutoGlyphIcon.fromIconData(icon, size: 16, color: fg),
               const SizedBox(width: 6),
             ],
             Flexible(

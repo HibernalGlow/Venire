@@ -326,15 +326,11 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
-                                  _dropHot
+                                VenireAutoGlyphIcon.fromIconData(_dropHot
                                       ? Icons.delete_rounded
-                                      : Icons.close_rounded,
-                                  size: 16,
-                                  color: _dropHot
+                                      : Icons.close_rounded, size: 16, color: _dropHot
                                       ? scheme.onError
-                                      : scheme.onErrorContainer,
-                                ),
+                                      : scheme.onErrorContainer),
                                 const SizedBox(width: 8),
                                 Text(
                                   _dropHot ? '松手关闭该工作区' : '拖到此处关闭工作区',
@@ -390,11 +386,7 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
                             children: [
                               Row(
                                 children: [
-                                  Icon(
-                                    Icons.workspaces_rounded,
-                                    size: 16,
-                                    color: scheme.primary,
-                                  ),
+                                  GlyphIcon(AppGlyphs.apps, fill: 1.0, size: 16, color: scheme.primary),
                                   const SizedBox(width: 6),
                                   Expanded(
                                     child: Text(
@@ -493,9 +485,7 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
                                                 widget.onDismissWorkspace(
                                                   ws.workspaceId,
                                                 ),
-                                            icon: const Icon(
-                                              Icons.close_rounded,
-                                            ),
+                                            icon: const GlyphIcon(AppGlyphs.close),
                                           ),
                                         ],
                                       ),
@@ -723,12 +713,12 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
             ),
           ConnectedButtonItem(
             tooltip: '返回主界面打开新工作区',
-            icon: const Icon(Icons.add_rounded),
+            icon: const GlyphIcon(AppGlyphs.add),
             onPressed: widget.onOpenDiscoverFeed,
           ),
           ConnectedButtonItem(
             tooltip: '收起气泡栏（不关闭工作区）',
-            icon: const Icon(Icons.keyboard_arrow_down_rounded),
+            icon: const GlyphIcon(AppGlyphs.chevronDown),
             onPressed: () => ctrl.setBarState(
               widget.isPhone ||
                       widget.hasSideRail ||

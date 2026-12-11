@@ -442,7 +442,7 @@ class _VenireFloatingNotificationHostState
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(active.icon, size: 17, color: colors.onContainer),
+                VenireAutoGlyphIcon.fromIconData(active.icon, size: 17, color: colors.onContainer),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Column(
@@ -506,11 +506,7 @@ class _VenireFloatingNotificationHostState
                       (active.onMuteForSession ?? widget.onMuteForSession)!();
                       widget.center.muteForSession();
                     },
-                    icon: Icon(
-                      Icons.notifications_off_outlined,
-                      size: 16,
-                      color: colors.onContainer,
-                    ),
+                    icon: GlyphIcon(AppGlyphs.bellOff, size: 16, color: colors.onContainer),
                   ),
                 ],
                 if (!active.isOngoing) ...[
@@ -530,11 +526,7 @@ class _VenireFloatingNotificationHostState
                         widget.center.clear(active.channel);
                       }
                     },
-                    icon: Icon(
-                      Icons.close_rounded,
-                      size: 16,
-                      color: colors.onContainer,
-                    ),
+                    icon: GlyphIcon(AppGlyphs.close, size: 16, color: colors.onContainer),
                   ),
                 ],
               ],

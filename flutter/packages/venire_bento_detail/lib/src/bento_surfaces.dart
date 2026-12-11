@@ -227,7 +227,7 @@ class DetailMiniPill extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (leadingIcon != null) ...[
-                Icon(leadingIcon, size: 12, color: fg),
+                VenireAutoGlyphIcon.fromIconData(leadingIcon, size: 12, color: fg),
                 const SizedBox(width: 3),
               ],
               Flexible(
@@ -245,7 +245,7 @@ class DetailMiniPill extends StatelessWidget {
               ),
               if (trailingIcon != null) ...[
                 const SizedBox(width: 3),
-                Icon(trailingIcon, size: 12, color: fg),
+                VenireAutoGlyphIcon.fromIconData(trailingIcon, size: 12, color: fg),
               ],
             ],
           ),
