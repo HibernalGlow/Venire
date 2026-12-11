@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
 import 'venire_settings_controls.dart';
+import 'venire_settings_scroll_spy.dart';
 
 /// 聚焦折叠分区描述：标题、折叠态摘要与展开内容均由调用方提供（本包不持有文案）。
 @immutable
@@ -27,6 +29,7 @@ class VenireFocusAccordionSection {
 ///
 /// 受控：[expandedId] 由外部持有；未传 [onExpandedChanged] 时内部自管。
 /// 外观与动效对齐 [VenireCollapsibleCard]，动效档位遵循 [VenireMotionScope]。
+/// 可选传入 [pageId] 以接入全局搜索跳转信箱（[venireSettingSectionJumpRequest]）。
 class VenireSettingsFocusAccordion extends StatefulWidget {
   const VenireSettingsFocusAccordion({
     super.key,
@@ -36,6 +39,8 @@ class VenireSettingsFocusAccordion extends StatefulWidget {
     this.onExpandedChanged,
     this.spacing = 8,
     this.variant = VenireSurfaceVariant.tonal,
+    this.pageId,
+    this.onFocusEntry,
   });
 
   final List<VenireFocusAccordionSection> sections;
@@ -46,6 +51,8 @@ class VenireSettingsFocusAccordion extends StatefulWidget {
   final ValueChanged<String?>? onExpandedChanged;
   final double spacing;
   final VenireSurfaceVariant variant;
+  final String? pageId;
+  final ValueChanged<String>? onFocusEntry;
 
   @override
   State<VenireSettingsFocusAccordion> createState() =>
@@ -63,6 +70,56 @@ class _VenireSettingsFocusAccordionState
   void initState() {
     super.initState();
     _localId = widget.expandedId ?? widget.initialExpandedId;
+    if (widget.pageId != null) {
+      venireSettingSectionJumpRequest.addListener(_maybeClaimJump);
+      SchedulerBinding.instance.addPostFrameCallback((_) => _maybeClaimJump());
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant VenireSettingsFocusAccordion oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.pageId != widget.pageId) {
+      if (oldWidget.pageId != null) {
+        venireSettingSectionJumpRequest.removeListener(_maybeClaimJump);
+      }
+      if (widget.pageId != null) {
+        venireSettingSectionJumpRequest.addListener(_maybeClaimJump);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    if (widget.pageId != null) {
+      venireSettingSectionJumpRequest.removeListener(_maybeClaimJump);
+    }
+    super.dispose();
+  }
+
+  void _maybeClaimJump() {
+    final target = venireSettingSectionJumpRequest.value;
+    if (target == null || !mounted) return;
+    if (target.pageId != null &&
+        widget.pageId != null &&
+        target.pageId != widget.pageId) {
+      return;
+    }
+    final matched = widget.sections.where((e) => e.id == target.sectionId);
+    if (matched.isEmpty && target.pageId != widget.pageId) return;
+
+    venireSettingSectionJumpRequest.value = null;
+    if (matched.isNotEmpty) {
+      final id = matched.first.id;
+      if (_controlled) {
+        widget.onExpandedChanged!(id);
+      } else {
+        setState(() => _localId = id);
+      }
+    }
+    if (target.entryId != null && target.entryId!.isNotEmpty) {
+      widget.onFocusEntry?.call(target.entryId!);
+    }
   }
 
   void _toggle(String id) {
@@ -138,7 +195,11 @@ class _AccordionTile extends StatelessWidget {
                 child: Row(
                   children: [
                     if (section.icon != null) ...[
-                      VenireAutoGlyphIcon.fromIconData(section.icon, size: 20, color: scheme.primary),
+                      VenireAutoGlyphIcon.fromIconData(
+                        section.icon,
+                        size: 20,
+                        color: scheme.primary,
+                      ),
                       const SizedBox(width: 10),
                     ],
                     Expanded(
@@ -160,7 +221,11 @@ class _AccordionTile extends StatelessWidget {
                       turns: expanded ? 0.5 : 0.0,
                       duration: duration,
                       curve: VenireMotion.standardSpatialCurve,
-                      child: GlyphIcon(AppGlyphs.chevronDown, size: 20, color: scheme.onSurfaceVariant),
+                      child: GlyphIcon(
+                        AppGlyphs.chevronDown,
+                        size: 20,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
