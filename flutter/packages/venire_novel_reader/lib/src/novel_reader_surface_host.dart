@@ -8,11 +8,13 @@ extension _NovelReaderSurfaceHost on _NovelReaderViewState {
     // 书签同步桥（重新拉后端 + upsertAll → 内核 marks 全量重算）并重推全部设置。
     if (previous != null && identical(previous.host, scope.host)) {
       _shellScope = scope;
+      _attachKernelTts(scope.host.tts);
       return;
     }
     {
       previous?.progress.removeListener(_onNightProgressChanged);
       previous?.controlsVisible.removeListener(_onNightControlsChanged);
+      previous?.menuStatus.removeListener(_onNightMenuStatusChanged);
       previous?.host.settings.removeListener(_onNightSettingsChanged);
       _shellScope = scope;
       // 内核 loadSettings()（启动或从完整设置页返回）会用它自己存的值覆盖，
@@ -20,6 +22,8 @@ extension _NovelReaderSurfaceHost on _NovelReaderViewState {
       scope.host.settings.addListener(_onNightSettingsChanged);
       scope.progress.addListener(_onNightProgressChanged);
       scope.controlsVisible.addListener(_onNightControlsChanged);
+      scope.menuStatus.addListener(_onNightMenuStatusChanged);
+      _attachKernelTts(scope.host.tts);
       _marksBridge?.dispose();
       _marksBridge = null;
       final marksSync = widget.request?.sessionDelegate?.marksSync;
@@ -156,6 +160,39 @@ extension _NovelReaderSurfaceHost on _NovelReaderViewState {
 
   void _onNightControlsChanged() {
     _mutateState(() {});
+  }
+
+  void _attachKernelTts(ReaderTtsController? tts) {
+    if (identical(_boundKernelTts, tts)) return;
+    _boundKernelTts?.removeListener(_onNightTtsChanged);
+    _boundKernelTts = tts;
+    tts?.addListener(_onNightTtsChanged);
+  }
+
+  void _onNightMenuStatusChanged() {
+    _attachKernelTts(_shellScope?.host.tts);
+    _mutateState(() {});
+  }
+
+  void _onNightTtsChanged() {
+    _mutateState(() {});
+  }
+
+  String _kernelTtsPreviewText(ReaderTtsController tts) {
+    final highlight = tts.currentHighlight;
+    if (highlight != null &&
+        highlight.chapterIndex >= 0 &&
+        highlight.chapterIndex < _nightDocument.pages.length) {
+      final text = _nightDocument
+          .pages[highlight.chapterIndex]
+          .withoutImages
+          .displayText;
+      final start = highlight.sentenceStart.clamp(0, text.length);
+      final end = highlight.sentenceEnd.clamp(start, text.length);
+      final snippet = text.substring(start, end).replaceAll('\n', ' ').trim();
+      if (snippet.isNotEmpty) return snippet;
+    }
+    return tts.isPlaying ? '正在准备朗读…' : '朗读已暂停';
   }
 
   Widget _buildExpressiveShell(
@@ -305,7 +342,7 @@ extension _NovelReaderSurfaceHost on _NovelReaderViewState {
                       kept: _kept,
                       watchLater: _watchLater,
                       marksCount: _marks.length,
-                      ttsActive: _ttsActive,
+                      ttsActive: _isTtsActive,
                       hasSeries: (req?.seriesTitle ?? '').isNotEmpty,
                       onOpenToc: () => _openPanel(_ReaderPanel.outline),
                       onOpenSearch: () => _openPanel(_ReaderPanel.search),
@@ -329,7 +366,47 @@ extension _NovelReaderSurfaceHost on _NovelReaderViewState {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (_ttsActive &&
+                          if (scope.host.tts case final kernelTts?
+                              when kernelTts.phase != ReaderTtsPhase.idle) ...[
+                            NovelTtsFloatingPill(
+                              playing: kernelTts.isPlaying,
+                              previewText: _kernelTtsPreviewText(kernelTts),
+                              speed: prefs.ttsSpeed,
+                              onPrev: kernelTts.canSkipSentence
+                                  ? () => unawaited(
+                                      kernelTts.skipToPreviousSentence(),
+                                    )
+                                  : null,
+                              onPlayPause: () => unawaited(kernelTts.toggle()),
+                              onNext: kernelTts.canSkipSentence
+                                  ? () => unawaited(
+                                      kernelTts.skipToNextSentence(),
+                                    )
+                                  : null,
+                              onCycleSpeed: () {
+                                const speeds = [
+                                  0.75,
+                                  1.0,
+                                  1.25,
+                                  1.5,
+                                  1.75,
+                                  2.0,
+                                ];
+                                final i = speeds.indexWhere(
+                                  (s) => (s - prefs.ttsSpeed).abs() < 0.05,
+                                );
+                                prefs.setTtsSpeed(
+                                  speeds[(i + 1) % speeds.length],
+                                );
+                              },
+                              onOpenVoiceSettings: () => _openPanel(
+                                _ReaderPanel.settings,
+                                settingsSection: 2,
+                              ),
+                              onClose: () => unawaited(kernelTts.stop()),
+                            ),
+                            const SizedBox(height: 8),
+                          ] else if (_ttsActive &&
                               _ttsIndex < _ttsSentences.length) ...[
                             NovelTtsFloatingPill(
                               playing: _ttsPlaying,
@@ -417,7 +494,7 @@ extension _NovelReaderSurfaceHost on _NovelReaderViewState {
                                       NovelCompactFloatingToolbar(
                                         isDarkPaper: isDarkPaper,
                                         bookmarked: _bookmarked,
-                                        ttsActive: _ttsActive,
+                                        ttsActive: _isTtsActive,
                                         onOpenToc: () =>
                                             _openPanel(_ReaderPanel.outline),
                                         onOpenSearch: () =>

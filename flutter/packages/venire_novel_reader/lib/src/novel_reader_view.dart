@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:night_reader/features/reader/features/settings/reader_settings_controller.dart';
+import 'package:night_reader/features/reader/features/tts/reader_tts_controller.dart';
+import 'package:night_reader/features/reader/features/tts/reader_tts_phase.dart';
 import 'package:night_reader/features/reader/screen/reader_page.dart'
     as night_reader;
 import 'package:night_reader/features/reader/session/reader_open_target.dart';
@@ -76,6 +76,7 @@ class _NovelReaderViewState extends State<NovelReaderView>
   DateTime _lastWheelTurnAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   night_reader.ReaderEmbeddedShellScope? _shellScope;
+  ReaderTtsController? _boundKernelTts;
   late NightReaderDocument _nightDocument;
   NightReaderMarksBridge? _marksBridge;
   late ReaderOpenTarget _initialOpenTarget;
@@ -106,6 +107,14 @@ class _NovelReaderViewState extends State<NovelReaderView>
   int _lastEyeCareMinutes = 0;
   late _HostVisualPrefs _lastHostVisualPrefs;
 
+  ReaderTtsController? get _kernelTts => _shellScope?.host.tts;
+
+  bool get _isTtsActive {
+    final kernelTts = _kernelTts;
+    if (kernelTts != null) return kernelTts.phase != ReaderTtsPhase.idle;
+    return _ttsActive;
+  }
+
   _HostVisualPrefs _captureHostVisualPrefs() {
     final p = widget.preferences;
     return (
@@ -114,7 +123,7 @@ class _NovelReaderViewState extends State<NovelReaderView>
       paper: p.paper,
       ink: p.ink,
       dimLevel: p.dimLevel,
-      ttsSpeed: _ttsActive ? p.ttsSpeed : 0.0,
+      ttsSpeed: _isTtsActive ? p.ttsSpeed : 0.0,
     );
   }
 
@@ -164,7 +173,10 @@ class _NovelReaderViewState extends State<NovelReaderView>
   void _detachScope() {
     _shellScope?.progress.removeListener(_onNightProgressChanged);
     _shellScope?.controlsVisible.removeListener(_onNightControlsChanged);
+    _shellScope?.menuStatus.removeListener(_onNightMenuStatusChanged);
     _shellScope?.host.settings.removeListener(_onNightSettingsChanged);
+    _boundKernelTts?.removeListener(_onNightTtsChanged);
+    _boundKernelTts = null;
     _shellScope = null;
   }
 
@@ -294,6 +306,12 @@ class _NovelReaderViewState extends State<NovelReaderView>
     final scope = _shellScope;
     if (scope != null) {
       _syncPreferencesToNightReader(scope.host.settings);
+      final kernelTts = scope.host.tts;
+      if (kernelTts != null && kernelTts.phase != ReaderTtsPhase.idle) {
+        if ((kernelTts.rate - widget.preferences.ttsSpeed).abs() >= 0.01) {
+          unawaited(kernelTts.setRate(widget.preferences.ttsSpeed));
+        }
+      }
     }
     final nextVisual = _captureHostVisualPrefs();
     if (nextVisual != _lastHostVisualPrefs) {
@@ -560,13 +578,17 @@ class _NovelReaderViewState extends State<NovelReaderView>
   }
 
   Future<void> _toggleTts() async {
-    if (_ttsActive) {
-      _stopTts(hideBar: true);
+    final kernelTts = _kernelTts;
+    if (kernelTts != null) {
+      _attachKernelTts(kernelTts);
+      if (kernelTts.phase == ReaderTtsPhase.idle) {
+        unawaited(kernelTts.setRate(widget.preferences.ttsSpeed));
+      }
+      unawaited(kernelTts.toggle());
       return;
     }
-    final kernelTts = _shellScope?.host.tts;
-    if (kernelTts != null) {
-      unawaited(kernelTts.toggle());
+    if (_ttsActive) {
+      _stopTts(hideBar: true);
       return;
     }
     final sentences = <NovelTtsSentence>[];
@@ -631,6 +653,10 @@ class _NovelReaderViewState extends State<NovelReaderView>
   }
 
   void _stopTts({bool hideBar = false}) {
+    final kernelTts = _kernelTts;
+    if (kernelTts != null && kernelTts.phase != ReaderTtsPhase.idle) {
+      unawaited(kernelTts.stop());
+    }
     _ttsTimer?.cancel();
     if (!mounted) return;
     setState(() {
@@ -794,6 +820,7 @@ class _NovelReaderViewState extends State<NovelReaderView>
           initialSection: _settingsInitialSection,
           nightSettings: _shellScope?.host.settings,
           onOpenFullSettings: () => _shellScope?.onOpenReadingPreferences(),
+          onOpenTtsPanel: _shellScope?.onOpenTtsPanel,
         ),
       ),
       _ReaderPanel.more => (
@@ -805,7 +832,7 @@ class _NovelReaderViewState extends State<NovelReaderView>
           tags: req?.tags ?? const [],
           onOpenTag: delegate?.onOpenTag,
           autoScrolling: autoScrolling,
-          ttsActive: _ttsActive,
+          ttsActive: _isTtsActive,
           bookmarked: _bookmarked,
           kept: _kept,
           watchLater: _watchLater,

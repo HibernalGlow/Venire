@@ -6,6 +6,7 @@ import 'package:night_reader/features/reader/features/settings/reader_orientatio
 import 'package:night_reader/features/reader/features/settings/reader_prefs_repository.dart';
 import 'package:night_reader/features/reader/features/settings/reader_settings_controller.dart';
 import 'package:venire_design_system/venire_design_system.dart';
+import 'package:venire_settings_kit/venire_settings_kit.dart';
 
 import 'novel_reader_settings_widgets.dart';
 
@@ -84,36 +85,71 @@ class NovelAdvancedReaderSettings extends StatelessWidget {
             ),
             const SizedBox(height: 10),
           ],
-          _infoBarStage(context),
-          const SizedBox(height: 10),
-          _screenStage(context),
-          const SizedBox(height: 10),
-          NovelExpressiveSliderCard(
-            label: '上下缘渐隐',
-            valueText: '${settings.edgeFade.round()} dp',
-            value: settings.edgeFade,
-            min: ReaderPrefsRepository.minEdgeFade,
-            max: ReaderPrefsRepository.maxEdgeFade,
-            onChanged: (v) => settings.setEdgeFade(v.roundToDouble()),
-          ),
-          const SizedBox(height: 10),
-          NovelExpressiveSliderCard(
-            label: '页尾位置',
-            valueText: '${settings.footerOffset.round()} dp',
-            value: settings.footerOffset,
-            min: ReaderSettingsController.minPagePadding,
-            max: ReaderSettingsController.maxPagePadding,
-            onChanged: (v) => settings.setFooterOffset(v.roundToDouble()),
-          ),
-          const SizedBox(height: 10),
-          _highlightStage(context),
-          const SizedBox(height: 10),
-          VenireSettingsToggleList(
-            toggles: [
-              VenireSettingToggle(
-                title: '画面跟随朗读滚动',
-                value: settings.ttsFollow,
-                onChanged: settings.setTtsFollow,
+          VenireSettingsFocusAccordion(
+            initialExpandedId: 'header_footer',
+            sections: [
+              VenireFocusAccordionSection(
+                id: 'header_footer',
+                title: '页首与页尾',
+                icon: Icons.web_asset_rounded,
+                summary:
+                    '字号 ${settings.infoFontSize.round()}sp · 渐隐 ${settings.edgeFade.round()}dp',
+                builder: (ctx) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _infoBarStage(ctx),
+                    const SizedBox(height: 10),
+                    NovelExpressiveSliderCard(
+                      label: '上下缘渐隐',
+                      valueText: '${settings.edgeFade.round()} dp',
+                      value: settings.edgeFade,
+                      min: ReaderPrefsRepository.minEdgeFade,
+                      max: ReaderPrefsRepository.maxEdgeFade,
+                      onChanged: (v) => settings.setEdgeFade(v.roundToDouble()),
+                    ),
+                    const SizedBox(height: 10),
+                    NovelExpressiveSliderCard(
+                      label: '页尾位置',
+                      valueText: '${settings.footerOffset.round()} dp',
+                      value: settings.footerOffset,
+                      min: ReaderSettingsController.minPagePadding,
+                      max: ReaderSettingsController.maxPagePadding,
+                      onChanged: (v) =>
+                          settings.setFooterOffset(v.roundToDouble()),
+                    ),
+                  ],
+                ),
+              ),
+              VenireFocusAccordionSection(
+                id: 'screen',
+                title: '屏幕与系统栏',
+                icon: Icons.smartphone_rounded,
+                summary:
+                    '${_orientationLabel(settings.orientation)} · ${settings.keepScreenOn ? '常亮' : '自动休眠'}',
+                builder: _screenStage,
+              ),
+              VenireFocusAccordionSection(
+                id: 'tts_highlight',
+                title: '朗读高亮与跟随',
+                icon: Icons.graphic_eq_rounded,
+                summary:
+                    '${_highlightLabel(settings.highlightColor)} · ${settings.ttsFollow ? '跟随滚动' : '不跟随'}',
+                builder: (ctx) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _highlightStage(ctx),
+                    const SizedBox(height: 10),
+                    VenireSettingsToggleList(
+                      toggles: [
+                        VenireSettingToggle(
+                          title: '画面跟随朗读滚动',
+                          value: settings.ttsFollow,
+                          onChanged: settings.setTtsFollow,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

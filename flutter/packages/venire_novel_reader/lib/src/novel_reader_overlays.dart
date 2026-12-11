@@ -737,8 +737,8 @@ class NovelTtsFloatingPill extends StatelessWidget {
   const NovelTtsFloatingPill({
     super.key,
     required this.playing,
-    required this.sentenceIndex,
-    required this.sentenceCount,
+    this.sentenceIndex,
+    this.sentenceCount,
     required this.previewText,
     required this.speed,
     required this.onPrev,
@@ -750,8 +750,8 @@ class NovelTtsFloatingPill extends StatelessWidget {
   });
 
   final bool playing;
-  final int sentenceIndex;
-  final int sentenceCount;
+  final int? sentenceIndex;
+  final int? sentenceCount;
   final String previewText;
   final double speed;
   final VoidCallback? onPrev;
@@ -764,6 +764,9 @@ class NovelTtsFloatingPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final statusTitle = (sentenceIndex != null && sentenceCount != null)
+        ? '朗读 · 第 ${sentenceIndex! + 1}/$sentenceCount 句'
+        : (playing ? '正在朗读' : '朗读已暂停');
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 560),
       child: Padding(
@@ -788,7 +791,7 @@ class NovelTtsFloatingPill extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        '朗读 · 第 ${sentenceIndex + 1}/$sentenceCount 句',
+                        statusTitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
