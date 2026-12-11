@@ -31,6 +31,7 @@ workspace:
   - flutter/packages/venire_secure_store
   - flutter/packages/venire_search
   - flutter/packages/venire_media_player
+  - flutter/packages/venire_media_ai
   - bridges/ptilo_bridge
   - flutter/modules/module_rossi
   - flutter/modules/module_ptilo

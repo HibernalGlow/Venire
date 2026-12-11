@@ -1,0 +1,38 @@
+group = 'com.venire.media_ai'
+version = '1.0'
+
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:9.4.0'
+    }
+}
+
+repositories {
+    google()
+    mavenCentral()
+}
+
+apply plugin: 'com.android.library'
+
+android {
+    namespace = 'com.venire.media_ai'
+    compileSdk = 36
+    defaultConfig {
+        minSdk = 23
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Shaft 预编译 ncnn CLI（realcugan / realsr / rife / rembg）+ 共享 ncnn 运行时。
+    // 宿主须开启 jniLibs.useLegacyPackaging，CLI 才会解包到 nativeLibraryDir 可执行。
+    // 版本与 vendor/ptilo/gradle/libs.versions.toml 的 ncnnShaft 保持一致。
+    implementation 'io.github.wangwang-code:ncnn-android-shaft:20241226-shaft-0143616'
+}
