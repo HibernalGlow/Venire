@@ -33,6 +33,32 @@ mixin _PtiloCoreClientDownloads {
     return _unwrapDataMap(resp);
   }
 
+  Future<Map<String, Object?>> downloadNovel(
+    int novelId, {
+    String? outputDir,
+    String? destPath,
+    String? relativePath,
+    String? title,
+    String? authorName,
+    List<String> tags = const [],
+  }) async {
+    final response = await transport.invoke('download.novel', {
+      'novelId': novelId,
+      if (destPath != null && destPath.trim().isNotEmpty)
+        'destPath': destPath.trim(),
+      if (outputDir != null && outputDir.trim().isNotEmpty)
+        'outputDir': outputDir.trim(),
+      if (relativePath != null && relativePath.trim().isNotEmpty)
+        'relativePath': relativePath.trim(),
+      if (title != null) 'title': title,
+      if (authorName != null) 'authorName': authorName,
+      'tags': tags,
+    });
+    _ensureOk(response);
+    _ensureEnvelopeOk(response);
+    return _unwrapDataMap(response);
+  }
+
   Future<Map<String, Object?>?> getSharedWorkMetadata({
     required String source,
     required String workId,
@@ -185,14 +211,16 @@ mixin _PtiloCoreClientDownloads {
         PtiloDownloadTaskSummary(
           taskId: ((m['taskId'] ?? m['canonicalKey']) as String?) ?? '',
           title: (m['title'] as String?) ?? '',
-          workId: (m['workId'] as num?)?.toInt() ??
+          workId:
+              (m['workId'] as num?)?.toInt() ??
               int.tryParse((m['nativeId'] as String?) ?? '') ??
               0,
           status: _normalizeStatus(
             ((m['status'] ?? m['state']) as String?) ?? 'queued',
           ),
           outputPath: ((m['outputPath'] ?? m['destFilePath']) as String?) ?? '',
-          progress: (m['progress'] as num?)?.toDouble() ??
+          progress:
+              (m['progress'] as num?)?.toDouble() ??
               _calcProgress(
                 (m['downloadedBytes'] as num?)?.toDouble() ?? 0,
                 (m['totalBytes'] as num?)?.toDouble() ?? 0,

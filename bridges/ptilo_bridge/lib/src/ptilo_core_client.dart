@@ -8,6 +8,7 @@ import 'ptilo_daemon_locator.dart';
 import 'ptilo_rust_frb_transport.dart';
 
 part 'ptilo_core_client_downloads.dart';
+part 'ptilo_core_client_bookmarks.dart';
 part 'ptilo_core_client_translation.dart';
 part 'ptilo_core_client_settings.dart';
 
@@ -15,7 +16,11 @@ part 'ptilo_core_client_settings.dart';
 /// 统一封装发现/推荐/榜单/关注/搜索/详情/评论/收藏/画师/小说/Keep/稍后再看/屏蔽/
 /// 多账号/按需标签池/手势识别与图片直连缓存代理。
 final class PtiloCoreClient
-    with _PtiloCoreClientSettings, _PtiloCoreClientDownloads, _PtiloCoreClientTranslation {
+    with
+        _PtiloCoreClientBookmarks,
+        _PtiloCoreClientSettings,
+        _PtiloCoreClientDownloads,
+        _PtiloCoreClientTranslation {
   PtiloCoreClient({PtiloCoreTransport? transport})
     : transport = transport ?? PtiloDaemonLocator.createDefaultTransport();
 
@@ -335,35 +340,6 @@ final class PtiloCoreClient
     _ensureEnvelopeOk(resp);
   }
 
-  Future<PtiloPagedResult<PtiloIllustSummary>> listBookmarks({
-    int limit = 30,
-    int? maxBookmarkId,
-  }) async {
-    final resp = await transport.invoke('bookmark.list', {
-      'limit': limit,
-      if (maxBookmarkId != null) 'maxBookmarkId': maxBookmarkId,
-    });
-    _ensureOk(resp);
-    return _unwrapPagedIllusts(resp);
-  }
-
-  Future<void> addBookmark(int illustId, {String restrict = 'public'}) async {
-    final resp = await transport.invoke('bookmark.add', {
-      'illustId': illustId,
-      'restrict': restrict,
-    });
-    _ensureOk(resp);
-    _ensureEnvelopeOk(resp);
-  }
-
-  Future<void> removeBookmark(int illustId) async {
-    final resp = await transport.invoke('bookmark.remove', {
-      'illustId': illustId,
-    });
-    _ensureOk(resp);
-    _ensureEnvelopeOk(resp);
-  }
-
   // ── User / Artist ──
 
   Future<PtiloUserDetail> getUserProfile(
@@ -632,69 +608,6 @@ final class PtiloCoreClient
 
   // ── Keep, Watch Later, Mute, Local Pools, Gestures ──
 
-  Future<Set<int>> listKeptIds({int? accountId, String? sourceId}) async {
-    final resp = await transport.invoke('keep.list', {
-      if (accountId != null) 'accountId': accountId,
-      if (sourceId != null) 'sourceId': sourceId,
-    });
-    _ensureOk(resp);
-    final data = _unwrapDataMap(resp);
-    final items = data['items'] as List<Object?>? ?? const [];
-    final out = <int>{};
-    for (final item in items.whereType<Map<String, Object?>>()) {
-      if (item['artworkId'] is num) {
-        out.add((item['artworkId']! as num).toInt());
-      } else if (item['nativeId'] is String) {
-        final parsed = int.tryParse(item['nativeId']! as String);
-        if (parsed != null) out.add(parsed);
-      }
-    }
-    return out;
-  }
-
-  Future<Set<String>> listKeptKeys({
-    int accountId = 0,
-    String? sourceId,
-  }) async {
-    final resp = await transport.invoke('keep.list', {
-      'accountId': accountId,
-      if (sourceId != null) 'sourceId': sourceId,
-    });
-    _ensureOk(resp);
-    final data = _unwrapDataMap(resp);
-    final items = data['items'] as List<Object?>? ?? const [];
-    final out = <String>{};
-    for (final item in items.whereType<Map<String, Object?>>()) {
-      final canonical = item['canonicalKey'] as String?;
-      if (canonical != null && canonical.isNotEmpty) {
-        out.add(canonical);
-        continue;
-      }
-      final sid = (item['sourceId'] as String?) ?? 'pixiv';
-      final nid = item['nativeId']?.toString() ?? item['artworkId']?.toString();
-      if (nid != null && nid.isNotEmpty) {
-        out.add('$sid:$nid');
-      }
-    }
-    return out;
-  }
-
-  Future<PtiloKeepStatus> toggleKeep(
-    int artworkId, {
-    int accountId = 0,
-    String sourceId = 'pixiv',
-    String? nativeId,
-  }) async {
-    final resp = await transport.invoke('keep.toggle', {
-      'accountId': accountId,
-      'sourceId': sourceId,
-      if (nativeId != null && nativeId.isNotEmpty) 'nativeId': nativeId,
-      'artworkId': artworkId,
-    });
-    _ensureOk(resp);
-    return PtiloKeepStatus.fromJson(_unwrapDataMap(resp));
-  }
-
   Future<List<PtiloWatchLaterItem>> listWatchLater({int accountId = 0}) async {
     final resp = await transport.invoke('watch_later.list', {
       'accountId': accountId,
@@ -960,7 +873,10 @@ final class PtiloCoreClient
   }
 
   /// 批量预取发现页/瀑布流缩略图（零 JSON 直连优先，自动回退 RPC）。
-  Future<int> prefetchImagesToCache(List<String> urls, {int maxCount = 12}) async {
+  Future<int> prefetchImagesToCache(
+    List<String> urls, {
+    int maxCount = 12,
+  }) async {
     if (urls.isEmpty) return 0;
     final direct = _directRustTransport;
     if (direct != null) {
