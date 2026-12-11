@@ -52,7 +52,10 @@ class FushiHostVideoTransport implements VideoTransport {
       _completedCtrl.add(completed);
     }
     final pos = position;
-    if (_lastPos != pos && !_positionCtrl.isClosed) {
+    if (!_positionCtrl.isClosed &&
+        (_lastPos == null ||
+            !playing ||
+            (pos - _lastPos!).abs() >= const Duration(milliseconds: 200))) {
       _lastPos = pos;
       _positionCtrl.add(pos);
     }
