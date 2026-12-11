@@ -22,4 +22,17 @@ final class RustTextTranslator {
         'baseUrl': baseUrl,
         'model': model,
       });
+
+  /// In-process GGUF model from `.freya/shared/models`. [modelsDir] must be the
+  /// host-resolved shared models dir (freya_core), never derived here.
+  TranslationBackend gguf({
+    required String modelsDir,
+    required String modelId,
+  }) =>
+      (request) => _invoke({
+        ...request.toJson(),
+        'provider': 'gguf',
+        'modelsDir': modelsDir,
+        'modelId': modelId,
+      });
 }

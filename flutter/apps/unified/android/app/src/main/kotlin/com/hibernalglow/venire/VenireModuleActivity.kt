@@ -46,6 +46,7 @@ abstract class VenireModuleActivity : FlutterActivity() {
         venireApp.ptiloBridgeHost.attachTo(flutterEngine)
         rossiFilePicker.attachTo(flutterEngine)
         PtiloFileOpenHost(this).attachTo(flutterEngine)
+        MlKitTranslationHost().attachTo(flutterEngine)
         venireApp.freyaStoreHost.attachTo(flutterEngine)
         val channel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
