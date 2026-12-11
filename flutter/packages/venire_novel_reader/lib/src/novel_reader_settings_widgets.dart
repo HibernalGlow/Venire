@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:night_reader_kernel/night_reader_kernel.dart';
 import 'package:venire_design_system/venire_design_system.dart';
+import 'package:venire_settings_kit/venire_settings_kit.dart';
 import 'package:venire_shapes/venire_shapes.dart';
 
 import 'novel_typography.dart';
@@ -43,7 +44,7 @@ IconData novelTapActionIcon(ReaderTapAction action) => switch (action) {
   ReaderTapAction.toggleDayNight => Icons.contrast_rounded,
 };
 
-/// 统一的 M3E 滑块设置卡片（基于 `M3ECard` + `VenireSlider` + `VenireShapeTokens`）。
+/// 统一的 M3E 滑块设置卡片（委托至 `venire_settings_kit` 的 [VenireSettingSliderCard]）。
 class NovelExpressiveSliderCard extends StatelessWidget {
   const NovelExpressiveSliderCard({
     super.key,
@@ -68,62 +69,20 @@ class NovelExpressiveSliderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final safeDivisions = (divisions != null && divisions! > 0)
-        ? divisions
-        : null;
-    return M3ECard(
-      variant: M3ECardVariant.filled,
-      color: scheme.surfaceContainer,
-      borderRadius: BorderRadius.circular(VenireShapeTokens.large),
-      elevation: 0,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  label,
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: scheme.onSurface,
-                  ),
-                ),
-              ),
-              if (trailing != null) ...[trailing!, const SizedBox(width: 8)],
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: ShapeDecoration(
-                  color: scheme.primaryContainer.withValues(alpha: 0.72),
-                  shape: VenireShapeTokens.pill(),
-                ),
-                child: Text(
-                  valueText,
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: scheme.onPrimaryContainer,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          VenireSlider(
-            value: value.clamp(min, max).toDouble(),
-            min: min,
-            max: max,
-            divisions: safeDivisions,
-            onChanged: onChanged,
-          ),
-        ],
-      ),
+    return VenireSettingSliderCard(
+      label: label,
+      valueText: valueText,
+      value: value,
+      min: min,
+      max: max,
+      onChanged: onChanged,
+      divisions: divisions,
+      trailing: trailing,
     );
   }
 }
 
-/// 统一的 M3E 单选连接按钮组卡片（基于 `M3ECard` + `ConnectedButtonGroup.singleSelect`）。
+/// 统一的 M3E 单选连接按钮组卡片（委托至 `venire_settings_kit` 的 [VenireSettingOptionCard]）。
 class NovelExpressiveOptionCard<T> extends StatelessWidget {
   const NovelExpressiveOptionCard({
     super.key,
@@ -144,46 +103,13 @@ class NovelExpressiveOptionCard<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return M3ECard(
-      variant: M3ECardVariant.filled,
-      color: scheme.surfaceContainer,
-      borderRadius: BorderRadius.circular(VenireShapeTokens.large),
-      elevation: 0,
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: scheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 10),
-          ConnectedButtonGroup.singleSelect<T>(
-            equalWidth: true,
-            size: ConnectedButtonSize.s,
-            style: ConnectedButtonStyle.tonal,
-            displayMode: displayMode,
-            selected: selected,
-            onChanged: onSelected,
-            options: [
-              for (final (value, title) in options)
-                ConnectedButtonOption<T>(
-                  value: value,
-                  icon: optionIconBuilder?.call(value),
-                  label: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
+    return VenireSettingOptionCard<T>(
+      label: label,
+      selected: selected,
+      options: options,
+      onSelected: onSelected,
+      optionIconBuilder: optionIconBuilder,
+      displayMode: displayMode,
     );
   }
 }

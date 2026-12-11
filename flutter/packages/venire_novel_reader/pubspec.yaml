@@ -20,6 +20,7 @@ dependencies:
   venire_contracts: any
   venire_shapes: any
   venire_design_system: any
+  venire_settings_kit: any
 
 dev_dependencies:
   flutter_test:

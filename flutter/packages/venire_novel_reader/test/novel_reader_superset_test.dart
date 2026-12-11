@@ -437,14 +437,18 @@ void main() {
       findsOneWidget,
     );
 
-    // 2. 验证原版阅读设置（繁简转换 & 正文加粗）
+    // 2. 验证原版阅读设置（繁简转换 & 正文加粗）——先展开对应聚焦折叠分组
     await tester.tap(find.text('外观主题'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('版面、字体与繁简'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('简转繁'));
     await tester.pumpAndSettle();
     expect(prefs.chineseConvert, 1);
 
     await tester.tap(find.text('排版参数'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('版心、缩进与标点'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('正文加粗'),
@@ -582,6 +586,72 @@ void main() {
 
     await _unmountReader(tester);
   });
+
+  testWidgets('内核 TTS 联动悬浮控制条、语速同步与嵌入模式错误提示', (tester) async {
+    tester.view.physicalSize = const Size(1280, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final prefs = NovelReaderTypographyPreferences();
+    addTearDown(prefs.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NovelReaderView(
+            request: const OpenNovelRequest(
+              sourceId: 'pixiv',
+              uri: 'novel:9003',
+              title: 'TTS 联动测试',
+              contentText: '[chapter:第一章]\n第一句朗读测试。第二句朗读测试。',
+            ),
+            preferences: prefs,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    var speakResult = 1;
+    final ttsCalls = _mockFlutterTts(speakResultProvider: () => speakResult);
+
+    // 1. 启动朗读：触发 speak 并展示 Expressive TTS 悬浮控制条
+    await tester.tap(find.byKey(const ValueKey('novel_reader_tts_btn')));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 20 && !ttsCalls.contains('speak'); i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(ttsCalls, contains('speak'));
+    expect(find.byType(NovelTtsFloatingPill), findsOneWidget);
+    expect(find.text('正在朗读'), findsOneWidget);
+
+    // 2. 切换倍速同步到内核 TTS
+    await tester.tap(find.text('1.00x'));
+    await tester.pumpAndSettle();
+    expect(prefs.ttsSpeed, closeTo(1.25, 0.01));
+    expect(ttsCalls, contains('setSpeechRate'));
+
+    // 3. 暂停与关闭朗读
+    await tester.tap(find.text('暂停'));
+    await tester.pumpAndSettle();
+    expect(find.text('朗读已暂停'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('关闭朗读'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NovelTtsFloatingPill), findsNothing);
+
+    // 4. 引擎播报失败时，嵌入模式通过 SnackBar 提示错误而非静默吞掉
+    speakResult = 0;
+    await tester.tap(find.byKey(const ValueKey('novel_reader_tts_btn')));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 20 && find.byType(SnackBar).evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byType(SnackBar), findsOneWidget);
+
+    await _unmountReader(tester);
+  });
 }
 
 class _ReadyAudioPlatform extends AudioServicePlatform {
@@ -609,7 +679,7 @@ class _GrantingAudioSession implements AudioFocusPlatform {
 }
 
 /// 拦截内核 flutter_tts 通道，返回收到的方法名。
-List<String> _mockFlutterTts() {
+List<String> _mockFlutterTts({int Function()? speakResultProvider}) {
   final calls = <String>[];
   const channel = MethodChannel('flutter_tts');
   final messenger =
@@ -621,6 +691,8 @@ List<String> _mockFlutterTts() {
         return <String>['zh-CN'];
       case 'getEngines' || 'getVoices':
         return <Object>[];
+      case 'speak':
+        return speakResultProvider?.call() ?? 1;
     }
     return 1;
   });
