@@ -64,46 +64,53 @@ class QuickReviewBottomBar extends StatelessWidget {
       barTestTag: 'quick_review_bottom_bar',
       minimizeTestTag: 'quick_review_minimize',
       closeTestTag: 'quick_review_close',
-      contextActions: hasActiveBatch
+      customizationScopeId: 'quick_review_bottom_bar',
+      customizationTitle: '快速回顾底栏',
+      contextActionItems: hasActiveBatch
           ? [
-              ConnectedButtonGroup(
-                size: ConnectedButtonSize.s,
-                height: actionSize,
-                spacing: 2,
-                items: [
-                  ConnectedButtonItem(
-                    key: const ValueKey('quick_review_prev_batch'),
-                    tooltip: '上一批',
-                    enabled: enabled && canGoPreviousBatch,
-                    onPressed: onPreviousBatch,
-                    icon: Transform.rotate(
-                      angle: math.pi,
-                      child: const GlyphIcon(AppGlyphs.chevronForward, size: 18),
-                    ),
-                  ),
-                  ConnectedButtonItem(
-                    key: const ValueKey('quick_review_next_batch'),
-                    tooltip: canGoNextSavedBatch ? '下一批' : '快进下一批',
-                    selected: true,
-                    enabled: enabled,
-                    onPressed: onNextBatch,
-                    icon: const GlyphIcon(AppGlyphs.chevronForward, size: 18),
-                  ),
-                  ConnectedButtonItem(
-                    key: const ValueKey('quick_review_complete_batch'),
-                    tooltip: '本批全部标为已读',
-                    enabled: enabled,
-                    onPressed: onCompleteBatch,
-                    icon: const GlyphIcon(AppGlyphs.check, size: 18),
-                  ),
-                  ConnectedButtonItem(
-                    key: const ValueKey('quick_review_end_batch'),
-                    tooltip: '结束批次',
-                    enabled: enabled,
-                    onPressed: onEndBatch,
-                    icon: const GlyphIcon(AppGlyphs.stopCircle, fill: 1.0, size: 18),
-                  ),
-                ],
+              WorkspaceBottomBarAction(
+                id: 'prev_batch',
+                key: const ValueKey('quick_review_prev_batch'),
+                label: '上一批',
+                tooltip: '上一批',
+                enabled: enabled && canGoPreviousBatch,
+                onPressed: onPreviousBatch,
+                icon: Transform.rotate(
+                  angle: math.pi,
+                  child: const GlyphIcon(AppGlyphs.chevronForward, size: 18),
+                ),
+              ),
+              WorkspaceBottomBarAction(
+                id: 'next_batch',
+                key: const ValueKey('quick_review_next_batch'),
+                label: canGoNextSavedBatch ? '下一批' : '快进下一批',
+                tooltip: canGoNextSavedBatch ? '下一批' : '快进下一批',
+                selected: true,
+                enabled: enabled,
+                onPressed: onNextBatch,
+                icon: const GlyphIcon(AppGlyphs.chevronForward, size: 18),
+              ),
+              WorkspaceBottomBarAction(
+                id: 'complete_batch',
+                key: const ValueKey('quick_review_complete_batch'),
+                label: '标为已读',
+                tooltip: '本批全部标为已读',
+                enabled: enabled,
+                onPressed: onCompleteBatch,
+                icon: const GlyphIcon(AppGlyphs.check, size: 18),
+              ),
+              WorkspaceBottomBarAction(
+                id: 'end_batch',
+                key: const ValueKey('quick_review_end_batch'),
+                label: '结束批次',
+                tooltip: '结束批次',
+                enabled: enabled,
+                onPressed: onEndBatch,
+                icon: const GlyphIcon(
+                  AppGlyphs.stopCircle,
+                  fill: 1.0,
+                  size: 18,
+                ),
               ),
             ]
           : const [],
