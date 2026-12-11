@@ -236,6 +236,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.0")
     implementation("com.squareup.okhttp3:okhttp:5.3.2")
+    // Android 离线翻译（ML Kit）：语言包按需下载，不随 APK 打包
+    implementation("com.google.mlkit:translate:17.0.3")
     implementation(files(ptiloVerifierAar).builtBy(preparePtiloVerifier))
 }
 
