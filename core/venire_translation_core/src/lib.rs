@@ -9,6 +9,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 // Same public, keyless endpoint used by the CMP GoogleWebTranslator.
+mod gguf;
+
 const GOOGLE: &str = "https://translate.googleapis.com/translate_a/single";
 
 #[derive(Debug, Deserialize)]
@@ -19,6 +21,12 @@ pub enum Provider {
     LocalModel {
         base_url: String,
         model: String,
+    },
+    /// In-process GGUF model from `.freya/shared/models` (host-injected dir).
+    #[serde(rename_all = "camelCase")]
+    Gguf {
+        models_dir: String,
+        model_id: String,
     },
 }
 
@@ -60,7 +68,11 @@ impl Translator {
         google_url: &str,
     ) -> Result<Vec<String>, Error> {
         request.validate()?;
+        if let Provider::Gguf { models_dir, model_id } = &request.provider {
+            return gguf::translate(models_dir, model_id, request).await;
+        }
         let local = match &request.provider {
+            Provider::Gguf { .. } => unreachable!(),
             Provider::Google => None,
             Provider::LocalModel { base_url, model } => {
                 if model.trim().is_empty() || model.len() > 256 {
