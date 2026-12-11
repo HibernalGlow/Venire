@@ -126,6 +126,7 @@ class VideoPageSurface extends StatefulWidget {
     this.animateWave = true,
     this.enableKeyboardShortcuts = false,
     this.enableZoomPan = true,
+    this.enableFramePreview = true,
     this.backend,
   });
 
@@ -153,6 +154,7 @@ class VideoPageSurface extends StatefulWidget {
   final bool animateWave;
   final bool enableKeyboardShortcuts;
   final bool enableZoomPan;
+  final bool enableFramePreview;
   final MediaPlayerBackend? backend;
 
   @override
@@ -176,6 +178,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
   bool _pinned = false;
   bool _pip = false;
   Timer? _hideTimer;
+  DateTime? _lastHoverReveal;
   bool _observedPlaying = false;
   final Object _infoPanel = Object();
   final Object _historyPanel = Object();
@@ -309,6 +312,8 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     if (transport is MpvVideoTransport) {
       transport.tracksRevision.addListener(_onTracksChanged);
       transport.videoController;
+    } else if (transport is FushiHostVideoTransport) {
+      transport.videoController;
     }
     final controller = ReaderVideoController(
       host: this,
@@ -327,10 +332,6 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     _controller = controller;
     _observedPlaying = controller.snapshot.playing;
     controller.addListener(_onPlaybackChanged);
-    _preview = VideoFramePreviewProvider(
-      createPreviewTransport: () =>
-          MpvVideoTransport(hardwareDecode: settings.hardwareDecode),
-    );
     _uiSub ??= ActiveVideoScope.instance.uiActions.listen(_onUiAction);
     if (widget.active) _claimActive();
     setState(() {});
@@ -345,7 +346,12 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
       _materializedPath = resolved;
       final isNetwork = _isNetworkPath(resolved);
       final uri = isNetwork ? resolved : 'file://${Uri.file(resolved).path}';
-      _preview?.setSource(uri);
+      if (widget.enableFramePreview && !isNetwork) {
+        _preview = VideoFramePreviewProvider(
+          createPreviewTransport: () =>
+              MpvVideoTransport(hardwareDecode: settings.hardwareDecode),
+        )..setSource(uri);
+      }
       await controller.attach(transport);
       if (!_isCurrent(generation)) return;
 
@@ -649,12 +655,23 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
 
   void _revealControls() {
     if (!mounted) return;
+    _lastHoverReveal = DateTime.now();
     if (_controlsVisible) {
       _armHideTimer();
       return;
     }
     setState(() => _controlsVisible = true);
     _armHideTimer();
+  }
+
+  void _onPointerHover() {
+    final now = DateTime.now();
+    if (_controlsVisible &&
+        _lastHoverReveal != null &&
+        now.difference(_lastHoverReveal!) < const Duration(milliseconds: 500)) {
+      return;
+    }
+    _revealControls();
   }
 
   @override

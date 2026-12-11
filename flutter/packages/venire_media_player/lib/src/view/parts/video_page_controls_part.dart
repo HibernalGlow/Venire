@@ -136,7 +136,7 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
       child: ColoredBox(
         color: Colors.black,
         child: MouseRegion(
-          onHover: (_) => _revealControls(),
+          onHover: (_) => _onPointerHover(),
           child: ListenableBuilder(
             listenable: _controlsState,
             child: _videoBody(transport),
