@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../expressive_motion.dart';
 import '../venire_more_menu.dart';
 
+import 'package:venire_design_system/icons.dart';
 /// 按钮在 [ConnectedButtonGroup] 中的拓扑位置（自动推导）。
 enum ConnectedButtonPosition { single, leading, middle, trailing }
 
@@ -68,6 +69,26 @@ enum ConnectedButtonSize {
 
 /// 按钮视觉样式（Filled / Tonal / Outlined）。
 enum ConnectedButtonStyle { filled, tonal, outlined }
+
+/// 连接按钮组的内容显示形态（支持自定义面板切换与窄宽度自动退化）。
+enum ConnectedButtonDisplayMode {
+  expanded('图标加文字'),
+  iconOnly('只显示图标'),
+  selectedLabel('仅选中展开');
+
+  const ConnectedButtonDisplayMode(this.label);
+  final String label;
+
+  static ConnectedButtonDisplayMode fromWire(
+    Object? raw, {
+    ConnectedButtonDisplayMode fallback = ConnectedButtonDisplayMode.expanded,
+  }) => switch (raw) {
+    'expanded' => expanded,
+    'iconOnly' || 'compact' => iconOnly,
+    'selectedLabel' || 'selectedOnly' => selectedLabel,
+    _ => fallback,
+  };
+}
 
 /// 独立的四角圆角配置（支持标准 M3E 对称连接以及 Venire 自定义不对称连接轮廓）。
 @immutable
@@ -269,6 +290,8 @@ class ConnectedButtonGroup extends StatelessWidget {
     this.direction = Axis.horizontal,
     this.size = ConnectedButtonSize.m,
     this.style = ConnectedButtonStyle.tonal,
+    this.displayMode = ConnectedButtonDisplayMode.expanded,
+    this.collapseLabelsOnOverflow = true,
     this.equalWidth = false,
     this.spacing = 2.0,
     this.height,
@@ -296,6 +319,9 @@ class ConnectedButtonGroup extends StatelessWidget {
     Axis direction = Axis.horizontal,
     ConnectedButtonSize size = ConnectedButtonSize.m,
     ConnectedButtonStyle style = ConnectedButtonStyle.tonal,
+    ConnectedButtonDisplayMode displayMode =
+        ConnectedButtonDisplayMode.expanded,
+    bool collapseLabelsOnOverflow = true,
     bool equalWidth = false,
     double spacing = 2.0,
     double? height,
@@ -318,6 +344,8 @@ class ConnectedButtonGroup extends StatelessWidget {
       direction: direction,
       size: size,
       style: style,
+      displayMode: displayMode,
+      collapseLabelsOnOverflow: collapseLabelsOnOverflow,
       equalWidth: equalWidth,
       spacing: spacing,
       height: height,
@@ -361,6 +389,9 @@ class ConnectedButtonGroup extends StatelessWidget {
     Axis direction = Axis.horizontal,
     ConnectedButtonSize size = ConnectedButtonSize.m,
     ConnectedButtonStyle style = ConnectedButtonStyle.tonal,
+    ConnectedButtonDisplayMode displayMode =
+        ConnectedButtonDisplayMode.expanded,
+    bool collapseLabelsOnOverflow = true,
     bool equalWidth = false,
     double spacing = 2.0,
     double? height,
@@ -383,6 +414,8 @@ class ConnectedButtonGroup extends StatelessWidget {
       direction: direction,
       size: size,
       style: style,
+      displayMode: displayMode,
+      collapseLabelsOnOverflow: collapseLabelsOnOverflow,
       equalWidth: equalWidth,
       spacing: spacing,
       height: height,
@@ -432,6 +465,10 @@ class ConnectedButtonGroup extends StatelessWidget {
   final Axis direction;
   final ConnectedButtonSize size;
   final ConnectedButtonStyle style;
+  final ConnectedButtonDisplayMode displayMode;
+
+  /// 水平且有界宽度不足以完整展示文字时，自动折叠为仅图标显示（仅当带文字的项均有图标时生效）。
+  final bool collapseLabelsOnOverflow;
   final bool equalWidth;
   final double spacing;
   final double? height;
@@ -465,19 +502,117 @@ class ConnectedButtonGroup extends StatelessWidget {
     return ConnectedButtonPosition.middle;
   }
 
-  static String _resolveOverflowLabel(ConnectedButtonItem item) {
+  static String? _extractPlainLabel(ConnectedButtonItem item) {
     if (item.overflowLabel != null && item.overflowLabel!.trim().isNotEmpty) {
       return item.overflowLabel!.trim();
-    }
-    if (item.tooltip != null && item.tooltip!.trim().isNotEmpty) {
-      return item.tooltip!.trim();
     }
     final label = item.label;
     if (label is Text) {
       final data = label.data ?? label.textSpan?.toPlainText() ?? '';
       if (data.trim().isNotEmpty) return data.trim();
     }
+    return null;
+  }
+
+  static String _resolveOverflowLabel(ConnectedButtonItem item) {
+    final plain = _extractPlainLabel(item);
+    if (plain != null) return plain;
+    if (item.tooltip != null && item.tooltip!.trim().isNotEmpty) {
+      return item.tooltip!.trim();
+    }
     return '操作';
+  }
+
+  static bool _shouldShowLabel(
+    ConnectedButtonItem item,
+    ConnectedButtonDisplayMode mode,
+  ) {
+    if (item.label == null) return false;
+    if (item.icon == null) return true;
+    return switch (mode) {
+      ConnectedButtonDisplayMode.expanded => true,
+      ConnectedButtonDisplayMode.iconOnly => false,
+      ConnectedButtonDisplayMode.selectedLabel => item.selected,
+    };
+  }
+
+  bool _canCollapseLabels(List<ConnectedButtonItem> displayItems) {
+    if (!collapseLabelsOnOverflow ||
+        direction != Axis.horizontal ||
+        displayMode == ConnectedButtonDisplayMode.iconOnly) {
+      return false;
+    }
+    var hasCollapsibleLabel = false;
+    for (final item in displayItems) {
+      if (item.label != null) {
+        if (item.icon == null) return false;
+        if (_shouldShowLabel(item, displayMode)) {
+          hasCollapsibleLabel = true;
+        }
+      }
+    }
+    return hasCollapsibleLabel;
+  }
+
+  double _estimateSegmentWidth(
+    BuildContext context,
+    ConnectedButtonItem item,
+    ConnectedButtonDisplayMode mode,
+    double effectiveHeight,
+  ) {
+    final showLabel = _shouldShowLabel(item, mode);
+    final hasLeadingIcon =
+        item.icon != null || (showSelectedCheckmark && item.selected);
+    final isIconOnly = !showLabel && hasLeadingIcon;
+    final horizontalPad = isIconOnly
+        ? ((effectiveHeight - size.iconSize) / 2).clamp(8.0, 14.0)
+        : size.horizontalPadding;
+    if (isIconOnly) return horizontalPad * 2 + size.iconSize;
+    double labelWidth = 64.0;
+    final label = item.label;
+    if (label is Text) {
+      final text = label.data ?? label.textSpan?.toPlainText() ?? '';
+      if (text.isEmpty) {
+        labelWidth = 0.0;
+      } else {
+        final painter = TextPainter(
+          text: TextSpan(
+            text: text,
+            style: DefaultTextStyle.of(context).style
+                .merge(TextStyle(
+                  fontSize: size.fontSize,
+                  fontWeight: item.selected ? FontWeight.w700 : FontWeight.w600,
+                ))
+                .merge(label.style),
+          ),
+          maxLines: 1,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout();
+        labelWidth = painter.width;
+      }
+    }
+    return horizontalPad * 2 +
+        (hasLeadingIcon ? size.iconSize + 6.0 : 0.0) +
+        labelWidth +
+        2.0;
+  }
+
+  double _estimateGroupWidth(
+    BuildContext context,
+    List<ConnectedButtonItem> displayItems,
+    ConnectedButtonDisplayMode mode,
+    double effectiveHeight,
+  ) {
+    if (displayItems.isEmpty) return 0.0;
+    var total = 0.0;
+    for (final item in displayItems) {
+      total += _estimateSegmentWidth(context, item, mode, effectiveHeight);
+    }
+    if (displayItems.length > 1) {
+      total += (displayItems.length - 1) * spacing;
+    }
+    return total;
   }
 
   List<ConnectedButtonItem> _resolveDisplayItems(int? visibleCap) {
@@ -496,7 +631,7 @@ class ConnectedButtonGroup extends StatelessWidget {
     final anyOverflowSelected = overflowed.any((e) => e.selected);
     final overflowSegment = ConnectedButtonItem(
       key: overflowKey,
-      icon: Icon(overflowIcon),
+      icon: VenireAutoGlyphIcon.fromIconData(overflowIcon),
       tooltip: overflowTooltip,
       selected: anyOverflowSelected,
       menuItemsBuilder: (popupContext) {
@@ -562,7 +697,10 @@ class ConnectedButtonGroup extends StatelessWidget {
     return [...visible, overflowSegment];
   }
 
-  Widget _buildGroup(List<ConnectedButtonItem> displayItems) {
+  Widget _buildGroup(
+    List<ConnectedButtonItem> displayItems,
+    ConnectedButtonDisplayMode effectiveMode,
+  ) {
     if (displayItems.isEmpty) return const SizedBox.shrink();
     final effectiveHeight = height ?? size.height;
     final effectiveInner = innerCornerSize ?? size.innerCorner;
@@ -588,6 +726,7 @@ class ConnectedButtonGroup extends StatelessWidget {
         size: size,
         height: effectiveHeight,
         style: style,
+        showLabel: _shouldShowLabel(item, effectiveMode),
         outerCorner: outerCornerSize,
         innerCorner: effectiveInner,
         selectedCorner: selectedCornerSize,
@@ -619,21 +758,41 @@ class ConnectedButtonGroup extends StatelessWidget {
     if (items.isEmpty && overflowMenuItems.isEmpty) {
       return const SizedBox.shrink();
     }
-    if (!autoOverflow || direction != Axis.horizontal) {
-      return _buildGroup(_resolveDisplayItems(maxVisibleItems));
+    final initialDisplayItems = _resolveDisplayItems(maxVisibleItems);
+    final canCollapse = _canCollapseLabels(initialDisplayItems);
+    if (direction != Axis.horizontal || (!autoOverflow && !canCollapse)) {
+      return _buildGroup(initialDisplayItems, displayMode);
     }
     final effectiveHeight = height ?? size.height;
-    final hasLabels = items.any((e) => e.label != null);
-    final itemWidthBudget =
-        minOverflowItemWidth ?? (hasLabels ? 88.0 : effectiveHeight + 6.0);
     final overflowBtnWidth = effectiveHeight + 6.0;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         if (!constraints.hasBoundedWidth || !constraints.maxWidth.isFinite) {
-          return _buildGroup(_resolveDisplayItems(maxVisibleItems));
+          return _buildGroup(initialDisplayItems, displayMode);
         }
         final available = constraints.maxWidth;
+        var effectiveMode = displayMode;
+        if (canCollapse) {
+          final estimated = _estimateGroupWidth(
+            context,
+            initialDisplayItems,
+            effectiveMode,
+            effectiveHeight,
+          );
+          if (estimated > available) {
+            effectiveMode = ConnectedButtonDisplayMode.iconOnly;
+          }
+        }
+        if (!autoOverflow) {
+          return _buildGroup(initialDisplayItems, effectiveMode);
+        }
+        final hasVisibleLabels = items.any(
+          (e) => _shouldShowLabel(e, effectiveMode),
+        );
+        final itemWidthBudget =
+            minOverflowItemWidth ??
+            (hasVisibleLabels ? 88.0 : effectiveHeight + 6.0);
         final totalSlotsIfNoOverflow =
             items.length + (overflowMenuItems.isNotEmpty ? 1 : 0);
         final estimatedFull =
@@ -653,7 +812,7 @@ class ConnectedButtonGroup extends StatelessWidget {
                   .clamp(1, items.length);
           cap = cap == null ? fitCount : (fitCount < cap ? fitCount : cap);
         }
-        return _buildGroup(_resolveDisplayItems(cap));
+        return _buildGroup(_resolveDisplayItems(cap), effectiveMode);
       },
     );
   }
@@ -668,6 +827,7 @@ class _ConnectedButtonSegment extends StatefulWidget {
     required this.size,
     required this.height,
     required this.style,
+    required this.showLabel,
     required this.outerCorner,
     required this.innerCorner,
     required this.selectedCorner,
@@ -682,6 +842,7 @@ class _ConnectedButtonSegment extends StatefulWidget {
   final ConnectedButtonSize size;
   final double height;
   final ConnectedButtonStyle style;
+  final bool showLabel;
   final double outerCorner;
   final double innerCorner;
   final double selectedCorner;
@@ -805,9 +966,10 @@ class _ConnectedButtonSegmentState extends State<_ConnectedButtonSegment> {
 
     final Widget? leadingIcon =
         widget.showSelectedCheckmark && selected && item.icon == null
-        ? Icon(Icons.check_rounded, size: widget.size.iconSize)
+        ? GlyphIcon(AppGlyphs.check, size: widget.size.iconSize)
         : item.icon;
-    final isIconOnly = item.label == null && leadingIcon != null;
+    final effectiveShowLabel = widget.showLabel && item.label != null;
+    final isIconOnly = !effectiveShowLabel && leadingIcon != null;
     final horizontalPad = isIconOnly
         ? ((widget.height - widget.size.iconSize) / 2).clamp(8.0, 14.0)
         : widget.size.horizontalPadding;
@@ -837,9 +999,9 @@ class _ConnectedButtonSegmentState extends State<_ConnectedButtonSegment> {
             children: [
               if (leadingIcon != null) ...[
                 leadingIcon,
-                if (item.label != null) const SizedBox(width: 6),
+                if (effectiveShowLabel) const SizedBox(width: 6),
               ],
-              if (item.label != null) Flexible(child: item.label!),
+              if (effectiveShowLabel) Flexible(child: item.label!),
             ],
           ),
         ),
@@ -868,8 +1030,13 @@ class _ConnectedButtonSegmentState extends State<_ConnectedButtonSegment> {
       ),
     );
 
-    if (item.tooltip != null && item.tooltip!.isNotEmpty) {
-      content = Tooltip(message: item.tooltip!, child: content);
+    final tooltipMessage = (item.tooltip != null && item.tooltip!.isNotEmpty)
+        ? item.tooltip!
+        : (!effectiveShowLabel
+              ? ConnectedButtonGroup._extractPlainLabel(item)
+              : null);
+    if (tooltipMessage != null && tooltipMessage.isNotEmpty) {
+      content = Tooltip(message: tooltipMessage, child: content);
     }
 
     return content;

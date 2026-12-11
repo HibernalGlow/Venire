@@ -131,12 +131,16 @@ class NovelExpressiveOptionCard<T> extends StatelessWidget {
     required this.selected,
     required this.options,
     required this.onSelected,
+    this.optionIconBuilder,
+    this.displayMode = ConnectedButtonDisplayMode.expanded,
   });
 
   final String label;
   final T selected;
   final List<(T, String)> options;
   final ValueChanged<T> onSelected;
+  final Widget? Function(T value)? optionIconBuilder;
+  final ConnectedButtonDisplayMode displayMode;
 
   @override
   Widget build(BuildContext context) {
@@ -162,12 +166,14 @@ class NovelExpressiveOptionCard<T> extends StatelessWidget {
             equalWidth: true,
             size: ConnectedButtonSize.s,
             style: ConnectedButtonStyle.tonal,
+            displayMode: displayMode,
             selected: selected,
             onChanged: onSelected,
             options: [
               for (final (value, title) in options)
                 ConnectedButtonOption<T>(
                   value: value,
+                  icon: optionIconBuilder?.call(value),
                   label: Text(
                     title,
                     maxLines: 1,
@@ -212,14 +218,10 @@ class NovelTapActionGridCard extends StatelessWidget {
             final selected = action == current;
             return M3EListItem(
               key: ValueKey('novel_tap_action_option_${action.name}'),
-              leading: Icon(
-                novelTapActionIcon(action),
-                size: 20,
-                color: selected ? scheme.primary : scheme.onSurfaceVariant,
-              ),
+              leading: VenireAutoGlyphIcon.fromIconData(novelTapActionIcon(action), size: 20, color: selected ? scheme.primary : scheme.onSurfaceVariant),
               headline: novelTapActionLabel(action),
               trailing: selected
-                  ? Icon(Icons.check_rounded, size: 20, color: scheme.primary)
+                  ? GlyphIcon(AppGlyphs.check, size: 20, color: scheme.primary)
                   : null,
             );
           },
@@ -342,11 +344,7 @@ class NovelTapActionGridCard extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.center,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              novelTapActionIcon(action),
-                              size: 13,
-                              color: tileFg,
-                            ),
+                            VenireAutoGlyphIcon.fromIconData(novelTapActionIcon(action), size: 13, color: tileFg),
                             const SizedBox(width: 3),
                             Flexible(
                               child: Text(

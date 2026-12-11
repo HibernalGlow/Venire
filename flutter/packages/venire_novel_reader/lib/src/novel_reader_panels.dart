@@ -95,11 +95,7 @@ class NovelExpressiveSheet extends StatelessWidget {
                       child: SizedBox(
                         width: 34,
                         height: 34,
-                        child: Icon(
-                          Icons.close_rounded,
-                          size: 18,
-                          color: scheme.onSecondaryContainer,
-                        ),
+                        child: GlyphIcon(AppGlyphs.close, size: 18, color: scheme.onSecondaryContainer),
                       ),
                     ),
                   ),
@@ -163,11 +159,15 @@ class NovelExpressiveSegmentedTabs extends StatelessWidget {
     required this.labels,
     required this.selectedIndex,
     required this.onSelect,
+    this.glyphs,
+    this.displayMode = ConnectedButtonDisplayMode.expanded,
   });
 
   final List<String> labels;
   final int selectedIndex;
   final ValueChanged<int> onSelect;
+  final List<Glyph>? glyphs;
+  final ConnectedButtonDisplayMode displayMode;
 
   @override
   Widget build(BuildContext context) {
@@ -175,12 +175,16 @@ class NovelExpressiveSegmentedTabs extends StatelessWidget {
       equalWidth: true,
       size: ConnectedButtonSize.s,
       style: ConnectedButtonStyle.tonal,
+      displayMode: displayMode,
       selected: selectedIndex,
       onChanged: onSelect,
       options: [
         for (var i = 0; i < labels.length; i++)
           ConnectedButtonOption<int>(
             value: i,
+            icon: glyphs != null && i < glyphs!.length
+                ? GlyphIcon(glyphs![i], size: 16)
+                : null,
             label: Text(
               labels[i],
               maxLines: 1,
@@ -227,6 +231,13 @@ class _NovelTypographySettingsPanelState
     if (widget.nightSettings != null) '进阶',
   ];
 
+  List<Glyph> get _glyphs => [
+    AppGlyphs.palette,
+    AppGlyphs.textShort,
+    AppGlyphs.volume,
+    if (widget.nightSettings != null) AppGlyphs.sliders,
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -265,6 +276,7 @@ class _NovelTypographySettingsPanelState
             children: [
               NovelExpressiveSegmentedTabs(
                 labels: _labels,
+                glyphs: _glyphs,
                 selectedIndex: _section,
                 onSelect: (i) => setState(() => _section = i),
               ),
@@ -277,6 +289,7 @@ class _NovelTypographySettingsPanelState
           children: [
             NovelExpressiveSegmentedTabs(
               labels: _labels,
+              glyphs: _glyphs,
               selectedIndex: _section,
               onSelect: (i) => setState(() => _section = i),
             ),
@@ -349,6 +362,14 @@ class _NovelTypographySettingsPanelState
           label: '翻页与版面模式',
           selected: prefs.readingMode,
           options: [for (final m in NovelReadingMode.values) (m, m.label)],
+          optionIconBuilder: (m) => GlyphIcon(
+            switch (m) {
+              NovelReadingMode.scroll => AppGlyphs.viewAgenda,
+              NovelReadingMode.paginated => AppGlyphs.openBook,
+              NovelReadingMode.dualPage => AppGlyphs.columnsTwo,
+            },
+            size: 16,
+          ),
           onSelected: prefs.setReadingMode,
         ),
         const SizedBox(height: 10),
@@ -356,6 +377,14 @@ class _NovelTypographySettingsPanelState
           label: '正文字体',
           selected: prefs.readerFont,
           options: [for (final f in AppFont.values) (f, _fontLabel(f))],
+          optionIconBuilder: (f) => GlyphIcon(
+            switch (f) {
+              AppFont.system => AppGlyphs.devices,
+              AppFont.notoSerifTc => AppGlyphs.book,
+              AppFont.wenkaiTc => AppGlyphs.textShort,
+            },
+            size: 16,
+          ),
           onSelected: prefs.setReaderFont,
         ),
         const SizedBox(height: 10),
@@ -363,6 +392,10 @@ class _NovelTypographySettingsPanelState
           label: '繁简转换',
           selected: prefs.chineseConvert,
           options: const [(0, '原文'), (1, '简转繁'), (2, '繁转简')],
+          optionIconBuilder: (v) => GlyphIcon(
+            v == 0 ? AppGlyphs.textShort : AppGlyphs.translate,
+            size: 16,
+          ),
           onSelected: prefs.setChineseConvert,
         ),
         const SizedBox(height: 10),
@@ -422,16 +455,22 @@ class _NovelTypographySettingsPanelState
                     style: ConnectedButtonStyle.tonal,
                     items: [
                       ConnectedButtonItem(
+                        icon: const GlyphIcon(AppGlyphs.remove, size: 15),
                         label: const Text('A-'),
+                        tooltip: '减小字号',
                         onPressed: () => prefs.setFontSize(prefs.fontSize - 1),
                       ),
                       ConnectedButtonItem(
+                        icon: const GlyphIcon(AppGlyphs.textShort, size: 15),
                         label: Text('${prefs.fontSize.round()} sp'),
+                        tooltip: '恢复默认字号',
                         selected: true,
                         onPressed: () => prefs.setFontSize(18.0),
                       ),
                       ConnectedButtonItem(
+                        icon: const GlyphIcon(AppGlyphs.add, size: 15),
                         label: const Text('A+'),
+                        tooltip: '增大字号',
                         onPressed: () => prefs.setFontSize(prefs.fontSize + 1),
                       ),
                     ],
@@ -566,6 +605,7 @@ class _NovelTypographySettingsPanelState
           options: [
             for (final s in ReaderPageTurnSpeed.values) (s, _turnSpeedLabel(s)),
           ],
+          optionIconBuilder: (_) => const GlyphIcon(AppGlyphs.speed, size: 16),
           onSelected: prefs.setPageTurnSpeed,
         ),
         const SizedBox(height: 10),

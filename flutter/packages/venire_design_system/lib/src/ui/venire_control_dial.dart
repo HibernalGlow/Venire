@@ -15,6 +15,7 @@ import 'venire_chips_and_badges.dart';
 import 'venire_connected_button_group.dart';
 import 'venire_surface.dart';
 
+import 'package:venire_design_system/icons.dart';
 part 'venire_control_dial_customizer.dart';
 part 'venire_control_dial_swipe.dart';
 
@@ -129,6 +130,7 @@ class VenireControlDialBindings<T> {
     this.buttonSize = 52.0,
     this.longPressDelayMs = 140,
     this.hapticsEnabled = true,
+    this.barDisplayMode = ConnectedButtonDisplayMode.selectedLabel,
   }) : radialActions = List<T>.unmodifiable(
          (radialActions ??
                  <T>[
@@ -153,6 +155,9 @@ class VenireControlDialBindings<T> {
   final int longPressDelayMs;
   final bool hapticsEnabled;
 
+  /// 底部操作条（ConnectedButtonGroup）显示模式。默认仅选中项显示文字。
+  final ConnectedButtonDisplayMode barDisplayMode;
+
   /// 向后兼容的前 4 个快捷槽位读取。
   T get horizontalAction =>
       radialActions.isNotEmpty ? radialActions[0] : tapAction;
@@ -173,6 +178,7 @@ class VenireControlDialBindings<T> {
     double? buttonSize,
     int? longPressDelayMs,
     bool? hapticsEnabled,
+    ConnectedButtonDisplayMode? barDisplayMode,
   }) {
     final nextRadial = radialActions != null
         ? List<T>.of(radialActions.take(maxRadialSlots))
@@ -201,6 +207,7 @@ class VenireControlDialBindings<T> {
       buttonSize: buttonSize ?? this.buttonSize,
       longPressDelayMs: longPressDelayMs ?? this.longPressDelayMs,
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
+      barDisplayMode: barDisplayMode ?? this.barDisplayMode,
     );
   }
 
@@ -218,6 +225,7 @@ class VenireControlDialBindings<T> {
       'buttonSize': buttonSize,
       'longPressDelayMs': longPressDelayMs,
       'hapticsEnabled': hapticsEnabled,
+      'barDisplayMode': barDisplayMode.name,
     };
     if (includeLegacySlots) {
       T slotAt(int index) => index < radialActions.length
@@ -285,6 +293,10 @@ class VenireControlDialBindings<T> {
               .clamp(60, 400),
       hapticsEnabled:
           (map['hapticsEnabled'] as bool?) ?? defaults.hapticsEnabled,
+      barDisplayMode: ConnectedButtonDisplayMode.fromWire(
+        map['barDisplayMode'],
+        fallback: defaults.barDisplayMode,
+      ),
     );
   }
 }
@@ -372,8 +384,8 @@ class VenireControlDial<T> extends StatelessWidget {
     ].where((spec) => !spec.isNone).toList(growable: false);
 
     Widget buildIcon(VenireControlDialActionSpec<T> spec) {
-      if (spec.badgeCount <= 0) return Icon(spec.icon);
-      return Badge.count(count: spec.badgeCount, child: Icon(spec.icon));
+      if (spec.badgeCount <= 0) return VenireAutoGlyphIcon.fromIconData(spec.icon);
+      return Badge.count(count: spec.badgeCount, child: VenireAutoGlyphIcon.fromIconData(spec.icon));
     }
 
     VoidCallback? handlerFor(VenireControlDialActionSpec<T> spec) {
@@ -391,9 +403,7 @@ class VenireControlDial<T> extends StatelessWidget {
           enabled: tapSpec.enabled,
           tooltip: tapSpec.label,
           icon: buildIcon(tapSpec),
-          label: !compactCorner && radialSpecs.length <= 5
-              ? Text(tapSpec.label)
-              : null,
+          label: Text(tapSpec.label),
           onPressed: handlerFor(tapSpec),
         ),
       for (final spec in radialSpecs)
@@ -401,11 +411,16 @@ class VenireControlDial<T> extends StatelessWidget {
           enabled: spec.enabled,
           tooltip: spec.label,
           icon: buildIcon(spec),
+          label: Text(spec.label),
           onPressed: handlerFor(spec),
         ),
     ];
     if (items.isEmpty) return const SizedBox.shrink();
 
+    final maxBarWidth = (MediaQuery.sizeOf(context).width - 40).clamp(
+      160.0,
+      double.infinity,
+    );
     return Material(
       key: dialKey,
       color: scheme.surfaceContainerHigh,
@@ -420,14 +435,15 @@ class VenireControlDial<T> extends StatelessWidget {
           horizontal: compactCorner ? 6 : 8,
           vertical: 6,
         ),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxBarWidth),
           child: ConnectedButtonGroup(
             size: compactCorner
                 ? ConnectedButtonSize.xs
                 : ConnectedButtonSize.s,
             height: compactCorner ? 38 : 42,
             style: ConnectedButtonStyle.tonal,
+            displayMode: bindings.barDisplayMode,
             items: items,
           ),
         ),
@@ -559,7 +575,7 @@ class VenireControlDial<T> extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(spec.icon, size: 16, color: scheme.onPrimaryContainer),
+                  VenireAutoGlyphIcon.fromIconData(spec.icon, size: 16, color: scheme.onPrimaryContainer),
                   const SizedBox(width: 6),
                   Text(
                     spec.label,
@@ -589,7 +605,7 @@ class VenireControlDial<T> extends StatelessWidget {
               clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
-                Icon(spec.icon, size: hovered ? 24 : 21, color: fg),
+                VenireAutoGlyphIcon.fromIconData(spec.icon, size: hovered ? 24 : 21, color: fg),
                 if (spec.badgeCount > 0)
                   Positioned(
                     top: -6,
@@ -713,7 +729,7 @@ class VenireControlDialThumb extends StatelessWidget {
         clipBehavior: Clip.none,
         alignment: Alignment.center,
         children: [
-          Icon(icon, size: size * 0.42, color: scheme.onSurface),
+          VenireAutoGlyphIcon.fromIconData(icon, size: size * 0.42, color: scheme.onSurface),
           if (badgeCount > 0)
             Positioned(
               top: -4,
@@ -791,11 +807,7 @@ class VenireControlDialPreview<T> extends StatelessWidget {
             right: 12,
             child: Row(
               children: [
-                Icon(
-                  Icons.visibility_outlined,
-                  size: 14,
-                  color: scheme.primary,
-                ),
+                GlyphIcon(AppGlyphs.eye, size: 14, color: scheme.primary),
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(
@@ -938,13 +950,9 @@ class VenireControlDialPreview<T> extends StatelessWidget {
                           ),
                         ),
                       ),
-                      child: Icon(
-                        spec.icon,
-                        size: visualPetalSize * 0.5,
-                        color: slot.highlight
+                      child: VenireAutoGlyphIcon.fromIconData(spec.icon, size: visualPetalSize * 0.5, color: slot.highlight
                             ? scheme.onPrimaryContainer
-                            : scheme.onSurface,
-                      ),
+                            : scheme.onSurface),
                     ),
                   ),
                 );
@@ -1009,15 +1017,15 @@ class VenireControlDialPreview<T> extends StatelessWidget {
       if (!tapSpec.isNone)
         ConnectedButtonItem(
           selected: true,
-          icon: Icon(tapSpec.icon),
-          label: resolved == VenireControlDialPlacement.barBottomCenter
-              ? Text(tapSpec.label)
-              : null,
+          icon: VenireAutoGlyphIcon.fromIconData(tapSpec.icon),
+          label: Text(tapSpec.label),
+          tooltip: tapSpec.label,
           onPressed: () {},
         ),
       for (final p in petals.take(5))
         ConnectedButtonItem(
-          icon: Icon(p.icon),
+          icon: VenireAutoGlyphIcon.fromIconData(p.icon),
+          label: Text(p.label),
           tooltip: p.label,
           onPressed: () {},
         ),
@@ -1041,6 +1049,7 @@ class VenireControlDialPreview<T> extends StatelessWidget {
               size: ConnectedButtonSize.xs,
               height: 34,
               style: ConnectedButtonStyle.tonal,
+              displayMode: bindings.barDisplayMode,
               items: items,
             ),
           ),
