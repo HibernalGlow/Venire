@@ -542,9 +542,7 @@ class VenireSettingSectionAnchor extends StatelessWidget {
         builder: (context, highlightedId, _) {
           final highlighted = highlightedId == resolvedId;
           return AnimatedContainer(
-            duration: disableAnim
-                ? Duration.zero
-                : VenireMotion.defaultEffects,
+            duration: disableAnim ? Duration.zero : VenireMotion.defaultEffects,
             curve: Curves.easeOutCubic,
             padding: highlighted ? highlightPadding : EdgeInsets.zero,
             decoration: BoxDecoration(

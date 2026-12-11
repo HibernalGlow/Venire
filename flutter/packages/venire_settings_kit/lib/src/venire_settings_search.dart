@@ -349,7 +349,10 @@ class VenireSettingSearchResultsList<T> extends StatelessWidget {
       itemCount: hits.length,
       emptyBuilder: Padding(
         padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
-        child: Text(emptyText, style: TextStyle(color: scheme.onSurfaceVariant)),
+        child: Text(
+          emptyText,
+          style: TextStyle(color: scheme.onSurfaceVariant),
+        ),
       ),
       onTap: (idx) => onSelectHit(hits[idx]),
       itemBuilder: (context, idx) {

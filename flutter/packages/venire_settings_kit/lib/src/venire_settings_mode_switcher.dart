@@ -101,9 +101,7 @@ class _VenireSettingsModeSwitcherState<T>
           onPageChanged: (i) {
             if (i != _index) widget.onSelected(widget.modes[i].value);
           },
-          children: [
-            for (final m in widget.modes) Builder(builder: m.builder),
-          ],
+          children: [for (final m in widget.modes) Builder(builder: m.builder)],
         ),
       ],
     );

@@ -38,11 +38,15 @@ class VenireLivePreviewStrings {
     required this.show,
     required this.hidden,
     required this.close,
+    this.more,
   });
 
   final String show;
   final String hidden;
   final String close;
+
+  /// 窄屏下「画面中不出现的项」收纳入口的文案（如「其他场景」）；为空时退回卡片列表。
+  final String? more;
 }
 
 /// 预览中一个可直接编辑的元素。
@@ -78,7 +82,10 @@ class VenirePreviewTarget extends StatelessWidget {
   Widget build(BuildContext context) {
     final scope = context
         .dependOnInheritedWidgetOfExactType<_LivePreviewScope>();
-    assert(scope != null, 'VenirePreviewTarget 必须位于 VenireSettingsLivePreview 内');
+    assert(
+      scope != null,
+      'VenirePreviewTarget 必须位于 VenireSettingsLivePreview 内',
+    );
     return scope!.state._buildTarget(context, id, child);
   }
 }
@@ -135,16 +142,26 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
     return null;
   }
 
-  int _numberOf(String id) =>
-      widget.items.indexWhere((i) => i.id == id) + 1;
+  bool _isOrphan(VenireLivePreviewItem i) =>
+      _isCallout(i) && _targetsSynced && !_knownTargets.contains(i.id);
+
+  /// 引线卡片编号：仅预览中有对应元素的引线项，从 1 连续编号；0 表示不编号。
+  int _numberOf(String id) {
+    var n = 0;
+    for (final i in widget.items) {
+      if (_isCallout(i) && !_isOrphan(i)) n++;
+      if (i.id == id) return (_isCallout(i) && !_isOrphan(i)) ? n : 0;
+    }
+    return 0;
+  }
+
+  bool _orphanOpen = false;
 
   GlobalKey _tk(String id) => _targetKeys.putIfAbsent(id, GlobalKey.new);
   GlobalKey _ck(String id) => _cardKeys.putIfAbsent(id, GlobalKey.new);
   LayerLink _link(String id) => _links.putIfAbsent(id, LayerLink.new);
-  FocusNode _fn(String id) => _focus.putIfAbsent(
-    id,
-    () => FocusNode(debugLabel: 'venire-preview-$id'),
-  );
+  FocusNode _fn(String id) =>
+      _focus.putIfAbsent(id, () => FocusNode(debugLabel: 'venire-preview-$id'));
 
   FocusScopeNode _cs(String id) => _cardScopes.putIfAbsent(
     id,
@@ -257,11 +274,12 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
       final overlay = box == null
           ? null
           : Overlay.of(_popoverKey.currentContext!).context.findRenderObject()
-              as RenderBox?;
+                as RenderBox?;
       if (box == null || overlay == null || !box.hasSize) return;
-      final r = overlay.globalToLocal(box.localToGlobal(Offset.zero)) &
-          box.size;
-      final fits = r.top >= 0 &&
+      final r =
+          overlay.globalToLocal(box.localToGlobal(Offset.zero)) & box.size;
+      final fits =
+          r.top >= 0 &&
           r.bottom <= overlay.size.height &&
           r.width <= overlay.size.width;
       if (!fits) {
@@ -319,14 +337,15 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
     final scheme = Theme.of(context).colorScheme;
     final visible = item?.visible ?? true;
     final active = _highlight == id || _selected == id;
-    final showNumber = item != null && _isCallout(item) && _narrow;
+    final showNumber = item != null && _narrow && _numberOf(id) > 0;
 
     Widget body = AnimatedOpacity(
-      opacity: visible ? 1 : 0.45,
+      // 关闭后保留原文字与图标（降透明度 + 虚线描边），一眼认出是哪项、可点开重新启用
+      opacity: visible ? 1 : 0.4,
       duration: VenireMotionScope.isOff(context)
           ? Duration.zero
           : const Duration(milliseconds: 180),
-      child: visible ? child : Visibility.maintain(visible: false, child: child),
+      child: child,
     );
     body = DecoratedBox(
       position: DecorationPosition.foreground,
@@ -383,8 +402,8 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
   Widget _editorCard(VenireLivePreviewItem item, {bool closable = false}) {
     final scheme = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final showNumber =
-        widget.overflow == VenireLivePreviewOverflow.callout && _narrow;
+    // 编号只标引线卡片（与预览元素上的徽标对应），原地编辑卡不编号
+    final showNumber = _narrow && _numberOf(item.id) > 0;
     final hi = _highlight == item.id;
     return MouseRegion(
       onEnter: (_) => _setHighlight(item.id),
@@ -461,7 +480,8 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
   Widget _buildPopover(BuildContext context, {Widget? body}) {
     final stage = body ?? Builder(builder: widget.stageBuilder);
     final item = _item(_selected);
-    final inline = _narrow && item != null;
+    // 传入 body（auto 且有引线项）时，窄屏原地卡由 _buildCallout 紧跟预览放置
+    final inline = _narrow && item != null && body == null;
     final duration = VenireMotionScope.isOff(context)
         ? Duration.zero
         : context.venireMotionDuration(VenireMotion.defaultEffects);
@@ -543,8 +563,10 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
         if (r == null && stageRect != null) {
           // 预览中不出现的项：引线锚到预览左右边缘，交替分配
           final left = orphan.isEven;
-          final y = (stageRect.top + 24 + (orphan ~/ 2) * 32)
-              .clamp(stageRect.top, stageRect.bottom);
+          final y = (stageRect.top + 24 + (orphan ~/ 2) * 32).clamp(
+            stageRect.top,
+            stageRect.bottom,
+          );
           final x = left ? stageRect.left : stageRect.right;
           r = Rect.fromCenter(center: Offset(x, y), width: 0, height: 0);
           orphan++;
@@ -598,10 +620,35 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           stage,
-          for (final item in calloutItems) ...[
+          // 原地编辑卡紧跟预览，引线卡片排在其后
+          if (_item(_selected) case final sel? when !_isCallout(sel)) ...[
             const SizedBox(height: 8),
-            _editorCard(item),
+            _editorCard(sel, closable: true),
           ],
+          for (final item in calloutItems)
+            if (!(_isOrphan(item) && widget.strings.more != null)) ...[
+              const SizedBox(height: 8),
+              _editorCard(item),
+            ],
+          if (widget.strings.more case final more?)
+            if (calloutItems.where(_isOrphan).toList() case final orphans
+                when orphans.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FilterChip(
+                  key: const ValueKey('venire-preview-more'),
+                  label: Text('$more ${orphans.length}'),
+                  selected: _orphanOpen,
+                  onSelected: (v) => setState(() => _orphanOpen = v),
+                ),
+              ),
+              if (_orphanOpen)
+                for (final item in orphans) ...[
+                  const SizedBox(height: 8),
+                  _editorCard(item),
+                ],
+            ],
         ],
       );
     }
@@ -679,19 +726,29 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
   Widget build(BuildContext context) {
     _scheduleTargetSync();
     final hasCallout = widget.items.any(_isCallout);
-    final breakpoint = widget.narrowBreakpoint ??
+    final breakpoint =
+        widget.narrowBreakpoint ??
         (widget.overflow == VenireLivePreviewOverflow.popover ? 560 : 760);
     return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.escape): _close,
-      },
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): _close},
       child: _LivePreviewScope(
         state: this,
-        revision: Object.hash(_highlight, _selected, _narrow,
-            Object.hashAll(widget.items.map((i) => i.visible))),
+        revision: Object.hash(
+          _highlight,
+          _selected,
+          _narrow,
+          _knownTargets.length,
+          Object.hashAll(widget.items.map((i) => i.visible)),
+        ),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final narrow = constraints.maxWidth <= breakpoint;
+            // 两侧卡片排开时，中间舞台至少留 560，否则退回上下叠放
+            final sideRequired = hasCallout
+                ? (widget.calloutCardWidth + widget.calloutGap) * 2 + 560
+                : 0.0;
+            final narrow =
+                constraints.maxWidth <= breakpoint ||
+                constraints.maxWidth < sideRequired;
             if (narrow != _narrow) {
               _narrow = narrow;
               WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -770,8 +827,14 @@ class _LeadPainter extends CustomPainter {
       final dx = (l.to.dx - l.from.dx) / 2;
       final path = Path()
         ..moveTo(l.from.dx, l.from.dy)
-        ..cubicTo(l.from.dx + dx, l.from.dy, l.to.dx - dx, l.to.dy, l.to.dx,
-            l.to.dy);
+        ..cubicTo(
+          l.from.dx + dx,
+          l.from.dy,
+          l.to.dx - dx,
+          l.to.dy,
+          l.to.dx,
+          l.to.dy,
+        );
       for (final PathMetric m in path.computeMetrics()) {
         for (double d = 0; d < m.length; d += 9) {
           canvas.drawPath(m.extractPath(d, d + 5), paint);
