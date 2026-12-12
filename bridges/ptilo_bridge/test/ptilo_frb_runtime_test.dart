@@ -174,11 +174,29 @@ void main() {
               ],
             },
           );
+          const cloudBatch = 'cloud-novel-references';
+          final createdAt = (batch['createdAt'] as int) + 1;
+          await client.recommendationHistory(account, 'merge_archive', {
+            'archive': {
+              'batches': [
+                {
+                  'id': cloudBatch,
+                  'type': 'novel',
+                  'createdAt': createdAt,
+                  'updatedAt': createdAt,
+                  'works': [42],
+                },
+              ],
+            },
+          });
           final listed = await client.listRecommendationHistory(
             account,
             types: [PtiloRecommendationType.novel],
           );
-          expect(listed.entries.first.batch.id, batch['id']);
+          expect(listed.entries.map((entry) => entry.batch.id), [
+            cloudBatch,
+            batch['id'],
+          ]);
           final restored = await client.loadRecommendationFeed(
             accountId: account,
             type: PtiloRecommendationType.novel,

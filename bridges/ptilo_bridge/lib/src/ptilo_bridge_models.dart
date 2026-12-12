@@ -317,6 +317,8 @@ final class PtiloDownloadTaskSummary {
     this.nativeId = '',
     this.mediaUrl = '',
     this.errorMessage,
+    this.downloadedBy = '',
+    this.tags = const [],
     this.createdAt = 0,
     this.updatedAt = 0,
   });
@@ -334,10 +336,15 @@ final class PtiloDownloadTaskSummary {
   final String nativeId;
   final String mediaUrl;
   final String? errorMessage;
+  final String downloadedBy;
+  final List<String> tags;
   final int createdAt;
   final int updatedAt;
 
   bool get isExternal => sourceId.isNotEmpty && sourceId != 'pixiv';
+  bool get isFromRossi =>
+      downloadedBy.trim().toLowerCase() == 'rossi' ||
+      tags.any((t) => t.toLowerCase().contains('rossi'));
 
   PtiloDownloadTaskSummary copyWith({
     String? title,
@@ -352,6 +359,8 @@ final class PtiloDownloadTaskSummary {
     String? mediaUrl,
     String? errorMessage,
     bool clearError = false,
+    String? downloadedBy,
+    List<String>? tags,
     int? createdAt,
     int? updatedAt,
   }) => PtiloDownloadTaskSummary(
@@ -368,6 +377,8 @@ final class PtiloDownloadTaskSummary {
     nativeId: nativeId ?? this.nativeId,
     mediaUrl: mediaUrl ?? this.mediaUrl,
     errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+    downloadedBy: downloadedBy ?? this.downloadedBy,
+    tags: tags ?? this.tags,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );

@@ -316,6 +316,9 @@ final class PtiloUserSearchSummary {
     this.avatarUrl = '',
     this.isFollowed = false,
     this.sampleIllustUrls = const [],
+    this.artistKey,
+    this.sourceId,
+    this.sharedTags = const [],
   });
 
   factory PtiloUserSearchSummary.fromJson(Map<String, Object?> json) =>
@@ -329,6 +332,11 @@ final class PtiloUserSearchSummary {
             (json['sampleIllustUrls'] as List<Object?>? ?? const [])
                 .whereType<String>()
                 .toList(growable: false),
+        artistKey: json['artistKey'] as String?,
+        sourceId: json['sourceId'] as String?,
+        sharedTags: (json['sharedTags'] as List<Object?>? ?? const [])
+            .whereType<String>()
+            .toList(growable: false),
       );
 
   final int id;
@@ -337,6 +345,17 @@ final class PtiloUserSearchSummary {
   final String avatarUrl;
   final bool isFollowed;
   final List<String> sampleIllustUrls;
+  final String? artistKey;
+  final String? sourceId;
+  final List<String> sharedTags;
+
+  /// Canonical artist identifier usable with workspace follow / bubble APIs.
+  /// External sites populate [artistKey] (e.g. `booru:pawchive:fanbox:123` or
+  /// `booru:danbooru:artist_tag`); Pixiv falls back to `artist:<id>`.
+  String get resolvedArtistId =>
+      (artistKey != null && artistKey!.trim().isNotEmpty)
+      ? artistKey!.trim()
+      : 'artist:$id';
 }
 
 final class PtiloNovelSummary {

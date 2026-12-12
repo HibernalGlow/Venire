@@ -75,6 +75,26 @@ mixin _PtiloCoreClientDownloads {
     }
   }
 
+  Future<String?> findDownloadedExternalVideo({
+    required String source,
+    required String workId,
+    required String mediaUrl,
+  }) async {
+    final result = await getSharedWorkMetadata(source: source, workId: workId);
+    final assets = result?['assets'];
+    if (assets is! List) return null;
+    for (final asset in assets.whereType<Map>()) {
+      final path = asset['path'];
+      if (asset['kind'] == 'video' &&
+          asset['sourceUrl'] == mediaUrl &&
+          path is String &&
+          path.isNotEmpty) {
+        return path;
+      }
+    }
+    return null;
+  }
+
   Future<bool> saveSharedWorkMetadata({
     required String source,
     required String workId,
@@ -233,6 +253,12 @@ mixin _PtiloCoreClientDownloads {
           nativeId: (m['nativeId'] as String?) ?? '',
           mediaUrl: (m['mediaUrl'] as String?) ?? '',
           errorMessage: m['errorMessage'] as String?,
+          downloadedBy: (m['downloadedBy'] as String?) ?? '',
+          tags: (m['tags'] as List<Object?>? ?? const [])
+              .whereType<String>()
+              .map((s) => s.trim())
+              .where((s) => s.isNotEmpty)
+              .toList(growable: false),
           createdAt: (m['createdAt'] as num?)?.toInt() ?? 0,
           updatedAt: (m['updatedAt'] as num?)?.toInt() ?? 0,
         ),
@@ -285,8 +311,18 @@ mixin _PtiloCoreClientDownloads {
     String? rootDir,
     String? destFilePath,
     String? ext,
+    bool videoAttachment = false,
+    Map<String, String> headers = const {},
   }) async {
-    final canonicalKey = '$sourceId:$nativeId';
+    var canonicalKey = '$sourceId:$nativeId';
+    if (videoAttachment) {
+      final cached = await findDownloadedExternalVideo(
+        source: sourceId,
+        workId: nativeId,
+        mediaUrl: mediaUrl,
+      );
+      if (cached != null) return {'destFilePath': cached, 'state': 'COMPLETED'};
+    }
     final enq = await transport.invoke('booru_download.enqueue', {
       'canonicalKey': canonicalKey,
       'sourceId': sourceId,
@@ -294,6 +330,7 @@ mixin _PtiloCoreClientDownloads {
       'sourceDisplayName': sourceDisplayName ?? sourceId,
       'title': title,
       'mediaUrl': mediaUrl,
+      if (videoAttachment) 'videoAttachment': true,
       if (rootDir != null && rootDir.trim().isNotEmpty) 'rootDir': rootDir,
       if (destFilePath != null && destFilePath.trim().isNotEmpty)
         'destFilePath': destFilePath,
@@ -301,6 +338,12 @@ mixin _PtiloCoreClientDownloads {
     });
     _ensureOk(enq);
     final taskMap = _unwrapDataMap(enq)['task'];
+    if (taskMap is Map && taskMap['canonicalKey'] is String) {
+      canonicalKey = taskMap['canonicalKey'] as String;
+    }
+    final requestHeaders = {
+      for (final entry in headers.entries) entry.key.toLowerCase(): entry.value,
+    };
     final resolvedDest = taskMap is Map
         ? ((taskMap['destFilePath'] as String?) ?? destFilePath ?? '')
         : (destFilePath ?? '');
@@ -310,12 +353,22 @@ mixin _PtiloCoreClientDownloads {
         message: '未能解析外部下载目标路径',
       );
     }
+    if (videoAttachment &&
+        !canonicalKey.startsWith('$sourceId:$nativeId:video-')) {
+      throw const PtiloBridgeError(
+        code: 'UNSUPPORTED',
+        message: 'The download backend does not support video attachments.',
+      );
+    }
     final exec = await transport.invoke('booru_download.execute_one', {
       'canonicalKey': canonicalKey,
       'sourceId': sourceId,
       'workId': nativeId,
       'mediaUrl': mediaUrl,
       'destFilePath': resolvedDest,
+      if (requestHeaders['referer'] case final referer?) 'referer': referer,
+      if (requestHeaders['cookie'] case final cookie?) 'cookieHeader': cookie,
+      if (requestHeaders['user-agent'] case final ua?) 'userAgent': ua,
     });
     _ensureOk(exec);
     _ensureEnvelopeOk(exec);

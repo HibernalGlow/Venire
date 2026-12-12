@@ -7,6 +7,7 @@ Finder _page(int index) => find.byKey(ValueKey(index));
 Finder _activePage(int index) => find.byKey(ValueKey('active_$index'));
 
 Widget _host({
+  Object? mediaKey,
   int count = 3,
   int initialPage = 1,
   int? activePage,
@@ -21,6 +22,7 @@ Widget _host({
       width: width,
       height: 300,
       child: CenteredMediaCarousel(
+        mediaKey: mediaKey,
         pageCount: count,
         initialPage: initialPage,
         activePage: activePage,
@@ -143,4 +145,92 @@ void main() {
     expect(main.width, greaterThan(previous.width));
     expect(previous.width, greaterThan(0));
   });
+
+  testWidgets(
+    'switching mediaKey with equal pageCount resets immediately without intermediate onPageChanged',
+    (tester) async {
+      final changes = <int>[];
+      await tester.pumpWidget(
+        _host(
+          mediaKey: 'art-a',
+          count: 10,
+          initialPage: 5,
+          activePage: 5,
+          onPageChanged: changes.add,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(_activePage(5), findsOneWidget);
+      changes.clear();
+
+      await tester.pumpWidget(
+        _host(
+          mediaKey: 'art-b',
+          count: 10,
+          initialPage: 0,
+          activePage: 0,
+          onPageChanged: changes.add,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(_activePage(0), findsOneWidget);
+      expect(changes, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'isolated PageStorage prevents carousel from inheriting ancestor PageStorageKey scroll offset',
+    (tester) async {
+      final bucket = PageStorageBucket();
+      final scrollController = ScrollController();
+      addTearDown(scrollController.dispose);
+
+      Widget buildFeed({required bool showSecondCard}) => MaterialApp(
+        home: Scaffold(
+          body: PageStorage(
+            bucket: bucket,
+            child: CustomScrollView(
+              key: const PageStorageKey<String>('artist_works'),
+              controller: scrollController,
+              slivers: [
+                const SliverToBoxAdapter(child: SizedBox(height: 1200)),
+                if (showSecondCard)
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      key: _viewport,
+                      width: 400,
+                      height: 240,
+                      child: CenteredMediaCarousel(
+                        mediaKey: 'fresh-art',
+                        pageCount: 30,
+                        initialPage: 0,
+                        showThumbnailStrip: false,
+                        pageBuilder: (_, index, active) => ColoredBox(
+                          key: ValueKey(index),
+                          color: active ? Colors.blue : Colors.grey,
+                          child: Center(
+                            key: active ? ValueKey('active_$index') : null,
+                            child: Text('$index'),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                const SliverToBoxAdapter(child: SizedBox(height: 1200)),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(buildFeed(showSecondCard: false));
+      scrollController.jumpTo(950);
+      await tester.pumpAndSettle();
+
+      await tester.pumpWidget(buildFeed(showSecondCard: true));
+      await tester.pumpAndSettle();
+      expect(_activePage(0), findsOneWidget);
+      expect(find.text('0'), findsOneWidget);
+    },
+  );
 }

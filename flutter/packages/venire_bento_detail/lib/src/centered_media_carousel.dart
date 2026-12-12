@@ -15,6 +15,7 @@ class CenteredMediaCarousel extends StatefulWidget {
     super.key,
     required this.pageCount,
     required this.pageBuilder,
+    this.mediaKey,
     this.initialPage = 0,
     this.showThumbnailStrip = true,
     this.onPageTap,
@@ -28,6 +29,7 @@ class CenteredMediaCarousel extends StatefulWidget {
     super.key,
     required this.pageCount,
     required this.pageBuilder,
+    this.mediaKey,
     this.initialPage = 0,
     this.showThumbnailStrip = true,
     this.onPageTap,
@@ -37,6 +39,7 @@ class CenteredMediaCarousel extends StatefulWidget {
   }) : layout = MediaCarouselLayout.leading;
 
   final int pageCount;
+  final Object? mediaKey;
   final MediaCarouselLayout layout;
   final int? activePage;
   final bool focusBeforeOpen;
@@ -88,12 +91,18 @@ class _CenteredMediaCarouselState extends State<CenteredMediaCarousel> {
   @override
   void didUpdateWidget(covariant CenteredMediaCarousel oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final mediaChanged = oldWidget.mediaKey != widget.mediaKey;
     final countChanged = oldWidget.pageCount != widget.pageCount;
     final layoutChanged = oldWidget.layout != widget.layout;
     final target = widget.activePage?.clamp(0, _count - 1);
 
-    if (countChanged || layoutChanged) {
-      _currentIndex = (target ?? _currentIndex).clamp(0, _count - 1);
+    if (mediaChanged || countChanged || layoutChanged) {
+      _currentIndex =
+          (target ?? (mediaChanged ? widget.initialPage : _currentIndex)).clamp(
+            0,
+            _count - 1,
+          );
+      _focusedIndex.value = _currentIndex;
       _replaceController();
       return;
     }
@@ -114,6 +123,7 @@ class _CenteredMediaCarouselState extends State<CenteredMediaCarousel> {
   void _replaceController() {
     final oldController = _carouselController;
     final nextController = CarouselController(initialItem: _initialItem);
+    _focusedIndex.value = _currentIndex;
     setState(() => _carouselController = nextController);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       oldController.dispose();

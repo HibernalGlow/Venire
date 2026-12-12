@@ -38,6 +38,23 @@ pub fn read_work_index(
     serde_json::from_str::<SharedWorkDownloadIndex>(&raw).ok()
 }
 
+// Lock a separate file so replacing the published index does not release
+// the lock while another download is merging its asset into the same work.
+fn lock_work_index(index_path: &Path) -> Result<fs::File, DownloadStoreError> {
+    let lock_path = index_path.with_extension("lock");
+    if let Some(parent) = lock_path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let lock = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(lock_path)?;
+    lock.lock()?;
+    Ok(lock)
+}
+
 pub fn register_asset(
     layout: &FreyaLayout,
     req: RegisterAssetRequest<'_>,
@@ -75,6 +92,7 @@ pub fn register_asset(
     };
 
     let index_path = layout.shared_download_index_path(&source, work_id);
+    let _lock = lock_work_index(&index_path)?;
     let mut index = read_work_index(layout, &source, work_id).unwrap_or(SharedWorkDownloadIndex {
         version: SHARED_DOWNLOAD_INDEX_VERSION,
         source: source.clone(),
@@ -118,6 +136,7 @@ pub fn save_work_metadata(
         metadata.updated_at_ms = now_unix_ms();
     }
     let index_path = layout.shared_download_index_path(&source_clean, work_clean);
+    let _lock = lock_work_index(&index_path)?;
     let mut index =
         read_work_index(layout, &source_clean, work_clean).unwrap_or(SharedWorkDownloadIndex {
             version: SHARED_DOWNLOAD_INDEX_VERSION,
@@ -279,6 +298,51 @@ pub fn list_work_assets(
         .collect()
 }
 
+/// Scans `.freya/shared/metadata/downloads/<source>/*.json` and returns every
+/// work index that currently has at least one published on-disk asset.
+pub fn list_all_work_indices(layout: &FreyaLayout) -> Vec<SharedWorkDownloadIndex> {
+    let root = layout.shared_metadata_dir().join("downloads");
+    let Ok(sources) = fs::read_dir(&root) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for source_entry in sources.flatten() {
+        let source_path = source_entry.path();
+        if !source_path.is_dir() {
+            continue;
+        }
+        let Ok(files) = fs::read_dir(&source_path) else {
+            continue;
+        };
+        for file_entry in files.flatten() {
+            let file_path = file_entry.path();
+            if !file_path.is_file() {
+                continue;
+            }
+            let Some(ext) = file_path.extension().and_then(|s| s.to_str()) else {
+                continue;
+            };
+            if !ext.eq_ignore_ascii_case("json") {
+                continue;
+            }
+            let Ok(raw) = fs::read_to_string(&file_path) else {
+                continue;
+            };
+            let Ok(mut index) = serde_json::from_str::<SharedWorkDownloadIndex>(&raw) else {
+                continue;
+            };
+            index
+                .assets
+                .retain(|_, asset| is_published_file(Path::new(&asset.path)));
+            if index.assets.is_empty() {
+                continue;
+            }
+            out.push(index);
+        }
+    }
+    out
+}
+
 fn entry_from_disk_path(slot: &str, format: &str, path: &Path) -> SharedAssetEntry {
     let size_bytes = fs::metadata(path).map(|m| m.len()).unwrap_or(0);
     SharedAssetEntry {
@@ -360,6 +424,10 @@ pub struct SharedWorkMetadata {
     pub series_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub series_title: Option<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub downloaded_by: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub origin_tags: Vec<String>,
     #[serde(default)]
     pub updated_at_ms: i64,
 }

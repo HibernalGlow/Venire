@@ -201,3 +201,87 @@ fn persists_work_metadata_exports_shaft_parfait_txt_and_injects_jpeg_xmp() {
             .contains("标题：Starlight")
     );
 }
+
+#[test]
+fn concurrent_video_downloads_preserve_every_attachment() {
+    let tmp = tempdir().unwrap();
+    let layout = FreyaLayout::new(tmp.path().join(".freya"));
+    let video = tmp.path().join("video.webm");
+    fs::write(&video, b"video").unwrap();
+    let start = std::sync::Barrier::new(8);
+    std::thread::scope(|scope| {
+        for index in 0..8 {
+            let layout = &layout;
+            let video = &video;
+            let start = &start;
+            scope.spawn(move || {
+                start.wait();
+                register_asset(
+                    layout,
+                    RegisterAssetRequest {
+                        source: "pawchive",
+                        work_id: "42",
+                        slot: &format!("video-{index}"),
+                        variant: "webm",
+                        kind: SharedMediaKind::Video,
+                        format: "webm",
+                        path: video,
+                        source_url: None,
+                    },
+                )
+                .unwrap()
+                .unwrap();
+            });
+        }
+    });
+    assert_eq!(list_work_assets(&layout, "pawchive", "42").len(), 8);
+}
+
+#[test]
+fn lists_all_work_indices_and_preserves_cross_app_origin_tags() {
+    let tmp = tempdir().unwrap();
+    let layout = FreyaLayout::new(tmp.path().join(".freya"));
+    freya_core::ensure_root_skeleton(&layout).unwrap();
+
+    let img_path = tmp.path().join("rossi_pixiv_8888_p0.jpg");
+    atomic_write_bytes(&img_path, b"rossi-image", false).unwrap();
+
+    register_asset(
+        &layout,
+        RegisterAssetRequest {
+            source: "pixiv",
+            work_id: "8888",
+            slot: "p0",
+            variant: "original",
+            kind: SharedMediaKind::Image,
+            format: "jpg",
+            path: &img_path,
+            source_url: Some("https://example.test/8888_p0.jpg"),
+        },
+    )
+    .unwrap()
+    .unwrap();
+
+    crate::save_work_metadata(
+        &layout,
+        "pixiv",
+        "8888",
+        crate::SharedWorkMetadata {
+            work_id: "8888".into(),
+            source: "pixiv".into(),
+            title: "Cross-App Artwork".into(),
+            downloaded_by: "rossi".into(),
+            origin_tags: vec!["Rossi 下载".into()],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+
+    let indices = crate::list_all_work_indices(&layout);
+    assert_eq!(indices.len(), 1);
+    assert_eq!(indices[0].source, "pixiv");
+    assert_eq!(indices[0].work_id, "8888");
+    let meta = indices[0].metadata.as_ref().unwrap();
+    assert_eq!(meta.downloaded_by, "rossi");
+    assert_eq!(meta.origin_tags, vec!["Rossi 下载".to_string()]);
+}

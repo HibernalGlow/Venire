@@ -144,6 +144,7 @@ class VenireExpressiveCarousel extends StatefulWidget {
 }
 
 class _VenireExpressiveCarouselState extends State<VenireExpressiveCarousel> {
+  final PageStorageBucket _isolatedStorage = PageStorageBucket();
   late CarouselController _internalController;
   List<int>? _weights;
   double _viewportWidth = 0;
@@ -237,8 +238,10 @@ class _VenireExpressiveCarouselState extends State<VenireExpressiveCarousel> {
 
     return ScrollConfiguration(
       behavior: behavior,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
+      child: PageStorage(
+        bucket: _isolatedStorage,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
           final width = constraints.hasBoundedWidth
               ? constraints.maxWidth
               : MediaQuery.sizeOf(context).width;
@@ -304,6 +307,7 @@ class _VenireExpressiveCarouselState extends State<VenireExpressiveCarousel> {
             ],
           );
         },
+      ),
       ),
     );
   }

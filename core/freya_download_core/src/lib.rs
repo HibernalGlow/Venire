@@ -12,8 +12,8 @@ pub use fs_ops::{
 };
 pub use index::{
     RegisterAssetRequest, SharedWorkMetadata, SharedWorkTag, export_caption_sidecar, find_asset,
-    format_caption_txt, inject_jpeg_xmp_keywords, list_work_assets, read_work_index,
-    read_work_metadata, register_asset, save_work_metadata,
+    format_caption_txt, inject_jpeg_xmp_keywords, list_all_work_indices, list_work_assets,
+    read_work_index, read_work_metadata, register_asset, save_work_metadata,
 };
 
 pub const SHARED_DOWNLOAD_INDEX_VERSION: u32 = 1;

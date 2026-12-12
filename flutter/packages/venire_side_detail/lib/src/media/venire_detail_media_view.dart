@@ -302,6 +302,7 @@ class _VenireDetailMediaViewState extends State<VenireDetailMediaView>
           );
         final carousel = CenteredMediaCarousel(
           key: const ValueKey('venire_side_detail_carousel'),
+          mediaKey: widget.mediaKey,
           pageCount: _count,
           initialPage: _page,
           activePage: _page,
