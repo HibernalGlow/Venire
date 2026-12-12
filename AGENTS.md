@@ -78,8 +78,3 @@
 - **禁止 UI 层硬编码中文**：所有面向用户的字符串（含带插值的，如「稍后 N」）必须走 `context.t.xxx` 占位符语法，不得在 `lib/` 下写中文字面量；测试断言中的中文文本必须跟随 key，不得依赖语言环境假设。
 - **外壳接线**：Flutter 分发壳（如 `flutter/apps/unified`）`main.dart` 必须接 `LocaleSettings` 初始化与 `localizationsDelegates`（含 `flutter_localizations` 的 Material/Cupertino 委托），系统 locale 解析复用 rossi 的 ICU4X 方案（`system_locale_service.dart` 模式）。
 - **原版对照**：原版 Ptilo（`vendor/ptilo`）带多语言 strings.xml，Venire 侧不强制全量移植；1:1 视觉对账以 `zh_CN` 为基线语言进行。
-
-## 6. 代码复用与许可证
-
-- **Venire 自有代码目前仍在开发、尚未确定对外许可证**：在 Venire 自有代码、模块与公共包之间复用、拷贝实现不受许可证顾虑约束，不必为「未来 License 会是什么」提前做隔离或抽象。
-- 该豁免仅限 Venire 自有代码。`vendor/` 下真实 git submodule（rossi、ptilo 及其嵌套的 pipixiv、pixiv-shaft 等）来自第三方上游，仍受各自上游许可证约束：从这些上游拷贝代码进 Venire 自有目录仍按上游许可证执行；venire 分支向上游反补/合并按 ADR-0003 处理。
