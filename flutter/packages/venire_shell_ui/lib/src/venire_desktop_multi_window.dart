@@ -492,7 +492,7 @@ class _VenireDesktopMultiWindowAppState
             tier: _motionTier,
             child: VenireRefreshStyleScope(
               style: _refreshStyle,
-              child: VenirePrismThemeBridge(
+              child: VenireExpressiveThemeBridge(
                 child: VenireThemeCrossFade(
                   child: child ?? const SizedBox.shrink(),
                 ),

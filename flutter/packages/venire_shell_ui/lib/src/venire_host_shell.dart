@@ -351,7 +351,7 @@ class _VenireAppState extends State<VenireApp> {
                 tier: _motionTier,
                 child: VenireRefreshStyleScope(
                   style: _refreshStyle,
-                  child: VenirePrismThemeBridge(
+                  child: VenireExpressiveThemeBridge(
                     child: VenireThemeCrossFade(
                       child: child ?? const SizedBox.shrink(),
                     ),
@@ -749,7 +749,7 @@ class _VenireHostShellState extends State<VenireHostShell> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const CircularProgressIndicator(),
+            const M3ELoadingIndicator(),
             const SizedBox(height: 12),
             Text('正在初始化 ${module.descriptor.displayName}...'),
           ],
@@ -811,7 +811,7 @@ class VenireWindowPane extends StatelessWidget {
     final status = registry.statusOf(id);
     final Widget content;
     if (status == ModuleStatus.initializing || status == ModuleStatus.dormant) {
-      content = const Center(child: CircularProgressIndicator());
+      content = const Center(child: M3ELoadingIndicator());
     } else if (status == ModuleStatus.failed) {
       content = Center(
         child: Padding(
@@ -939,10 +939,10 @@ class _VenireEmbeddedModuleHostState extends State<VenireEmbeddedModuleHost> {
     final status = shell.statusOf(widget.moduleId);
     if (status == ModuleStatus.dormant) {
       _ensureInitScheduled(shell);
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: M3ELoadingIndicator());
     }
     if (status == ModuleStatus.initializing || _initFuture != null) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: M3ELoadingIndicator());
     }
     if (status == ModuleStatus.failed) {
       return Center(

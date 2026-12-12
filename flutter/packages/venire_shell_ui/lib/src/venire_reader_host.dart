@@ -147,14 +147,14 @@ class _VenireImageReaderHostState extends State<VenireImageReaderHost> {
       _scheduleInit(shell, id);
       return _wrapStandaloneReaderSurface(
         context,
-        const Center(child: CircularProgressIndicator()),
+        const Center(child: M3ELoadingIndicator()),
         title: widget.request.title,
       );
     }
     if (status == ModuleStatus.initializing || _initFuture != null) {
       return _wrapStandaloneReaderSurface(
         context,
-        const Center(child: CircularProgressIndicator()),
+        const Center(child: M3ELoadingIndicator()),
         title: widget.request.title,
       );
     }
@@ -207,8 +207,10 @@ class _VenireImageReaderHostState extends State<VenireImageReaderHost> {
                                   ),
                                 ),
                               );
-                              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                                const SnackBar(content: Text('已复制初始化报错详情')),
+                              CalmToast.show(
+                                context,
+                                title: '已复制初始化报错详情',
+                                tone: CalmTone.success,
                               );
                             },
                             icon: const GlyphIcon(AppGlyphs.copy, size: 16),
@@ -332,14 +334,14 @@ class _VenireNovelReaderHostState extends State<VenireNovelReaderHost> {
       _scheduleInit(shell, id);
       return _wrapStandaloneReaderSurface(
         context,
-        const Center(child: CircularProgressIndicator()),
+        const Center(child: M3ELoadingIndicator()),
         title: widget.request.title,
       );
     }
     if (status == ModuleStatus.initializing || _initFuture != null) {
       return _wrapStandaloneReaderSurface(
         context,
-        const Center(child: CircularProgressIndicator()),
+        const Center(child: M3ELoadingIndicator()),
         title: widget.request.title,
       );
     }
@@ -445,13 +447,13 @@ class _VenireImageReaderSettingsHostState
       _scheduleInit(shell, id);
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 16),
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(child: M3ELoadingIndicator()),
       );
     }
     if (status == ModuleStatus.initializing || _initFuture != null) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 16),
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(child: M3ELoadingIndicator()),
       );
     }
     if (status == ModuleStatus.failed) {
@@ -521,13 +523,13 @@ class _VenireNovelReaderSettingsHostState
       _scheduleInit(shell, id);
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 16),
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(child: M3ELoadingIndicator()),
       );
     }
     if (status == ModuleStatus.initializing || _initFuture != null) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 16),
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(child: M3ELoadingIndicator()),
       );
     }
     if (status == ModuleStatus.failed) {
