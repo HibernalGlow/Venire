@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:venire_design_system/venire_design_system.dart';
 
 import 'venire_detail_media_mode.dart';
 import 'venire_detail_thumbnail_strip.dart';
@@ -37,12 +38,10 @@ Future<VenireSideDetailAppearance?> showVenireSideDetailCustomizeSheet(
     );
   }
 
-  return showModalBottomSheet<VenireSideDetailAppearance>(
+  return VenireAdaptiveSheet.show<VenireSideDetailAppearance>(
     context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    useSafeArea: true,
-    builder: (sheetCtx) => StatefulBuilder(
+    fitsContent: true,
+    builder: (sheetCtx, _) => StatefulBuilder(
       builder: (ctx, setState) {
         final scheme = Theme.of(ctx).colorScheme;
         final tt = Theme.of(ctx).textTheme;
@@ -108,102 +107,104 @@ Future<VenireSideDetailAppearance?> showVenireSideDetailCustomizeSheet(
                 const SizedBox(height: 16),
                 Text('切换模式', style: tt.labelLarge),
                 const SizedBox(height: 8),
-                SegmentedButton<VenireDetailMediaMode>(
-                  segments: const [
-                    ButtonSegment(
+                ConnectedButtonGroup.singleSelect<VenireDetailMediaMode>(
+                  equalWidth: true,
+                  size: ConnectedButtonSize.s,
+                  selected: config.mediaMode,
+                  options: const [
+                    ConnectedButtonOption(
                       value: VenireDetailMediaMode.auto,
                       label: Text('自动'),
                     ),
-                    ButtonSegment(
+                    ConnectedButtonOption(
                       value: VenireDetailMediaMode.tabs,
                       label: Text('标签页'),
                     ),
-                    ButtonSegment(
+                    ConnectedButtonOption(
                       value: VenireDetailMediaMode.strip,
                       label: Text('缩略条'),
                     ),
                   ],
-                  selected: {config.mediaMode},
-                  onSelectionChanged: (s) {
-                    setState(
-                      () => config = config.copyWith(mediaMode: s.first),
-                    );
+                  onChanged: (v) {
+                    setState(() => config = config.copyWith(mediaMode: v));
                     emit();
                   },
                 ),
                 const SizedBox(height: 14),
                 Text('标签栏位置', style: tt.labelLarge),
                 const SizedBox(height: 8),
-                SegmentedButton<VenireDetailTabsPlacement>(
-                  segments: const [
-                    ButtonSegment(
+                ConnectedButtonGroup.singleSelect<VenireDetailTabsPlacement>(
+                  equalWidth: true,
+                  size: ConnectedButtonSize.s,
+                  selected: config.tabsPlacement,
+                  options: const [
+                    ConnectedButtonOption(
                       value: VenireDetailTabsPlacement.overlay,
                       label: Text('画布内嵌'),
                     ),
-                    ButtonSegment(
+                    ConnectedButtonOption(
                       value: VenireDetailTabsPlacement.outside,
                       label: Text('画布下方'),
                     ),
                   ],
-                  selected: {config.tabsPlacement},
-                  onSelectionChanged: (s) {
-                    setState(
-                      () => config = config.copyWith(tabsPlacement: s.first),
-                    );
+                  onChanged: (v) {
+                    setState(() => config = config.copyWith(tabsPlacement: v));
                     emit();
                   },
                 ),
                 const SizedBox(height: 14),
                 Text('缩略条容器风格', style: tt.labelLarge),
                 const SizedBox(height: 8),
-                SegmentedButton<VenireThumbnailContainerStyle>(
-                  segments: const [
-                    ButtonSegment(
+                ConnectedButtonGroup.singleSelect<VenireThumbnailContainerStyle>(
+                  equalWidth: true,
+                  size: ConnectedButtonSize.s,
+                  selected: thumb.containerStyle,
+                  options: const [
+                    ConnectedButtonOption(
                       value: VenireThumbnailContainerStyle.capsule,
                       label: Text('胶囊'),
                     ),
-                    ButtonSegment(
+                    ConnectedButtonOption(
                       value: VenireThumbnailContainerStyle.roundedCard,
                       label: Text('卡片'),
                     ),
-                    ButtonSegment(
+                    ConnectedButtonOption(
                       value: VenireThumbnailContainerStyle.translucentGlass,
                       label: Text('毛玻璃'),
                     ),
-                    ButtonSegment(
+                    ConnectedButtonOption(
                       value: VenireThumbnailContainerStyle.seamlessFlat,
                       label: Text('极简'),
                     ),
                   ],
-                  selected: {thumb.containerStyle},
-                  onSelectionChanged: (s) {
-                    setState(
-                      () => thumb = thumb.copyWith(containerStyle: s.first),
-                    );
+                  onChanged: (v) {
+                    setState(() => thumb = thumb.copyWith(containerStyle: v));
                     emit();
                   },
                 ),
                 const SizedBox(height: 14),
                 Text('缩略图形状', style: tt.labelLarge),
                 const SizedBox(height: 8),
-                SegmentedButton<VenireThumbnailItemShape>(
-                  segments: const [
-                    ButtonSegment(
+                ConnectedButtonGroup.singleSelect<VenireThumbnailItemShape>(
+                  equalWidth: true,
+                  size: ConnectedButtonSize.s,
+                  selected: thumb.itemShape,
+                  options: const [
+                    ConnectedButtonOption(
                       value: VenireThumbnailItemShape.expressiveMorph,
                       label: Text('动态形变'),
                     ),
-                    ButtonSegment(
+                    ConnectedButtonOption(
                       value: VenireThumbnailItemShape.circle,
                       label: Text('圆形'),
                     ),
-                    ButtonSegment(
+                    ConnectedButtonOption(
                       value: VenireThumbnailItemShape.roundedSquare,
                       label: Text('圆角方'),
                     ),
                   ],
-                  selected: {thumb.itemShape},
-                  onSelectionChanged: (s) {
-                    setState(() => thumb = thumb.copyWith(itemShape: s.first));
+                  onChanged: (v) {
+                    setState(() => thumb = thumb.copyWith(itemShape: v));
                     emit();
                   },
                 ),
@@ -215,7 +216,7 @@ Future<VenireSideDetailAppearance?> showVenireSideDetailCustomizeSheet(
                     Text('${thumb.thumbnailSize.round()} dp'),
                   ],
                 ),
-                Slider(
+                VenireSlider(
                   value: thumb.thumbnailSize.clamp(32, 56),
                   min: 32,
                   max: 56,
@@ -229,7 +230,7 @@ Future<VenireSideDetailAppearance?> showVenireSideDetailCustomizeSheet(
                     emit();
                   },
                 ),
-                SwitchListTile(
+                VenireSwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('显示页码角标'),
                   value: thumb.showPageIndicator,
@@ -238,6 +239,103 @@ Future<VenireSideDetailAppearance?> showVenireSideDetailCustomizeSheet(
                     emit();
                   },
                 ),
+                const SizedBox(height: 12),
+                Text('图片加载边框动画', style: tt.labelLarge),
+                const SizedBox(height: 8),
+                Center(
+                  child: SizedBox(
+                    width: 140,
+                    height: 84,
+                    child: VenireImageLoadFrame(
+                      enabled: config.imageLoadFrame.enabled,
+                      style: config.imageLoadFrame.style,
+                      showCenterIndicator:
+                          config.imageLoadFrame.showCenterIndicator,
+                      borderRadius: 16,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Center(
+                          child: Text(
+                            config.imageLoadFrame.enabled ? '加载中预览' : '已关闭',
+                            style: tt.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                VenireSwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('启用图片加载边框动画'),
+                  value: config.imageLoadFrame.enabled,
+                  onChanged: (v) {
+                    setState(
+                      () => config = config.copyWith(
+                        imageLoadFrame: config.imageLoadFrame.copyWith(
+                          enabled: v,
+                        ),
+                      ),
+                    );
+                    emit();
+                  },
+                ),
+                if (config.imageLoadFrame.enabled) ...[
+                  const SizedBox(height: 6),
+                  ConnectedButtonGroup.singleSelect<VenireImageLoadFrameStyle>(
+                    equalWidth: true,
+                    size: ConnectedButtonSize.s,
+                    selected: config.imageLoadFrame.style,
+                    options: const [
+                      ConnectedButtonOption(
+                        value: VenireImageLoadFrameStyle.auto,
+                        label: Text('跟随主题'),
+                      ),
+                      ConnectedButtonOption(
+                        value: VenireImageLoadFrameStyle.energy,
+                        label: Text('能量流光'),
+                      ),
+                      ConnectedButtonOption(
+                        value: VenireImageLoadFrameStyle.expressive,
+                        label: Text('M3E 波浪'),
+                      ),
+                      ConnectedButtonOption(
+                        value: VenireImageLoadFrameStyle.staticBorder,
+                        label: Text('静态描边'),
+                      ),
+                    ],
+                    onChanged: (v) {
+                      setState(
+                        () => config = config.copyWith(
+                          imageLoadFrame: config.imageLoadFrame.copyWith(
+                            style: v,
+                          ),
+                        ),
+                      );
+                      emit();
+                    },
+                  ),
+                  VenireSwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('叠加中心加载指示器'),
+                    value: config.imageLoadFrame.showCenterIndicator,
+                    onChanged: (v) {
+                      setState(
+                        () => config = config.copyWith(
+                          imageLoadFrame: config.imageLoadFrame.copyWith(
+                            showCenterIndicator: v,
+                          ),
+                        ),
+                      );
+                      emit();
+                    },
+                  ),
+                ],
               ],
             ),
           ),

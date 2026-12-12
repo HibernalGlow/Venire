@@ -44,7 +44,7 @@ void main() {
     expect(page, 2);
   });
 
-  testWidgets('键盘左右切页', (tester) async {
+  testWidgets('键盘左右切页，中间页默认左右露边', (tester) async {
     var page = 0;
     await tester.pumpWidget(_host(800, (i) => page = i));
     await tester.tap(find.text('P1'));
@@ -52,6 +52,17 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
     expect(page, 1);
+
+    final viewport = tester.getRect(
+      find.byKey(const ValueKey('venire_side_detail_carousel')),
+    );
+    Rect pageRect(int index) =>
+        tester.getRect(find.byKey(ValueKey('page_$index')));
+    expect(pageRect(1).center.dx, closeTo(viewport.center.dx, 0.5));
+    final left = pageRect(0).intersect(viewport).width;
+    expect(left, greaterThan(0));
+    expect(pageRect(2).intersect(viewport).width, closeTo(left, 0.5));
+
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pumpAndSettle();
     expect(page, 0);

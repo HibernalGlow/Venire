@@ -212,16 +212,14 @@ class _VenireDetailMediaViewState extends State<VenireDetailMediaView>
 
   /// 宿主未接管「展开全部」时：包内默认弹出全部页面网格，点选即切页。
   Future<void> _showAllPages(BuildContext context) async {
-    final picked = await showModalBottomSheet<int>(
+    final picked = await VenireAdaptiveSheet.show<int>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder: (sheetCtx) => SizedBox(
-        height: MediaQuery.sizeOf(sheetCtx).height * 0.7,
-        child: GridView.builder(
-          key: const ValueKey('venire_side_detail_all_pages_grid'),
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      fitsContent: false,
+      detents: const [0.7, 0.92],
+      builder: (sheetCtx, scrollController) => GridView.builder(
+        controller: scrollController,
+        key: const ValueKey('venire_side_detail_all_pages_grid'),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
           gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
             maxCrossAxisExtent: 160,
             mainAxisSpacing: 8,
@@ -280,7 +278,6 @@ class _VenireDetailMediaViewState extends State<VenireDetailMediaView>
             );
           },
         ),
-      ),
     );
     if (picked != null && mounted) _select(picked);
   }
@@ -294,13 +291,15 @@ class _VenireDetailMediaViewState extends State<VenireDetailMediaView>
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, box) {
-        final mode = resolveVenireDetailMediaMode(
-          widget.config,
-          width: box.maxWidth,
-          count: _count,
-        );
+    return VenireImageLoadFrameScope(
+      config: widget.config.imageLoadFrame,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final mode = resolveVenireDetailMediaMode(
+            widget.config,
+            width: box.maxWidth,
+            count: _count,
+          );
         final carousel = CenteredMediaCarousel(
           key: const ValueKey('venire_side_detail_carousel'),
           pageCount: _count,
@@ -450,6 +449,7 @@ class _VenireDetailMediaViewState extends State<VenireDetailMediaView>
           ),
         );
       },
+    ),
     );
   }
 }

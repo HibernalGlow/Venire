@@ -1,3 +1,5 @@
+import 'package:venire_design_system/venire_design_system.dart';
+
 /// 侧栏详情多图展示模式。
 enum VenireDetailMediaMode {
   /// 按宽度自动：`width >= tabsMinWidth` 用顶部标签页，否则用底部缩略条。
@@ -26,20 +28,24 @@ class VenireSideDetailConfig {
     required this.tabsMinWidth,
     this.mediaMode = VenireDetailMediaMode.auto,
     this.tabsPlacement = VenireDetailTabsPlacement.overlay,
+    this.imageLoadFrame = const VenireImageLoadFrameConfig(),
   });
 
   final double tabsMinWidth;
   final VenireDetailMediaMode mediaMode;
   final VenireDetailTabsPlacement tabsPlacement;
+  final VenireImageLoadFrameConfig imageLoadFrame;
 
   VenireSideDetailConfig copyWith({
     double? tabsMinWidth,
     VenireDetailMediaMode? mediaMode,
     VenireDetailTabsPlacement? tabsPlacement,
+    VenireImageLoadFrameConfig? imageLoadFrame,
   }) => VenireSideDetailConfig(
     tabsMinWidth: tabsMinWidth ?? this.tabsMinWidth,
     mediaMode: mediaMode ?? this.mediaMode,
     tabsPlacement: tabsPlacement ?? this.tabsPlacement,
+    imageLoadFrame: imageLoadFrame ?? this.imageLoadFrame,
   );
 }
 
