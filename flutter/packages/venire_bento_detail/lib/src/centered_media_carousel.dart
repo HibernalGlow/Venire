@@ -1,15 +1,15 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
-/// 1:1 对齐 Ptilo 多图居中轮播规范（`PagedImageStrip.kt`），底层使用 Flutter 官方
-/// Material 3 Expressive `CarouselView`（itemExtent + shrinkExtent）：
-/// - 不用 `CarouselView.weighted`：[1,8,1] 时 SDK 吸附步长只有 viewport/10，
-///   一次正常横划会连跳多页；
-/// - 吸附步长 = itemExtent（约 0.84 视口），一划一页；露边相邻页由 SDK 压窄到 shrinkExtent；
-/// - 页码按 `round(pixels / itemExtent)` 求，与 SDK `_getTargetPixels` 同一公式；
-///   不用 `onIndexChanged`（报的是 leadingItem），不叠加自定义助推；
-/// - 每一项内容应以 `BoxFit.cover` 铺满轮播项，项宽变化时只改变裁切露出区域。
+/// Shared expressive media-carousel layout.
+///
+/// The default uses the repository's [VenireExpressiveCarousel] and its
+/// Material weighted carousel. Interior pages use the native `[1, 8, 1]`
+/// expressive geometry; the official carousel naturally removes the missing
+/// outer page at either boundary. [leading] remains as a source-compatible
+/// escape hatch for the former one-sided hero treatment.
+enum MediaCarouselLayout { centered, leading }
+
 class CenteredMediaCarousel extends StatefulWidget {
   const CenteredMediaCarousel({
     super.key,
@@ -21,14 +21,24 @@ class CenteredMediaCarousel extends StatefulWidget {
     this.onPageChanged,
     this.activePage,
     this.focusBeforeOpen = false,
+    this.layout = MediaCarouselLayout.centered,
   });
 
+  const CenteredMediaCarousel.leading({
+    super.key,
+    required this.pageCount,
+    required this.pageBuilder,
+    this.initialPage = 0,
+    this.showThumbnailStrip = true,
+    this.onPageTap,
+    this.onPageChanged,
+    this.activePage,
+    this.focusBeforeOpen = false,
+  }) : layout = MediaCarouselLayout.leading;
+
   final int pageCount;
-
-  /// 受控页码：仅当父组件主动改为与当前不同的页时，轮播才动画过去。
+  final MediaCarouselLayout layout;
   final int? activePage;
-
-  /// 点击露边相邻页先聚焦，再点聚焦页才触发 [onPageTap]。
   final bool focusBeforeOpen;
   final Widget Function(BuildContext context, int index, bool active)
   pageBuilder;
@@ -42,65 +52,124 @@ class CenteredMediaCarousel extends StatefulWidget {
 }
 
 class _CenteredMediaCarouselState extends State<CenteredMediaCarousel> {
-  static const double _kItemFraction = 0.84;
-  static const double _kShrinkExtent = 48;
-
-  late final CarouselController _carouselController;
+  late CarouselController _carouselController;
   late int _currentIndex;
-  double _itemExtent = 0;
+  late ValueNotifier<int> _focusedIndex;
 
   int get _count => widget.pageCount.clamp(1, 200);
+  bool get _centered => widget.layout == MediaCarouselLayout.centered;
+
+  /// Keep one native M3 Expressive geometry for the whole strip. Flutter's
+  /// weighted carousel naturally clips the outer slot at the first/last item,
+  /// so middle pages show both superellipse peeks without any custom physics.
+  List<int> get _weights {
+    if (_count <= 1) return const [1];
+    if (!_centered) return const [8, 2];
+    if (_count == 2) return _currentIndex == 0 ? const [8, 1] : const [1, 8];
+    return const [1, 8, 1];
+  }
+
+  /// The official weighted carousel interprets `initialItem` as the item
+  /// occupying the largest weight when the native `consumeMaxWeight` mode is
+  /// enabled. No extra offset or custom snapping is needed here.
+  int get _initialItem => _currentIndex;
 
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialPage.clamp(0, _count - 1);
-    _carouselController = CarouselController(initialItem: _currentIndex);
-    _carouselController.addListener(_syncFocusedIndex);
-  }
-
-  void _syncFocusedIndex() {
-    if (!_carouselController.hasClients || _itemExtent <= 0) return;
-    final pos = _carouselController.position;
-    if (!pos.hasPixels || _count <= 1) return;
-    final focused = (pos.pixels.clamp(0.0, double.infinity) / _itemExtent)
-        .round()
-        .clamp(0, _count - 1);
-    _handleIndexChanged(focused);
+    _currentIndex = (widget.activePage ?? widget.initialPage).clamp(
+      0,
+      _count - 1,
+    );
+    _carouselController = CarouselController(initialItem: _initialItem);
+    _focusedIndex = ValueNotifier<int>(_currentIndex);
   }
 
   @override
   void didUpdateWidget(covariant CenteredMediaCarousel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final target = widget.activePage;
-    // 只响应外部主动变更；自身回传造成的同值回写直接忽略。
+    final countChanged = oldWidget.pageCount != widget.pageCount;
+    final layoutChanged = oldWidget.layout != widget.layout;
+    final target = widget.activePage?.clamp(0, _count - 1);
+
+    if (countChanged || layoutChanged) {
+      _currentIndex = (target ?? _currentIndex).clamp(0, _count - 1);
+      _replaceController();
+      return;
+    }
     if (target != null && target != _currentIndex) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _carouselController.hasClients) _animateTo(target);
+        if (mounted) _animateTo(target);
       });
     }
   }
 
   @override
   void dispose() {
-    _carouselController
-      ..removeListener(_syncFocusedIndex)
-      ..dispose();
+    _carouselController.dispose();
+    _focusedIndex.dispose();
     super.dispose();
   }
 
-  void _handleIndexChanged(int index) {
-    if (index == _currentIndex || !mounted) return;
-    setState(() => _currentIndex = index);
-    widget.onPageChanged?.call(index);
+  void _replaceController() {
+    final oldController = _carouselController;
+    final nextController = CarouselController(initialItem: _initialItem);
+    setState(() => _carouselController = nextController);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      oldController.dispose();
+    });
+  }
+
+  void _setFocusedIndex(int index, {bool notify = true}) {
+    final clamped = index.clamp(0, _count - 1);
+    if (clamped == _currentIndex || !mounted) return;
+    _currentIndex = clamped;
+    _focusedIndex.value = clamped;
+    if (notify) widget.onPageChanged?.call(clamped);
+    if (_count == 2 && _centered) _replaceController();
+  }
+
+  void _handleFocusedIndex(int index) {
+    _setFocusedIndex(index);
   }
 
   void _animateTo(int index) {
-    final clamped = index.clamp(0, _count - 1);
+    if (!_carouselController.hasClients) return;
     _carouselController.animateToItem(
-      clamped,
+      index.clamp(0, _count - 1),
       duration: context.venireTokens.effectsDuration,
       curve: Curves.easeOutCubic,
+    );
+  }
+
+  void _handleTap(int index) {
+    if (widget.focusBeforeOpen && index != _currentIndex) {
+      _animateTo(index);
+      return;
+    }
+    widget.onPageTap?.call(index);
+  }
+
+  Widget _buildCarousel(BuildContext context) {
+    final children = [
+      for (var i = 0; i < _count; i++)
+        ValueListenableBuilder<int>(
+          valueListenable: _focusedIndex,
+          builder: (context, focusedIndex, _) =>
+              widget.pageBuilder(context, i, i == focusedIndex),
+        ),
+    ];
+    return VenireExpressiveCarousel(
+      key: const ValueKey('venire_shared_expressive_media_carousel'),
+      children: children,
+      layout: VenireCarouselLayout.multiBrowse,
+      flexWeights: _weights,
+      controller: _carouselController,
+      consumeMaxWeight: true,
+      itemSnapping: true,
+      enableSplash: widget.onPageTap != null || widget.focusBeforeOpen,
+      onFocusedIndexChanged: _handleFocusedIndex,
+      onTap: _handleTap,
     );
   }
 
@@ -113,104 +182,54 @@ class _CenteredMediaCarouselState extends State<CenteredMediaCarousel> {
 
     return Column(
       children: [
-        Expanded(
-          child: ScrollConfiguration(
-            behavior: ScrollConfiguration.of(context).copyWith(
-              dragDevices: {
-                ...ScrollConfiguration.of(context).dragDevices,
-                PointerDeviceKind.mouse,
-                PointerDeviceKind.trackpad,
-              },
-            ),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final width = constraints.maxWidth;
-                _itemExtent = count > 1 ? width * _kItemFraction : width;
-                return CarouselView(
-                  controller: _carouselController,
-                  itemExtent: _itemExtent,
-                  shrinkExtent: count > 1 ? _kShrinkExtent : 0,
-                  itemSnapping: true,
-                  padding: EdgeInsets.symmetric(horizontal: count > 1 ? 4 : 0),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: tokens.islandRadius,
-                  ),
-                  onTap: (index) {
-                    if (widget.focusBeforeOpen &&
-                        count > 1 &&
-                        index != _currentIndex) {
-                      _animateTo(index);
-                      return;
-                    }
-                    widget.onPageTap?.call(index);
-                  },
-                  children: [
-                    // CarouselView 离屏缓存为 0；保活当前页前后 N 页，避免滑回闪烁。
-                    for (var i = 0; i < count; i++)
-                      VenireCarouselKeepAlive(
-                        keepAlive:
-                            VenireCarouselKeepAlive.isWithinKeepAliveWindow(
-                              i,
-                              _currentIndex,
-                            ),
-                        child: SizedBox.expand(
-                          child: widget.pageBuilder(
-                            context,
-                            i,
-                            i == _currentIndex,
-                          ),
-                        ),
-                      ),
-                  ],
-                );
-              },
-            ),
-          ),
-        ),
+        Expanded(child: _buildCarousel(context)),
         if (showStrip) ...[
           const SizedBox(height: 8),
-          SizedBox(
-            height: 44,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              shrinkWrap: true,
-              itemCount: count,
-              separatorBuilder: (_, _) => const SizedBox(width: 6),
-              itemBuilder: (context, idx) {
-                final selected = idx == _currentIndex;
-                return InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: () => _animateTo(idx),
-                  child: AnimatedContainer(
-                    duration: tokens.effectsDuration,
-                    width: selected ? 44 : 36,
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? scheme.primaryContainer
-                          : scheme.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
+          ValueListenableBuilder<int>(
+            valueListenable: _focusedIndex,
+            builder: (context, focusedIndex, _) => SizedBox(
+              height: 44,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                shrinkWrap: true,
+                itemCount: count,
+                separatorBuilder: (_, _) => const SizedBox(width: 6),
+                itemBuilder: (context, idx) {
+                  final selected = idx == focusedIndex;
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => _animateTo(idx),
+                    child: AnimatedContainer(
+                      duration: tokens.effectsDuration,
+                      width: selected ? 44 : 36,
+                      decoration: BoxDecoration(
                         color: selected
-                            ? scheme.primary
-                            : scheme.outlineVariant,
-                        width: selected ? 2 : 1,
+                            ? scheme.primaryContainer
+                            : scheme.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: selected
+                              ? scheme.primary
+                              : scheme.outlineVariant,
+                          width: selected ? 2 : 1,
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        '${idx + 1}',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          fontWeight: selected
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                          color: selected
+                              ? scheme.onPrimaryContainer
+                              : scheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      '${idx + 1}',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        fontWeight: selected
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                        color: selected
-                            ? scheme.onPrimaryContainer
-                            : scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
           ),
         ],
