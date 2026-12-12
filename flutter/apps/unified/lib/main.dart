@@ -298,12 +298,9 @@ class _FreyaAndroidPermissionPromptState
         builder: (_) => Material(
           color: const Color(0x80000000),
           child: Center(
-            child: AlertDialog(
-              title: const Text('需要「所有文件访问权限」'),
-              content: Text(
-                'Venire 需要所有文件访问权限以读写 $freyaRoot 共享目录，'
-                '从而与独立版 Rossi / Ptilo 互通书架、配置与数据库。',
-              ),
+            child: VenireDialogShell(
+              title: '需要「所有文件访问权限」',
+              icon: Icons.folder_open_rounded,
               actions: [
                 TextButton(
                   onPressed: () => close(false),
@@ -314,6 +311,10 @@ class _FreyaAndroidPermissionPromptState
                   child: const Text('授予权限'),
                 ),
               ],
+              child: Text(
+                'Venire 需要所有文件访问权限以读写 $freyaRoot 共享目录，'
+                '从而与独立版 Rossi / Ptilo 互通书架、配置与数据库。',
+              ),
             ),
           ),
         ),
