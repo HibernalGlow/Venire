@@ -341,19 +341,27 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byType(VenireFloatingNavigation), findsOneWidget);
-        await tester.tap(find.byIcon(Icons.queue_music_outlined));
-        await tester.pump();
-        await tester.tap(find.byIcon(Icons.history));
+        final navigation = find.byType(VenireFloatingNavigation);
+        expect(navigation, findsOneWidget);
+        Finder destination(String label) => find.descendant(
+          of: navigation,
+          matching: find.byTooltip(label),
+        );
+        const labels = VideoLabels();
+        await tester.tap(destination(labels.playlist));
+        await tester.pumpAndSettle();
+        await tester.tap(destination(labels.history));
         await tester.pumpAndSettle();
         expect(find.text('Previous Session Clip'), findsOneWidget);
 
-        await tester.tap(find.byIcon(Icons.queue_music_outlined));
+        await tester.tap(destination(labels.playlist));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Beta Clip'));
         await tester.pumpAndSettle();
         expect(switched, <int>[1]);
 
+        await tester.tap(destination(labels.playerTab));
+        await tester.pumpAndSettle();
         await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
         await tester.pumpAndSettle();
         expect(controller.snapshot.muted, isTrue);
