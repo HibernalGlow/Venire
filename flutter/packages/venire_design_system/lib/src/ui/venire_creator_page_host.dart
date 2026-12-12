@@ -8,6 +8,7 @@ final class VenireCreatorPageRequest {
     required this.creatorId,
     this.name = '',
     this.onOpenWork,
+    this.onDownloadWorks,
     this.onBack,
   });
 
@@ -19,6 +20,10 @@ final class VenireCreatorPageRequest {
   /// 宿主接管「点击作品」：传入站点模块的作品对象（如 `MediaWork`）与当前列表，
   /// 由宿主直接打开它自己的详情页。为 `null` 时站点模块使用自带详情页。
   final void Function(Object work, List<Object> all)? onOpenWork;
+
+  /// 宿主接管「批量下载作品」：传入站点模块的作品列表（如 `List<MediaWork>`），
+  /// 由宿主直接加入下载队列。为 `null` 时回退到全局下载器。
+  final Future<void> Function(List<Object> works)? onDownloadWorks;
 
   /// 宿主接管顶栏返回：为 `null` 时页面回退到最近 Navigator 的 `maybePop`。
   /// 嵌在气泡等宿主内时必须传入，否则 pop 会穿透到外层导航，一次退两级。
@@ -47,15 +52,32 @@ abstract final class VenireCreatorPageHost {
   /// 这是唯一的作品打开入口，站点模块不得绕过它直接推自带详情页。
   static void Function(Object work, List<Object> all)? _workOpener;
 
+  /// 全局作品批量下载器：宿主（Ptilo）注册后，创作者页的多选下载可直接入队到宿主下载器。
+  static Future<void> Function(List<Object> works)? _worksDownloader;
+
   static void registerWorkOpener(
     void Function(Object work, List<Object> all)? opener,
   ) => _workOpener = opener;
+
+  static void registerWorksDownloader(
+    Future<void> Function(List<Object> works)? downloader,
+  ) => _worksDownloader = downloader;
+
+  static bool get canDownloadWorks => _worksDownloader != null;
 
   /// 宿主已接管时打开并返回 `true`；未注册时返回 `false`，调用方回退自带详情页。
   static bool openWork(Object work, [List<Object>? all]) {
     final opener = _workOpener;
     if (opener == null) return false;
     opener(work, all ?? [work]);
+    return true;
+  }
+
+  /// 宿主已接管下载器时将作品列表加入下载队列并返回 `true`。
+  static Future<bool> downloadWorks(List<Object> works) async {
+    final downloader = _worksDownloader;
+    if (downloader == null) return false;
+    await downloader(works);
     return true;
   }
 

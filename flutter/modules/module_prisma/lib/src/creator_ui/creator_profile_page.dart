@@ -6,6 +6,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_source_contracts/venire_source_contracts.dart';
 
+import 'creator_profile_filter.dart';
+import 'creator_profile_filter_sheet.dart';
+
 /// 创作者主页（对标 P 站画师页），支持可自定义顶部工作区与视频 / 附件 / 文字帖瀑布流。
 ///
 /// 只依赖 [CreatorCatalogCapability] 与 `venire_design_system` 公共组件；
@@ -66,6 +69,8 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
   Object? _profileError;
 
   CreatorWorkFilter _filter = CreatorWorkFilter.all;
+  CreatorCollectionFilter _localFilter = CreatorCollectionFilter.empty;
+  CreatorLayoutMode _layoutMode = CreatorLayoutMode.masonry;
   bool _showAnnouncements = false;
   bool _showProfileCard = true;
   late VenireTopWorkspaceConfig _workspaceConfig;
@@ -77,11 +82,18 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
   Object? _worksError;
   int _generation = 0;
 
+  bool _selectionMode = false;
   final Set<String> _selected = {};
   Set<CreatorRef> _favorites = const {};
   StreamSubscription<Set<CreatorRef>>? _favSub;
 
-  bool get _selecting => _selected.isNotEmpty;
+  bool get _selecting => _selectionMode || _selected.isNotEmpty;
+
+  bool get _canDownload =>
+      widget.onDownloadWorks != null || VenireCreatorPageHost.canDownloadWorks;
+
+  List<MediaWork> get _visibleWorks =>
+      applyCreatorCollectionFilter(_works, _localFilter);
 
   _ProfileSection get _activeSection {
     if (_showAnnouncements) return _ProfileSection.announcements;
@@ -156,6 +168,7 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
     _generation++;
     setState(() {
       _works.clear();
+      _selectionMode = false;
       _selected.clear();
       _nextOffset = 0;
       _hasMore = true;
@@ -214,20 +227,13 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
     _reloadWorks();
   }
 
-  bool _isVideo(MediaWork w) =>
-      w.kind == MediaWorkKind.audioVideo ||
-      w.attachments.any((a) => a.kind == 'video');
+  bool _isVideo(MediaWork w) => isCreatorWorkVideo(w);
 
-  int _fileAttachmentCount(MediaWork w) => w.attachments
-      .where((a) => a.kind != 'photo' && a.kind != 'gif')
-      .length;
+  int _fileAttachmentCount(MediaWork w) => creatorWorkAttachmentCount(w);
 
-  bool _isTextPost(MediaWork w) =>
-      w.previewUrl.isEmpty &&
-      w.originalUrl.isEmpty &&
-      w.description.trim().isNotEmpty;
+  bool _isTextPost(MediaWork w) => isCreatorWorkTextPost(w);
 
-  void _openWork(BuildContext context, MediaWork w) {
+  void _openWork(BuildContext context, MediaWork w, List<MediaWork> visible) {
     if (_selecting) {
       _toggleSelect(w);
       return;
@@ -240,13 +246,41 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
       _showTextPost(context, w);
       return;
     }
-    widget.onOpenWork(context, w, List.unmodifiable(_works));
+    widget.onOpenWork(context, w, List.unmodifiable(visible));
   }
 
   void _toggleSelect(MediaWork w) {
     setState(() {
+      _selectionMode = true;
       if (!_selected.remove(w.id)) _selected.add(w.id);
     });
+  }
+
+  void _exitSelectionMode() {
+    setState(() {
+      _selectionMode = false;
+      _selected.clear();
+    });
+  }
+
+  Future<void> _downloadSelectedWorks(
+    BuildContext context,
+    List<MediaWork> selectedWorks,
+  ) async {
+    if (selectedWorks.isEmpty) return;
+    final hostCb = widget.onDownloadWorks;
+    if (hostCb != null) {
+      hostCb(context, selectedWorks);
+    } else if (VenireCreatorPageHost.canDownloadWorks) {
+      await VenireCreatorPageHost.downloadWorks(selectedWorks);
+    } else {
+      return;
+    }
+    if (!mounted) return;
+    _exitSelectionMode();
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text('已将 ${selectedWorks.length} 个作品加入下载队列')),
+    );
   }
 
   String get _name =>
@@ -303,16 +337,78 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
     ];
   }
 
+  void _openCollectionFilterSheet() {
+    final facets = buildCreatorTagFacets(
+      profileTags: _profile?.tags ?? const [],
+      works: _works,
+    );
+    showCreatorCollectionFilterSheet(
+      context,
+      initialFilter: _localFilter,
+      title: _name,
+      totalCount: _works.length,
+      tagFacets: facets,
+      onApply: (next) => setState(() {
+        _localFilter = next;
+        _selected.clear();
+      }),
+    );
+  }
+
   List<VenireTopWorkspaceActionSpec> _buildActionSpecs(bool isFav) {
     final originUrl = _profile?.url ?? '';
     return [
+      if (!_showAnnouncements)
+        VenireTopWorkspaceActionSpec(
+          id: 'layout',
+          key: const ValueKey('creator_profile_layout_mode'),
+          label: '布局：${_layoutMode.label}',
+          tooltip: '切换布局（当前：${_layoutMode.label}）',
+          icon: VenireAutoGlyphIcon.fromIconData(switch (_layoutMode) {
+            CreatorLayoutMode.masonry => Icons.dashboard_rounded,
+            CreatorLayoutMode.grid => Icons.grid_view_rounded,
+            CreatorLayoutMode.stream => Icons.view_stream_rounded,
+          }, size: 18),
+          onPressed: () => setState(() => _layoutMode = _layoutMode.next),
+        ),
+      if (!_showAnnouncements)
+        VenireTopWorkspaceActionSpec(
+          id: 'filter',
+          key: const ValueKey('creator_profile_collection_filter'),
+          label: _localFilter.isActive
+              ? '筛选 (${_localFilter.activeCount})'
+              : '筛选作品',
+          tooltip: '筛选作品与标签',
+          selected: _localFilter.isActive,
+          icon: const GlyphIcon(AppGlyphs.sliders, size: 18),
+          onPressed: _openCollectionFilterSheet,
+        ),
+      if (!_showAnnouncements && _canDownload)
+        VenireTopWorkspaceActionSpec(
+          id: 'select',
+          key: const ValueKey('creator_profile_select_mode'),
+          label: '多选',
+          tooltip: '多选批量操作',
+          selected: _selecting,
+          enabled: _visibleWorks.isNotEmpty || _selecting,
+          icon: const GlyphIcon(AppGlyphs.checklist, size: 18),
+          onPressed: _visibleWorks.isEmpty && !_selecting
+              ? null
+              : () => setState(() {
+                  _selectionMode = !_selectionMode;
+                  if (!_selectionMode) _selected.clear();
+                }),
+        ),
       VenireTopWorkspaceActionSpec(
         id: 'favorite',
         key: const ValueKey('creator_profile_favorite'),
         label: isFav ? '取消收藏' : '收藏画师',
         tooltip: isFav ? '取消收藏' : '收藏',
         selected: isFav,
-        icon: VenireAutoGlyphIcon.fromIconData(isFav ? Icons.star_rounded : Icons.star_outline_rounded, size: 18),
+        icon: VenireAutoGlyphIcon.fromIconData(
+          isFav ? Icons.star_rounded : Icons.star_outline_rounded,
+          size: 18,
+        ),
         onPressed: () => widget.catalog.toggleFavorite(widget.creator),
       ),
       if (widget.onOpenLink != null && originUrl.isNotEmpty)
@@ -368,6 +464,11 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
     final scheme = Theme.of(context).colorScheme;
     final isFav = _favorites.contains(widget.creator);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final visibleWorks = _visibleWorks;
+    final visibleIds = {for (final w in visibleWorks) w.id};
+    final selectedVisibleCount = _selected.where(visibleIds.contains).length;
+    final allVisibleSelected =
+        visibleWorks.isNotEmpty && selectedVisibleCount == visibleWorks.length;
 
     return Scaffold(
       backgroundColor: scheme.surface,
@@ -384,37 +485,37 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
                   ? VenirePageHeader(
                       title: '已选 ${_selected.length} 项',
                       showBack: true,
-                      onBack: () => setState(_selected.clear),
+                      onBack: _exitSelectionMode,
                       backTooltip: '取消选择',
                       actions: [
                         VenirePageHeaderAction(
-                          tooltip: _selected.length == _works.length
-                              ? '取消全选'
-                              : '全选当前列表',
-                          icon: _selected.length == _works.length
+                          tooltip: allVisibleSelected ? '取消全选' : '全选当前列表',
+                          icon: allVisibleSelected
                               ? Icons.deselect_rounded
                               : Icons.select_all_rounded,
                           onPressed: () => setState(() {
-                            if (_selected.length == _works.length) {
-                              _selected.clear();
+                            if (allVisibleSelected) {
+                              _selected.removeAll(visibleIds);
                             } else {
-                              _selected.addAll(_works.map((w) => w.id));
+                              _selected.addAll(visibleIds);
                             }
                           }),
                         ),
-                        if (widget.onDownloadWorks != null)
+                        if (_canDownload)
                           VenirePageHeaderAction(
                             key: const ValueKey(
                               'creator_profile_bulk_download',
                             ),
                             tooltip: '批量下载',
                             icon: Icons.download_rounded,
-                            onPressed: () => widget.onDownloadWorks!(
-                              context,
-                              _works
-                                  .where((w) => _selected.contains(w.id))
-                                  .toList(),
-                            ),
+                            onPressed: _selected.isEmpty
+                                ? null
+                                : () => _downloadSelectedWorks(
+                                    context,
+                                    visibleWorks
+                                        .where((w) => _selected.contains(w.id))
+                                        .toList(),
+                                  ),
                           ),
                       ],
                     )
@@ -434,10 +535,25 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
             ),
             if (_showProfileCard)
               SliverToBoxAdapter(child: _buildHeader(context)),
+            if (!_showAnnouncements && _localFilter.isActive)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                sliver: SliverToBoxAdapter(
+                  child: CreatorActiveFilterChips(
+                    filter: _localFilter,
+                    totalCount: _works.length,
+                    filteredCount: visibleWorks.length,
+                    onChanged: (next) => setState(() {
+                      _localFilter = next;
+                      _selected.clear();
+                    }),
+                  ),
+                ),
+              ),
             if (_showAnnouncements)
               ..._buildAnnouncementSlivers(context)
             else
-              ..._buildWorkSlivers(context),
+              ..._buildWorkSlivers(context, visibleWorks),
             SliverPadding(padding: EdgeInsets.only(bottom: bottomInset + 88)),
           ],
         ),
@@ -527,8 +643,61 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
     );
   }
 
-  List<Widget> _buildWorkSlivers(BuildContext context) {
+  Widget _buildWorkCard(
+    BuildContext context,
+    MediaWork w,
+    List<MediaWork> visibleWorks, {
+    double? forcedAspectRatio,
+  }) {
     final scheme = Theme.of(context).colorScheme;
+    final isVideo = _isVideo(w);
+    final text = _isTextPost(w);
+    final aspectRatio =
+        forcedAspectRatio ??
+        (text ? 1.4 : (w.aspectRatio > 0 ? w.aspectRatio : 0.78));
+    return VenireCreatorWorkCard(
+      key: ValueKey(w.id),
+      title: w.title,
+      subtitle: w.publishedAt == null ? null : _formatDate(w.publishedAt!),
+      aspectRatio: aspectRatio,
+      pageCount: w.pageCount,
+      attachmentCount: _fileAttachmentCount(w),
+      isVideo: isVideo,
+      selected: _selected.contains(w.id),
+      onTap: () => _openWork(context, w, visibleWorks),
+      onLongPress: _canDownload ? () => _toggleSelect(w) : null,
+      media: text
+          ? _TextPreview(text: w.description)
+          : w.previewUrl.isEmpty
+          ? ColoredBox(
+              color: scheme.surfaceContainerHighest,
+              child: VenireAutoGlyphIcon.fromIconData(
+                isVideo
+                    ? Icons.movie_outlined
+                    : Icons.insert_drive_file_outlined,
+                color: scheme.onSurfaceVariant,
+              ),
+            )
+          : CachedNetworkImage(
+              imageUrl: w.previewUrl,
+              httpHeaders: w.mediaHeaders,
+              fit: BoxFit.cover,
+              // 瀑布流卡片约 240 逻辑像素宽，按 DPR 限制解码尺寸。
+              memCacheWidth:
+                  (240 * MediaQuery.devicePixelRatioOf(context)).round(),
+              fadeInDuration: const Duration(milliseconds: 120),
+              placeholder: (_, _) =>
+                  ColoredBox(color: scheme.surfaceContainerHighest),
+              errorWidget: (_, _, _) =>
+                  ColoredBox(color: scheme.surfaceContainerHighest),
+            ),
+    );
+  }
+
+  List<Widget> _buildWorkSlivers(
+    BuildContext context,
+    List<MediaWork> visibleWorks,
+  ) {
     return [
       if (_worksError != null && _works.isEmpty)
         SliverToBoxAdapter(
@@ -556,58 +725,74 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
               title: '这里还没有${_filter.label}内容',
             ),
           ),
+        )
+      else if (!_loading && visibleWorks.isEmpty && _localFilter.isActive)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: VenireEmptyState(
+              compact: true,
+              icon: Icons.filter_alt_off_rounded,
+              title: '当前筛选条件暂无匹配作品',
+              action: TextButton(
+                onPressed: () => setState(() {
+                  _localFilter = CreatorCollectionFilter.empty;
+                  _selected.clear();
+                }),
+                child: const Text('清除筛选'),
+              ),
+            ),
+          ),
         ),
-      SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        sliver: VenireSliverMasonryGrid<MediaWork>.adaptive(
-          items: _works,
-          itemBuilder: (context, w, _) {
-            final isVideo = _isVideo(w);
-            final text = _isTextPost(w);
-            return VenireCreatorWorkCard(
-              key: ValueKey(w.id),
-              title: w.title,
-              subtitle: w.publishedAt == null
-                  ? null
-                  : _formatDate(w.publishedAt!),
-              aspectRatio: text
-                  ? 1.4
-                  : (w.aspectRatio > 0 ? w.aspectRatio : 0.78),
-              pageCount: w.pageCount,
-              attachmentCount: _fileAttachmentCount(w),
-              isVideo: isVideo,
-              selected: _selected.contains(w.id),
-              onTap: () => _openWork(context, w),
-              onLongPress: widget.onDownloadWorks == null
-                  ? null
-                  : () => _toggleSelect(w),
-              media: text
-                  ? _TextPreview(text: w.description)
-                  : w.previewUrl.isEmpty
-                  ? ColoredBox(
-                      color: scheme.surfaceContainerHighest,
-                      child: VenireAutoGlyphIcon.fromIconData(isVideo
-                            ? Icons.movie_outlined
-                            : Icons.insert_drive_file_outlined, color: scheme.onSurfaceVariant),
-                    )
-                  : CachedNetworkImage(
-                      imageUrl: w.previewUrl,
-                      httpHeaders: w.mediaHeaders,
-                      fit: BoxFit.cover,
-                      // 瀑布流卡片约 240 逻辑像素宽，按 DPR 限制解码尺寸。
-                      memCacheWidth:
-                          (240 * MediaQuery.devicePixelRatioOf(context))
-                              .round(),
-                      fadeInDuration: const Duration(milliseconds: 120),
-                      placeholder: (_, _) =>
-                          ColoredBox(color: scheme.surfaceContainerHighest),
-                      errorWidget: (_, _, _) =>
-                          ColoredBox(color: scheme.surfaceContainerHighest),
-                    ),
-            );
+      if (visibleWorks.isNotEmpty)
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          sliver: switch (_layoutMode) {
+            CreatorLayoutMode.masonry =>
+              VenireSliverMasonryGrid<MediaWork>.adaptive(
+                items: visibleWorks,
+                itemBuilder: (context, w, _) =>
+                    _buildWorkCard(context, w, visibleWorks),
+              ),
+            CreatorLayoutMode.grid => SliverLayoutBuilder(
+              builder: (context, constraints) {
+                final cols = (constraints.crossAxisExtent / 220)
+                    .floor()
+                    .clamp(2, 6);
+                return SliverGrid.builder(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: cols,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 0.76,
+                  ),
+                  itemCount: visibleWorks.length,
+                  itemBuilder: (context, index) => _buildWorkCard(
+                    context,
+                    visibleWorks[index],
+                    visibleWorks,
+                    forcedAspectRatio: 1.0,
+                  ),
+                );
+              },
+            ),
+            CreatorLayoutMode.stream => SliverList.separated(
+              itemCount: visibleWorks.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              itemBuilder: (context, index) => Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 680),
+                  child: _buildWorkCard(
+                    context,
+                    visibleWorks[index],
+                    visibleWorks,
+                    forcedAspectRatio: 1.35,
+                  ),
+                ),
+              ),
+            ),
           },
         ),
-      ),
       if (_loading)
         const SliverToBoxAdapter(
           child: Padding(

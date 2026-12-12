@@ -29,6 +29,7 @@ void registerPrismaCreatorPageHosts(ContentSourceRegistry registry) {
       ),
       name: request.name,
       onOpenWork: request.onOpenWork,
+      onDownloadWorks: request.onDownloadWorks,
       onBack: request.onBack,
     );
   });
@@ -41,6 +42,7 @@ class _PrismaCreatorProfileHost extends StatefulWidget {
     required this.creator,
     required this.name,
     this.onOpenWork,
+    this.onDownloadWorks,
     this.onBack,
   });
 
@@ -48,6 +50,7 @@ class _PrismaCreatorProfileHost extends StatefulWidget {
   final CreatorRef creator;
   final String name;
   final void Function(Object work, List<Object> all)? onOpenWork;
+  final Future<void> Function(List<Object> works)? onDownloadWorks;
   final VoidCallback? onBack;
 
   @override
@@ -90,6 +93,7 @@ class _PrismaCreatorProfileHostState extends State<_PrismaCreatorProfileHost> {
 
   @override
   Widget build(BuildContext context) {
+    final hostDownload = widget.onDownloadWorks;
     return CreatorProfilePage(
       catalog: _bridge,
       creator: widget.creator,
@@ -97,6 +101,9 @@ class _PrismaCreatorProfileHostState extends State<_PrismaCreatorProfileHost> {
       onOpenWork: _openDetail,
       onPlayVideo: (ctx, work) => _openDetail(ctx, work),
       onOpenLink: _openLink,
+      onDownloadWorks: hostDownload == null
+          ? null
+          : (_, works) => hostDownload(works),
       onBack: widget.onBack,
     );
   }
