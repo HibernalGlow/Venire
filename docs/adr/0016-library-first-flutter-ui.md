@@ -46,6 +46,12 @@
 - Flutter `SingleChildScrollView` 负责原生手势识别、滚动物理和惯性。`NestedScrollView` 用于协调两个滚动位置，刷新指示器则在达标时触发操作；两者都不能把这一整段顶端拖动交给非滚动的主图几何。`venire_bento_detail` 的 `DetailEdgeDragScrollController` 仅在手势从顶端向外起步时转发 `Drag` 生命周期，仍由原来的 `SpatialAdaptiveEngine` 和 `VenireMotion` 决定状态与吸附，不新增识别器或重写列表控件。
 - `ptilo_detail_vertical_drag_test.dart` 覆盖解码缓存键稳定、主图淡出后同手反向、点图打开阅读器以及列表滚动与顶端还原的交接。Widget 测试不替代双端实机帧时间对照。
 
+### 作品多图轮播
+
+- `VenireExpressiveCarousel` 直接复用 Flutter 官方 `CarouselView` / `CarouselView.weighted`，由 SDK 负责加权尺寸变化、超椭圆裁切、手势和吸附，不在业务页自写 `ScrollPhysics`、RenderObject 或几何停靠。
+- `venire_bento_detail` 的 `CenteredMediaCarousel` 默认使用官方 weighted `[1,8,1]`：中间页显示左、右两张收窄的超椭圆露边，首页和尾页由真实子项边界自然裁掉不存在的一侧；两页场景切换为 `[8,1]` / `[1,8]`。`MediaCarouselLayout.leading` 仅作为兼容入口保留旧的一侧主图模式。
+- `centered_media_carousel_test.dart` 检查中间页双侧 Expressive 露边、首尾切换、露边二次点击、宽度变化和兼容模式；`venire_detail_media_view_test.dart` 检查侧栏默认布局和键盘切页。
+
 ### 设置容器（避免超长瀑布）
 
 - 设置页的分区组织与预览编辑统一复用 `venire_settings_kit` 的同一组组件，业务模块不得另写容器、气泡定位或引线绘制：

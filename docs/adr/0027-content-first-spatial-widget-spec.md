@@ -76,7 +76,8 @@
   "surfaceStyle": "expressiveShape",
   "chromeMode": "ambient",
   "shapeToken": "clover4Leaf",
-  "groupId": null
+  "groupId": null,
+  "presentation": "widget"
 }
 ```
 
@@ -84,6 +85,8 @@
 - `chromeMode`: `"ambient" | "minimal" | "header"`（默认 `"header"`）
 - `shapeToken`: 可选 MD3E 形状标识（如 `"clover4Leaf"`、`"cookie7Sided"`、`"sunny"`、`"arch"`）
 - `groupId`: 可选共享底面分组 ID（相同 `groupId` 的相邻槽位由渲染层合并底面）
+- `presentation`: 可选展示形态（`"widget"` 小组件化定制/自适应界面 | `"native"` 原样设置编辑界面，默认 `"widget"`，详见 [ADR-0029](./0029-composable-settings-widgets-and-activity.md)）
+- 未知扩展字段：`VenireWidgetPlacement.fromJson` / `toJson` 与 Rust `sanitize_widget_boards_value` 均须无损保留未建模字段，保障跨版本兼容。
 
 ## Material 3 Expressive 双轨形态准则（Google 官方指南对齐）
 
