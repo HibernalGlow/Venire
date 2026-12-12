@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'package:media_kit/media_kit.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:venire_media_player/src/controller/media_kit_runtime.dart';
 
 typedef ScreenshotDirectoryResolver = Future<String> Function();
 
@@ -135,8 +136,8 @@ class VideoPosterService {
           try {
             await disk.writeAsBytes(bytes, flush: true);
           } on FileSystemException {
-        // Ignore partial cache file and regenerate.
-      }
+            // Ignore partial cache file and regenerate.
+          }
           _remember(key, bytes);
         }
         return bytes;
@@ -159,7 +160,7 @@ class VideoPosterService {
   }
 
   Future<Uint8List?> _captureBytes(String videoPath) async {
-    MediaKit.ensureInitialized();
+    initializeVenireMediaKit();
     final player = _player ??= Player(
       configuration: const PlayerConfiguration(title: 'venire-video-poster'),
     );

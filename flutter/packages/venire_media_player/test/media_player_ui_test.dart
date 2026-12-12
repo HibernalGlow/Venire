@@ -40,7 +40,10 @@ class _UiTransport implements VideoTransport {
   @override
   Stream<bool> get completedStream => const Stream<bool>.empty();
   @override
-  Stream<VideoEnginePhase> get phaseStream => const Stream<VideoEnginePhase>.empty();
+  Stream<VideoEnginePhase> get phaseStream =>
+      const Stream<VideoEnginePhase>.empty();
+  @override
+  Stream<bool> get bufferingStream => const Stream<bool>.empty();
 
   @override
   VideoMetadata get metadata => const VideoMetadata(
@@ -56,7 +59,11 @@ class _UiTransport implements VideoTransport {
   @override
   Duration get duration => _duration;
   @override
+  Duration get bufferedPosition => Duration.zero;
+  @override
   bool get isPlaying => playing;
+  @override
+  bool get isBuffering => false;
   @override
   bool get isSeeking => false;
   @override
@@ -158,6 +165,82 @@ class _UiTransport implements VideoTransport {
 }
 
 void main() {
+  testWidgets('Fushi Desktop handoff pauses only after a successful open', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final transport = _UiTransport(playing: true);
+    final desktop = _DesktopPlayerProbe();
+    const source = 'https://example.invalid/fixture.mp4';
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(splashFactory: NoSplash.splashFactory),
+        home: Scaffold(
+          body: VideoPageSurface(
+            target: VideoPageTarget(
+              sourcePath: source,
+              entryName: 'fixture.mp4',
+              pageIndex: 0,
+              progressKey: 'fushi-desktop-fixture',
+              resolveDirectPath: () async => source,
+              readBytes: () async => null,
+              headers: const {'Referer': 'https://example.invalid/'},
+            ),
+            settings: const VideoPageSettings(controlsPinned: true),
+            backend: _TestBackend('rossi.test', () => transport),
+            onBackendChanged: (_) {},
+            fushiDesktopPlayer: desktop,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(transport.playing, isTrue);
+    Finder action(String label) => find.byWidgetPredicate(
+      (widget) => widget is M3EIconButton && widget.semanticLabel == label,
+    );
+    expect(action('Switch to Fushi'), findsOneWidget);
+
+    final button = action('Open in Fushi Desktop');
+    final confirm = find.text('Import and play');
+    Future<void> showConfirmation() async {
+      await tester.tap(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 650));
+      expect(confirm, findsOneWidget);
+    }
+
+    await showConfirmation();
+    await tester.tap(find.text('Cancel'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 650));
+    expect(desktop.openCount, 0);
+    expect(transport.playing, isTrue);
+
+    await showConfirmation();
+    await tester.tap(confirm);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 650));
+    expect(desktop.openCount, 1);
+    expect(transport.playing, isTrue);
+    expect(find.textContaining('Could not open the video'), findsOneWidget);
+
+    desktop.fail = false;
+    await transport.seek(const Duration(seconds: 37));
+    await tester.pump();
+    await showConfirmation();
+    await tester.tap(confirm);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 650));
+    expect(desktop.openCount, 2);
+    expect(desktop.source, source);
+    expect(desktop.position, const Duration(seconds: 37));
+    expect(desktop.headers, const {'Referer': 'https://example.invalid/'});
+    expect(transport.playing, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final brightness in <Brightness>[Brightness.light, Brightness.dark]) {
     testWidgets(
       'Overlay renders Expressive widgets in ${brightness.name} mode and exposes low-freq menu',
@@ -246,53 +329,54 @@ void main() {
     );
   }
 
-  testWidgets('Wavy track plays dynamically and switches to flat on reduced motion', (
-    tester,
-  ) async {
-    final transport = _UiTransport(playing: true);
-    final controller = ReaderVideoController(
-      host: _UiHost(),
-      progressKey: 'wavy-test',
-      transport: transport,
-    );
-    await controller.attach(transport);
-    final panels = VideoPanelController();
+  testWidgets(
+    'Wavy track plays dynamically and switches to flat on reduced motion',
+    (tester) async {
+      final transport = _UiTransport(playing: true);
+      final controller = ReaderVideoController(
+        host: _UiHost(),
+        progressKey: 'wavy-test',
+        transport: transport,
+      );
+      await controller.attach(transport);
+      final panels = VideoPanelController();
 
-    Widget buildApp({required bool disableAnimations}) => MediaQuery(
-      data: MediaQueryData(disableAnimations: disableAnimations),
-      child: MaterialApp(
-        theme: ThemeData(useMaterial3: true),
-        home: Scaffold(
-          body: VideoControlOverlay(
-            snapshot: controller.snapshot,
-            controller: controller,
-            labels: const VideoLabels(),
-            pinned: true,
-            panelsOpen: panels,
-            onTogglePin: () {},
+      Widget buildApp({required bool disableAnimations}) => MediaQuery(
+        data: MediaQueryData(disableAnimations: disableAnimations),
+        child: MaterialApp(
+          theme: ThemeData(useMaterial3: true),
+          home: Scaffold(
+            body: VideoControlOverlay(
+              snapshot: controller.snapshot,
+              controller: controller,
+              labels: const VideoLabels(),
+              pinned: true,
+              panelsOpen: panels,
+              onTogglePin: () {},
+            ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.pumpWidget(buildApp(disableAnimations: false));
-    await tester.pump(const Duration(milliseconds: 120));
-    final wavySlider = tester.widget<M3ESlider>(
-      find.byKey(const ValueKey('video-progress-bar')),
-    );
-    expect(wavySlider.wavy, isTrue);
+      await tester.pumpWidget(buildApp(disableAnimations: false));
+      await tester.pump(const Duration(milliseconds: 120));
+      final wavySlider = tester.widget<M3ESlider>(
+        find.byKey(const ValueKey('video-progress-bar')),
+      );
+      expect(wavySlider.wavy, isTrue);
 
-    await tester.pumpWidget(buildApp(disableAnimations: true));
-    await tester.pumpAndSettle();
-    final flatSlider = tester.widget<M3ESlider>(
-      find.byKey(const ValueKey('video-progress-bar')),
-    );
-    expect(flatSlider.wavy, isFalse);
+      await tester.pumpWidget(buildApp(disableAnimations: true));
+      await tester.pumpAndSettle();
+      final flatSlider = tester.widget<M3ESlider>(
+        find.byKey(const ValueKey('video-progress-bar')),
+      );
+      expect(flatSlider.wavy, isFalse);
 
-    panels.dispose();
-    controller.dispose();
-    await transport.close();
-  });
+      panels.dispose();
+      controller.dispose();
+      await transport.close();
+    },
+  );
 
   for (final size in const <Size>[Size(320, 640), Size(900, 600)]) {
     testWidgets(
@@ -310,8 +394,16 @@ void main() {
           progressKey: 'shell-test',
           transport: transport,
           playlist: const <MediaPlaylistItem>[
-            MediaPlaylistItem(id: '1', title: 'Alpha Clip', source: '/tmp/1.mp4'),
-            MediaPlaylistItem(id: '2', title: 'Beta Clip', source: '/tmp/2.mp4'),
+            MediaPlaylistItem(
+              id: '1',
+              title: 'Alpha Clip',
+              source: '/tmp/1.mp4',
+            ),
+            MediaPlaylistItem(
+              id: '2',
+              title: 'Beta Clip',
+              source: '/tmp/2.mp4',
+            ),
           ],
           currentPlaylistIndex: 0,
           onPlaylistItemRequested: (index, _) => switched.add(index),
@@ -331,7 +423,10 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
-            theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.indigo),
+            theme: ThemeData(
+              useMaterial3: true,
+              colorSchemeSeed: Colors.indigo,
+            ),
             home: VenireMediaPlayerShell(
               controller: controller,
               historyEntries: history,
@@ -343,10 +438,8 @@ void main() {
 
         final navigation = find.byType(VenireFloatingNavigation);
         expect(navigation, findsOneWidget);
-        Finder destination(String label) => find.descendant(
-          of: navigation,
-          matching: find.byTooltip(label),
-        );
+        Finder destination(String label) =>
+            find.descendant(of: navigation, matching: find.byTooltip(label));
         const labels = VideoLabels();
         await tester.tap(destination(labels.playlist));
         await tester.pumpAndSettle();
@@ -621,8 +714,86 @@ void main() {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)),
       );
-      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 3));
     },
+  );
+  testWidgets(
+    'WebView network playback releases the native transport and can switch back',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final transports = <_UiTransport>[];
+      final native = _TestBackend('rossi.test', () {
+        final transport = _UiTransport(playing: false);
+        transports.add(transport);
+        return transport;
+      });
+      const source = 'https://video.example.invalid/clip.mp4';
+      final target = VideoPageTarget(
+        sourcePath: source,
+        entryName: 'clip.mp4',
+        pageIndex: 0,
+        progressKey: 'webview-switch-test',
+        resolveDirectPath: () async => source,
+        readBytes: () async => null,
+      );
+      Future<void> switchTo(MediaPlayerBackendKind kind) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: VideoPageSurface(
+                target: target,
+                backend: native,
+                settings: VideoPageSettings(
+                  playerBackend: kind,
+                  autoplay: false,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+      }
+
+      await switchTo(MediaPlayerBackendKind.rossi);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+      expect(transports, hasLength(1));
+      expect(transports.single.isClosed, isFalse);
+      await switchTo(MediaPlayerBackendKind.webview);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump();
+      expect(find.byType(WebViewVideoSurface), findsOneWidget);
+      expect(find.byType(VideoControlOverlay), findsOneWidget);
+      expect(transports, hasLength(1));
+      expect(transports.single.isClosed, isTrue);
+      expect(
+        ActiveVideoScope.instance.controller?.snapshot.backendId,
+        'webview.html5',
+      );
+      await switchTo(MediaPlayerBackendKind.rossi);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump();
+      expect(find.byType(WebViewVideoSurface), findsNothing);
+      expect(transports, hasLength(2));
+      expect(transports.last.isClosed, isFalse);
+      expect(
+        ActiveVideoScope.instance.controller?.snapshot.backendId,
+        'rossi.test',
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(seconds: 3));
+    },
+    // Avoid instantiating a real native platform view in the widget test.
+    variant: const TargetPlatformVariant({TargetPlatform.linux}),
   );
 }
 
@@ -638,4 +809,28 @@ class _TestBackend implements MediaPlayerBackend {
 
   @override
   VideoTransport createTransport() => _factory();
+}
+
+class _DesktopPlayerProbe extends FushiDesktopPlayer {
+  int openCount = 0;
+  bool fail = true;
+  String? source;
+  Duration? position;
+  Map<String, String>? headers;
+
+  @override
+  bool get isSupported => true;
+
+  @override
+  Future<void> open({
+    required String source,
+    required Duration? position,
+    Map<String, String> headers = const {},
+  }) async {
+    openCount++;
+    this.source = source;
+    this.position = position;
+    this.headers = headers;
+    if (fail) throw const FushiDesktopOpenException();
+  }
 }

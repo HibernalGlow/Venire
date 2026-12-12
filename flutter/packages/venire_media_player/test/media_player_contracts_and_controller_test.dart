@@ -74,6 +74,8 @@ class _FakeTransport implements VideoTransport {
   Stream<bool> get completedStream => const Stream<bool>.empty();
   @override
   Stream<VideoEnginePhase> get phaseStream => const Stream<VideoEnginePhase>.empty();
+  @override
+  Stream<bool> get bufferingStream => const Stream<bool>.empty();
 
   @override
   VideoMetadata get metadata => VideoMetadata(
@@ -92,7 +94,11 @@ class _FakeTransport implements VideoTransport {
   @override
   Duration get duration => _duration;
   @override
+  Duration get bufferedPosition => Duration.zero;
+  @override
   bool get isPlaying => _playing;
+  @override
+  bool get isBuffering => false;
   @override
   bool get isSeeking => false;
   @override

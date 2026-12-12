@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:fushi_video_player/fushi_video_player.dart';
 
 import 'package:venire_media_player/src/controller/mpv_video_transport.dart';
+import 'package:venire_media_player/src/controller/webview_video_transport.dart';
 import 'package:venire_media_player/src/fushi/fushi_host_transport.dart';
 
 /// Open capability descriptors and engine adapter boundaries for shared media playback.
@@ -158,10 +159,18 @@ enum MediaPlayerBackendKind {
 
   /// Fushi playback backend (`fushi.host_port` when a live Fushi controller port
   /// is registered; otherwise `fushi.mpv_compat` fallback).
-  fushi;
+  fushi,
 
-  static MediaPlayerBackendKind parse(String? raw) =>
-      raw == 'fushi' ? MediaPlayerBackendKind.fushi : MediaPlayerBackendKind.rossi;
+  /// Emergency fallback that plays the network source in the platform WebView
+  /// (WKWebView / Chromium) instead of the in-process libmpv engine. Used when
+  /// the native engine cannot decode or crashes; no per-site adapter required.
+  webview;
+
+  static MediaPlayerBackendKind parse(String? raw) => switch (raw) {
+    'fushi' => MediaPlayerBackendKind.fushi,
+    'webview' || 'web' => MediaPlayerBackendKind.webview,
+    _ => MediaPlayerBackendKind.rossi,
+  };
 }
 
 /// Process-wide registration slot allowing a Fushi host app to inject its live
@@ -276,6 +285,8 @@ MediaPlayerBackend resolveMediaPlayerBackend({
           deinterlace: deinterlace,
         ),
       );
+    case MediaPlayerBackendKind.webview:
+      return const WebViewMediaPlayerBackend();
   }
 }
 
@@ -481,11 +492,14 @@ abstract class VideoTransport {
   Stream<Duration> get durationStream;
   Stream<bool> get completedStream;
   Stream<VideoEnginePhase> get phaseStream;
+  Stream<bool> get bufferingStream => const Stream<bool>.empty();
 
   VideoMetadata get metadata;
   Duration get position;
   Duration get duration;
+  Duration get bufferedPosition => Duration.zero;
   bool get isPlaying;
+  bool get isBuffering => false;
   bool get isSeeking;
 
   Future<void> open(

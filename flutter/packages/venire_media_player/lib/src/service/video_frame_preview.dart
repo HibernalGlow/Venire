@@ -100,6 +100,7 @@ class VideoFramePreviewProvider {
     required VideoTransport Function() createPreviewTransport,
     VideoFrameCache? cache,
     this.cacheDirOverride,
+    this.cacheDirectoryResolver,
     this.idleDispose = const Duration(minutes: 1),
   }) : _createTransport = createPreviewTransport,
        cache = cache ?? VideoFrameCache();
@@ -107,6 +108,7 @@ class VideoFramePreviewProvider {
   final VideoTransport Function() _createTransport;
   final VideoFrameCache cache;
   final String? cacheDirOverride;
+  final Future<String> Function()? cacheDirectoryResolver;
   final Duration idleDispose;
 
   static const Duration _openTimeout = Duration(seconds: 5);
@@ -137,9 +139,8 @@ class VideoFramePreviewProvider {
   }
 
   Future<Directory> _createCacheDir() async {
-    final base = cacheDirOverride == null
-        ? await getTemporaryDirectory()
-        : Directory(cacheDirOverride!);
+    final path = cacheDirOverride ?? await cacheDirectoryResolver?.call();
+    final base = path == null ? await getTemporaryDirectory() : Directory(path);
     await base.create(recursive: true);
     return base.createTemp('venire-video-previews-');
   }

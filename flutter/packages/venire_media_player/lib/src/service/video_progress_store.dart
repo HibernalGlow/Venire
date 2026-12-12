@@ -67,10 +67,12 @@ abstract interface class VideoProgressStore {
 class SharedPreferencesVideoProgressStore implements VideoProgressStore {
   SharedPreferencesVideoProgressStore({
     this.namespace = 'venire.video.progress',
+    this.writeDebounce = const Duration(seconds: 2),
   });
 
   static const int _maxEntries = 400;
   final String namespace;
+  final Duration writeDebounce;
   final Map<String, VideoProgressEntry> _cache = <String, VideoProgressEntry>{};
   Timer? _coalesce;
   bool _loading = false;
@@ -109,7 +111,7 @@ class SharedPreferencesVideoProgressStore implements VideoProgressStore {
     _cache[key] = entry;
     if (_cache.length > _maxEntries) _trim();
     _coalesce?.cancel();
-    _coalesce = Timer(const Duration(milliseconds: 500), _write);
+    _coalesce = Timer(writeDebounce, _write);
   }
 
   void _trim() {
@@ -222,11 +224,14 @@ class SharedPreferencesMediaPlaybackHistoryStore
   SharedPreferencesMediaPlaybackHistoryStore({
     this.namespace = 'venire.video.history',
     this.maxEntries = 100,
+    this.writeDebounce = const Duration(seconds: 2),
   });
 
   final String namespace;
   final int maxEntries;
+  final Duration writeDebounce;
   List<MediaPlaybackHistoryEntry>? _items;
+  Timer? _coalesce;
 
   Future<List<MediaPlaybackHistoryEntry>> _loadAll() async {
     if (_items != null) return _items!;
@@ -261,19 +266,36 @@ class SharedPreferencesMediaPlaybackHistoryStore
     if (all.length > maxEntries) {
       all.removeRange(maxEntries, all.length);
     }
-    await _persist(all);
+    _coalesce?.cancel();
+    _coalesce = Timer(writeDebounce, () {
+      final current = _items;
+      if (current != null) unawaited(_persist(current));
+    });
+  }
+
+  Future<void> flush() async {
+    _coalesce?.cancel();
+    _coalesce = null;
+    final current = _items;
+    if (current != null) {
+      await _persist(current);
+    }
   }
 
   @override
   Future<void> remove(String key) async {
     final all = await _loadAll();
     all.removeWhere((e) => e.key == key);
+    _coalesce?.cancel();
+    _coalesce = null;
     await _persist(all);
   }
 
   @override
   Future<void> clear() async {
     _items = <MediaPlaybackHistoryEntry>[];
+    _coalesce?.cancel();
+    _coalesce = null;
     await _persist(_items!);
   }
 

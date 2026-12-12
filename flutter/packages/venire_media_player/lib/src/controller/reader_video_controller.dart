@@ -7,6 +7,9 @@ import 'package:flutter/foundation.dart';
 import 'package:fushi_video_player/fushi_video_player.dart';
 
 import 'package:venire_media_player/src/contracts/media_player_contracts.dart';
+import 'package:venire_media_player/src/fushi/fushi_host_transport.dart';
+
+part 'fushi_video_interactions.dart';
 
 enum ReaderVideoLoopMode {
   list,
@@ -37,6 +40,8 @@ class ReaderVideoSnapshot {
     required this.seekMode,
     required this.active,
     this.phase = VideoEnginePhase.idle,
+    this.buffering = false,
+    this.bufferedPosition = Duration.zero,
     this.abLoop,
     this.audioOnly = false,
     this.failureReason,
@@ -75,6 +80,8 @@ class ReaderVideoSnapshot {
   final bool seekMode;
   final bool active;
   final VideoEnginePhase phase;
+  final bool buffering;
+  final Duration bufferedPosition;
   final VideoAbLoop? abLoop;
   final bool audioOnly;
   final String? failureReason;
@@ -86,8 +93,8 @@ class ReaderVideoSnapshot {
 
   MediaPlaylistItem? get currentItem =>
       currentPlaylistIndex >= 0 && currentPlaylistIndex < playlist.length
-          ? playlist[currentPlaylistIndex]
-          : null;
+      ? playlist[currentPlaylistIndex]
+      : null;
 
   bool get hasNextItem =>
       currentPlaylistIndex >= 0 && currentPlaylistIndex + 1 < playlist.length;
@@ -112,10 +119,13 @@ class ReaderVideoSnapshot {
     bool? seekMode,
     bool? active,
     VideoEnginePhase? phase,
+    bool? buffering,
+    Duration? bufferedPosition,
     VideoAbLoop? abLoop,
     bool clearAbLoop = false,
     bool? audioOnly,
     String? failureReason,
+    bool clearFailureReason = false,
     List<MediaPlaylistItem>? playlist,
     int? currentPlaylistIndex,
     bool? isFullscreen,
@@ -135,9 +145,11 @@ class ReaderVideoSnapshot {
     seekMode: seekMode ?? this.seekMode,
     active: active ?? this.active,
     phase: phase ?? this.phase,
+    buffering: buffering ?? this.buffering,
+    bufferedPosition: bufferedPosition ?? this.bufferedPosition,
     abLoop: clearAbLoop ? null : (abLoop ?? this.abLoop),
     audioOnly: audioOnly ?? this.audioOnly,
-    failureReason: failureReason ?? this.failureReason,
+    failureReason: clearFailureReason ? null : (failureReason ?? this.failureReason),
     playlist: playlist ?? this.playlist,
     currentPlaylistIndex: currentPlaylistIndex ?? this.currentPlaylistIndex,
     isFullscreen: isFullscreen ?? this.isFullscreen,
@@ -158,6 +170,9 @@ class ReaderVideoSnapshot {
       other.seekMode == seekMode &&
       other.active == active &&
       other.phase == phase &&
+      other.buffering == buffering &&
+      other.bufferedPosition == bufferedPosition &&
+      other.failureReason == failureReason &&
       other.abLoop?.a == abLoop?.a &&
       other.abLoop?.b == abLoop?.b &&
       other.audioOnly == audioOnly &&
@@ -168,7 +183,7 @@ class ReaderVideoSnapshot {
       listEquals(other.chapters, chapters);
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll(<Object?>[
     playing,
     currentTime,
     duration,
@@ -179,6 +194,9 @@ class ReaderVideoSnapshot {
     seekMode,
     active,
     phase,
+    buffering,
+    bufferedPosition,
+    failureReason,
     abLoop?.a,
     abLoop?.b,
     audioOnly,
@@ -187,7 +205,7 @@ class ReaderVideoSnapshot {
     backendId,
     Object.hashAll(playlist),
     Object.hashAll(chapters),
-  );
+  ]);
 }
 
 ({double min, double max, double step}) normalizePlaybackRateRuntime({
@@ -294,6 +312,7 @@ class ReaderVideoController extends ChangeNotifier {
   ReaderVideoSnapshot _snapshot = ReaderVideoSnapshot.empty;
   Timer? _progressTimer;
   double _previousPlaybackRate = 1.0;
+  double? _fushiHoldOriginalRate;
   bool _endedFired = false;
   final List<StreamSubscription<dynamic>> _subs =
       <StreamSubscription<dynamic>>[];
@@ -301,6 +320,7 @@ class ReaderVideoController extends ChangeNotifier {
   bool _disposed = false;
   bool _advancingPlaylist = false;
   Duration? _pointA;
+  late final _FushiJumpSession _fushiJumps = _FushiJumpSession(this);
 
   /// Fushi-derived seek reconciliation tracker (`SeekKind.restore` / `SeekKind.plain`).
   late final SeekTracker seekTracker = SeekTracker(
@@ -369,7 +389,10 @@ class ReaderVideoController extends ChangeNotifier {
         duration: transport.duration,
         currentTime: transport.position,
         playing: transport.isPlaying,
+        buffering: transport.isBuffering,
+        bufferedPosition: transport.bufferedPosition,
         chapters: List<VideoChapter>.unmodifiable(transport.metadata.chapters),
+        clearFailureReason: true,
         active: true,
       ),
     );
@@ -378,13 +401,25 @@ class ReaderVideoController extends ChangeNotifier {
         _update(_snapshot.copyWith(playing: p));
       }),
     );
+    _subs.add(
+      transport.bufferingStream.listen((b) {
+        _update(
+          _snapshot.copyWith(
+            buffering: b,
+            bufferedPosition: transport.bufferedPosition,
+          ),
+        );
+      }),
+    );
     _subs.add(transport.positionStream.listen(_onPosition));
     _subs.add(
       transport.durationStream.listen(
         (d) => _update(
           _snapshot.copyWith(
             duration: d,
-            chapters: List<VideoChapter>.unmodifiable(transport.metadata.chapters),
+            chapters: List<VideoChapter>.unmodifiable(
+              transport.metadata.chapters,
+            ),
           ),
         ),
       ),
@@ -403,10 +438,15 @@ class ReaderVideoController extends ChangeNotifier {
         (phase) => _update(
           _snapshot.copyWith(
             phase: phase,
-            chapters: List<VideoChapter>.unmodifiable(transport.metadata.chapters),
+            playing: phase == VideoEnginePhase.failed ? false : null,
+            buffering: phase == VideoEnginePhase.failed ? false : null,
+            chapters: List<VideoChapter>.unmodifiable(
+              transport.metadata.chapters,
+            ),
             failureReason: phase == VideoEnginePhase.failed
                 ? transport.failureReason
                 : null,
+            clearFailureReason: phase != VideoEnginePhase.failed,
           ),
         ),
       ),
@@ -449,7 +489,12 @@ class ReaderVideoController extends ChangeNotifier {
       position = ab.a;
     }
     _lastReported = position;
-    _update(_snapshot.copyWith(currentTime: position));
+    _update(
+      _snapshot.copyWith(
+        currentTime: position,
+        bufferedPosition: _transport?.bufferedPosition,
+      ),
+    );
   }
 
   void _onEnded() {
@@ -501,10 +546,7 @@ class ReaderVideoController extends ChangeNotifier {
 
   void flushProgress() => _reportProgress();
 
-  void setPlaylist(
-    List<MediaPlaylistItem> items, {
-    int currentIndex = 0,
-  }) {
+  void setPlaylist(List<MediaPlaylistItem> items, {int currentIndex = 0}) {
     final nextIndex = items.isEmpty
         ? -1
         : currentIndex.clamp(0, items.length - 1);
@@ -584,8 +626,11 @@ class ReaderVideoController extends ChangeNotifier {
     }
   }
 
-  Future<bool> seekFraction(double fraction) =>
-      seek(_snapshot.duration * fraction.clamp(0.0, 1.0));
+  Future<bool> seekFraction(double fraction) {
+    final target = _snapshot.duration * fraction.clamp(0.0, 1.0);
+    if (!hasFushiTools) return seek(target);
+    return _fushiJumps.seekTimeline(target);
+  }
 
   Future<bool> seekRelative(Duration delta) async {
     final t = _transport;
@@ -652,14 +697,24 @@ class ReaderVideoController extends ChangeNotifier {
     if (t == null) return false;
     if (t.metadata.chapters.isEmpty) return false;
     _endedFired = false;
+    final origin = _snapshot.currentTime;
     await t.jumpChapter(direction);
-    _update(_snapshot.copyWith(currentTime: _clampToRange(t.position)));
+    final landed = _clampToRange(t.position);
+    _update(_snapshot.copyWith(currentTime: landed));
+    if (hasFushiTools) _fushiJumps.record(origin, landed, JumpSource.chapter);
     return true;
   }
 
   /// Seeks directly to a container [VideoChapter] boundary.
-  Future<bool> jumpToChapter(VideoChapter chapter) =>
-      seek(_clampToRange(chapter.at));
+  Future<bool> jumpToChapter(VideoChapter chapter) async {
+    final origin = _snapshot.currentTime;
+    final target = _clampToRange(chapter.at);
+    final landed = await seek(target);
+    if (landed && hasFushiTools) {
+      _fushiJumps.record(origin, target, JumpSource.chapter);
+    }
+    return landed;
+  }
 
   Future<bool> nextChapter() => jumpChapter(1);
 
@@ -691,11 +746,18 @@ class ReaderVideoController extends ChangeNotifier {
     return snapped.clamp(s.minimumPlaybackRate, s.maximumPlaybackRate);
   }
 
-  Future<bool> setPlaybackRate(double rate) async {
+  Future<bool> setPlaybackRate(double rate) {
+    _fushiHoldOriginalRate = null;
+    return _applyPlaybackRate(rate);
+  }
+
+  void _notifyFushiJump() => notifyListeners();
+
+  Future<bool> _applyPlaybackRate(double rate, {bool temporary = false}) async {
     final t = _transport;
-    if (t == null) return false;
+    if (_disposed || t == null) return false;
     final clamped = clampPlaybackRate(rate);
-    if (clamped != 1.0) {
+    if (!temporary && clamped != 1.0) {
       _previousPlaybackRate = clamped;
     }
     _update(_snapshot.copyWith(playbackRate: clamped));

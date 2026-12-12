@@ -15,6 +15,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <application
+        android:networkSecurityConfig="@xml/video_loopback_network_security"
         android:label="Venire"
         android:name=".VenireApplication"
         android:icon="@mipmap/ic_launcher"

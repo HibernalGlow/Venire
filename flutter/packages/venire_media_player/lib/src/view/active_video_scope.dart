@@ -58,8 +58,11 @@ class VideoLabels {
     this.subBottom = 'Bottom margin',
     this.subLargeYellow = 'Large yellow',
     this.cannotPlay = 'Unable to play media',
+    this.retry = 'Retry',
+    this.buffering = 'Buffering...',
     this.switchToRossi = 'Switch to Rossi',
     this.switchToFushi = 'Switch to Fushi',
+    this.switchToWebView = 'Switch to WebView',
     this.noBytes = 'No playable bytes or path',
     this.notAvailable = '—',
     this.duration = 'Duration',
@@ -126,8 +129,11 @@ class VideoLabels {
   final String subBottom;
   final String subLargeYellow;
   final String cannotPlay;
+  final String retry;
+  final String buffering;
   final String switchToRossi;
   final String switchToFushi;
+  final String switchToWebView;
   final String noBytes;
   final String notAvailable;
   final String duration;

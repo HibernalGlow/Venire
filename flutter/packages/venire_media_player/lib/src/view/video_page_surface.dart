@@ -8,14 +8,17 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:fushi_video_player/fushi_video_player.dart';
-import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
+import 'package:venire_media_player/i18n/strings.g.dart';
 import 'package:venire_media_player/src/contracts/media_player_contracts.dart';
+import 'package:venire_media_player/src/controller/media_kit_runtime.dart';
 import 'package:venire_media_player/src/controller/mpv_video_transport.dart';
 import 'package:venire_media_player/src/controller/reader_video_controller.dart';
 import 'package:venire_media_player/src/controller/video_action_dispatch.dart';
+import 'package:venire_media_player/src/controller/webview_video_transport.dart';
+import 'package:venire_media_player/src/fushi/fushi_desktop_player.dart';
 import 'package:venire_media_player/src/fushi/fushi_host_transport.dart';
 import 'package:venire_media_player/src/service/video_frame_preview.dart';
 import 'package:venire_media_player/src/service/video_materializer.dart';
@@ -29,78 +32,13 @@ import 'package:venire_media_player/src/view/media_playlist_sheet.dart';
 import 'package:venire_media_player/src/view/reader_video_controls_scope.dart';
 import 'package:venire_media_player/src/view/video_control_overlay.dart';
 import 'package:venire_media_player/src/view/video_info_sheet.dart';
+import 'package:venire_media_player/src/view/webview_video_surface.dart';
 
+part 'parts/video_page_configuration_part.dart';
 part 'parts/video_page_controls_part.dart';
-
-class VideoPageTarget {
-  const VideoPageTarget({
-    required this.sourcePath,
-    required this.entryName,
-    required this.pageIndex,
-    required this.progressKey,
-    required this.resolveDirectPath,
-    required this.readBytes,
-    this.sizeBytes = 0,
-    this.siblingEntryNames = const <String>[],
-    this.headers = const <String, String>{},
-  });
-
-  final String sourcePath;
-  final String entryName;
-  final int pageIndex;
-  final String progressKey;
-  final Future<String?> Function() resolveDirectPath;
-  final Future<Uint8List?> Function() readBytes;
-  final int sizeBytes;
-  final List<String> siblingEntryNames;
-
-  /// 网络流（http/https）请求头，如 Referer / Cookie。
-  final Map<String, String> headers;
-
-  bool get playable => true;
-}
-
-bool _isNetworkPath(String path) {
-  final lower = path.trim().toLowerCase();
-  return lower.startsWith('http://') ||
-      lower.startsWith('https://') ||
-      lower.startsWith('rtsp://') ||
-      lower.startsWith('rtmp://') ||
-      lower.startsWith('rtmps://') ||
-      lower.startsWith('mms://') ||
-      lower.startsWith('udp://') ||
-      lower.startsWith('rtp://');
-}
-
-class VideoPageSettings {
-  const VideoPageSettings({
-    this.autoplay = true,
-    this.controlsPinned = false,
-    this.hardwareDecode = true,
-    this.minRate = 0.25,
-    this.maxRate = 16,
-    this.rateStep = 0.25,
-    this.subtitleStyle = const VideoSubtitleStyle(),
-    this.autoHideMilliseconds = 3000,
-    this.volumePercent = 100,
-    this.deinterlace = false,
-    this.reduceMotion = false,
-    this.playerBackend = MediaPlayerBackendKind.rossi,
-  });
-
-  final bool autoplay;
-  final bool controlsPinned;
-  final bool hardwareDecode;
-  final double minRate;
-  final double maxRate;
-  final double rateStep;
-  final VideoSubtitleStyle subtitleStyle;
-  final int autoHideMilliseconds;
-  final int volumePercent;
-  final bool deinterlace;
-  final bool reduceMotion;
-  final MediaPlayerBackendKind playerBackend;
-}
+part 'parts/video_page_fushi_desktop_part.dart';
+part 'parts/video_page_fushi_tools_part.dart';
+part 'parts/video_page_webview_part.dart';
 
 class VideoPageSurface extends StatefulWidget {
   const VideoPageSurface({
@@ -109,6 +47,9 @@ class VideoPageSurface extends StatefulWidget {
     this.labels = const VideoLabels(),
     this.settings = const VideoPageSettings(),
     this.materializer,
+    this.cacheDirectoryResolver,
+    this.onDownload,
+    this.onRevealDownload,
     this.progressStore,
     this.historyStore,
     this.screenshotDirResolver,
@@ -131,6 +72,7 @@ class VideoPageSurface extends StatefulWidget {
     this.enableFramePreview = true,
     this.backend,
     this.onBackendChanged,
+    this.fushiDesktopPlayer = const FushiDesktopPlayer(),
     this.onControlsPinnedChanged,
     this.participatesInReaderBindings = true,
   });
@@ -139,6 +81,9 @@ class VideoPageSurface extends StatefulWidget {
   final VideoLabels labels;
   final VideoPageSettings settings;
   final VideoMaterializer? materializer;
+  final Future<String> Function()? cacheDirectoryResolver;
+  final Future<String?> Function()? onDownload;
+  final ValueChanged<String>? onRevealDownload;
   final VideoProgressStore? progressStore;
   final MediaPlaybackHistoryStore? historyStore;
   final ScreenshotDirectoryResolver? screenshotDirResolver;
@@ -162,6 +107,7 @@ class VideoPageSurface extends StatefulWidget {
   final bool enableFramePreview;
   final MediaPlayerBackend? backend;
   final ValueChanged<MediaPlayerBackendKind>? onBackendChanged;
+  final FushiDesktopPlayer? fushiDesktopPlayer;
   final ValueChanged<bool>? onControlsPinnedChanged;
 
   /// Whether this surface owns global host bindings while it is active.
@@ -200,6 +146,8 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
   String? _materializedPath;
   ReaderVideoSnapshot? _switchSnapshot;
   bool _claimed = false;
+  bool _openingFushiDesktop = false;
+  bool _downloadingVideo = false;
   ReaderVideoControlsScope? _bottomControlsScope;
   final Object _scrubPanel = Object();
 
@@ -279,7 +227,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     if (targetChanged) {
       _switchSnapshot = null;
     } else if (backendChanged) {
-      final snapshot = _controller?.snapshot;
+      final snapshot = _controller?.backendHandoffSnapshot;
       if (snapshot != null &&
           snapshot.duration > Duration.zero &&
           snapshot.phase != VideoEnginePhase.failed) {
@@ -329,22 +277,26 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     try {
       resetVideoSubtitleActionState();
       final backend =
-          widget.backend ??
-          resolveMediaPlayerBackend(
-            kind: settings.playerBackend,
-            hardwareDecode: settings.hardwareDecode,
-            deinterlace: settings.deinterlace,
-          );
+          settings.playerBackend == MediaPlayerBackendKind.webview &&
+                  widget.backend is! WebViewMediaPlayerBackend
+              ? const WebViewMediaPlayerBackend()
+              : widget.backend ??
+                    resolveMediaPlayerBackend(
+                      kind: settings.playerBackend,
+                      hardwareDecode: settings.hardwareDecode,
+                      deinterlace: settings.deinterlace,
+                    );
       if (backend is MpvMediaPlayerBackend ||
           backend is FushiExtractedMediaBackend ||
           backend is FushiCompatMediaBackend) {
-        MediaKit.ensureInitialized();
+        initializeVenireMediaKit();
       }
       final transport = _transport = backend.createTransport();
       if (transport is MpvVideoTransport) {
         transport.tracksRevision.addListener(_onTracksChanged);
         transport.videoController;
       } else if (transport is FushiHostVideoTransport) {
+        transport.tracksRevision.addListener(_onTracksChanged);
         transport.videoController;
       }
       final controller = ReaderVideoController(
@@ -375,9 +327,12 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
       }
       _materializedPath = resolved;
       final isNetwork = _isNetworkPath(resolved);
-      final uri = isNetwork ? resolved : 'file://${Uri.file(resolved).path}';
-      if (widget.enableFramePreview && !isNetwork) {
+      final uri = isNetwork ? resolved : Uri.file(resolved).toString();
+      if (widget.enableFramePreview &&
+          !isNetwork &&
+          transport is! WebViewVideoTransport) {
         _preview = VideoFramePreviewProvider(
+          cacheDirectoryResolver: widget.cacheDirectoryResolver,
           createPreviewTransport: () =>
               MpvVideoTransport(hardwareDecode: settings.hardwareDecode),
         )..setSource(uri);
@@ -414,7 +369,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
           hardwareDecode: widget.settings.hardwareDecode,
           deinterlace: widget.settings.deinterlace,
           volume: widget.settings.volumePercent,
-          headers: target.headers,
+          headers: isNetwork ? target.headers : const {},
         ),
       );
       if (!_isCurrent(generation)) return;
@@ -586,7 +541,8 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     final entry = archiveMarker.substring(separator + 1);
     final bytes = await widget.target.readBytes();
     if (bytes == null) return null;
-    final file = await VideoMaterializer.shared.materialize(
+    final materializer = widget.materializer ?? VideoMaterializer.shared;
+    final file = await materializer.materialize(
       sourcePath: widget.target.sourcePath,
       pageIndex: -1,
       entryName: entry,
@@ -598,6 +554,8 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
 
   void _detachTracksListener(VideoTransport? transport) {
     if (transport is MpvVideoTransport) {
+      transport.tracksRevision.removeListener(_onTracksChanged);
+    } else if (transport is FushiHostVideoTransport) {
       transport.tracksRevision.removeListener(_onTracksChanged);
     }
   }
@@ -638,33 +596,36 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
   @override
   void onVideoListEnded() => widget.onListEnded?.call();
 
+  Future<void>? _lastProgressSave;
+  Future<void>? _lastHistoryRecord;
+
   @override
   void onVideoProgress(VideoPlaybackProgress progress) {
     final now = DateTime.now();
-    unawaited(
-      (widget.progressStore ?? _sharedProgressStore).save(
-        VideoProgressEntry(
-          position: progress.position,
-          duration: progress.duration,
-          completed: progress.completed,
-          updatedAt: now,
-        ),
+    final progressFuture = (widget.progressStore ?? _sharedProgressStore).save(
+      VideoProgressEntry(
+        position: progress.position,
+        duration: progress.duration,
+        completed: progress.completed,
+        updatedAt: now,
+      ),
+      key: progress.key,
+    );
+    _lastProgressSave = progressFuture;
+    unawaited(progressFuture);
+    final historyFuture = (widget.historyStore ?? _sharedHistoryStore).record(
+      MediaPlaybackHistoryEntry(
         key: progress.key,
+        title: widget.target.entryName,
+        source: widget.target.sourcePath,
+        position: progress.position,
+        duration: progress.duration,
+        completed: progress.completed,
+        updatedAt: now,
       ),
     );
-    unawaited(
-      (widget.historyStore ?? _sharedHistoryStore).record(
-        MediaPlaybackHistoryEntry(
-          key: progress.key,
-          title: widget.target.entryName,
-          source: widget.target.sourcePath,
-          position: progress.position,
-          duration: progress.duration,
-          completed: progress.completed,
-          updatedAt: now,
-        ),
-      ),
-    );
+    _lastHistoryRecord = historyFuture;
+    unawaited(historyFuture);
   }
 
   void _onPlaybackChanged() {
@@ -744,6 +705,22 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     _releaseInactive();
     controller?.removeListener(_onPlaybackChanged);
     controller?.dispose();
+    final progressStore = widget.progressStore ?? _sharedProgressStore;
+    final historyStore = widget.historyStore ?? _sharedHistoryStore;
+    if (progressStore is SharedPreferencesVideoProgressStore) {
+      unawaited(
+        (_lastProgressSave ?? Future<void>.value()).whenComplete(
+          progressStore.flush,
+        ),
+      );
+    }
+    if (historyStore is SharedPreferencesMediaPlaybackHistoryStore) {
+      unawaited(
+        (_lastHistoryRecord ?? Future<void>.value()).whenComplete(
+          historyStore.flush,
+        ),
+      );
+    }
     final startup = _startup;
     final transport = _transport;
     _detachTracksListener(transport);
@@ -923,6 +900,16 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
   }
 
   Widget _videoBody(VideoTransport transport) {
+    if (transport is WebViewVideoTransport) {
+      final baseVideo = WebViewVideoSurface.transport(
+        key: ObjectKey(transport),
+        transport: transport,
+        autoplay: widget.settings.autoplay,
+        playbackError: widget.labels.cannotPlay,
+        fit: widget.fit,
+      );
+      return _buildVideoCanvas(baseVideo);
+    }
     final VideoController? controller = switch (transport) {
       MpvVideoTransport() => transport.videoController,
       FushiHostVideoTransport() => transport.videoController,
@@ -937,6 +924,10 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
             ),
           )
         : const SizedBox.expand();
+    return _buildVideoCanvas(baseVideo);
+  }
+
+  Widget _buildVideoCanvas(Widget baseVideo) {
     final canvas = widget.enableZoomPan
         ? InteractiveViewer(
             transformationController: _canvasTransform,
@@ -945,7 +936,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
             child: baseVideo,
           )
         : baseVideo;
-    if (!_pip) return _tapZones(canvas);
+    if (!_pip) return _withFushiHoldSpeed(_tapZones(canvas));
     final colors = Theme.of(context).colorScheme;
     return Align(
       alignment: Alignment.bottomRight,

@@ -104,9 +104,41 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
     );
   }
 
+  Future<void> _downloadVideo(Future<String?> Function() download) async {
+    if (_downloadingVideo) return;
+    final strings = _desktopStrings;
+    final reveal = widget.onRevealDownload;
+    _updateState(() => _downloadingVideo = true);
+    try {
+      final path = await download();
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          content: Text(path ?? strings.videoDownloadFailed),
+          action: path != null && reveal != null
+              ? SnackBarAction(
+                  label: strings.revealVideoDownload,
+                  onPressed: () => reveal(path),
+                )
+              : null,
+        ),
+      );
+    } on Exception {
+      if (mounted) _fushiDesktopFeedback(strings.videoDownloadFailed);
+    } finally {
+      _updateState(() => _downloadingVideo = false);
+    }
+  }
+
   Widget _withBackendSwitch(Widget child, {required bool visible}) {
     final onChanged = widget.onBackendChanged;
-    if (onChanged == null) return child;
+    final desktopPlayer = widget.fushiDesktopPlayer;
+    final showDesktop = desktopPlayer?.isSupported ?? false;
+    final showTools = _controller?.hasFushiTools == true && _error == null;
+    final onDownload = widget.onDownload;
+    if (onChanged == null && onDownload == null && !showDesktop && !showTools) {
+      return child;
+    }
     final next = widget.settings.playerBackend == MediaPlayerBackendKind.rossi
         ? MediaPlayerBackendKind.fushi
         : MediaPlayerBackendKind.rossi;
@@ -122,13 +154,34 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
             top: 8,
             end: 8,
             child: VenireExpressiveThemeBridge(
-              child: M3EIconButton(
-                tooltip: label,
-                semanticLabel: label,
-                variant: M3EIconButtonVariant.tonal,
-                size: M3EIconButtonSize.xs,
-                icon: VenireAutoGlyphIcon.fromIconData(Icons.swap_horiz),
-                onPressed: () => onChanged(next),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  if (onDownload != null)
+                    M3EIconButton(
+                      key: const ValueKey('download-current-video'),
+                      tooltip: _desktopStrings.downloadVideo,
+                      semanticLabel: _desktopStrings.downloadVideo,
+                      variant: M3EIconButtonVariant.tonal,
+                      size: M3EIconButtonSize.xs,
+                      icon: VenireAutoGlyphIcon.fromIconData(Icons.download),
+                      onPressed: _downloadingVideo
+                          ? null
+                          : () => _downloadVideo(onDownload),
+                    ),
+                  if (showTools) _fushiToolsButton(_controller!),
+                  if (showDesktop) _fushiDesktopButton(desktopPlayer!),
+                  if (onChanged != null)
+                    M3EIconButton(
+                      tooltip: label,
+                      semanticLabel: label,
+                      variant: M3EIconButtonVariant.tonal,
+                      size: M3EIconButtonSize.xs,
+                      icon: VenireAutoGlyphIcon.fromIconData(Icons.swap_horiz),
+                      onPressed: () => onChanged(next),
+                    ),
+                ],
               ),
             ),
           ),
@@ -148,21 +201,7 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
 
     if (_error != null) {
       return _withBackendSwitch(
-        ColoredBox(
-          color: colors.surface,
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                _error!,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ),
-        ),
+        _buildPlaybackErrorView(context, message: _error!),
         visible: true,
       );
     }
@@ -205,27 +244,26 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
                   fit: StackFit.expand,
                   children: <Widget>[
                     if (!_pip) videoBody!,
-                    if (snapshot.phase == VideoEnginePhase.prerolling &&
-                        snapshot.duration <= Duration.zero)
-                      Center(
-                        child: VenireExpressiveThemeBridge(
-                          child: M3ELoadingIndicator(
-                            color: colors.primary,
-                            semanticLabel: widget.labels.play,
+                    if (snapshot.phase != VideoEnginePhase.failed &&
+                        (snapshot.buffering ||
+                            (snapshot.phase == VideoEnginePhase.prerolling &&
+                                snapshot.duration <= Duration.zero)))
+                      IgnorePointer(
+                        child: Center(
+                          child: VenireExpressiveThemeBridge(
+                            child: M3ELoadingIndicator(
+                              key: const ValueKey('video-buffering-indicator'),
+                              color: colors.primary,
+                              semanticLabel: widget.labels.buffering,
+                            ),
                           ),
                         ),
                       ),
                     if (snapshot.phase == VideoEnginePhase.failed)
-                      ColoredBox(
-                        color: colors.surface,
-                        child: Center(
-                          child: Text(
-                            widget.labels.cannotPlay,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: colors.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
+                      _buildPlaybackErrorView(
+                        context,
+                        message: widget.labels.cannotPlay,
+                        detail: snapshot.failureReason,
                       ),
                     if (_bottomControlsScope?.enabled != true)
                       Positioned(

@@ -12,14 +12,18 @@ dependencies:
   flutter:
     sdk: flutter
   crypto: ^3.0.6
+  fushi_cli:
+    path: ../../../vendor/Fushi/packages/fushi_cli
   fushi_video_player:
     path: ../../../vendor/Fushi/packages/fushi_video_player
+  flutter_inappwebview: ^6.1.5
   material_3_expressive: ^1.2.3
   media_kit: ^1.2.0
   media_kit_video: ^2.0.1
   path: ^1.9.0
   path_provider: ^2.1.5
   shared_preferences: ^2.5.4
+  slang: ^4.6.0
   venire_design_system:
     path: ../venire_design_system
 

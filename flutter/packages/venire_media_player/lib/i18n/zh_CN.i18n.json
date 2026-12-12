@@ -1,0 +1,19 @@
+{
+  "revealVideoDownload": "打开位置",
+  "videoDownloadFailed": "视频下载失败",
+  "downloadVideo": "下载当前视频",
+  "openFushiDesktop": "在 Fushi 桌面版打开",
+  "openFushiDesktopDescription": "当前视频会导入 Fushi 的视频库并在独立窗口播放。",
+  "importAndPlay": "导入并播放",
+  "cancel": "取消",
+  "openFushiDesktopFailed": "无法打开视频。请确认 Fushi 桌面版支持本机控制、视频模块已启用，且 Fushi 能读取此视频。",
+  "unsupportedHeaders": "Fushi 桌面版只接收 Referer 和 User-Agent，当前视频仍可在内嵌播放器中播放。",
+  "directSourceRequired": "此视频没有可交给 Fushi 的文件路径或网页地址。",
+  "fushiTools": "Fushi 播放工具",
+  "fushiJumpBack": "返回 {position}",
+  "fushiJumpForward": "前进到 {position}",
+  "fushiCopySubtitle": "复制当前字幕",
+  "fushiNoSubtitle": "当前位置没有可复制的字幕。",
+  "fushiSubtitleCopied": "已复制字幕",
+  "fushiTemporarySpeed": "临时播放速度：{speed}×"
+}

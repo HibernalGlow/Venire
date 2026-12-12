@@ -215,6 +215,9 @@ class _ScrubBarState extends State<_ScrubBar> {
                       animateWave: widget.animateWave,
                       onChanged: widget.controller.seekFraction,
                       onScrubChanged: _setScrubbing,
+                      onScrubStart: widget.controller.beginFushiTimelineScrub,
+                      onScrubEnd: widget.controller.endFushiTimelineScrub,
+                      onScrubCancel: widget.controller.cancelFushiTimelineScrub,
                     ),
                   ),
                   if (_hoverAt != null && snapshot.duration > Duration.zero)
@@ -246,6 +249,9 @@ class _ProgressBar extends StatelessWidget {
     required this.chapters,
     required this.progressLabel,
     required this.onChanged,
+    required this.onScrubStart,
+    required this.onScrubEnd,
+    required this.onScrubCancel,
     this.onScrubChanged,
     this.waveform = VideoWaveformStrip.empty,
     this.reduceMotion = false,
@@ -256,6 +262,9 @@ class _ProgressBar extends StatelessWidget {
   final List<VideoChapter> chapters;
   final String progressLabel;
   final ValueChanged<double> onChanged;
+  final VoidCallback onScrubStart;
+  final VoidCallback onScrubEnd;
+  final VoidCallback onScrubCancel;
   final ValueChanged<bool>? onScrubChanged;
   final VideoWaveformStrip waveform;
   final bool reduceMotion;
@@ -324,9 +333,18 @@ class _ProgressBar extends StatelessWidget {
         ),
         Listener(
           behavior: HitTestBehavior.translucent,
-          onPointerDown: (_) => onScrubChanged?.call(true),
-          onPointerUp: (_) => onScrubChanged?.call(false),
-          onPointerCancel: (_) => onScrubChanged?.call(false),
+          onPointerDown: (_) {
+            onScrubStart();
+            onScrubChanged?.call(true);
+          },
+          onPointerUp: (_) {
+            scheduleMicrotask(onScrubEnd);
+            onScrubChanged?.call(false);
+          },
+          onPointerCancel: (_) {
+            onScrubCancel();
+            onScrubChanged?.call(false);
+          },
           child: useWavy
               ? M3ESlider.wavy(
                   key: const ValueKey('video-progress-bar'),
@@ -339,9 +357,7 @@ class _ProgressBar extends StatelessWidget {
                   amplitude: 0.55,
                   semanticLabel: progressLabel,
                   semanticFormatterCallback: (v) {
-                    final at = Duration(
-                      milliseconds: (v * durationMs).round(),
-                    );
+                    final at = Duration(milliseconds: (v * durationMs).round());
                     return '${formatVideoTime(at)} / $totalText';
                   },
                   label: '$currentText / $totalText',
@@ -355,9 +371,7 @@ class _ProgressBar extends StatelessWidget {
                   trackThickness: 4,
                   semanticLabel: progressLabel,
                   semanticFormatterCallback: (v) {
-                    final at = Duration(
-                      milliseconds: (v * durationMs).round(),
-                    );
+                    final at = Duration(milliseconds: (v * durationMs).round());
                     return '${formatVideoTime(at)} / $totalText';
                   },
                   label: '$currentText / $totalText',

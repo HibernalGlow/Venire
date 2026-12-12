@@ -1,0 +1,19 @@
+{
+  "revealVideoDownload": "Open location",
+  "videoDownloadFailed": "Video download failed",
+  "downloadVideo": "Download current video",
+  "openFushiDesktop": "Open in Fushi Desktop",
+  "openFushiDesktopDescription": "The current video will be added to your Fushi library and played in a separate window.",
+  "importAndPlay": "Import and play",
+  "cancel": "Cancel",
+  "openFushiDesktopFailed": "Could not open the video. Check that Fushi Desktop supports local control, that its video module is enabled, and that it can access this video.",
+  "unsupportedHeaders": "Fushi Desktop only accepts Referer and User-Agent. You can keep using the embedded player for this video.",
+  "directSourceRequired": "This video has no file path or web address to pass to Fushi.",
+  "fushiTools": "Fushi playback tools",
+  "fushiJumpBack": "Return to {position}",
+  "fushiJumpForward": "Go forward to {position}",
+  "fushiCopySubtitle": "Copy current subtitle",
+  "fushiNoSubtitle": "No subtitle is visible at this position.",
+  "fushiSubtitleCopied": "Subtitle copied",
+  "fushiTemporarySpeed": "Temporary playback speed: {speed}×"
+}

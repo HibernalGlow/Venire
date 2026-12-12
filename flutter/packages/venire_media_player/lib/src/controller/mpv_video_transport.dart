@@ -38,6 +38,57 @@ class MpvKeys {
 
 const Set<String> _pseudoTrackIds = <String>{'auto', 'no'};
 
+/// Classifies libmpv log/error messages into explicit, user-readable network
+/// failure reasons (HTTP 403/404/401/5xx, timeout, connection errors).
+String? classifyMpvNetworkFailure(String raw) {
+  final text = raw.trim();
+  if (text.isEmpty) return null;
+  final httpMatch = RegExp(
+    r'HTTP error\s+(\d{3})(?:\s+([^\r\n]+))?',
+    caseSensitive: false,
+  ).firstMatch(text);
+  if (httpMatch != null) {
+    final code = httpMatch.group(1)!;
+    final phrase = httpMatch.group(2)?.trim();
+    return phrase != null && phrase.isNotEmpty
+        ? 'HTTP $code $phrase'
+        : 'HTTP $code';
+  }
+  final lower = text.toLowerCase();
+  if (lower.contains('timed out') || lower.contains('timeout')) {
+    return 'Network request timed out';
+  }
+  if (lower.contains('403 forbidden')) return 'HTTP 403 Forbidden';
+  if (lower.contains('404 not found')) return 'HTTP 404 Not Found';
+  if (lower.contains('401 unauthorized')) return 'HTTP 401 Unauthorized';
+  if (lower.contains('connection refused')) return 'Connection refused';
+  if (lower.contains('failed to resolve') ||
+      lower.contains('nodename nor servname')) {
+    return 'Unable to resolve media host';
+  }
+  return null;
+}
+
+bool isFatalMpvHttpStatus(String? failure) {
+  if (failure == null) return false;
+  return RegExp(
+    r'^HTTP(?:\s+error)?\s+(401|403|404|410)\b',
+    caseSensitive: false,
+  ).hasMatch(failure.trim());
+}
+
+bool isMpvNetworkUri(String uri) {
+  final lower = uri.trim().toLowerCase();
+  return lower.startsWith('http://') ||
+      lower.startsWith('https://') ||
+      lower.startsWith('rtsp://') ||
+      lower.startsWith('rtmp://') ||
+      lower.startsWith('rtmps://') ||
+      lower.startsWith('mms://') ||
+      lower.startsWith('udp://') ||
+      lower.startsWith('rtp://');
+}
+
 /// Default Rossi-compatible libmpv playback backend (preserves git HEAD Rossi semantics).
 class MpvMediaPlayerBackend implements MediaPlayerBackend {
   const MpvMediaPlayerBackend({
@@ -67,6 +118,7 @@ class MpvVideoTransport implements VideoTransport {
     Player? player,
     bool hardwareDecode = true,
     this.profile = const FushiMpvProfile.rossiDefaults(),
+    this.prerollTimeout = const Duration(seconds: 20),
   }) : _ownsPlayer = player == null,
        _player = player ?? Player(),
        _hwdec = hardwareDecode ? _defaultHwdec : 'no' {
@@ -78,6 +130,7 @@ class MpvVideoTransport implements VideoTransport {
   final Player _player;
   final bool _ownsPlayer;
   final FushiMpvProfile profile;
+  final Duration prerollTimeout;
   bool _closed = false;
   Future<void>? _closing;
   int _openGeneration = 0;
@@ -99,6 +152,8 @@ class MpvVideoTransport implements VideoTransport {
       StreamController<bool>.broadcast();
   final StreamController<VideoEnginePhase> _phaseCtrl =
       StreamController<VideoEnginePhase>.broadcast();
+  final StreamController<bool> _bufferingCtrl =
+      StreamController<bool>.broadcast();
 
   final List<StreamSubscription<dynamic>> _subs =
       <StreamSubscription<dynamic>>[];
@@ -109,13 +164,15 @@ class MpvVideoTransport implements VideoTransport {
   final ValueNotifier<int> tracksRevision = ValueNotifier(0);
   VideoEnginePhase _phase = VideoEnginePhase.idle;
   bool _seeking = false;
+  bool _buffering = false;
+  Duration _bufferedPosition = Duration.zero;
   Timer? _seekClear;
   String? _failure;
+  String? _lastNetworkLogError;
 
   String? _openUri;
   VideoOpenOptions _options = const VideoOpenOptions();
   bool _retryPending = true;
-  static const Duration _prerollTimeout = Duration(seconds: 20);
   Completer<void> _startupLatch = Completer<void>();
 
   static String get _defaultHwdec => Platform.isAndroid ? 'auto-safe' : 'auto';
@@ -136,6 +193,8 @@ class MpvVideoTransport implements VideoTransport {
   Stream<bool> get completedStream => _completedCtrl.stream;
   @override
   Stream<VideoEnginePhase> get phaseStream => _phaseCtrl.stream;
+  @override
+  Stream<bool> get bufferingStream => _bufferingCtrl.stream;
 
   @override
   VideoMetadata get metadata => _metadata;
@@ -143,12 +202,16 @@ class MpvVideoTransport implements VideoTransport {
   Duration get position => _player.state.position;
   @override
   Duration get duration => _effectiveDuration(_player.state.duration);
+  @override
+  Duration get bufferedPosition => _bufferedPosition;
 
   Duration _effectiveDuration(Duration reported) => profile.enablePlayableEndFix
       ? effectivePlayableDuration(reported: reported, playableEnd: _playableEnd)
       : reported;
   @override
   bool get isPlaying => _player.state.playing;
+  @override
+  bool get isBuffering => _buffering;
   @override
   bool get isSeeking => _seeking;
   @override
@@ -164,20 +227,29 @@ class MpvVideoTransport implements VideoTransport {
     if (!_phaseCtrl.isClosed) _phaseCtrl.add(next);
   }
 
+  void _setBuffering(bool next) {
+    if (_closed || _buffering == next) return;
+    _buffering = next;
+    if (!_bufferingCtrl.isClosed) _bufferingCtrl.add(next);
+  }
+
   @override
   Future<void> open(
     String uri, {
     VideoOpenOptions options = const VideoOpenOptions(),
   }) async {
-    if (_closed) throw StateError('Video transport is closed');
+    if (_closed) return;
     final generation = ++_openGeneration;
     _signalStartup();
     _failure = null;
+    _lastNetworkLogError = null;
     _openUri = uri;
     _options = options;
     _retryPending = true;
     _playableEnd = null;
     _lastSelectedAid = null;
+    _bufferedPosition = Duration.zero;
+    _setBuffering(false);
     _audioRecovery.reset();
     _startupLatch = Completer<void>();
     _setPhase(VideoEnginePhase.opening);
@@ -198,12 +270,19 @@ class MpvVideoTransport implements VideoTransport {
       }
       if (profile.deband) await _set(MpvKeys.deband, 'yes');
       if (profile.dither) await _set(MpvKeys.ditherDepth, 'auto');
+      if (isMpvNetworkUri(uri)) {
+        await _set('cache', 'yes');
+        await _set('cache-secs', '30');
+        await _set('demuxer-max-bytes', '64MiB');
+        await _set('demuxer-max-back-bytes', '16MiB');
+        await _set('network-timeout', '20');
+      }
       await _player.open(
         Media(uri, httpHeaders: options.headers),
         play: options.autoplay,
       );
     } catch (e) {
-      _failure = e.toString();
+      _failure = classifyMpvNetworkFailure(e.toString()) ?? e.toString();
       _setPhase(VideoEnginePhase.failed);
       return;
     }
@@ -226,21 +305,35 @@ class MpvVideoTransport implements VideoTransport {
     bool current() => !_closed && generation == _openGeneration;
     if (!current()) return;
     try {
-      await _startupLatch.future.timeout(_prerollTimeout);
+      await _startupLatch.future.timeout(prerollTimeout);
     } on TimeoutException {
       if (!current()) return;
+      if (isFatalMpvHttpStatus(_lastNetworkLogError)) {
+        _failure ??= _lastNetworkLogError;
+        _setBuffering(false);
+        _setPhase(VideoEnginePhase.failed);
+        return;
+      }
       final uri = _retryableUri(allowRetry: allowRetry);
       if (uri != null) {
+        _retryPending = false;
         try {
           await _player.open(
             Media(uri, httpHeaders: _options.headers),
             play: _options.autoplay,
           );
-        } catch (_) {}
+        } catch (e) {
+          _failure = classifyMpvNetworkFailure(e.toString()) ?? e.toString();
+          _setBuffering(false);
+          _setPhase(VideoEnginePhase.failed);
+          return;
+        }
         await _awaitFirstFrame(generation, allowRetry: false);
         return;
       }
-      _failure ??= 'Timed out waiting for first video frame';
+      _failure ??=
+          _lastNetworkLogError ?? 'Timed out waiting for first video frame';
+      _setBuffering(false);
       _setPhase(VideoEnginePhase.failed);
       return;
     }
@@ -259,6 +352,23 @@ class MpvVideoTransport implements VideoTransport {
   void _subscribe() {
     if (_subs.isNotEmpty) return;
     _subs.add(
+      _player.stream.log.listen((entry) {
+        if (_closed) return;
+        final classified = classifyMpvNetworkFailure(entry.text);
+        if (classified != null) {
+          _lastNetworkLogError = classified;
+          if (isFatalMpvHttpStatus(classified) &&
+              (_phase == VideoEnginePhase.opening ||
+                  _phase == VideoEnginePhase.prerolling)) {
+            _failure = classified;
+            _setBuffering(false);
+            _setPhase(VideoEnginePhase.failed);
+            _signalStartup();
+          }
+        }
+      }),
+    );
+    _subs.add(
       _player.stream.error.listen((e) {
         if (e.isEmpty) return;
         if (e.startsWith('Error writing screenshot') ||
@@ -269,9 +379,23 @@ class MpvVideoTransport implements VideoTransport {
           _audioRecovery.onPlayerError(e);
           return;
         }
-        _failure = e;
+        _failure =
+            _lastNetworkLogError ?? classifyMpvNetworkFailure(e) ?? e;
+        _setBuffering(false);
         _setPhase(VideoEnginePhase.failed);
-        if (!_startupLatch.isCompleted) _startupLatch.complete();
+        _signalStartup();
+      }),
+    );
+    _subs.add(
+      _player.stream.buffering.listen((value) {
+        if (_closed) return;
+        _setBuffering(value);
+      }),
+    );
+    _subs.add(
+      _player.stream.buffer.listen((buffered) {
+        if (_closed) return;
+        _bufferedPosition = buffered;
       }),
     );
     _subs.add(
@@ -502,7 +626,7 @@ class MpvVideoTransport implements VideoTransport {
 
   Future<String?> _get(String key) async {
     final native = _native;
-    if (native == null) return null;
+    if (native == null || _closed) return null;
     try {
       final value = await native.getProperty(key);
       return value == 'nil' ? null : value;
@@ -513,36 +637,44 @@ class MpvVideoTransport implements VideoTransport {
 
   Future<void> _cmd(List<String> args) async {
     final native = _native;
-    if (native == null) return;
+    if (native == null || _closed) return;
     try {
       await native.command(args);
     } catch (_) {}
   }
 
-  @override
-  Future<void> play() => _player.play();
+  Future<void> _safeOp(Future<void> Function() op) async {
+    if (_closed) return;
+    try {
+      await op();
+    } catch (_) {}
+  }
 
   @override
-  Future<void> pause() => _player.pause();
+  Future<void> play() => _safeOp(_player.play);
 
   @override
-  Future<void> playOrPause() => _player.playOrPause();
+  Future<void> pause() => _safeOp(_player.pause);
+
+  @override
+  Future<void> playOrPause() => _safeOp(_player.playOrPause);
 
   @override
   Future<void> setPlaying(bool playing) =>
-      playing ? _player.play() : _player.pause();
+      _safeOp(playing ? _player.play : _player.pause);
 
   @override
   Future<void> seek(Duration to) async {
+    if (_closed) return;
     _seeking = true;
     _seekClear?.cancel();
     _seekClear = Timer(const Duration(seconds: 2), () => _seeking = false);
-    await _player.seek(to);
+    await _safeOp(() => _player.seek(to));
   }
 
   @override
   Future<void> seekPaused(Duration to) async {
-    if (isPlaying) await _player.pause();
+    if (isPlaying) await pause();
     await seek(to);
   }
 
@@ -572,11 +704,11 @@ class MpvVideoTransport implements VideoTransport {
       _cmd(<String>['add', 'chapter', direction < 0 ? '-1' : '1']);
 
   @override
-  Future<void> setRate(double rate) => _player.setRate(rate);
+  Future<void> setRate(double rate) => _safeOp(() => _player.setRate(rate));
 
   @override
   Future<void> setVolume(int percent) =>
-      _player.setVolume(percent.clamp(0, 130).toDouble());
+      _safeOp(() => _player.setVolume(percent.clamp(0, 130).toDouble()));
 
   @override
   Future<void> setMuted(bool muted) => _set(MpvKeys.mute, muted ? 'yes' : 'no');
@@ -644,18 +776,20 @@ class MpvVideoTransport implements VideoTransport {
   @override
   Future<void> selectSubtitleTrack(String? id) async {
     if (id == null) {
-      await _player.setSubtitleTrack(SubtitleTrack.no());
+      await _safeOp(() => _player.setSubtitleTrack(SubtitleTrack.no()));
       return;
     }
     final match = _subtitleTracks.where((t) => t.id == id).firstOrNull;
     final isTrackNumber = int.tryParse(id) != null;
     if (match != null && match.external && !isTrackNumber) {
-      await _player.setSubtitleTrack(
-        SubtitleTrack.uri(id, title: match.title, language: match.language),
+      await _safeOp(
+        () => _player.setSubtitleTrack(
+          SubtitleTrack.uri(id, title: match.title, language: match.language),
+        ),
       );
       return;
     }
-    await _player.setSubtitleTrack(SubtitleTrack(id, null, null));
+    await _safeOp(() => _player.setSubtitleTrack(SubtitleTrack(id, null, null)));
   }
 
   @override
@@ -663,8 +797,10 @@ class MpvVideoTransport implements VideoTransport {
     if (id != null && !_pseudoTrackIds.contains(id)) {
       _lastSelectedAid = id;
     }
-    await _player.setAudioTrack(
-      id == null ? AudioTrack.no() : AudioTrack(id, null, null),
+    await _safeOp(
+      () => _player.setAudioTrack(
+        id == null ? AudioTrack.no() : AudioTrack(id, null, null),
+      ),
     );
   }
 
@@ -682,6 +818,7 @@ class MpvVideoTransport implements VideoTransport {
 
   @override
   Future<String?> screenshot(String path) async {
+    if (_closed) return null;
     try {
       final format = path.toLowerCase().endsWith('.png')
           ? 'image/png'
@@ -722,13 +859,14 @@ class MpvVideoTransport implements VideoTransport {
     } catch (_) {}
     try {
       if (_ownsPlayer) await _player.dispose();
-    } finally {
+    } catch (_) {} finally {
       await Future.wait<void>([
         _playingCtrl.close(),
         _positionCtrl.close(),
         _durationCtrl.close(),
         _completedCtrl.close(),
         _phaseCtrl.close(),
+        _bufferingCtrl.close(),
       ]);
     }
   }
