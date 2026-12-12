@@ -252,16 +252,10 @@ Future<void> showWorkspaceBottomBarCustomizer(
 }) {
   final effectiveController =
       controller ?? WorkspaceBottomBarCustomizationController.instance;
-  return showModalBottomSheet<void>(
+  return VenireAdaptiveSheet.show<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-    ),
-    builder: (sheetCtx) => _WorkspaceBottomBarCustomizerSheet(
+    fitsContent: true,
+    builder: (sheetCtx, _) => _WorkspaceBottomBarCustomizerSheet(
       scopeId: scopeId,
       title: title,
       actions: actions,
@@ -481,7 +475,7 @@ class _WorkspaceBottomBarCustomizerSheetState
                           return Column(
                             children: [
                               if (i > 0)
-                                Divider(
+                                VenireDivider(
                                   height: 1,
                                   indent: 16,
                                   endIndent: 16,

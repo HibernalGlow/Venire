@@ -6,6 +6,7 @@ import 'package:venire_design_system/venire_design_system.dart';
 
 import 'bubble_controller.dart';
 import 'workspace_bubble_avatar.dart';
+import 'workspace_bubble_drag_dismiss.dart';
 
 /// 1:1 对齐 Ptilo `PtiloWorkspaceBubbleChip.kt` 的 `PtiloBottomBarWorkspaceChip`（M3E 表现力胶囊版）：
 /// - 嵌入顶栏或底栏的紧凑工作区气泡入口，采用超椭圆 tonal 胶囊基座与按压圆角形变；
@@ -34,13 +35,33 @@ class _BottomBarWorkspaceChipState extends State<BottomBarWorkspaceChip> {
   double _dragAccumulatedX = 0;
   bool _swipeTriggered = false;
   bool _pressed = false;
+  String? _draggingWorkspaceId;
+
+  void _selectCollapsedWorkspace(String id) {
+    final ctrl = widget.controller;
+    if (ctrl.isWorkspaceFocused && ctrl.selectedWorkspaceId == id) return;
+    if (widget.onSelectWorkspace != null) {
+      widget.onSelectWorkspace!(id);
+    } else {
+      ctrl.selectWorkspace(id, collapseBar: true);
+    }
+  }
+
+  void _dismissWorkspace(String id) {
+    widget.controller.dismissWorkspace(id);
+    if (widget.controller.workspaces.isEmpty) {
+      widget.controller.setBarState(BubbleBarVisualState.collapsed);
+    }
+  }
 
   void _handleTap() {
     final ctrl = widget.controller;
     if (!ctrl.isWorkspaceFocused) {
       final targetId =
           ctrl.selectedWorkspaceId ??
-          (ctrl.workspaces.isNotEmpty ? ctrl.workspaces.first.workspaceId : null);
+          (ctrl.workspaces.isNotEmpty
+              ? ctrl.workspaces.first.workspaceId
+              : null);
       if (targetId != null) {
         if (widget.onSelectWorkspace != null) {
           widget.onSelectWorkspace!(targetId);
@@ -145,15 +166,50 @@ class _BottomBarWorkspaceChipState extends State<BottomBarWorkspaceChip> {
                         children: [
                           for (var i = 0; i < visible.length; i++)
                             Positioned(
+                              key: ValueKey(
+                                'bottom_bar_workspace_bubble_${visible[i].workspaceId}',
+                              ),
                               left: i * 20.0,
-                              child: WorkspaceBubbleAvatar(
-                                workspace: visible[i],
-                                selected:
-                                    isFocused &&
-                                    visible[i].workspaceId ==
-                                        ctrl.selectedWorkspaceId,
-                                size: 30,
-                                imageBuilder: widget.imageBuilder,
+                              child: WorkspaceBubbleDragDismiss(
+                                direction: WorkspaceBubbleDismissDirection.up,
+                                onDraggingChanged: (dragging) {
+                                  if (!mounted) return;
+                                  setState(() {
+                                    _draggingWorkspaceId = dragging
+                                        ? visible[i].workspaceId
+                                        : null;
+                                  });
+                                },
+                                onDismiss: () =>
+                                    _dismissWorkspace(visible[i].workspaceId),
+                                feedbackBuilder: (_) => WorkspaceBubbleTile(
+                                  workspace: visible[i],
+                                  selected:
+                                      (isFocused &&
+                                          visible[i].workspaceId ==
+                                              ctrl.selectedWorkspaceId) ||
+                                      visible[i].workspaceId ==
+                                          _draggingWorkspaceId,
+                                  showInstanceBadge: false,
+                                  onTap: () {},
+                                  imageBuilder: widget.imageBuilder,
+                                ),
+                                child: GestureDetector(
+                                  onTap: () => _selectCollapsedWorkspace(
+                                    visible[i].workspaceId,
+                                  ),
+                                  child: WorkspaceBubbleAvatar(
+                                    workspace: visible[i],
+                                    selected:
+                                        (isFocused &&
+                                            visible[i].workspaceId ==
+                                                ctrl.selectedWorkspaceId) ||
+                                        visible[i].workspaceId ==
+                                            _draggingWorkspaceId,
+                                    size: 30,
+                                    imageBuilder: widget.imageBuilder,
+                                  ),
+                                ),
                               ),
                             ),
                         ],

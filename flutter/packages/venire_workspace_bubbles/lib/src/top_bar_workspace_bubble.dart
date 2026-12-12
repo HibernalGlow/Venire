@@ -6,6 +6,7 @@ import 'package:venire_design_system/venire_design_system.dart';
 
 import 'bubble_controller.dart';
 import 'workspace_bubble_avatar.dart';
+import 'workspace_bubble_drag_dismiss.dart';
 
 /// 1:1 对齐 Ptilo `PtiloTopBarWorkspaceBubble.kt` 与 `PtiloTopBarWorkspaceBubbleComponents.kt`（M3E 表现力升级版）：
 /// - 收起态：采用超椭圆 tonal 胶囊容器承载最多 2 个叠放头像 + `+extra` 计数角标与展开指示，
@@ -43,6 +44,7 @@ class _TopBarInPlaceWorkspaceBubbleState
   double _dragAccumulatedX = 0;
   bool _swipeTriggered = false;
   bool _pressed = false;
+  String? _draggingCollapsedWorkspaceId;
 
   @override
   void initState() {
@@ -133,12 +135,25 @@ class _TopBarInPlaceWorkspaceBubbleState
     _overlayEntry = null;
   }
 
+  void _dismissWorkspace(String id) {
+    if (widget.onDismissWorkspace != null) {
+      widget.onDismissWorkspace!(id);
+    } else {
+      widget.controller.dismissWorkspace(id);
+    }
+    if (widget.controller.workspaces.isEmpty) {
+      widget.controller.setBarState(BubbleBarVisualState.collapsed);
+    }
+  }
+
   void _handleTap() {
     final ctrl = widget.controller;
     if (!ctrl.isWorkspaceFocused) {
       final targetId =
           ctrl.selectedWorkspaceId ??
-          (ctrl.workspaces.isNotEmpty ? ctrl.workspaces.first.workspaceId : null);
+          (ctrl.workspaces.isNotEmpty
+              ? ctrl.workspaces.first.workspaceId
+              : null);
       if (targetId != null) {
         if (widget.onSelectWorkspace != null) {
           widget.onSelectWorkspace!(targetId);
@@ -183,16 +198,16 @@ class _TopBarInPlaceWorkspaceBubbleState
         final bgColor = isExpanded
             ? scheme.primaryContainer
             : isFocused
-                ? scheme.secondaryContainer
-                : scheme.surfaceContainerHigh;
+            ? scheme.secondaryContainer
+            : scheme.surfaceContainerHigh;
         final borderColor = isExpanded || isFocused
             ? scheme.primary.withValues(alpha: 0.35)
             : scheme.outlineVariant.withValues(alpha: 0.45);
         final fgColor = isExpanded
             ? scheme.onPrimaryContainer
             : isFocused
-                ? scheme.onSecondaryContainer
-                : scheme.onSurfaceVariant;
+            ? scheme.onSecondaryContainer
+            : scheme.onSurfaceVariant;
 
         return Semantics(
           button: true,
@@ -253,15 +268,45 @@ class _TopBarInPlaceWorkspaceBubbleState
                         children: [
                           for (var i = 0; i < visible.length; i++)
                             Positioned(
+                              key: ValueKey(
+                                'top_bar_workspace_bubble_${visible[i].workspaceId}',
+                              ),
                               left: i * 20.0,
-                              child: WorkspaceBubbleAvatar(
-                                workspace: visible[i],
-                                selected:
-                                    isFocused &&
-                                    visible[i].workspaceId ==
-                                        ctrl.selectedWorkspaceId,
-                                size: 30,
-                                imageBuilder: widget.imageBuilder,
+                              child: WorkspaceBubbleDragDismiss(
+                                direction: WorkspaceBubbleDismissDirection.down,
+                                onDraggingChanged: (dragging) {
+                                  if (!mounted) return;
+                                  setState(() {
+                                    _draggingCollapsedWorkspaceId = dragging
+                                        ? visible[i].workspaceId
+                                        : null;
+                                  });
+                                },
+                                onDismiss: () =>
+                                    _dismissWorkspace(visible[i].workspaceId),
+                                feedbackBuilder: (_) => WorkspaceBubbleTile(
+                                  workspace: visible[i],
+                                  selected:
+                                      (isFocused &&
+                                          visible[i].workspaceId ==
+                                              ctrl.selectedWorkspaceId) ||
+                                      visible[i].workspaceId ==
+                                          _draggingCollapsedWorkspaceId,
+                                  showInstanceBadge: false,
+                                  onTap: () {},
+                                  imageBuilder: widget.imageBuilder,
+                                ),
+                                child: WorkspaceBubbleAvatar(
+                                  workspace: visible[i],
+                                  selected:
+                                      (isFocused &&
+                                          visible[i].workspaceId ==
+                                              ctrl.selectedWorkspaceId) ||
+                                      visible[i].workspaceId ==
+                                          _draggingCollapsedWorkspaceId,
+                                  size: 30,
+                                  imageBuilder: widget.imageBuilder,
+                                ),
                               ),
                             ),
                         ],
@@ -293,7 +338,11 @@ class _TopBarInPlaceWorkspaceBubbleState
                         turns: isExpanded ? 0.5 : 0.0,
                         duration: VenireMotion.fastEffects,
                         curve: VenireMotion.fastSpatialCurve,
-                        child: GlyphIcon(AppGlyphs.chevronDown, size: 16, color: fgColor),
+                        child: GlyphIcon(
+                          AppGlyphs.chevronDown,
+                          size: 16,
+                          color: fgColor,
+                        ),
                       ),
                     ],
                   ],
@@ -331,7 +380,8 @@ class _TopBarInPlaceOverlayLayer extends StatefulWidget {
       _TopBarInPlaceOverlayLayerState();
 }
 
-class _TopBarInPlaceOverlayLayerState extends State<_TopBarInPlaceOverlayLayer> {
+class _TopBarInPlaceOverlayLayerState
+    extends State<_TopBarInPlaceOverlayLayer> {
   final GlobalKey _overlayKey = GlobalKey();
   final GlobalKey _closeZoneKey = GlobalKey();
 
@@ -352,8 +402,7 @@ class _TopBarInPlaceOverlayLayerState extends State<_TopBarInPlaceOverlayLayer> 
   }
 
   bool _hitCloseZone(Offset globalPointer, bool isHorizontal) {
-    final box =
-        _closeZoneKey.currentContext?.findRenderObject() as RenderBox?;
+    final box = _closeZoneKey.currentContext?.findRenderObject() as RenderBox?;
     if (box != null && box.hasSize && box.attached) {
       final topLeft = box.localToGlobal(Offset.zero);
       final rect = Rect.fromLTWH(
@@ -382,7 +431,10 @@ class _TopBarInPlaceOverlayLayerState extends State<_TopBarInPlaceOverlayLayer> 
         final textTheme = Theme.of(context).textTheme;
         final overflowItems = ctrl.overflowWorkspaces();
         final topY = (anchor.bottom + 8).clamp(8.0, size.height - 100.0);
-        final rightInset = (size.width - anchor.right).clamp(8.0, size.width - 64.0);
+        final rightInset = (size.width - anchor.right).clamp(
+          8.0,
+          size.width - 64.0,
+        );
 
         return Material(
           key: _overlayKey,
@@ -510,7 +562,11 @@ class _TopBarInPlaceOverlayLayerState extends State<_TopBarInPlaceOverlayLayer> 
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              VenireAutoGlyphIcon.fromIconData(_dropHot ? Icons.delete_rounded : Icons.close_rounded, size: 16, color: _dropHot ? scheme.onError : scheme.onErrorContainer),
+              VenireAutoGlyphIcon.fromIconData(
+                _dropHot ? Icons.delete_rounded : Icons.close_rounded,
+                size: 16,
+                color: _dropHot ? scheme.onError : scheme.onErrorContainer,
+              ),
               const SizedBox(width: 8),
               Text(
                 _dropHot ? '松手关闭该工作区' : '拖到此处关闭工作区',
@@ -574,9 +630,11 @@ class _TopBarInPlaceOverlayLayerState extends State<_TopBarInPlaceOverlayLayer> 
       ),
       ConnectedButtonItem(
         tooltip: '收起工作区工具条',
-        icon: VenireAutoGlyphIcon.fromIconData(isHorizontal
+        icon: VenireAutoGlyphIcon.fromIconData(
+          isHorizontal
               ? Icons.keyboard_arrow_down_rounded
-              : Icons.keyboard_arrow_up_rounded),
+              : Icons.keyboard_arrow_up_rounded,
+        ),
         onPressed: widget.onCollapse,
       ),
     ];
@@ -717,7 +775,12 @@ class _TopBarInPlaceOverlayLayerState extends State<_TopBarInPlaceOverlayLayer> 
           children: [
             Row(
               children: [
-                GlyphIcon(AppGlyphs.apps, fill: 1.0, size: 15, color: scheme.primary),
+                GlyphIcon(
+                  AppGlyphs.apps,
+                  fill: 1.0,
+                  size: 15,
+                  color: scheme.primary,
+                ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
@@ -728,10 +791,7 @@ class _TopBarInPlaceOverlayLayerState extends State<_TopBarInPlaceOverlayLayer> 
                     ),
                   ),
                 ),
-                VenireBadge(
-                  label: '${overflowItems.length}',
-                  compact: true,
-                ),
+                VenireBadge(label: '${overflowItems.length}', compact: true),
               ],
             ),
             const SizedBox(height: 8),

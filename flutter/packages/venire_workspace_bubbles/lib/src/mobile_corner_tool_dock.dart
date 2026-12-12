@@ -4,6 +4,7 @@ import 'package:venire_design_system/venire_design_system.dart';
 
 import 'bubble_controller.dart';
 import 'workspace_bubble_avatar.dart';
+import 'workspace_bubble_drag_dismiss.dart';
 
 /// 领域无关的折叠顶栏工具项（供 Ptilo / Rossi / 任意业务模块注入搜索、回顾、同步、下载、设置、账号等）。
 @immutable
@@ -109,7 +110,11 @@ class _FloatingToolsBubbleState extends State<FloatingToolsBubble> {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                VenireAutoGlyphIcon.fromIconData(widget.config.primaryIcon, size: 24, color: scheme.onPrimaryContainer),
+                VenireAutoGlyphIcon.fromIconData(
+                  widget.config.primaryIcon,
+                  size: 24,
+                  color: scheme.onPrimaryContainer,
+                ),
                 if (badgeCount > 0)
                   Positioned(
                     top: 4,
@@ -152,6 +157,7 @@ class FusedCornerCapsule extends StatefulWidget {
     required this.onExpand,
     this.collapsedTopBarTools,
     this.onSelectWorkspace,
+    this.onDismissWorkspace,
     this.imageBuilder,
   });
 
@@ -159,6 +165,7 @@ class FusedCornerCapsule extends StatefulWidget {
   final CollapsedTopBarToolsConfig? collapsedTopBarTools;
   final VoidCallback onExpand;
   final ValueChanged<String>? onSelectWorkspace;
+  final ValueChanged<String>? onDismissWorkspace;
   final BubbleAvatarImageBuilder? imageBuilder;
 
   @override
@@ -167,6 +174,17 @@ class FusedCornerCapsule extends StatefulWidget {
 
 class _FusedCornerCapsuleState extends State<FusedCornerCapsule> {
   bool _pressed = false;
+
+  void _dismissCurrentWorkspace(String id) {
+    if (widget.onDismissWorkspace != null) {
+      widget.onDismissWorkspace!(id);
+    } else {
+      widget.controller.dismissWorkspace(id);
+    }
+    if (widget.controller.workspaces.isEmpty) {
+      widget.controller.setBarState(BubbleBarVisualState.collapsed);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -189,8 +207,8 @@ class _FusedCornerCapsuleState extends State<FusedCornerCapsule> {
         final semanticLabel = returnDirectly
             ? '点击返回 ${current.displayTitle}'
             : showFusedTools
-                ? '已融合标题栏工具与 ${ctrl.workspaces.length} 个工作区气泡，点击展开'
-                : '工作区气泡，当前 ${ctrl.workspaces.length} 个，点击展开';
+            ? '已融合标题栏工具与 ${ctrl.workspaces.length} 个工作区气泡，点击展开'
+            : '工作区气泡，当前 ${ctrl.workspaces.length} 个，点击展开';
 
         if (!showFusedTools) {
           return Semantics(
@@ -250,11 +268,26 @@ class _FusedCornerCapsuleState extends State<FusedCornerCapsule> {
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
-                      WorkspaceBubbleAvatar(
-                        workspace: current,
-                        selected: focused,
-                        size: 40,
-                        imageBuilder: widget.imageBuilder,
+                      WorkspaceBubbleDragDismiss(
+                        key: ValueKey(
+                          'fused_workspace_bubble_${current.workspaceId}',
+                        ),
+                        direction: WorkspaceBubbleDismissDirection.up,
+                        onDismiss: () =>
+                            _dismissCurrentWorkspace(current.workspaceId),
+                        feedbackBuilder: (_) => WorkspaceBubbleTile(
+                          workspace: current,
+                          selected: focused,
+                          showInstanceBadge: false,
+                          onTap: () {},
+                          imageBuilder: widget.imageBuilder,
+                        ),
+                        child: WorkspaceBubbleAvatar(
+                          workspace: current,
+                          selected: focused,
+                          size: 40,
+                          imageBuilder: widget.imageBuilder,
+                        ),
                       ),
                       if (ctrl.workspaces.length > 1)
                         Positioned(
@@ -350,7 +383,11 @@ class _FusedCornerCapsuleState extends State<FusedCornerCapsule> {
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
-                          VenireAutoGlyphIcon.fromIconData(tools.primaryIcon, size: 20, color: scheme.onSecondaryContainer),
+                          VenireAutoGlyphIcon.fromIconData(
+                            tools.primaryIcon,
+                            size: 20,
+                            color: scheme.onSecondaryContainer,
+                          ),
                           if (badgeCount > 0)
                             Positioned(
                               top: 2,
@@ -383,11 +420,26 @@ class _FusedCornerCapsuleState extends State<FusedCornerCapsule> {
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
-                          WorkspaceBubbleAvatar(
-                            workspace: current,
-                            selected: focused,
-                            size: 40,
-                            imageBuilder: widget.imageBuilder,
+                          WorkspaceBubbleDragDismiss(
+                            key: ValueKey(
+                              'fused_workspace_bubble_${current.workspaceId}',
+                            ),
+                            direction: WorkspaceBubbleDismissDirection.up,
+                            onDismiss: () =>
+                                _dismissCurrentWorkspace(current.workspaceId),
+                            feedbackBuilder: (_) => WorkspaceBubbleTile(
+                              workspace: current,
+                              selected: focused,
+                              showInstanceBadge: false,
+                              onTap: () {},
+                              imageBuilder: widget.imageBuilder,
+                            ),
+                            child: WorkspaceBubbleAvatar(
+                              workspace: current,
+                              selected: focused,
+                              size: 40,
+                              imageBuilder: widget.imageBuilder,
+                            ),
                           ),
                           if (ctrl.workspaces.length > 1)
                             Positioned(
@@ -507,9 +559,7 @@ class ExpandedTopBarToolsStrip extends StatelessWidget {
         shadowColor: scheme.shadow.withValues(alpha: 0.16),
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(28),
-          side: BorderSide(
-            color: scheme.outlineVariant.withValues(alpha: 0.6),
-          ),
+          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6)),
         ),
         child: strip,
       ),
@@ -552,7 +602,8 @@ class _CollapsedToolTile extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          item.leadingWidget ?? VenireAutoGlyphIcon.fromIconData(item.icon, size: 18, color: fg),
+          item.leadingWidget ??
+              VenireAutoGlyphIcon.fromIconData(item.icon, size: 18, color: fg),
           const SizedBox(width: 6),
           Text(
             item.label,
