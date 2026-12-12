@@ -7,6 +7,14 @@ import 'venire_top_workspace_rule_editor_stage_views.dart';
 import 'venire_top_workspace_rule_editor_views.dart';
 import 'venire_top_workspace_rule_kernel.dart';
 
+export 'venire_top_workspace_rule_editor_stage_views.dart'
+    show VenireRuleEditorStageView, VenireRuleEditorDividerView;
+export 'venire_top_workspace_rule_editor_views.dart'
+    show
+        VenireRuleEditorChipsView,
+        VenireRuleEditorKanbanView,
+        VenireRuleEditorListView;
+
 /// 多视图统一的顶部功能区按钮规则编辑器：
 /// - 共用 [VenireTopWorkspaceRuleKernel] 同一套不可变规则内核；
 /// - 随时切换 5 种交互形态：标签池 / 三列看板 / 预览舞台 / 单轨闸门 / 经典列表；
