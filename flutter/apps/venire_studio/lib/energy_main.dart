@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:venire_design_system/energy.dart';
+import 'package:venire_design_system/venire_design_system.dart' show CalmToast, CalmTone;
 
 import 'src/energy_playground_page.dart';
 
@@ -33,10 +34,10 @@ class _VenireEnergyStandaloneAppState extends State<VenireEnergyStandaloneApp> {
               : Brightness.dark;
         }),
         onOpenStudioCatalog: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('当前运行于独立 EnergyUI 预览入口 (lib/energy_main.dart)'),
-            ),
+          CalmToast.show(
+            context,
+            title: '当前运行于独立 EnergyUI 预览入口 (lib/energy_main.dart)',
+            tone: CalmTone.info,
           );
         },
       ),

@@ -49,19 +49,16 @@ class _VenireStudioPreviewScreenState<T>
   void _updateConfig(T next) => setState(() => _config = next);
 
   void _openMobileInspectorSheet() {
-    showModalBottomSheet<void>(
+    VenireAdaptiveSheet.show<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (ctx) => FractionallySizedBox(
-        heightFactor: 0.86,
-        child: StatefulBuilder(
-          builder: (ctx, setSheetState) => _buildInspectorTabs(
-            onMutate: (fn) {
-              setState(fn);
-              setSheetState(() {});
-            },
-          ),
+      fitsContent: false,
+      detents: const [0.86],
+      builder: (ctx, _) => StatefulBuilder(
+        builder: (ctx, setSheetState) => _buildInspectorTabs(
+          onMutate: (fn) {
+            setState(fn);
+            setSheetState(() {});
+          },
         ),
       ),
     );
@@ -326,8 +323,10 @@ class _VenireStudioPreviewScreenState<T>
                             Clipboard.setData(
                               ClipboardData(text: generatedCode),
                             );
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('已复制 Dart 代码')),
+                            CalmToast.show(
+                              context,
+                              title: '已复制 Dart 代码',
+                              tone: CalmTone.success,
                             );
                           },
                           child: const Text('复制代码'),
