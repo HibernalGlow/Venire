@@ -178,7 +178,7 @@ class _SubtitlePanel extends StatelessWidget {
               },
             ),
             if (onStyleChanged != null) ...<Widget>[
-              const Divider(height: 16),
+              const VenireDivider(height: 16),
               _LabeledSlider(
                 label: labels.subSize,
                 value: style.sizeEm,

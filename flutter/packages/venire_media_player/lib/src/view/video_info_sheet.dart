@@ -14,11 +14,11 @@ Future<void> showVideoInfoSheet(
   required VideoLabels labels,
   List<SubtitleCandidate> sidecars = const <SubtitleCandidate>[],
 }) {
-  return showModalBottomSheet<void>(
+  return VenireAdaptiveSheet.show<void>(
     context: context,
-    useSafeArea: true,
-    isScrollControlled: true,
-    builder: (context) => VenireExpressiveThemeBridge(
+    fitsContent: true,
+    detents: const [0.65, 0.88],
+    builder: (context, _) => VenireExpressiveThemeBridge(
       child: _VideoInfoSheet(
         controller: controller,
         labels: labels,

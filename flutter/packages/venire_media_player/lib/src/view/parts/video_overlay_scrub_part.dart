@@ -385,10 +385,11 @@ class _FramePreviewBubble extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final hasFile = frame != null && File(frame!.filePath).existsSync();
-    return Card(
+    return M3ECard(
+      variant: M3ECardVariant.elevated,
       color: colors.surfaceContainerHigh,
       elevation: 6,
-      clipBehavior: Clip.antiAlias,
+      padding: EdgeInsets.zero,
       child: SizedBox(
         width: 160,
         child: Column(

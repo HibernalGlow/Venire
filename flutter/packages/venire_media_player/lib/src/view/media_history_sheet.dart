@@ -16,11 +16,11 @@ Future<void> showMediaHistorySheet(
   VoidCallback? onClear,
   VideoLabels labels = const VideoLabels(),
 }) {
-  return showModalBottomSheet<void>(
+  return VenireAdaptiveSheet.show<void>(
     context: context,
-    useSafeArea: true,
-    isScrollControlled: true,
-    builder: (context) => VenireExpressiveThemeBridge(
+    fitsContent: true,
+    detents: const [0.65, 0.88],
+    builder: (context, _) => VenireExpressiveThemeBridge(
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
