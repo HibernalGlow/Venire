@@ -203,8 +203,9 @@ final class RossiModule
     String? consumerModuleId,
   }) {
     if (!embeddedFullRossi) {
-      return const Card(
+      return const VenireSurfaceCard(
         margin: EdgeInsets.zero,
+        padding: EdgeInsets.zero,
         child: ListTile(
           leading: GlyphIcon(AppGlyphs.openBook, fill: 1.0),
           title: Text('Rossi 图片与漫画阅读器设置（测试桩）'),
