@@ -190,7 +190,10 @@ class _BottomBarWorkspaceChipState extends State<BottomBarWorkspaceChip> {
                                               ctrl.selectedWorkspaceId) ||
                                       visible[i].workspaceId ==
                                           _draggingWorkspaceId,
-                                  showInstanceBadge: false,
+                                  instanceOrdinal: workspaceInstanceOrdinal(
+                                    visible[i],
+                                    ctrl.workspaces,
+                                  ),
                                   onTap: () {},
                                   imageBuilder: widget.imageBuilder,
                                 ),
@@ -207,6 +210,10 @@ class _BottomBarWorkspaceChipState extends State<BottomBarWorkspaceChip> {
                                         visible[i].workspaceId ==
                                             _draggingWorkspaceId,
                                     size: 30,
+                                    instanceOrdinal: workspaceInstanceOrdinal(
+                                      visible[i],
+                                      ctrl.workspaces,
+                                    ),
                                     imageBuilder: widget.imageBuilder,
                                   ),
                                 ),

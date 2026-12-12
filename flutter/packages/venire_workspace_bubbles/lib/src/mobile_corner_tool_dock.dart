@@ -278,7 +278,10 @@ class _FusedCornerCapsuleState extends State<FusedCornerCapsule> {
                         feedbackBuilder: (_) => WorkspaceBubbleTile(
                           workspace: current,
                           selected: focused,
-                          showInstanceBadge: false,
+                          instanceOrdinal: workspaceInstanceOrdinal(
+                            current,
+                            ctrl.workspaces,
+                          ),
                           onTap: () {},
                           imageBuilder: widget.imageBuilder,
                         ),
@@ -286,6 +289,10 @@ class _FusedCornerCapsuleState extends State<FusedCornerCapsule> {
                           workspace: current,
                           selected: focused,
                           size: 40,
+                          instanceOrdinal: workspaceInstanceOrdinal(
+                            current,
+                            ctrl.workspaces,
+                          ),
                           imageBuilder: widget.imageBuilder,
                         ),
                       ),
@@ -430,7 +437,10 @@ class _FusedCornerCapsuleState extends State<FusedCornerCapsule> {
                             feedbackBuilder: (_) => WorkspaceBubbleTile(
                               workspace: current,
                               selected: focused,
-                              showInstanceBadge: false,
+                              instanceOrdinal: workspaceInstanceOrdinal(
+                                current,
+                                ctrl.workspaces,
+                              ),
                               onTap: () {},
                               imageBuilder: widget.imageBuilder,
                             ),
@@ -438,6 +448,10 @@ class _FusedCornerCapsuleState extends State<FusedCornerCapsule> {
                               workspace: current,
                               selected: focused,
                               size: 40,
+                              instanceOrdinal: workspaceInstanceOrdinal(
+                                current,
+                                ctrl.workspaces,
+                              ),
                               imageBuilder: widget.imageBuilder,
                             ),
                           ),

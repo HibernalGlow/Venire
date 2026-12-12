@@ -232,3 +232,36 @@ T? bubbleEnumByName<T extends Enum>(List<T> values, Object? raw) {
   }
   return null;
 }
+
+/// 气泡栏里靠头像无法区分的工作区归为同一组（同画师、同特殊面板、同自定义类型等）。
+/// 返回 [item] 在组内的 1-based 序号；组内只有一个工作区时返回 `null`。
+///
+/// 同一类型的多个气泡（例如开了两个搜索）头像完全一样，`WorkspaceBubbleTile`
+/// 与折叠气泡胶囊用它给每个实例标 1 / 2，避免分不清点的是哪一个。
+int? workspaceInstanceOrdinal(
+  WorkspaceBubbleItem item,
+  Iterable<WorkspaceBubbleItem> all,
+) {
+  final group = _workspaceInstanceGroup(item);
+  if (group == null) return null;
+  final peers = [
+    for (final workspace in all)
+      if (_workspaceInstanceGroup(workspace) == group) workspace,
+  ];
+  if (peers.length < 2) return null;
+  final index = peers.indexWhere((w) => w.workspaceId == item.workspaceId);
+  return index < 0 ? null : index + 1;
+}
+
+String? _workspaceInstanceGroup(WorkspaceBubbleItem item) =>
+    switch (item.kind) {
+      WorkspaceBubbleKind.artist =>
+        item.artistId.isEmpty ? null : 'artist:${item.artistId}',
+      WorkspaceBubbleKind.specialPanel =>
+        'panel:${item.specialPanelKind?.name ?? item.workspaceId}',
+      WorkspaceBubbleKind.custom =>
+        'custom:${item.customKind ?? item.workspaceId}',
+      WorkspaceBubbleKind.novel => 'novel',
+      WorkspaceBubbleKind.novelSeries => 'novelSeries',
+      WorkspaceBubbleKind.manga => 'manga',
+    };

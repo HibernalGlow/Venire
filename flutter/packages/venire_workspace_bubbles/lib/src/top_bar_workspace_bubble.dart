@@ -292,7 +292,10 @@ class _TopBarInPlaceWorkspaceBubbleState
                                               ctrl.selectedWorkspaceId) ||
                                       visible[i].workspaceId ==
                                           _draggingCollapsedWorkspaceId,
-                                  showInstanceBadge: false,
+                                  instanceOrdinal: workspaceInstanceOrdinal(
+                                    visible[i],
+                                    ctrl.workspaces,
+                                  ),
                                   onTap: () {},
                                   imageBuilder: widget.imageBuilder,
                                 ),
@@ -305,6 +308,10 @@ class _TopBarInPlaceWorkspaceBubbleState
                                       visible[i].workspaceId ==
                                           _draggingCollapsedWorkspaceId,
                                   size: 30,
+                                  instanceOrdinal: workspaceInstanceOrdinal(
+                                    visible[i],
+                                    ctrl.workspaces,
+                                  ),
                                   imageBuilder: widget.imageBuilder,
                                 ),
                               ),
@@ -518,16 +525,10 @@ class _TopBarInPlaceOverlayLayerState
                               ctrl.isWorkspaceFocused &&
                               _draggingWorkspace!.workspaceId ==
                                   ctrl.selectedWorkspaceId,
-                          showInstanceBadge:
-                              ctrl.workspaces
-                                  .where(
-                                    (w) =>
-                                        w.artistId.isNotEmpty &&
-                                        w.artistId ==
-                                            _draggingWorkspace!.artistId,
-                                  )
-                                  .length >
-                              1,
+                          instanceOrdinal: workspaceInstanceOrdinal(
+                            _draggingWorkspace!,
+                            ctrl.workspaces,
+                          ),
                           onTap: () {},
                           imageBuilder: widget.imageBuilder,
                         ),
@@ -687,9 +688,7 @@ class _TopBarInPlaceOverlayLayerState
     final isSelected =
         ctrl.isWorkspaceFocused && ws.workspaceId == ctrl.selectedWorkspaceId;
     final isDragging = _draggingWorkspace?.workspaceId == ws.workspaceId;
-    final sameArtistCount = ws.artistId.isEmpty
-        ? 1
-        : ctrl.workspaces.where((w) => w.artistId == ws.artistId).length;
+    final instanceOrdinal = workspaceInstanceOrdinal(ws, ctrl.workspaces);
 
     return Builder(
       builder: (tileContext) => GestureDetector(
@@ -742,7 +741,7 @@ class _TopBarInPlaceOverlayLayerState
           child: WorkspaceBubbleTile(
             workspace: ws,
             selected: isSelected,
-            showInstanceBadge: sameArtistCount > 1,
+            instanceOrdinal: instanceOrdinal,
             onTap: () => widget.onSelectWorkspace(ws.workspaceId),
             imageBuilder: widget.imageBuilder,
           ),

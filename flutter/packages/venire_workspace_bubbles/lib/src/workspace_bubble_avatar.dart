@@ -16,14 +16,17 @@ class WorkspaceBubbleTile extends StatelessWidget {
     super.key,
     required this.workspace,
     required this.selected,
-    required this.showInstanceBadge,
+    this.instanceOrdinal,
     required this.onTap,
     this.imageBuilder,
   });
 
   final WorkspaceBubbleItem workspace;
   final bool selected;
-  final bool showInstanceBadge;
+
+  /// 同一头像组内的 1-based 序号；非空时右下角显示序号角标，
+  /// 用于区分两个外观一样的气泡（如同时打开的两个搜索）。
+  final int? instanceOrdinal;
   final VoidCallback onTap;
   final BubbleAvatarImageBuilder? imageBuilder;
 
@@ -33,7 +36,14 @@ class WorkspaceBubbleTile extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
 
     Widget? badge;
-    if (workspace.kind == WorkspaceBubbleKind.novel) {
+    if (instanceOrdinal != null) {
+      badge = _BubbleCornerBadge(
+        text: '$instanceOrdinal',
+        backgroundColor: scheme.secondary,
+        foregroundColor: scheme.onSecondary,
+        textTheme: textTheme,
+      );
+    } else if (workspace.kind == WorkspaceBubbleKind.novel) {
       badge = _BubbleCornerBadge(
         text: '${(workspace.progress * 100).toInt().clamp(0, 100)}%',
         backgroundColor: scheme.tertiary,
@@ -49,9 +59,7 @@ class WorkspaceBubbleTile extends StatelessWidget {
       );
     } else if (workspace.kind == WorkspaceBubbleKind.specialPanel) {
       badge = _BubbleCornerBadge(
-        text: showInstanceBadge
-            ? workspace.workspaceId.replaceFirst('ws-', '')
-            : '特',
+        text: '特',
         backgroundColor: scheme.secondary,
         foregroundColor: scheme.onSecondary,
         textTheme: textTheme,
@@ -63,17 +71,12 @@ class WorkspaceBubbleTile extends StatelessWidget {
         foregroundColor: scheme.onTertiary,
         textTheme: textTheme,
       );
-    } else if (showInstanceBadge) {
-      badge = _BubbleCornerBadge(
-        text: workspace.workspaceId.replaceFirst('ws-', ''),
-        backgroundColor: scheme.secondaryContainer,
-        foregroundColor: scheme.onSecondaryContainer,
-        textTheme: textTheme,
-      );
     }
 
     return Semantics(
-      label: '${workspace.displayTitle} 工作区 ${workspace.workspaceId}',
+      label:
+          '${workspace.displayTitle} 工作区 ${workspace.workspaceId}'
+          '${instanceOrdinal != null ? ' 第 $instanceOrdinal 个' : ''}',
       button: true,
       child: VenireElasticPress(
         child: SizedBox(
@@ -112,12 +115,16 @@ class WorkspaceBubbleAvatar extends StatelessWidget {
     required this.workspace,
     required this.selected,
     required this.size,
+    this.instanceOrdinal,
     this.imageBuilder,
   });
 
   final WorkspaceBubbleItem workspace;
   final bool selected;
   final double size;
+
+  /// 同一头像组内的 1-based 序号；非空时左下角显示序号角标。
+  final int? instanceOrdinal;
   final BubbleAvatarImageBuilder? imageBuilder;
 
   @override
@@ -237,6 +244,16 @@ class WorkspaceBubbleAvatar extends StatelessWidget {
                   ),
                 ),
               ),
+            if (instanceOrdinal != null)
+              Positioned(
+                left: 0,
+                bottom: 0,
+                child: _AvatarInstanceBadge(
+                  ordinal: instanceOrdinal!,
+                  diameter: (size * 0.42).clamp(12.0, 16.0),
+                  scheme: scheme,
+                ),
+              ),
           ],
         ),
       ),
@@ -271,6 +288,41 @@ class _BubbleCornerBadge extends StatelessWidget {
           fontSize: 9.5,
           fontWeight: FontWeight.bold,
           color: foregroundColor,
+        ),
+      ),
+    );
+  }
+}
+
+class _AvatarInstanceBadge extends StatelessWidget {
+  const _AvatarInstanceBadge({
+    required this.ordinal,
+    required this.diameter,
+    required this.scheme,
+  });
+
+  final int ordinal;
+  final double diameter;
+  final ColorScheme scheme;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: diameter,
+      height: diameter,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: scheme.secondary,
+        shape: BoxShape.circle,
+        border: Border.all(color: scheme.surfaceContainerLowest, width: 1.5),
+      ),
+      child: Text(
+        '$ordinal',
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          fontSize: diameter * 0.58,
+          height: 1,
+          fontWeight: FontWeight.w800,
+          color: scheme.onSecondary,
         ),
       ),
     );
