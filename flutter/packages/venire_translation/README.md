@@ -5,7 +5,9 @@ batch contract. `translateTextBatch` verifies shape and does not silently retry
 with a different provider. `AppleSystemTranslator` uses the
 `rossi/apple_translation` channel already installed by Rossi, unified, and
 Ptilo on macOS. The existing native runner needs macOS 26+ and installed language
-packs to translate. The adapter accepts an explicit source language.
+packs to translate. The adapter accepts an explicit source language and uses
+the native session result, not a separate availability snapshot, to decide
+whether a language pack is missing.
 
 `RustTextTranslator` encodes the request for a host-supplied generated binding.
 In Ptilo this is `PtiloCoreClient.translateTexts`, routed to the generated FRB

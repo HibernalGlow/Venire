@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venire_translation/venire_translation.dart';
 
@@ -11,42 +12,68 @@ void main() {
     messenger.setMockMethodCallHandler(AppleSystemTranslator.channel, null);
   });
 
+  test('Apple tries translation directly even when the availability snapshot is stale', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    final methods = <String>[];
+    messenger.setMockMethodCallHandler(AppleSystemTranslator.channel, (
+      call,
+    ) async {
+      methods.add(call.method);
+      expect(call.arguments['source'], 'ja');
+      expect(call.arguments['target'], 'zh-Hans');
+      if (call.method == 'status') return {'status': 'supported'};
+      expect(call.arguments['texts'], ['春', '海']);
+      return {
+        'texts': ['Spring', 'Sea'],
+      };
+    });
+    final texts = await translateTextBatch(
+      const AppleSystemTranslator().call,
+      TranslationRequest(texts: ['春', '海'], source: 'ja', target: 'zh_CN'),
+    );
+    expect(texts, ['Spring', 'Sea']);
+    expect(methods, ['translate']);
+  });
+
   test(
-    'Apple reuses the Rossi channel and normalizes the target script',
+    'Apple retries a transient notInstalled error with the same languages',
     () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-      final methods = <String>[];
+      var attempts = 0;
       messenger.setMockMethodCallHandler(AppleSystemTranslator.channel, (
         call,
       ) async {
-        methods.add(call.method);
-        expect(call.arguments['source'], 'ja');
-        expect(call.arguments['target'], 'zh-Hans');
-        if (call.method == 'status') return {'status': 'installed'};
-        expect(call.arguments['texts'], ['春', '海']);
+        expect(call.method, 'translate');
+        expect(call.arguments['target'], 'zh-Hant');
+        if (++attempts == 1) throw PlatformException(code: 'notInstalled');
         return {
-          'texts': ['Spring', 'Sea'],
+          'texts': ['春天'],
         };
       });
-      final texts = await translateTextBatch(
-        const AppleSystemTranslator().call,
-        TranslationRequest(texts: ['春', '海'], source: 'ja', target: 'zh-CN'),
+      expect(
+        await const AppleSystemTranslator().call(
+          TranslationRequest(texts: ['春'], source: 'ja', target: 'zh-Hant-TW'),
+        ),
+        ['春天'],
       );
-      expect(texts, ['Spring', 'Sea']);
-      expect(methods, ['status', 'translate']);
+      expect(attempts, 2);
     },
   );
 
-  test(
-    'Apple needs a language pack and does not invoke translate when absent',
-    () async {
+  for (final (code, reason, attemptCount) in [
+    ('notInstalled', TranslationFailure.needsLanguagePack, 2),
+    ('unsupported', TranslationFailure.unsupported, 1),
+    ('unavailable', TranslationFailure.unavailable, 1),
+  ]) {
+    test('Apple reports $code after $attemptCount native attempts', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      var attempts = 0;
       messenger.setMockMethodCallHandler(AppleSystemTranslator.channel, (
         call,
       ) async {
-        expect(call.method, 'status');
-        expect(call.arguments['target'], 'zh-Hant');
-        return {'status': 'supported'};
+        expect(call.method, 'translate');
+        attempts++;
+        throw PlatformException(code: code);
       });
       await expectLater(
         const AppleSystemTranslator().call(
@@ -56,8 +83,30 @@ void main() {
           isA<TranslationException>().having(
             (error) => error.reason,
             'reason',
-            TranslationFailure.needsLanguagePack,
+            reason,
           ),
+        ),
+      );
+      expect(attempts, attemptCount);
+    });
+  }
+
+  test(
+    'Apple does not treat unrelated native failures as a missing language pack',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      messenger.setMockMethodCallHandler(AppleSystemTranslator.channel, (
+        call,
+      ) async {
+        expect(call.method, 'translate');
+        throw PlatformException(code: 'translate');
+      });
+      await expectLater(
+        const AppleSystemTranslator().call(
+          TranslationRequest(texts: ['春'], source: 'ja', target: 'zh-CN'),
+        ),
+        throwsA(
+          isA<PlatformException>().having((e) => e.code, 'code', 'translate'),
         ),
       );
     },
