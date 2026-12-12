@@ -100,10 +100,10 @@ tasks:
       - '{{.DART}} run test/reveal_zones_check.dart'
 
   test:ptilo-ui:
-    desc: 运行 Ptilo 持久化门禁、便当求解器、StackReviewEngine 几何与 Flutter 交互一致性测试
+    desc: 运行 Ptilo 持久化门禁、便当求解器、多图轮播、StackReviewEngine 几何与 Flutter 交互一致性测试
     cmds:
       - task: verify:ptilo-persistence
-      - '{{.FLUTTER}} test flutter/packages/venire_bento_detail/test/bento_solver_check.dart'
+      - '{{.FLUTTER}} test flutter/packages/venire_bento_detail/test/bento_solver_check.dart flutter/packages/venire_bento_detail/test/centered_media_carousel_test.dart'
       - '{{.FLUTTER}} test flutter/packages/venire_quick_review/test/stack_geometry_check.dart'
       - task: test:expressive-settings
       - task: test:ptilo-visual-parity
@@ -161,6 +161,11 @@ tasks:
     desc: 静态扫描 Flutter Row 中未设 maxLines 的文本挤压/拉高风险
     cmds:
       - 'python3 tools/audit_squished_text.py'
+
+  verify:ui-design-system:
+    desc: 静态门禁：确保已清零的旧版 Material 组件不回流
+    cmds:
+      - 'python3 tools/verify_ui_design_system.py'
 
   dev:
     desc: 默认启动全量聚合版 unified（默认 --profile；可用 ENTRY=rossi|ptilo MODE=debug 覆盖）
