@@ -64,72 +64,71 @@ class _VenireGestureSettingsPaneState extends State<VenireGestureSettingsPane> {
   ) async {
     final scheme = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    await showDialog<void>(
+    await showVenireFloatingDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        key: const ValueKey('venire_gesture_rebind_dialog'),
-        title: Text(strings.rebindDialogTitle(target.symbol, target.displayName)),
-        content: SizedBox(
-          width: 400,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final action in widget.store.actions)
-                  TextButton(
-                    key: ValueKey('gesture_rebind_action_${action.actionId}'),
-                    onPressed: () async {
-                      await widget.store.rebindGesture(target.id, action);
-                      if (ctx.mounted) Navigator.of(ctx).pop();
-                    },
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            action.label,
-                            style: tt.labelLarge?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          if (action.description.isNotEmpty)
-                            Text(
-                              action.description,
-                              style: tt.labelSmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: 4),
+      child: Builder(
+        builder: (ctx) => VenireDialogShell(
+          key: const ValueKey('venire_gesture_rebind_dialog'),
+          title: strings.rebindDialogTitle(target.symbol, target.displayName),
+          icon: Icons.gesture_rounded,
+          maxWidth: 440,
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(strings.cancel),
+            ),
+          ],
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final action in widget.store.actions)
                 TextButton(
-                  key: const ValueKey('gesture_rebind_unbind_btn'),
+                  key: ValueKey('gesture_rebind_action_${action.actionId}'),
                   onPressed: () async {
-                    await widget.store.rebindGesture(target.id, null);
+                    await widget.store.rebindGesture(target.id, action);
                     if (ctx.mounted) Navigator.of(ctx).pop();
                   },
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(
-                      strings.unbindAction,
-                      style: TextStyle(color: scheme.error),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          action.label,
+                          style: tt.labelLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (action.description.isNotEmpty)
+                          Text(
+                            action.description,
+                            style: tt.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ),
-              ],
-            ),
+              const SizedBox(height: 4),
+              TextButton(
+                key: const ValueKey('gesture_rebind_unbind_btn'),
+                onPressed: () async {
+                  await widget.store.rebindGesture(target.id, null);
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                },
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    strings.unbindAction,
+                    style: TextStyle(color: scheme.error),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(strings.cancel),
-          ),
-        ],
       ),
     );
   }
@@ -141,47 +140,17 @@ class _VenireGestureSettingsPaneState extends State<VenireGestureSettingsPane> {
     final ctrl = TextEditingController(text: widget.store.exportJson());
     String? status = strings.jsonExportStatus;
     try {
-      await showDialog<void>(
+      await showVenireFloatingDialog<void>(
         context: context,
-        builder: (ctx) => StatefulBuilder(
+        child: StatefulBuilder(
           builder: (ctx, setDialogState) {
             final scheme = Theme.of(ctx).colorScheme;
             final tt = Theme.of(ctx).textTheme;
-            return AlertDialog(
+            return VenireDialogShell(
               key: const ValueKey('venire_gesture_json_dialog'),
-              title: Text(strings.jsonDialogTitle),
-              content: SizedBox(
-                width: 480,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      strings.jsonDialogHint,
-                      style: tt.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      key: const ValueKey('venire_gesture_json_field'),
-                      controller: ctrl,
-                      minLines: 6,
-                      maxLines: 10,
-                      decoration: const InputDecoration(
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    if (status != null) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        status!,
-                        style: tt.labelSmall?.copyWith(color: scheme.primary),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+              title: strings.jsonDialogTitle,
+              icon: Icons.data_object_rounded,
+              maxWidth: 520,
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(),
@@ -200,6 +169,33 @@ class _VenireGestureSettingsPaneState extends State<VenireGestureSettingsPane> {
                   child: Text(strings.jsonImportButton),
                 ),
               ],
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    strings.jsonDialogHint,
+                    style: tt.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    key: const ValueKey('venire_gesture_json_field'),
+                    controller: ctrl,
+                    minLines: 6,
+                    maxLines: 10,
+                    decoration: venireInputDecoration(context),
+                  ),
+                  if (status != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      status!,
+                      style: tt.labelSmall?.copyWith(color: scheme.primary),
+                    ),
+                  ],
+                ],
+              ),
             );
           },
         ),
@@ -464,10 +460,9 @@ class _VenireGestureSettingsPaneState extends State<VenireGestureSettingsPane> {
                           child: TextField(
                             key: const ValueKey('venire_gesture_custom_name'),
                             controller: _customNameCtrl,
-                            decoration: InputDecoration(
+                            decoration: venireInputDecoration(
+                              context,
                               labelText: strings.customNameLabel,
-                              border: const OutlineInputBorder(),
-                              isDense: true,
                             ),
                           ),
                         ),
@@ -477,11 +472,10 @@ class _VenireGestureSettingsPaneState extends State<VenireGestureSettingsPane> {
                             key: const ValueKey('venire_gesture_custom_symbol'),
                             controller: _customSymbolCtrl,
                             maxLength: 3,
-                            decoration: InputDecoration(
+                            decoration: venireInputDecoration(
+                              context,
                               labelText: strings.customSymbolLabel,
-                              border: const OutlineInputBorder(),
                               counterText: '',
-                              isDense: true,
                             ),
                           ),
                         ),
