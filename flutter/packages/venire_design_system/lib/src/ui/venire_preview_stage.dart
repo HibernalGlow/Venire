@@ -1,17 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
+import '../energy/venire_energy_theme.dart';
 import '../expressive_shapes.dart';
 import '../venire_ui_strings.dart';
 
 import 'package:venire_design_system/icons.dart';
-/// Expressive 预览舞台外壳：
-/// 把设置控件升级为一块可实时观察、可真实交互的小舞台。
-///
-/// 结构（自上而下）：
-/// 1. 头部：异形图标徽章 + 标题/副标题 + 实时状态胶囊；
-/// 2. 舞台：`surfaceContainerLow` 24dp 超椭圆容器，承载真实可交互的迷你界面；
-/// 3. 底部：可选的控件区、操作条与测试提示。
+/// 轻量无卡片预览舞台容器：
+/// 默认彻底去除外层卡片、边框与标题栏，直接呈现真实可交互 UI 组件本身，
+/// 让组件直接悬浮于设置页或自由画布上；仅在显式传入 `framed: true` 时保留装饰壳体。
 class VenirePreviewStage extends StatelessWidget {
   const VenirePreviewStage({
     super.key,
@@ -23,9 +20,10 @@ class VenirePreviewStage extends StatelessWidget {
     this.testHintText,
     this.controls,
     this.actions = const <Widget>[],
-    this.showTestHint = true,
-    this.stagePadding = const EdgeInsets.all(12),
-    this.stageMinHeight = 132,
+    this.showTestHint = false,
+    this.framed = false,
+    this.stagePadding = const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+    this.stageMinHeight = 0,
   });
 
   final String title;
@@ -35,109 +33,199 @@ class VenirePreviewStage extends StatelessWidget {
   final String? badgeText;
   final String? testHintText;
 
-  /// 紧贴舞台下方的控件区（滑块 / 可视化选项卡等），与舞台同处一张卡内，
-  /// 保证「改设置」和「看效果」不分离。
+  /// 紧贴舞台下方的控件区（滑块 / 可视化选项卡等）。
   final Widget? controls;
   final List<Widget> actions;
   final bool showTestHint;
+
+  /// 默认 `false`：彻底去除外层卡片与标题区，直接呈现真实 UI 组件。
+  final bool framed;
   final EdgeInsetsGeometry stagePadding;
   final double stageMinHeight;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    final strings = VenireUiStringsScope.of(context);
-    final cardColor = scheme.brightness == Brightness.dark
-        ? scheme.surfaceContainerHigh
-        : scheme.surfaceBright;
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: framed
+          ? CrossAxisAlignment.stretch
+          : CrossAxisAlignment.center,
+      children: [
+        ConstrainedBox(
+          constraints: BoxConstraints(minHeight: stageMinHeight),
+          child: Padding(
+            padding: stagePadding,
+            child: stage,
+          ),
+        ),
+        if (controls != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+            child: controls!,
+          ),
+        if (actions.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+            child: Wrap(spacing: 8, runSpacing: 8, children: actions),
+          ),
+      ],
+    );
 
-    return M3ECard(
-      variant: M3ECardVariant.filled,
-      color: cardColor,
-      borderRadius: BorderRadius.circular(VenireShapes.extraLargeIncreased),
-      elevation: 0,
-      padding: const EdgeInsets.all(16),
-      child: Material(
-        type: MaterialType.transparency,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
+    if (!framed) {
+      return Semantics(
+        container: true,
+        label: title,
+        child: content,
+      );
+    }
+
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final tt = theme.textTheme;
+    final strings = VenireUiStringsScope.of(context);
+    final energy = theme.extension<VenireEnergyTheme>();
+    final isDark = scheme.brightness == Brightness.dark;
+
+    final canvasTop = energy != null
+        ? energy.surfaceLow
+        : (isDark ? scheme.surfaceContainerLow : scheme.surfaceBright);
+    final canvasBottom = energy != null
+        ? energy.surfaceContainer
+        : (isDark ? scheme.surfaceContainer : scheme.surfaceContainerLow);
+    final rimColor = energy != null
+        ? energy.outlineVariant
+        : scheme.outlineVariant.withValues(alpha: isDark ? 0.36 : 0.42);
+    final dotColor = (energy != null ? energy.outline : scheme.outlineVariant)
+        .withValues(alpha: isDark ? 0.22 : 0.34);
+
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [canvasTop, canvasBottom],
+        ),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(VenireShapes.extraLargeIncreased),
+          side: BorderSide(color: rimColor, width: 1),
+        ),
+      ),
+      child: ClipRSuperellipse(
+        borderRadius: BorderRadius.circular(VenireShapes.extraLargeIncreased),
+        child: CustomPaint(
+          painter: _ExpressiveStudioDotGridPainter(dotColor: dotColor),
+          child: Material(
+            type: MaterialType.transparency,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                M3EShapeContainer(
-                  kind: M3EShapeKind.cookie9Sided,
-                  width: 34,
-                  height: 34,
-                  color: scheme.primaryContainer,
-                  child: VenireAutoGlyphIcon.fromIconData(icon, size: 17, color: scheme.onPrimaryContainer),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 16, 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Text(
-                        title,
-                        style: tt.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
+                      M3EShapeContainer(
+                        kind: M3EShapeKind.cookie9Sided,
+                        width: 36,
+                        height: 36,
+                        color: energy != null
+                            ? energy.surfaceContainer
+                            : scheme.secondaryContainer,
+                        child: VenireAutoGlyphIcon.fromIconData(
+                          icon,
+                          size: 18,
+                          color: energy != null
+                              ? energy.onSurface
+                              : scheme.onSecondaryContainer,
                         ),
                       ),
-                      if (subtitle != null && subtitle!.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          subtitle!,
-                          style: tt.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              style: tt.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                            if (subtitle != null && subtitle!.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                subtitle!,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: tt.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                  height: 1.32,
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
-                      ],
+                      ),
+                      const SizedBox(width: 8),
+                      VenireStageLiveBadge(text: badgeText ?? strings.liveBadge),
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                VenireStageLiveBadge(text: badgeText ?? strings.liveBadge),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Container(
-              constraints: BoxConstraints(minHeight: stageMinHeight),
-              padding: stagePadding,
-              decoration: ShapeDecoration(
-                color: scheme.surfaceContainerLow,
-                shape: VenireShapes.islandShape,
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: stage,
-            ),
-            if (controls != null) ...[const SizedBox(height: 12), controls!],
-            if (actions.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Wrap(spacing: 8, runSpacing: 8, children: actions),
-            ],
-            if (showTestHint) ...[
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  GlyphIcon(AppGlyphs.touch, fill: 1.0, size: 14, color: scheme.onSurfaceVariant),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      testHintText ?? strings.testHint,
-                      style: tt.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+                content,
+                if (showTestHint)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
+                    child: Row(
+                      children: [
+                        GlyphIcon(
+                          AppGlyphs.touch,
+                          fill: 1.0,
+                          size: 14,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            testHintText ?? strings.testHint,
+                            style: tt.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
-            ],
-          ],
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
+}
+
+/// 轻量的工作室点阵底纹，赋予 Expressive 空间舞台感而不抢占真实 UI 主体。
+class _ExpressiveStudioDotGridPainter extends CustomPainter {
+  const _ExpressiveStudioDotGridPainter({required this.dotColor});
+
+  final Color dotColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const step = 18.0;
+    final paint = Paint()
+      ..color = dotColor
+      ..style = PaintingStyle.fill;
+    for (double y = 12; y < size.height; y += step) {
+      for (double x = 12; x < size.width; x += step) {
+        canvas.drawCircle(Offset(x, y), 1.0, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ExpressiveStudioDotGridPainter old) =>
+      old.dotColor != dotColor;
 }
 
 /// 舞台右上角的「实时 / 可测试」胶囊。

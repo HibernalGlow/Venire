@@ -338,3 +338,76 @@ class VenireListTileSurface extends StatelessWidget {
     );
   }
 }
+
+/// 统一的 M3E / EnergyUI 填充圆角输入框装饰，替代旧式硬朗线框 `OutlineInputBorder`。
+InputDecoration venireInputDecoration(
+  BuildContext context, {
+  String? hintText,
+  String? labelText,
+  String? helperText,
+  String? errorText,
+  String? counterText,
+  Widget? prefixIcon,
+  Widget? suffixIcon,
+  bool isDense = true,
+  double radius = 14,
+  bool pill = false,
+  EdgeInsetsGeometry? contentPadding,
+  Color? fillColor,
+}) {
+  final scheme = Theme.of(context).colorScheme;
+  final isEnergy = Theme.of(context).extension<VenireEnergyTheme>() != null;
+  final borderRadius = BorderRadius.circular(pill ? 999 : radius);
+  final effectiveFill =
+      fillColor ??
+      (isEnergy
+          ? scheme.surfaceContainerHigh
+          : scheme.surfaceContainerHighest.withValues(alpha: 0.72));
+  final idleSide = BorderSide(
+    color: scheme.outlineVariant.withValues(alpha: isEnergy ? 0.42 : 0.24),
+  );
+  final focusSide = BorderSide(
+    color: isEnergy
+        ? scheme.primary.withValues(alpha: 0.85)
+        : scheme.primary,
+    width: 1.5,
+  );
+  return InputDecoration(
+    hintText: hintText,
+    labelText: labelText,
+    helperText: helperText,
+    errorText: errorText,
+    counterText: counterText,
+    prefixIcon: prefixIcon,
+    suffixIcon: suffixIcon,
+    isDense: isDense,
+    filled: true,
+    fillColor: effectiveFill,
+    contentPadding:
+        contentPadding ??
+        EdgeInsets.symmetric(
+          horizontal: pill ? 16 : 14,
+          vertical: isDense ? 10 : 12,
+        ),
+    border: OutlineInputBorder(
+      borderRadius: borderRadius,
+      borderSide: idleSide,
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: borderRadius,
+      borderSide: idleSide,
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: borderRadius,
+      borderSide: focusSide,
+    ),
+    errorBorder: OutlineInputBorder(
+      borderRadius: borderRadius,
+      borderSide: BorderSide(color: scheme.error),
+    ),
+    focusedErrorBorder: OutlineInputBorder(
+      borderRadius: borderRadius,
+      borderSide: BorderSide(color: scheme.error, width: 1.5),
+    ),
+  );
+}

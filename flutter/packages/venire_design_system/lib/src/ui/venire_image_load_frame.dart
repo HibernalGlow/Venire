@@ -7,12 +7,90 @@ import 'package:material_3_expressive/material_3_expressive.dart'
 
 import '../energy/energy.dart';
 
+/// 图片加载边框动效风格。
+enum VenireImageLoadFrameStyle {
+  /// 跟随当前主题：能量主题显示流光拖尾边框，Expressive 主题显示 M3E 波浪弧段边框。
+  auto,
+
+  /// 强制能量流光边框（`energy_sweep.frag` mode 2）。
+  energy,
+
+  /// 强制 M3E 波浪弧段边框。
+  expressive,
+
+  /// 仅静态圆角描边，不启动循环动画。
+  staticBorder,
+}
+
+/// 图片加载边框动效配置（可经 [VenireImageLoadFrameScope] 下发到详情页子树）。
+@immutable
+class VenireImageLoadFrameConfig {
+  const VenireImageLoadFrameConfig({
+    this.enabled = true,
+    this.style = VenireImageLoadFrameStyle.auto,
+    this.showCenterIndicator = false,
+  });
+
+  /// 总开关：关闭后不绘制边框动效，直接透传子组件。
+  final bool enabled;
+
+  /// 边框动效风格。
+  final VenireImageLoadFrameStyle style;
+
+  /// 是否在中心叠加 contained `M3ELoadingIndicator`。
+  final bool showCenterIndicator;
+
+  VenireImageLoadFrameConfig copyWith({
+    bool? enabled,
+    VenireImageLoadFrameStyle? style,
+    bool? showCenterIndicator,
+  }) => VenireImageLoadFrameConfig(
+    enabled: enabled ?? this.enabled,
+    style: style ?? this.style,
+    showCenterIndicator: showCenterIndicator ?? this.showCenterIndicator,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is VenireImageLoadFrameConfig &&
+          other.enabled == enabled &&
+          other.style == style &&
+          other.showCenterIndicator == showCenterIndicator;
+
+  @override
+  int get hashCode => Object.hash(enabled, style, showCenterIndicator);
+}
+
+/// 向详情页或整棵应用子树提供默认 [VenireImageLoadFrameConfig]。
+class VenireImageLoadFrameScope extends InheritedWidget {
+  const VenireImageLoadFrameScope({
+    super.key,
+    required this.config,
+    required super.child,
+  });
+
+  final VenireImageLoadFrameConfig config;
+
+  static VenireImageLoadFrameConfig? maybeOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<VenireImageLoadFrameScope>()
+      ?.config;
+
+  static VenireImageLoadFrameConfig of(BuildContext context) =>
+      maybeOf(context) ?? const VenireImageLoadFrameConfig();
+
+  @override
+  bool updateShouldNotify(covariant VenireImageLoadFrameScope oldWidget) =>
+      oldWidget.config != config;
+}
+
 /// 图片加载边框动效（与图片库无关）。
 ///
-/// - 能量主题：`energy_sweep.frag` mode 2，光头沿圆角边框环绕 + 羽化拖尾；
-/// - Expressive 主题：primary 色弧段沿圆角路径环绕（M3E 风格）；
+/// - 能量主题 / [VenireImageLoadFrameStyle.energy]：`energy_sweep.frag` mode 2，光头沿圆角边框环绕 + 羽化拖尾；
+/// - Expressive 主题 / [VenireImageLoadFrameStyle.expressive]：primary 色波浪弧段沿圆角路径环绕（M3E 风格）；
+/// - [VenireImageLoadFrameStyle.staticBorder] 或减少动效 / [animate] = false：仅静态描边，不启动 ticker；
 /// - [progress] 为 null → 不确定循环；0..1 → 已加载段常亮并按进度推进；
-/// - 减少动效 / [animate] = false → 仅静态描边，不启动 ticker。
+/// - 未显式指定 [enabled] / [style] / [showCenterIndicator] 时自动继承 [VenireImageLoadFrameScope]。
 class VenireImageLoadFrame extends StatefulWidget {
   const VenireImageLoadFrame({
     super.key,
@@ -20,7 +98,9 @@ class VenireImageLoadFrame extends StatefulWidget {
     this.progress,
     this.borderRadius = 24,
     this.animate = true,
-    this.showCenterIndicator = false,
+    this.enabled,
+    this.style,
+    this.showCenterIndicator,
     this.period = const Duration(milliseconds: 1600),
   });
 
@@ -29,8 +109,14 @@ class VenireImageLoadFrame extends StatefulWidget {
   final double borderRadius;
   final bool animate;
 
-  /// Expressive 主题下在中心叠加 contained M3ELoadingIndicator。
-  final bool showCenterIndicator;
+  /// 为 null 时继承 [VenireImageLoadFrameScope.of(context).enabled]。
+  final bool? enabled;
+
+  /// 为 null 时继承 [VenireImageLoadFrameScope.of(context).style]。
+  final VenireImageLoadFrameStyle? style;
+
+  /// 是否在中心叠加 contained M3ELoadingIndicator；为 null 时继承 scope。
+  final bool? showCenterIndicator;
   final Duration period;
 
   @override
@@ -44,24 +130,37 @@ class _VenireImageLoadFrameState extends State<VenireImageLoadFrame>
     duration: widget.period,
   );
 
-  bool _shouldRun(BuildContext context) =>
-      widget.animate && !MediaQuery.disableAnimationsOf(context);
+  VenireImageLoadFrameConfig _resolvedConfig(BuildContext context) {
+    final scoped = VenireImageLoadFrameScope.of(context);
+    return VenireImageLoadFrameConfig(
+      enabled: widget.enabled ?? scoped.enabled,
+      style: widget.style ?? scoped.style,
+      showCenterIndicator:
+          widget.showCenterIndicator ?? scoped.showCenterIndicator,
+    );
+  }
+
+  bool _shouldRun(BuildContext context, VenireImageLoadFrameConfig config) =>
+      config.enabled &&
+      config.style != VenireImageLoadFrameStyle.staticBorder &&
+      widget.animate &&
+      !MediaQuery.disableAnimationsOf(context);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _syncTicker();
+    _syncTicker(_resolvedConfig(context));
   }
 
   @override
   void didUpdateWidget(covariant VenireImageLoadFrame oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.period != widget.period) _loop.duration = widget.period;
-    _syncTicker();
+    _syncTicker(_resolvedConfig(context));
   }
 
-  void _syncTicker() {
-    if (_shouldRun(context)) {
+  void _syncTicker(VenireImageLoadFrameConfig config) {
+    if (_shouldRun(context, config)) {
       if (!_loop.isAnimating) _loop.repeat();
     } else if (_loop.isAnimating) {
       _loop.stop();
@@ -76,13 +175,35 @@ class _VenireImageLoadFrameState extends State<VenireImageLoadFrame>
 
   @override
   Widget build(BuildContext context) {
-    final isEnergy = Theme.of(context).extension<VenireEnergyTheme>() != null;
-    final running = _shouldRun(context);
+    final config = _resolvedConfig(context);
+    if (!config.enabled) {
+      return widget.child ?? const SizedBox.shrink();
+    }
+
+    final hasEnergyTheme =
+        Theme.of(context).extension<VenireEnergyTheme>() != null;
+    final useEnergy = switch (config.style) {
+      VenireImageLoadFrameStyle.auto => hasEnergyTheme,
+      VenireImageLoadFrameStyle.energy => true,
+      VenireImageLoadFrameStyle.expressive => false,
+      VenireImageLoadFrameStyle.staticBorder => false,
+    };
+    final running = _shouldRun(context, config);
     final progress = widget.progress?.clamp(0.0, 1.0);
     final scheme = Theme.of(context).colorScheme;
 
     final Widget frame;
-    if (isEnergy) {
+    if (config.style == VenireImageLoadFrameStyle.staticBorder) {
+      final color = hasEnergyTheme
+          ? VenireEnergyScope.of(context).ignitionEdge.withValues(alpha: 0.6)
+          : scheme.primary.withValues(alpha: 0.55);
+      frame = CustomPaint(
+        painter: _StaticBorderPainter(
+          color: color,
+          radius: widget.borderRadius,
+        ),
+      );
+    } else if (useEnergy) {
       final family = VenireEnergyScope.of(context);
       final program = VenireEnergyShaderBridge.I.sweepProgram;
       frame = program == null
@@ -129,7 +250,7 @@ class _VenireImageLoadFrameState extends State<VenireImageLoadFrame>
       children: [
         ?widget.child,
         Positioned.fill(child: IgnorePointer(child: frame)),
-        if (!isEnergy && widget.showCenterIndicator)
+        if (config.showCenterIndicator)
           const Positioned.fill(
             child: IgnorePointer(
               child: Center(

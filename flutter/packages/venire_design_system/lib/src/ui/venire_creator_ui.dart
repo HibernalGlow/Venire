@@ -4,6 +4,7 @@ import '../expressive_shapes.dart';
 import 'venire_carousel.dart';
 import 'venire_chips_and_badges.dart';
 import 'venire_feedback.dart';
+import 'venire_surface.dart';
 
 import 'package:venire_design_system/icons.dart';
 /// 安全提取首字素（支持 Emoji 与复合字符，避免 UTF-16 截断报错）。
@@ -111,15 +112,12 @@ class VenireCreatorHeaderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Card.filled(
+    return VenireSurfaceCard(
+      variant: VenireSurfaceVariant.tonal,
       margin: EdgeInsets.zero,
-      color: scheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(VenireShapes.large),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
+      padding: const EdgeInsets.all(14),
+      borderRadius: BorderRadius.circular(VenireShapes.large),
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 12,
           children: [
@@ -190,7 +188,6 @@ class VenireCreatorHeaderCard extends StatelessWidget {
               ),
             ?footer,
           ],
-        ),
       ),
     );
   }

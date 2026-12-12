@@ -15,12 +15,12 @@ enum VenireCarouselLayout {
   uncontained,
 }
 
-/// Venire 全项目共用的 Material 3 Expressive 轮播图组件，底层直接基于 Flutter 官方 `CarouselView` /
-/// `CarouselView.weighted`：
-/// - 自动适配桌面鼠标拖拽、触控板与移动端触摸手势；
-/// - 内置 M3E 超椭圆圆角裁切（[VenireShapes.islandRadius]）；
-/// - 单张条目时自动优雅降级为满宽展示，避免出现空白占位。
-class VenireExpressiveCarousel extends StatelessWidget {
+/// Venire 全项目共用的 Material 3 Expressive 轮播图组件，底层直接基于 Flutter 官方
+/// [CarouselView] / [CarouselView.weighted]。
+///
+/// 组件只负责把 Venire 的形状、主题和交互令牌接到官方轮播；宽度变化、超椭圆
+/// 裁切、吸附和左右露边全部交给 Flutter 的 Expressive carousel 实现。
+class VenireExpressiveCarousel extends StatefulWidget {
   const VenireExpressiveCarousel({
     super.key,
     required this.children,
@@ -29,10 +29,12 @@ class VenireExpressiveCarousel extends StatelessWidget {
     this.shrinkExtent = 48,
     this.flexWeights,
     this.controller,
+    this.onFocusedIndexChanged,
     this.onTap,
     this.enableSplash,
     this.itemSnapping,
     this.consumeMaxWeight = true,
+    this.initialItem = 0,
     this.padding = const EdgeInsets.symmetric(horizontal: 4),
     this.borderRadius,
     this.backgroundColor,
@@ -44,10 +46,12 @@ class VenireExpressiveCarousel extends StatelessWidget {
     required this.children,
     this.flexWeights,
     this.controller,
+    this.onFocusedIndexChanged,
     this.onTap,
     this.enableSplash,
     this.itemSnapping = true,
     this.consumeMaxWeight = true,
+    this.initialItem = 0,
     this.padding = const EdgeInsets.symmetric(horizontal: 4),
     this.borderRadius,
     this.backgroundColor,
@@ -61,10 +65,12 @@ class VenireExpressiveCarousel extends StatelessWidget {
     required this.children,
     this.flexWeights,
     this.controller,
+    this.onFocusedIndexChanged,
     this.onTap,
     this.enableSplash,
     this.itemSnapping = true,
     this.consumeMaxWeight = true,
+    this.initialItem = 0,
     this.padding = const EdgeInsets.symmetric(horizontal: 4),
     this.borderRadius,
     this.backgroundColor,
@@ -79,9 +85,11 @@ class VenireExpressiveCarousel extends StatelessWidget {
     required this.itemExtent,
     this.shrinkExtent = 56,
     this.controller,
+    this.onFocusedIndexChanged,
     this.onTap,
     this.enableSplash,
     this.itemSnapping = false,
+    this.initialItem = 0,
     this.padding = const EdgeInsets.symmetric(horizontal: 4),
     this.borderRadius,
     this.backgroundColor,
@@ -96,6 +104,9 @@ class VenireExpressiveCarousel extends StatelessWidget {
   final double shrinkExtent;
   final List<int>? flexWeights;
   final CarouselController? controller;
+
+  /// Reports the item occupying the largest visual slot in weighted layouts.
+  final ValueChanged<int>? onFocusedIndexChanged;
   final ValueChanged<int>? onTap;
 
   /// 是否在每个条目上方叠加 Material `InkWell` 水波纹拦截层。
@@ -103,6 +114,7 @@ class VenireExpressiveCarousel extends StatelessWidget {
   final bool? enableSplash;
   final bool? itemSnapping;
   final bool consumeMaxWeight;
+  final int initialItem;
   final EdgeInsets padding;
   final BorderRadius? borderRadius;
   final Color? backgroundColor;
@@ -127,21 +139,88 @@ class VenireExpressiveCarousel extends StatelessWidget {
   }
 
   @override
+  State<VenireExpressiveCarousel> createState() =>
+      _VenireExpressiveCarouselState();
+}
+
+class _VenireExpressiveCarouselState extends State<VenireExpressiveCarousel> {
+  late CarouselController _internalController;
+  List<int>? _weights;
+  double _viewportWidth = 0;
+  int? _lastFocusedIndex;
+  CarouselController get _controller =>
+      widget.controller ?? _internalController;
+
+  @override
+  void initState() {
+    super.initState();
+    _internalController = CarouselController(initialItem: widget.initialItem);
+    _lastFocusedIndex = widget.initialItem;
+    _controller.addListener(_handleScroll);
+  }
+
+  @override
+  void didUpdateWidget(covariant VenireExpressiveCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      final oldController = oldWidget.controller ?? _internalController;
+      oldController.removeListener(_handleScroll);
+      if (oldWidget.controller != null && widget.controller == null) {
+        _internalController = CarouselController(
+          initialItem: widget.initialItem,
+        );
+      }
+      _controller.addListener(_handleScroll);
+      _lastFocusedIndex = widget.initialItem;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_handleScroll);
+    _internalController.dispose();
+    super.dispose();
+  }
+
+  void _handleScroll() {
+    final weights = _weights;
+    final callback = widget.onFocusedIndexChanged;
+    if (weights == null ||
+        callback == null ||
+        !_controller.hasClients ||
+        _viewportWidth <= 0) {
+      return;
+    }
+    final totalWeight = weights.fold<int>(0, (total, weight) => total + weight);
+    final unit = _viewportWidth * weights.first / totalWeight;
+    if (unit <= 0) return;
+    final leading = (_controller.position.pixels / unit).round();
+    final maxWeight = weights.reduce((a, b) => a > b ? a : b);
+    final maxWeightIndex = weights.indexOf(maxWeight);
+    final focused = (leading + (widget.consumeMaxWeight ? 0 : maxWeightIndex))
+        .clamp(0, widget.children.length - 1);
+    if (focused == _lastFocusedIndex) return;
+    _lastFocusedIndex = focused;
+    callback(focused);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (children.isEmpty) return const SizedBox.shrink();
-    final effectiveRadius = borderRadius ?? VenireShapes.islandRadius;
+    final carouselChildren = widget.children;
+    if (carouselChildren.isEmpty) return const SizedBox.shrink();
+    final effectiveRadius = widget.borderRadius ?? VenireShapes.islandRadius;
     final shape = RoundedSuperellipseBorder(borderRadius: effectiveRadius);
 
-    if (children.length == 1) {
+    if (carouselChildren.length == 1) {
       Widget single = Material(
-        color: backgroundColor ?? Colors.transparent,
-        elevation: elevation,
+        color: widget.backgroundColor ?? Colors.transparent,
+        elevation: widget.elevation,
         shape: shape,
         clipBehavior: Clip.antiAlias,
-        child: children.first,
+        child: SizedBox.expand(child: carouselChildren.first),
       );
-      if (onTap != null) {
-        single = GestureDetector(onTap: () => onTap!(0), child: single);
+      if (widget.onTap != null) {
+        single = GestureDetector(onTap: () => widget.onTap!(0), child: single);
       }
       return single;
     }
@@ -164,73 +243,64 @@ class VenireExpressiveCarousel extends StatelessWidget {
               ? constraints.maxWidth
               : MediaQuery.sizeOf(context).width;
 
-          Widget stabilizeChild(Widget child, double nominalWidth) {
-            final safeW = nominalWidth.clamp(48.0, 2400.0);
-            // CarouselView 把 scrollCacheExtent 固定为 viewport(0)，离屏页会立即
-            // 被销毁；滑回时图片组件重建并重新走占位→淡入，表现为滑动闪烁。
-            // 借 SliverChildBuilderDelegate 默认的 addAutomaticKeepAlives 保活。
-            return VenireCarouselKeepAlive(
-              child: RepaintBoundary(
-                child: OverflowBox(
-                  minWidth: safeW,
-                  maxWidth: safeW,
-                  alignment: Alignment.center,
-                  child: child,
-                ),
-              ),
-            );
-          }
+          Widget stabilizeChild(Widget child) =>
+              VenireCarouselKeepAlive(child: RepaintBoundary(child: child));
 
-          final effectiveEnableSplash = enableSplash ?? (onTap != null);
+          final effectiveEnableSplash =
+              widget.enableSplash ?? (widget.onTap != null);
 
-          if (layout == VenireCarouselLayout.uncontained) {
-            final safeExtent = itemExtent.clamp(
+          if (widget.layout == VenireCarouselLayout.uncontained) {
+            _weights = null;
+            _viewportWidth = 0;
+            final safeExtent = widget.itemExtent.clamp(
               48.0,
-              width > 48 ? width : itemExtent,
+              width > 48 ? width : widget.itemExtent,
             );
-            final safeShrink = shrinkExtent.clamp(0.0, safeExtent);
-            final nominalW = (safeExtent - padding.horizontal).clamp(
-              48.0,
-              safeExtent,
-            );
+            final safeShrink = widget.shrinkExtent.clamp(0.0, safeExtent);
             return CarouselView(
-              controller: controller,
+              key: ValueKey(
+                'uncontained:${widget.itemExtent.toStringAsFixed(2)}:${widget.shrinkExtent.toStringAsFixed(2)}:${identityHashCode(_controller)}',
+              ),
+              controller: _controller,
               itemExtent: safeExtent,
               shrinkExtent: safeShrink,
-              itemSnapping: itemSnapping ?? false,
-              padding: padding,
-              backgroundColor: backgroundColor ?? Colors.transparent,
-              elevation: elevation,
+              itemSnapping: widget.itemSnapping ?? false,
+              padding: widget.padding,
+              backgroundColor: widget.backgroundColor ?? Colors.transparent,
+              elevation: widget.elevation,
               shape: shape,
               enableSplash: effectiveEnableSplash,
-              onTap: onTap,
+              onIndexChanged: widget.onFocusedIndexChanged,
+              onTap: widget.onTap,
               children: [
-                for (final child in children) stabilizeChild(child, nominalW),
+                for (final child in carouselChildren) stabilizeChild(child),
               ],
             );
           }
 
-          final weights = _resolveWeights(width, children.length);
-          final sumWeights = weights.fold<int>(0, (a, b) => a + b);
-          final maxWeight = weights.reduce((a, b) => a > b ? a : b);
-          final nominalW =
-              (width * (maxWeight / (sumWeights > 0 ? sumWeights : 1)) -
-                      padding.horizontal)
-                  .clamp(48.0, width > 48 ? width : 400.0);
+          final weights = widget._resolveWeights(
+            width,
+            carouselChildren.length,
+          );
+          _viewportWidth = width;
+          _weights = weights;
 
           return CarouselView.weighted(
-            controller: controller,
+            key: ValueKey(
+              'weighted:${weights.join(',')}:${widget.consumeMaxWeight}:${identityHashCode(_controller)}',
+            ),
+            controller: _controller,
             flexWeights: weights,
-            consumeMaxWeight: consumeMaxWeight,
-            itemSnapping: itemSnapping ?? true,
-            padding: padding,
-            backgroundColor: backgroundColor ?? Colors.transparent,
-            elevation: elevation,
+            consumeMaxWeight: widget.consumeMaxWeight,
+            itemSnapping: widget.itemSnapping ?? true,
+            padding: widget.padding,
+            backgroundColor: widget.backgroundColor ?? Colors.transparent,
+            elevation: widget.elevation,
             shape: shape,
             enableSplash: effectiveEnableSplash,
-            onTap: onTap,
+            onTap: widget.onTap,
             children: [
-              for (final child in children) stabilizeChild(child, nominalW),
+              for (final child in carouselChildren) stabilizeChild(child),
             ],
           );
         },

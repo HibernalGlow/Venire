@@ -37,6 +37,7 @@ class VenireSidebarWorkspaceConfig {
     this.currentBadgeLabel = '当前',
     this.showQuickSwitchStrip = true,
     this.activeLeading,
+    this.switcherMode = VenireWorkspaceSwitcherMode.fullscreen,
   });
 
   final List<VenireSidebarWorkspaceItem> workspaces;
@@ -48,8 +49,11 @@ class VenireSidebarWorkspaceConfig {
   final String currentBadgeLabel;
   final bool showQuickSwitchStrip;
 
-  /// 当前激活空间的自定义品牌徽标（如 PtiloLogo）；为空时显示带主题色的双字缩写圆章。
+  /// 当前激活空间的自定义品牌徽标（如 PtiloLogo）；为空时显示带主题色的 M3E 异形徽章。
   final Widget? activeLeading;
+
+  /// 点击侧栏工作空间头部的默认展示模式（全屏着色器舞台 / 局部悬浮面板，均支持实时互切）。
+  final VenireWorkspaceSwitcherMode switcherMode;
 
   VenireSidebarWorkspaceItem? get activeWorkspace {
     for (final ws in workspaces) {
@@ -73,78 +77,31 @@ class _VenireSidebarWorkspaceHeader extends StatelessWidget {
   final double progress;
 
   Future<void> _openPopover(BuildContext context) async {
+    Rect? anchorRect;
     final box = context.findRenderObject() as RenderBox?;
-    final overlay =
-        Overlay.of(context).context.findRenderObject() as RenderBox?;
-    if (box == null || overlay == null) return;
-    final pos = RelativeRect.fromRect(
-      Rect.fromPoints(
-        box.localToGlobal(Offset.zero, ancestor: overlay),
-        box.localToGlobal(box.size.bottomRight(Offset.zero), ancestor: overlay),
-      ),
-      Offset.zero & overlay.size,
+    if (box != null && box.hasSize) {
+      anchorRect = box.localToGlobal(Offset.zero) & box.size;
+    }
+    final result = await showVenireWorkspaceSwitcher(
+      context,
+      workspaces: config.workspaces,
+      activeWorkspaceId: config.activeWorkspaceId,
+      initialMode: config.switcherMode,
+      anchorRect: anchorRect,
+      menuTitle: config.menuTitle,
+      manageLabel: config.manageLabel,
+      currentBadgeLabel: config.currentBadgeLabel,
+      showManageAction: config.onManageWorkspaces != null,
+      activeLeading: config.activeLeading,
     );
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    final selected = await showMenu<String>(
-      context: context,
-      position: pos,
-      constraints: const BoxConstraints(minWidth: 248, maxWidth: 308),
-      items: [
-        PopupMenuItem<String>(
-          enabled: false,
-          height: 32,
-          child: Text(
-            config.menuTitle,
-            style: textTheme.labelMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        for (final ws in config.workspaces)
-          PopupMenuItem<String>(
-            key: ValueKey('venire_sidebar_ws_menu_${ws.id}'),
-            value: 'switch:${ws.id}',
-            child: _WorkspaceMenuRow(
-              item: ws,
-              isActive: ws.id == config.activeWorkspaceId,
-              currentBadgeLabel: config.currentBadgeLabel,
-            ),
-          ),
-        if (config.onManageWorkspaces != null) ...[
-          const PopupMenuDivider(),
-          PopupMenuItem<String>(
-            key: const ValueKey('venire_sidebar_ws_menu_manage'),
-            value: '__manage__',
-            child: Row(
-              children: [
-                GlyphIcon(AppGlyphs.apps, size: 18, color: scheme.primary),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    config.manageLabel,
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: scheme.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ],
-    );
-
-    if (selected == null) return;
-    if (selected == '__manage__') {
+    if (result == null) return;
+    if (result.manageRequested) {
       config.onManageWorkspaces?.call();
       return;
     }
-    if (selected.startsWith('switch:')) {
-      config.onSelectWorkspace(selected.substring('switch:'.length));
+    final targetId = result.selectedWorkspaceId;
+    if (targetId != null) {
+      config.onSelectWorkspace(targetId);
     }
   }
 
@@ -160,13 +117,16 @@ class _VenireSidebarWorkspaceHeader extends StatelessWidget {
     final tooltipText = active.subtitle.isNotEmpty
         ? '${active.name} · ${active.subtitle}'
         : active.name;
+    final activeIndex = config.workspaces.indexWhere((w) => w.id == active.id);
 
     final badge =
         config.activeLeading ??
         active.leading ??
-        _WorkspaceInitialBadge(
+        VenireWorkspaceEmblem(
+          id: active.id,
           iconText: active.iconText,
           accentColor: accent,
+          index: activeIndex < 0 ? 0 : activeIndex,
           size: badgeSize,
           isActive: true,
         );
@@ -260,7 +220,11 @@ class _VenireSidebarWorkspaceHeader extends StatelessWidget {
                             ),
                             Opacity(
                               opacity: geo.labelOpacity,
-                              child: GlyphIcon(AppGlyphs.unfold, size: 16, color: scheme.onSurfaceVariant),
+                              child: GlyphIcon(
+                                AppGlyphs.unfold,
+                                size: 16,
+                                color: scheme.onSurfaceVariant,
+                              ),
                             ),
                           ],
                         ),
@@ -348,7 +312,11 @@ class _VenireSidebarWorkspaceQuickStrip extends StatelessWidget {
                     child: SizedBox(
                       width: 26,
                       height: 26,
-                      child: GlyphIcon(AppGlyphs.add, size: 16, color: scheme.onSurfaceVariant),
+                      child: GlyphIcon(
+                        AppGlyphs.add,
+                        size: 16,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ),
@@ -461,123 +429,6 @@ class _QuickWorkspacePill extends StatelessWidget {
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _WorkspaceMenuRow extends StatelessWidget {
-  const _WorkspaceMenuRow({
-    required this.item,
-    required this.isActive,
-    required this.currentBadgeLabel,
-  });
-
-  final VenireSidebarWorkspaceItem item;
-  final bool isActive;
-  final String currentBadgeLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    final accent = item.accentColor ?? scheme.primary;
-
-    return Row(
-      children: [
-        _WorkspaceInitialBadge(
-          iconText: item.iconText,
-          accentColor: accent,
-          size: 30,
-          isActive: isActive,
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                '${item.name}${item.pinned ? ' ★' : ''}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: textTheme.bodyMedium?.copyWith(
-                  fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                ),
-              ),
-              if (item.subtitle.isNotEmpty)
-                Text(
-                  item.subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-            ],
-          ),
-        ),
-        if (isActive)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              currentBadgeLabel,
-              style: textTheme.labelSmall?.copyWith(
-                color: accent,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          )
-        else if (item.badgeText != null && item.badgeText!.isNotEmpty)
-          Text(
-            item.badgeText!,
-            style: textTheme.labelSmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _WorkspaceInitialBadge extends StatelessWidget {
-  const _WorkspaceInitialBadge({
-    required this.iconText,
-    required this.accentColor,
-    required this.size,
-    required this.isActive,
-  });
-
-  final String iconText;
-  final Color accentColor;
-  final double size;
-  final bool isActive;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final display = iconText
-        .substring(0, iconText.length.clamp(0, 2))
-        .toUpperCase();
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: isActive ? accentColor : scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(size * 0.34),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        display,
-        style: TextStyle(
-          fontSize: size * 0.36,
-          fontWeight: FontWeight.w800,
-          color: isActive ? scheme.onPrimary : scheme.onSurfaceVariant,
         ),
       ),
     );

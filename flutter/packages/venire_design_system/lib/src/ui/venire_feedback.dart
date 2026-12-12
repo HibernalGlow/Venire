@@ -6,7 +6,7 @@ import '../energy/venire_energy_theme.dart';
 import '../energy/widgets/energy_decorators.dart';
 import '../expressive_shapes.dart';
 import '../venire_motion_tier.dart';
-import '../venire_prism_bridge.dart';
+import '../expressive_theme_bridge.dart';
 import '../venire_prism_motion.dart';
 import '../venire_ui_strings.dart';
 
@@ -218,7 +218,7 @@ abstract final class VenireToast {
                   16,
                   alignment == Alignment.bottomCenter ? 24 + padding.bottom : 16,
                 ),
-                child: VenirePrismThemeBridge(
+                child: VenireExpressiveThemeBridge(
                   child: VenireMotionScope.isOff(overlayContext)
                       ? toastCard
                       : FadeScaleEnterBox(child: toastCard),

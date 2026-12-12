@@ -20,6 +20,8 @@ import '../venire_prism_bridge.dart';
 import '../venire_prism_motion_wrappers.dart';
 import 'package:venire_design_system/icons.dart';
 import 'venire_action_group.dart';
+import 'venire_workspace_emblem.dart';
+import 'venire_workspace_switcher_stage.dart';
 
 part 'venire_sidebar_panes.dart';
 part 'venire_sidebar_rows.dart';

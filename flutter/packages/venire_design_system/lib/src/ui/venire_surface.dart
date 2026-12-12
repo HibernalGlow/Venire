@@ -429,3 +429,56 @@ class _VenireCollapsibleCardState extends State<VenireCollapsibleCard> {
     );
   }
 }
+
+/// 柔和半透明分隔线（适配 M3E 与 EnergyUI 极细发丝描边，替代生硬原生 `Divider`）。
+class VenireDivider extends StatelessWidget {
+  const VenireDivider({
+    super.key,
+    this.height,
+    this.width,
+    this.thickness = 1,
+    this.indent = 0,
+    this.endIndent = 0,
+    this.color,
+    this.vertical = false,
+  });
+
+  final double? height;
+  final double? width;
+  final double thickness;
+  final double indent;
+  final double endIndent;
+  final Color? color;
+  final bool vertical;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isEnergy = Theme.of(context).extension<VenireEnergyTheme>() != null;
+    final lineColor =
+        color ??
+        scheme.outlineVariant.withValues(alpha: isEnergy ? 0.42 : 0.26);
+    if (vertical) {
+      return SizedBox(
+        width: width ?? 16,
+        child: Center(
+          child: Container(
+            width: thickness,
+            margin: EdgeInsets.only(top: indent, bottom: endIndent),
+            color: lineColor,
+          ),
+        ),
+      );
+    }
+    return SizedBox(
+      height: height ?? 16,
+      child: Center(
+        child: Container(
+          height: thickness,
+          margin: EdgeInsetsDirectional.only(start: indent, end: endIndent),
+          color: lineColor,
+        ),
+      ),
+    );
+  }
+}

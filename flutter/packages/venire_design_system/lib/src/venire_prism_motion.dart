@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:prism_ui/context.dart' as prism_ctx;
 import 'package:prism_ui/fade_through.dart' as prism_ft;
 import 'package:prism_ui/l10n.dart' as prism_l10n;
 import 'package:prism_ui/sheet_navigator.dart' as prism_nav;
 import 'package:prism_ui/side_sheet.dart' as prism_side;
 import 'package:prism_ui/snap_sheet.dart' as prism_snap;
 
+import 'energy/venire_energy_theme.dart';
+import 'energy/widgets/energy_decorators.dart';
 import 'expressive_motion.dart';
+import 'expressive_shapes.dart';
 import 'motion/venire_motion_theme.dart';
 import 'venire_motion_tier.dart';
 import 'venire_prism_bridge.dart';
@@ -250,6 +254,14 @@ abstract final class VenireAdaptiveSheet {
     final width = MediaQuery.sizeOf(context).width;
     final isWide = width >= sideSheetBreakpoint;
     final scheme = Theme.of(context).colorScheme;
+    final isEnergy = Theme.of(context).extension<VenireEnergyTheme>() != null;
+    final isDark = scheme.brightness == Brightness.dark;
+    final surfaceColor = isEnergy
+        ? (isDark ? const Color(0xFF101216) : Colors.white)
+        : scheme.surfaceContainerHigh;
+    final borderColor = isEnergy
+        ? scheme.outlineVariant
+        : scheme.outlineVariant.withValues(alpha: 0.42);
     final barrierLabel =
         Localizations.of<prism_l10n.UiLocalizations>(
           context,
@@ -261,61 +273,115 @@ abstract final class VenireAdaptiveSheet {
       BuildContext sheetContext,
       ScrollController? scrollController,
     ) {
-      return VenirePrismThemeBridge(
-        child: Material(
-          color: scheme.surfaceContainerLow,
-          child: SafeArea(
-            top: isWide,
-            child: Column(
-              mainAxisSize: fitsContent && !isWide
-                  ? MainAxisSize.min
-                  : MainAxisSize.max,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (!isWide)
-                  Center(
-                    child: Container(
-                      width: 36,
-                      height: 4,
-                      margin: const EdgeInsets.only(top: 10, bottom: 4),
-                      decoration: BoxDecoration(
-                        color: scheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(999),
+      final innerColumn = SafeArea(
+        top: !isWide,
+        bottom: !isWide,
+        child: Column(
+          mainAxisSize: fitsContent && !isWide
+              ? MainAxisSize.min
+              : MainAxisSize.max,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (isEnergy) const VenireEnergyHeaderHorizon(height: 2.2),
+            if (!isWide)
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(top: 10, bottom: 4),
+                  decoration: BoxDecoration(
+                    color: scheme.outlineVariant,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+            if (title != null)
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  isWide ? 16 : 8,
+                  14,
+                  10,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: Theme.of(sheetContext).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    IconButton.filledTonal(
+                      tooltip: barrierLabel,
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size(34, 34),
+                        fixedSize: const Size(34, 34),
+                        padding: EdgeInsets.zero,
+                        backgroundColor: scheme.surfaceContainerHighest
+                            .withValues(alpha: isDark ? 0.72 : 0.85),
+                        foregroundColor: scheme.onSurfaceVariant,
+                      ),
+                      onPressed: () => Navigator.of(sheetContext).pop(),
+                      icon: const GlyphIcon(AppGlyphs.close, size: 17),
+                    ),
+                  ],
+                ),
+              ),
+            if (fitsContent && !isWide)
+              Flexible(child: builder(sheetContext, scrollController))
+            else
+              Expanded(child: builder(sheetContext, scrollController)),
+          ],
+        ),
+      );
+
+      if (isWide) {
+        final radius = BorderRadius.circular(VenireShapes.extraLargeIncreased);
+        return VenirePrismThemeBridge(
+          child: Builder(
+            builder: (bridgedContext) {
+              final prismScheme = prism_ctx.BuildContextExtension(
+                bridgedContext,
+              ).colorScheme;
+              return SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 12, 12, 12),
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: surfaceColor,
+                      shape: RoundedSuperellipseBorder(
+                        borderRadius: radius,
+                        side: BorderSide(color: borderColor),
+                      ),
+                      shadows: venireMenuShadows(prismScheme),
+                    ),
+                    child: ClipRSuperellipse(
+                      borderRadius: radius,
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: innerColumn,
                       ),
                     ),
                   ),
-                if (title != null)
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      20,
-                      isWide ? 16 : 6,
-                      12,
-                      8,
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            title,
-                            style: Theme.of(sheetContext).textTheme.titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: barrierLabel,
-                          onPressed: () => Navigator.of(sheetContext).pop(),
-                          icon: const GlyphIcon(AppGlyphs.close, size: 20),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (fitsContent && !isWide)
-                  Flexible(child: builder(sheetContext, scrollController))
-                else
-                  Expanded(child: builder(sheetContext, scrollController)),
-              ],
+                ),
+              );
+            },
+          ),
+        );
+      }
+
+      return VenirePrismThemeBridge(
+        child: Material(
+          color: surfaceColor,
+          surfaceTintColor: Colors.transparent,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(VenireShapes.extraLargeIncreased),
             ),
           ),
+          clipBehavior: Clip.antiAlias,
+          child: innerColumn,
         ),
       );
     }
@@ -326,7 +392,7 @@ abstract final class VenireAdaptiveSheet {
         _VenireSideSheetRoute<T>(
           barrierLabel: barrierLabel,
           barrierOnTapHint: barrierLabel,
-          backgroundColor: scheme.surfaceContainerLow,
+          backgroundColor: Colors.transparent,
           modalBarrierColor: scheme.scrim.withValues(alpha: 0.36),
           builder: (ctx) => wrapSurface(ctx, null),
         ),
