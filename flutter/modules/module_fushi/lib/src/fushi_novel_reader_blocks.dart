@@ -218,7 +218,7 @@ extension _FushiNovelReaderBlocks on _FushiEmbeddedNovelReaderViewState {
             height: 180,
             alignment: Alignment.center,
             color: scheme.surfaceContainerLow,
-            child: const CircularProgressIndicator(strokeWidth: 2),
+            child: const M3ELoadingIndicator(size: 20),
           );
         }
         return buildNetworkFallback();

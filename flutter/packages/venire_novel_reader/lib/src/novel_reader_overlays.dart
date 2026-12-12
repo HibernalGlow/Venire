@@ -352,16 +352,15 @@ class _NovelSearchSheetState extends State<NovelSearchSheet> {
           autofocus: true,
           textInputAction: TextInputAction.search,
           onSubmitted: (_) => _runSearch(),
-          decoration: InputDecoration(
+          decoration: venireInputDecoration(
+            context,
             hintText: '搜索正文关键词',
             prefixIcon: const GlyphIcon(AppGlyphs.search),
             suffixIcon: IconButton(
               icon: const GlyphIcon(AppGlyphs.arrowForward),
               onPressed: _runSearch,
             ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(999),
-            ),
+            pill: true,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
               vertical: 12,
@@ -395,7 +394,7 @@ class _NovelSearchSheetState extends State<NovelSearchSheet> {
               const SizedBox(
                 width: 16,
                 height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
+                child: M3ELoadingIndicator(size: 20),
               )
             else if (_hits.isNotEmpty)
               Container(
@@ -621,7 +620,7 @@ class NovelMorePanel extends StatelessWidget {
               onOpenAuthor != null) ...[
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Divider(
+              child: VenireDivider(
                 color: scheme.outlineVariant.withValues(alpha: 0.30),
               ),
             ),
@@ -676,7 +675,7 @@ class NovelMorePanel extends StatelessWidget {
           ],
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Divider(
+            child: VenireDivider(
               color: scheme.outlineVariant.withValues(alpha: 0.30),
             ),
           ),
@@ -887,46 +886,45 @@ Future<String?> showNovelHighlightDialog(
   required String quote,
 }) async {
   final noteController = TextEditingController();
-  final saved = await showDialog<String>(
+  final saved = await showVenireDialog<String>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('添加高亮批注'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (quote.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Text(
-                '「$quote」',
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(ctx).textTheme.bodySmall,
-              ),
-            ),
-          TextField(
-            controller: noteController,
-            autofocus: true,
-            maxLines: 3,
-            decoration: const InputDecoration(
-              hintText: '写下批注想法（可留空）',
-              border: OutlineInputBorder(),
+    title: '添加高亮批注',
+    icon: Icons.edit_note_rounded,
+    builder: (ctx) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (quote.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+              '「$quote」',
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(ctx).textTheme.bodySmall,
             ),
           ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(),
-          child: const Text('取消'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(ctx).pop(noteController.text.trim()),
-          child: const Text('保存'),
+        TextField(
+          controller: noteController,
+          autofocus: true,
+          maxLines: 3,
+          decoration: venireInputDecoration(
+            ctx,
+            hintText: '写下批注想法（可留空）',
+          ),
         ),
       ],
     ),
+    actionsBuilder: (ctx) => [
+      TextButton(
+        onPressed: () => Navigator.of(ctx).pop(),
+        child: const Text('取消'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.of(ctx).pop(noteController.text.trim()),
+        child: const Text('保存'),
+      ),
+    ],
   );
   noteController.dispose();
   return saved;
@@ -934,25 +932,24 @@ Future<String?> showNovelHighlightDialog(
 
 void showNovelTranslateDialog(BuildContext context, String text) {
   final clean = stripPixivInlineMarkup(text);
-  showDialog<void>(
+  showVenireDialog<void>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('段落原文'),
-      content: SelectableText(clean),
-      actions: [
-        TextButton(
-          onPressed: () async {
-            await Clipboard.setData(ClipboardData(text: clean));
-            if (ctx.mounted) Navigator.of(ctx).pop();
-          },
-          child: const Text('复制'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(ctx).pop(),
-          child: const Text('关闭'),
-        ),
-      ],
-    ),
+    title: '段落原文',
+    icon: Icons.translate_rounded,
+    builder: (_) => SelectableText(clean),
+    actionsBuilder: (ctx) => [
+      TextButton(
+        onPressed: () async {
+          await Clipboard.setData(ClipboardData(text: clean));
+          if (ctx.mounted) Navigator.of(ctx).pop();
+        },
+        child: const Text('复制'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.of(ctx).pop(),
+        child: const Text('关闭'),
+      ),
+    ],
   );
 }
 
@@ -962,10 +959,12 @@ void showNovelImagePreviewDialog(
   required String url,
   required String keyId,
 }) {
-  showDialog<void>(
+  showVenireOverlay<void>(
     context: context,
     builder: (ctx) => Dialog(
       insetPadding: const EdgeInsets.all(20),
+      shape: VenireShapes.allShape(VenireShapes.extraLargeIncreased),
+      clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
           InteractiveViewer(

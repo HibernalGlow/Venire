@@ -13,7 +13,7 @@ import 'package:night_reader/features/reader/session/reader_open_target.dart';
 import 'package:night_reader_kernel/night_reader_kernel.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_design_system/venire_design_system.dart'
-    show VenireExpressiveThemeBridge;
+    show CalmToast, CalmTone, VenireExpressiveThemeBridge;
 
 import 'night_reader_document.dart';
 import 'night_reader_marks_bridge.dart';
@@ -326,8 +326,11 @@ class _NovelReaderViewState extends State<NovelReaderView>
     if (mins <= 0) return;
     _eyeCareTimer = Timer.periodic(Duration(minutes: mins), (_) {
       if (!mounted) return;
-      ScaffoldMessenger.maybeOf(context)
-          ?.showSnackBar(SnackBar(content: Text('已连续阅读 $mins 分钟，建议远眺休息片刻')));
+      CalmToast.show(
+        context,
+        title: '已连续阅读 $mins 分钟，建议远眺休息片刻',
+        tone: CalmTone.info,
+      );
     });
   }
 
@@ -519,10 +522,10 @@ class _NovelReaderViewState extends State<NovelReaderView>
 
   void _jumpToImageMarker(NovelImageMarker marker) {
     _jumpToOffset(marker.offset);
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    messenger?.hideCurrentSnackBar();
-    messenger?.showSnackBar(
-      SnackBar(content: Text('已跳转到第 ${marker.index + 1} 张插图')),
+    CalmToast.show(
+      context,
+      title: '已跳转到第 ${marker.index + 1} 张插图',
+      tone: CalmTone.info,
     );
   }
 
@@ -554,8 +557,11 @@ class _NovelReaderViewState extends State<NovelReaderView>
         ),
       );
     });
-    ScaffoldMessenger.maybeOf(context)
-        ?.showSnackBar(const SnackBar(content: Text('已添加书签')));
+    CalmToast.show(
+      context,
+      title: '已添加书签',
+      tone: CalmTone.success,
+    );
   }
 
   Future<void> _showAddHighlightDialog() async {
@@ -720,10 +726,10 @@ class _NovelReaderViewState extends State<NovelReaderView>
     );
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(
-        content: Text(markdown ? '已复制 Markdown 全文到剪贴板' : '已复制纯文本全文到剪贴板'),
-      ),
+    CalmToast.show(
+      context,
+      title: markdown ? '已复制 Markdown 全文到剪贴板' : '已复制纯文本全文到剪贴板',
+      tone: CalmTone.success,
     );
   }
 

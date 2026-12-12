@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:venire_contracts/venire_contracts.dart';
+import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 
 import 'src/fushi_novel_reader_preferences.dart';
@@ -90,27 +91,25 @@ final class FushiModule
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Fushi 基础设施模块已隔离就绪',
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                const SizedBox(height: 8),
-                Text(descriptor.summary),
-                const SizedBox(height: 16),
-                const Text('• 隔离策略：仅消费 packages/fushi_* 独立包，屏蔽液态玻璃 UI'),
-                const SizedBox(height: 6),
-                const Text(
-                  '• 小说阅读器：支持 [newpage]/[chapter] 分页目录、护眼配色、TTS 朗读与进度断点恢复',
-                ),
-              ],
-            ),
+        child: VenireSurfaceCard(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Fushi 基础设施模块已隔离就绪',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 8),
+              Text(descriptor.summary),
+              const SizedBox(height: 16),
+              const Text('• 隔离策略：仅消费 packages/fushi_* 独立包，屏蔽液态玻璃 UI'),
+              const SizedBox(height: 6),
+              const Text(
+                '• 小说阅读器：支持 [newpage]/[chapter] 分页目录、护眼配色、TTS 朗读与进度断点恢复',
+              ),
+            ],
           ),
         ),
       ),

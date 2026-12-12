@@ -72,8 +72,9 @@ class NovelAdvancedReaderSettings extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (onOpenFullSettings != null) ...[
-            Card(
+            VenireSurfaceCard(
               margin: EdgeInsets.zero,
+              padding: EdgeInsets.zero,
               child: ListTile(
                 key: const ValueKey('novel_reader_full_settings_entry'),
                 leading: const GlyphIcon(AppGlyphs.sliders),

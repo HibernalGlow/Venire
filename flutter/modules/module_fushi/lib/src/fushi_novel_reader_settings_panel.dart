@@ -17,11 +17,10 @@ class FushiEmbeddedNovelReaderSettingsPanel extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return ListenableBuilder(
       listenable: preferences,
-      builder: (context, _) => Card(
+      builder: (context, _) => VenireSurfaceCard(
         margin: EdgeInsets.zero,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
+        padding: const EdgeInsets.all(16),
+        child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
@@ -68,7 +67,7 @@ class FushiEmbeddedNovelReaderSettingsPanel extends StatelessWidget {
                 children: [
                   const SizedBox(width: 68, child: Text('正文字号')),
                   Expanded(
-                    child: Slider(
+                    child: VenireSlider(
                       value: preferences.fontSize,
                       min: 13,
                       max: 28,
@@ -90,7 +89,7 @@ class FushiEmbeddedNovelReaderSettingsPanel extends StatelessWidget {
                 children: [
                   const SizedBox(width: 68, child: Text('行间距')),
                   Expanded(
-                    child: Slider(
+                    child: VenireSlider(
                       value: preferences.lineHeight,
                       min: 1.4,
                       max: 2.4,
@@ -112,7 +111,7 @@ class FushiEmbeddedNovelReaderSettingsPanel extends StatelessWidget {
                 children: [
                   const SizedBox(width: 68, child: Text('左右页距')),
                   Expanded(
-                    child: Slider(
+                    child: VenireSlider(
                       value: preferences.horizontalPadding,
                       min: 14,
                       max: 56,
@@ -134,7 +133,7 @@ class FushiEmbeddedNovelReaderSettingsPanel extends StatelessWidget {
                 children: [
                   const SizedBox(width: 68, child: Text('朗读语速')),
                   Expanded(
-                    child: Slider(
+                    child: VenireSlider(
                       value: preferences.ttsSpeed,
                       min: 0.75,
                       max: 2.0,
@@ -152,14 +151,13 @@ class FushiEmbeddedNovelReaderSettingsPanel extends StatelessWidget {
                   ),
                 ],
               ),
-              SwitchListTile(
+              VenireSwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('每次静默自动恢复上次阅读进度'),
                 value: preferences.autoRestoreProgress,
                 onChanged: preferences.setAutoRestoreProgress,
               ),
             ],
-          ),
         ),
       ),
     );

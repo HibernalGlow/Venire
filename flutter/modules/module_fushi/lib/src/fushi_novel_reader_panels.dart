@@ -233,7 +233,7 @@ class FushiNovelSettingsSheetContent extends StatelessWidget {
               onChanged: preferences.setHorizontalPadding,
             ),
             const SizedBox(height: 4),
-            SwitchListTile(
+            VenireSwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('每次静默自动恢复上次阅读进度'),
               value: preferences.autoRestoreProgress,
@@ -284,7 +284,7 @@ class _SliderSettingRow extends StatelessWidget {
             ),
           ],
         ),
-        Slider(
+        VenireSlider(
           value: value,
           min: min,
           max: max,
@@ -427,9 +427,12 @@ class _FushiNovelSearchPanelState extends State<FushiNovelSearchPanel> {
                       setState(() {});
                     },
                   ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(28),
-            ),
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: true,
+            fillColor: scheme.surfaceContainerHigh,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             isDense: true,
           ),
           onChanged: (value) {
@@ -549,7 +552,7 @@ class FushiNovelMorePanel extends StatelessWidget {
               borderRadius: BorderRadius.circular(18),
               child: Column(
                 children: [
-                  SwitchListTile(
+                  VenireSwitchListTile(
                     key: const ValueKey('fushi_more_tap_translate_switch'),
                     secondary: const GlyphIcon(AppGlyphs.translate, size: 20),
                     title: const Text('点击段落触发窗口翻译'),
@@ -557,13 +560,13 @@ class FushiNovelMorePanel extends StatelessWidget {
                     value: preferences.tapToTranslateEnabled,
                     onChanged: preferences.setTapToTranslateEnabled,
                   ),
-                  Divider(
+                  VenireDivider(
                     height: 1,
                     indent: 16,
                     endIndent: 16,
                     color: scheme.outlineVariant.withValues(alpha: 0.4),
                   ),
-                  SwitchListTile(
+                  VenireSwitchListTile(
                     key: const ValueKey('fushi_more_auto_scroll_switch'),
                     secondary: const GlyphIcon(AppGlyphs.speed, size: 20),
                     title: const Text('自动滚动阅读'),
@@ -596,8 +599,10 @@ class FushiNovelMorePanel extends StatelessWidget {
                 FilledButton.tonalIcon(
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: request.contentText));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('已复制全文到剪贴板')),
+                    CalmToast.show(
+                      context,
+                      title: '已复制全文到剪贴板',
+                      tone: CalmTone.success,
                     );
                   },
                   icon: const GlyphIcon(AppGlyphs.copy, size: 18),
@@ -731,8 +736,10 @@ class FushiNovelTranslateCard extends StatelessWidget {
                     visualDensity: VisualDensity.compact,
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: trimmed));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('已复制选中片段')),
+                      CalmToast.show(
+                        context,
+                        title: '已复制选中片段',
+                        tone: CalmTone.success,
                       );
                     },
                     icon: const GlyphIcon(AppGlyphs.copy, size: 18),

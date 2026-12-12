@@ -205,11 +205,10 @@ class _FushiEmbeddedNovelReaderViewState
         pageOfParagraph.add(pIdx);
       }
     }
-    showModalBottomSheet<void>(
+    VenireAdaptiveSheet.show<void>(
       context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (sheetCtx) => SafeArea(
+      fitsContent: true,
+      builder: (sheetCtx, _) => SafeArea(
         child: Padding(
           padding: EdgeInsets.fromLTRB(
             16,
@@ -319,19 +318,19 @@ class _FushiEmbeddedNovelReaderViewState
     }
     await Clipboard.setData(ClipboardData(text: buffer.toString()));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(markdown ? '已复制 Markdown 全文到剪贴板' : '已复制纯文本全文到剪贴板'),
-      ),
+    CalmToast.show(
+      context,
+      title: markdown ? '已复制 Markdown 全文到剪贴板' : '已复制纯文本全文到剪贴板',
+      tone: CalmTone.success,
     );
   }
 
   void _showTocDialog() {
     final req = widget.request;
-    showModalBottomSheet<void>(
+    VenireAdaptiveSheet.show<void>(
       context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
+      fitsContent: true,
+      builder: (sheetContext, _) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -397,11 +396,10 @@ class _FushiEmbeddedNovelReaderViewState
   }
 
   void _showTypographySheet() {
-    showModalBottomSheet<void>(
+    VenireAdaptiveSheet.show<void>(
       context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
+      fitsContent: true,
+      builder: (sheetContext, _) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
           child: FushiEmbeddedNovelReaderSettingsPanel(
@@ -598,69 +596,50 @@ class _FushiEmbeddedNovelReaderViewState
                       onPressed: _showTypographySheet,
                       icon: const GlyphIcon(AppGlyphs.sliders),
                     ),
-                    PopupMenuButton<String>(
+                    VenireMoreMenuButton(
                       tooltip: '更多与导出',
-                      onSelected: (value) {
-                        if (value == 'export_txt') {
-                          _copyExport(markdown: false);
-                        } else if (value == 'export_md') {
-                          _copyExport(markdown: true);
-                        } else if (value == 'export_txt_file') {
-                          req.onExportTxt?.call();
-                        } else if (value == 'merge_studio') {
-                          req.onOpenMergeStudio?.call();
-                        } else if (value == 'open_author') {
-                          delegate?.onOpenAuthor?.call();
-                        }
-                      },
-                      itemBuilder: (context) => [
+                      size: 36,
+                      itemsBuilder: (_) => [
                         if (req.onExportTxt != null)
-                          const PopupMenuItem(
-                            value: 'export_txt_file',
-                            child: ListTile(
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
-                              leading: GlyphIcon(AppGlyphs.download, size: 18),
-                              title: Text('导出本地 TXT 文件'),
+                          VenireMoreMenuItem(
+                            label: '导出本地 TXT 文件',
+                            leading: const GlyphIcon(
+                              AppGlyphs.download,
+                              size: 18,
                             ),
+                            onPressed: () => req.onExportTxt?.call(),
                           ),
                         if (req.onOpenMergeStudio != null)
-                          const PopupMenuItem(
-                            value: 'merge_studio',
-                            child: ListTile(
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
-                              leading: GlyphIcon(AppGlyphs.split, size: 18),
-                              title: Text('打开批量合并工坊'),
+                          VenireMoreMenuItem(
+                            label: '打开批量合并工坊',
+                            leading: const GlyphIcon(
+                              AppGlyphs.split,
+                              size: 18,
                             ),
+                            onPressed: () => req.onOpenMergeStudio?.call(),
                           ),
-                        const PopupMenuItem(
-                          value: 'export_txt',
-                          child: ListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            leading: GlyphIcon(AppGlyphs.copy, size: 18),
-                            title: Text('复制纯文本全文 (TXT)'),
-                          ),
+                        VenireMoreMenuItem(
+                          label: '复制纯文本全文 (TXT)',
+                          leading: const GlyphIcon(AppGlyphs.copy, size: 18),
+                          onPressed: () => _copyExport(markdown: false),
                         ),
-                        const PopupMenuItem(
-                          value: 'export_md',
-                          child: ListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            leading: GlyphIcon(AppGlyphs.article, size: 18),
-                            title: Text('复制 Markdown 格式全文'),
+                        VenireMoreMenuItem(
+                          label: '复制 Markdown 格式全文',
+                          leading: const GlyphIcon(
+                            AppGlyphs.article,
+                            size: 18,
                           ),
+                          onPressed: () => _copyExport(markdown: true),
                         ),
                         if (delegate?.onOpenAuthor != null)
-                          const PopupMenuItem(
-                            value: 'open_author',
-                            child: ListTile(
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
-                              leading: GlyphIcon(AppGlyphs.account, size: 18),
-                              title: Text('打开作者主页'),
+                          VenireMoreMenuItem(
+                            label: '打开作者主页',
+                            leading: const GlyphIcon(
+                              AppGlyphs.account,
+                              size: 18,
                             ),
+                            dividerBefore: true,
+                            onPressed: () => delegate?.onOpenAuthor?.call(),
                           ),
                       ],
                     ),
@@ -739,8 +718,9 @@ class _FushiEmbeddedNovelReaderViewState
                   ),
                 ),
               Expanded(
-                child: Card(
-                  margin: EdgeInsets.zero,
+                child: M3ECard(
+                  variant: M3ECardVariant.filled,
+                  padding: EdgeInsets.zero,
                   color: bg,
                   child: CustomScrollView(
                     controller: _scrollController,
@@ -777,7 +757,7 @@ class _FushiEmbeddedNovelReaderViewState
                         icon: const GlyphIcon(AppGlyphs.chevronBack),
                       ),
                       Expanded(
-                        child: Slider(
+                        child: VenireSlider(
                           value: _currentPage.toDouble(),
                           min: 0,
                           max: (_pages.length - 1).toDouble(),

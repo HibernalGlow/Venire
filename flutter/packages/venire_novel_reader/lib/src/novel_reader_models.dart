@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 
+import 'package:venire_design_system/venire_design_system.dart' show M3ELoadingIndicator;
+
 /// 目录条目（来自 Rust `documentInfo.outline` 或 `[newpage]` 节）。
 final class NovelOutlineEntry {
   const NovelOutlineEntry({
@@ -343,7 +345,7 @@ Widget buildNovelEmbeddedImage(
             color: scheme.surfaceContainerLow,
             borderRadius: BorderRadius.circular(14),
           ),
-          child: const CircularProgressIndicator(strokeWidth: 2),
+          child: const M3ELoadingIndicator(size: 20),
         );
       }
       return buildNetworkFallback();
