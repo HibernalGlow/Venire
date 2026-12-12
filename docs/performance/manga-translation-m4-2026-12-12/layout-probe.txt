@@ -1,0 +1,4 @@
+00:00 +0: real Skia raster: ellipse and black background, unchanged renderer vs contrast + inscribed rect
+bubble=white stock=(highContrast: 2565, outsideInk: 0, visibleCore: 3597) candidate=(highContrast: 1523, outsideInk: 0, visibleCore: 2312)
+bubble=black stock=(highContrast: 0, outsideInk: 121, visibleCore: 0) candidate=(highContrast: 1957, outsideInk: 0, visibleCore: 2481)
+00:00 +1: All tests passed!

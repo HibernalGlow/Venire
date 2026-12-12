@@ -1,0 +1,11 @@
+Environment: Apple M4, macOS 27.2.1 (26B131); scratch debug bundle.
+Fresh Flutter Dart kernel and rebuilt windcore; cached unchanged macOS host and GPU presenter (no presenter Rust edits this turn).
+dd6a3e096c409a2c2973ac6ad8ba3a28e657b3054d8eb578e6a408768df66981  kernel_blob.bin
+482cb196b0736bac2f87519447999243d3abe49417d0a52b5cda57f8abb1aa9c  windcore
+08b81aa788d9dd581c767293c08524431aa098b5bd10475f6e490dc4bef9bfa1  librossi_gpu_present.dylib
+raw: 2560x3615 backend=macos/metal-uma acquired=1
+translated: 1133x1600 backend=macos/metal-uma acquired=2
+flutter: │ 💡 mImage ONNX 统一内存管线完成: pipeline=file_memory decode_ms=34 encode_ms=752 total_ms=64067 upscale[model=realcugan_4x backend=ONNXRuntime(CoreML+CPU) scale=4x input=1133x1600 output=4532x6400 model_bytes=5655602 tile=256 (requested_tile=256) session=created tiles=35 yields=0 session_ms=222 prepare_ms=682 inference_ms=61742 merge_ms=510 blend_wait_ms=547 run_ms=63273]
+translated_sr: 4532x6400 backend=macos/metal-uma acquired=4
+translated_after_sr_off: 1133x1600 backend=macos/metal-uma acquired=5
+PASS translated GPU probe

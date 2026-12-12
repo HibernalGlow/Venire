@@ -1,0 +1,8 @@
+{"boxes":33,"ctc_ms":163.42584000000005,"detect_ms":129.435125,"legacy_ms":2851.2835019999993,"page":"ctd_Aisazu","normalized_disagreement":20,"ctc_empty":2,"legacy_empty":0}
+{"boxes":84,"ctc_ms":693.424372,"detect_ms":106.888833,"legacy_ms":9792.372370000005,"page":"mangaocr_random","normalized_disagreement":44,"ctc_empty":2,"legacy_empty":0}
+{"boxes":4,"ctc_ms":55.368916999999996,"detect_ms":178.669208,"legacy_ms":638.257417,"page":"mokuro_000a","normalized_disagreement":2,"ctc_empty":0,"legacy_empty":0}
+{"boxes":18,"ctc_ms":204.81587499999998,"detect_ms":170.52108299999998,"legacy_ms":2292.972833,"page":"mokuro_000b","normalized_disagreement":7,"ctc_empty":1,"legacy_empty":0}
+{"boxes":28,"ctc_ms":247.071376,"detect_ms":205.319541,"legacy_ms":3617.5732119999993,"page":"mokuro_001a","normalized_disagreement":2,"ctc_empty":0,"legacy_empty":0}
+{"boxes":25,"ctc_ms":270.989748,"detect_ms":169.163208,"legacy_ms":3912.189832,"page":"mokuro_001b","normalized_disagreement":6,"ctc_empty":0,"legacy_empty":0}
+{"boxes":18,"ctc_ms":212.924001,"detect_ms":193.931209,"legacy_ms":3411.28242,"page":"mokuro_002a","normalized_disagreement":5,"ctc_empty":0,"legacy_empty":0}
+{"boxes":18,"ctc_ms":216.34112400000004,"detect_ms":312.567208,"legacy_ms":3086.6234570000006,"page":"mokuro_002b","normalized_disagreement":10,"ctc_empty":0,"legacy_empty":0}

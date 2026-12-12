@@ -1,0 +1,20 @@
+[rossi-hook] 构建前置 -> cargo: {CARGO_PROFILE_DEV_STRIP: none, CARGO_PROFILE_RELEASE_STRIP: none, PKG_CONFIG_PATH: /opt/homebrew/lib/pkgconfig}
+
+[rossi-hook] target 在 macFUSE 卷上（/Volumes/BOX/rossi-target/native-assets-hook），注入 CARGO_BUILD_JOBS=1 串行编译以避免丢 rlib
+
+00:00 +0: loading /tmp/venire-baseline-renderer-test.dart
+00:00 +0: TranslatedPageRenderer 极小窄高气泡竖排装不下时退回横排截断，框内有墨且不越框
+00:00 +0 -1: TranslatedPageRenderer 极小窄高气泡竖排装不下时退回横排截断，框内有墨且不越框 [E]
+  Expected: a value greater than <0>
+    Actual: <0>
+     Which: is not a value greater than <0>
+  极小窄高气泡内必须有可见字形，不能成为空气泡
+
+  package:matcher                                     expect
+  package:flutter_test/src/widget_tester.dart 473:18  expect
+  /tmp/venire-baseline-renderer-test.dart 370:7       main.<fn>.<fn>
+
+00:00 +0 -1: Some tests failed.
+
+Failing tests:
+  /tmp/venire-baseline-renderer-test.dart: TranslatedPageRenderer 极小窄高气泡竖排装不下时退回横排截断，框内有墨且不越框

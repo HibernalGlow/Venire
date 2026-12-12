@@ -1,0 +1,22 @@
+00:02 +8: test/ocr/translated_page_builder_test.dart: 限幅只改成品，不改分析输入；两档别串缓存
+00:02 +18: test/ocr/translated_page_renderer_test.dart: TranslatedPageRenderer 限幅保持比例，在映射后的框内绘制，且不放大小图
+00:02 +19: test/ocr/translated_page_renderer_test.dart: TranslatedPageRenderer 限幅保持比例，在映射后的框内绘制，且不放大小图
+00:05 +60: test/reader/gpu_present_controller_test.dart: translated page → SR file input shows the baked file first, then sends its pixels (not the archive) to SR
+00:05 +61: test/reader/gpu_present_controller_test.dart: translated page → SR file input shows the baked file first, then sends its pixels (not the archive) to SR
+00:05 +62: test/reader/gpu_present_controller_test.dart: translated page → SR file input shows the baked file first, then sends its pixels (not the archive) to SR
+00:05 +63: test/reader/gpu_present_controller_test.dart: translated page → SR file input shows the baked file first, then sends its pixels (not the archive) to SR
+00:05 +64: test/reader/gpu_present_controller_test.dart: translated page → SR file input shows the baked file first, then sends its pixels (not the archive) to SR
+00:05 +65: test/reader/gpu_present_controller_test.dart: translated page → SR file input shows the baked file first, then sends its pixels (not the archive) to SR
+00:05 +66: test/reader/gpu_present_controller_test.dart: translated page → SR file input shows the baked file first, then sends its pixels (not the archive) to SR
+00:05 +67: test/reader/gpu_present_controller_test.dart: translated page → SR file input inference failure leaves the readable translation visible
+00:05 +68: test/reader/gpu_present_controller_test.dart: translated page → SR file input inference failure leaves the readable translation visible
+00:05 +70: test/reader/gpu_present_controller_test.dart: translated page → SR file input compact on: OCR sees the original and SR uses the new dimensions
+00:05 +71: test/reader/gpu_present_controller_test.dart: translated page → SR file input compact on: OCR sees the original and SR uses the new dimensions
+00:05 +72: test/reader/gpu_present_controller_test.dart: translated page → SR file input compact on: OCR sees the original and SR uses the new dimensions
+00:05 +73: test/reader/gpu_present_controller_test.dart: translated page → SR file input compact on: OCR sees the original and SR uses the new dimensions
+00:05 +74: test/reader/gpu_present_controller_test.dart: translated page → SR file input compact on: OCR sees the original and SR uses the new dimensions
+00:05 +75: test/reader/gpu_present_controller_test.dart: translated page → SR file input compact on: OCR sees the original and SR uses the new dimensions
+00:06 +76: test/reader/gpu_present_controller_test.dart: translated page → SR file input off during inference never publishes the old translated image
+00:06 +77: test/reader/gpu_present_controller_test.dart: translated page → SR file input same path with new pixels does not reuse the previous SR cache
+00:06 +78: test/reader/gpu_present_controller_test.dart: translated page → SR file input book open waits for an in-flight native write, then clears ownership
+00:07 +139: All tests passed!

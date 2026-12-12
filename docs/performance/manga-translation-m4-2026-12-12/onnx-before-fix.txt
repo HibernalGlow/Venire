@@ -1,0 +1,3 @@
+00:00 +0: real OCR and ONNX with paired native-size and compact outputs
+00:23 +0 -1: real OCR and ONNX with paired native-size and compact outputs [E]
+  AnyhowException(ONNX Runtime environment commit failed

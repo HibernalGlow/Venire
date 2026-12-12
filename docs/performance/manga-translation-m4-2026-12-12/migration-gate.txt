@@ -1,0 +1,42 @@
+task: [verify:migration]  dart run tools/verify_migration_ledger.dart --strict
+# Venire Ptilo 迁移账本反虚报门禁实测报告
+
+COVERAGE | Screens: 0/38 | Settings Panes: 0/17 | Dialogs/Sheets: 0/35 | Widgets: 0/16 (Me Widgets: 0/9) | Settings Fields: 0/377 | TOTAL VERIFIED: 0/483 (0.0%)
+
+- **状态分布**：`VERIFIED` 0 · `PARTIAL` 483 · `SKELETON` 0 · `NOT_STARTED` 0
+- **Kotlin 源码真源**：606 UI 文件 / 170058 行（`PtiloSettingSection` 17 分区、`MeWidgetIds` 9 小组件、`PtiloSettings` 377 叶子字段）
+- **Flutter `vendor/ptilo/flutter/lib` 实测**：296 文件 / 138868 行
+- **门禁校验错误**：0 项（警告 0 项）
+
+| 维度 (kind) | VERIFIED | PARTIAL | SKELETON | NOT_STARTED | 小计 |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `dialog` | 0 | 35 | 0 | 0 | 35 |
+| `screen` | 0 | 38 | 0 | 0 | 38 |
+| `settings_field` | 0 | 377 | 0 | 0 | 377 |
+| `settings_pane` | 0 | 17 | 0 | 0 | 17 |
+| `widget` | 0 | 16 | 0 | 0 | 16 |
+task: [verify:migration] python3 tools/migration_ledger/verify_migration_ledger.py --strict-claims --report build/migration_ledger_python_report.md
+# Venire Ptilo 防幻觉迁移账本实测报告
+
+- **总验收进度（仅计 VERIFIED）**：**0 / 483 (0.0%)**
+- **状态分布**：`VERIFIED` 0 · `PARTIAL` 483 · `SKELETON` 0 · `NOT_STARTED` 0
+- **原版 Kotlin UI 实测**：606 文件 / 170,058 行（含 `PtiloSettingSection` 17 分区、`MeWidgetIds` 9 小组件、`PtiloSettings` 11 独立分组文件 / 377 字段）
+- **Venire `vendor/ptilo/flutter/lib` 实测**：296 文件 / 138,868 行
+- **门禁校验错误**：0 项（警告 0 项）
+
+| 模块分类 | VERIFIED | PARTIAL | SKELETON | NOT_STARTED | 小计 |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `detail` | 0 | 1 | 0 | 0 | 1 |
+| `dialogs` | 0 | 34 | 0 | 0 | 34 |
+| `feeds` | 0 | 2 | 0 | 0 | 2 |
+| `library` | 0 | 1 | 0 | 0 | 1 |
+| `me` | 0 | 11 | 0 | 0 | 11 |
+| `panes` | 0 | 8 | 0 | 0 | 8 |
+| `quick_review` | 0 | 1 | 0 | 0 | 1 |
+| `readers` | 0 | 3 | 0 | 0 | 3 |
+| `screens` | 0 | 18 | 0 | 0 | 18 |
+| `settings` | 0 | 18 | 0 | 0 | 18 |
+| `settings_fields` | 0 | 377 | 0 | 0 | 377 |
+| `tools` | 0 | 1 | 0 | 0 | 1 |
+| `widgets` | 0 | 7 | 0 | 0 | 7 |
+| `workspace` | 0 | 1 | 0 | 0 | 1 |

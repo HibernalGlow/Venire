@@ -1,0 +1,138 @@
+CARGO_TARGET_DIR=/Volumes/BOX/rossi-target CARGO_BUILD_JOBS=1 cargo test --locked -p rossi_ocr_core --lib
+
+warning: patch for the non root package will be ignored, specify patch at the workspace root:
+package:   /Users/glow/Base/Code/Freya/Venire/vendor/rossi/rust/rquickjs_playground/Cargo.toml
+workspace: /Users/glow/Base/Code/Freya/Venire/vendor/rossi/rust/Cargo.toml
+   Compiling cc v1.2.56
+   Compiling ring v0.17.14
+   Compiling cfg-if v1.0.0
+   Compiling rustls v0.23.37
+   Compiling syn v2.0.117
+   Compiling num-traits v0.2.19
+   Compiling rustls-webpki v0.103.9
+   Compiling once_cell v1.21.3
+   Compiling libc v0.2.186
+   Compiling simd-adler32 v0.3.7
+   Compiling ureq v3.3.0
+   Compiling adler2 v2.0.0
+   Compiling serde_core v1.0.228
+   Compiling bitflags v2.11.0
+   Compiling ort-sys v2.0.0-rc.12
+   Compiling miniz_oxide v0.8.8
+   Compiling crc32fast v1.5.0
+   Compiling zerocopy-derive v0.8.40
+   Compiling rawpointer v0.2.1
+   Compiling getrandom v0.4.3
+   Compiling rustix v1.1.4
+   Compiling matrixmultiply v0.3.11
+   Compiling zerocopy v0.8.40
+   Compiling flate2 v1.1.9
+   Compiling errno v0.3.11
+   Compiling fdeflate v0.3.7
+   Compiling num-complex v0.4.6
+   Compiling num-integer v0.1.46
+   Compiling pxfm v0.1.29
+   Compiling quick-error v2.0.1
+   Compiling serde v1.0.228
+   Compiling byteorder-lite v0.1.0
+   Compiling zune-core v0.5.1
+   Compiling zune-jpeg v0.5.15
+   Compiling image-webp v0.2.1
+   Compiling serde_json v1.0.150
+   Compiling moxcms v0.8.1
+   Compiling ndarray v0.17.2
+   Compiling png v0.18.1
+   Compiling half v2.7.1
+   Compiling zmij v1.0.21
+   Compiling serde_derive v1.0.228
+   Compiling itoa v1.0.15
+   Compiling smallvec v1.15.1
+   Compiling bytemuck v1.25.2
+   Compiling memchr v2.7.6
+   Compiling fastrand v2.4.1
+   Compiling tempfile v3.27.0
+   Compiling image v0.25.10
+   Compiling ort v2.0.0-rc.12
+   Compiling anyhow v1.0.102
+   Compiling log v0.4.33
+   Compiling rossi_ocr_core v0.1.0 (/Users/glow/Base/Code/Freya/Venire/vendor/rossi/rust/ocr_core)
+    Finished `test` profile [optimized] target(s) in 1m 08s
+     Running unittests src/lib.rs (/Volumes/BOX/rossi-target/debug/build/rossi_ocr_core/d39016a0bcb5a909/out/rossi_ocr_core-d39016a0bcb5a909)
+
+running 46 tests
+test ctc_recognize::tests::ctc_scored_returns_min_softmax_confidence ... ok
+test ctc_recognize::tests::ctc_greedy_collapses_repeats_and_skips_blank ... ok
+test group::tests::adjacent_columns_merge_into_one_block ... ok
+test ctc_recognize::tests::vertical_manga_crop_auto_rotates_to_horizontal ... ok
+test ctc_recognize::tests::ctc_dict_prepends_blank_and_appends_space ... ok
+test group::tests::chain_of_columns_transitively_merges ... ok
+test group::tests::container_block_yields_to_leaf_blocks ... ok
+test group::tests::distant_bubbles_stay_separate ... ok
+test group::tests::horizontal_contained_duplicate_is_suppressed ... ok
+test group::tests::horizontal_lines_stack_into_one_block ... ok
+test group::tests::reading_order_is_column_major ... ok
+test group::tests::single_member_order_is_identity ... ok
+test group::tests::stacked_bubbles_with_tiny_overlap_do_not_merge ... ok
+test ctc_recognize::tests::ctc_dict_loads_paddle_yaml_character_dict ... ok
+test group::tests::wide_gap_within_a_bubble_still_merges ... ok
+test inpaint::tests::full_page_region_is_the_whole_image ... ok
+test inpaint::tests::mask_bbox_is_tighter_than_page ... ok
+test inpaint::tests::mask_clamps_at_page_edges ... ok
+test inpaint::tests::mask_covers_dilated_block_rects ... ok
+test postprocess::tests::box_thresh_drops_weak_boxes_and_keeps_strong_ones ... ok
+test inpaint::tests::cluster_gap_merges_near_bubbles_and_splits_far_ones ... ok
+test postprocess::tests::scale_maps_back_to_original_coordinates ... ok
+test postprocess::tests::tiny_specks_are_dropped ... ok
+test recognize::tests::ngram_block_forbids_repeating_triples ... ok
+test recognize::tests::ngram_rule_leaves_normal_case_alone ... ok
+test postprocess::tests::two_blobs_become_two_boxes ... ok
+test recognize::tests::suspicious_vocab_is_rejected ... ok
+test recognize::tests::vocab_keeps_line_order_and_strips_cr ... ok
+test ruby_trim::tests::ink_check_drops_hugging_ruby_but_keeps_normal_body_column ... FAILED
+test ruby_trim::tests::low_contrast_region_is_unchanged ... ok
+test recognize::tests::preprocess_is_nchw_normalized ... ok
+test ruby_trim::tests::trims_inverted_white_on_black_ruby_band ... FAILED
+test scheduler::tests::focus_reroutes_next_page_without_duplicates ... ok
+test ruby_trim::tests::trims_right_side_vertical_ruby_band ... FAILED
+test scheduler::tests::pre_marked_cached_pages_are_skipped ... ok
+test scheduler::tests::static_order_wraps_around_from_start_page ... ok
+test session::tests::auto_按平台与那一段模型落到具体_ep ... ok
+test session::tests::auto_的落点预览一定是能跑的那几条 ... ok
+test session::tests::可用性判定与三个_cfg_分支一一对应 ... ok
+test session::tests::显式选了本平台没有的_ep_预览如实空着 ... ok
+test session::tests::显式选的_ep_一定照办哪怕更慢 ... ok
+test session::tests::解析接受_auto_与空串并拒绝未知值 ... ok
+test inpaint::tests::every_mask_pixel_lands_in_some_crop_region ... ok
+test detect::tests::preprocess_never_upscales ... ok
+test detect::tests::preprocess_downscales_long_side_and_aligns ... ok
+test detect::tests::preprocess_aligns_to_32_and_keeps_aspect ... ok
+
+failures:
+
+---- ruby_trim::tests::ink_check_drops_hugging_ruby_but_keeps_normal_body_column stdout ----
+
+thread 'ruby_trim::tests::ink_check_drops_hugging_ruby_but_keeps_normal_body_column' (26094325) panicked at ocr_core/src/ruby_trim.rs:526:9:
+assertion `left == right` failed: 注音列 1 应被删，短正文列 2 应被保留
+  left: [0, 1, 2]
+ right: [0, 2]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- ruby_trim::tests::trims_inverted_white_on_black_ruby_band stdout ----
+
+thread 'ruby_trim::tests::trims_inverted_white_on_black_ruby_band' (26094327) panicked at ocr_core/src/ruby_trim.rs:494:9:
+assertion failed: trimmed.right < 38.0 && trimmed.right >= 34.0
+
+---- ruby_trim::tests::trims_right_side_vertical_ruby_band stdout ----
+
+thread 'ruby_trim::tests::trims_right_side_vertical_ruby_band' (26094328) panicked at ocr_core/src/ruby_trim.rs:476:9:
+应裁掉右侧注音带，实际 right=48
+
+
+failures:
+    ruby_trim::tests::ink_check_drops_hugging_ruby_but_keeps_normal_body_column
+    ruby_trim::tests::trims_inverted_white_on_black_ruby_band
+    ruby_trim::tests::trims_right_side_vertical_ruby_band
+
+test result: FAILED. 43 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+error: test failed, to rerun pass `-p rossi_ocr_core --lib`

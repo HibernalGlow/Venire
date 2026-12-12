@@ -1,0 +1,12 @@
+[first process]
+ctd_Aisazu Apple translation failed: TranslationError(cause: Translation.TranslationError.Cause.notInstalled, sourceLanguage: nil, targetLanguage: nil)
+
+[second process; no language package changes]
+ctd_Aisazu ms=1243.6 nonempty=31/31
+mangaocr_random ms=1757.6 nonempty=82/82
+mokuro_000a ms=81.8 nonempty=4/4
+mokuro_000b ms=322.5 nonempty=17/17
+mokuro_001a ms=355.5 nonempty=28/28
+mokuro_001b ms=351.9 nonempty=25/25
+mokuro_002a ms=256.5 nonempty=18/18
+mokuro_002b ms=267.1 nonempty=18/18

@@ -1,0 +1,57 @@
+{"stage":"ocr_and_erase","page":"0026.webp","width":2560,"height":3615,"blocks":16,"detect_ms":395,"recognize_ms":2083,"inpaint_ms":7025}
+{"stage":"render","page":"0026.webp","mode":"full","round":0,"ms":1108.956,"width":2560,"height":3615,"bytes":7169333}
+{"stage":"render","page":"0026.webp","mode":"compact","round":0,"ms":330.964,"width":1133,"height":1600,"bytes":1806427}
+{"stage":"render","page":"0026.webp","mode":"compact","round":1,"ms":382.748,"width":1133,"height":1600,"bytes":1806427}
+{"stage":"render","page":"0026.webp","mode":"full","round":1,"ms":1077.356,"width":2560,"height":3615,"bytes":7169333}
+{"stage":"render","page":"0026.webp","mode":"full","round":2,"ms":954.112,"width":2560,"height":3615,"bytes":7169333}
+{"stage":"render","page":"0026.webp","mode":"compact","round":2,"ms":372.005,"width":1133,"height":1600,"bytes":1806427}
+{"stage":"render","page":"0026.webp","mode":"compact","round":3,"ms":400.222,"width":1133,"height":1600,"bytes":1806427}
+{"stage":"render","page":"0026.webp","mode":"full","round":3,"ms":1097.668,"width":2560,"height":3615,"bytes":7169333}
+{"stage":"render","page":"0026.webp","mode":"full","round":4,"ms":1085.788,"width":2560,"height":3615,"bytes":7169333}
+{"stage":"render","page":"0026.webp","mode":"compact","round":4,"ms":305.661,"width":1133,"height":1600,"bytes":1806427}
+{"stage":"render","page":"0026.webp","mode":"compact","round":5,"ms":262.284,"width":1133,"height":1600,"bytes":1806427}
+{"stage":"render","page":"0026.webp","mode":"full","round":5,"ms":837.149,"width":2560,"height":3615,"bytes":7169333}
+{"stage":"onnx","page":"0026.webp","mode":"compact","round":0,"ms":42174.145,"width":4532,"height":6400,"bytes":26437583,"details":"pipeline=file_memory decode_ms=25 encode_ms=258 total_ms=42162 upscale[model=realcugan_4x backend=ONNXRuntime(CoreML+CPU) scale=4x input=1133x1600 output=4532x6400 model_bytes=5655602 tile=256 (requested_tile=256) session=created tiles=35 yields=0 session_ms=201 prepare_ms=267 inference_ms=41321 merge_ms=129 blend_wait_ms=19 run_ms=41872]"}
+{"stage":"onnx","page":"0026.webp","mode":"full","round":0,"ms":169210.794,"width":10240,"height":14460,"bytes":90587406,"details":"pipeline=file_memory decode_ms=119 encode_ms=1753 total_ms=169157 upscale[model=realcugan_4x backend=ONNXRuntime(CoreML+CPU) scale=4x input=2560x3615 output=10240x14460 model_bytes=5655602 tile=256 (requested_tile=256) session=cached tiles=192 yields=0 session_ms=0 prepare_ms=1386 inference_ms=165859 merge_ms=585 blend_wait_ms=19 run_ms=167279]"}
+{"stage":"onnx","page":"0026.webp","mode":"full","round":1,"ms":244856.464,"width":10240,"height":14460,"bytes":90587406,"details":"pipeline=file_memory decode_ms=172 encode_ms=2317 total_ms=244765 upscale[model=realcugan_4x backend=ONNXRuntime(CoreML+CPU) scale=4x input=2560x3615 output=10240x14460 model_bytes=5655602 tile=256 (requested_tile=256) session=created tiles=192 yields=0 session_ms=221 prepare_ms=1764 inference_ms=240205 merge_ms=959 blend_wait_ms=18 run_ms=242267]"}
+{"stage":"onnx","page":"0026.webp","mode":"compact","round":1,"ms":17551.957,"width":4532,"height":6400,"bytes":26437583,"details":"pipeline=file_memory decode_ms=50 encode_ms=245 total_ms=17542 upscale[model=realcugan_4x backend=ONNXRuntime(CoreML+CPU) scale=4x input=1133x1600 output=4532x6400 model_bytes=5655602 tile=256 (requested_tile=256) session=created tiles=35 yields=0 session_ms=211 prepare_ms=204 inference_ms=16823 merge_ms=45 blend_wait_ms=1 run_ms=17247]"}
+{"stage":"ocr_and_erase","page":"0030.webp","width":1280,"height":1807,"blocks":15,"detect_ms":623,"recognize_ms":4053,"inpaint_ms":6292}
+{"stage":"render","page":"0030.webp","mode":"full","round":0,"ms":345.241,"width":1280,"height":1807,"bytes":2139376}
+{"stage":"render","page":"0030.webp","mode":"compact","round":0,"ms":262.311,"width":1133,"height":1600,"bytes":1705257}
+{"stage":"render","page":"0030.webp","mode":"compact","round":1,"ms":255.151,"width":1133,"height":1600,"bytes":1705257}
+{"stage":"render","page":"0030.webp","mode":"full","round":1,"ms":274.364,"width":1280,"height":1807,"bytes":2139376}
+{"stage":"render","page":"0030.webp","mode":"full","round":2,"ms":269.936,"width":1280,"height":1807,"bytes":2139376}
+{"stage":"render","page":"0030.webp","mode":"compact","round":2,"ms":228.674,"width":1133,"height":1600,"bytes":1705257}
+{"stage":"render","page":"0030.webp","mode":"compact","round":3,"ms":236.436,"width":1133,"height":1600,"bytes":1705257}
+{"stage":"render","page":"0030.webp","mode":"full","round":3,"ms":267.424,"width":1280,"height":1807,"bytes":2139376}
+{"stage":"render","page":"0030.webp","mode":"full","round":4,"ms":280.634,"width":1280,"height":1807,"bytes":2139376}
+{"stage":"render","page":"0030.webp","mode":"compact","round":4,"ms":224.995,"width":1133,"height":1600,"bytes":1705257}
+{"stage":"render","page":"0030.webp","mode":"compact","round":5,"ms":223.501,"width":1133,"height":1600,"bytes":1705257}
+{"stage":"render","page":"0030.webp","mode":"full","round":5,"ms":240.422,"width":1280,"height":1807,"bytes":2139376}
+{"stage":"ocr_and_erase","page":"mokuro_001a.jpg","width":827,"height":1170,"blocks":15,"detect_ms":156,"recognize_ms":2338,"inpaint_ms":6149}
+{"stage":"render","page":"mokuro_001a.jpg","mode":"full","round":0,"ms":219.967,"width":827,"height":1170,"bytes":1193238}
+{"stage":"render","page":"mokuro_001a.jpg","mode":"compact","round":0,"ms":183.963,"width":827,"height":1170,"bytes":1193238}
+{"stage":"render","page":"mokuro_001a.jpg","mode":"compact","round":1,"ms":191.547,"width":827,"height":1170,"bytes":1193238}
+{"stage":"render","page":"mokuro_001a.jpg","mode":"full","round":1,"ms":193.427,"width":827,"height":1170,"bytes":1193238}
+{"stage":"render","page":"mokuro_001a.jpg","mode":"full","round":2,"ms":192.821,"width":827,"height":1170,"bytes":1193238}
+{"stage":"render","page":"mokuro_001a.jpg","mode":"compact","round":2,"ms":188.821,"width":827,"height":1170,"bytes":1193238}
+{"stage":"render","page":"mokuro_001a.jpg","mode":"compact","round":3,"ms":192.982,"width":827,"height":1170,"bytes":1193238}
+{"stage":"render","page":"mokuro_001a.jpg","mode":"full","round":3,"ms":186.392,"width":827,"height":1170,"bytes":1193238}
+{"stage":"render","page":"mokuro_001a.jpg","mode":"full","round":4,"ms":198.316,"width":827,"height":1170,"bytes":1193238}
+{"stage":"render","page":"mokuro_001a.jpg","mode":"compact","round":4,"ms":231.218,"width":827,"height":1170,"bytes":1193238}
+{"stage":"render","page":"mokuro_001a.jpg","mode":"compact","round":5,"ms":237.638,"width":827,"height":1170,"bytes":1193238}
+{"stage":"render","page":"mokuro_001a.jpg","mode":"full","round":5,"ms":214.546,"width":827,"height":1170,"bytes":1193238}
+{"stage":"ocr_and_erase","page":"ctd_Aisazu.jpg","width":1654,"height":1170,"blocks":12,"detect_ms":243,"recognize_ms":3604,"inpaint_ms":6457}
+{"stage":"render","page":"ctd_Aisazu.jpg","mode":"full","round":0,"ms":266.928,"width":1654,"height":1170,"bytes":1762956}
+{"stage":"render","page":"ctd_Aisazu.jpg","mode":"compact","round":0,"ms":293.06,"width":1600,"height":1132,"bytes":1577992}
+{"stage":"render","page":"ctd_Aisazu.jpg","mode":"compact","round":1,"ms":254.323,"width":1600,"height":1132,"bytes":1577992}
+{"stage":"render","page":"ctd_Aisazu.jpg","mode":"full","round":1,"ms":219.594,"width":1654,"height":1170,"bytes":1762956}
+{"stage":"render","page":"ctd_Aisazu.jpg","mode":"full","round":2,"ms":218.035,"width":1654,"height":1170,"bytes":1762956}
+{"stage":"render","page":"ctd_Aisazu.jpg","mode":"compact","round":2,"ms":220.337,"width":1600,"height":1132,"bytes":1577992}
+{"stage":"render","page":"ctd_Aisazu.jpg","mode":"compact","round":3,"ms":215.536,"width":1600,"height":1132,"bytes":1577992}
+{"stage":"render","page":"ctd_Aisazu.jpg","mode":"full","round":3,"ms":197.362,"width":1654,"height":1170,"bytes":1762956}
+{"stage":"render","page":"ctd_Aisazu.jpg","mode":"full","round":4,"ms":184.118,"width":1654,"height":1170,"bytes":1762956}
+{"stage":"render","page":"ctd_Aisazu.jpg","mode":"compact","round":4,"ms":187.043,"width":1600,"height":1132,"bytes":1577992}
+{"stage":"render","page":"ctd_Aisazu.jpg","mode":"compact","round":5,"ms":192.981,"width":1600,"height":1132,"bytes":1577992}
+{"stage":"render","page":"ctd_Aisazu.jpg","mode":"full","round":5,"ms":184.179,"width":1654,"height":1170,"bytes":1762956}
+{"stage":"onnx","page":"ctd_Aisazu.jpg","mode":"compact","round":0,"ms":23816.946,"width":6400,"height":4528,"bytes":18678243,"details":"pipeline=file_memory decode_ms=52 encode_ms=214 total_ms=23580 upscale[model=realcugan_4x backend=ONNXRuntime(CoreML+CPU) scale=4x input=1600x1132 output=6400x4528 model_bytes=5655602 tile=256 (requested_tile=256) session=created tiles=35 yields=0 session_ms=177 prepare_ms=275 inference_ms=22779 merge_ms=117 blend_wait_ms=1 run_ms=23314]"}

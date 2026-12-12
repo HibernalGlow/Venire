@@ -1,0 +1,19 @@
+ROSSI_OCR_SETTINGS_DYLIB="$WINDCORE" flutter test --no-pub --reporter expanded test/ocr/ocr_setting_page_test.dart
+
+00:00 +0: loading /Users/glow/Base/Code/Freya/Venire/vendor/rossi/test/ocr/ocr_setting_page_test.dart
+00:00 +0: (setUpAll)
+00:00 +0: 什么都没配：如实说还缺端点，并把 5 个权重全列为缺失
+00:01 +1: macOS 默认档是 Apple 端侧：不逼用户先填端点
+00:02 +2: 配好了：提示消失，存的值原样回填
+00:02 +3: API Key 在列表里是掩码，不裸奔
+00:02 +4: 诊断那一节：有「翻译日志」入口（点开能看、能复制、能定位文件）
+00:02 +5: 推理后端那行下面，如实说本机各段会落到哪条 EP
+00:03 +6: 本地快速档默认关，从设置页可实际写入和关闭
+00:03 +7: 显示方式：默认烘焙，且叠层那句说明不画
+00:04 +8: 显示方式：存的是叠层就照实回填，并说出它怎么和超分共处
+00:04 +9: 显示方式：点开换档，控制器读的那一份真的变了
+00:04 +10: 识别器档位：存的是轻量 CTC 时只要求 CTC 权重，不再列 manga-ocr 编解码器
+00:05 +11: 识别器档位：点开切到轻量 CTC，持久化与缺失权重列表同步更新
+00:05 +11: 显示方式：点开换档，控制器读的那一份真的变了
+00:05 +12: (tearDownAll)
+00:05 +12: All tests passed!

@@ -1,0 +1,4 @@
+{"page": "0026.webp", "full_sha256": "c34e6c5d6cd933c7bbc1f1205d54eece7a08235beb1540054747928a50eb5127", "compact_sha256": "c2ee398f7eab35a773022d157dafebdcd05cf9a42c1e265b02ff72f8065429a3", "normalized_psnr": "23.2797 (0.193998)"}
+{"page": "0030.webp", "full_sha256": "a4327f210b39a4d5333ffdd578bfd91b8afc19f5957f75157b42c601d1689243", "compact_sha256": "a60c5d92517d5d817cad5e61de85748ca1a7e7749472416f239a7131e23f01a4", "normalized_psnr": "30.235 (0.251959)"}
+{"page": "mokuro_001a.jpg", "full_sha256": "8159e5a81c8019782ee0325004bdd95e3423416f3b1967b861524e77b6761ee2", "compact_sha256": "8159e5a81c8019782ee0325004bdd95e3423416f3b1967b861524e77b6761ee2", "normalized_psnr": "120 (1)"}
+{"page": "ctd_Aisazu.jpg", "full_sha256": "e2c98b81464dacd711ee979dea8d652cfbd112190ea42b78c3977ad3058cb7e3", "compact_sha256": "25ea877d1701fffb3713b02219ded0739766cbbe66ee4177d29997350911fd0d", "normalized_psnr": "28.9886 (0.241572)"}

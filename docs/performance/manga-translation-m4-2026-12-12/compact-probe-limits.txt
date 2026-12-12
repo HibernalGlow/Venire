@@ -1,0 +1,5 @@
+10:00 +0 -1: real OCR and ONNX with paired native-size and compact outputs [E]
+  TimeoutException after 0:10:00.000000: Test timed out after 10 minutes.
+error[E0463]: can't find crate for `bytemuck_derive`
+error[E0463]: can't find crate for `thiserror_impl`
+** BUILD FAILED **
