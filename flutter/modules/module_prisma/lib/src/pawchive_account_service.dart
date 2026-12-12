@@ -224,8 +224,7 @@ final class PawchiveAccountService {
     String baseUrl = defaultBaseUrl,
   }) async {
     final user = username.trim();
-    final pass = password.trim();
-    if (user.isEmpty || pass.isEmpty) {
+    if (user.isEmpty || password.isEmpty) {
       throw const PawchiveAccountException(PawchiveAccountError.emptyInput);
     }
     final base = normalizeBase(baseUrl);
@@ -237,18 +236,18 @@ final class PawchiveAccountService {
         'Accept':
             'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
       },
-      form: {'username': user, 'password': pass, 'location': '/artists'},
+      form: {'username': user, 'password': password, 'location': '/artists'},
     );
-    if (resp.statusCode >= 500) {
+    if (resp.statusCode == 401 || resp.statusCode == 403) {
+      throw const PawchiveAccountException(
+        PawchiveAccountError.invalidCredentials,
+      );
+    }
+    if (resp.statusCode >= 400) {
       throw PawchiveAccountException(
         PawchiveAccountError.server,
         null,
         resp.statusCode,
-      );
-    }
-    if (resp.statusCode == 401 || resp.statusCode == 403) {
-      throw const PawchiveAccountException(
-        PawchiveAccountError.invalidCredentials,
       );
     }
     final session = sessionFromSetCookie(resp.header('set-cookie'));
@@ -317,13 +316,15 @@ final class PawchiveAccountService {
     String body,
     String base,
   ) {
-    Object? data;
+    final Object? data;
     try {
       data = jsonDecode(body);
-    } catch (_) {
-      return const [];
+    } on FormatException {
+      throw const PawchiveAccountException(PawchiveAccountError.server);
     }
-    if (data is! List) return const [];
+    if (data is! List) {
+      throw const PawchiveAccountException(PawchiveAccountError.server);
+    }
     int? asInt(Object? v) => v is int ? v : int.tryParse('${v ?? ''}');
     DateTime? asDate(Object? v) => v == null ? null : DateTime.tryParse('$v');
     final out = <PawchiveFavoriteCreator>[];

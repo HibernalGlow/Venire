@@ -5,6 +5,8 @@
 /// [MemoryVenireSecureStore]。key 需带模块命名空间，如 `ptilo.pawchive.cookie.<id>`。
 library;
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 abstract interface class VenireSecureStore {
@@ -15,19 +17,56 @@ abstract interface class VenireSecureStore {
 
 final class FlutterVenireSecureStore implements VenireSecureStore {
   FlutterVenireSecureStore({FlutterSecureStorage? storage})
-    : _s = storage ?? const FlutterSecureStorage();
+    : _s = storage ?? const FlutterSecureStorage(),
+      _allowMacOsFallback = false;
+
+  /// Ad-hoc signed macOS hosts can use the login keychain without a team
+  /// entitlement for the data protection keychain. Other platforms keep their
+  /// default secure storage.
+  FlutterVenireSecureStore.withMacOsLoginKeychainFallback()
+    : _s = const FlutterSecureStorage(),
+      _allowMacOsFallback =
+          !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
 
   final FlutterSecureStorage _s;
+  final bool _allowMacOsFallback;
+  static const _loginKeychain = MacOsOptions(usesDataProtectionKeychain: false);
+
+  // errSecMissingEntitlement, returned in details by flutter_secure_storage.
+  bool _isMissingEntitlement(PlatformException error) =>
+      _allowMacOsFallback && error.details == -34018;
 
   @override
-  Future<String?> read(String key) => _s.read(key: key);
+  Future<String?> read(String key) async {
+    try {
+      final value = await _s.read(key: key);
+      if (value != null || !_allowMacOsFallback) return value;
+    } on PlatformException catch (error) {
+      if (!_isMissingEntitlement(error)) rethrow;
+    }
+    return _s.read(key: key, mOptions: _loginKeychain);
+  }
 
   @override
-  Future<void> write(String key, String value) =>
-      _s.write(key: key, value: value);
+  Future<void> write(String key, String value) async {
+    try {
+      await _s.write(key: key, value: value);
+    } on PlatformException catch (error) {
+      if (!_isMissingEntitlement(error)) rethrow;
+      await _s.write(key: key, value: value, mOptions: _loginKeychain);
+    }
+  }
 
   @override
-  Future<void> delete(String key) => _s.delete(key: key);
+  Future<void> delete(String key) async {
+    try {
+      await _s.delete(key: key);
+    } on PlatformException catch (error) {
+      if (!_isMissingEntitlement(error)) rethrow;
+    }
+    if (_allowMacOsFallback)
+      await _s.delete(key: key, mOptions: _loginKeychain);
+  }
 }
 
 final class MemoryVenireSecureStore implements VenireSecureStore {

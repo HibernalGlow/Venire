@@ -54,12 +54,12 @@ void main() {
         return PawchiveRawResponse(statusCode: 200, body: _favs);
       });
       final s = await PawchiveAccountService(transport: t)
-          .loginWithCredentials(username: ' River ', password: 'pw');
+          .loginWithCredentials(username: ' River ', password: ' pw ');
       expect(s.cookie, good);
       expect(s.accountId, 'river');
       expect(t.calls.first.$4, {
         'username': 'River',
-        'password': 'pw',
+        'password': ' pw ',
         'location': '/artists',
       });
       expect(t.calls.last.$3['Cookie'], 'session=$good');
@@ -121,6 +121,33 @@ void main() {
       ),
     );
   });
+
+  test(
+    'only a favorites list confirms a session, including an empty list',
+    () async {
+      for (final body in ['<html>Login</html>', '{"error":"unauthorized"}']) {
+        final site = _Fake(
+          (_, _, _) => PawchiveRawResponse(statusCode: 200, body: body),
+        );
+        await expectLater(
+          PawchiveAccountService(transport: site).loginWithCookie(cookie: 'x'),
+          throwsA(
+            isA<PawchiveAccountException>().having(
+              (e) => e.kind,
+              'kind',
+              PawchiveAccountError.server,
+            ),
+          ),
+        );
+      }
+      final site = _Fake(
+        (_, _, _) => const PawchiveRawResponse(statusCode: 200, body: '[]'),
+      );
+      final session = await PawchiveAccountService(transport: site)
+          .loginWithCookie(cookie: 'x');
+      expect(session.favorites, isEmpty);
+    },
+  );
 
   test('pushMissing only favorites creators absent remotely', () async {
     final t = _Fake(
