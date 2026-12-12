@@ -42,6 +42,50 @@ mixin _PtiloCoreClientSettings {
     return _unwrapDataMap(resp);
   }
 
+  /// 记录一次本机设置修改活动（不参与云同步或备份导入导出，ADR-0029）。
+  Future<int> recordSettingActivity({String? key, List<String>? keys}) async {
+    final resp = await transport.invoke('settings.activity.record', {
+      if (key != null && key.isNotEmpty) 'key': key,
+      if (keys != null && keys.isNotEmpty) 'keys': keys,
+    });
+    _checkSettingsResponse(resp);
+    final data = _unwrapDataMap(resp);
+    return (data['recorded'] as num?)?.toInt() ?? 0;
+  }
+
+  /// 查询本机「最近更新」(`recent`) 或「最常使用」(`frequent`) 的设置条目排序（ADR-0029）。
+  Future<
+    List<({String id, int editCount, int lastEditedAt, double score})>
+  >
+  fetchTopSettingsActivity({
+    required String mode,
+    int limit = 6,
+    List<({String id, List<String> keys})>? entries,
+  }) async {
+    final resp = await transport.invoke('settings.activity.top', {
+      'mode': mode,
+      'limit': limit,
+      if (entries != null)
+        'entries': [
+          for (final e in entries) {'id': e.id, 'keys': e.keys},
+        ],
+    });
+    _checkSettingsResponse(resp);
+    final data = _unwrapDataMap(resp);
+    final rawItems = data['items'];
+    if (rawItems is! List) return const [];
+    return [
+      for (final raw in rawItems)
+        if (raw is Map)
+          (
+            id: '${raw['id'] ?? ''}',
+            editCount: (raw['editCount'] as num?)?.toInt() ?? 0,
+            lastEditedAt: (raw['lastEditedAt'] as num?)?.toInt() ?? 0,
+            score: (raw['score'] as num?)?.toDouble() ?? 0.0,
+          ),
+    ];
+  }
+
   void _checkSettingsResponse(PtiloBridgeResponse response) {
     // The Kotlin daemon can successfully dispatch an RPC whose settings
     // operation failed. Validate its inner envelope as well as the transport.
