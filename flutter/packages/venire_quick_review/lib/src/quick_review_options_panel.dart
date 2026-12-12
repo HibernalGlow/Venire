@@ -24,14 +24,10 @@ Future<void> showQuickReviewOptionsPanel({
   Future<bool> Function(bool)? onAutoEnterReviewChange,
   String? fixedSourceLabel,
 }) {
-  return showModalBottomSheet<void>(
+  return VenireAdaptiveSheet.show<void>(
     context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-    ),
-    builder: (sheetContext) => QuickReviewOptionsContent(
+    fitsContent: true,
+    builder: (sheetContext, _) => QuickReviewOptionsContent(
       preferences: preferences,
       hasAccount: hasAccount,
       hasBatch: hasBatch,
@@ -202,26 +198,25 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
   }
 
   Future<void> _confirmReset(QuickReviewResetScope scope) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showVenireDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          scope == QuickReviewResetScope.currentBatch ? '重置本批已读？' : '重置全部已读？',
-        ),
-        content: const Text(
-          '此操作无法撤销。旧批次缓存会一并清除，按已保存的设置生成新回顾；若网络不可用，下次开始时会重新生成。重新打开或收藏作品后仍会正常记录已读。',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('重置已读'),
-          ),
-        ],
+      title: scope == QuickReviewResetScope.currentBatch
+          ? '重置本批已读？'
+          : '重置全部已读？',
+      icon: Icons.restart_alt_rounded,
+      builder: (_) => const Text(
+        '此操作无法撤销。旧批次缓存会一并清除，按已保存的设置生成新回顾；若网络不可用，下次开始时会重新生成。重新打开或收藏作品后仍会正常记录已读。',
       ),
+      actionsBuilder: (dialogContext) => [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: const Text('重置已读'),
+        ),
+      ],
     );
     if (confirmed == true) {
       widget.onReset(scope);
@@ -308,8 +303,8 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
                           ),
                       ],
                     ),
-                    const Divider(height: 18),
-                    SwitchListTile(
+                    const VenireDivider(height: 18),
+                    VenireSwitchListTile(
                       key: const ValueKey('quick_review_open_detail_tap'),
                       contentPadding: EdgeInsets.zero,
                       value: _openDetailOnTap,
@@ -319,7 +314,7 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
                       title: const Text('点击图片进入详情页'),
                       subtitle: const Text('关闭后点击图片只标记为已看，留在当前回顾批次'),
                     ),
-                    SwitchListTile(
+                    VenireSwitchListTile(
                       key: const ValueKey('quick_review_auto_advance'),
                       contentPadding: EdgeInsets.zero,
                       value: _autoAdvance,
@@ -332,7 +327,7 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
                       title: const Text('完成后进入下一批'),
                       subtitle: const Text('开启后点「完成」把整批标为已读，并直接开始下一批'),
                     ),
-                    SwitchListTile(
+                    VenireSwitchListTile(
                       key: const ValueKey('quick_review_auto_enter_review'),
                       contentPadding: EdgeInsets.zero,
                       value: _autoEnterReview,
@@ -374,7 +369,7 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
                             ),
                         ],
                       ),
-                    const Divider(height: 18),
+                    const VenireDivider(height: 18),
                     Text('作品来源', style: textTheme.titleSmall),
                     const SizedBox(height: 8),
                     if (widget.fixedSourceLabel != null)
@@ -401,8 +396,8 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
                           color: scheme.onSurfaceVariant,
                         ),
                       ),
-                    const Divider(height: 18),
-                    SwitchListTile(
+                    const VenireDivider(height: 18),
+                    VenireSwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       value: _filterRead,
                       onChanged: _busy
@@ -412,7 +407,7 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
                       subtitle: const Text('跳过已看过的作品，仅展示未读内容'),
                     ),
                     if (_media != QuickReviewMedia.novels)
-                      SwitchListTile(
+                      VenireSwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         value: _includePartial,
                         onChanged: _filterRead && !_busy
@@ -457,16 +452,13 @@ class _QuickReviewOptionsContentState extends State<QuickReviewOptionsContent> {
                       enabled: !_busy,
                       keyboardType: TextInputType.number,
                       onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
+                      decoration: venireInputDecoration(
+                        context,
                         labelText: '自定义每批作品数',
                         hintText: '不限',
                         errorText: parsed == null ? '请输入正整数，或留空表示不限。' : null,
                         helperText: '按作品计数，图组算 1 件；留空不限。保存后立即按新批次数生成。',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(
-                            VenireShapes.large,
-                          ),
-                        ),
+                        radius: VenireShapes.large,
                       ),
                     ),
                     const SizedBox(height: 10),
