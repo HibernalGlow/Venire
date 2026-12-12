@@ -267,12 +267,9 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
                 child: TextField(
                   key: const ValueKey('prisma_search_input'),
                   controller: _queryController,
-                  decoration: InputDecoration(
-                    isDense: true,
+                  decoration: venireInputDecoration(
+                    context,
                     hintText: t.prisma.searchHint,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
                   ),
                   onSubmitted: (_) => _runSearch(
                     targetPage: _initialPageFor(_selectedSourceId),
@@ -311,12 +308,14 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
           ],
           if (_loading) ...[
             const SizedBox(height: 12),
-            const LinearProgressIndicator(),
+            const M3EProgressIndicator.linear(),
           ],
           if (_errorMessage != null) ...[
             const SizedBox(height: 12),
-            Card(
+            M3ECard(
+              variant: M3ECardVariant.filled,
               color: scheme.errorContainer,
+              padding: EdgeInsets.zero,
               child: ListTile(
                 leading: GlyphIcon(AppGlyphs.error, color: scheme.error),
                 title: Text(t.prisma.requestFailed(error: _errorMessage!)),
@@ -370,8 +369,9 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
                 ),
               ),
             for (final work in _result!.works)
-              Card(
+              VenireSurfaceCard(
                 margin: const EdgeInsets.only(bottom: 10),
+                padding: EdgeInsets.zero,
                 child: ListTile(
                   leading: CircleAvatar(
                     backgroundColor: Color(work.accentTopHex),
@@ -436,7 +436,7 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          if (_loadingDetail) const LinearProgressIndicator(),
+          if (_loadingDetail) const M3EProgressIndicator.linear(),
           Container(
             height: 220,
             decoration: BoxDecoration(

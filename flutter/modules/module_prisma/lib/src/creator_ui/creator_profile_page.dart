@@ -655,15 +655,11 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
 
   void _showTextPost(BuildContext context, MediaWork w) {
     final links = _extractUrls(w.description);
-    showModalBottomSheet<void>(
+    VenireAdaptiveSheet.show<void>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (context) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.7,
-        builder: (context, controller) => ListView(
-          controller: controller,
+      fitsContent: false,
+      builder: (context, controller) => ListView(
+        controller: controller,
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
           children: [
             Text(
@@ -695,7 +691,6 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
             ],
           ],
         ),
-      ),
     );
   }
 

@@ -18,12 +18,10 @@ Future<void> showPawchiveAccountsSheet(
   required PawchiveSyncService syncService,
   VoidCallback? onSynced,
 }) {
-  return showModalBottomSheet<void>(
+  return VenireAdaptiveSheet.show<void>(
     context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    useSafeArea: true,
-    builder: (_) => PawchiveAccountsSheet(
+    fitsContent: false,
+    builder: (_, _) => PawchiveAccountsSheet(
       loadSettings: loadSettings,
       saveSettings: saveSettings,
       accountsStore: accountsStore,
@@ -136,22 +134,21 @@ class _PawchiveAccountsSheetState extends State<PawchiveAccountsSheet> {
   }
 
   Future<void> _removeAccount(PawchiveAccount account) async {
-    final ok = await showDialog<bool>(
+    final ok = await showVenireDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('移除账号？'),
-        content: Text('将删除 ${account.username} 的本地会话，不影响站点上的收藏。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('移除'),
-          ),
-        ],
-      ),
+      title: '移除账号？',
+      icon: Icons.person_remove_rounded,
+      builder: (_) => Text('将删除 ${account.username} 的本地会话，不影响站点上的收藏。'),
+      actionsBuilder: (dialogContext) => [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: const Text('移除'),
+        ),
+      ],
     );
     if (ok != true) return;
     await _persist(_accounts.where((a) => a.id != account.id).toList());
@@ -228,7 +225,7 @@ class _PawchiveAccountsSheetState extends State<PawchiveAccountsSheet> {
                   const SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: M3ELoadingIndicator(size: 20),
                   ),
               ],
             ),
@@ -242,7 +239,7 @@ class _PawchiveAccountsSheetState extends State<PawchiveAccountsSheet> {
                 onDismiss: () => setState(() => _message = null),
               ),
             if (_settings == null)
-              const Center(child: CircularProgressIndicator())
+              const Center(child: M3ELoadingIndicator())
             else if (_accounts.isEmpty && !_addOpen)
               const VenireStatusBanner(
                 title: '还没有绑定账号',
@@ -251,11 +248,10 @@ class _PawchiveAccountsSheetState extends State<PawchiveAccountsSheet> {
                 tone: VenireTone.neutral,
               ),
             for (final a in _accounts)
-              Card.filled(
+              VenireSurfaceCard(
                 margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
-                  child: Row(
+                padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+                child: Row(
                     spacing: 10,
                     children: [
                       VenireCreatorAvatar(name: a.username, size: 36),
@@ -295,13 +291,12 @@ class _PawchiveAccountsSheetState extends State<PawchiveAccountsSheet> {
                     ],
                   ),
                 ),
-              ),
             if (_addOpen)
-              Card.outlined(
+              VenireSurfaceCard(
+                variant: VenireSurfaceVariant.outlined,
                 margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
+                padding: const EdgeInsets.all(12),
+                child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: 10,
                     children: [
@@ -341,9 +336,8 @@ class _PawchiveAccountsSheetState extends State<PawchiveAccountsSheet> {
                     ],
                   ),
                 ),
-              ),
             if (_accounts.isNotEmpty)
-              SwitchListTile(
+              VenireSwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('同步时推送本地收藏'),
                 subtitle: const Text('把本地收藏的画师也加到站点账号'),
