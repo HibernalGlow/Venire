@@ -393,11 +393,16 @@ class VenireImageReaderSettingsHost extends StatefulWidget {
     super.key,
     this.fallback,
     this.consumerModuleId,
+    this.autoInitialize = true,
   });
 
   final String? consumerModuleId;
 
   final WidgetBuilder? fallback;
+
+  /// 为 false 时，若图片阅读器模块仍处于 `dormant` 休眠态，则仅展示按需加载入口卡，
+  /// 避免在切换设置分组瞬间同步冷启完整阅读器引擎导致主线程卡顿。
+  final bool autoInitialize;
 
   @override
   State<VenireImageReaderSettingsHost> createState() =>
@@ -444,6 +449,72 @@ class _VenireImageReaderSettingsHostState
     final id = provider.descriptor.id;
     final status = shell.statusOf(id);
     if (status == ModuleStatus.dormant) {
+      if (!widget.autoInitialize) {
+        final scheme = Theme.of(context).colorScheme;
+        final tt = Theme.of(context).textTheme;
+        return VenireSurfaceCard(
+          margin: EdgeInsets.zero,
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                alignment: Alignment.center,
+                child: GlyphIcon(
+                  AppGlyphs.openBook,
+                  fill: 1.0,
+                  size: 16,
+                  color: scheme.onPrimaryContainer,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '${provider.descriptor.displayName} 阅读器设置',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: tt.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      '模块尚未启动，点击按需加载完整设置与键位绑定',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: tt.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton.tonalIcon(
+                key: const ValueKey('venire_image_reader_settings_lazy_load'),
+                style: FilledButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                ),
+                onPressed: () => _scheduleInit(shell, id),
+                icon: const GlyphIcon(AppGlyphs.sliders, size: 15),
+                label: const Text('按需加载'),
+              ),
+            ],
+          ),
+        );
+      }
       _scheduleInit(shell, id);
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 16),

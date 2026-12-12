@@ -219,6 +219,51 @@ void main() {
     expect(rossi.settingsConsumer, 'ptilo');
   });
 
+  testWidgets(
+    'image reader settings host waits for tap when autoInitialize is false',
+    (tester) async {
+      final rossi = _FakeReaderProviderModule();
+      await tester.pumpWidget(
+        VenireApp(
+          title: 'Venire',
+          preferredEntryModuleId: 'ptilo',
+          enablePlatformMenuBar: false,
+          modules: [rossi, _FakeCallerModule()],
+        ),
+      );
+      await tester.pumpAndSettle();
+      final launcher = tester.element(
+        find.byKey(const ValueKey('open_pushed_reader')),
+      );
+      Navigator.of(launcher).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(
+            body: VenireImageReaderSettingsHost(
+              consumerModuleId: 'ptilo',
+              autoInitialize: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 切换进入设置页时不主动冷启动 dormant 状态的 Rossi
+      expect(rossi.initCount, 0);
+      expect(find.text('Embedded image reader settings'), findsNothing);
+      final loadButton = find.byKey(
+        const ValueKey('venire_image_reader_settings_lazy_load'),
+      );
+      expect(loadButton, findsOneWidget);
+
+      // 点击按需加载后再初始化并渲染设置面板
+      await tester.tap(loadButton);
+      await tester.pumpAndSettle();
+      expect(rossi.initCount, 1);
+      expect(find.text('Embedded image reader settings'), findsOneWidget);
+      expect(rossi.settingsConsumer, 'ptilo');
+    },
+  );
+
   testWidgets('VenireApp resolves system and manual colors above all routes', (
     tester,
   ) async {

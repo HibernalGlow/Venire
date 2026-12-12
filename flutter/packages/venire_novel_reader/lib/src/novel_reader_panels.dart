@@ -809,3 +809,228 @@ class _PaperThemeSwatch extends StatelessWidget {
     );
   }
 }
+
+/// Night Reader 原生阅读器设置的 Expressive 紧凑委派卡：
+/// - 替代在外部设置页直接平铺 3 分页手风琴瀑布；
+/// - 展示实时纸张/墨色样张、紧凑纸张色点直选，并一键呼出 Night 原版 [NovelExpressiveSheet] 完整排版与朗读设置抽屉。
+class NovelReaderSettingsLauncherCard extends StatelessWidget {
+  const NovelReaderSettingsLauncherCard({
+    super.key,
+    required this.preferences,
+  });
+
+  final NovelReaderTypographyPreferences preferences;
+
+  void _openOriginalSheet(BuildContext context, {int initialSection = 0}) {
+    final isWide = MediaQuery.sizeOf(context).width >= 720;
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Night Reader 设置',
+      barrierColor: Colors.transparent,
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (dialogCtx, _, _) => Material(
+        type: MaterialType.transparency,
+        child: NovelExpressiveSheet(
+          title: 'Night 小说阅读器设置',
+          isWide: isWide,
+          onClose: () => Navigator.of(dialogCtx).pop(),
+          child: NovelTypographySettingsPanel(
+            preferences: preferences,
+            initialSection: initialSection,
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+
+    return ListenableBuilder(
+      listenable: preferences,
+      builder: (context, _) {
+        final paper = preferences.themePreset.resolvePaper(scheme);
+        final ink = preferences.themePreset.resolveInk(scheme);
+        return VenireSurfaceCard(
+          margin: EdgeInsets.zero,
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: paper,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: scheme.outlineVariant.withValues(alpha: 0.65),
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      '文',
+                      style: tt.labelMedium?.copyWith(
+                        color: ink,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Night 电子书阅读器',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: tt.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          '${preferences.themePreset.label} · ${preferences.readingMode.label} · ${preferences.fontSize.round()}sp · ${preferences.lineHeight.toStringAsFixed(1)}x',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: tt.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: paper,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: scheme.outlineVariant.withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Text(
+                  '夜风拂过画廊长廊，纸页质感与字距实时同步至 Night 阅读器。',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: tt.bodySmall?.copyWith(
+                    color: ink,
+                    fontSize: (preferences.fontSize * 0.72).clamp(11, 16),
+                    height: preferences.lineHeight.clamp(1.25, 2.0),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final preset in NovelPaperPreset.values)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () => preferences.setThemePreset(preset),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: preferences.themePreset == preset
+                              ? scheme.primary.withValues(alpha: 0.18)
+                              : scheme.surfaceContainerHighest.withValues(
+                                  alpha: 0.45,
+                                ),
+                          borderRadius: BorderRadius.circular(
+                            preferences.themePreset == preset ? 12 : 999,
+                          ),
+                          border: Border.all(
+                            color: preferences.themePreset == preset
+                                ? scheme.primary.withValues(alpha: 0.78)
+                                : scheme.outlineVariant.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 11,
+                              height: 11,
+                              decoration: BoxDecoration(
+                                color: preset.resolvePaper(scheme),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: scheme.outline.withValues(alpha: 0.5),
+                                  width: 0.8,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              preset.label,
+                              style: tt.labelSmall?.copyWith(
+                                fontWeight: preferences.themePreset == preset
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.tonalIcon(
+                    key: const ValueKey('night_embedded_open_reader_settings'),
+                    style: FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                    ),
+                    onPressed: () =>
+                        _openOriginalSheet(context, initialSection: 0),
+                    icon: const GlyphIcon(AppGlyphs.sliders, size: 16),
+                    label: const Text('打开 Night 阅读器设置'),
+                  ),
+                  OutlinedButton.icon(
+                    key: const ValueKey('night_embedded_open_tts_settings'),
+                    style: OutlinedButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                    ),
+                    onPressed: () =>
+                        _openOriginalSheet(context, initialSection: 2),
+                    icon: const GlyphIcon(AppGlyphs.volume, size: 15),
+                    label: const Text('朗读与翻页手势'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

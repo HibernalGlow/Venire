@@ -40,7 +40,7 @@ final class NovelModule
 
   @override
   Widget? buildNovelReaderSettings(BuildContext context) =>
-      NovelTypographySettingsPanel(preferences: _preferences, compact: true);
+      NovelReaderSettingsLauncherCard(preferences: _preferences);
 
   @override
   Future<CapabilityResult> handleCapability(CapabilityRequest request) async {

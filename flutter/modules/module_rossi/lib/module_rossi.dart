@@ -212,7 +212,7 @@ final class RossiModule
         ),
       );
     }
-    return full_rossi.buildEmbeddedRossiReaderWidget(
+    return full_rossi.buildEmbeddedRossiSettingsCardWidget(
       const EmbeddedReaderSettingsPanel(),
       readerSettings: consumerModuleId == WorkspacePanelId.ptilo
           ? _ptiloReaderSettings
