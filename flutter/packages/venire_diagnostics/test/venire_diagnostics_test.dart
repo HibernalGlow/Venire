@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venire_diagnostics/venire_diagnostics.dart';
@@ -50,6 +53,69 @@ void main() {
     expect(bundle, contains('推荐历史操作失败'));
     expect(bundle, contains('recommendation_bookmark failed'));
     expect(bundle, contains('bookmark.add'));
+  });
+
+  test('VenireLogHub persists JSONL session with buildMode and prunes old sessions', () async {
+    final tempDir = await Directory.systemTemp.createTemp('venire_log_persist_');
+    addTearDown(() async {
+      VenireLogHub.instance.disablePersistence();
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
+    });
+
+    // 预置旧会话文件以验证自动轮转清理。
+    for (var i = 0; i < 4; i++) {
+      final oldFile = File(
+        '${tempDir.path}/session_20261201T00000${i}_000_debug_pid$i.jsonl',
+      );
+      await oldFile.writeAsString('{"level":"info","message":"old $i"}\n');
+    }
+
+    final hub = VenireLogHub.instance;
+    await hub.clearAll();
+    final logPath = hub.enablePersistence(
+      appName: 'Venire',
+      buildConfig: VenireBuildConfig.profile,
+      logDirectory: tempDir.path,
+      maxSessionFiles: 3,
+    );
+    expect(logPath, isNotNull);
+    expect(logPath!, contains('_profile_pid'));
+
+    hub.record('debug detail', level: VenireLogLevel.debug, tag: 'ui');
+    hub.record(
+      'stall warning',
+      level: VenireLogLevel.warn,
+      source: VenireLogSource.system,
+      tag: 'watchdog.stall',
+      durationMs: 2600,
+    );
+    hub.recordError(
+      StateError('deadlock before hang'),
+      StackTrace.current,
+      message: 'fatal hang',
+      tag: 'runtime',
+    );
+    hub.disablePersistence();
+
+    final remainingSessions = tempDir
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.jsonl'))
+        .toList();
+    expect(remainingSessions.length, lessThanOrEqualTo(3));
+
+    final lines = await File(logPath).readAsLines();
+    expect(lines.length, 3);
+    final decoded = lines.map((l) => jsonDecode(l) as Map<String, dynamic>).toList();
+    expect(decoded.every((e) => e['buildMode'] == 'profile'), isTrue);
+    expect(decoded.every((e) => e['app'] == 'venire'), isTrue);
+    expect(decoded[0]['level'], 'debug');
+    expect(decoded[1]['level'], 'warn');
+    expect(decoded[1]['durationMs'], 2600);
+    expect(decoded[2]['level'], 'error');
+    expect(decoded[2]['error'], contains('deadlock before hang'));
   });
 
   testWidgets('VenireDiagnosticsCenterView switches tabs and shows error feedback', (

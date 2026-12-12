@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import 'venire_log_persistence.dart';
 import 'venire_performance_metrics.dart';
 
 /// 统一日志级别。
@@ -113,6 +114,7 @@ class VenireLogHub {
   static final VenireLogHub instance = VenireLogHub._();
 
   static const int maxEntries = 600;
+  static const int _maxPersistedRustIds = 2000;
 
   final ListQueue<VenireLogEntry> _flutterEntries = ListQueue<VenireLogEntry>();
   List<VenireLogEntry> _rustEntries = const <VenireLogEntry>[];
@@ -121,12 +123,56 @@ class VenireLogHub {
 
   VenireRustLogFetcher? _rustFetcher;
   VenireRustLogClearer? _rustClearer;
+  VenireLogPersistence? _persistence;
+  final ListQueue<String> _persistedRustIdOrder = ListQueue<String>();
+  final Set<String> _persistedRustIdSet = <String>{};
+  Timer? _watchdogTimer;
+  Stopwatch? _watchdogClock;
+  int _watchdogTickCount = 0;
   bool _globalHooksInstalled = false;
+  bool _capturingDebugPrint = false;
   bool _dirty = false;
   String _appName = 'Venire';
   int _seq = 0;
 
   String get appName => _appName;
+
+  /// 当前持久化 JSONL 会话文件路径（未启用持久化时为 null）。
+  String? get activeLogFilePath => _persistence?.filePath;
+
+  /// 开启 JSONL 持久化日志落盘（供 CLI 在卡死/崩溃后自动读取）。
+  String? enablePersistence({
+    String? appName,
+    VenireBuildConfig? buildConfig,
+    String? logDirectory,
+    int maxSessionFiles = VenireLogPersistence.defaultMaxSessionFiles,
+  }) {
+    if (appName != null && appName.trim().isNotEmpty) {
+      _appName = appName.trim();
+    }
+    _persistence?.close();
+    _persistence = VenireLogPersistence.open(
+      appName: _appName,
+      buildConfig: buildConfig,
+      logDirectory: logDirectory,
+      maxSessionFiles: maxSessionFiles,
+    );
+    return _persistence?.filePath;
+  }
+
+  /// 关闭持久化日志会话并刷盘。
+  void disablePersistence() {
+    _persistence?.close();
+    _persistence = null;
+  }
+
+  /// 停止卡死看门狗定时器。
+  void stopFreezeWatchdog() {
+    _watchdogTimer?.cancel();
+    _watchdogTimer = null;
+    _watchdogClock?.stop();
+    _watchdogClock = null;
+  }
 
   /// 获取最新合并快照（后台浏览期间跳过排序，打开调试页/打包反馈时按需惰性合并）。
   List<VenireLogEntry> currentEntries() {
@@ -134,9 +180,32 @@ class VenireLogHub {
     return entries.value;
   }
 
-  /// 安装全局未捕获异常钩子（幂等，链式保留原有处理器，Release 模式同样生效）。
-  void installGlobalErrorHooks({String appName = 'Venire'}) {
+  /// 安装全局未捕获异常钩子、debugPrint 镜像、持久化落盘与卡死看门狗（幂等，Release 同样生效）。
+  void installGlobalErrorHooks({
+    String appName = 'Venire',
+    bool? enablePersistence,
+    bool? enableWatchdog,
+    String? logDirectory,
+    VenireBuildConfig? buildConfig,
+  }) {
     _appName = appName;
+    final inFlutterTest =
+        !kIsWeb && Platform.environment['FLUTTER_TEST'] == 'true';
+    final shouldPersist = enablePersistence ?? !inFlutterTest;
+    final shouldWatch = enableWatchdog ?? !inFlutterTest;
+
+    if (shouldPersist && _persistence == null) {
+      this.enablePersistence(
+        appName: _appName,
+        buildConfig: buildConfig,
+        logDirectory: logDirectory,
+      );
+    }
+
+    if (shouldWatch && _watchdogTimer == null) {
+      _startFreezeWatchdog();
+    }
+
     if (_globalHooksInstalled) return;
     _globalHooksInstalled = true;
 
@@ -164,8 +233,28 @@ class VenireLogHub {
       return prevPlatformError?.call(error, stack) ?? false;
     };
 
+    final prevDebugPrint = debugPrint;
+    debugPrint = (String? message, {int? wrapWidth}) {
+      prevDebugPrint(message, wrapWidth: wrapWidth);
+      if (message == null || message.trim().isEmpty || _capturingDebugPrint) {
+        return;
+      }
+      _capturingDebugPrint = true;
+      try {
+        record(
+          message,
+          level: _inferDebugPrintLevel(message),
+          source: VenireLogSource.flutter,
+          tag: 'debugPrint',
+        );
+      } finally {
+        _capturingDebugPrint = false;
+      }
+    };
+
+    final effectiveMode = (buildConfig ?? VenireBuildConfig.current()).name;
     record(
-      'Diagnostics initialized ($_appName · ${kReleaseMode ? 'release' : (kProfileMode ? 'profile' : 'debug')})',
+      'Diagnostics initialized ($_appName · $effectiveMode)',
       level: VenireLogLevel.info,
       source: VenireLogSource.system,
       tag: 'boot',
@@ -264,6 +353,7 @@ class VenireLogHub {
     try {
       final fetched = await fetcher();
       _rustEntries = List<VenireLogEntry>.unmodifiable(fetched);
+      _persistNewRustEntries(fetched);
       _publishMerged(force: true);
       return _rustEntries.length;
     } catch (error) {
@@ -381,12 +471,73 @@ class VenireLogHub {
     while (_flutterEntries.length > maxEntries) {
       _flutterEntries.removeFirst();
     }
+    _persistence?.writeEntry(entry);
     _dirty = true;
     // 仅当有调试日志界面正在监听时才即时排序发布，后台浏览期间保持 O(1) 零排序开销。
     // ignore: invalid_use_of_protected_member
     if (entries.hasListeners) {
       _publishMerged(force: true);
     }
+  }
+
+  void _persistNewRustEntries(List<VenireLogEntry> fetched) {
+    final persistence = _persistence;
+    if (persistence == null) return;
+    for (final entry in fetched) {
+      if (_persistedRustIdSet.add(entry.id)) {
+        _persistedRustIdOrder.addLast(entry.id);
+        while (_persistedRustIdOrder.length > _maxPersistedRustIds) {
+          final evicted = _persistedRustIdOrder.removeFirst();
+          _persistedRustIdSet.remove(evicted);
+        }
+        persistence.writeEntry(entry);
+      }
+    }
+  }
+
+  void _startFreezeWatchdog() {
+    final clock = Stopwatch()..start();
+    _watchdogClock = clock;
+    _watchdogTickCount = 0;
+    _watchdogTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      final elapsedMs = clock.elapsedMilliseconds;
+      clock.reset();
+      _watchdogTickCount++;
+      if (elapsedMs >= 2000) {
+        final severe = elapsedMs >= 5000;
+        record(
+          'UI isolate stall detected (${elapsedMs}ms)',
+          level: severe ? VenireLogLevel.error : VenireLogLevel.warn,
+          source: VenireLogSource.system,
+          tag: 'watchdog.stall',
+          durationMs: elapsedMs,
+        );
+      }
+      if (_watchdogTickCount % 5 == 0) {
+        if (_rustFetcher != null) {
+          unawaited(syncRustLogs());
+        }
+        _persistence?.flush();
+      }
+    });
+  }
+
+  static VenireLogLevel _inferDebugPrintLevel(String message) {
+    final lower = message.toLowerCase();
+    if (lower.contains('exception') ||
+        lower.contains('fatal') ||
+        lower.contains('error') ||
+        lower.contains('failed')) {
+      return VenireLogLevel.error;
+    }
+    if (lower.contains('warn') ||
+        lower.contains('fallback') ||
+        lower.contains('skipped') ||
+        lower.contains('timeout') ||
+        lower.contains('unavailable')) {
+      return VenireLogLevel.warn;
+    }
+    return VenireLogLevel.debug;
   }
 
   void _publishMerged({bool force = false}) {

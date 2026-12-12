@@ -117,25 +117,40 @@ impl OutputSink for StdoutOutputSink {
         let mut out = io::stdout().lock();
         match self.format {
             OutputFormat::Json => {
-                if let Ok(pretty) = serde_json::to_string_pretty(result) {
+                let sanitized = strip_human_output_field(result);
+                if let Ok(pretty) = serde_json::to_string_pretty(&sanitized) {
                     let _ = writeln!(out, "{pretty}");
                 }
             }
             OutputFormat::Ndjson => {
+                let sanitized = strip_human_output_field(result);
                 let envelope = serde_json::json!({
                     "type": "result",
-                    "data": result,
+                    "data": sanitized,
                 });
                 if let Ok(line) = serde_json::to_string(&envelope) {
                     let _ = writeln!(out, "{line}");
                 }
             }
             OutputFormat::Human => {
-                if let Ok(pretty) = serde_json::to_string_pretty(result) {
+                if let Some(rendered) = result.get("_human_output").and_then(Value::as_str) {
+                    let _ = writeln!(out, "{rendered}");
+                } else if let Ok(pretty) = serde_json::to_string_pretty(result) {
                     let _ = writeln!(out, "{pretty}");
                 }
             }
         }
         let _ = out.flush();
+    }
+}
+
+fn strip_human_output_field(result: &Value) -> Value {
+    match result {
+        Value::Object(map) if map.contains_key("_human_output") => {
+            let mut cloned = map.clone();
+            cloned.remove("_human_output");
+            Value::Object(cloned)
+        }
+        other => other.clone(),
     }
 }

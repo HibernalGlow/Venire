@@ -52,6 +52,7 @@ mod tests {
         assert!(ids.contains(&"cross.search"));
         assert!(ids.contains(&"cross.library.scan"));
         assert!(ids.contains(&"cross.task.list"));
+        assert!(ids.contains(&"cross.logs"));
 
         let tmp_freya = std::env::temp_dir().join(format!(
             "venire_cli_host_test_{}",

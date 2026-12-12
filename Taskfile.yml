@@ -627,3 +627,26 @@ tasks:
       - cargo test --manifest-path vendor/ptilo/rust/Cargo.toml -p ptilo-cli
       - cargo test --manifest-path vendor/rossi/rust/Cargo.toml -p rossi-cli
       - cargo test --manifest-path cli/Cargo.toml --workspace
+
+  logs:
+    desc: 自动获取应用卡死/崩溃前的最后持久化日志（支持 LEVEL=warn,error CONFIG=debug|profile|release APP=all LINES=80 QUERY= FORMAT=human|json）
+    vars:
+      LEVEL: 'all'
+      MIN_LEVEL: ''
+      CONFIG: 'all'
+      APP: 'all'
+      SOURCE: 'all'
+      LINES: '80'
+      SESSION: 'latest'
+      QUERY: ''
+      FORMAT: 'human'
+    cmds:
+      - |
+        BIN="${CARGO_TARGET_DIR:-/Volumes/BOX/rossi-target}/debug/venire"
+        if [ ! -x "$BIN" ]; then
+          cargo build --manifest-path cli/Cargo.toml -p venire-cli --bin venire
+        fi
+        set -- --format "{{.FORMAT}}" logs --level "{{.LEVEL}}" --config "{{.CONFIG}}" --app "{{.APP}}" --source "{{.SOURCE}}" --lines "{{.LINES}}" --session "{{.SESSION}}"
+        if [ -n "{{.MIN_LEVEL}}" ]; then set -- "$@" --min-level "{{.MIN_LEVEL}}"; fi
+        if [ -n "{{.QUERY}}" ]; then set -- "$@" --query "{{.QUERY}}"; fi
+        "$BIN" "$@"

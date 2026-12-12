@@ -1,8 +1,10 @@
+mod log_commands;
 mod source_commands;
 
 use std::path::Path;
 
 use async_trait::async_trait;
+use log_commands::CrossLogsHandler;
 use serde_json::{Value, json};
 use source_commands::{CrossSourceExportHandler, CrossSourceLayoutHandler, CrossSourceListHandler};
 use venire_cli_core::{
@@ -193,6 +195,7 @@ impl CliModule for CrossCliModule {
             Box::new(CrossSearchHandler),
             Box::new(CrossLibraryScanHandler),
             Box::new(CrossTaskListHandler),
+            Box::new(CrossLogsHandler),
             Box::new(CrossSourceListHandler),
             Box::new(CrossSourceLayoutHandler),
             Box::new(CrossSourceExportHandler),
