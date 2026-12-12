@@ -167,23 +167,20 @@ class WorkspaceBubbleAvatar extends StatelessWidget {
             : scheme.primaryContainer;
 
     final avatarUrl = workspace.avatarUrl ?? '';
+    final showImage = avatarUrl.isNotEmpty && imageBuilder != null;
     Widget inner;
-    if (isSpecial) {
-      final icon = switch (workspace.specialPanelKind) {
-        SpecialPanelKind.recommendedArtists => Icons.recommend_rounded,
-        SpecialPanelKind.quickReview => Icons.play_arrow_rounded,
-        SpecialPanelKind.search => Icons.search_rounded,
-        SpecialPanelKind.localRanking => Icons.view_day_rounded,
-        SpecialPanelKind.settings => Icons.settings_rounded,
-        null => Icons.recommend_rounded,
-      };
-      inner = Center(
-        child: VenireAutoGlyphIcon.fromIconData(icon, size: size * 0.5, color: scheme.onSecondaryContainer),
-      );
-    } else if (avatarUrl.isNotEmpty && imageBuilder != null) {
+    if (showImage) {
       inner = ClipRRect(
         borderRadius: borderRadius,
         child: imageBuilder!(context, avatarUrl, BoxFit.cover),
+      );
+    } else if (isSpecial) {
+      inner = Center(
+        child: VenireAutoGlyphIcon.fromIconData(
+          _specialPanelIcon(workspace.specialPanelKind),
+          size: size * 0.5,
+          color: scheme.onSecondaryContainer,
+        ),
       );
     } else if (isNovel || isNovelSeries) {
       inner = Center(
@@ -244,6 +241,16 @@ class WorkspaceBubbleAvatar extends StatelessWidget {
                   ),
                 ),
               ),
+            if (showImage && isSpecial)
+              Positioned(
+                top: 0,
+                right: 0,
+                child: _AvatarKindBadge(
+                  icon: _specialPanelIcon(workspace.specialPanelKind),
+                  diameter: (size * 0.36).clamp(12.0, 16.0),
+                  scheme: scheme,
+                ),
+              ),
             if (instanceOrdinal != null)
               Positioned(
                 left: 0,
@@ -289,6 +296,46 @@ class _BubbleCornerBadge extends StatelessWidget {
           fontWeight: FontWeight.bold,
           color: foregroundColor,
         ),
+      ),
+    );
+  }
+}
+
+IconData _specialPanelIcon(SpecialPanelKind? kind) => switch (kind) {
+  SpecialPanelKind.recommendedArtists => Icons.recommend_rounded,
+  SpecialPanelKind.quickReview => Icons.play_arrow_rounded,
+  SpecialPanelKind.search => Icons.search_rounded,
+  SpecialPanelKind.localRanking => Icons.view_day_rounded,
+  SpecialPanelKind.settings => Icons.settings_rounded,
+  null => Icons.recommend_rounded,
+};
+
+class _AvatarKindBadge extends StatelessWidget {
+  const _AvatarKindBadge({
+    required this.icon,
+    required this.diameter,
+    required this.scheme,
+  });
+
+  final IconData icon;
+  final double diameter;
+  final ColorScheme scheme;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: diameter,
+      height: diameter,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: scheme.secondary,
+        shape: BoxShape.circle,
+        border: Border.all(color: scheme.surfaceContainerLowest, width: 1.5),
+      ),
+      child: VenireAutoGlyphIcon.fromIconData(
+        icon,
+        size: diameter * 0.62,
+        color: scheme.onSecondary,
       ),
     );
   }

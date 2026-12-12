@@ -107,4 +107,29 @@ void main() {
 
     expect(find.text('2'), findsNWidgets(2));
   });
+
+  testWidgets('特殊面板有首图时优先显示图片', (tester) async {
+    const item = WorkspaceBubbleItem(
+      workspaceId: 'search:image',
+      displayTitle: '搜索',
+      kind: WorkspaceBubbleKind.specialPanel,
+      specialPanelKind: SpecialPanelKind.search,
+      avatarUrl: 'https://example.com/thumb.jpg',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: WorkspaceBubbleAvatar(
+            workspace: item,
+            selected: false,
+            size: 40,
+            imageBuilder: (context, url, fit) =>
+                const SizedBox.expand(key: ValueKey('avatar-image')),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byKey(const ValueKey('avatar-image')), findsOneWidget);
+  });
 }
