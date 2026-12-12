@@ -304,6 +304,7 @@ class VenireSlider extends StatelessWidget {
     this.divisions,
     this.label,
     this.shape,
+    this.compact = false,
   });
 
   final double value;
@@ -315,6 +316,10 @@ class VenireSlider extends StatelessWidget {
   final String? label;
   final prism_slider.SliderShape? shape;
 
+  /// Compact Material 3 Expressive gapped-track proportions (22dp thumb,
+  /// 10dp track) for dense Bento cards without vertical thumb overflow.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     final tier = VenireMotionScope.of(context);
@@ -322,6 +327,8 @@ class VenireSlider extends StatelessWidget {
         ? divisions
         : null;
     if (tier.enableDraggableControls) {
+      final resolvedShape =
+          shape ?? (compact ? _CompactGappedSliderShape(context) : null);
       return VenirePrismThemeBridge.ensure(
         context,
         child: prism_slider.Slider(
@@ -332,7 +339,7 @@ class VenireSlider extends StatelessWidget {
           max: max,
           divisions: safeDivisions,
           label: label,
-          shape: shape,
+          shape: resolvedShape,
         ),
       );
     }
@@ -345,6 +352,134 @@ class VenireSlider extends StatelessWidget {
       label: label,
       onChanged: validRange ? onChanged : null,
       onChangeEnd: validRange ? onChangeEnd : null,
+    );
+  }
+}
+
+/// Compact M3 Expressive gapped-track slider shape sized to stay strictly
+/// inside a 22dp vertical box so the thumb never overlaps adjacent labels
+/// or card borders in dense Bento widgets.
+class _CompactGappedSliderShape extends prism_slider.SliderShape {
+  _CompactGappedSliderShape(BuildContext context)
+      : _colors = Theme.of(context).colorScheme;
+
+  final ColorScheme _colors;
+
+  static const double _trackHeight = 10.0;
+  static const double _thumbHeight = 22.0;
+  static const double _restWidth = 3.5;
+  static const double _activeWidth = 2.0;
+  static const double _gap = 4.5;
+  static const Radius _outerRadius = Radius.circular(_trackHeight / 2);
+  static const Radius _innerRadius = Radius.circular(2.0);
+  static const double _tickRadius = 1.5;
+
+  @override
+  double get height => _thumbHeight;
+
+  @override
+  double get thumbInset => _restWidth / 2;
+
+  void _paintTrack(
+    Canvas canvas,
+    Rect rect,
+    Color color, {
+    required bool roundsLeft,
+    required bool roundsRight,
+  }) {
+    if (rect.width <= 0.5) {
+      return;
+    }
+    canvas.drawRRect(
+      RRect.fromRectAndCorners(
+        rect,
+        topLeft: roundsLeft ? _outerRadius : _innerRadius,
+        bottomLeft: roundsLeft ? _outerRadius : _innerRadius,
+        topRight: roundsRight ? _outerRadius : _innerRadius,
+        bottomRight: roundsRight ? _outerRadius : _innerRadius,
+      ),
+      Paint()..color = color,
+    );
+  }
+
+  @override
+  void paint(
+    Canvas canvas,
+    Size size, {
+    required double value,
+    required double activation,
+    required bool enabled,
+    required int? divisions,
+    required TextDirection textDirection,
+  }) {
+    final ltr = textDirection == TextDirection.ltr;
+    final top = (size.height - _trackHeight) / 2;
+    final bottom = top + _trackHeight;
+    final travel = (size.width - thumbInset * 2).clamp(0.0, double.infinity);
+    final x = thumbInset + travel * (ltr ? value : 1 - value);
+    final active = enabled
+        ? _colors.primary
+        : _colors.onSurface.withValues(alpha: 0.38);
+    final inactive = enabled
+        ? _colors.secondaryContainer
+        : _colors.onSurface.withValues(alpha: 0.12);
+    final (leftColor, rightColor) = ltr
+        ? (active, inactive)
+        : (inactive, active);
+    final thumbWidth = _restWidth + (_activeWidth - _restWidth) * activation;
+    final leftEnd = x - thumbWidth / 2 - _gap;
+    final rightStart = x + thumbWidth / 2 + _gap;
+    _paintTrack(
+      canvas,
+      Rect.fromLTRB(0, top, leftEnd, bottom),
+      leftColor,
+      roundsLeft: true,
+      roundsRight: false,
+    );
+    _paintTrack(
+      canvas,
+      Rect.fromLTRB(rightStart, top, size.width, bottom),
+      rightColor,
+      roundsLeft: false,
+      roundsRight: true,
+    );
+    if (divisions != null && divisions > 0) {
+      final activeTick = enabled ? _colors.onPrimary : _colors.onInverseSurface;
+      final inactiveTick = enabled
+          ? _colors.onSecondaryContainer
+          : _colors.onSurface;
+      const tickEdgeInset = _trackHeight / 2;
+      final tickSpan = (size.width - tickEdgeInset * 2).clamp(
+        0.0,
+        double.infinity,
+      );
+      for (var i = 0; i <= divisions; i++) {
+        final tickX = tickEdgeInset + tickSpan * (i / divisions);
+        if (tickX > leftEnd - _tickRadius - 1 &&
+            tickX < rightStart + _tickRadius + 1) {
+          continue;
+        }
+        final isLeft = tickX < x;
+        canvas.drawCircle(
+          Offset(tickX, size.height / 2),
+          _tickRadius,
+          Paint()..color = isLeft == ltr ? activeTick : inactiveTick,
+        );
+      }
+    }
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(x, size.height / 2),
+          width: thumbWidth,
+          height: _thumbHeight,
+        ),
+        const Radius.circular(999),
+      ),
+      Paint()
+        ..color = enabled
+            ? _colors.primary
+            : _colors.onSurface.withValues(alpha: 0.38),
     );
   }
 }

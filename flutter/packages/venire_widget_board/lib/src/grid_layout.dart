@@ -173,8 +173,10 @@ final class WidgetPackResult {
 WidgetPackResult packWidgetSlots({
   required List<({String id, WidgetSpan span})> items,
   required int columns,
+  int maxRows = 4,
 }) {
   final safeCols = math.max(1, columns);
+  final safeMaxRows = math.max(1, maxRows);
   if (items.isEmpty) {
     return WidgetPackResult(rects: const [], totalRows: 0, columns: safeCols);
   }
@@ -214,7 +216,7 @@ WidgetPackResult packWidgetSlots({
   for (var i = 0; i < items.length; i++) {
     final item = items[i];
     final colSpan = item.span.cols.clamp(1, safeCols);
-    final rowSpan = item.span.rows.clamp(1, 4);
+    final rowSpan = item.span.rows.clamp(1, safeMaxRows);
 
     var r = cursorRow;
     var c = cursorCol;

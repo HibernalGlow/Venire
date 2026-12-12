@@ -6,6 +6,7 @@ export 'src/motion_grid.dart';
 export 'src/super_grid.dart';
 export 'src/venire_widget_board.dart';
 export 'src/venire_widget_card_shell.dart';
+export 'src/venire_widget_edit_body.dart';
 export 'src/venire_widget_inspector.dart';
 export 'src/venire_widget_stack.dart';
 export 'src/workspace_card_metrics.dart';

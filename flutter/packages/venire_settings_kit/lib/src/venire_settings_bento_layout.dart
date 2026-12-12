@@ -576,18 +576,25 @@ int venireResolveStageGridCells({
 const String venirePreviewStageWidgetId = '__venire_preview_stage__';
 const String venirePreviewSpacerWidgetId = '__venire_preview_spacer__';
 
-/// 为单个设置项生成在 `VenireWidgetBoard` 中的默认跨度（按内容权重决定面积）。
+/// 为单个设置项生成在 `VenireWidgetBoard` 中的默认跨度（基于 48dp 细粒度垂直量子，
+/// 消除 2x2 卡片底部的空白黑洞，同时保持多行卡片零截断）：
+/// - `<= 1.25` / 紧凑胶囊：`1x2`（~104dp）
+/// - `< 2.05`：单行复合卡 `2x2`（~104dp）
+/// - `< 2.25`：双行 Wrap / 图示卡 `2x3`（~160dp）
+/// - `>= 2.25`：三行富控件大卡 `2x4`（~216dp）
 VenireWidgetPlacement venireDefaultPreviewPlacement(
   VenireLivePreviewItem item, {
   required VenireBentoTileMetrics metrics,
 }) {
   final WidgetSpan span;
-  if (metrics.isCompactPill) {
-    span = WidgetSpan.compact1x1;
+  if (metrics.isCompactPill || metrics.weight <= 1.25) {
+    span = const WidgetSpan(cols: 1, rows: 2);
   } else if (metrics.weight < 2.05) {
-    span = WidgetSpan.wide2x1;
+    span = const WidgetSpan(cols: 2, rows: 2);
+  } else if (metrics.weight < 2.25) {
+    span = const WidgetSpan(cols: 2, rows: 3);
   } else {
-    span = WidgetSpan.medium2x2;
+    span = const WidgetSpan(cols: 2, rows: 4);
   }
   return VenireWidgetPlacement(
     id: item.id,
@@ -602,6 +609,8 @@ List<VenireWidgetPlacement> venireSyncPreviewBoardPlacements({
   required List<VenireLivePreviewItem> orderedItems,
   required Map<String, VenireBentoTileMetrics> metricsById,
   required bool includeStage,
+  int stageCols = 2,
+  int stageRows = 6,
   int stageSpacerCells = 0,
   List<VenireWidgetPlacement>? existing,
 }) {
@@ -612,9 +621,9 @@ List<VenireWidgetPlacement> venireSyncPreviewBoardPlacements({
   };
   final defaults = <String, VenireWidgetPlacement>{
     if (includeStage)
-      venirePreviewStageWidgetId: const VenireWidgetPlacement(
+      venirePreviewStageWidgetId: VenireWidgetPlacement(
         id: venirePreviewStageWidgetId,
-        span: WidgetSpan(cols: 2, rows: 3),
+        span: WidgetSpan(cols: stageCols, rows: stageRows),
         surfaceStyle: WidgetSurfaceStyle.transparent,
         chromeMode: WidgetChromeMode.ambient,
       ),

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide WidgetSpan;
 import 'package:flutter/services.dart';
 import 'package:venire_design_system/venire_design_system.dart';
+import 'package:venire_diagnostics/venire_diagnostics.dart';
 import 'package:venire_widget_board/venire_widget_board.dart';
 import 'package:venire_widget_grid/venire_widget_grid.dart';
 
@@ -15,6 +16,8 @@ export 'venire_settings_bento_layout.dart';
 export 'venire_settings_live_preview_models.dart';
 export 'venire_settings_node_canvas.dart';
 
+part 'venire_settings_preview_editor_card.dart';
+part 'venire_settings_preview_layout.dart';
 part 'venire_settings_preview_target.dart';
 
 /// 在 [VenireSettingsLivePreview.stageBuilder] 内包裹预览元素，使其可点选、可锚定。
@@ -142,6 +145,7 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
   @override
   void didUpdateWidget(covariant VenireSettingsLivePreview oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!widget.enableLayoutCustomization) _isEditingLayout = false;
     if (!listEquals(oldWidget.initialPlacements, widget.initialPlacements)) {
       _customPlacements =
           widget.initialPlacements == null || widget.initialPlacements!.isEmpty
@@ -149,6 +153,26 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
           : List<VenireWidgetPlacement>.of(widget.initialPlacements!);
     }
   }
+
+  void _toggleLayoutEditing() {
+    if (!widget.enableLayoutCustomization) return;
+    setState(() {
+      _isEditingLayout = !_isEditingLayout;
+      _selected = null;
+      _highlight = null;
+    });
+    _syncPortal();
+  }
+
+  void _setDisplayMode(VenireLivePreviewDisplayMode mode) {
+    setState(() {
+      _displayMode = mode;
+      if (mode == VenireLivePreviewDisplayMode.canvas) _isEditingLayout = false;
+    });
+    _syncPortal();
+  }
+
+  void _shuffleShapes() => setState(() => _shapeShuffleSeed++);
 
   void _updateBoardPlacements(List<VenireWidgetPlacement> next) {
     setState(() => _customPlacements = List<VenireWidgetPlacement>.of(next));
@@ -272,7 +296,9 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
   }
 
   void _setHighlight(String? id) {
-    if (_highlight != id) setState(() => _highlight = id);
+    if (!_isEditingLayout && _highlight != id) {
+      setState(() => _highlight = id);
+    }
   }
 
   void _open(String id) {
@@ -362,346 +388,6 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
     });
   }
 
-  // ---- Expressive Bento 属性编辑卡（接入随机形状系统 + 专属 Glyph 图标 + 紧凑触控按钮） ----
-  Widget _editorCard(
-    VenireLivePreviewItem item, {
-    bool closable = false,
-    VenireBentoTileMetrics? metrics,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    final isCallout = _isCallout(item);
-    final showNumber = _narrow && _numberOf(item.id) > 0;
-    final hi = _highlight == item.id;
-    final tileMetrics =
-        metrics ??
-        _bentoMetrics[item.id] ??
-        VenireBentoTileMetrics(
-          weight: venireEstimateBentoWeight(item),
-          emblemShape: VenireExpressiveShapes.pickRandom(
-            seedKey: item.id,
-            shuffleSeed: _shapeShuffleSeed,
-          ),
-          borderRadius: BorderRadius.circular(20),
-          highlightRadius: BorderRadius.circular(26),
-          isCompactPill: false,
-        );
-    final accent = isCallout
-        ? _accentFor(context, item)
-        : (item.interaction == VenireLivePreviewInteraction.cycle
-              ? scheme.tertiary
-              : scheme.primary);
-    final resolvedIcon = venireResolveSettingIcon(item);
-
-    // 轻量开关：升级为 Material 3 Expressive 紧凑 Glyph 触控按钮（整块可点切换，去掉宽大的 52dp Switch）
-    if (tileMetrics.isCompactPill &&
-        item.onVisibleChanged != null &&
-        !closable) {
-      final active = item.visible;
-      final btnBg = active
-          ? Color.alphaBlend(
-              accent.withValues(alpha: hi ? 0.28 : 0.19),
-              scheme.surfaceContainerHigh,
-            )
-          : (hi
-                ? Color.alphaBlend(
-                    accent.withValues(alpha: 0.10),
-                    scheme.surfaceContainerHigh,
-                  )
-                : scheme.surfaceContainerLow);
-      final btnBorder = hi
-          ? accent
-          : (active
-                ? accent.withValues(alpha: 0.62)
-                : scheme.outlineVariant.withValues(alpha: 0.48));
-      final btnRadius = (active || hi)
-          ? tileMetrics.highlightRadius
-          : tileMetrics.borderRadius;
-
-      return MouseRegion(
-        onEnter: (_) => _setHighlight(item.id),
-        onExit: (_) => _setHighlight(null),
-        child: Semantics(
-          button: true,
-          toggled: active,
-          label: '${widget.strings.show} ${item.label}',
-          child: M3ECard(
-            key: _claimCardKey(item.id),
-            variant: M3ECardVariant.filled,
-            color: btnBg,
-            border: BorderSide(color: btnBorder, width: active || hi ? 1.5 : 1),
-            borderRadius: btnRadius,
-            elevation: 0,
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-            onPressed: () => item.onVisibleChanged!(!active),
-            child: Material(
-              type: MaterialType.transparency,
-              child: Row(
-                children: [
-                  if (showNumber) ...[
-                    M3EShapeContainer(
-                      kind: tileMetrics.emblemShape,
-                      width: 24,
-                      height: 24,
-                      color: accent,
-                      child: Center(
-                        child: Text(
-                          '${_numberOf(item.id)}',
-                          style: tt.labelSmall?.copyWith(
-                            color: venireContrastOn(accent),
-                            fontWeight: FontWeight.w800,
-                            fontSize: 10,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    VenireAutoGlyphIcon.fromIconData(
-                      resolvedIcon,
-                      filled: active,
-                      animated: true,
-                      size: 17,
-                      color: active ? accent : scheme.onSurfaceVariant,
-                    ),
-                  ] else
-                    M3EShapeContainer(
-                      kind: tileMetrics.emblemShape,
-                      width: 32,
-                      height: 32,
-                      color: active
-                          ? accent
-                          : accent.withValues(alpha: hi ? 0.24 : 0.14),
-                      child: Center(
-                        child: VenireAutoGlyphIcon.fromIconData(
-                          resolvedIcon,
-                          filled: active,
-                          animated: true,
-                          size: 17,
-                          color: active ? venireContrastOn(accent) : accent,
-                        ),
-                      ),
-                    ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Text(
-                      item.label,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: tt.labelMedium?.copyWith(
-                        fontWeight: active ? FontWeight.w700 : FontWeight.w600,
-                        color: active
-                            ? scheme.onSurface
-                            : scheme.onSurfaceVariant,
-                        height: 1.2,
-                      ),
-                    ),
-                  ),
-                  if (active) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      width: 20,
-                      height: 20,
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: 0.20),
-                        shape: BoxShape.circle,
-                      ),
-                      child: VenireAutoGlyphIcon.fromIconData(
-                        Icons.check_rounded,
-                        size: 13,
-                        color: accent,
-                      ),
-                    ),
-                  ],
-                  if (widget.onPinItem != null) ...[
-                    const SizedBox(width: 2),
-                    IconButton(
-                      key: ValueKey('venire-preview-pin-${item.id}'),
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints.tightFor(
-                        width: 24,
-                        height: 24,
-                      ),
-                      tooltip: widget.strings.pin ?? 'Pin',
-                      icon: GlyphIcon(
-                        AppGlyphs.pin,
-                        size: 14,
-                        color: scheme.onSurfaceVariant.withValues(alpha: 0.72),
-                      ),
-                      onPressed: () => widget.onPinItem!(item),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    final borderColor = hi
-        ? accent
-        : (isCallout
-              ? accent.withValues(alpha: 0.30)
-              : scheme.outlineVariant.withValues(alpha: 0.55));
-    final baseTint = isCallout
-        ? Color.alphaBlend(
-            accent.withValues(alpha: 0.035),
-            scheme.surfaceContainerLow,
-          )
-        : scheme.surfaceContainerLow;
-    final cardColor = hi
-        ? Color.alphaBlend(
-            accent.withValues(alpha: 0.12),
-            scheme.surfaceContainerHigh,
-          )
-        : baseTint;
-    final emblemActive = item.onVisibleChanged == null || item.visible;
-
-    return MouseRegion(
-      onEnter: (_) => _setHighlight(item.id),
-      onExit: (_) => _setHighlight(null),
-      child: M3ECard(
-        key: closable
-            ? ValueKey('venire-preview-popover-card-${item.id}')
-            : _claimCardKey(item.id),
-        variant: M3ECardVariant.filled,
-        color: cardColor,
-        border: BorderSide(color: borderColor, width: hi ? 1.8 : 1),
-        borderRadius: hi
-            ? tileMetrics.highlightRadius
-            : tileMetrics.borderRadius,
-        elevation: 0,
-        padding: const EdgeInsets.fromLTRB(12, 8, 10, 10),
-        child: Material(
-          type: MaterialType.transparency,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  if (showNumber) ...[
-                    M3EShapeContainer(
-                      kind: tileMetrics.emblemShape,
-                      width: 24,
-                      height: 24,
-                      color: accent,
-                      child: Center(
-                        child: Text(
-                          '${_numberOf(item.id)}',
-                          style: tt.labelSmall?.copyWith(
-                            color: venireContrastOn(accent),
-                            fontWeight: FontWeight.w800,
-                            fontSize: 10,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    VenireAutoGlyphIcon.fromIconData(
-                      resolvedIcon,
-                      filled: emblemActive,
-                      animated: true,
-                      size: 16,
-                      color: emblemActive ? accent : scheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 6),
-                  ] else if (isCallout) ...[
-                    M3EShapeContainer(
-                      kind: tileMetrics.emblemShape,
-                      width: 28,
-                      height: 28,
-                      color: emblemActive
-                          ? accent.withValues(alpha: hi ? 0.34 : 0.22)
-                          : accent.withValues(alpha: 0.10),
-                      child: Center(
-                        child: VenireAutoGlyphIcon.fromIconData(
-                          resolvedIcon,
-                          filled: emblemActive,
-                          animated: true,
-                          size: 15,
-                          color: emblemActive
-                              ? accent
-                              : scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        item.label,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: tt.labelLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (!item.visible && item.onVisibleChanged != null) ...[
-                    VenireSettingSummaryChip(text: widget.strings.hidden),
-                    const SizedBox(width: 6),
-                  ],
-                  if (widget.onPinItem != null)
-                    IconButton(
-                      key: ValueKey('venire-preview-pin-${item.id}'),
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints.tightFor(
-                        width: 28,
-                        height: 28,
-                      ),
-                      tooltip: widget.strings.pin ?? 'Pin',
-                      icon: const GlyphIcon(AppGlyphs.pin, size: 16),
-                      onPressed: () => widget.onPinItem!(item),
-                    ),
-                  if (item.onVisibleChanged != null)
-                    Semantics(
-                      label: '${widget.strings.show} ${item.label}',
-                      child: VenireSwitch(
-                        value: item.visible,
-                        onChanged: item.onVisibleChanged,
-                      ),
-                    ),
-                  if (closable)
-                    IconButton(
-                      tooltip: widget.strings.close,
-                      icon: const GlyphIcon(AppGlyphs.close, size: 18),
-                      onPressed: _close,
-                    ),
-                ],
-              ),
-              if (item.description != null &&
-                  item.description!.trim().isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(
-                  item.description!,
-                  style: tt.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    height: 1.35,
-                  ),
-                ),
-              ],
-              AnimatedOpacity(
-                opacity: item.visible ? 1 : 0.5,
-                duration: Duration.zero,
-                child: FocusScope(
-                  node: _cs(item.id),
-                  child: Builder(builder: item.editorBuilder),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ---- popover ----
   Widget _buildPopover(BuildContext context, {Widget? body}) {
     final stage = body ?? Builder(builder: widget.stageBuilder);
     final item = _item(_selected);
@@ -769,7 +455,7 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
   // ---- 共享小组件网格（venire_widget_grid + venire_widget_board）与动态 2D 引线 ----
   void _scheduleMeasure() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _narrow || _isCanvas) return;
+      if (!mounted || _narrow || _isCanvas || _isEditingLayout) return;
       final root = _rootKey.currentContext?.findRenderObject() as RenderBox?;
       if (root == null || !root.hasSize) return;
       Rect? rectOf(GlobalKey k) {
@@ -837,413 +523,6 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
     });
   }
 
-  static const List<WidgetSpan> _boardCycleSpans = [
-    WidgetSpan.compact1x1,
-    WidgetSpan.wide2x1,
-    WidgetSpan.medium2x2,
-    WidgetSpan(cols: 2, rows: 3),
-    WidgetSpan.full4x1,
-    WidgetSpan.expanded4x2,
-  ];
-
-  /// 将单个舞台或设置项包装为支持 `VenireWidgetBoard` 拖拽排序、右下角自由缩放与外观检查器的小组件槽位。
-  Widget _wrapBoardSlot({
-    required BuildContext context,
-    required String title,
-    required Widget child,
-    required Widget editControls,
-    required bool isEditing,
-    bool centerCompact = false,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    final layoutScope = CardLayoutScope.maybeOf(context);
-    final onInspect = VenireWidgetInspectScope.maybeOf(context);
-    final scrollableChild = SingleChildScrollView(
-      primary: false,
-      physics: isEditing
-          ? const NeverScrollableScrollPhysics()
-          : const ClampingScrollPhysics(),
-      child: child,
-    );
-    final body = centerCompact
-        ? Center(child: scrollableChild)
-        : scrollableChild;
-
-    if (!isEditing) {
-      if (onInspect != null && widget.enableLayoutCustomization) {
-        return GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onSecondaryTap: onInspect,
-          child: body,
-        );
-      }
-      return body;
-    }
-
-    Widget surface = DecoratedBox(
-      decoration: ShapeDecoration(
-        color: scheme.primaryContainer.withValues(alpha: 0.08),
-        shape: RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.circular(22),
-          side: BorderSide(
-            color: scheme.primary.withValues(alpha: 0.72),
-            width: 1.5,
-          ),
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.only(top: 30, left: 2, right: 2, bottom: 2),
-        child: IgnorePointer(child: body),
-      ),
-    );
-
-    if (layoutScope != null) {
-      surface = layoutScope.wrapHeader(surface);
-    }
-
-    Widget topPill = Material(
-      color: scheme.surfaceContainerHighest.withValues(alpha: 0.94),
-      shape: const StadiumBorder(),
-      elevation: 1,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            GlyphIcon(AppGlyphs.dragHandle, size: 13, color: scheme.primary),
-            const SizedBox(width: 4),
-            Flexible(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelSmall
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ),
-            const SizedBox(width: 4),
-            Flexible(fit: FlexFit.loose, child: editControls),
-          ],
-        ),
-      ),
-    );
-    if (layoutScope != null) {
-      topPill = layoutScope.wrapHeader(topPill);
-    }
-
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        surface,
-        Positioned(
-          left: 6,
-          right: 6,
-          top: 4,
-          child: Align(alignment: Alignment.topLeft, child: topPill),
-        ),
-        if (layoutScope?.resizeHandle != null)
-          Positioned(right: 4, bottom: 4, child: layoutScope!.resizeHandle!),
-      ],
-    );
-  }
-
-  /// 完整复用 `VenireWidgetBoard` 定制布局系统（`SuperGrid` + `CardLayoutScope` + `CardResizeHandle`）：
-  /// 舞台、留白占位与所有设置小组件均可自由拖拽排序、右下角拖拽缩放宽高、外观检查与堆叠。
-  Widget _buildWidgetBoardGrid({
-    required List<VenireLivePreviewItem> items,
-    required Map<String, VenireBentoTileMetrics> metricsById,
-    required double availableWidth,
-    Widget? stageItem,
-    double spacing = 10,
-  }) {
-    final includeStage = stageItem != null;
-    final placements = venireSyncPreviewBoardPlacements(
-      orderedItems: items,
-      metricsById: metricsById,
-      includeStage: includeStage,
-      stageSpacerCells: includeStage ? widget.stageSpacerCells : 0,
-      existing: _customPlacements,
-    );
-    final itemById = {for (final item in items) item.id: item};
-    final columns = availableWidth < 680 ? 2 : (availableWidth >= 1020 ? 6 : 4);
-
-    return VenireWidgetBoard(
-      slotKeyPrefix: 'venire-preview-slot-',
-      placements: placements,
-      isEditing: widget.enableLayoutCustomization && _isEditingLayout,
-      columns: columns,
-      cellHeight: 86,
-      minCellHeight: 80,
-      maxCellHeight: 96,
-      spacing: spacing,
-      cycleSpans: _boardCycleSpans,
-      maxHeightSpan: 6,
-      shapeShuffleSeed: _shapeShuffleSeed,
-      canRemoveCard: (id) => id != venirePreviewStageWidgetId,
-      titleResolver: (id) {
-        if (id == venirePreviewStageWidgetId) {
-          return widget.strings.stageWidgetTitle;
-        }
-        if (id == venirePreviewSpacerWidgetId) {
-          return '留白占位';
-        }
-        return itemById[id]?.label ?? id;
-      },
-      onUpdatePlacements: _updateBoardPlacements,
-      onToggleEditing: () {
-        if (!widget.enableLayoutCustomization) return;
-        setState(() => _isEditingLayout = !_isEditingLayout);
-        _scheduleMeasure();
-      },
-      itemBuilder: (context, scope, editControls) {
-        if (scope.id == venirePreviewStageWidgetId) {
-          return KeyedSubtree(
-            key: const ValueKey('venire-preview-stage-grid-item'),
-            child: _wrapBoardSlot(
-              context: context,
-              title: widget.strings.stageWidgetTitle,
-              editControls: editControls,
-              isEditing: scope.isEditing,
-              child: stageItem ?? const SizedBox.shrink(),
-            ),
-          );
-        }
-        if (scope.id == venirePreviewSpacerWidgetId) {
-          final scheme = Theme.of(context).colorScheme;
-          return KeyedSubtree(
-            key: const ValueKey('venire-preview-stage-spacer'),
-            child: _wrapBoardSlot(
-              context: context,
-              title: '留白占位',
-              editControls: editControls,
-              isEditing: scope.isEditing,
-              child: scope.isEditing
-                  ? Center(
-                      child: Text(
-                        '留白占位',
-                        style: Theme.of(context).textTheme.labelSmall
-                            ?.copyWith(color: scheme.onSurfaceVariant),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-          );
-        }
-        final item = itemById[scope.id];
-        if (item == null) return const SizedBox.shrink();
-        final metrics = metricsById[item.id];
-        return KeyedSubtree(
-          key: ValueKey('venire-preview-grid-item-${item.id}'),
-          child: _wrapBoardSlot(
-            context: context,
-            title: item.label,
-            editControls: editControls,
-            isEditing: scope.isEditing,
-            centerCompact: metrics?.isCompactPill ?? false,
-            child: _editorCard(item, metrics: metrics),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildModeSwitcherBar(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    final isCompact = _layoutTier == VenireLivePreviewLayoutTier.narrow;
-
-    Widget chip({
-      required Key key,
-      required bool selected,
-      required IconData icon,
-      required String label,
-      required VoidCallback onTap,
-      bool emphasizePrimary = false,
-    }) {
-      final bg = selected
-          ? (emphasizePrimary
-                ? scheme.primaryContainer
-                : scheme.secondaryContainer)
-          : Colors.transparent;
-      final fg = selected
-          ? (emphasizePrimary
-                ? scheme.onPrimaryContainer
-                : scheme.onSecondaryContainer)
-          : scheme.onSurfaceVariant;
-      return InkWell(
-        key: key,
-        borderRadius: BorderRadius.circular(999),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 14, color: fg),
-              const SizedBox(width: 4),
-              Text(
-                label,
-                style: tt.labelSmall?.copyWith(
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                  color: fg,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Align(
-      alignment: AlignmentDirectional.centerEnd,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            if (widget.enableLayoutCustomization && !_isCanvas)
-              DecoratedBox(
-                decoration: ShapeDecoration(
-                  color: scheme.surfaceContainerLow,
-                  shape: RoundedSuperellipseBorder(
-                    borderRadius: BorderRadius.circular(999),
-                    side: BorderSide(
-                      color: _isEditingLayout
-                          ? scheme.primary.withValues(alpha: 0.65)
-                          : scheme.outlineVariant.withValues(alpha: 0.45),
-                    ),
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(3),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (_isEditingLayout)
-                        chip(
-                          key: const ValueKey('venire-preview-reset-layout'),
-                          selected: false,
-                          icon: Icons.restart_alt_rounded,
-                          label: widget.strings.resetLayout,
-                          onTap: _resetBoardLayout,
-                        ),
-                      chip(
-                        key: const ValueKey('venire-preview-edit-layout'),
-                        selected: _isEditingLayout,
-                        emphasizePrimary: true,
-                        icon: _isEditingLayout
-                            ? Icons.check_rounded
-                            : Icons.tune_rounded,
-                        label: _isEditingLayout
-                            ? widget.strings.doneLayout
-                            : widget.strings.editLayout,
-                        onTap: () {
-                          setState(() => _isEditingLayout = !_isEditingLayout);
-                          _scheduleMeasure();
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            DecoratedBox(
-              decoration: ShapeDecoration(
-                color: scheme.surfaceContainerLow,
-                shape: RoundedSuperellipseBorder(
-                  borderRadius: BorderRadius.circular(999),
-                  side: BorderSide(
-                    color: scheme.outlineVariant.withValues(alpha: 0.45),
-                  ),
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(3),
-                child: chip(
-                  key: const ValueKey('venire-preview-shuffle-shapes'),
-                  selected: false,
-                  icon: Icons.auto_awesome_mosaic_outlined,
-                  label: widget.strings.shuffleShapes,
-                  onTap: () => setState(() => _shapeShuffleSeed++),
-                ),
-              ),
-            ),
-            DecoratedBox(
-              decoration: ShapeDecoration(
-                color: scheme.surfaceContainerLow,
-                shape: RoundedSuperellipseBorder(
-                  borderRadius: BorderRadius.circular(999),
-                  side: BorderSide(
-                    color: scheme.outlineVariant.withValues(alpha: 0.45),
-                  ),
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(3),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (!isCompact)
-                      chip(
-                        key: const ValueKey('venire-preview-mode-callout'),
-                        selected:
-                            _displayMode == VenireLivePreviewDisplayMode.auto,
-                        icon: Icons.hub_outlined,
-                        label: widget.strings.modeCallout,
-                        onTap: () {
-                          setState(
-                            () => _displayMode =
-                                VenireLivePreviewDisplayMode.auto,
-                          );
-                          _syncPortal();
-                        },
-                      ),
-                    chip(
-                      key: const ValueKey('venire-preview-mode-canvas'),
-                      selected:
-                          _displayMode == VenireLivePreviewDisplayMode.canvas,
-                      icon: Icons.dashboard_customize_outlined,
-                      label: widget.strings.modeCanvas,
-                      onTap: () {
-                        setState(
-                          () => _displayMode =
-                              VenireLivePreviewDisplayMode.canvas,
-                        );
-                        _syncPortal();
-                      },
-                    ),
-                    chip(
-                      key: const ValueKey('venire-preview-mode-list'),
-                      selected: isCompact
-                          ? _displayMode != VenireLivePreviewDisplayMode.canvas
-                          : _displayMode == VenireLivePreviewDisplayMode.list,
-                      icon: Icons.view_agenda_outlined,
-                      label: widget.strings.modeList,
-                      onTap: () {
-                        setState(
-                          () => _displayMode = isCompact
-                              ? VenireLivePreviewDisplayMode.auto
-                              : VenireLivePreviewDisplayMode.list,
-                        );
-                        _syncPortal();
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildCallout(BuildContext context, {required double availableWidth}) {
     final seenCalloutIds = <String>{};
     final calloutItems = <VenireLivePreviewItem>[
@@ -1309,7 +588,7 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           modeBar,
-          stage,
+          VenireWidgetEditBody(isEditing: _isEditingLayout, child: stage),
           // 原地编辑卡 / 切换项长按详情卡紧跟预览
           if (_item(_selected) case final sel? when !_isCallout(sel)) ...[
             const SizedBox(height: 10),
@@ -1366,7 +645,7 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
               metricsById: metricsById,
               availableWidth: availableWidth,
               stageItem: stage,
-              spacing: 12,
+              spacing: 8,
             ),
             Positioned.fill(
               child: IgnorePointer(
@@ -1374,7 +653,7 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
                   child: CustomPaint(
                     key: const ValueKey('venire-preview-leads'),
                     painter: VenirePreviewLeadPainter(
-                      leads: _leads,
+                      leads: _isEditingLayout ? const [] : _leads,
                       highlight: _highlight,
                     ),
                   ),

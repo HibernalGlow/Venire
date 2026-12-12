@@ -24,6 +24,8 @@ typedef CardFreeResizeCallback = void Function(
 );
 typedef CardRemoveCallback = void Function(Key key);
 
+typedef _CardDrag = ({Key cardKey, Object session});
+
 /// 标题拖动排序、卡片内尺寸手柄与局部尺寸预览。
 class SuperGrid extends StatefulWidget {
   const SuperGrid({
@@ -77,6 +79,7 @@ class SuperGridState extends State<SuperGrid> {
   List<GridItem> _items = [];
   final Map<Key, GlobalKey> _cardKeys = {};
   final GlobalKey _gridKey = GlobalKey();
+  Object _editSession = Object();
   Key? _dragKey;
   Key? _hoverKey;
   Timer? _hoverTimer;
@@ -106,11 +109,16 @@ class SuperGridState extends State<SuperGrid> {
     }
     final keys = {for (final item in _items) item.key};
     _cardKeys.removeWhere((key, _) => !keys.contains(key));
-    if (!keys.contains(_dragKey)) _dragKey = null;
-    if (!widget.editing || !keys.contains(_resizeKey)) {
-      _resizeKey = null;
-      _previewSize = null;
+    if (oldWidget.editing && !widget.editing) {
+      // Like CMP's edit interaction, the hover order is only a preview.
+      // Finishing edit mode discards it without changing committed placements.
+      _editSession = Object();
+      if (_dragKey != null) _items = List.of(widget.children);
+      _clearDrag();
+    } else if (!keys.contains(_dragKey)) {
+      _clearDrag();
     }
+    if (!widget.editing || !keys.contains(_resizeKey)) _clearResize();
   }
 
   @override
@@ -122,6 +130,22 @@ class SuperGridState extends State<SuperGrid> {
   bool _sameKeys(List<GridItem> a, List<GridItem> b) =>
       a.length == b.length &&
       Iterable<int>.generate(a.length).every((i) => a[i].key == b[i].key);
+
+  void _clearDrag() {
+    _hoverTimer?.cancel();
+    _hoverKey = null;
+    _dragKey = null;
+  }
+
+  void _clearResize() {
+    _resizeKey = null;
+    _resizeStart = null;
+    _previewSize = null;
+    _resizeDelta = Offset.zero;
+  }
+
+  bool _isCurrentDrag(_CardDrag drag) =>
+      widget.editing && identical(drag.session, _editSession);
 
   void _scheduleHover(Key key) {
     if (_dragKey == null || _dragKey == key || _hoverKey == key) return;
@@ -139,13 +163,12 @@ class SuperGridState extends State<SuperGrid> {
     });
   }
 
-  void _finishDrag() {
-    _hoverTimer?.cancel();
-    _hoverKey = null;
+  void _finishDrag(_CardDrag drag) {
+    if (!mounted || !_isCurrentDrag(drag) || _dragKey != drag.cardKey) return;
     if (!_sameKeys(_items, widget.children)) {
       widget.onChanged?.call(List.unmodifiable(_items));
     }
-    if (mounted) setState(() => _dragKey = null);
+    if (mounted) setState(_clearDrag);
   }
 
   int _widthSpan(GridItem item) =>
@@ -174,6 +197,7 @@ class SuperGridState extends State<SuperGrid> {
       widget.crossAxisSpacing;
 
   void _startResize(GridItem item) {
+    if (!widget.editing) return;
     final render = _cardKeys[item.key]?.currentContext?.findRenderObject();
     if (render is! RenderBox || !render.hasSize) return;
     final grid = _gridKey.currentContext?.findRenderObject();
@@ -264,13 +288,7 @@ class SuperGridState extends State<SuperGrid> {
         widget.onResizeCard?.call(key, span, height);
       }
     }
-    if (mounted) {
-      setState(() {
-        _resizeKey = null;
-        _resizeStart = null;
-        _previewSize = null;
-      });
-    }
+    if (mounted) setState(_clearResize);
   }
 
   Widget _wrapCard(BuildContext context, GridItem item) {
@@ -298,15 +316,19 @@ class SuperGridState extends State<SuperGrid> {
                   (widget.mainAxisExtent + widget.mainAxisSpacing))
               .round()
               .clamp(1, maxRowSpan);
-    return DragTarget<Key>(
+    final drag = (cardKey: key, session: _editSession);
+    return DragTarget<_CardDrag>(
       onWillAcceptWithDetails: (details) {
-        if (details.data == key) return false;
+        final source = details.data;
+        if (!_isCurrentDrag(source) || source.cardKey == key) return false;
         _scheduleHover(key);
         return true;
       },
-      onMove: (_) => _scheduleHover(key),
-      onLeave: (_) {
-        if (_hoverKey == key) {
+      onMove: (details) {
+        if (_isCurrentDrag(details.data)) _scheduleHover(key);
+      },
+      onLeave: (source) {
+        if (source != null && _isCurrentDrag(source) && _hoverKey == key) {
           _hoverTimer?.cancel();
           _hoverKey = null;
         }
@@ -355,12 +377,19 @@ class SuperGridState extends State<SuperGrid> {
                         onCancel: () => _finishResize(cancelled: true),
                       )
                     : null,
-                wrapHeader: (header) => _CardHeaderDragHandle(
-                  cardKey: key,
-                  onStart: () => setState(() => _dragKey = key),
-                  onEnd: _finishDrag,
-                  child: header,
-                ),
+                wrapHeader: (header, {dragLabel}) => widget.editing
+                    ? _CardHeaderDragHandle(
+                        drag: drag,
+                        dragLabel: dragLabel,
+                        onStart: () {
+                          if (_isCurrentDrag(drag)) {
+                            setState(() => _dragKey = key);
+                          }
+                        },
+                        onEnd: () => _finishDrag(drag),
+                        child: header,
+                      )
+                    : header,
                 child: item.child,
               ),
             ),
@@ -467,12 +496,14 @@ class SuperGridState extends State<SuperGrid> {
 
 class _CardHeaderDragHandle extends StatefulWidget {
   const _CardHeaderDragHandle({
-    required this.cardKey,
+    required this.drag,
+    required this.dragLabel,
     required this.onStart,
     required this.onEnd,
     required this.child,
   });
-  final Key cardKey;
+  final _CardDrag drag;
+  final String? dragLabel;
   final VoidCallback onStart;
   final VoidCallback onEnd;
   final Widget child;
@@ -483,6 +514,11 @@ class _CardHeaderDragHandle extends StatefulWidget {
 
 class _CardHeaderDragHandleState extends State<_CardHeaderDragHandle> {
   bool _pressed = false;
+
+  void _setPressed(bool pressed) {
+    // Pointer-up/cancel still follows the original hit test path after Done.
+    if (mounted && _pressed != pressed) setState(() => _pressed = pressed);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -501,36 +537,58 @@ class _CardHeaderDragHandleState extends State<_CardHeaderDragHandle> {
     return MouseRegion(
       cursor: _pressed ? SystemMouseCursors.grabbing : SystemMouseCursors.grab,
       child: Listener(
-        onPointerDown: (_) => setState(() => _pressed = true),
-        onPointerUp: (_) => setState(() => _pressed = false),
-        onPointerCancel: (_) => setState(() => _pressed = false),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final feedback = Material(
+        onPointerDown: (_) => _setPressed(true),
+        onPointerUp: (_) => _setPressed(false),
+        onPointerCancel: (_) => _setPressed(false),
+        child: Tooltip(
+          message: strings.dragTitleToReorder,
+          child: LongPressDraggable<_CardDrag>(
+            data: widget.drag,
+            delay: const Duration(milliseconds: 80),
+            maxSimultaneousDrags: 1,
+            allowedButtonsFilter: (buttons) => buttons == kPrimaryButton,
+            dragAnchorStrategy: pointerDragAnchorStrategy,
+            // Never mount the real header (which can carry controls, keys and
+            // focus nodes) a second time in the overlay.
+            feedback: Material(
               elevation: 8,
               color: scheme.primaryContainer,
               shape: VenireShapes.allShape(VenireShapes.medium),
-              child: SizedBox(width: constraints.maxWidth, child: widget.child),
-            );
-            void start() {
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    GlyphIcon(
+                      AppGlyphs.dragHandle,
+                      size: 16,
+                      color: scheme.onPrimaryContainer,
+                    ),
+                    if (widget.dragLabel case final label?) ...[
+                      const SizedBox(width: 4),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 160),
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            onDragStarted: () {
               HapticFeedback.selectionClick();
               widget.onStart();
-            }
-
-            return Tooltip(
-              message: strings.dragTitleToReorder,
-              child: LongPressDraggable<Key>(
-                data: widget.cardKey,
-                delay: const Duration(milliseconds: 80),
-                maxSimultaneousDrags: 1,
-                allowedButtonsFilter: (buttons) => buttons == kPrimaryButton,
-                feedback: feedback,
-                onDragStarted: start,
-                onDragEnd: (_) => widget.onEnd(),
-                child: child,
-              ),
-            );
-          },
+            },
+            onDragEnd: (_) => widget.onEnd(),
+            child: child,
+          ),
         ),
       ),
     );

@@ -5,6 +5,7 @@ import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_widget_board/venire_widget_board.dart';
 
 import 'card_layout_scope.dart';
+import 'venire_widget_edit_body.dart';
 
 /// 向子树小组件外壳自动注入 Layer 3 外观检查器触发回调（支持编辑态点击与常态右键直达）。
 class VenireWidgetInspectScope extends InheritedWidget {
@@ -242,7 +243,7 @@ class VenireWidgetCardShell extends StatelessWidget {
         ],
       );
       if (layoutScope != null && effectiveEditing) {
-        minimal = layoutScope.wrapHeader(minimal);
+        minimal = layoutScope.wrapHeader(minimal, dragLabel: title);
       }
       return minimal;
     }
@@ -315,7 +316,7 @@ class VenireWidgetCardShell extends StatelessWidget {
     );
 
     if (layoutScope != null && effectiveEditing) {
-      header = layoutScope.wrapHeader(header);
+      header = layoutScope.wrapHeader(header, dragLabel: title);
     }
     return header;
   }
@@ -355,7 +356,7 @@ class VenireWidgetCardShell extends StatelessWidget {
       ),
     );
     if (layoutScope != null) {
-      topPill = layoutScope.wrapHeader(topPill);
+      topPill = layoutScope.wrapHeader(topPill, dragLabel: title);
     }
     return Positioned(
       left: 8,
@@ -396,9 +397,10 @@ class VenireWidgetCardShell extends StatelessWidget {
               : const EdgeInsets.symmetric(horizontal: 2, vertical: 2))
         : padding;
 
-    // 编辑态屏蔽内容区内部手势（长按弹层、按钮等），避免与头部 LongPressDraggable 拖拽、缩放手柄抢占长按；
-    // 头部拖拽、缩放手柄与外层点击检查不在此层内，保持可用。
-    final content = effectiveEditing ? IgnorePointer(child: child) : child;
+    final content = VenireWidgetEditBody(
+      isEditing: effectiveEditing,
+      child: child,
+    );
 
     final body = Padding(
       padding: effectivePadding,
@@ -426,9 +428,7 @@ class VenireWidgetCardShell extends StatelessWidget {
     );
 
     final effectiveTap = effectiveEditing ? effectiveInspect : onCardTap;
-    final interactiveBody = effectiveTap != null
-        ? InkWell(onTap: effectiveTap, child: body)
-        : body;
+    final interactiveBody = InkWell(onTap: effectiveTap, child: body);
 
     final Color surfaceColor = switch (surfaceStyle) {
       WidgetSurfaceStyle.card => scheme.surfaceContainerLow,
@@ -482,27 +482,19 @@ class VenireWidgetCardShell extends StatelessWidget {
               child: interactiveBody,
             ),
           );
-          final centered = Center(child: shapeWidget);
-          if (!effectiveEditing) return centered;
           return DecoratedBox(
-            decoration: ShapeDecoration(
-              color: scheme.primaryContainer.withValues(alpha: 0.08),
-              shape: RoundedSuperellipseBorder(
-                borderRadius: VenireShapes.islandRadius,
-                side: borderSide,
-              ),
-            ),
-            child: centered,
+            decoration: effectiveEditing
+                ? ShapeDecoration(
+                    color: scheme.primaryContainer.withValues(alpha: 0.08),
+                    shape: RoundedSuperellipseBorder(
+                      borderRadius: VenireShapes.islandRadius,
+                      side: borderSide,
+                    ),
+                  )
+                : const BoxDecoration(),
+            child: Center(child: shapeWidget),
           );
         },
-      );
-    } else if (isFrameless && !effectiveEditing) {
-      surface = KeyedSubtree(
-        key: cardKey,
-        child: Material(
-          type: MaterialType.transparency,
-          child: interactiveBody,
-        ),
       );
     } else {
       final tintedAccentShape = surfaceStyle == WidgetSurfaceStyle.tinted
@@ -531,39 +523,30 @@ class VenireWidgetCardShell extends StatelessWidget {
           : interactiveBody;
       surface = Material(
         key: cardKey,
-        type:
-            surfaceColor == Colors.transparent && borderSide == BorderSide.none
-            ? MaterialType.transparency
-            : MaterialType.canvas,
         color: surfaceColor,
         shape: RoundedSuperellipseBorder(
           borderRadius: VenireShapes.islandRadius,
           side: borderSide,
         ),
-        clipBehavior: Clip.antiAlias,
+        clipBehavior: isFrameless && !effectiveEditing
+            ? Clip.none
+            : Clip.antiAlias,
         child: decoratedBody,
       );
     }
 
-    // 无顶栏（Ambient）或异形容器在编辑态下，支持整卡拖拽与 Layer 2 悬浮元数据覆盖，不挤压 Layer 1。
-    if (effectiveEditing && isAmbient && layoutScope != null) {
-      surface = layoutScope.wrapHeader(surface);
-    }
-
-    final needsOverlayStack =
-        layoutScope?.resizeHandle != null || (effectiveEditing && isAmbient);
-    if (needsOverlayStack) {
-      surface = Stack(
-        fit: expandBody ? StackFit.expand : StackFit.loose,
-        children: [
-          surface,
-          if (effectiveEditing && isAmbient)
-            _buildAmbientEditOverlay(context, scheme, layoutScope),
-          if (layoutScope?.resizeHandle != null)
-            Positioned(right: 4, bottom: 4, child: layoutScope!.resizeHandle!),
-        ],
-      );
-    }
+    // The ambient header and resize handle are sibling chrome, never a
+    // wrapper around the live card. Keep the same first child in both modes.
+    surface = Stack(
+      fit: StackFit.passthrough,
+      children: [
+        surface,
+        if (effectiveEditing && isAmbient)
+          _buildAmbientEditOverlay(context, scheme, layoutScope),
+        if (layoutScope?.resizeHandle case final handle?)
+          Positioned(right: 4, bottom: 4, child: handle),
+      ],
+    );
 
     // 桌面端常态下支持右键直达 Layer 3 外观检查器，无需先进入编辑模式。
     if (effectiveInspect != null) {

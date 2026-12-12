@@ -78,12 +78,16 @@ class VenireWidgetEditControls extends StatelessWidget {
                     children: [
                       GlyphIcon(AppGlyphs.palette, size: 13, color: scheme.onPrimaryContainer),
                       const SizedBox(width: 3),
-                      Text(
-                        '外观',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: scheme.onPrimaryContainer,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 11,
+                      Flexible(
+                        child: Text(
+                          '外观',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: scheme.onPrimaryContainer,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 11,
+                          ),
                         ),
                       ),
                     ],
@@ -812,6 +816,7 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
                   for (final s in slots) (id: s.slotId, span: s.leader.span),
                 ],
                 columns: metrics.columns,
+                maxRows: widget.maxHeightSpan,
               );
 
         final effectiveHidden = widget.hiddenCards.isNotEmpty
@@ -863,47 +868,53 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
             ],
           ),
         );
-        if (!widget.isEditing || effectiveHidden.isEmpty) return grid;
+        // Keep SuperGrid in the same slot when the edit-only restore bar
+        // appears or disappears. Live card state (and semantics) stays put.
         final scheme = Theme.of(context).colorScheme;
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             grid,
-            const SizedBox(height: 10),
-            Container(
-              key: const ValueKey('widget_board_hidden_restore_bar'),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: scheme.outlineVariant.withValues(alpha: 0.4),
+            if (widget.isEditing && effectiveHidden.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Container(
+                key: const ValueKey('widget_board_hidden_restore_bar'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: scheme.outlineVariant.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      '已隐藏小组件（点击恢复）：',
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    for (final entry in effectiveHidden)
+                      ActionChip(
+                        key: ValueKey('widget_restore_${entry.id}'),
+                        visualDensity: VisualDensity.compact,
+                        avatar: const GlyphIcon(AppGlyphs.add, size: 14),
+                        label: Text(entry.title),
+                        onPressed: () => _restoreWidget(entry.id),
+                      ),
+                  ],
                 ),
               ),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    '已隐藏小组件（点击恢复）：',
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  for (final entry in effectiveHidden)
-                    ActionChip(
-                      key: ValueKey('widget_restore_${entry.id}'),
-                      visualDensity: VisualDensity.compact,
-                      avatar: const GlyphIcon(AppGlyphs.add, size: 14),
-                      label: Text(entry.title),
-                      onPressed: () => _restoreWidget(entry.id),
-                    ),
-                ],
-              ),
-            ),
+            ],
           ],
         );
       },

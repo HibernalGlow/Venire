@@ -30,7 +30,10 @@ class CardLayoutScope extends InheritedWidget {
   final bool resizing;
   final Size? previewSize;
   final bool dragging;
-  final Widget Function(Widget header) wrapHeader;
+
+  /// The header is the live drag handle, never the drag avatar. Supply a
+  /// label for the independent, decorative avatar when a title is available.
+  final Widget Function(Widget header, {String? dragLabel}) wrapHeader;
   final Widget? resizeHandle;
   final void Function(int width, int height)? onResize;
   final VoidCallback? onHide;
