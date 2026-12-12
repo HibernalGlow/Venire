@@ -83,6 +83,8 @@ export 'src/ui/venire_chips_and_badges.dart';
 export 'src/ui/venire_creator_ui.dart';
 export 'src/ui/venire_page_chrome.dart';
 export 'src/ui/venire_top_workspace.dart';
+export 'src/ui/venire_top_workspace_rule_editor.dart';
+export 'src/ui/venire_top_workspace_rule_kernel.dart';
 export 'src/ui/venire_connected_button_group.dart';
 export 'src/ui/venire_control_dial.dart';
 export 'src/ui/venire_expandable_sheet_button.dart';
