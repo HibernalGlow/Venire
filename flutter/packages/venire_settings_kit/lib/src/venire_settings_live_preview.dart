@@ -1,75 +1,21 @@
-import 'dart:ui' show PathMetric;
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:venire_design_system/venire_design_system.dart';
+import 'package:venire_widget_board/venire_widget_board.dart';
+import 'package:venire_widget_grid/venire_widget_grid.dart';
 
+import 'venire_settings_bento_layout.dart';
 import 'venire_settings_controls.dart';
+import 'venire_settings_live_preview_models.dart';
+import 'venire_settings_live_preview_painters.dart';
+import 'venire_settings_node_canvas.dart';
 
-/// 预览元素的属性编辑器放不下时的溢出策略。
-enum VenireLivePreviewOverflow {
-  /// 原地优先：每项先在元素旁弹出气泡，实测放不下或预览中不出现时退到引线卡片。
-  auto,
+export 'venire_settings_bento_layout.dart';
+export 'venire_settings_live_preview_models.dart';
+export 'venire_settings_node_canvas.dart';
 
-  /// 强制原地弹出气泡（窄屏：预览下方原地展开）。
-  popover,
-
-  /// 强制引线标注：虚线从元素连到预览两侧的控件卡片（窄屏：编号列表）。
-  callout,
-}
-
-/// 单项的放置偏好，仅在 [VenireLivePreviewOverflow.auto] 下生效。
-enum VenireLivePreviewPlacement {
-  /// 先原地气泡，放不下再引线；预览中没有对应 [VenirePreviewTarget] 时引线。
-  auto,
-
-  /// 始终原地气泡。
-  inline,
-
-  /// 始终引线卡片（用于预览画面中不会出现的项）。
-  callout,
-}
-
-/// 组件内所有面向用户的文案，由调用方经 slang 传入。
-@immutable
-class VenireLivePreviewStrings {
-  const VenireLivePreviewStrings({
-    required this.show,
-    required this.hidden,
-    required this.close,
-    this.more,
-  });
-
-  final String show;
-  final String hidden;
-  final String close;
-
-  /// 窄屏下「画面中不出现的项」收纳入口的文案（如「其他场景」）；为空时退回卡片列表。
-  final String? more;
-}
-
-/// 预览中一个可直接编辑的元素。
-@immutable
-class VenireLivePreviewItem {
-  const VenireLivePreviewItem({
-    required this.id,
-    required this.label,
-    required this.visible,
-    required this.onVisibleChanged,
-    required this.editorBuilder,
-    this.placement = VenireLivePreviewPlacement.auto,
-  });
-
-  final String id;
-  final String label;
-  final bool visible;
-  final ValueChanged<bool> onVisibleChanged;
-  final WidgetBuilder editorBuilder;
-
-  /// 仅 [VenireLivePreviewOverflow.auto] 下生效。
-  final VenireLivePreviewPlacement placement;
-}
+part 'venire_settings_preview_target.dart';
 
 /// 在 [VenireSettingsLivePreview.stageBuilder] 内包裹预览元素，使其可点选、可锚定。
 class VenirePreviewTarget extends StatelessWidget {
@@ -80,6 +26,10 @@ class VenirePreviewTarget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final anchorScope = VenireSettingAnchorScope.maybeOf(context);
+    if (anchorScope != null) {
+      return anchorScope.wrapTarget(context, id, child);
+    }
     final scope = context
         .dependOnInheritedWidgetOfExactType<_LivePreviewScope>();
     assert(
@@ -97,10 +47,15 @@ class VenireSettingsLivePreview extends StatefulWidget {
     required this.stageBuilder,
     required this.strings,
     this.overflow = VenireLivePreviewOverflow.auto,
+    this.initialDisplayMode = VenireLivePreviewDisplayMode.auto,
+    this.enableCanvasMode = true,
     this.narrowBreakpoint,
-    this.calloutCardWidth = 230,
-    this.calloutGap = 48,
+    this.minStageWidth = 340,
+    this.calloutCardWidth = 224,
+    this.calloutGap = 24,
     this.popoverWidth = 260,
+    this.stageSpacerCells = 0,
+    this.onPinItem,
   });
 
   final List<VenireLivePreviewItem> items;
@@ -108,11 +63,26 @@ class VenireSettingsLivePreview extends StatefulWidget {
   final VenireLivePreviewStrings strings;
   final VenireLivePreviewOverflow overflow;
 
+  /// 初始视图模式：默认按视口响应式切换，支持移动端/桌面端随时切换为自由画布或列表模式。
+  final VenireLivePreviewDisplayMode initialDisplayMode;
+
+  /// 是否展示右上角视图模式切换条（支持移动端与桌面端自由切换画布/列表/引线）。
+  final bool enableCanvasMode;
+
   /// 默认：popover 560，callout 760。
   final double? narrowBreakpoint;
+
+  /// 预览舞台作为小组件时的最小保留宽度。
+  final double minStageWidth;
   final double calloutCardWidth;
   final double calloutGap;
   final double popoverWidth;
+
+  /// 可选：需要视觉留白时，在舞台后插入的透明占位小组件列数（0 表示紧密填满无留空）。
+  final int stageSpacerCells;
+
+  /// 可选：为每张设置卡片提供「固定到…」回调（ADR-0029）。
+  final ValueChanged<VenireLivePreviewItem>? onPinItem;
 
   @override
   State<VenireSettingsLivePreview> createState() =>
@@ -130,10 +100,19 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
 
   String? _selected;
   String? _highlight;
-  bool _narrow = false;
-  Map<String, bool> _leftSide = const {};
-  List<String> _order = const [];
-  List<_Lead> _leads = const [];
+  bool _stageOnly = false;
+  late VenireLivePreviewDisplayMode _displayMode = widget.initialDisplayMode;
+  VenireLivePreviewLayoutTier _layoutTier =
+      VenireLivePreviewLayoutTier.dualCallout;
+  bool get _isCanvas =>
+      !_stageOnly && _displayMode == VenireLivePreviewDisplayMode.canvas;
+  bool get _narrow =>
+      !_isCanvas &&
+      (_displayMode == VenireLivePreviewDisplayMode.list ||
+          _layoutTier == VenireLivePreviewLayoutTier.narrow);
+  int _shapeShuffleSeed = 0;
+  Map<String, VenireBentoTileMetrics> _bentoMetrics = const {};
+  List<VenirePreviewLead> _leads = const [];
 
   VenireLivePreviewItem? _item(String? id) {
     for (final i in widget.items) {
@@ -141,6 +120,10 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
     }
     return null;
   }
+
+  bool _isInPlaceDirect(VenireLivePreviewItem item) =>
+      item.interaction == VenireLivePreviewInteraction.toggle ||
+      item.interaction == VenireLivePreviewInteraction.cycle;
 
   bool _isOrphan(VenireLivePreviewItem i) =>
       _isCallout(i) && _targetsSynced && !_knownTargets.contains(i.id);
@@ -155,10 +138,35 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
     return 0;
   }
 
+  /// 为引线项分配和谐的 Expressive 透色强调色，确保连线、目标框、卡片与编号同色。
+  Color _accentFor(BuildContext context, VenireLivePreviewItem item) {
+    if (item.accentColor != null) return item.accentColor!;
+    final palette = venireExpressiveAccentPalette(
+      Theme.of(context).colorScheme,
+    );
+    var idx = 0;
+    for (final i in widget.items) {
+      if (i.id == item.id) break;
+      if (_isCallout(i)) idx++;
+    }
+    return palette[idx % palette.length];
+  }
+
   bool _orphanOpen = false;
+
+  int _buildPassId = 0;
+  final Set<String> _claimedTargetIds = <String>{};
+  final Set<String> _claimedCardIds = <String>{};
 
   GlobalKey _tk(String id) => _targetKeys.putIfAbsent(id, GlobalKey.new);
   GlobalKey _ck(String id) => _cardKeys.putIfAbsent(id, GlobalKey.new);
+
+  Key _claimCardKey(String id) {
+    if (_claimedCardIds.add(id)) {
+      return _ck(id);
+    }
+    return ValueKey('venire-preview-card-dup-$_buildPassId-$id');
+  }
   LayerLink _link(String id) => _links.putIfAbsent(id, LayerLink.new);
   FocusNode _fn(String id) =>
       _focus.putIfAbsent(id, () => FocusNode(debugLabel: 'venire-preview-$id'));
@@ -239,6 +247,8 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
   final _stageKey = GlobalKey();
 
   bool _isCallout(VenireLivePreviewItem item) {
+    // 紧凑预览模式、真开关与原位切换项均不生成引线与侧边卡片。
+    if (_stageOnly || _isInPlaceDirect(item)) return false;
     switch (widget.overflow) {
       case VenireLivePreviewOverflow.popover:
         return false;
@@ -260,8 +270,14 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
   void _syncPortal() {
     final sel = _item(_selected);
     final wantOverlay = sel != null && !_narrow && !_isCallout(sel);
-    wantOverlay ? _portal.show() : _portal.hide();
-    if (wantOverlay && widget.overflow == VenireLivePreviewOverflow.auto) {
+    if (wantOverlay) {
+      if (!_portal.isShowing) _portal.show();
+    } else if (_portal.isShowing) {
+      _portal.hide();
+    }
+    if (wantOverlay &&
+        widget.overflow == VenireLivePreviewOverflow.auto &&
+        !_isInPlaceDirect(sel)) {
       _checkPopoverFits(sel.id);
     }
   }
@@ -287,7 +303,7 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
           _forcedCallout.add(id);
           _selected = null;
         });
-        _portal.hide();
+        if (_portal.isShowing) _portal.hide();
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _focusCard(id);
         });
@@ -295,130 +311,209 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
     });
   }
 
-  void _focusCard(String id) {
-    final ctx = _ck(id).currentContext;
-    if (ctx == null) return;
-    Scrollable.ensureVisible(ctx, alignment: 0.3);
-    final scope = _cs(id);
-    FocusNode? first;
-    for (final n in scope.traversalDescendants) {
-      if (n.canRequestFocus && !n.skipTraversal) {
-        first = n;
-        break;
-      }
-    }
-    (first ?? scope).requestFocus();
-  }
-
-  void _onTargetTap(String id) {
-    final item = _item(id);
-    if (item != null && !_isCallout(item)) {
-      _open(id);
-    } else {
-      // callout：焦点落到对应卡片编辑区的第一个控件
-      final ctx = _ck(id).currentContext;
-      if (ctx != null) {
-        Scrollable.ensureVisible(ctx, alignment: 0.3);
-        final scope = _cs(id);
-        FocusNode? first;
-        for (final n in scope.traversalDescendants) {
-          if (n.canRequestFocus && !n.skipTraversal) {
-            first = n;
-            break;
-          }
-        }
-        (first ?? scope).requestFocus();
-      }
-    }
-  }
-
-  Widget _buildTarget(BuildContext context, String id, Widget child) {
-    final item = _item(id);
+  // ---- Expressive Bento 属性编辑卡（接入随机形状系统 + 专属 Glyph 图标 + 紧凑触控按钮） ----
+  Widget _editorCard(
+    VenireLivePreviewItem item, {
+    bool closable = false,
+    VenireBentoTileMetrics? metrics,
+  }) {
     final scheme = Theme.of(context).colorScheme;
-    final visible = item?.visible ?? true;
-    final active = _highlight == id || _selected == id;
-    final showNumber = item != null && _narrow && _numberOf(id) > 0;
+    final tt = Theme.of(context).textTheme;
+    final isCallout = _isCallout(item);
+    final showNumber = _narrow && _numberOf(item.id) > 0;
+    final hi = _highlight == item.id;
+    final tileMetrics =
+        metrics ??
+        _bentoMetrics[item.id] ??
+        VenireBentoTileMetrics(
+          weight: venireEstimateBentoWeight(item),
+          emblemShape: VenireExpressiveShapes.pickRandom(
+            seedKey: item.id,
+            shuffleSeed: _shapeShuffleSeed,
+          ),
+          borderRadius: BorderRadius.circular(20),
+          highlightRadius: BorderRadius.circular(26),
+          isCompactPill: false,
+        );
+    final accent = isCallout
+        ? _accentFor(context, item)
+        : (item.interaction == VenireLivePreviewInteraction.cycle
+              ? scheme.tertiary
+              : scheme.primary);
+    final resolvedIcon = venireResolveSettingIcon(item);
 
-    Widget body = AnimatedOpacity(
-      // 关闭后保留原文字与图标（降透明度 + 虚线描边），一眼认出是哪项、可点开重新启用
-      opacity: visible ? 1 : 0.4,
-      duration: VenireMotionScope.isOff(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 180),
-      child: child,
-    );
-    body = DecoratedBox(
-      position: DecorationPosition.foreground,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          width: 2,
-          color: active ? scheme.primary : Colors.transparent,
-        ),
-      ),
-      child: body,
-    );
-    if (!visible) {
-      // 隐藏后留虚线占位，便于找回
-      body = CustomPaint(
-        foregroundPainter: _DashedBorderPainter(color: scheme.outline),
-        child: body,
-      );
-    }
-    if (showNumber) {
-      body = Badge(
-        label: Text('${_numberOf(id)}'),
-        alignment: AlignmentDirectional.topStart,
-        child: body,
-      );
-    }
-    return CompositedTransformTarget(
-      link: _link(id),
-      child: KeyedSubtree(
-        key: _tk(id),
-        child: MouseRegion(
-          onEnter: (_) => _setHighlight(id),
-          onExit: (_) => _setHighlight(null),
-          child: Semantics(
-            button: true,
-            label: item?.label,
+    // 轻量开关：升级为 Material 3 Expressive 紧凑 Glyph 触控按钮（整块可点切换，去掉宽大的 52dp Switch）
+    if (tileMetrics.isCompactPill && item.onVisibleChanged != null && !closable) {
+      final active = item.visible;
+      final btnBg = active
+          ? Color.alphaBlend(
+              accent.withValues(alpha: hi ? 0.28 : 0.19),
+              scheme.surfaceContainerHigh,
+            )
+          : (hi
+                ? Color.alphaBlend(
+                    accent.withValues(alpha: 0.10),
+                    scheme.surfaceContainerHigh,
+                  )
+                : scheme.surfaceContainerLow);
+      final btnBorder = hi
+          ? accent
+          : (active
+                ? accent.withValues(alpha: 0.62)
+                : scheme.outlineVariant.withValues(alpha: 0.48));
+      final btnRadius = (active || hi)
+          ? tileMetrics.highlightRadius
+          : tileMetrics.borderRadius;
+
+      return MouseRegion(
+        onEnter: (_) => _setHighlight(item.id),
+        onExit: (_) => _setHighlight(null),
+        child: Semantics(
+          button: true,
+          toggled: active,
+          label: '${widget.strings.show} ${item.label}',
+          child: M3ECard(
+            key: _claimCardKey(item.id),
+            variant: M3ECardVariant.filled,
+            color: btnBg,
+            border: BorderSide(color: btnBorder, width: active || hi ? 1.5 : 1),
+            borderRadius: btnRadius,
+            elevation: 0,
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+            onPressed: () => item.onVisibleChanged!(!active),
             child: Material(
               type: MaterialType.transparency,
-              child: InkWell(
-                focusNode: _fn(id),
-                borderRadius: BorderRadius.circular(10),
-                onFocusChange: (f) => _setHighlight(f ? id : null),
-                onTap: () => _onTargetTap(id),
-                child: body,
+              child: Row(
+                children: [
+                  if (showNumber) ...[
+                    M3EShapeContainer(
+                      kind: tileMetrics.emblemShape,
+                      width: 24,
+                      height: 24,
+                      color: accent,
+                      child: Center(
+                        child: Text(
+                          '${_numberOf(item.id)}',
+                          style: tt.labelSmall?.copyWith(
+                            color: venireContrastOn(accent),
+                            fontWeight: FontWeight.w800,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    VenireAutoGlyphIcon.fromIconData(
+                      resolvedIcon,
+                      filled: active,
+                      animated: true,
+                      size: 17,
+                      color: active ? accent : scheme.onSurfaceVariant,
+                    ),
+                  ] else
+                    M3EShapeContainer(
+                      kind: tileMetrics.emblemShape,
+                      width: 32,
+                      height: 32,
+                      color: active
+                          ? accent
+                          : accent.withValues(alpha: hi ? 0.24 : 0.14),
+                      child: Center(
+                        child: VenireAutoGlyphIcon.fromIconData(
+                          resolvedIcon,
+                          filled: active,
+                          animated: true,
+                          size: 17,
+                          color: active ? venireContrastOn(accent) : accent,
+                        ),
+                      ),
+                    ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      item.label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: tt.labelMedium?.copyWith(
+                        fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+                        color: active
+                            ? scheme.onSurface
+                            : scheme.onSurfaceVariant,
+                        height: 1.2,
+                      ),
+                    ),
+                  ),
+                  if (active) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.20),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(Icons.check_rounded, size: 13, color: accent),
+                    ),
+                  ],
+                  if (widget.onPinItem != null) ...[
+                    const SizedBox(width: 2),
+                    IconButton(
+                      key: ValueKey('venire-preview-pin-${item.id}'),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 24,
+                        height: 24,
+                      ),
+                      tooltip: widget.strings.pin ?? 'Pin',
+                      icon: GlyphIcon(
+                        AppGlyphs.pin,
+                        size: 14,
+                        color: scheme.onSurfaceVariant.withValues(alpha: 0.72),
+                      ),
+                      onPressed: () => widget.onPinItem!(item),
+                    ),
+                  ],
+                ],
               ),
             ),
           ),
         ),
-      ),
-    );
-  }
+      );
+    }
 
-  // ---- 属性编辑卡（popover 气泡 / callout 卡片 / 窄屏列表共用） ----
-  Widget _editorCard(VenireLivePreviewItem item, {bool closable = false}) {
-    final scheme = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    // 编号只标引线卡片（与预览元素上的徽标对应），原地编辑卡不编号
-    final showNumber = _narrow && _numberOf(item.id) > 0;
-    final hi = _highlight == item.id;
+    final borderColor = hi
+        ? accent
+        : (isCallout
+              ? accent.withValues(alpha: 0.30)
+              : scheme.outlineVariant.withValues(alpha: 0.55));
+    final baseTint = isCallout
+        ? Color.alphaBlend(
+            accent.withValues(alpha: 0.035),
+            scheme.surfaceContainerLow,
+          )
+        : scheme.surfaceContainerLow;
+    final cardColor = hi
+        ? Color.alphaBlend(
+            accent.withValues(alpha: 0.12),
+            scheme.surfaceContainerHigh,
+          )
+        : baseTint;
+    final emblemActive = item.onVisibleChanged == null || item.visible;
+
     return MouseRegion(
       onEnter: (_) => _setHighlight(item.id),
       onExit: (_) => _setHighlight(null),
       child: M3ECard(
-        key: _ck(item.id),
+        key: closable
+            ? ValueKey('venire-preview-popover-card-${item.id}')
+            : _claimCardKey(item.id),
         variant: M3ECardVariant.filled,
-        color: scheme.surfaceContainer,
-        border: BorderSide(
-          color: hi ? scheme.primary : scheme.outlineVariant,
-          width: hi ? 2 : 1,
-        ),
-        borderRadius: BorderRadius.circular(16),
+        color: cardColor,
+        border: BorderSide(color: borderColor, width: hi ? 1.8 : 1),
+        borderRadius: hi ? tileMetrics.highlightRadius : tileMetrics.borderRadius,
         elevation: 0,
-        padding: const EdgeInsets.fromLTRB(12, 8, 8, 10),
+        padding: const EdgeInsets.fromLTRB(14, 10, 10, 12),
         child: Material(
           type: MaterialType.transparency,
           child: Column(
@@ -428,7 +523,51 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
               Row(
                 children: [
                   if (showNumber) ...[
-                    Badge(label: Text('${_numberOf(item.id)}')),
+                    M3EShapeContainer(
+                      kind: tileMetrics.emblemShape,
+                      width: 24,
+                      height: 24,
+                      color: accent,
+                      child: Center(
+                        child: Text(
+                          '${_numberOf(item.id)}',
+                          style: tt.labelSmall?.copyWith(
+                            color: venireContrastOn(accent),
+                            fontWeight: FontWeight.w800,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    VenireAutoGlyphIcon.fromIconData(
+                      resolvedIcon,
+                      filled: emblemActive,
+                      animated: true,
+                      size: 16,
+                      color: emblemActive ? accent : scheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 6),
+                  ] else if (isCallout) ...[
+                    M3EShapeContainer(
+                      kind: tileMetrics.emblemShape,
+                      width: 28,
+                      height: 28,
+                      color: emblemActive
+                          ? accent.withValues(alpha: hi ? 0.34 : 0.22)
+                          : accent.withValues(alpha: 0.10),
+                      child: Center(
+                        child: VenireAutoGlyphIcon.fromIconData(
+                          resolvedIcon,
+                          filled: emblemActive,
+                          animated: true,
+                          size: 15,
+                          color: emblemActive
+                              ? accent
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
                     const SizedBox(width: 8),
                   ],
                   Expanded(
@@ -436,23 +575,39 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
                       header: true,
                       child: Text(
                         item.label,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
                         style: tt.labelLarge?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
                   ),
-                  if (!item.visible) ...[
+                  if (!item.visible && item.onVisibleChanged != null) ...[
                     VenireSettingSummaryChip(text: widget.strings.hidden),
                     const SizedBox(width: 6),
                   ],
-                  Semantics(
-                    label: '${widget.strings.show} ${item.label}',
-                    child: Switch(
-                      value: item.visible,
-                      onChanged: item.onVisibleChanged,
+                  if (widget.onPinItem != null)
+                    IconButton(
+                      key: ValueKey('venire-preview-pin-${item.id}'),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 28,
+                        height: 28,
+                      ),
+                      tooltip: widget.strings.pin ?? 'Pin',
+                      icon: const GlyphIcon(AppGlyphs.pin, size: 16),
+                      onPressed: () => widget.onPinItem!(item),
                     ),
-                  ),
+                  if (item.onVisibleChanged != null)
+                    Semantics(
+                      label: '${widget.strings.show} ${item.label}',
+                      child: VenireSwitch(
+                        value: item.visible,
+                        onChanged: item.onVisibleChanged,
+                      ),
+                    ),
                   if (closable)
                     IconButton(
                       tooltip: widget.strings.close,
@@ -461,6 +616,17 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
                     ),
                 ],
               ),
+              if (item.description != null &&
+                  item.description!.trim().isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  item.description!,
+                  style: tt.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    height: 1.35,
+                  ),
+                ),
+              ],
               AnimatedOpacity(
                 opacity: item.visible ? 1 : 0.5,
                 duration: Duration.zero,
@@ -480,7 +646,7 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
   Widget _buildPopover(BuildContext context, {Widget? body}) {
     final stage = body ?? Builder(builder: widget.stageBuilder);
     final item = _item(_selected);
-    // 传入 body（auto 且有引线项）时，窄屏原地卡由 _buildCallout 紧跟预览放置
+    // 传入 body（含引线布局）时，窄屏原地卡由 _buildCallout 紧跟预览放置
     final inline = _narrow && item != null && body == null;
     final duration = VenireMotionScope.isOff(context)
         ? Duration.zero
@@ -494,7 +660,7 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
         if (anchor == null) return const SizedBox.shrink();
         // 先测真实尺寸再定位：下方放不下翻到上方，左右碰边收回
         return CustomSingleChildLayout(
-          delegate: _PopoverLayout(anchor: anchor, gap: 8),
+          delegate: VenirePreviewPopoverLayout(anchor: anchor, gap: 8),
           child: KeyedSubtree(
             key: ValueKey('venire-popover-${sel.id}'),
             child: TapRegion(
@@ -503,6 +669,7 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
               child: SizedBox(
                 width: widget.popoverWidth,
                 child: Material(
+                  key: _popoverKey,
                   elevation: 6,
                   borderRadius: BorderRadius.circular(16),
                   clipBehavior: Clip.antiAlias,
@@ -540,10 +707,10 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
     );
   }
 
-  // ---- callout ----
+  // ---- 共享小组件网格（venire_widget_grid + venire_widget_board）与动态 2D 引线 ----
   void _scheduleMeasure() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _narrow) return;
+      if (!mounted || _narrow || _isCanvas) return;
       final root = _rootKey.currentContext?.findRenderObject() as RenderBox?;
       if (root == null || !root.hasSize) return;
       Rect? rectOf(GlobalKey k) {
@@ -552,88 +719,372 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
         return root.globalToLocal(box.localToGlobal(Offset.zero)) & box.size;
       }
 
-      final mid = root.size.width / 2;
-      final side = <String, bool>{};
-      final cy = <String, double>{};
-      final rects = <String, Rect>{};
-      final stageRect = rectOf(_stageKey);
-      var orphan = 0;
-      for (final i in widget.items.where(_isCallout)) {
-        var r = rectOf(_tk(i.id));
-        if (r == null && stageRect != null) {
-          // 预览中不出现的项：引线锚到预览左右边缘，交替分配
-          final left = orphan.isEven;
-          final y = (stageRect.top + 24 + (orphan ~/ 2) * 32).clamp(
-            stageRect.top,
-            stageRect.bottom,
-          );
-          final x = left ? stageRect.left : stageRect.right;
-          r = Rect.fromCenter(center: Offset(x, y), width: 0, height: 0);
-          orphan++;
-        }
-        if (r == null) continue;
-        rects[i.id] = r;
-        side[i.id] = r.center.dx < mid;
-        cy[i.id] = r.center.dy;
-      }
-      final order = rects.keys.toList()
-        ..sort((a, b) => cy[a]!.compareTo(cy[b]!));
+      final leads = <VenirePreviewLead>[];
+      for (final item in widget.items) {
+        if (!_isCallout(item)) continue;
+        final r = rectOf(_tk(item.id));
+        final card = rectOf(_ck(item.id));
+        if (r == null || card == null) continue;
 
-      final leads = <_Lead>[];
-      for (final id in order) {
-        final card = rectOf(_ck(id));
-        final r = rects[id]!;
-        if (card == null) continue;
-        final left = side[id]!;
-        leads.add(
-          _Lead(
-            id: id,
-            from: Offset(left ? r.left : r.right, r.center.dy),
-            to: Offset(
-              left ? card.right : card.left,
-              card.top + (card.height / 2).clamp(0, 22),
+        final accent = _accentFor(context, item);
+        if (card.left >= r.right - 6) {
+          leads.add(
+            VenirePreviewLead(
+              id: item.id,
+              from: Offset(r.right, r.center.dy),
+              to: Offset(card.left, card.top + (card.height / 2).clamp(0, 24)),
+              color: accent,
+              isOrphan: false,
             ),
-          ),
-        );
+          );
+        } else if (card.right <= r.left + 6) {
+          leads.add(
+            VenirePreviewLead(
+              id: item.id,
+              from: Offset(r.left, r.center.dy),
+              to: Offset(card.right, card.top + (card.height / 2).clamp(0, 24)),
+              color: accent,
+              isOrphan: false,
+            ),
+          );
+        } else if (card.top >= r.bottom - 6) {
+          leads.add(
+            VenirePreviewLead(
+              id: item.id,
+              from: Offset(r.center.dx, r.bottom),
+              to: Offset(card.center.dx, card.top),
+              color: accent,
+              isOrphan: false,
+              isVertical: true,
+            ),
+          );
+        } else {
+          leads.add(
+            VenirePreviewLead(
+              id: item.id,
+              from: Offset(r.center.dx, r.top),
+              to: Offset(card.center.dx, card.bottom),
+              color: accent,
+              isOrphan: false,
+              isVertical: true,
+            ),
+          );
+        }
       }
-      if (!mapEquals(side, _leftSide) ||
-          !listEquals(order, _order) ||
-          !listEquals(leads, _leads)) {
-        setState(() {
-          _leftSide = side;
-          _order = order;
-          _leads = leads;
-        });
+
+      if (!listEquals(leads, _leads)) {
+        setState(() => _leads = leads);
       }
     });
   }
 
-  Widget _buildCallout(BuildContext context) {
+  /// 复用小组件看板的二维贪心填满网格（`Grid` + `packGridSlots` + `WorkspaceGridBand`），
+  /// 将舞台本身（可选）、留白占位小组件（可选）与所有设置卡统一作为 `GridItem` 自动紧密排布。
+  Widget _buildWidgetBoardGrid({
+    required List<VenireLivePreviewItem> items,
+    required Map<String, VenireBentoTileMetrics> metricsById,
+    required double availableWidth,
+    Widget? stageItem,
+    double spacing = 10,
+  }) {
+    final band = WorkspaceGridBand.of(availableWidth);
+    final gridChildren = <Widget>[];
+
+    if (stageItem != null) {
+      final stageCells = venireResolveStageGridCells(
+        band: band,
+        availableWidth: availableWidth,
+        minStageWidth: widget.minStageWidth,
+        spacing: spacing,
+      );
+      gridChildren.add(
+        GridItem(
+          key: const ValueKey('venire-preview-stage-grid-item'),
+          crossAxisCellCount: stageCells,
+          child: stageItem,
+        ),
+      );
+      if (widget.stageSpacerCells > 0) {
+        gridChildren.add(
+          GridItem(
+            key: const ValueKey('venire-preview-stage-spacer'),
+            crossAxisCellCount: widget.stageSpacerCells.clamp(1, band.columns),
+            child: const SizedBox.shrink(),
+          ),
+        );
+      }
+    }
+
+    for (final item in items) {
+      final metrics =
+          metricsById[item.id] ??
+          VenireBentoTileMetrics(
+            weight: venireEstimateBentoWeight(item),
+            emblemShape: VenireExpressiveShapes.pickRandom(
+              seedKey: item.id,
+              shuffleSeed: _shapeShuffleSeed,
+            ),
+            borderRadius: BorderRadius.circular(20),
+            highlightRadius: BorderRadius.circular(26),
+            isCompactPill: false,
+          );
+      final cells = venireResolvePreviewWidgetCells(
+        item: item,
+        metrics: metrics,
+        band: band,
+        availableWidth: availableWidth,
+        spacing: spacing,
+      );
+      gridChildren.add(
+        GridItem(
+          key: ValueKey('venire-preview-grid-item-${item.id}'),
+          crossAxisCellCount: cells,
+          child: _editorCard(item, metrics: metrics),
+        ),
+      );
+    }
+
+    return Grid(
+      crossAxisCount: band.columns,
+      crossAxisSpacing: spacing,
+      mainAxisSpacing: spacing,
+      children: gridChildren,
+    );
+  }
+
+  Widget _buildModeSwitcherBar(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final isCompact = _layoutTier == VenireLivePreviewLayoutTier.narrow;
+
+    Widget chip({
+      required Key key,
+      required bool selected,
+      required IconData icon,
+      required String label,
+      required VoidCallback onTap,
+    }) {
+      return InkWell(
+        key: key,
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: selected ? scheme.secondaryContainer : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 14,
+                color: selected
+                    ? scheme.onSecondaryContainer
+                    : scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: tt.labelSmall?.copyWith(
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                  color: selected
+                      ? scheme.onSecondaryContainer
+                      : scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            DecoratedBox(
+              decoration: ShapeDecoration(
+                color: scheme.surfaceContainerLow,
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.circular(999),
+                  side: BorderSide(
+                    color: scheme.outlineVariant.withValues(alpha: 0.45),
+                  ),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(3),
+                child: chip(
+                  key: const ValueKey('venire-preview-shuffle-shapes'),
+                  selected: false,
+                  icon: Icons.auto_awesome_mosaic_outlined,
+                  label: widget.strings.shuffleShapes,
+                  onTap: () => setState(() => _shapeShuffleSeed++),
+                ),
+              ),
+            ),
+            DecoratedBox(
+              decoration: ShapeDecoration(
+                color: scheme.surfaceContainerLow,
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.circular(999),
+                  side: BorderSide(
+                    color: scheme.outlineVariant.withValues(alpha: 0.45),
+                  ),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(3),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (!isCompact)
+                      chip(
+                        key: const ValueKey('venire-preview-mode-callout'),
+                        selected:
+                            _displayMode == VenireLivePreviewDisplayMode.auto,
+                        icon: Icons.hub_outlined,
+                        label: widget.strings.modeCallout,
+                        onTap: () {
+                          setState(
+                            () =>
+                                _displayMode = VenireLivePreviewDisplayMode.auto,
+                          );
+                          _syncPortal();
+                        },
+                      ),
+                    chip(
+                      key: const ValueKey('venire-preview-mode-canvas'),
+                      selected:
+                          _displayMode == VenireLivePreviewDisplayMode.canvas,
+                      icon: Icons.dashboard_customize_outlined,
+                      label: widget.strings.modeCanvas,
+                      onTap: () {
+                        setState(
+                          () => _displayMode =
+                              VenireLivePreviewDisplayMode.canvas,
+                        );
+                        _syncPortal();
+                      },
+                    ),
+                    chip(
+                      key: const ValueKey('venire-preview-mode-list'),
+                      selected: isCompact
+                          ? _displayMode != VenireLivePreviewDisplayMode.canvas
+                          : _displayMode == VenireLivePreviewDisplayMode.list,
+                      icon: Icons.view_agenda_outlined,
+                      label: widget.strings.modeList,
+                      onTap: () {
+                        setState(
+                          () => _displayMode = isCompact
+                              ? VenireLivePreviewDisplayMode.auto
+                              : VenireLivePreviewDisplayMode.list,
+                        );
+                        _syncPortal();
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCallout(BuildContext context, {required double availableWidth}) {
+    final seenCalloutIds = <String>{};
+    final calloutItems = <VenireLivePreviewItem>[
+      for (final item in widget.items)
+        if (_isCallout(item) && seenCalloutIds.add(item.id)) item,
+    ];
+    final metricsById = venireBuildBentoMetrics(
+      calloutItems,
+      shuffleSeed: _shapeShuffleSeed,
+    );
+    _bentoMetrics = metricsById;
+    final modeBar = widget.enableCanvasMode
+        ? _buildModeSwitcherBar(context)
+        : const SizedBox.shrink();
+
+    if (_isCanvas) {
+      final isCompact = _layoutTier == VenireLivePreviewLayoutTier.narrow;
+      return Column(
+        key: const ValueKey('venire-preview-canvas-view'),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          modeBar,
+          VenireSettingsNodeCanvas(
+            items: calloutItems,
+            // 勿外包 KeyedSubtree(_stageKey)，由 NodeCanvas 内部唯一挂载，避免 GlobalKey 重复报错。
+            stage: Builder(builder: widget.stageBuilder),
+            stageKey: _stageKey,
+            targetKeyOf: _tk,
+            accentFor: _accentFor,
+            cardBuilder: (item) =>
+                _editorCard(item, metrics: metricsById[item.id]),
+            highlightId: _highlight,
+            onHighlightChanged: _setHighlight,
+            strings: widget.strings,
+            cardWidth: widget.calloutCardWidth,
+            viewportHeight: isCompact ? 460 : 560,
+          ),
+        ],
+      );
+    }
+
     final stage = KeyedSubtree(
       key: _stageKey,
       child: Builder(builder: widget.stageBuilder),
     );
-    final calloutItems = widget.items.where(_isCallout).toList();
+    final orderedItems = venireSortLivePreviewItems(
+      calloutItems,
+      knownTargets: _knownTargets,
+    );
+
     if (_narrow) {
+      final primaryItems = [
+        for (final item in orderedItems)
+          if (!(_isOrphan(item) && widget.strings.more != null)) item,
+      ];
+      final orphans = widget.strings.more != null
+          ? orderedItems.where(_isOrphan).toList()
+          : const <VenireLivePreviewItem>[];
       return Column(
+        key: const ValueKey('venire-preview-narrow-list'),
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          modeBar,
           stage,
-          // 原地编辑卡紧跟预览，引线卡片排在其后
+          // 原地编辑卡 / 切换项长按详情卡紧跟预览
           if (_item(_selected) case final sel? when !_isCallout(sel)) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             _editorCard(sel, closable: true),
           ],
-          for (final item in calloutItems)
-            if (!(_isOrphan(item) && widget.strings.more != null)) ...[
-              const SizedBox(height: 8),
-              _editorCard(item),
-            ],
+          if (primaryItems.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            // 窄屏与列表模式直接复用小组件网格系统，紧凑 Glyph 按钮并排、富控件自适应满宽。
+            _buildWidgetBoardGrid(
+              items: primaryItems,
+              metricsById: metricsById,
+              availableWidth: availableWidth,
+              spacing: 8,
+            ),
+          ],
           if (widget.strings.more case final more?)
-            if (calloutItems.where(_isOrphan).toList() case final orphans
-                when orphans.isNotEmpty) ...[
-              const SizedBox(height: 8),
+            if (orphans.isNotEmpty) ...[
+              const SizedBox(height: 10),
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: FilterChip(
@@ -643,63 +1094,51 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
                   onSelected: (v) => setState(() => _orphanOpen = v),
                 ),
               ),
-              if (_orphanOpen)
-                for (final item in orphans) ...[
-                  const SizedBox(height: 8),
-                  _editorCard(item),
-                ],
+              if (_orphanOpen) ...[
+                const SizedBox(height: 8),
+                _buildWidgetBoardGrid(
+                  items: orphans,
+                  metricsById: metricsById,
+                  availableWidth: availableWidth,
+                  spacing: 8,
+                ),
+              ],
             ],
         ],
       );
     }
+
     _scheduleMeasure();
-    final ordered = [
-      for (final id in _order)
-        if (_item(id) case final i? when _isCallout(i)) i,
-      for (final i in calloutItems)
-        if (!_order.contains(i.id)) i,
-    ];
-    Widget column(bool left) => SizedBox(
-      width: widget.calloutCardWidth,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final i in ordered)
-            if ((_leftSide[i.id] ?? false) == left)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: _editorCard(i),
-              ),
-        ],
-      ),
-    );
-    final scheme = Theme.of(context).colorScheme;
-    return Stack(
-      key: _rootKey,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        modeBar,
+        Stack(
+          key: _rootKey,
           children: [
-            column(true),
-            SizedBox(width: widget.calloutGap),
-            Expanded(child: stage),
-            SizedBox(width: widget.calloutGap),
-            column(false),
-          ],
-        ),
-        Positioned.fill(
-          child: IgnorePointer(
-            child: ExcludeSemantics(
-              child: CustomPaint(
-                painter: _LeadPainter(
-                  leads: _leads,
-                  highlight: _highlight,
-                  color: scheme.onSurfaceVariant,
-                  highlightColor: scheme.primary,
+            // 舞台与所有设置卡片全部作为小组件进入同一张二维贪心 Grid，自动填满每一寸垂直空隙。
+            _buildWidgetBoardGrid(
+              items: orderedItems,
+              metricsById: metricsById,
+              availableWidth: availableWidth,
+              stageItem: stage,
+              spacing: 12,
+            ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: ExcludeSemantics(
+                  child: CustomPaint(
+                    key: const ValueKey('venire-preview-leads'),
+                    painter: VenirePreviewLeadPainter(
+                      leads: _leads,
+                      highlight: _highlight,
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ),
       ],
     );
@@ -724,50 +1163,91 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
 
   @override
   Widget build(BuildContext context) {
+    _buildPassId++;
+    _claimedTargetIds.clear();
+    _claimedCardIds.clear();
+    _stageOnly = VenireLivePreviewStageOnlyScope.isStageOnly(context);
     _scheduleTargetSync();
-    final hasCallout = widget.items.any(_isCallout);
+    final hasCallout = !_stageOnly && widget.items.any(_isCallout);
     final breakpoint =
         widget.narrowBreakpoint ??
         (widget.overflow == VenireLivePreviewOverflow.popover ? 560 : 760);
+    final revision = Object.hash(
+      _highlight,
+      _selected,
+      _stageOnly,
+      _displayMode,
+      _layoutTier,
+      _shapeShuffleSeed,
+      _knownTargets.length,
+      Theme.of(context).colorScheme.primary,
+      Theme.of(context).brightness,
+      Object.hashAll(
+        widget.items.map(
+          (i) => Object.hash(i.visible, i.interaction, i.accentColor),
+        ),
+      ),
+    );
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.escape): _close},
-      child: _LivePreviewScope(
-        state: this,
-        revision: Object.hash(
-          _highlight,
-          _selected,
-          _narrow,
-          _knownTargets.length,
-          Object.hashAll(widget.items.map((i) => i.visible)),
-        ),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // 两侧卡片排开时，中间舞台至少留 560，否则退回上下叠放
-            final sideRequired = hasCallout
-                ? (widget.calloutCardWidth + widget.calloutGap) * 2 + 560
-                : 0.0;
-            final narrow =
-                constraints.maxWidth <= breakpoint ||
-                constraints.maxWidth < sideRequired;
-            if (narrow != _narrow) {
-              _narrow = narrow;
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted) _syncPortal();
-              });
-            }
-            switch (widget.overflow) {
-              case VenireLivePreviewOverflow.popover:
-                return _buildPopover(context);
-              case VenireLivePreviewOverflow.callout:
-                return _buildCallout(context);
-              case VenireLivePreviewOverflow.auto:
-                // 原地气泡优先；仅有引线项时才铺开两侧卡片
-                return _buildPopover(
-                  context,
-                  body: hasCallout ? _buildCallout(context) : null,
-                );
-            }
-          },
+      child: VenireSettingAnchorScope(
+        revision: revision,
+        wrapTarget: _buildTarget,
+        isTargetVisible: (id) => _item(id)?.visible ?? true,
+        child: _LivePreviewScope(
+          state: this,
+          revision: revision,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // 三档宽度：双侧引线 -> 单侧引线 -> 窄屏 Bento 网格（ADR-0029）
+              final dualRequired = hasCallout
+                  ? (widget.calloutCardWidth + widget.calloutGap) * 2 +
+                        widget.minStageWidth
+                  : 0.0;
+              final singleRequired = hasCallout
+                  ? widget.calloutCardWidth +
+                        widget.calloutGap +
+                        widget.minStageWidth
+                  : 0.0;
+              final singleBreakpoint = widget.narrowBreakpoint ?? 520.0;
+              final VenireLivePreviewLayoutTier nextTier;
+              if (!hasCallout) {
+                nextTier = constraints.maxWidth <= breakpoint
+                    ? VenireLivePreviewLayoutTier.narrow
+                    : VenireLivePreviewLayoutTier.dualCallout;
+              } else if (constraints.maxWidth > breakpoint &&
+                  constraints.maxWidth >= dualRequired) {
+                nextTier = VenireLivePreviewLayoutTier.dualCallout;
+              } else if (constraints.maxWidth > singleBreakpoint &&
+                  constraints.maxWidth >= singleRequired) {
+                nextTier = VenireLivePreviewLayoutTier.singleCallout;
+              } else {
+                nextTier = VenireLivePreviewLayoutTier.narrow;
+              }
+              if (nextTier != _layoutTier) {
+                _layoutTier = nextTier;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _syncPortal();
+                });
+              }
+              switch (widget.overflow) {
+                case VenireLivePreviewOverflow.popover:
+                  return _buildPopover(context);
+                case VenireLivePreviewOverflow.callout:
+                case VenireLivePreviewOverflow.auto:
+                  // 外层包裹 OverlayPortal 以支持切换项长按弹出详细说明卡片；有引线项时铺开侧边与底部 Bento 卡片
+                  return _buildPopover(
+                    context,
+                    body: hasCallout
+                        ? _buildCallout(
+                            context,
+                            availableWidth: constraints.maxWidth,
+                          )
+                        : null,
+                  );
+              }
+            },
+          ),
         ),
       ),
     );
@@ -786,125 +1266,4 @@ class _LivePreviewScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(_LivePreviewScope old) => old.revision != revision;
-}
-
-@immutable
-class _Lead {
-  const _Lead({required this.id, required this.from, required this.to});
-  final String id;
-  final Offset from;
-  final Offset to;
-
-  @override
-  bool operator ==(Object other) =>
-      other is _Lead && other.id == id && other.from == from && other.to == to;
-
-  @override
-  int get hashCode => Object.hash(id, from, to);
-}
-
-class _LeadPainter extends CustomPainter {
-  _LeadPainter({
-    required this.leads,
-    required this.highlight,
-    required this.color,
-    required this.highlightColor,
-  });
-
-  final List<_Lead> leads;
-  final String? highlight;
-  final Color color;
-  final Color highlightColor;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    for (final l in leads) {
-      final hi = l.id == highlight;
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = hi ? 2.5 : 1.5
-        ..color = hi ? highlightColor : color.withValues(alpha: 0.7);
-      final dx = (l.to.dx - l.from.dx) / 2;
-      final path = Path()
-        ..moveTo(l.from.dx, l.from.dy)
-        ..cubicTo(
-          l.from.dx + dx,
-          l.from.dy,
-          l.to.dx - dx,
-          l.to.dy,
-          l.to.dx,
-          l.to.dy,
-        );
-      for (final PathMetric m in path.computeMetrics()) {
-        for (double d = 0; d < m.length; d += 9) {
-          canvas.drawPath(m.extractPath(d, d + 5), paint);
-        }
-      }
-      canvas.drawCircle(l.from, 3.5, Paint()..color = paint.color);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_LeadPainter old) =>
-      !listEquals(old.leads, leads) ||
-      old.highlight != highlight ||
-      old.color != color ||
-      old.highlightColor != highlightColor;
-}
-
-class _PopoverLayout extends SingleChildLayoutDelegate {
-  _PopoverLayout({required this.anchor, required this.gap});
-
-  final Rect anchor;
-  final double gap;
-
-  @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      constraints.loosen();
-
-  @override
-  Offset getPositionForChild(Size size, Size childSize) {
-    final fitsBelow = anchor.bottom + gap + childSize.height <= size.height;
-    final fitsAbove = anchor.top - gap - childSize.height >= 0;
-    final below = fitsBelow || !fitsAbove;
-    final top = below
-        ? anchor.bottom + gap
-        : anchor.top - gap - childSize.height;
-    final maxLeft = size.width - childSize.width - 8;
-    final left = (anchor.center.dx - childSize.width / 2).clamp(
-      8.0,
-      maxLeft < 8 ? 8.0 : maxLeft,
-    );
-    return Offset(left, top);
-  }
-
-  @override
-  bool shouldRelayout(_PopoverLayout old) =>
-      old.anchor != anchor || old.gap != gap;
-}
-
-class _DashedBorderPainter extends CustomPainter {
-  _DashedBorderPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
-      ..color = color;
-    final path = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(10)),
-      );
-    for (final PathMetric m in path.computeMetrics()) {
-      for (double d = 0; d < m.length; d += 8) {
-        canvas.drawPath(m.extractPath(d, d + 4), paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedBorderPainter old) => old.color != color;
 }

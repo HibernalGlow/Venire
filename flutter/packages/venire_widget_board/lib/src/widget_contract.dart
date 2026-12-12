@@ -105,7 +105,9 @@ ResponsiveWidgetBoardMetrics resolveResponsiveBoardMetrics({
       ? availableWidth
       : 360.0;
   final resolvedSpacing = spacing ?? (safeWidth < 560 ? 10.0 : 12.0);
-  final maxReasonableCols = safeWidth < 560 ? 2 : (safeWidth < 840 ? 3 : 4);
+  // 看板小组件跨度体系以 1/2/4 偶数列为主（2x1、2x2、4x1、4x2）；
+  // 3 列会导致 2 列宽小组件无法并排而在右侧留下整列 1/3 死区，因此直接按 2 / 4 偶数列响应式切换。
+  final maxReasonableCols = safeWidth < 680 ? 2 : 4;
   final cols = preferredColumns != null
       ? preferredColumns.clamp(1, maxReasonableCols)
       : maxReasonableCols;
@@ -147,6 +149,7 @@ final class VenireWidgetScope {
     this.unsupportedHint,
     this.surfaceStyle = WidgetSurfaceStyle.card,
     this.chromeMode = WidgetChromeMode.header,
+    this.presentation = WidgetPresentation.widget,
     this.shapeToken,
     this.groupId,
     this.customHeightDp,
@@ -167,6 +170,7 @@ final class VenireWidgetScope {
   final String? unsupportedHint;
   final WidgetSurfaceStyle surfaceStyle;
   final WidgetChromeMode chromeMode;
+  final WidgetPresentation presentation;
   final String? shapeToken;
   final String? groupId;
   final double? customHeightDp;
@@ -263,6 +267,15 @@ enum WidgetChromeMode {
   header,
 }
 
+/// 小组件展示形态（ADR-0029：设置项钉到看板后可选原样编辑界面或小组件化界面）。
+enum WidgetPresentation {
+  /// 小组件化界面（优先使用定制 `widgetBuilder`，缺省按控件类型自动降级）。
+  widget,
+
+  /// 原样界面（直接在小组件外壳内呈现原本的设置编辑器）。
+  native,
+}
+
 /// 单个小组件在 Venire 统一看板上的持久化布局项（Rossi / Ptilo / 全项目共用）。
 final class VenireWidgetPlacement {
   const VenireWidgetPlacement({
@@ -271,33 +284,54 @@ final class VenireWidgetPlacement {
     this.visible = true,
     this.surfaceStyle = WidgetSurfaceStyle.card,
     this.chromeMode = WidgetChromeMode.header,
+    this.presentation = WidgetPresentation.widget,
     this.shapeToken,
     this.groupId,
     this.customHeightDp,
+    this.extra = const <String, Object?>{},
   });
+
+  static const Set<String> _knownJsonKeys = <String>{
+    'id',
+    'cols',
+    'rows',
+    'visible',
+    'surfaceStyle',
+    'chromeMode',
+    'presentation',
+    'shapeToken',
+    'groupId',
+    'customHeightDp',
+  };
 
   final String id;
   final WidgetSpan span;
   final bool visible;
   final WidgetSurfaceStyle surfaceStyle;
   final WidgetChromeMode chromeMode;
+  final WidgetPresentation presentation;
   final String? shapeToken;
   final String? groupId;
 
   /// 自由高度（dp，可选；为空时按网格行跨度自动计算）。
   final double? customHeightDp;
 
+  /// 未建模的未知扩展字段（ADR-0027 / ADR-0029：无损往返透传）。
+  final Map<String, Object?> extra;
+
   VenireWidgetPlacement copyWith({
     WidgetSpan? span,
     bool? visible,
     WidgetSurfaceStyle? surfaceStyle,
     WidgetChromeMode? chromeMode,
+    WidgetPresentation? presentation,
     String? shapeToken,
     bool clearShapeToken = false,
     String? groupId,
     bool clearGroupId = false,
     double? customHeightDp,
     bool clearCustomHeight = false,
+    Map<String, Object?>? extra,
   }) {
     return VenireWidgetPlacement(
       id: id,
@@ -305,21 +339,26 @@ final class VenireWidgetPlacement {
       visible: visible ?? this.visible,
       surfaceStyle: surfaceStyle ?? this.surfaceStyle,
       chromeMode: chromeMode ?? this.chromeMode,
+      presentation: presentation ?? this.presentation,
       shapeToken: clearShapeToken ? null : (shapeToken ?? this.shapeToken),
       groupId: clearGroupId ? null : (groupId ?? this.groupId),
       customHeightDp: clearCustomHeight
           ? null
           : (customHeightDp ?? this.customHeightDp),
+      extra: extra ?? this.extra,
     );
   }
 
   Map<String, Object?> toJson() => <String, Object?>{
+    ...extra,
     'id': id,
     'cols': span.cols,
     'rows': span.rows,
     'visible': visible,
     'surfaceStyle': surfaceStyle.name,
     'chromeMode': chromeMode.name,
+    if (presentation != WidgetPresentation.widget)
+      'presentation': presentation.name,
     if (shapeToken != null && shapeToken!.isNotEmpty) 'shapeToken': shapeToken,
     if (groupId != null && groupId!.isNotEmpty) 'groupId': groupId,
     if (customHeightDp != null) 'customHeightDp': customHeightDp,
@@ -328,7 +367,12 @@ final class VenireWidgetPlacement {
   factory VenireWidgetPlacement.fromJson(Map<String, Object?> json) {
     final rawStyle = json['surfaceStyle'] as String?;
     final rawChrome = json['chromeMode'] as String?;
+    final rawPresentation = json['presentation'] as String?;
     final rawHeight = (json['customHeightDp'] as num?)?.toDouble();
+    final extra = <String, Object?>{
+      for (final entry in json.entries)
+        if (!_knownJsonKeys.contains(entry.key)) entry.key: entry.value,
+    };
     return VenireWidgetPlacement(
       id: (json['id'] as String?) ?? '',
       span: WidgetSpan(
@@ -342,10 +386,27 @@ final class VenireWidgetPlacement {
       chromeMode:
           WidgetChromeMode.values.asNameMap()[rawChrome] ??
           WidgetChromeMode.header,
+      presentation:
+          WidgetPresentation.values.asNameMap()[rawPresentation] ??
+          WidgetPresentation.widget,
       shapeToken: json['shapeToken'] as String?,
       groupId: json['groupId'] as String?,
       customHeightDp: rawHeight?.clamp(96.0, 720.0),
+      extra: extra.isEmpty
+          ? const <String, Object?>{}
+          : Map<String, Object?>.unmodifiable(extra),
     );
+  }
+
+  static bool _mapEquals(Map<String, Object?> a, Map<String, Object?> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if (!b.containsKey(entry.key) || b[entry.key] != entry.value) {
+        return false;
+      }
+    }
+    return true;
   }
 
   @override
@@ -356,9 +417,11 @@ final class VenireWidgetPlacement {
       other.visible == visible &&
       other.surfaceStyle == surfaceStyle &&
       other.chromeMode == chromeMode &&
+      other.presentation == presentation &&
       other.shapeToken == shapeToken &&
       other.groupId == groupId &&
-      other.customHeightDp == customHeightDp;
+      other.customHeightDp == customHeightDp &&
+      _mapEquals(other.extra, extra);
 
   @override
   int get hashCode => Object.hash(
@@ -367,8 +430,12 @@ final class VenireWidgetPlacement {
     visible,
     surfaceStyle,
     chromeMode,
+    presentation,
     shapeToken,
     groupId,
     customHeightDp,
+    Object.hashAllUnordered(
+      extra.entries.map((e) => Object.hash(e.key, e.value)),
+    ),
   );
 }

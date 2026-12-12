@@ -10,6 +10,8 @@ dependencies:
   flutter:
     sdk: flutter
   venire_design_system: any
+  venire_widget_board: any
+  venire_widget_grid: any
   scroll_spy:
     path: ../../../vendor/rossi/vendor/scroll_spy
 

@@ -9,5 +9,7 @@ export 'src/venire_settings_focus_accordion.dart';
 export 'src/venire_settings_horizontal_pager.dart';
 export 'src/venire_settings_section_deck.dart';
 export 'src/venire_settings_mode_switcher.dart';
+export 'src/venire_setting_entry.dart';
+export 'src/venire_setting_widget.dart';
 export 'src/venire_settings_live_preview.dart';
 export 'src/venire_settings_wide_slot.dart';

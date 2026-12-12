@@ -191,7 +191,8 @@ class _VenireSettingsHorizontalPagerState
       final ctx = _tabKeys[id]?.currentContext;
       if (ctx != null && ctx.mounted) {
         final disableAnim =
-            widget.instantTransitions || MediaQuery.disableAnimationsOf(context);
+            widget.instantTransitions ||
+            MediaQuery.disableAnimationsOf(context);
         unawaited(
           Scrollable.ensureVisible(
             ctx,
@@ -234,24 +235,32 @@ class _VenireSettingsHorizontalPagerState
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               physics: const BouncingScrollPhysics(),
-              child: Row(
-                children: [
-                  for (var i = 0; i < widget.pages.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 6),
-                    KeyedSubtree(
+              child: ConnectedButtonGroup.singleSelect<int>(
+                key: const ValueKey('settings_pager_connected_tabs'),
+                size: ConnectedButtonSize.s,
+                selected: _currentIndex,
+                onChanged: (index) {
+                  HapticFeedback.selectionClick();
+                  _jumpOrAnimateTo(index, notify: true);
+                },
+                options: [
+                  for (var i = 0; i < widget.pages.length; i++)
+                    ConnectedButtonOption<int>(
+                      value: i,
                       key: _keyForTab(widget.pages[i].id),
-                      child: VenireAnimatedPill(
-                        key: ValueKey('settings_pager_tab_${widget.pages[i].id}'),
-                        label: widget.pages[i].title,
-                        icon: widget.pages[i].icon,
-                        selected: i == _currentIndex,
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          _jumpOrAnimateTo(i, notify: true);
-                        },
+                      icon: widget.pages[i].icon == null
+                          ? null
+                          : VenireAutoGlyphIcon.fromIconData(
+                              widget.pages[i].icon!,
+                              size: ConnectedButtonSize.s.iconSize,
+                            ),
+                      label: Text(
+                        widget.pages[i].title,
+                        key: ValueKey(
+                          'settings_pager_tab_${widget.pages[i].id}',
+                        ),
                       ),
                     ),
-                  ],
                 ],
               ),
             ),
@@ -284,7 +293,9 @@ class _VenireSettingsHorizontalPagerState
             switchInCurve: Curves.easeOutCubic,
             switchOutCurve: Curves.easeInCubic,
             child: KeyedSubtree(
-              key: ValueKey('settings_pager_inline_${widget.pages[safeIndex].id}'),
+              key: ValueKey(
+                'settings_pager_inline_${widget.pages[safeIndex].id}',
+              ),
               child: widget.pages[safeIndex].buildContent(context),
             ),
           ),

@@ -20,6 +20,8 @@ Future<void> showVenireWidgetInspector(
   List<VenireStackCandidate> stackCandidates = const [],
   ValueChanged<String>? onStackWith,
   VoidCallback? onUnstack,
+  VoidCallback? onRemove,
+  String removeLabel = '移除小组件',
 }) {
   final isWide = MediaQuery.sizeOf(context).width >= 600;
   Widget buildBody(BuildContext ctx) => _VenireWidgetInspectorContent(
@@ -33,11 +35,13 @@ Future<void> showVenireWidgetInspector(
     stackCandidates: stackCandidates,
     onStackWith: onStackWith,
     onUnstack: onUnstack,
+    onRemove: onRemove,
+    removeLabel: removeLabel,
     onClose: () => Navigator.of(ctx).pop(),
   );
 
   if (isWide) {
-    return showDialog<void>(
+    return showVenireOverlay<void>(
       context: context,
       builder: (ctx) => Dialog(
         shape: RoundedSuperellipseBorder(
@@ -51,11 +55,10 @@ Future<void> showVenireWidgetInspector(
       ),
     );
   }
-  return showModalBottomSheet<void>(
+  return VenireAdaptiveSheet.show<void>(
     context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: buildBody,
+    fitsContent: true,
+    builder: (ctx, _) => buildBody(ctx),
   );
 }
 
@@ -71,6 +74,8 @@ class _VenireWidgetInspectorContent extends StatefulWidget {
     required this.stackCandidates,
     required this.onStackWith,
     required this.onUnstack,
+    required this.onRemove,
+    required this.removeLabel,
     required this.onClose,
   });
 
@@ -84,6 +89,8 @@ class _VenireWidgetInspectorContent extends StatefulWidget {
   final List<VenireStackCandidate> stackCandidates;
   final ValueChanged<String>? onStackWith;
   final VoidCallback? onUnstack;
+  final VoidCallback? onRemove;
+  final String removeLabel;
   final VoidCallback onClose;
 
   @override
@@ -310,6 +317,36 @@ class _VenireWidgetInspectorContentState
                 ),
               ],
             ),
+            if (_current.id.startsWith('setting:')) ...[
+              const SizedBox(height: 14),
+              Text(
+                '展示形态',
+                style: textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 8),
+              ConnectedButtonGroup.singleSelect<WidgetPresentation>(
+                size: ConnectedButtonSize.xs,
+                equalWidth: true,
+                selected: _current.presentation,
+                onChanged: (mode) =>
+                    _emit(_current.copyWith(presentation: mode)),
+                options: const [
+                  ConnectedButtonOption(
+                    value: WidgetPresentation.widget,
+                    icon: GlyphIcon(AppGlyphs.dashboard, size: 14),
+                    label: Text('小组件'),
+                  ),
+                  ConnectedButtonOption(
+                    value: WidgetPresentation.native,
+                    icon: GlyphIcon(AppGlyphs.sliders, size: 14),
+                    label: Text('原样'),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 14),
             Row(
               children: [
@@ -443,7 +480,7 @@ class _VenireWidgetInspectorContentState
                       ),
                     ],
                   ),
-                  Slider(
+                  VenireSlider(
                     value: sliderHeight,
                     min: 108.0,
                     max: 564.0,
@@ -567,13 +604,28 @@ class _VenireWidgetInspectorContentState
               ],
             ],
             const SizedBox(height: 18),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: FilledButton(
-                onPressed: widget.onClose,
-                style: FilledButton.styleFrom(shape: const StadiumBorder()),
-                child: const Text('完成'),
-              ),
+            Row(
+              children: [
+                if (widget.onRemove != null)
+                  TextButton.icon(
+                    key: const ValueKey('widget_inspector_remove_button'),
+                    onPressed: () {
+                      widget.onRemove!();
+                      widget.onClose();
+                    },
+                    style: TextButton.styleFrom(
+                      foregroundColor: scheme.error,
+                    ),
+                    icon: const GlyphIcon(AppGlyphs.delete, size: 16),
+                    label: Text(widget.removeLabel),
+                  ),
+                const Spacer(),
+                FilledButton(
+                  onPressed: widget.onClose,
+                  style: FilledButton.styleFrom(shape: const StadiumBorder()),
+                  child: const Text('完成'),
+                ),
+              ],
             ),
           ],
         ),

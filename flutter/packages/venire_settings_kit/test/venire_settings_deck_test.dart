@@ -101,10 +101,13 @@ void main() {
 
     expect(find.text('1/3'), findsOneWidget);
     expect(find.text('Page Aspect'), findsOneWidget);
-
-    await tester.tap(
-      find.byKey(const ValueKey('settings_pager_tab_cards.overlay')),
+    expect(
+      find.byKey(const ValueKey('settings_pager_connected_tabs')),
+      findsOneWidget,
     );
+    expect(find.byType(ConnectedButtonGroup), findsOneWidget);
+
+    await tester.tap(find.text('信息叠层'));
     await tester.pumpAndSettle();
     expect(find.text('2/3'), findsOneWidget);
     expect(find.text('Page Overlay'), findsOneWidget);
@@ -118,9 +121,7 @@ void main() {
     expect(find.text('Page Artists'), findsOneWidget);
   });
 
-  testWidgets('VenireSettingsSectionDeck 在横向分页与聚焦折叠间切换并保持当前分组', (
-    tester,
-  ) async {
+  testWidgets('VenireSettingsSectionDeck 在横向分页与聚焦折叠间切换并保持当前分组', (tester) async {
     await tester.pumpWidget(
       wrap(
         const SizedBox(
@@ -150,9 +151,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(
-      find.byKey(const ValueKey('settings_pager_tab_backup.sync')),
-    );
+    await tester.tap(find.text('同步配置'));
     await tester.pumpAndSettle();
     expect(find.text('Deck Sync'), findsOneWidget);
 

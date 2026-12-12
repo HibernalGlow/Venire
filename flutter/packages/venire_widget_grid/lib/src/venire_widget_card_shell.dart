@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_widget_board/venire_widget_board.dart';
@@ -467,22 +469,20 @@ class VenireWidgetCardShell extends StatelessWidget {
           final h = constraints.hasBoundedHeight && constraints.maxHeight > 0
               ? constraints.maxHeight
               : 160.0;
-          // 窄列（w < 120dp）时下限必须退化为 w，否则 clamp 的 min > max 会抛错。
-          final minShapeW = w < 120.0 ? w : 120.0;
-          final maxShapeW = (h * 1.32).clamp(minShapeW, w);
+          // Expressive 异形轮廓保持 1:1 等比外接正方形并居中，避免宽槽位（如 2 列下的 1×1）
+          // 或竖槽位把圆形/花瓣/饼干等几何轮廓横向或纵向拉伸变形。
+          final side = math.min(w, h);
           final shapeWidget = M3EShapeContainer(
             kind: shapeKind,
-            width: maxShapeW,
-            height: h,
+            width: side,
+            height: side,
             color: surfaceColor,
             child: Material(
               type: MaterialType.transparency,
               child: interactiveBody,
             ),
           );
-          final centered = maxShapeW < w - 4
-              ? Center(child: shapeWidget)
-              : shapeWidget;
+          final centered = Center(child: shapeWidget);
           if (!effectiveEditing) return centered;
           return DecoratedBox(
             decoration: ShapeDecoration(

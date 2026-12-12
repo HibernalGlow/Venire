@@ -25,9 +25,12 @@ class VenireWidgetEditControls extends StatelessWidget {
     required this.onMoveDown,
     required this.onCycleSpan,
     this.onInspect,
+    this.onRemove,
+    this.removeButtonKey,
     this.moveUpTooltip = '前移',
     this.moveDownTooltip = '后移',
     this.inspectTooltip = '外观与样式',
+    this.removeTooltip = '移除小组件',
     this.customHeightDp,
   });
 
@@ -37,9 +40,12 @@ class VenireWidgetEditControls extends StatelessWidget {
   final VoidCallback onMoveDown;
   final VoidCallback onCycleSpan;
   final VoidCallback? onInspect;
+  final VoidCallback? onRemove;
+  final Key? removeButtonKey;
   final String moveUpTooltip;
   final String moveDownTooltip;
   final String inspectTooltip;
+  final String removeTooltip;
   final double? customHeightDp;
 
   @override
@@ -110,6 +116,16 @@ class VenireWidgetEditControls extends StatelessWidget {
           label: Text(sizeLabel, style: const TextStyle(fontSize: 10)),
           onPressed: onCycleSpan,
         ),
+        if (onRemove != null)
+          IconButton(
+            key: removeButtonKey,
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 24, height: 24),
+            tooltip: removeTooltip,
+            onPressed: onRemove,
+            icon: GlyphIcon(AppGlyphs.close, size: 14, color: scheme.error),
+          ),
       ],
     );
   }
@@ -264,6 +280,7 @@ class VenireWidgetBoard extends StatefulWidget {
     this.onRestoreCard,
     this.canRemoveCard,
     this.onRemoveCard,
+    this.removeDeletesPlacement = false,
     this.moveUpTooltip = '前移',
     this.moveDownTooltip = '后移',
     this.titleResolver,
@@ -319,6 +336,7 @@ class VenireWidgetBoard extends StatefulWidget {
   final ValueChanged<String>? onRestoreCard;
   final bool Function(String id)? canRemoveCard;
   final ValueChanged<String>? onRemoveCard;
+  final bool removeDeletesPlacement;
   final String moveUpTooltip;
   final String moveDownTooltip;
   final String Function(String id)? titleResolver;
@@ -474,6 +492,47 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
     ];
   }
 
+  bool _isDynamicWidgetId(String id) =>
+      id.startsWith('setting:') ||
+      id == 'settings:recent' ||
+      id == 'settings:frequent';
+
+  bool _canRemove(String id) => widget.canRemoveCard?.call(id) ?? true;
+
+  void _removeWidget(String id) {
+    if (!_canRemove(id)) return;
+    if (widget.onRemoveCard != null) {
+      widget.onRemoveCard!(id);
+      return;
+    }
+    if (widget.removeDeletesPlacement || _isDynamicWidgetId(id)) {
+      final next = widget.placements
+          .where((p) => p.id != id)
+          .toList(growable: false);
+      widget.onUpdatePlacements(_cleanupSingletonGroups(next));
+      return;
+    }
+    final next = widget.placements
+        .map(
+          (p) => p.id == id
+              ? p.copyWith(visible: false, clearGroupId: true)
+              : p,
+        )
+        .toList(growable: false);
+    widget.onUpdatePlacements(_cleanupSingletonGroups(next));
+  }
+
+  void _restoreWidget(String id) {
+    if (widget.onRestoreCard != null) {
+      widget.onRestoreCard!(id);
+      return;
+    }
+    final next = widget.placements
+        .map((p) => p.id == id ? p.copyWith(visible: true) : p)
+        .toList(growable: false);
+    widget.onUpdatePlacements(next);
+  }
+
   void _moveWidget(String id, int delta) {
     final list = List<VenireWidgetPlacement>.of(widget.placements);
     final idx = list.indexWhere((e) => e.id == id);
@@ -612,6 +671,7 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
         isEditing: widget.isEditing,
         surfaceStyle: placement.surfaceStyle,
         chromeMode: placement.chromeMode,
+        presentation: placement.presentation,
         shapeToken: placement.shapeToken,
         groupId: placement.groupId,
         customHeightDp: placement.customHeightDp,
@@ -619,6 +679,9 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
         stackIndex: stackIndex,
         stackCount: stackCount,
       );
+      final removable = _canRemove(placement.id);
+      final deletesOnRemove =
+          widget.removeDeletesPlacement || _isDynamicWidgetId(placement.id);
       void openInspector() => showVenireWidgetInspector(
         context,
         title: widget.titleResolver?.call(placement.id) ?? placement.id,
@@ -633,6 +696,8 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
         stackCandidates: stackCandidates,
         onStackWith: (targetId) => _stackWidgets(placement.id, targetId),
         onUnstack: () => _unstackWidget(placement.id),
+        onRemove: removable ? () => _removeWidget(placement.id) : null,
+        removeLabel: deletesOnRemove ? '删除小组件' : '隐藏小组件',
         onChanged: _updateSinglePlacement,
       );
       final editControls = VenireWidgetEditControls(
@@ -641,7 +706,10 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
         customHeightDp: placement.customHeightDp,
         moveUpTooltip: widget.moveUpTooltip,
         moveDownTooltip: widget.moveDownTooltip,
+        removeTooltip: deletesOnRemove ? '删除小组件' : '隐藏小组件',
+        removeButtonKey: ValueKey('widget_remove_${placement.id}'),
         onInspect: openInspector,
+        onRemove: removable ? () => _removeWidget(placement.id) : null,
         onMoveUp: () => _moveWidget(placement.id, -1),
         onMoveDown: () => _moveWidget(placement.id, 1),
         onCycleSpan: () => _cycleSpan(placement.id),
@@ -746,8 +814,19 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
                 columns: metrics.columns,
               );
 
+        final effectiveHidden = widget.hiddenCards.isNotEmpty
+            ? widget.hiddenCards
+            : <HiddenCardEntry>[
+                for (final p in widget.placements)
+                  if (!p.visible)
+                    (
+                      id: p.id,
+                      title: widget.titleResolver?.call(p.id) ?? p.id,
+                      icon: AppGlyphs.dashboard,
+                    ),
+              ];
         final band = WorkspaceGridBand.of(totalW);
-        return WorkspaceCardMetrics(
+        final grid = WorkspaceCardMetrics(
           unitHeight: metrics.cellHeight,
           crossAxisCount: metrics.columns,
           band: band,
@@ -759,20 +838,15 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
             crossAxisSpacing: metrics.spacing,
             mainAxisExtent: metrics.cellHeight,
             maxHeightSpan: (_) => widget.maxHeightSpan,
-            hiddenCards: widget.hiddenCards,
-            onRestoreCard: widget.onRestoreCard,
-            canRemoveCard: widget.canRemoveCard == null
-                ? null
-                : (key) =>
-                      key is ValueKey<String> &&
-                      widget.canRemoveCard!(key.value),
-            onRemoveCard: widget.onRemoveCard == null
-                ? null
-                : (key) {
-                    if (key is ValueKey<String>) {
-                      widget.onRemoveCard!(key.value);
-                    }
-                  },
+            hiddenCards: effectiveHidden,
+            onRestoreCard: _restoreWidget,
+            canRemoveCard: (key) =>
+                key is ValueKey<String> && _canRemove(key.value),
+            onRemoveCard: (key) {
+              if (key is ValueKey<String>) {
+                _removeWidget(key.value);
+              }
+            },
             onChanged: (reordered) => _reorderFromGrid(reordered, slots),
             onResizeCard: (key, w, h) => _resizeFromGrid(key, w, h, slots),
             onResizeCardFree: (key, w, h, hDp) =>
@@ -788,6 +862,49 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
                 ),
             ],
           ),
+        );
+        if (!widget.isEditing || effectiveHidden.isEmpty) return grid;
+        final scheme = Theme.of(context).colorScheme;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            grid,
+            const SizedBox(height: 10),
+            Container(
+              key: const ValueKey('widget_board_hidden_restore_bar'),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: scheme.outlineVariant.withValues(alpha: 0.4),
+                ),
+              ),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    '已隐藏小组件（点击恢复）：',
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  for (final entry in effectiveHidden)
+                    ActionChip(
+                      key: ValueKey('widget_restore_${entry.id}'),
+                      visualDensity: VisualDensity.compact,
+                      avatar: const GlyphIcon(AppGlyphs.add, size: 14),
+                      label: Text(entry.title),
+                      onPressed: () => _restoreWidget(entry.id),
+                    ),
+                ],
+              ),
+            ),
+          ],
         );
       },
     );

@@ -105,4 +105,78 @@ void main() {
       expect(cells, 4);
     });
   });
+
+  group('VenireWidgetPlacement v2 + ADR-0029 扩展字段往返', () {
+    test('presentation 与未知字段无损序列化往返', () {
+      final raw = <String, Object?>{
+        'id': 'setting:cards.surface',
+        'cols': 2,
+        'rows': 1,
+        'visible': true,
+        'surfaceStyle': 'tinted',
+        'chromeMode': 'ambient',
+        'presentation': 'native',
+        'futureTag': 'alpha',
+        'futureNumber': 42,
+      };
+      final parsed = VenireWidgetPlacement.fromJson(raw);
+      expect(parsed.presentation, WidgetPresentation.native);
+      expect(parsed.extra, {'futureTag': 'alpha', 'futureNumber': 42});
+
+      final roundTrip = parsed.toJson();
+      expect(roundTrip['presentation'], 'native');
+      expect(roundTrip['futureTag'], 'alpha');
+      expect(roundTrip['futureNumber'], 42);
+      expect(VenireWidgetPlacement.fromJson(roundTrip), equals(parsed));
+
+      final widgetMode = parsed.copyWith(
+        presentation: WidgetPresentation.widget,
+      );
+      expect(widgetMode.toJson().containsKey('presentation'), isFalse);
+      expect(
+        VenireWidgetPlacement.fromJson(widgetMode.toJson()).presentation,
+        WidgetPresentation.widget,
+      );
+    });
+  });
+
+  group('resolveResponsiveBoardMetrics 响应式偶数列适配', () {
+    test('窄屏返回 2 列、中等分栏与宽屏返回 4 列，避免 3 列导致 2x* 卡片右侧 1/3 留白', () {
+      expect(
+        resolveResponsiveBoardMetrics(
+          availableWidth: 420,
+          preferredColumns: 4,
+        ).columns,
+        2,
+      );
+      expect(
+        resolveResponsiveBoardMetrics(
+          availableWidth: 640,
+          preferredColumns: 4,
+        ).columns,
+        2,
+      );
+      expect(
+        resolveResponsiveBoardMetrics(
+          availableWidth: 720,
+          preferredColumns: 4,
+        ).columns,
+        4,
+      );
+      expect(
+        resolveResponsiveBoardMetrics(
+          availableWidth: 920,
+          preferredColumns: 4,
+        ).columns,
+        4,
+      );
+      expect(
+        resolveResponsiveBoardMetrics(
+          availableWidth: 1200,
+          preferredColumns: 4,
+        ).columns,
+        4,
+      );
+    });
+  });
 }
