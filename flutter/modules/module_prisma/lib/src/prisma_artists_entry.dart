@@ -15,7 +15,7 @@ import 'prisma_port/artists/domain/pawchive_sync_service.dart';
 import 'prisma_port/shim/result.dart';
 import 'prisma_port/shim/settings_service.dart';
 
-export 'creator_ui/creator_list_page.dart' show CreatorListFavorites;
+export 'creator_ui/creator_list_page.dart' show CreatorListFavorites, CreatorListWorkFavorites;
 
 /// 宿主注入的画师页打开方式（如接入 Ptilo 统一画师工作区 `_PtiloArtistWorkspace`）。
 typedef CreatorProfileOpener = void Function(
@@ -43,6 +43,7 @@ bool openPrismaArtistsCatalog(
   void Function(BuildContext context, MediaWork work)? onOpenInReader,
   Future<void> Function(BuildContext context)? openAccounts,
   CreatorListFavorites? hostFavorites,
+  CreatorListWorkFavorites? hostWorkFavorites,
   VoidCallback? onClosed,
 }) {
   final reg = registry ?? ContentSourceRegistry.instance;
@@ -124,6 +125,7 @@ bool openPrismaArtistsCatalog(
               title: '创作者',
               onOpenCreator: openCreator,
               hostFavorites: hostFavorites,
+              hostWorkFavorites: hostWorkFavorites,
               onOpenAccounts: () =>
                   (openAccounts ?? openPrismaAccounts)(pageContext),
             ),

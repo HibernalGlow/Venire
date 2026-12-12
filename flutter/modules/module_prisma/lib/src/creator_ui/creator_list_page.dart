@@ -14,6 +14,19 @@ abstract interface class CreatorListFavorites implements Listenable {
   Future<void> toggle(CreatorSummary creator);
 }
 
+/// Optional works section supplied by the host that owns the bookmark store.
+final class CreatorListWorkFavorites {
+  const CreatorListWorkFavorites({
+    required this.creatorsLabel,
+    required this.worksLabel,
+    required this.buildWorksSliver,
+  });
+
+  final String creatorsLabel;
+  final String worksLabel;
+  final WidgetBuilder buildWorksSliver;
+}
+
 /// 创作者列表页（目录 / 收藏），对齐 Venire 顶部可自定义工作区与 M3E / EnergyUI 设计语言。
 ///
 /// 只依赖 [CreatorCatalogCapability] 与 `venire_design_system` 公共组件，
@@ -30,6 +43,7 @@ class CreatorListPage extends StatefulWidget {
     this.title = '创作者',
     this.onOpenAccounts,
     this.hostFavorites,
+    this.hostWorkFavorites,
     this.initialWorkspaceConfig,
     this.persistWorkspaceConfig = true,
     this.services = const [
@@ -49,6 +63,7 @@ class CreatorListPage extends StatefulWidget {
   final String title;
   final VoidCallback? onOpenAccounts;
   final CreatorListFavorites? hostFavorites;
+  final CreatorListWorkFavorites? hostWorkFavorites;
   final VenireTopWorkspaceConfig? initialWorkspaceConfig;
   final bool persistWorkspaceConfig;
   final List<CreatorArchiveService> services;
@@ -59,7 +74,10 @@ class CreatorListPage extends StatefulWidget {
 
 enum _ListTab { catalog, favorites }
 
+enum _FavoriteKind { creators, works }
+
 class _CreatorListPageState extends State<CreatorListPage> {
+  _FavoriteKind _favoriteKind = _FavoriteKind.creators;
   static const String _workspacePrefsKey = 'prisma.creator_list.top_workspace_v1';
 
   final _searchController = TextEditingController();
@@ -296,7 +314,9 @@ class _CreatorListPageState extends State<CreatorListPage> {
       key: const ValueKey('creator_list_tab_favorites'),
       value: _ListTab.favorites,
       label: '收藏',
-      badgeText: _favorites.isEmpty ? null : '${_favorites.length}',
+      badgeText: widget.hostWorkFavorites == null && _favorites.isNotEmpty
+          ? '${_favorites.length}'
+          : null,
       iconBuilder: (selected) => VenireAutoGlyphIcon.fromIconData(selected ? Icons.star_rounded : Icons.star_outline_rounded, size: 16),
     ),
   ];
@@ -404,7 +424,7 @@ class _CreatorListPageState extends State<CreatorListPage> {
             if (_tab == _ListTab.catalog)
               ..._buildCatalogSlivers(context)
             else
-              ..._buildFavoriteSlivers(context),
+              ..._buildFavoritesTab(context),
             SliverPadding(padding: EdgeInsets.only(bottom: bottomInset + 88)),
           ],
         ),
@@ -601,6 +621,38 @@ class _CreatorListPageState extends State<CreatorListPage> {
             child: Center(child: M3ELoadingIndicator()),
           ),
         ),
+    ];
+  }
+
+  List<Widget> _buildFavoritesTab(BuildContext context) {
+    final works = widget.hostWorkFavorites;
+    if (works == null) return _buildFavoriteSlivers(context);
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+        sliver: SliverToBoxAdapter(
+          child: ConnectedButtonGroup.singleSelect<_FavoriteKind>(
+            equalWidth: true,
+            size: ConnectedButtonSize.s,
+            selected: _favoriteKind,
+            options: [
+              ConnectedButtonOption<_FavoriteKind>(
+                value: _FavoriteKind.creators,
+                label: Text(works.creatorsLabel),
+              ),
+              ConnectedButtonOption<_FavoriteKind>(
+                value: _FavoriteKind.works,
+                label: Text(works.worksLabel),
+              ),
+            ],
+            onChanged: (kind) => setState(() => _favoriteKind = kind),
+          ),
+        ),
+      ),
+      if (_favoriteKind == _FavoriteKind.works)
+        Builder(builder: works.buildWorksSliver)
+      else
+        ..._buildFavoriteSlivers(context),
     ];
   }
 
