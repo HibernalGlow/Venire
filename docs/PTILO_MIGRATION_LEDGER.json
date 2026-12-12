@@ -1428,12 +1428,24 @@
         "vendor/ptilo/shared/src/commonMain/kotlin/org/nsh07/pomodoro/ui/PtiloNovelMergeStudioSheet.kt"
       ],
       "dart_files": [
-        "vendor/ptilo/flutter/lib/features/reader/ptilo_novel_reader_view.dart"
+        "vendor/ptilo/flutter/lib/features/reader/ptilo_novel_download_studio.dart"
       ],
-      "requires_backend": false,
+      "requires_backend": true,
       "status": "PARTIAL",
       "required_dart_symbols": [
         "showPtiloNovelMergeStudioSheet"
+      ],
+      "required_bridge_calls": [
+        "sortNovelsForMerge",
+        "downloadNovels"
+      ],
+      "test_files": [
+        "vendor/ptilo/flutter/test/ptilo_novel_download_studio_test.dart",
+        "bridges/ptilo_bridge/test/ptilo_novel_download_studio_frb_test.dart"
+      ],
+      "required_test_anchors": [
+        "merge submits only checked items",
+        "generated FRB sorts chapters and publishes a merged download"
       ]
     },
     {

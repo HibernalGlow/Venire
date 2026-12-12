@@ -73,6 +73,34 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
     if (customOrderIds.isNotEmpty) 'customOrderIds': customOrderIds,
   });
 
+  Future<List<Map<String, Object?>>> loadNovelSeriesForDownload(
+    int seriesId,
+  ) async {
+    final result = await _invokeDataMap('novel.series', {'seriesId': seriesId});
+    final items = (result['items'] as List<Object?>)
+        .cast<Map<String, Object?>>();
+    return [
+      for (final item in items)
+        {
+          ...item,
+          'id': '${item['id']}',
+          'seriesTitle': item['seriesTitle'] ?? result['seriesTitle'],
+        },
+    ];
+  }
+
+  Future<Map<String, Object?>> downloadNovels({
+    required List<Map<String, Object?>> items,
+    required bool merge,
+    required String format,
+    String? bookTitle,
+  }) => _invokeDataMap('download.novels', {
+    'items': items,
+    'mode': merge ? 'merge' : 'individual',
+    'format': format,
+    if (bookTitle != null) 'bookTitle': bookTitle,
+  });
+
   // ── Per-Source Search History & Provider Visibility (d8bc2dcf5) ──
 
   Future<Map<String, Object?>> getProviderSearchHistory({
@@ -191,6 +219,7 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
   Future<Map<String, Object?>> collectLocalRankingPresetRust({
     required String presetId,
     String? query,
+
     /// 单次运行页预算；为 null 时由 Rust 读取预设 `collectionConfig.maxPages`（默认 40，钳制 1–200）。
     int? maxPages,
     String mode = 'INCREMENTAL',
