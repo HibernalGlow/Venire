@@ -13,6 +13,7 @@ class PawchiveArtistBridge extends ContentProvider
     implements
         ArtistProvider,
         CreatorCatalogCapability,
+        CreatorWorkSearchCapability,
         CreatorCatalogRefreshable {
   PawchiveArtistBridge(
     this._adapter, {
@@ -92,6 +93,34 @@ class PawchiveArtistBridge extends ContentProvider
       items: sorted.map(_toSummary).toList(growable: false),
       page: query.page,
       hasMore: creators.length >= query.limit,
+    );
+  }
+
+  @override
+  Future<CreatorWorksPage> searchWorks({
+    required String query,
+    CreatorArchiveService service = CreatorArchiveService.all,
+    int page = 1,
+    int limit = 30,
+  }) async {
+    final text = query.trim();
+    if (text.isEmpty) {
+      return const CreatorWorksPage(items: [], offset: 0, hasMore: false);
+    }
+    final result = await _adapter.search(
+      SourceSearchQuery(
+        sourceId: PawchiveSourceAdapter.defaultDescriptor.id,
+        query: text,
+        // SourceSearchQuery 的 page 从 0 起，目录分页从 1 起。
+        page: page <= 0 ? 0 : page - 1,
+        limit: limit,
+        creatorService: service,
+      ),
+    );
+    return CreatorWorksPage(
+      items: result.works,
+      offset: (page <= 0 ? 0 : page - 1) * limit,
+      hasMore: result.works.length >= limit,
     );
   }
 

@@ -7,6 +7,7 @@ import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_source_contracts/venire_source_contracts.dart';
 
 import 'creator_catalog_refreshable.dart';
+import 'creator_list_work_search.dart';
 
 /// Favorite creators supplied by an embedding workspace.
 abstract interface class CreatorListFavorites implements Listenable {
@@ -29,8 +30,8 @@ final class CreatorListWorkFavorites {
 
 /// 创作者列表页（目录 / 收藏），对齐 Venire 顶部可自定义工作区与 M3E / EnergyUI 设计语言。
 ///
-/// 只依赖 [CreatorCatalogCapability] 与 `venire_design_system` 公共组件，
-/// 不依赖 Prisma 原生 UI、Riverpod 或 GoRouter。
+/// 只依赖 [CreatorCatalogCapability]（以及可选的 [CreatorWorkSearchCapability]）
+/// 与 `venire_design_system` 公共组件，不依赖 Prisma 原生 UI、Riverpod 或 GoRouter。
 class CreatorListPage extends StatefulWidget {
   /// 相对时间（"N 天前"）使用的时钟；测试中固定以保证 golden 稳定。
   @visibleForTesting
@@ -40,6 +41,7 @@ class CreatorListPage extends StatefulWidget {
     super.key,
     required this.catalog,
     required this.onOpenCreator,
+    this.onOpenWork,
     this.title = '创作者',
     this.onOpenAccounts,
     this.onBack,
@@ -62,6 +64,10 @@ class CreatorListPage extends StatefulWidget {
   final CreatorCatalogCapability catalog;
   final void Function(BuildContext context, CreatorSummary creator)
   onOpenCreator;
+
+  /// 打开搜索到的作品；为空时不展示「相关作品」区块。
+  final void Function(BuildContext context, MediaWork work, List<MediaWork> all)?
+  onOpenWork;
   final String title;
   final VoidCallback? onOpenAccounts;
   final VoidCallback? onBack;
@@ -98,6 +104,19 @@ class _CreatorListPageState extends State<CreatorListPage> {
   bool _loading = false;
   bool _hasMore = true;
   Object? _error;
+
+  static const int _worksPageSize = 24;
+  final List<MediaWork> _works = [];
+  bool _worksLoading = false;
+  bool _worksHasMore = false;
+  Object? _worksError;
+  int _worksPage = 1;
+  int _worksGeneration = 0;
+
+  /// 目录实现了作品搜索且宿主能打开作品时，搜索才同时覆盖作品。
+  bool get _worksSearchEnabled =>
+      widget.onOpenWork != null &&
+      widget.catalog is CreatorWorkSearchCapability;
 
   List<CreatorSummary> _recommended = const [];
   bool _recommendedLoading = false;
@@ -245,6 +264,13 @@ class _CreatorListPageState extends State<CreatorListPage> {
 
   Future<void> _reload() async {
     _generation++;
+    if (_query.query.trim().isEmpty) {
+      // 清空搜索词时同时收起作品结果，避免残留上一次查询。
+      _worksGeneration++;
+      _works.clear();
+      _worksHasMore = false;
+      _worksError = null;
+    }
     setState(() {
       _items.clear();
       _hasMore = true;
@@ -285,15 +311,67 @@ class _CreatorListPageState extends State<CreatorListPage> {
   void _submitSearch() {
     _searchDebounce?.cancel();
     final text = _searchController.text.trim();
-    if (text == _query.query && _items.isNotEmpty) return;
+    if (text == _query.query && _items.isNotEmpty) {
+      // 画师已加载但仍需补齐作品（例如目录刚支持作品搜索）。
+      if (_worksSearchEnabled && _works.isEmpty && !_worksLoading) {
+        unawaited(_reloadWorks());
+      }
+      return;
+    }
     _query = _query.copyWith(query: text);
     _reload();
+    if (_worksSearchEnabled) unawaited(_reloadWorks());
+  }
+
+  Future<void> _reloadWorks() {
+    _worksGeneration++;
+    _worksPage = 1;
+    _worksHasMore = true;
+    _works.clear();
+    _worksError = null;
+    if (!_worksSearchEnabled || _query.query.trim().isEmpty) {
+      setState(() {});
+      return Future<void>.value();
+    }
+    return _fetchWorks();
+  }
+
+  Future<void> _loadMoreWorks() => _fetchWorks();
+
+  Future<void> _fetchWorks() async {
+    if (!_worksSearchEnabled || _worksLoading || !_worksHasMore) return;
+    final text = _query.query.trim();
+    if (text.isEmpty) return;
+    final gen = _worksGeneration;
+    setState(() => _worksLoading = true);
+    try {
+      final page = await (widget.catalog as CreatorWorkSearchCapability)
+          .searchWorks(
+            query: text,
+            service: _query.service,
+            page: _worksPage,
+            limit: _worksPageSize,
+          );
+      if (!mounted || gen != _worksGeneration) return;
+      final known = {for (final w in _works) w.id};
+      final fresh = page.items.where((w) => known.add(w.id)).toList();
+      setState(() {
+        _works.addAll(fresh);
+        _worksHasMore = page.hasMore;
+        _worksPage++;
+      });
+    } catch (e) {
+      if (mounted && gen == _worksGeneration) setState(() => _worksError = e);
+    } finally {
+      if (mounted && gen == _worksGeneration) setState(() => _worksLoading = false);
+    }
   }
 
   void _setService(CreatorArchiveService s) {
     if (_query.service == s) return;
     _query = _query.copyWith(service: s);
     _reload();
+    if (_worksSearchEnabled) unawaited(_reloadWorks());
   }
 
   void _setSort(CreatorCatalogSort s) {
@@ -306,6 +384,9 @@ class _CreatorListPageState extends State<CreatorListPage> {
       _known[ref] ??
       _hostSummaries[ref] ??
       CreatorSummary(ref: ref, name: ref.creatorId);
+
+  String get _searchHint =>
+      _worksSearchEnabled ? '搜索画师 / 作品…' : '搜索画师…';
 
   List<VenireTopWorkspaceTabOption<_ListTab>> _buildTabOptions() => [
     VenireTopWorkspaceTabOption<_ListTab>(
@@ -376,7 +457,7 @@ class _CreatorListPageState extends State<CreatorListPage> {
       actionSpecs: _buildActionSpecs(),
       tabs: _buildTabOptions(),
       initialSelectedTab: _tab,
-      searchHint: '搜索画师…',
+      searchHint: _searchHint,
       supportsInlineSearch: true,
     );
     if (updated != null && mounted) {
@@ -420,7 +501,7 @@ class _CreatorListPageState extends State<CreatorListPage> {
                     ? (_) => VenireSearchField(
                         key: const ValueKey('creator_list_inline_search'),
                         controller: _searchController,
-                        hintText: '搜索画师…',
+                        hintText: _searchHint,
                         compact: true,
                         onSubmit: _submitSearch,
                       )
@@ -495,7 +576,7 @@ class _CreatorListPageState extends State<CreatorListPage> {
                 VenireSearchField(
                   key: const ValueKey('creator_list_standalone_search'),
                   controller: _searchController,
-                  hintText: '搜索画师…',
+                  hintText: _searchHint,
                   onSubmit: _submitSearch,
                 ),
               if (_showFilters)
@@ -581,6 +662,22 @@ class _CreatorListPageState extends State<CreatorListPage> {
             ),
           ),
         ),
+      if (_worksSearchEnabled && _query.query.trim().isNotEmpty)
+        ...buildCreatorWorkSearchSlivers(
+          context,
+          works: _works,
+          loading: _worksLoading,
+          hasMore: _worksHasMore,
+          error: _worksError,
+          onRetry: _reloadWorks,
+          onLoadMore: _loadMoreWorks,
+          onOpen: (work) => widget.onOpenWork!(
+            context,
+            work,
+            List<MediaWork>.unmodifiable(_works),
+          ),
+          serviceLabel: _serviceLabel,
+        ),
       if (_error != null && _items.isEmpty)
         SliverToBoxAdapter(
           child: Padding(
@@ -595,13 +692,13 @@ class _CreatorListPageState extends State<CreatorListPage> {
           ),
         )
       else if (!_loading && _items.isEmpty)
-        const SliverToBoxAdapter(
+        SliverToBoxAdapter(
           child: Padding(
-            padding: EdgeInsets.all(12),
+            padding: const EdgeInsets.all(12),
             child: VenireEmptyState(
               compact: true,
               icon: Icons.person_search_outlined,
-              title: '没有找到画师',
+              title: _works.isNotEmpty ? '没有匹配的画师' : '没有找到画师',
               subtitle: '换个关键词或平台试试',
             ),
           ),
@@ -611,7 +708,7 @@ class _CreatorListPageState extends State<CreatorListPage> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
             child: VenireSectionHeader(
-              title: '全部画师',
+              title: _query.query.trim().isEmpty ? '全部画师' : '相关画师',
               icon: Icons.people_alt_outlined,
               trailing: VenireBadge(
                 label: '${_items.length}${_hasMore ? '+' : ''}',

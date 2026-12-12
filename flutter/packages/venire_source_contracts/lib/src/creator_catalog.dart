@@ -174,6 +174,19 @@ final class CreatorWorksPage {
   final bool hasMore;
 }
 
+/// 可选能力：按关键词搜索创作者的作品（帖子），让目录搜索同时覆盖画师与作品。
+///
+/// 只实现 [CreatorCatalogCapability] 的目录仍可只搜画师；实现本接口后，
+/// 目录搜索框会在画师结果之外追加「相关作品」。
+abstract interface class CreatorWorkSearchCapability {
+  Future<CreatorWorksPage> searchWorks({
+    required String query,
+    CreatorArchiveService service = CreatorArchiveService.all,
+    int page = 1,
+    int limit = 30,
+  });
+}
+
 /// 与界面无关的创作者目录能力契约（Pawchive / Kemono / Coomer 复用）。
 abstract interface class CreatorCatalogCapability {
   Future<CreatorPage> listCreators({CreatorQuery query = const CreatorQuery()});

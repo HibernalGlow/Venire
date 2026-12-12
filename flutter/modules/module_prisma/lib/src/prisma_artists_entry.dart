@@ -155,6 +155,7 @@ Widget? buildPrismaArtistsCatalog({
         onBack: onBack,
         backTooltip: backTooltip,
         onOpenCreator: openCreator,
+        onOpenWork: openWork,
         hostFavorites: hostFavorites,
         hostWorkFavorites: hostWorkFavorites,
         onOpenAccounts: () => (openAccounts ?? openPrismaAccounts)(context),

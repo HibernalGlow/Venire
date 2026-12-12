@@ -82,6 +82,28 @@ void main() {
         'attachments': [],
       },
     ]);
+    transport.responses['/api/v1/posts'] = jsonEncode([
+      {
+        'id': 'p1',
+        'user': '101',
+        'service': 'fanbox',
+        'title': 'Illustration',
+        'content': 'hello',
+        'published': '2025-01-02T00:00:00',
+        'file': {'name': 'a.png', 'path': '/101/a.png'},
+        'attachments': [],
+      },
+      {
+        'id': 'p2',
+        'user': '101',
+        'service': 'fanbox',
+        'title': 'Video Clip',
+        'content': 'watch',
+        'published': '2025-01-03T00:00:00',
+        'file': {'name': 'clip.mp4', 'path': '/101/clip.mp4'},
+        'attachments': [],
+      },
+    ]);
     transport.responses['/api/v1/fanbox/user/101/tags'] = jsonEncode([
       {'tag': 'original', 'post_count': 5},
     ]);
@@ -142,6 +164,20 @@ void main() {
 
     final texts = await bridge.fetchWorks(ref, filter: CreatorWorkFilter.text);
     expect(texts.items.map((w) => w.id), ['fanbox:101:p3']);
+  });
+
+  test('searchWorks queries posts so directory search covers works', () async {
+    final page = await bridge.searchWorks(query: '  alpha  ', limit: 1);
+    expect(page.items.map((w) => w.id), ['fanbox:101:p1', 'fanbox:101:p2']);
+    expect(page.offset, 0);
+    expect(page.hasMore, isTrue);
+
+    final second = await bridge.searchWorks(query: 'alpha', page: 2, limit: 2);
+    expect(second.offset, 2);
+
+    final blank = await bridge.searchWorks(query: '   ');
+    expect(blank.items, isEmpty);
+    expect(blank.hasMore, isFalse);
   });
 
   test('watchFavorites and toggleFavorite emit updates', () async {
