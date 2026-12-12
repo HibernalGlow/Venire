@@ -240,23 +240,22 @@ class _VenireDiagnosticsCenterViewState
           widget.headerExtra!,
         ],
         const SizedBox(height: 14),
-        SegmentedButton<int>(
+        ConnectedButtonGroup.singleSelect<int>(
           key: const ValueKey('diag_center_tab_switcher'),
-          segments: const [
-            ButtonSegment<int>(
+          selected: _tabIndex,
+          onChanged: (value) => setState(() => _tabIndex = value),
+          options: const [
+            ConnectedButtonOption<int>(
               value: 0,
               icon: GlyphIcon(AppGlyphs.speed, size: 18),
               label: Text('性能监控中心'),
             ),
-            ButtonSegment<int>(
+            ConnectedButtonOption<int>(
               value: 1,
               icon: GlyphIcon(AppGlyphs.code, size: 18),
               label: Text('Rust + Flutter 日志'),
             ),
           ],
-          selected: {_tabIndex},
-          onSelectionChanged: (values) =>
-              setState(() => _tabIndex = values.single),
         ),
         const SizedBox(height: 14),
         if (_tabIndex == 0)
@@ -544,13 +543,10 @@ class _VenireDiagnosticsCenterViewState
                       const SizedBox(height: 6),
                       ClipRRect(
                         borderRadius: BorderRadius.circular(999),
-                        child: LinearProgressIndicator(
-                          value: snap.memory.imageCacheBytesRatio.clamp(
+                        child: M3EProgressIndicator.linear(value: snap.memory.imageCacheBytesRatio.clamp(
                             0.0,
                             1.0,
-                          ),
-                          minHeight: 8,
-                        ),
+                          ), strokeWidth: 8),
                       ),
                       if (snap.memory.rustEngine.available &&
                           snap.memory.rustEngine.extraStats.isNotEmpty) ...[
@@ -712,13 +708,10 @@ class _VenireDiagnosticsCenterViewState
                     key: const ValueKey('diag_log_search_input'),
                     controller: _searchCtrl,
                     onChanged: (v) => setState(() => _query = v),
-                    decoration: InputDecoration(
-                      isDense: true,
+                    decoration: venireInputDecoration(
+                      context,
                       prefixIcon: const GlyphIcon(AppGlyphs.search, size: 18),
                       hintText: '过滤关键词（如 400、bookmark、pixiv、RPC）...',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
                     ),
                   ),
                 ),
@@ -1068,7 +1061,7 @@ class _LogEntryTile extends StatelessWidget {
     return Column(
       children: [
         if (showDivider)
-          Divider(
+          VenireDivider(
             height: 1,
             color: scheme.outlineVariant.withValues(alpha: 0.35),
           ),

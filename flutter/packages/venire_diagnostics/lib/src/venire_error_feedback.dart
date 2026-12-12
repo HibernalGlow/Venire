@@ -25,33 +25,28 @@ abstract final class VenireErrorFeedback {
       message: title,
       tag: tag,
     );
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    if (messenger == null) return;
     final cleanError = VenireLogSanitizer.sanitize(
       error.toString(),
       maxLength: 220,
     );
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        duration: duration,
-        behavior: SnackBarBehavior.floating,
-        content: Text('$title：$cleanError', maxLines: 3, overflow: TextOverflow.ellipsis),
-        action: SnackBarAction(
-          label: '日志/截图',
-          onPressed: () {
-            if (!context.mounted) return;
-            unawaited(
-              showFeedbackSheet(
-                context,
-                title: title,
-                error: error,
-                stackTrace: stackTrace,
-              ),
-            );
-          },
-        ),
-      ),
+    CalmToast.show(
+      context,
+      title: title,
+      description: cleanError,
+      tone: CalmTone.danger,
+      duration: duration,
+      actionLabel: '日志/截图',
+      onAction: () {
+        if (!context.mounted) return;
+        unawaited(
+          showFeedbackSheet(
+            context,
+            title: title,
+            error: error,
+            stackTrace: stackTrace,
+          ),
+        );
+      },
     );
   }
 
@@ -98,12 +93,10 @@ abstract final class VenireErrorFeedback {
     await VenireLogHub.instance.syncRustLogs();
     if (!context.mounted) return;
 
-    await showModalBottomSheet<void>(
+    await VenireAdaptiveSheet.show<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (sheetCtx) => _VenireErrorFeedbackSheet(
+      fitsContent: true,
+      builder: (sheetCtx, _) => _VenireErrorFeedbackSheet(
         title: title,
         error: error,
         stackTrace: stackTrace,
