@@ -188,6 +188,36 @@ class _FakeTransport implements VideoTransport {
 }
 
 void main() {
+  test('video UI bindings dispatch only to the current playback owner', () {
+    final scope = ActiveVideoScope.instance;
+    final oldOwner = ReaderVideoController(
+      host: _FakeHost(),
+      progressKey: 'old',
+    );
+    final newOwner = ReaderVideoController(
+      host: _FakeHost(),
+      progressKey: 'new',
+    );
+    final actions = <String>[];
+    addTearDown(() {
+      scope.release(oldOwner);
+      scope.release(newOwner);
+      oldOwner.dispose();
+      newOwner.dispose();
+    });
+    scope.claim(oldOwner, onUiAction: (id) => actions.add('old:$id'));
+    scope.claim(newOwner, onUiAction: (id) => actions.add('new:$id'));
+    scope.release(oldOwner);
+    expect(dispatchVideoAction(BindingVideoAction.toggleFullscreen), isTrue);
+    expect(dispatchVideoAction(BindingVideoAction.toggleControls), isTrue);
+    expect(actions, [
+      'new:video.toggle-fullscreen',
+      'new:video.toggle-controls',
+    ]);
+  });
+
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Contracts, Controller, Playlist & History', () {

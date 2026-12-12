@@ -58,6 +58,8 @@ class VideoLabels {
     this.subBottom = 'Bottom margin',
     this.subLargeYellow = 'Large yellow',
     this.cannotPlay = 'Unable to play media',
+    this.switchToRossi = 'Switch to Rossi',
+    this.switchToFushi = 'Switch to Fushi',
     this.noBytes = 'No playable bytes or path',
     this.notAvailable = '—',
     this.duration = 'Duration',
@@ -124,6 +126,8 @@ class VideoLabels {
   final String subBottom;
   final String subLargeYellow;
   final String cannotPlay;
+  final String switchToRossi;
+  final String switchToFushi;
   final String noBytes;
   final String notAvailable;
   final String duration;
@@ -171,18 +175,27 @@ class ActiveVideoScope {
   final StreamController<String> _uiActions =
       StreamController<String>.broadcast();
 
+  ValueChanged<String>? _onUiAction;
+
   Stream<String> get uiActions => _uiActions.stream;
 
   void publishUiAction(String actionId) {
+    _onUiAction?.call(actionId);
     if (!_uiActions.isClosed) _uiActions.add(actionId);
   }
 
-  void claim(ReaderVideoController controller) {
+  void claim(
+    ReaderVideoController controller, {
+    ValueChanged<String>? onUiAction,
+  }) {
+    _onUiAction = onUiAction;
     _controller.value = controller;
   }
 
   void release(ReaderVideoController controller) {
-    if (identical(_controller.value, controller)) _controller.value = null;
+    if (!identical(_controller.value, controller)) return;
+    _onUiAction = null;
+    _controller.value = null;
   }
 }
 

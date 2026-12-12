@@ -469,6 +469,11 @@ void main() {
       });
 
       final portState = ChangeNotifier();
+      Duration? fushiResumeAt;
+      bool? fushiAutoplay;
+      var fushiOpens = 0;
+      var fushiCloses = 0;
+      var fushiPauses = 0;
       final fushiAdapter = FushiHostMediaAdapter(
         portFactory: () => FushiVideoControllerPort(
           listenable: portState,
@@ -477,16 +482,29 @@ void main() {
           readDurationMs: () => 30000,
           readSpeed: () => 1.0,
           readSubtitleDelayMs: () => 0,
-          onOpen: (_, {resumeAt, autoplay = true, hardwareDecode = true, deinterlace = false, headers = const {}}) async {},
-          onClose: () async {},
+          onOpen:
+              (
+                _, {
+                resumeAt,
+                autoplay = true,
+                hardwareDecode = true,
+                deinterlace = false,
+                headers = const {},
+              }) async {
+                fushiOpens++;
+                fushiResumeAt = resumeAt;
+                fushiAutoplay = autoplay;
+              },
+          onClose: () async => fushiCloses++,
           onPlay: () async {},
-          onPause: () async {},
+          onPause: () async => fushiPauses++,
           onSeekMs: (_) async {},
         ),
       );
 
       final tmpDir = Directory.systemTemp.createTempSync('venire-switch-test');
-      final videoFile = File('${tmpDir.path}/clip.mp4')..writeAsBytesSync(<int>[1, 2]);
+      final videoFile = File('${tmpDir.path}/clip.mp4')
+        ..writeAsBytesSync(<int>[1, 2]);
       addTearDown(() async {
         if (tmpDir.existsSync()) tmpDir.deleteSync(recursive: true);
         portState.dispose();
@@ -518,7 +536,8 @@ void main() {
       Future<void> waitForBackend(String expectedId) async {
         for (var i = 0; i < 30; i++) {
           if (ActiveVideoScope.instance.controller?.snapshot.backendId ==
-              expectedId) {
+                  expectedId &&
+              (expectedId != 'fushi.host_port' || fushiOpens > 0)) {
             return;
           }
           await tester.runAsync(
@@ -536,6 +555,8 @@ void main() {
       );
       expect(rossiTransports, hasLength(1));
       expect(rossiTransports.first.isClosed, isFalse);
+      await rossiTransports.first.seek(const Duration(seconds: 21));
+      await tester.pump();
 
       await tester.pumpWidget(
         MaterialApp(
@@ -558,6 +579,11 @@ void main() {
         ActiveVideoScope.instance.controller?.snapshot.backendId,
         'fushi.host_port',
       );
+      await tester.pump();
+      expect(fushiOpens, 1);
+      expect(fushiResumeAt, const Duration(seconds: 21));
+      expect(fushiAutoplay, isFalse);
+      expect(fushiPauses, 0);
 
       await tester.pumpWidget(
         MaterialApp(
@@ -580,10 +606,13 @@ void main() {
         'rossi.test',
       );
       expect(rossiTransports, hasLength(2));
+      expect(fushiCloses, 1);
       expect(rossiTransports.last.isClosed, isFalse);
 
       await tester.pumpWidget(const SizedBox.shrink());
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
       await tester.pump(const Duration(seconds: 1));
     },
   );

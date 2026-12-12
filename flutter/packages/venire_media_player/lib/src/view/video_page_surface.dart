@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:fushi_video_player/fushi_video_player.dart';
@@ -24,6 +25,7 @@ import 'package:venire_media_player/src/service/video_waveform_service.dart';
 import 'package:venire_media_player/src/subtitle/video_subtitle.dart';
 import 'package:venire_media_player/src/view/active_video_scope.dart';
 import 'package:venire_media_player/src/view/media_history_sheet.dart';
+import 'package:venire_media_player/src/view/media_playlist_sheet.dart';
 import 'package:venire_media_player/src/view/reader_video_controls_scope.dart';
 import 'package:venire_media_player/src/view/video_control_overlay.dart';
 import 'package:venire_media_player/src/view/video_info_sheet.dart';
@@ -128,6 +130,9 @@ class VideoPageSurface extends StatefulWidget {
     this.enableZoomPan = true,
     this.enableFramePreview = true,
     this.backend,
+    this.onBackendChanged,
+    this.onControlsPinnedChanged,
+    this.participatesInReaderBindings = true,
   });
 
   final VideoPageTarget target;
@@ -156,6 +161,11 @@ class VideoPageSurface extends StatefulWidget {
   final bool enableZoomPan;
   final bool enableFramePreview;
   final MediaPlayerBackend? backend;
+  final ValueChanged<MediaPlayerBackendKind>? onBackendChanged;
+  final ValueChanged<bool>? onControlsPinnedChanged;
+
+  /// Whether this surface owns global host bindings while it is active.
+  final bool participatesInReaderBindings;
 
   @override
   State<VideoPageSurface> createState() => _VideoPageSurfaceState();
@@ -188,7 +198,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
   final FocusNode _activation = FocusNode();
   List<SubtitleCandidate> _sidecarSubtitles = const <SubtitleCandidate>[];
   String? _materializedPath;
-  StreamSubscription<String>? _uiSub;
+  ReaderVideoSnapshot? _switchSnapshot;
   bool _claimed = false;
   ReaderVideoControlsScope? _bottomControlsScope;
   final Object _scrubPanel = Object();
@@ -202,7 +212,9 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     final controller = _controller;
     if (controller == null || _claimed) return;
     _claimed = true;
-    ActiveVideoScope.instance.claim(controller);
+    if (widget.participatesInReaderBindings) {
+      ActiveVideoScope.instance.claim(controller, onUiAction: _onUiAction);
+    }
     widget.onActiveChanged?.call(true);
   }
 
@@ -211,7 +223,9 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     _claimed = false;
     _bottomControlsScope?.slot.release(this);
     final controller = _controller;
-    if (controller != null) ActiveVideoScope.instance.release(controller);
+    if (controller != null && widget.participatesInReaderBindings) {
+      ActiveVideoScope.instance.release(controller);
+    }
     widget.onActiveChanged?.call(false);
   }
 
@@ -245,7 +259,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final scope = ReaderVideoControlsScope.of(context);
-    if (_bottomControlsScope?.slot != scope?.slot) {
+    if (_bottomControlsScope?.slot != scope?.slot || scope?.enabled != true) {
       _bottomControlsScope?.slot.release(this);
     }
     _bottomControlsScope = scope;
@@ -254,10 +268,26 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
   @override
   void didUpdateWidget(VideoPageSurface oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.target.entryName != widget.target.entryName ||
+    final targetChanged =
+        oldWidget.target.entryName != widget.target.entryName ||
         oldWidget.target.sourcePath != widget.target.sourcePath ||
+        oldWidget.target.progressKey != widget.target.progressKey ||
+        !mapEquals(oldWidget.target.headers, widget.target.headers);
+    final backendChanged =
         oldWidget.settings.playerBackend != widget.settings.playerBackend ||
-        oldWidget.backend?.backendId != widget.backend?.backendId ||
+        oldWidget.backend?.backendId != widget.backend?.backendId;
+    if (targetChanged) {
+      _switchSnapshot = null;
+    } else if (backendChanged) {
+      final snapshot = _controller?.snapshot;
+      if (snapshot != null &&
+          snapshot.duration > Duration.zero &&
+          snapshot.phase != VideoEnginePhase.failed) {
+        _switchSnapshot = snapshot;
+      }
+    }
+    if (targetChanged ||
+        backendChanged ||
         oldWidget.settings.hardwareDecode != widget.settings.hardwareDecode ||
         oldWidget.settings.deinterlace != widget.settings.deinterlace) {
       _resetForNewTarget();
@@ -295,48 +325,48 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     if (!_isCurrent(generation)) return;
     final target = widget.target;
     final settings = widget.settings;
-    resetVideoSubtitleActionState();
-    final backend =
-        widget.backend ??
-        resolveMediaPlayerBackend(
-          kind: settings.playerBackend,
-          hardwareDecode: settings.hardwareDecode,
-          deinterlace: settings.deinterlace,
-        );
-    if (backend is MpvMediaPlayerBackend ||
-        backend is FushiExtractedMediaBackend ||
-        backend is FushiCompatMediaBackend) {
-      MediaKit.ensureInitialized();
-    }
-    final transport = _transport = backend.createTransport();
-    if (transport is MpvVideoTransport) {
-      transport.tracksRevision.addListener(_onTracksChanged);
-      transport.videoController;
-    } else if (transport is FushiHostVideoTransport) {
-      transport.videoController;
-    }
-    final controller = ReaderVideoController(
-      host: this,
-      progressKey: widget.target.progressKey,
-      transport: transport,
-      backendId: backend.backendId,
-      playlist: widget.playlist,
-      currentPlaylistIndex: widget.currentPlaylistIndex,
-      onPlaylistItemRequested: widget.onPlaylistItemRequested,
-      rateRuntime: (
-        min: widget.settings.minRate,
-        max: widget.settings.maxRate,
-        step: widget.settings.rateStep,
-      ),
-    );
-    _controller = controller;
-    _observedPlaying = controller.snapshot.playing;
-    controller.addListener(_onPlaybackChanged);
-    _uiSub ??= ActiveVideoScope.instance.uiActions.listen(_onUiAction);
-    if (widget.active) _claimActive();
-    setState(() {});
-
+    final switchSnapshot = _switchSnapshot;
     try {
+      resetVideoSubtitleActionState();
+      final backend =
+          widget.backend ??
+          resolveMediaPlayerBackend(
+            kind: settings.playerBackend,
+            hardwareDecode: settings.hardwareDecode,
+            deinterlace: settings.deinterlace,
+          );
+      if (backend is MpvMediaPlayerBackend ||
+          backend is FushiExtractedMediaBackend ||
+          backend is FushiCompatMediaBackend) {
+        MediaKit.ensureInitialized();
+      }
+      final transport = _transport = backend.createTransport();
+      if (transport is MpvVideoTransport) {
+        transport.tracksRevision.addListener(_onTracksChanged);
+        transport.videoController;
+      } else if (transport is FushiHostVideoTransport) {
+        transport.videoController;
+      }
+      final controller = ReaderVideoController(
+        host: this,
+        progressKey: widget.target.progressKey,
+        transport: transport,
+        backendId: backend.backendId,
+        playlist: widget.playlist,
+        currentPlaylistIndex: widget.currentPlaylistIndex,
+        onPlaylistItemRequested: widget.onPlaylistItemRequested,
+        rateRuntime: (
+          min: widget.settings.minRate,
+          max: widget.settings.maxRate,
+          step: widget.settings.rateStep,
+        ),
+      );
+      _controller = controller;
+      _observedPlaying = controller.snapshot.playing;
+      controller.addListener(_onPlaybackChanged);
+      if (widget.active) _claimActive();
+      setState(() {});
+
       final resolved = await _resolvePlayablePath(target);
       if (!_isCurrent(generation)) return;
       if (resolved == null) {
@@ -360,7 +390,9 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
       );
       if (!_isCurrent(generation)) return;
       final Duration? resumeAt;
-      if (settings.playerBackend == MediaPlayerBackendKind.fushi &&
+      if (switchSnapshot != null) {
+        resumeAt = switchSnapshot.currentTime;
+      } else if (settings.playerBackend == MediaPlayerBackendKind.fushi &&
           saved != null) {
         final resumeMs = resolveEpisodeStart(
           EpisodeStartIntent.initialOpen,
@@ -375,9 +407,9 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
         uri,
         options: VideoOpenOptions(
           autoplay:
-              widget.settings.autoplay &&
               widget.active &&
-              saved?.isFinished != true,
+              (switchSnapshot?.playing ??
+                  (widget.settings.autoplay && saved?.isFinished != true)),
           resumeAt: resumeAt,
           hardwareDecode: widget.settings.hardwareDecode,
           deinterlace: widget.settings.deinterlace,
@@ -387,7 +419,18 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
       );
       if (!_isCurrent(generation)) return;
       if (!widget.active) await transport.pause();
-      await controller.setVolume(widget.settings.volumePercent / 100);
+      if (!_isCurrent(generation)) return;
+      await controller.setVolume(
+        switchSnapshot?.volume ?? widget.settings.volumePercent / 100,
+      );
+      if (switchSnapshot != null) {
+        await controller.setPlaybackRate(switchSnapshot.playbackRate);
+        await controller.setLoopMode(switchSnapshot.loopMode);
+        if (switchSnapshot.seekMode) controller.toggleSeekMode();
+        if (switchSnapshot.muted && !controller.snapshot.muted) {
+          await controller.toggleMute();
+        }
+      }
       await transport.setFilter(_filter);
       await transport.setSubtitleStyle(_subtitleStyle);
       if (!_isCurrent(generation)) return;
@@ -396,9 +439,14 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
         if (!_isCurrent(generation)) return;
         unawaited(_loadWaveform(resolved));
       }
+      if (controller.snapshot.phase != VideoEnginePhase.failed) {
+        _switchSnapshot = null;
+      }
       _armHideTimer();
-    } catch (e) {
-      if (_isCurrent(generation)) setState(() => _error = e.toString());
+    } catch (_) {
+      if (_isCurrent(generation)) {
+        setState(() => _error = widget.labels.cannotPlay);
+      }
     }
   }
 
@@ -466,6 +514,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
   VideoWaveformStrip _waveform = VideoWaveformStrip.empty;
 
   Future<void> _loadWaveform(String path) async {
+    final generation = _generation;
     final controller = _controller;
     if (controller == null) return;
     var duration = controller.snapshot.duration;
@@ -477,7 +526,9 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     }
     if (duration <= Duration.zero) return;
     final strip = await VideoWaveformService.instance.stripFor(path, duration);
-    if (!mounted || _materializedPath != path || strip.isEmpty) return;
+    if (!_isCurrent(generation) || _materializedPath != path || strip.isEmpty) {
+      return;
+    }
     setState(() => _waveform = strip);
   }
 
@@ -571,12 +622,17 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     _activeSidecarId = null;
     _waveform = VideoWaveformStrip.empty;
     _canvasTransform.value = Matrix4.identity();
-    _startup = () async {
-      await previousStartup;
-      await previewClosed;
-      await previousTransport?.close();
-      if (_isCurrent(generation)) await _start(generation);
-    }();
+    _startup =
+        () async {
+          await previousStartup;
+          try {
+            await previewClosed;
+          } finally {
+            await previousTransport?.close();
+          }
+        }().onError((_, _) {}).then((_) async {
+          if (_isCurrent(generation)) await _start(generation);
+        });
   }
 
   @override
@@ -684,7 +740,6 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     _controlsState.dispose();
     _canvasTransform.dispose();
     _activation.dispose();
-    unawaited(_uiSub?.cancel());
     final controller = _controller;
     _releaseInactive();
     controller?.removeListener(_onPlaybackChanged);
@@ -693,11 +748,16 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     final transport = _transport;
     _detachTracksListener(transport);
     final previewClosed = _preview?.dispose();
-    unawaited(() async {
-      await startup;
-      await previewClosed;
-      await transport?.close();
-    }());
+    unawaited(
+      () async {
+        await startup;
+        try {
+          await previewClosed;
+        } finally {
+          await transport?.close();
+        }
+      }().onError((_, _) {}),
+    );
     super.dispose();
   }
 

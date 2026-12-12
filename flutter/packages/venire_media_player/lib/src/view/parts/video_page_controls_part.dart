@@ -4,7 +4,11 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
   void _togglePin() {
     _updateState(() => _pinned = !_pinned);
     _revealControls();
-    unawaited(_persistPinned(_pinned));
+    if (widget.onControlsPinnedChanged case final callback?) {
+      callback(_pinned);
+    } else if (widget.participatesInReaderBindings) {
+      unawaited(_persistPinned(_pinned));
+    }
   }
 
   Future<void> _persistPinned(bool value) async {
@@ -20,7 +24,7 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
   void _publishBottomControls(bool visible) {
     final scope = _bottomControlsScope;
     final controller = _controller;
-    if (scope == null || controller == null) return;
+    if (scope == null || !scope.enabled || controller == null) return;
     if (!widget.active) {
       scope.slot.release(this);
       return;
@@ -75,18 +79,60 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
       onSubtitleStyleChanged: (next) {
         _updateState(() => _subtitleStyle = next);
         transport.setSubtitleStyle(next);
-        unawaited(_persistSubtitleStyle(next));
+        if (widget.participatesInReaderBindings) {
+          unawaited(_persistSubtitleStyle(next));
+        }
       },
       onTogglePin: _togglePin,
       onScreenshot: _screenshot,
       onFullscreen: widget.onFullscreen,
       onTogglePip: () => _updateState(() => _pip = !_pip),
       onOpenInfo: _showInfo,
-      onOpenPlaylist: widget.onOpenPlaylist,
+      onOpenPlaylist:
+          widget.onOpenPlaylist ??
+          () => showMediaPlaylistSheet(
+            context,
+            items: snapshot.playlist,
+            currentIndex: snapshot.currentPlaylistIndex,
+            onSelected: (index) => controller.selectPlaylistIndex(index),
+            labels: widget.labels,
+          ),
       onOpenHistory: widget.onOpenHistory ?? _showHistorySheet,
       extraSubtitleTracks: _subtitleOptions,
       onSubtitleSelected: _chooseSubtitle,
       waveform: _waveform,
+    );
+  }
+
+  Widget _withBackendSwitch(Widget child, {required bool visible}) {
+    final onChanged = widget.onBackendChanged;
+    if (onChanged == null) return child;
+    final next = widget.settings.playerBackend == MediaPlayerBackendKind.rossi
+        ? MediaPlayerBackendKind.fushi
+        : MediaPlayerBackendKind.rossi;
+    final label = next == MediaPlayerBackendKind.rossi
+        ? widget.labels.switchToRossi
+        : widget.labels.switchToFushi;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        child,
+        if (widget.active && visible)
+          PositionedDirectional(
+            top: 8,
+            end: 8,
+            child: VenireExpressiveThemeBridge(
+              child: M3EIconButton(
+                tooltip: label,
+                semanticLabel: label,
+                variant: M3EIconButtonVariant.tonal,
+                size: M3EIconButtonSize.xs,
+                icon: VenireAutoGlyphIcon.fromIconData(Icons.swap_horiz),
+                onPressed: () => onChanged(next),
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -101,33 +147,39 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
     final colors = theme.colorScheme;
 
     if (_error != null) {
-      return ColoredBox(
-        color: colors.surface,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              _error!,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colors.onSurfaceVariant,
+      return _withBackendSwitch(
+        ColoredBox(
+          color: colors.surface,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                _error!,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
               ),
-              textAlign: TextAlign.center,
             ),
           ),
         ),
+        visible: true,
       );
     }
     if (controller == null || transport == null) {
-      return ColoredBox(
-        color: colors.surface,
-        child: Center(
-          child: VenireExpressiveThemeBridge(
-            child: M3ELoadingIndicator(
-              color: colors.primary,
-              semanticLabel: widget.labels.play,
+      return _withBackendSwitch(
+        ColoredBox(
+          color: colors.surface,
+          child: Center(
+            child: VenireExpressiveThemeBridge(
+              child: M3ELoadingIndicator(
+                color: colors.primary,
+                semanticLabel: widget.labels.play,
+              ),
             ),
           ),
         ),
+        visible: true,
       );
     }
 
@@ -148,66 +200,69 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
                   _pinned ||
                   _panelsOpen.value;
               _publishBottomControls(showControls);
-              return Stack(
-                fit: StackFit.expand,
-                children: <Widget>[
-                  if (!_pip) videoBody!,
-                  if (snapshot.phase == VideoEnginePhase.prerolling &&
-                      snapshot.duration <= Duration.zero)
-                    Center(
-                      child: VenireExpressiveThemeBridge(
-                        child: M3ELoadingIndicator(
-                          color: colors.primary,
-                          semanticLabel: widget.labels.play,
-                        ),
-                      ),
-                    ),
-                  if (snapshot.phase == VideoEnginePhase.failed)
-                    ColoredBox(
-                      color: colors.surface,
-                      child: Center(
-                        child: Text(
-                          snapshot.failureReason ?? widget.labels.cannotPlay,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: colors.onSurfaceVariant,
+              return _withBackendSwitch(
+                Stack(
+                  fit: StackFit.expand,
+                  children: <Widget>[
+                    if (!_pip) videoBody!,
+                    if (snapshot.phase == VideoEnginePhase.prerolling &&
+                        snapshot.duration <= Duration.zero)
+                      Center(
+                        child: VenireExpressiveThemeBridge(
+                          child: M3ELoadingIndicator(
+                            color: colors.primary,
+                            semanticLabel: widget.labels.play,
                           ),
                         ),
                       ),
-                    ),
-                  if (_bottomControlsScope == null)
-                    Positioned(
-                      left: 12,
-                      right: 12,
-                      bottom: 12,
-                      child: IgnorePointer(
-                        ignoring: !showControls,
-                        child: ExcludeFocus(
-                          excluding: !showControls,
-                          child: AnimatedOpacity(
-                            key: const ValueKey('video-controls-visibility'),
-                            opacity: showControls ? 1 : 0,
-                            duration: reduceMotion
-                                ? Duration.zero
-                                : const Duration(milliseconds: 200),
-                            curve: Curves.easeOutCubic,
-                            child: Align(
-                              alignment: Alignment.bottomCenter,
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 1080,
-                                ),
-                                child: _buildVideoControls(
-                                  embedded: false,
-                                  visible: showControls,
+                    if (snapshot.phase == VideoEnginePhase.failed)
+                      ColoredBox(
+                        color: colors.surface,
+                        child: Center(
+                          child: Text(
+                            widget.labels.cannotPlay,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (_bottomControlsScope?.enabled != true)
+                      Positioned(
+                        left: 12,
+                        right: 12,
+                        bottom: 12,
+                        child: IgnorePointer(
+                          ignoring: !showControls,
+                          child: ExcludeFocus(
+                            excluding: !showControls,
+                            child: AnimatedOpacity(
+                              key: const ValueKey('video-controls-visibility'),
+                              opacity: showControls ? 1 : 0,
+                              duration: reduceMotion
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 200),
+                              curve: Curves.easeOutCubic,
+                              child: Align(
+                                alignment: Alignment.bottomCenter,
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 1080,
+                                  ),
+                                  child: _buildVideoControls(
+                                    embedded: false,
+                                    visible: showControls,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  if (_pip) videoBody!,
-                ],
+                    if (_pip) videoBody!,
+                  ],
+                ),
+                visible: showControls,
               );
             },
           ),
