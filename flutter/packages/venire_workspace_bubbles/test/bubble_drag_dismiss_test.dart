@@ -73,4 +73,114 @@ void main() {
 
     expect(dismissed, ['ws-1']);
   });
+
+  testWidgets('嵌入右侧分屏泳道时拖动关闭区锚定在气泡旁而非窗口最左侧', (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = WorkspaceBubbleController();
+    addTearDown(controller.dispose);
+    controller.openArtist(artistId: '1', artistName: '画师A');
+    final dismissed = <String>[];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Row(
+            children: [
+              const SizedBox(width: 600),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: SidebarWorkspaceBubbles(
+                    controller: controller,
+                    sidebarExpanded: false,
+                    onSelectWorkspace: controller.selectWorkspace,
+                    onDismissWorkspace: dismissed.add,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final bubble = find.byKey(const ValueKey('sidebar_workspace_bubble_ws-1'));
+    expect(bubble, findsOneWidget);
+
+    final bubbleRect = tester.getRect(bubble);
+    final gesture = await tester.startGesture(bubbleRect.center);
+    await gesture.moveBy(const Offset(-24, 0));
+    await tester.pump();
+
+    final zoneFinder = find.byKey(
+      const ValueKey('workspace_bubble_dismiss_zone'),
+    );
+    expect(zoneFinder, findsOneWidget);
+    final zoneRect = tester.getRect(zoneFinder);
+    expect(zoneRect.left, greaterThan(300));
+    expect(bubbleRect.left - zoneRect.right, closeTo(20, 4));
+    expect(zoneRect.width, greaterThanOrEqualTo(180));
+
+    await gesture.moveBy(const Offset(-80, 0));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(dismissed, ['ws-1']);
+  });
+
+  testWidgets('向上拖动关闭区锚定在气泡上方而非窗口顶部边缘', (tester) async {
+    tester.view.physicalSize = const Size(800, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    var dismissed = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 32),
+              child: WorkspaceBubbleDragDismiss(
+                key: const ValueKey('bottom_drag_bubble'),
+                direction: WorkspaceBubbleDismissDirection.up,
+                onDismiss: () => dismissed = true,
+                feedbackBuilder: (_) => const SizedBox(width: 44, height: 44),
+                child: const SizedBox(width: 44, height: 44),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final bubble = find.byKey(const ValueKey('bottom_drag_bubble'));
+    final bubbleRect = tester.getRect(bubble);
+    final gesture = await tester.startGesture(bubbleRect.center);
+    await gesture.moveBy(const Offset(0, -24));
+    await tester.pump();
+
+    final zoneFinder = find.byKey(
+      const ValueKey('workspace_bubble_dismiss_zone'),
+    );
+    expect(zoneFinder, findsOneWidget);
+    final zoneRect = tester.getRect(zoneFinder);
+    expect(zoneRect.top, greaterThan(500));
+    expect(bubbleRect.top - zoneRect.bottom, closeTo(20, 4));
+
+    await gesture.moveBy(const Offset(0, -80));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(dismissed, isTrue);
+  });
 }

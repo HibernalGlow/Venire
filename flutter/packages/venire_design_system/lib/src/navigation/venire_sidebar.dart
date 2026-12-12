@@ -118,6 +118,8 @@ class VenireSidebar extends StatefulWidget {
     this.workspaceConfig,
     this.headerBuilder,
     this.footerBuilder,
+    this.autoCompactDestinations = false,
+    this.footerEstimatedHeight = 0.0,
   });
 
   final List<VenireSidebarDestination> destinations;
@@ -145,6 +147,12 @@ class VenireSidebar extends StatefulWidget {
   final VenireSidebarWorkspaceConfig? workspaceConfig;
   final Widget Function(BuildContext context, double progress)? headerBuilder;
   final Widget Function(BuildContext context, double progress)? footerBuilder;
+
+  /// 侧栏展开且纵向空间不足时，自动将顶部主导航项切换为紧凑横排图标网格（优先 2 排），释放空间给底部插槽（如工作区气泡）。
+  final bool autoCompactDestinations;
+
+  /// 底部 `footerBuilder` 期望占用的纵向高度估算值，用于判断是否触发紧凑横排导航。
+  final double footerEstimatedHeight;
 
   @override
   State<VenireSidebar> createState() => _VenireSidebarState();

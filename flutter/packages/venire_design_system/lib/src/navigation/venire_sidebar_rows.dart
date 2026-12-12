@@ -724,3 +724,185 @@ class _VenireSidebarOverlay extends StatelessWidget {
     );
   }
 }
+
+/// 侧栏展开态纵向空间不足时的紧凑横排图标网格（5-8 项自动均分为 2 排，<=4 项 1 排，>8 项每排 4 个）。
+class _CompactDestinationGrid extends StatelessWidget {
+  const _CompactDestinationGrid({
+    required this.entries,
+    required this.selectedIndex,
+    required this.geo,
+    required this.colors,
+    required this.onSelected,
+  });
+
+  final List<({int index, VenireSidebarDestination dest})> entries;
+  final int selectedIndex;
+  final _SidebarGeometry geo;
+  final _SidebarColors colors;
+  final ValueChanged<int> onSelected;
+
+  int get _columns {
+    final count = entries.length;
+    if (count <= 4) return math.max(1, count);
+    if (count <= 8) return (count / 2).ceil();
+    return 4;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cols = _columns;
+    final rows = <List<({int index, VenireSidebarDestination dest})>>[];
+    for (var i = 0; i < entries.length; i += cols) {
+      rows.add(entries.sublist(i, math.min(i + cols, entries.length)));
+    }
+
+    return Padding(
+      key: const ValueKey('venire_sidebar_compact_grid'),
+      padding: EdgeInsets.symmetric(
+        horizontal: geo.sideInset,
+        vertical: _kSidebarItemGap,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var r = 0; r < rows.length; r++) ...[
+            if (r > 0) const SizedBox(height: _kSidebarItemGap),
+            Row(
+              children: [
+                for (var c = 0; c < cols; c++) ...[
+                  if (c > 0) const SizedBox(width: _kSidebarItemGap),
+                  Expanded(
+                    child: c < rows[r].length
+                        ? _CompactGridTile(
+                            entry: rows[r][c],
+                            selected:
+                                !rows[r][c].dest.isAction &&
+                                rows[r][c].index == selectedIndex,
+                            colors: colors,
+                            onTap: () => onSelected(rows[r][c].index),
+                          )
+                        : const SizedBox(height: _kSidebarItemSize),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CompactGridTile extends StatelessWidget {
+  const _CompactGridTile({
+    required this.entry,
+    required this.selected,
+    required this.colors,
+    required this.onTap,
+  });
+
+  final ({int index, VenireSidebarDestination dest}) entry;
+  final bool selected;
+  final _SidebarColors colors;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final dest = entry.dest;
+    final family = colors.isEnergy
+        ? VenireEnergyAccentFamily.forIndex(entry.index)
+        : null;
+    final isEnergySelected = colors.isEnergy && selected;
+    final accent = family?.topColor ?? colors.energyAccent;
+    final highlight = family?.highlightColor ?? colors.energyHighlight;
+    final iconColor = colors.isEnergy && family != null
+        ? (selected
+              ? (colors.isDark ? family.midColor : family.topColor)
+              : family.restingTint(
+                  colors.icon,
+                  colors.isDark ? Brightness.dark : Brightness.light,
+                ))
+        : (selected ? colors.selectedForeground : colors.icon);
+
+    final Widget iconWidget;
+    if (dest.glyph != null) {
+      iconWidget = VenireAnimatedGlyph(glyph: dest.glyph!, filled: selected);
+    } else {
+      iconWidget = prism_fade.FadeBox(
+        child: KeyedSubtree(
+          key: ValueKey('${dest.id}:$selected'),
+          child: selected ? (dest.selectedIcon ?? dest.icon!) : dest.icon!,
+        ),
+      );
+    }
+
+    Widget tile = prism_press.PressRegion(
+      onTap: onTap,
+      shape: colors.itemShape,
+      fill: selected ? colors.selectedFill : null,
+      overlay: colors.overlay,
+      mouseCursor: SystemMouseCursors.basic,
+      child: SizedBox(
+        height: _kSidebarItemSize,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            IconTheme.merge(
+              data: IconThemeData(size: 22, color: iconColor),
+              child: iconWidget,
+            ),
+            if (selected)
+              Positioned(
+                bottom: 3,
+                child: Container(
+                  width: 14,
+                  height: 2.5,
+                  decoration: BoxDecoration(
+                    color: family?.topColor ?? colors.indicator,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+
+    if (isEnergySelected) {
+      tile = DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              accent.withValues(alpha: colors.isDark ? 0.24 : 0.16),
+              highlight.withValues(alpha: colors.isDark ? 0.10 : 0.06),
+            ],
+          ),
+          border: Border.all(
+            color: accent.withValues(alpha: colors.isDark ? 0.44 : 0.30),
+          ),
+        ),
+        child: tile,
+      );
+    }
+
+    return Tooltip(
+      message: dest.tooltip ?? dest.label,
+      child: Semantics(
+        container: true,
+        button: true,
+        selected: dest.isAction ? null : selected,
+        label: dest.label,
+        child: prism_surface.FocusRing(
+          shape: colors.itemShape,
+          child: KeyedSubtree(
+            key: ValueKey('venire_sidebar_item_${dest.id}'),
+            child: tile,
+          ),
+        ),
+      ),
+    );
+  }
+}

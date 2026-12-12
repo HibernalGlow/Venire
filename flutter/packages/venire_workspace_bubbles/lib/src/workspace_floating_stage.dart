@@ -88,7 +88,12 @@ class WorkspaceFloatingStage extends StatelessWidget {
         );
 
         Widget stageBody;
-        if (useSideRail && stageStyle == FloatingStageStyle.fused) {
+        if (useSideRail && stageStyle == FloatingStageStyle.sidebar) {
+          stageBody = _FloatingWindowSurface(
+            key: const ValueKey('workspace_floating_window'),
+            child: child,
+          );
+        } else if (useSideRail && stageStyle == FloatingStageStyle.fused) {
           stageBody = _FloatingWindowSurface(
             key: const ValueKey('workspace_floating_window'),
             child: Row(

@@ -586,12 +586,18 @@ impl BubbleEngine {
             self.focus_stack.push(workspace_id.to_string());
         }
 
+        let preserve_floating = self.window_mode == WorkspaceWindowMode::Floating;
         self.selected_workspace_id = Some(workspace_id.to_string());
-        self.window_mode = if preferred_mode == WorkspaceWindowMode::Collapsed {
+        self.window_mode = if preserve_floating {
+            WorkspaceWindowMode::Floating
+        } else if preferred_mode == WorkspaceWindowMode::Collapsed {
             WorkspaceWindowMode::Fullscreen
         } else {
             preferred_mode
         };
+        if preserve_floating {
+            self.workspaces[idx].preferred_window_mode = WorkspaceWindowMode::Floating;
+        }
         self.overflow_open = false;
         if collapse_bar {
             self.bar_state = BubbleBarVisualState::Collapsed;

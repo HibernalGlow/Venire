@@ -295,21 +295,40 @@ class _WorkspaceBottomBarCustomizerSheetState
   List<WorkspaceBottomBarRule> get _rules =>
       _draft.normalizedRules(widget.actions);
 
-  void _setPlacement(String id, WorkspaceBottomBarPlacement placement) {
-    final next = [
-      for (final r in _rules)
-        if (r.id == id) r.copyWith(placement: placement) else r,
-    ];
-    setState(() => _draft = _draft.copyWith(rules: next));
-  }
+  static VenireTopWorkspaceItemPlacement _toVenirePlacement(
+    WorkspaceBottomBarPlacement p,
+  ) => switch (p) {
+    WorkspaceBottomBarPlacement.visible =>
+      VenireTopWorkspaceItemPlacement.visible,
+    WorkspaceBottomBarPlacement.overflow =>
+      VenireTopWorkspaceItemPlacement.overflow,
+    WorkspaceBottomBarPlacement.hidden =>
+      VenireTopWorkspaceItemPlacement.hidden,
+  };
 
-  void _move(int index, int delta) {
-    final list = List<WorkspaceBottomBarRule>.of(_rules);
-    final target = index + delta;
-    if (target < 0 || target >= list.length) return;
-    final item = list.removeAt(index);
-    list.insert(target, item);
-    setState(() => _draft = _draft.copyWith(rules: list));
+  static WorkspaceBottomBarPlacement _fromVenirePlacement(
+    VenireTopWorkspaceItemPlacement p,
+  ) => switch (p) {
+    VenireTopWorkspaceItemPlacement.visible =>
+      WorkspaceBottomBarPlacement.visible,
+    VenireTopWorkspaceItemPlacement.overflow =>
+      WorkspaceBottomBarPlacement.overflow,
+    VenireTopWorkspaceItemPlacement.hidden =>
+      WorkspaceBottomBarPlacement.hidden,
+  };
+
+  void _setRules(List<VenireTopWorkspaceItemRule> next) {
+    setState(
+      () => _draft = _draft.copyWith(
+        rules: [
+          for (final r in next)
+            WorkspaceBottomBarRule(
+              id: r.id,
+              placement: _fromVenirePlacement(r.placement),
+            ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -461,140 +480,31 @@ class _WorkspaceBottomBarCustomizerSheetState
                   ),
                 ),
                 const SizedBox(height: 12),
-                Material(
-                  color: scheme.surfaceContainer,
-                  borderRadius: BorderRadius.circular(18),
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < rules.length; i++)
-                        () {
-                          final rule = rules[i];
-                          final action = byId[rule.id];
-                          if (action == null) return const SizedBox.shrink();
-                          return Column(
-                            children: [
-                              if (i > 0)
-                                VenireDivider(
-                                  height: 1,
-                                  indent: 16,
-                                  endIndent: 16,
-                                  color: scheme.outlineVariant.withValues(
-                                    alpha: 0.25,
-                                  ),
-                                ),
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  12,
-                                  8,
-                                  12,
-                                  8,
-                                ),
-                                child: Row(
-                                  children: [
-                                    SizedBox(
-                                      width: 28,
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          InkWell(
-                                            borderRadius: BorderRadius.circular(
-                                              6,
-                                            ),
-                                            onTap: i > 0
-                                                ? () => _move(i, -1)
-                                                : null,
-                                            child: GlyphIcon(
-                                              AppGlyphs.chevronUp,
-                                              size: 16,
-                                              color: i > 0
-                                                  ? scheme.onSurfaceVariant
-                                                  : scheme.onSurface.withValues(
-                                                      alpha: 0.2,
-                                                    ),
-                                            ),
-                                          ),
-                                          InkWell(
-                                            borderRadius: BorderRadius.circular(
-                                              6,
-                                            ),
-                                            onTap: i < rules.length - 1
-                                                ? () => _move(i, 1)
-                                                : null,
-                                            child: GlyphIcon(
-                                              AppGlyphs.chevronDown,
-                                              size: 16,
-                                              color: i < rules.length - 1
-                                                  ? scheme.onSurfaceVariant
-                                                  : scheme.onSurface.withValues(
-                                                      alpha: 0.2,
-                                                    ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    IconTheme.merge(
-                                      data: IconThemeData(
-                                        size: 18,
-                                        color:
-                                            rule.placement ==
-                                                WorkspaceBottomBarPlacement
-                                                    .hidden
-                                            ? scheme.onSurface.withValues(
-                                                alpha: 0.35,
-                                              )
-                                            : scheme.onSurfaceVariant,
-                                      ),
-                                      child: action.icon,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        action.label,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: textTheme.bodyMedium?.copyWith(
-                                          fontWeight: FontWeight.w600,
-                                          color:
-                                              rule.placement ==
-                                                  WorkspaceBottomBarPlacement
-                                                      .hidden
-                                              ? scheme.onSurface.withValues(
-                                                  alpha: 0.45,
-                                                )
-                                              : null,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    ConnectedButtonGroup.singleSelect<
-                                      WorkspaceBottomBarPlacement
-                                    >(
-                                      size: ConnectedButtonSize.xs,
-                                      height: 30,
-                                      selected: rule.placement,
-                                      options: [
-                                        for (final p
-                                            in WorkspaceBottomBarPlacement
-                                                .values)
-                                          ConnectedButtonOption(
-                                            value: p,
-                                            label: Text(p.label),
-                                          ),
-                                      ],
-                                      onChanged: (next) =>
-                                          _setPlacement(rule.id, next),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          );
-                        }(),
-                    ],
-                  ),
+                VenireTopWorkspaceActionRuleEditor(
+                  specs: [
+                    for (final a in widget.actions)
+                      VenireTopWorkspaceActionSpec(
+                        id: a.id,
+                        label: a.label,
+                        icon: a.icon,
+                        tooltip: a.tooltip,
+                        selected: a.selected,
+                        enabled: a.enabled,
+                        onPressed: a.onPressed,
+                        defaultPlacement: _toVenirePlacement(
+                          a.defaultPlacement,
+                        ),
+                        key: a.key,
+                      ),
+                  ],
+                  rules: [
+                    for (final r in rules)
+                      VenireTopWorkspaceItemRule(
+                        id: r.id,
+                        placement: _toVenirePlacement(r.placement),
+                      ),
+                  ],
+                  onRulesChanged: _setRules,
                 ),
               ],
             ),

@@ -6,9 +6,10 @@ import 'workspace_bubble_avatar.dart';
 import 'workspace_bubble_drag_dismiss.dart';
 
 /// 1:1 对齐 Ptilo `PtiloSidebarWorkspaceBubbles.kt`（M3E 表现力升级版）：
-/// - 桌面/平板左侧导航栏内嵌最多 3 个气泡（宽栏采用 `VenireInteractiveSurface` 超椭圆卡片 + 关闭按钮，窄栏采用紧凑头像+角标）；
-/// - 复用 `WorkspaceBubbleAvatar` 完整支持真实头像图片、小说进度环、特殊界面叶片形、休眠透明度；
-/// - 超出数量或点击「+N 展开 / 悬浮栏」时在侧栏旁展开完整悬浮气泡栏。
+/// - 桌面/平板左侧导航栏内嵌气泡：
+///   - 默认紧凑模式：内嵌最多 3 个气泡，超出点击 `+N` 展开悬浮栏；
+///   - 嵌入侧栏模式（[embedFloatingStrip] = true）：把完整可滚气泡切页条与窗口动作组（`+`、全屏/悬浮切换、收起、关闭）直接嵌入左侧栏，悬浮窗口不再重复渲染第二根竖排气泡条；
+/// - 复用 `WorkspaceBubbleAvatar` 完整支持真实头像图片、小说进度环、特殊界面叶片形、休眠透明度。
 class SidebarWorkspaceBubbles extends StatelessWidget {
   const SidebarWorkspaceBubbles({
     super.key,
@@ -17,6 +18,9 @@ class SidebarWorkspaceBubbles extends StatelessWidget {
     required this.onSelectWorkspace,
     required this.onDismissWorkspace,
     this.maxInline = 3,
+    this.embedFloatingStrip = false,
+    this.autoCompactNavEnabled = false,
+    this.onToggleAutoCompactNav,
     this.imageBuilder,
   });
 
@@ -25,6 +29,9 @@ class SidebarWorkspaceBubbles extends StatelessWidget {
   final ValueChanged<String> onSelectWorkspace;
   final ValueChanged<String> onDismissWorkspace;
   final int maxInline;
+  final bool embedFloatingStrip;
+  final bool autoCompactNavEnabled;
+  final VoidCallback? onToggleAutoCompactNav;
   final BubbleAvatarImageBuilder? imageBuilder;
 
   @override
@@ -34,6 +41,18 @@ class SidebarWorkspaceBubbles extends StatelessWidget {
       builder: (context, _) {
         final items = controller.workspaces;
         if (items.isEmpty) return const SizedBox.shrink();
+
+        if (embedFloatingStrip) {
+          return _EmbeddedSidebarBubbleStrip(
+            controller: controller,
+            sidebarExpanded: sidebarExpanded,
+            onSelectWorkspace: onSelectWorkspace,
+            onDismissWorkspace: onDismissWorkspace,
+            autoCompactNavEnabled: autoCompactNavEnabled,
+            onToggleAutoCompactNav: onToggleAutoCompactNav,
+            imageBuilder: imageBuilder,
+          );
+        }
 
         final inlineItems = items.take(maxInline).toList(growable: false);
         final overflowCount = (items.length - inlineItems.length).clamp(0, 999);
@@ -148,6 +167,346 @@ class SidebarWorkspaceBubbles extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// 嵌入左侧导航栏的完整气泡切页条与窗口操作组（支持收起态窄栏与展开态宽栏）。
+class _EmbeddedSidebarBubbleStrip extends StatelessWidget {
+  const _EmbeddedSidebarBubbleStrip({
+    required this.controller,
+    required this.sidebarExpanded,
+    required this.onSelectWorkspace,
+    required this.onDismissWorkspace,
+    this.autoCompactNavEnabled = false,
+    this.onToggleAutoCompactNav,
+    this.imageBuilder,
+  });
+
+  final WorkspaceBubbleController controller;
+  final bool sidebarExpanded;
+  final ValueChanged<String> onSelectWorkspace;
+  final ValueChanged<String> onDismissWorkspace;
+  final bool autoCompactNavEnabled;
+  final VoidCallback? onToggleAutoCompactNav;
+  final BubbleAvatarImageBuilder? imageBuilder;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final items = controller.workspaces;
+    final focused = controller.isWorkspaceFocused;
+    final isFloating = controller.windowMode == WorkspaceWindowMode.floating;
+    final activeId = controller.activeWorkspace?.workspaceId;
+    final viewportHeight = MediaQuery.sizeOf(context).height;
+    final maxListHeight = (viewportHeight * 0.36).clamp(112.0, 320.0);
+
+    final actionItems = <ConnectedButtonItem>[
+      ConnectedButtonItem(
+        key: const ValueKey('sidebar_strip_add_feed'),
+        tooltip: '回到主界面添加气泡',
+        icon: const GlyphIcon(AppGlyphs.add, size: 17),
+        onPressed: controller.collapseToFeed,
+      ),
+      ConnectedButtonItem(
+        key: const ValueKey('sidebar_strip_toggle_floating'),
+        tooltip: isFloating ? '切换为独占全屏' : '切换为悬浮窗口',
+        selected: isFloating,
+        icon: isFloating
+            ? const GlyphIcon(AppGlyphs.openInFull, size: 16)
+            : const VenireAutoGlyphIcon.fromIconData(
+                Icons.picture_in_picture_alt_rounded,
+                size: 16,
+              ),
+        onPressed: controller.toggleFloatingMode,
+      ),
+      ConnectedButtonItem(
+        key: const ValueKey('sidebar_strip_collapse'),
+        tooltip: '收起气泡',
+        icon: const GlyphIcon(AppGlyphs.chevronDown, size: 17),
+        onPressed: controller.collapseToFeed,
+      ),
+      if (activeId != null)
+        ConnectedButtonItem(
+          key: const ValueKey('sidebar_strip_close'),
+          tooltip: '关闭当前工作区',
+          icon: GlyphIcon(AppGlyphs.close, size: 16, color: scheme.error),
+          onPressed: () => onDismissWorkspace(activeId),
+        ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final showExpandedLayout =
+            sidebarExpanded && constraints.maxWidth >= 120;
+        if (showExpandedLayout) {
+          final hasBoundedHeight = constraints.hasBoundedHeight;
+          final bubbleList = ScrollConfiguration(
+            behavior: ScrollConfiguration.of(
+              context,
+            ).copyWith(scrollbars: false),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final ws in items) ...[
+                    _BubbleInlineEntry(
+                      item: ws,
+                      selected:
+                          focused &&
+                          ws.workspaceId == controller.selectedWorkspaceId,
+                      sidebarExpanded: true,
+                      onSelect: () => onSelectWorkspace(ws.workspaceId),
+                      onDismiss: () => onDismissWorkspace(ws.workspaceId),
+                      imageBuilder: imageBuilder,
+                    ),
+                    const SizedBox(height: 6),
+                  ],
+                ],
+              ),
+            ),
+          );
+          return Padding(
+            key: const ValueKey('sidebar_embedded_bubble_strip'),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: Column(
+              mainAxisSize: hasBoundedHeight
+                  ? MainAxisSize.max
+                  : MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                VenireDivider(
+                  height: 12,
+                  color: scheme.outlineVariant.withValues(alpha: 0.55),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, right: 2, bottom: 6),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '工作区气泡 (${items.length})',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      if (onToggleAutoCompactNav != null)
+                        Tooltip(
+                          message: autoCompactNavEnabled
+                              ? '已开启空间不足自动横排导航（点击关闭）'
+                              : '开启空间不足自动横排导航',
+                          child: InkWell(
+                            key: const ValueKey(
+                              'sidebar_toggle_auto_compact_nav',
+                            ),
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: onToggleAutoCompactNav,
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                color: autoCompactNavEnabled
+                                    ? scheme.primaryContainer
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Icon(
+                                autoCompactNavEnabled
+                                    ? Icons.grid_view_rounded
+                                    : Icons.grid_view_outlined,
+                                size: 14,
+                                color: autoCompactNavEnabled
+                                    ? scheme.onPrimaryContainer
+                                    : scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (hasBoundedHeight)
+                  Expanded(child: bubbleList)
+                else
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: maxListHeight),
+                    child: bubbleList,
+                  ),
+                if (focused) ...[
+                  const SizedBox(height: 4),
+                  Center(
+                    child: ConnectedButtonGroup(
+                      direction: Axis.horizontal,
+                      size: ConnectedButtonSize.s,
+                      height: 32,
+                      style: ConnectedButtonStyle.tonal,
+                      spacing: 2.0,
+                      items: actionItems,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          );
+        }
+
+        // 窄栏（64dp）内嵌完整竖排超椭圆气泡条：全量可滚头像 + 左侧活跃指示条 + 底部竖排窗口操作组。
+        return Padding(
+          key: const ValueKey('sidebar_embedded_bubble_strip'),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              VenireDivider(
+                height: 10,
+                color: scheme.outlineVariant.withValues(alpha: 0.55),
+              ),
+              Material(
+                color: scheme.surfaceContainerHigh,
+                elevation: 0,
+                shadowColor: Colors.transparent,
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  side: BorderSide(
+                    color: scheme.outlineVariant.withValues(alpha: 0.55),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 7,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxHeight: maxListHeight),
+                        child: ScrollConfiguration(
+                          behavior: ScrollConfiguration.of(
+                            context,
+                          ).copyWith(scrollbars: false),
+                          child: SingleChildScrollView(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                for (final ws in items) ...[
+                                  _CompactEmbeddedBubbleItem(
+                                    workspace: ws,
+                                    selected:
+                                        focused &&
+                                        ws.workspaceId ==
+                                            controller.selectedWorkspaceId,
+                                    onTap: () =>
+                                        onSelectWorkspace(ws.workspaceId),
+                                    onDismiss: () =>
+                                        onDismissWorkspace(ws.workspaceId),
+                                    imageBuilder: imageBuilder,
+                                  ),
+                                  const SizedBox(height: 6),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (focused) ...[
+                        Container(
+                          width: 22,
+                          height: 1,
+                          margin: const EdgeInsets.symmetric(vertical: 6),
+                          color: scheme.outlineVariant.withValues(alpha: 0.65),
+                        ),
+                        SizedBox(
+                          width: 36,
+                          child: ConnectedButtonGroup(
+                            direction: Axis.vertical,
+                            size: ConnectedButtonSize.s,
+                            height: 30,
+                            style: ConnectedButtonStyle.tonal,
+                            spacing: 2.0,
+                            items: actionItems,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _CompactEmbeddedBubbleItem extends StatelessWidget {
+  const _CompactEmbeddedBubbleItem({
+    required this.workspace,
+    required this.selected,
+    required this.onTap,
+    required this.onDismiss,
+    this.imageBuilder,
+  });
+
+  final WorkspaceBubbleItem workspace;
+  final bool selected;
+  final VoidCallback onTap;
+  final VoidCallback onDismiss;
+  final BubbleAvatarImageBuilder? imageBuilder;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final indicator = AnimatedContainer(
+      duration: VenireMotion.fastEffects,
+      curve: VenireMotion.fastSpatialCurve,
+      width: 3,
+      height: selected ? 18 : 4,
+      decoration: BoxDecoration(
+        color: selected ? scheme.primary : Colors.transparent,
+        borderRadius: BorderRadius.circular(999),
+      ),
+    );
+    final avatar = WorkspaceBubbleAvatar(
+      workspace: workspace,
+      selected: selected,
+      size: 36,
+      imageBuilder: imageBuilder,
+    );
+
+    return Tooltip(
+      message: workspace.displayTitle,
+      waitDuration: const Duration(milliseconds: 350),
+      child: WorkspaceBubbleDragDismiss(
+        key: ValueKey('sidebar_workspace_bubble_${workspace.workspaceId}'),
+        direction: WorkspaceBubbleDismissDirection.left,
+        onDismiss: onDismiss,
+        feedbackBuilder: (_) => WorkspaceBubbleTile(
+          workspace: workspace,
+          selected: selected,
+          onTap: () {},
+          imageBuilder: imageBuilder,
+        ),
+        child: Semantics(
+          label: '切换到 ${workspace.displayTitle}',
+          button: true,
+          child: VenireInteractiveSurface(
+            radius: VenireShapes.medium,
+            pressedRadius: VenireShapes.small,
+            padding: const EdgeInsets.symmetric(vertical: 1),
+            onTap: onTap,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [indicator, const SizedBox(width: 2), avatar],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -303,7 +662,6 @@ class _BubbleInlineEntry extends StatelessWidget {
       feedbackBuilder: (_) => WorkspaceBubbleTile(
         workspace: item,
         selected: selected,
-        showInstanceBadge: false,
         onTap: () {},
         imageBuilder: imageBuilder,
       ),

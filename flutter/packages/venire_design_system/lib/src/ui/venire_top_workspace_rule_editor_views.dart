@@ -744,6 +744,7 @@ class VenireRuleEditorListView extends StatelessWidget {
                         ConnectedButtonGroup.singleSelect<
                           VenireTopWorkspaceItemPlacement
                         >(
+                          key: spec.key,
                           size: ConnectedButtonSize.xs,
                           height: 30,
                           selected:

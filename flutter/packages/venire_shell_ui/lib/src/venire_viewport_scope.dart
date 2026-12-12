@@ -27,6 +27,7 @@ class VenireViewportScope extends InheritedWidget {
     required this.width,
     required this.viewportClass,
     required this.inSwimlane,
+    this.isManualOverride = false,
     required super.child,
   });
 
@@ -35,6 +36,9 @@ class VenireViewportScope extends InheritedWidget {
 
   /// 为 true 表示当前模块正作为宿主（如 Rossi 泳道）的一个面板运行。
   final bool inSwimlane;
+
+  /// 为 true 表示当前 [viewportClass] 来自用户手动切换，而非仅由宽度自动推导。
+  final bool isManualOverride;
 
   bool get isCompact => viewportClass == VenireViewportClass.compact;
   bool get isMedium => viewportClass == VenireViewportClass.medium;
@@ -51,6 +55,13 @@ class VenireViewportScope extends InheritedWidget {
       maybeOf(context)?.viewportClass ??
       VenireViewportClass.fromWidth(MediaQuery.sizeOf(context).width);
 
+  /// 当前是否处于紧凑（移动端）UI 形态（同时尊重手动切换与自动宽度分档）。
+  static bool isCompactOf(BuildContext context) =>
+      classOf(context) == VenireViewportClass.compact;
+
+  static bool isManualOverrideOf(BuildContext context) =>
+      maybeOf(context)?.isManualOverride ?? false;
+
   static bool inSwimlaneOf(BuildContext context) =>
       maybeOf(context)?.inSwimlane ?? false;
 
@@ -58,7 +69,8 @@ class VenireViewportScope extends InheritedWidget {
   bool updateShouldNotify(VenireViewportScope oldWidget) =>
       width != oldWidget.width ||
       viewportClass != oldWidget.viewportClass ||
-      inSwimlane != oldWidget.inSwimlane;
+      inSwimlane != oldWidget.inSwimlane ||
+      isManualOverride != oldWidget.isManualOverride;
 }
 
 /// 使用 `LayoutBuilder` 捕获实际容器宽度并发布 [VenireViewportScope]。
@@ -66,10 +78,19 @@ class VenireResponsiveContainer extends StatelessWidget {
   const VenireResponsiveContainer({
     super.key,
     this.inSwimlane = false,
+    this.forcedViewportClass,
+    this.viewportClassResolver,
     required this.child,
   });
 
   final bool inSwimlane;
+
+  /// 强制指定响应式档位（为空时退回 [viewportClassResolver] 或自动宽度分档）。
+  final VenireViewportClass? forcedViewportClass;
+
+  /// 基于实际容器宽度动态计算覆盖档位（返回 null 表示保持自动宽度分档）。
+  final VenireViewportClass? Function(double width)? viewportClassResolver;
+
   final Widget child;
 
   @override
@@ -79,10 +100,13 @@ class VenireResponsiveContainer extends StatelessWidget {
         final width = constraints.hasBoundedWidth && constraints.maxWidth > 0
             ? constraints.maxWidth
             : MediaQuery.sizeOf(context).width;
+        final overrideClass =
+            forcedViewportClass ?? viewportClassResolver?.call(width);
         return VenireViewportScope(
           width: width,
-          viewportClass: VenireViewportClass.fromWidth(width),
+          viewportClass: overrideClass ?? VenireViewportClass.fromWidth(width),
           inSwimlane: inSwimlane,
+          isManualOverride: overrideClass != null,
           child: child,
         );
       },

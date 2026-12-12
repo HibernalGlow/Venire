@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:venire_design_system/venire_design_system.dart';
@@ -9,9 +11,10 @@ enum WorkspaceBubbleDismissDirection { left, right, up, down }
 ///
 /// The wrapper deliberately does not provide tap behavior. Callers keep their
 /// existing tap surface inside [child], while this wrapper only competes for a
-/// pan once the pointer starts moving. A feedback copy is rendered in the root
-/// overlay so a bubble can be dragged outside a clipped sidebar, app bar, or
-/// bottom dock.
+/// pan once the pointer starts moving. A feedback copy is rendered in the
+/// nearest overlay (falling back to the root overlay) so a bubble can be
+/// dragged outside a clipped sidebar, app bar, or bottom dock while staying
+/// anchored to the bubble even when hosted inside an embedded split pane.
 class WorkspaceBubbleDragDismiss extends StatefulWidget {
   const WorkspaceBubbleDragDismiss({
     super.key,
@@ -40,6 +43,7 @@ class WorkspaceBubbleDragDismiss extends StatefulWidget {
 class _WorkspaceBubbleDragDismissState
     extends State<WorkspaceBubbleDragDismiss> {
   OverlayEntry? _overlayEntry;
+  RenderBox? _overlayBox;
   Offset _origin = Offset.zero;
   Offset _offset = Offset.zero;
   Offset _lastPointer = Offset.zero;
@@ -53,15 +57,33 @@ class _WorkspaceBubbleDragDismissState
     super.dispose();
   }
 
+  OverlayState? _resolveOverlay() {
+    return Overlay.maybeOf(context) ??
+        Overlay.maybeOf(context, rootOverlay: true);
+  }
+
+  Size _overlaySize(BuildContext ctx) {
+    final overlayBox = _overlayBox;
+    if (overlayBox != null && overlayBox.attached && overlayBox.hasSize) {
+      return overlayBox.size;
+    }
+    return MediaQuery.sizeOf(ctx);
+  }
+
   void _startDrag(DragStartDetails details) {
     if (!widget.enabled || _dragging) return;
     final box = context.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
+    final overlay = _resolveOverlay();
+    final overlayBox = overlay?.context.findRenderObject() as RenderBox?;
 
-    _origin = box.localToGlobal(Offset.zero);
+    _overlayBox = overlayBox;
+    _origin = box.localToGlobal(Offset.zero, ancestor: overlayBox);
     _childSize = box.size;
     _offset = Offset.zero;
-    _lastPointer = details.globalPosition;
+    _lastPointer = overlayBox != null && overlayBox.attached
+        ? overlayBox.globalToLocal(details.globalPosition)
+        : details.globalPosition;
     _dropHot = false;
     _dragging = true;
     setState(() {});
@@ -72,14 +94,18 @@ class _WorkspaceBubbleDragDismissState
   void _updateDrag(DragUpdateDetails details) {
     if (!_dragging) return;
     _offset += details.delta;
-    _lastPointer = details.globalPosition;
+    final overlayBox = _overlayBox;
+    _lastPointer = overlayBox != null && overlayBox.attached
+        ? overlayBox.globalToLocal(details.globalPosition)
+        : details.globalPosition;
     final nextDropHot = _isDropHot(_lastPointer);
     if (mounted) {
       setState(() => _dropHot = nextDropHot);
     }
     if (_overlayEntry == null) {
-      final overlay = Overlay.maybeOf(context, rootOverlay: true);
+      final overlay = _resolveOverlay();
       if (overlay != null) {
+        _overlayBox = overlay.context.findRenderObject() as RenderBox?;
         _overlayEntry = OverlayEntry(builder: _buildOverlay);
         overlay.insert(_overlayEntry!);
       }
@@ -121,47 +147,86 @@ class _WorkspaceBubbleDragDismissState
   void _removeOverlay() {
     _overlayEntry?.remove();
     _overlayEntry = null;
+    _overlayBox = null;
   }
 
-  Rect _dismissZoneRect(Size screenSize) {
+  Rect _dismissZoneRect(Size overlaySize) {
     const edgeInset = 12.0;
-    const zoneWidth = 156.0;
+    const anchorGap = 20.0;
+    const preferredZoneWidth = 184.0;
     const zoneHeight = 52.0;
+
+    final maxAvailableWidth = math.max(0.0, overlaySize.width - edgeInset * 2);
+    final zoneWidth = maxAvailableWidth > 0
+        ? math.min(preferredZoneWidth, maxAvailableWidth)
+        : preferredZoneWidth;
+    final maxLeft = math.max(
+      edgeInset,
+      overlaySize.width - edgeInset - zoneWidth,
+    );
+    final maxTop = math.max(
+      edgeInset,
+      overlaySize.height - edgeInset - zoneHeight,
+    );
+
+    final minCenterY = edgeInset + zoneHeight / 2;
+    final maxCenterY = math.max(
+      minCenterY,
+      overlaySize.height - edgeInset - zoneHeight / 2,
+    );
     final centerY = (_origin.dy + _childSize.height / 2).clamp(
-      edgeInset + zoneHeight / 2,
-      screenSize.height - edgeInset - zoneHeight / 2,
+      minCenterY,
+      maxCenterY,
+    );
+
+    final minCenterX = edgeInset + zoneWidth / 2;
+    final maxCenterX = math.max(
+      minCenterX,
+      overlaySize.width - edgeInset - zoneWidth / 2,
     );
     final centerX = (_origin.dx + _childSize.width / 2).clamp(
-      edgeInset + zoneWidth / 2,
-      screenSize.width - edgeInset - zoneWidth / 2,
+      minCenterX,
+      maxCenterX,
     );
 
     switch (widget.direction) {
       case WorkspaceBubbleDismissDirection.left:
-        return Rect.fromLTWH(
+        final left = (_origin.dx - anchorGap - zoneWidth).clamp(
           edgeInset,
+          maxLeft,
+        );
+        return Rect.fromLTWH(
+          left,
           centerY - zoneHeight / 2,
           zoneWidth,
           zoneHeight,
         );
       case WorkspaceBubbleDismissDirection.right:
+        final left = (_origin.dx + _childSize.width + anchorGap).clamp(
+          edgeInset,
+          maxLeft,
+        );
         return Rect.fromLTWH(
-          screenSize.width - edgeInset - zoneWidth,
+          left,
           centerY - zoneHeight / 2,
           zoneWidth,
           zoneHeight,
         );
       case WorkspaceBubbleDismissDirection.up:
+        final top = (_origin.dy - anchorGap - zoneHeight).clamp(
+          edgeInset,
+          maxTop,
+        );
         return Rect.fromLTWH(
           centerX - zoneWidth / 2,
-          edgeInset,
+          top,
           zoneWidth,
           zoneHeight,
         );
       case WorkspaceBubbleDismissDirection.down:
-        final top = (_origin.dy + _childSize.height + 20).clamp(
+        final top = (_origin.dy + _childSize.height + anchorGap).clamp(
           edgeInset,
-          screenSize.height - edgeInset - zoneHeight,
+          maxTop,
         );
         return Rect.fromLTWH(
           centerX - zoneWidth / 2,
@@ -173,8 +238,8 @@ class _WorkspaceBubbleDragDismissState
   }
 
   bool _isDropHot(Offset pointer) {
-    final screenSize = MediaQuery.sizeOf(context);
-    final zone = _dismissZoneRect(screenSize).inflate(24);
+    final overlaySize = _overlaySize(context);
+    final zone = _dismissZoneRect(overlaySize).inflate(24);
     if (zone.contains(pointer)) return true;
 
     final distance = switch (widget.direction) {
@@ -187,8 +252,8 @@ class _WorkspaceBubbleDragDismissState
   }
 
   Widget _buildOverlay(BuildContext overlayContext) {
-    final screenSize = MediaQuery.sizeOf(overlayContext);
-    final zone = _dismissZoneRect(screenSize);
+    final overlaySize = _overlaySize(overlayContext);
+    final zone = _dismissZoneRect(overlaySize);
     final feedbackLeft = _origin.dx + _offset.dx;
     final feedbackTop = _origin.dy + _offset.dy;
     final theme = Theme.of(overlayContext);
@@ -217,6 +282,7 @@ class _WorkspaceBubbleDragDismissState
                 duration: VenireMotion.fastEffects,
                 curve: VenireMotion.fastSpatialCurve,
                 child: Material(
+                  key: const ValueKey('workspace_bubble_dismiss_zone'),
                   color: _dropHot ? scheme.error : scheme.errorContainer,
                   elevation: _dropHot ? 8 : 4,
                   shadowColor: scheme.error.withValues(alpha: 0.28),

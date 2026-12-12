@@ -151,4 +151,61 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'VenireMobileWorkspaceDockButton supports swipe cycling and M3E mobile sheet',
+    (tester) async {
+      String activeId = 'ptilo';
+      var manageTapped = 0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              return Scaffold(
+                body: Center(
+                  child: VenireMobileWorkspaceDockButton(
+                    config: VenireSidebarWorkspaceConfig(
+                      workspaces: workspaces,
+                      activeWorkspaceId: activeId,
+                      onSelectWorkspace: (id) => setState(() => activeId = id),
+                      onManageWorkspaces: () => manageTapped++,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+
+      final buttonFinder = find.byKey(
+        const ValueKey('venire_mobile_workspace_dock_button'),
+      );
+      expect(buttonFinder, findsOneWidget);
+
+      // Left swipe cycles to next workspace (BooruFlow)
+      await tester.drag(buttonFinder, const Offset(-60, 0));
+      await tester.pumpAndSettle();
+      expect(activeId, 'booruflow');
+
+      // Tap opens lightweight M3E mobile sheet and switches to Unified
+      await tester.tap(buttonFinder);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('venire_mobile_workspace_sheet')),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('venire_mobile_ws_card_unified')),
+      );
+      await tester.pumpAndSettle();
+      expect(activeId, 'unified');
+
+      // Long-press invokes manager callback directly
+      await tester.longPress(buttonFinder);
+      await tester.pumpAndSettle();
+      expect(manageTapped, 1);
+    },
+  );
 }

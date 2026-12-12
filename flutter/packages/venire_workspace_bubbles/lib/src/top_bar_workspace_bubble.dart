@@ -90,7 +90,8 @@ class _TopBarInPlaceWorkspaceBubbleState
   }
 
   void _insertOverlay() {
-    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    final overlay =
+        Overlay.maybeOf(context) ?? Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;
     _overlayEntry = OverlayEntry(
       builder: (overlayContext) => _TopBarInPlaceOverlayLayer(
@@ -398,14 +399,14 @@ class _TopBarInPlaceOverlayLayerState
   double _dragOffsetY = 0;
   bool _dropHot = false;
 
-  Rect _anchorRect(Size screenSize) {
+  Rect _anchorRect(Size overlaySize, RenderBox? overlayBox) {
     final box =
         widget.anchorKey.currentContext?.findRenderObject() as RenderBox?;
     if (box != null && box.hasSize && box.attached) {
-      final topLeft = box.localToGlobal(Offset.zero);
+      final topLeft = box.localToGlobal(Offset.zero, ancestor: overlayBox);
       return topLeft & box.size;
     }
-    return Rect.fromLTWH(screenSize.width - 72, 12, 64, 40);
+    return Rect.fromLTWH(math.max(8.0, overlaySize.width - 72), 12, 64, 40);
   }
 
   bool _hitCloseZone(Offset globalPointer, bool isHorizontal) {
@@ -431,16 +432,23 @@ class _TopBarInPlaceOverlayLayerState
         final ctrl = widget.controller;
         if (ctrl.workspaces.isEmpty) return const SizedBox.shrink();
 
-        final size = MediaQuery.sizeOf(context);
+        final overlayBox =
+            Overlay.maybeOf(context)?.context.findRenderObject() as RenderBox?;
+        final size =
+            overlayBox != null && overlayBox.attached && overlayBox.hasSize
+            ? overlayBox.size
+            : MediaQuery.sizeOf(context);
         final isHorizontal = size.width >= 600 || size.width > size.height;
-        final anchor = _anchorRect(size);
+        final anchor = _anchorRect(size, overlayBox);
         final scheme = Theme.of(context).colorScheme;
         final textTheme = Theme.of(context).textTheme;
         final overflowItems = ctrl.overflowWorkspaces();
-        final topY = (anchor.bottom + 8).clamp(8.0, size.height - 100.0);
+        final maxTopY = math.max(8.0, size.height - 100.0);
+        final topY = (anchor.bottom + 8).clamp(8.0, maxTopY);
+        final maxRightInset = math.max(8.0, size.width - 64.0);
         final rightInset = (size.width - anchor.right).clamp(
           8.0,
-          size.width - 64.0,
+          maxRightInset,
         );
 
         return Material(

@@ -24,7 +24,7 @@ class VenireSidebarWorkspaceItem {
   final Widget? leading;
 }
 
-/// [VenireSidebar] 原生工作空间切换与快捷条配置（融合 Arc 工作空间切换与 Rossi 侧栏几何）。
+/// [VenireSidebar] 原生工作空间切换与快捷条配置（融合 Arc 工作空间切换与 M3E 侧栏几何）。
 @immutable
 class VenireSidebarWorkspaceConfig {
   const VenireSidebarWorkspaceConfig({
@@ -36,6 +36,7 @@ class VenireSidebarWorkspaceConfig {
     this.manageLabel = '管理 / 新建工作空间…',
     this.currentBadgeLabel = '当前',
     this.showQuickSwitchStrip = true,
+    this.showHeader = true,
     this.activeLeading,
     this.switcherMode = VenireWorkspaceSwitcherMode.fullscreen,
   });
@@ -49,10 +50,13 @@ class VenireSidebarWorkspaceConfig {
   final String currentBadgeLabel;
   final bool showQuickSwitchStrip;
 
+  /// 是否在侧栏顶部渲染工作空间切换头部；关闭时回退为普通品牌头部。
+  final bool showHeader;
+
   /// 当前激活空间的自定义品牌徽标（如 PtiloLogo）；为空时显示带主题色的 M3E 异形徽章。
   final Widget? activeLeading;
 
-  /// 点击侧栏工作空间头部的默认展示模式（全屏着色器舞台 / 局部悬浮面板，均支持实时互切）。
+  /// 点击侧栏工作空间头部的默认展示模式（全屏舞台 / 局部悬浮面板，均支持实时互切）。
   final VenireWorkspaceSwitcherMode switcherMode;
 
   VenireSidebarWorkspaceItem? get activeWorkspace {
@@ -63,6 +67,9 @@ class VenireSidebarWorkspaceConfig {
   }
 }
 
+/// 侧栏顶部 Arc × M3E 当前站点头部卡：
+/// - 展开态：带当前站点主题色微染的 M3E 超椭圆容器（18dp），展示异形徽章、站点名、原型副标题与切换箭头；
+/// - 收起态：居中展示 34dp 异形徽章，单击唤起切换舞台，长按/右键直达管理。
 class _VenireSidebarWorkspaceHeader extends StatelessWidget {
   const _VenireSidebarWorkspaceHeader({
     required this.config,
@@ -112,12 +119,26 @@ class _VenireSidebarWorkspaceHeader extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final accent = active.accentColor ?? scheme.primary;
-    final badgeSize = 32.0;
+    const badgeSize = 32.0;
     final leftInset = (geo.itemWidth - badgeSize) / 2;
     final tooltipText = active.subtitle.isNotEmpty
         ? '${active.name} · ${active.subtitle}'
         : active.name;
     final activeIndex = config.workspaces.indexWhere((w) => w.id == active.id);
+    final headerShape = RoundedSuperellipseBorder(
+      borderRadius: BorderRadius.circular(lerpDouble(14, 18, progress)!),
+    );
+    final expandedFill = colors.isEnergy
+        ? scheme.surfaceContainer
+        : Color.alphaBlend(
+            accent.withValues(alpha: colors.isDark ? 0.16 : 0.10),
+            scheme.surfaceContainerHigh,
+          );
+    final headerFill = Color.lerp(
+      accent.withValues(alpha: colors.isDark ? 0.14 : 0.09),
+      expandedFill,
+      progress,
+    )!;
 
     final badge =
         config.activeLeading ??
@@ -147,26 +168,30 @@ class _VenireSidebarWorkspaceHeader extends StatelessWidget {
           onSecondaryTap: config.onManageWorkspaces,
           child: DecoratedBox(
             decoration: colors.isEnergy
-                ? BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    color: scheme.surfaceContainer.withValues(alpha: progress),
-                    border: Border.all(
-                      color: scheme.outlineVariant.withValues(alpha: progress),
+                ? ShapeDecoration(
+                    shape: RoundedSuperellipseBorder(
+                      borderRadius: BorderRadius.circular(
+                        lerpDouble(14, 18, progress)!,
+                      ),
+                      side: BorderSide(
+                        color: scheme.outlineVariant.withValues(
+                          alpha: 0.4 + 0.6 * progress,
+                        ),
+                      ),
                     ),
+                    color: headerFill,
                   )
                 : const BoxDecoration(),
             child: Material(
-              color: colors.isEnergy
-                  ? Colors.transparent
-                  : accent.withValues(alpha: 0.08 * progress),
-              shape: colors.itemShape,
+              color: colors.isEnergy ? Colors.transparent : headerFill,
+              shape: headerShape,
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: () => _openPopover(context),
                 overlayColor: colors.overlay,
-                customBorder: colors.itemShape,
+                customBorder: headerShape,
                 child: SizedBox(
-                  height: 46,
+                  height: 48,
                   child: ClipRect(
                     child: OverflowBox(
                       alignment: AlignmentDirectional.centerStart,
@@ -202,6 +227,7 @@ class _VenireSidebarWorkspaceHeader extends StatelessWidget {
                                             ? scheme.onSurface
                                             : accent,
                                         fontWeight: FontWeight.w800,
+                                        height: 1.15,
                                       ),
                                     ),
                                     if (active.subtitle.isNotEmpty)
@@ -212,6 +238,7 @@ class _VenireSidebarWorkspaceHeader extends StatelessWidget {
                                         softWrap: false,
                                         style: textTheme.labelSmall?.copyWith(
                                           color: scheme.onSurfaceVariant,
+                                          height: 1.2,
                                         ),
                                       ),
                                   ],
@@ -220,10 +247,20 @@ class _VenireSidebarWorkspaceHeader extends StatelessWidget {
                             ),
                             Opacity(
                               opacity: geo.labelOpacity,
-                              child: GlyphIcon(
-                                AppGlyphs.unfold,
-                                size: 16,
-                                color: scheme.onSurfaceVariant,
+                              child: Container(
+                                width: 24,
+                                height: 24,
+                                decoration: BoxDecoration(
+                                  color: scheme.surfaceContainerLowest
+                                      .withValues(alpha: 0.65),
+                                  shape: BoxShape.circle,
+                                ),
+                                alignment: Alignment.center,
+                                child: GlyphIcon(
+                                  AppGlyphs.unfold,
+                                  size: 14,
+                                  color: scheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
                           ],
@@ -241,7 +278,11 @@ class _VenireSidebarWorkspaceHeader extends StatelessWidget {
   }
 }
 
-/// 侧栏内 Arc 风格工作空间快捷切换条（展开态显示紧凑空间胶囊，收起态平滑折叠）。
+/// 侧栏底部 Arc 浏览器风格 × Material 3 Expressive 站点切换轨：
+/// - 展开态：全圆角胶囊轨，未激活站点以紧凑 M3E 异形多边形徽章平铺（一瞥识别，零杂音）；
+///   当前激活站点自动展开为带主题色微染的胶囊药丸（异形徽章 + 站点名），右侧固定 `+` 管理按钮；
+/// - 收起态：平滑隐藏，保持窄侧栏纯净，由顶部异形徽章承担切换入口；
+/// - 无悬停弹跳（遵循无干扰点击目标规范），仅保留原生状态层与平滑空间弹性过渡。
 class _VenireSidebarWorkspaceQuickStrip extends StatelessWidget {
   const _VenireSidebarWorkspaceQuickStrip({
     required this.config,
@@ -263,64 +304,84 @@ class _VenireSidebarWorkspaceQuickStrip extends StatelessWidget {
     final opacity = ((progress - 0.55) / 0.45).clamp(0.0, 1.0);
     if (opacity <= 0.01) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
+    final railShape = const StadiumBorder();
 
     return Opacity(
       opacity: opacity,
       child: Padding(
         padding: EdgeInsets.fromLTRB(geo.sideInset, 4, geo.sideInset, 4),
-        child: Container(
+        child: Material(
           key: const ValueKey('venire_sidebar_workspace_quick_strip'),
-          height: 34,
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-          decoration: BoxDecoration(
-            color: colors.isEnergy
-                ? scheme.surfaceContainer
-                : scheme.surfaceContainerHigh.withValues(alpha: 0.72),
-            borderRadius: BorderRadius.circular(12),
-            border: colors.isEnergy
-                ? Border.all(color: scheme.outlineVariant)
-                : null,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final (index, ws) in config.workspaces.indexed)
-                        _QuickWorkspacePill(
-                          index: index,
-                          item: ws,
-                          isActive: ws.id == config.activeWorkspaceId,
-                          isEnergy: colors.isEnergy,
-                          isDark: colors.isDark,
-                          onTap: () => config.onSelectWorkspace(ws.id),
+          color: colors.isEnergy
+              ? scheme.surfaceContainer
+              : scheme.surfaceContainerHigh.withValues(alpha: 0.85),
+          shape: colors.isEnergy
+              ? StadiumBorder(side: BorderSide(color: scheme.outlineVariant))
+              : railShape,
+          clipBehavior: Clip.antiAlias,
+          child: SizedBox(
+            height: 44,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: ScrollConfiguration(
+                      behavior: const prism_scroll.HiddenBarScrollBehavior(),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (final (index, ws) in config.workspaces.indexed)
+                              _QuickWorkspacePill(
+                                index: index,
+                                item: ws,
+                                isActive: ws.id == config.activeWorkspaceId,
+                                isEnergy: colors.isEnergy,
+                                isDark: colors.isDark,
+                                onTap: () => config.onSelectWorkspace(ws.id),
+                              ),
+                          ],
                         ),
-                    ],
-                  ),
-                ),
-              ),
-              if (config.onManageWorkspaces != null)
-                Tooltip(
-                  message: config.manageLabel,
-                  child: InkWell(
-                    key: const ValueKey('venire_sidebar_ws_quick_manage'),
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: config.onManageWorkspaces,
-                    child: SizedBox(
-                      width: 26,
-                      height: 26,
-                      child: GlyphIcon(
-                        AppGlyphs.add,
-                        size: 16,
-                        color: scheme.onSurfaceVariant,
                       ),
                     ),
                   ),
-                ),
-            ],
+                  if (config.onManageWorkspaces != null) ...[
+                    Container(
+                      width: 1,
+                      height: 18,
+                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                      color: scheme.outlineVariant.withValues(alpha: 0.65),
+                    ),
+                    Tooltip(
+                      message: config.manageLabel,
+                      child: Material(
+                        type: MaterialType.transparency,
+                        shape: const CircleBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          key: const ValueKey('venire_sidebar_ws_quick_manage'),
+                          customBorder: const CircleBorder(),
+                          onTap: config.onManageWorkspaces,
+                          child: SizedBox(
+                            width: 30,
+                            height: 30,
+                            child: Center(
+                              child: GlyphIcon(
+                                AppGlyphs.add,
+                                size: 16,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -354,77 +415,80 @@ class _QuickWorkspacePill extends StatelessWidget {
         (family != null
             ? (isDark ? family.midColor : family.topColor)
             : scheme.primary);
-    final shortText = item.iconText
-        .substring(0, item.iconText.length.clamp(0, 2))
-        .toUpperCase();
+
+    final activeFill = isEnergy
+        ? accent.withValues(alpha: isDark ? 0.24 : 0.14)
+        : Color.alphaBlend(
+            accent.withValues(alpha: isDark ? 0.28 : 0.16),
+            scheme.surfaceContainerHighest,
+          );
+    final pillShape = StadiumBorder(
+      side: (isEnergy && isActive)
+          ? BorderSide(color: accent.withValues(alpha: isDark ? 0.48 : 0.32))
+          : BorderSide.none,
+    );
+
+    final double emblemSize = isActive ? 24.0 : 22.0;
+    final emblem =
+        item.leading ??
+        VenireWorkspaceEmblem(
+          id: item.id,
+          iconText: item.iconText,
+          accentColor: accent,
+          index: index,
+          size: emblemSize,
+          isActive: isActive,
+        );
 
     return Tooltip(
       message: item.subtitle.isNotEmpty
           ? '${item.name} · ${item.subtitle}'
           : item.name,
+      waitDuration: const Duration(milliseconds: 350),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2),
         child: Material(
-          color: isActive
-              ? accent.withValues(
-                  alpha: isEnergy ? (isDark ? 0.22 : 0.14) : 0.18,
-                )
-              : Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-            side: (isEnergy && isActive)
-                ? BorderSide(
-                    color: accent.withValues(alpha: isDark ? 0.45 : 0.30),
-                  )
-                : BorderSide.none,
-          ),
+          color: isActive ? activeFill : Colors.transparent,
+          shape: pillShape,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             key: ValueKey('venire_sidebar_ws_quick_${item.id}'),
+            customBorder: pillShape,
             onTap: onTap,
             child: AnimatedContainer(
               duration: VenireMotion.fastEffects,
               curve: VenireMotion.standardSpatialCurve,
-              height: 28,
+              height: 36,
               padding: EdgeInsets.symmetric(horizontal: isActive ? 8 : 6),
               alignment: Alignment.center,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: isActive
-                          ? accent
-                          : (family != null
-                                ? family.restingTint(
-                                    scheme.onSurfaceVariant,
-                                    isDark ? Brightness.dark : Brightness.light,
-                                  )
-                                : scheme.onSurfaceVariant.withValues(
-                                    alpha: 0.45,
-                                  )),
-                      shape: BoxShape.circle,
-                      boxShadow: (isEnergy && isActive)
-                          ? [
-                              BoxShadow(
-                                color: accent.withValues(alpha: 0.65),
-                                blurRadius: 5,
-                              ),
-                            ]
-                          : null,
+                  Opacity(
+                    opacity: isActive ? 1.0 : 0.86,
+                    child: SizedBox(
+                      width: emblemSize,
+                      height: emblemSize,
+                      child: Center(child: emblem),
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  Text(
-                    shortText,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      fontSize: 10,
-                      fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
-                      color: isActive ? accent : scheme.onSurfaceVariant,
+                  if (isActive) ...[
+                    const SizedBox(width: 6),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 64),
+                      child: Text(
+                        item.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        softWrap: false,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: isEnergy ? scheme.onSurface : accent,
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),

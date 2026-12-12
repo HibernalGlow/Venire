@@ -285,10 +285,18 @@ extension _WorkspaceBubbleControllerDartFallback on WorkspaceBubbleController {
       _focusStack.remove(workspaceId);
       _focusStack.add(workspaceId);
     }
+    final preserveFloating = _windowMode == WorkspaceWindowMode.floating;
     _selectedWorkspaceId = workspaceId;
-    _windowMode = current.preferredWindowMode == WorkspaceWindowMode.collapsed
-        ? WorkspaceWindowMode.fullscreen
-        : current.preferredWindowMode;
+    _windowMode = preserveFloating
+        ? WorkspaceWindowMode.floating
+        : (current.preferredWindowMode == WorkspaceWindowMode.collapsed
+            ? WorkspaceWindowMode.fullscreen
+            : current.preferredWindowMode);
+    if (preserveFloating) {
+      _workspaces[index] = _workspaces[index].copyWith(
+        preferredWindowMode: WorkspaceWindowMode.floating,
+      );
+    }
     _overflowOpen = false;
     if (collapseBar) _barState = BubbleBarVisualState.collapsed;
     _recomputeLruDormancyDart();

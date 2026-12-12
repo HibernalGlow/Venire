@@ -25,10 +25,11 @@ enum WorkspaceWindowMode {
   fullscreen,
 }
 
-/// 1:1 对齐 Ptilo `FloatingStageStyle`（悬浮台外观：独立悬浮胶囊 vs 融合侧栏/顶栏）。
+/// 1:1 对齐 Ptilo `FloatingStageStyle`（悬浮台外观：独立悬浮胶囊 / 融合侧栏 / 嵌入主侧栏）。
 enum FloatingStageStyle {
   floating,
   fused,
+  sidebar,
 }
 
 /// 1:1 对齐 Ptilo `SpecialPanelKind`。
@@ -236,7 +237,7 @@ T? bubbleEnumByName<T extends Enum>(List<T> values, Object? raw) {
 /// 气泡栏里靠头像无法区分的工作区归为同一组（同画师、同特殊面板、同自定义类型等）。
 /// 返回 [item] 在组内的 1-based 序号；组内只有一个工作区时返回 `null`。
 ///
-/// 同一类型的多个气泡（例如开了两个搜索）头像完全一样，`WorkspaceBubbleTile`
+/// 同一类型的多个气泡（例如开了两个搜索）头像完全一样，[WorkspaceBubbleTile]
 /// 与折叠气泡胶囊用它给每个实例标 1 / 2，避免分不清点的是哪一个。
 int? workspaceInstanceOrdinal(
   WorkspaceBubbleItem item,

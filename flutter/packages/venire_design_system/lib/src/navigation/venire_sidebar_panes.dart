@@ -126,71 +126,142 @@ class _RailSidebarPane extends StatelessWidget {
         (index: i, dest: widget.destinations[i]),
     ];
 
+    String? lastGroup;
+    var groupHeaderCount = 0;
+    for (final entry in indexed) {
+      final g = entry.dest.group;
+      if (g != null && g != lastGroup) {
+        lastGroup = g;
+        groupHeaderCount++;
+      }
+    }
+    final verticalNavHeight =
+        indexed.length * (geo.itemHeight + _kSidebarItemGap) +
+        groupHeaderCount * _kSidebarGroupHeaderHeight;
+    final estimatedChromeHeight =
+        widget.windowControls.height +
+        _kSidebarVerticalInset * 2 +
+        ((widget.workspaceConfig != null &&
+                    widget.workspaceConfig!.showHeader) ||
+                widget.headerBuilder != null
+            ? 56.0
+            : 0.0) +
+        (widget.workspaceConfig != null ? 52.0 : 0.0) +
+        (widget.actions.isNotEmpty ? widget.actions.length * 44.0 + 12.0 : 0.0) +
+        (widget.onCustomize != null ? geo.itemHeight + 4.0 : 0.0) +
+        geo.itemHeight +
+        _kSidebarToggleGap;
+
     Widget pane = SizedBox(
       width: geo.paneWidth,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: widget.windowControls.height + _kSidebarVerticalInset,
-          ),
-          if (widget.workspaceConfig != null)
-            _VenireSidebarWorkspaceHeader(
-              config: widget.workspaceConfig!,
-              geo: geo,
-              colors: colors,
-              progress: progress,
-            )
-          else if (widget.headerBuilder != null)
-            widget.headerBuilder!(context, progress),
-          if (widget.togglePlacement == VenireSidebarTogglePlacement.top) ...[
-            _buildToggle(context, geo, colors),
-            const SizedBox(height: _kSidebarToggleGap),
-          ],
-          Expanded(
-            child: ScrollConfiguration(
-              behavior: const prism_scroll.HiddenBarScrollBehavior(),
-              child: SingleChildScrollView(
-                child: _DestinationListWithIndicator(
-                  entries: indexed,
-                  selectedIndex: widget.selectedIndex,
-                  expanded: expanded,
-                  progress: progress,
-                  labelMode: widget.labelMode,
-                  reduceMotion: reduceMotion,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final availableHeight = constraints.hasBoundedHeight
+              ? constraints.maxHeight
+              : double.infinity;
+          final useCompactGrid =
+              widget.autoCompactDestinations &&
+              expanded &&
+              progress >= 0.5 &&
+              indexed.isNotEmpty &&
+              (verticalNavHeight +
+                      widget.footerEstimatedHeight +
+                      estimatedChromeHeight >
+                  availableHeight);
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: widget.windowControls.height + _kSidebarVerticalInset,
+              ),
+              if (widget.workspaceConfig != null &&
+                  widget.workspaceConfig!.showHeader)
+                _VenireSidebarWorkspaceHeader(
+                  config: widget.workspaceConfig!,
                   geo: geo,
                   colors: colors,
-                  onSelected: onSelected,
+                  progress: progress,
+                )
+              else if (widget.headerBuilder != null)
+                widget.headerBuilder!(context, progress),
+              if (widget.togglePlacement ==
+                  VenireSidebarTogglePlacement.top) ...[
+                _buildToggle(context, geo, colors),
+                const SizedBox(height: _kSidebarToggleGap),
+              ],
+              if (useCompactGrid) ...[
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: constraints.hasBoundedHeight
+                        ? math.max(92.0, constraints.maxHeight * 0.36)
+                        : 180.0,
+                  ),
+                  child: ScrollConfiguration(
+                    behavior: const prism_scroll.HiddenBarScrollBehavior(),
+                    child: SingleChildScrollView(
+                      child: _CompactDestinationGrid(
+                        entries: indexed,
+                        selectedIndex: widget.selectedIndex,
+                        geo: geo,
+                        colors: colors,
+                        onSelected: onSelected,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          ),
-          if (widget.footerBuilder != null)
-            widget.footerBuilder!(context, progress),
-          if (widget.workspaceConfig != null)
-            _VenireSidebarWorkspaceQuickStrip(
-              config: widget.workspaceConfig!,
-              geo: geo,
-              colors: colors,
-              progress: progress,
-            ),
-          if (widget.actions.isNotEmpty) ...[
-            const SizedBox(height: _kSidebarToggleGap),
-            _SidebarActionWell(
-              actions: widget.actions,
-              sideInset: geo.sideInset,
-              fill: scheme.surfaceContainerHigh,
-            ),
-          ],
-          if (widget.onCustomize != null)
-            _buildCustomizeRow(context, geo, colors),
-          if (widget.togglePlacement ==
-              VenireSidebarTogglePlacement.bottom) ...[
-            const SizedBox(height: _kSidebarToggleGap),
-            _buildToggle(context, geo, colors),
-          ],
-          const SizedBox(height: _kSidebarVerticalInset),
-        ],
+                if (widget.footerBuilder != null)
+                  Expanded(child: widget.footerBuilder!(context, progress))
+                else
+                  const Spacer(),
+              ] else ...[
+                Expanded(
+                  child: ScrollConfiguration(
+                    behavior: const prism_scroll.HiddenBarScrollBehavior(),
+                    child: SingleChildScrollView(
+                      child: _DestinationListWithIndicator(
+                        entries: indexed,
+                        selectedIndex: widget.selectedIndex,
+                        expanded: expanded,
+                        progress: progress,
+                        labelMode: widget.labelMode,
+                        reduceMotion: reduceMotion,
+                        geo: geo,
+                        colors: colors,
+                        onSelected: onSelected,
+                      ),
+                    ),
+                  ),
+                ),
+                if (widget.footerBuilder != null)
+                  widget.footerBuilder!(context, progress),
+              ],
+              if (widget.workspaceConfig != null)
+                _VenireSidebarWorkspaceQuickStrip(
+                  config: widget.workspaceConfig!,
+                  geo: geo,
+                  colors: colors,
+                  progress: progress,
+                ),
+              if (widget.actions.isNotEmpty) ...[
+                const SizedBox(height: _kSidebarToggleGap),
+                _SidebarActionWell(
+                  actions: widget.actions,
+                  sideInset: geo.sideInset,
+                  fill: scheme.surfaceContainerHigh,
+                ),
+              ],
+              if (widget.onCustomize != null)
+                _buildCustomizeRow(context, geo, colors),
+              if (widget.togglePlacement ==
+                  VenireSidebarTogglePlacement.bottom) ...[
+                const SizedBox(height: _kSidebarToggleGap),
+                _buildToggle(context, geo, colors),
+              ],
+              const SizedBox(height: _kSidebarVerticalInset),
+            ],
+          );
+        },
       ),
     );
 

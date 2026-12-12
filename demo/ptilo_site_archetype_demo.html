@@ -1,0 +1,1941 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ptilo · 站点即空间 + 3 原型 + 全局资产脊柱 Demo</title>
+<style>
+  :root {
+    /* Ptilopsis "抚云间" (Fuyunjian) MD3E Light Tonal Palette */
+    --surface: #f7f9f5;
+    --surface-dim: #e8ede6;
+    --surface-container-lowest: #ffffff;
+    --surface-container-low: #f1f5ee;
+    --surface-container: #ebefe8;
+    --surface-container-high: #e3e8df;
+    --surface-container-highest: #dae1d6;
+    --on-surface: #181d18;
+    --on-surface-variant: #444c44;
+    --outline: #747d73;
+    --outline-variant: #c3ccc1;
+
+    /* Dynamic Site Accent (updated on site switch) */
+    --site-accent: #3e6b48;
+    --site-accent-container: #d2ecd6;
+    --site-on-accent: #ffffff;
+    --site-on-accent-container: #0f381b;
+
+    /* Global Spine Accent (Fuyunjian Pine) */
+    --global-accent: #2f5d50;
+    --global-accent-container: #cfe9e0;
+    --global-on-accent-container: #0c352b;
+
+    /* Expressive Radius & Critically Damped Motion (zero overshoot) */
+    --radius-sm: 10px;
+    --radius-md: 16px;
+    --radius-lg: 22px;
+    --radius-xl: 28px;
+    --radius-pill: 9999px;
+    --ease-damped: cubic-bezier(0.2, 0.0, 0.0, 1.0);
+    --dur-fast: 140ms;
+    --dur-med: 240ms;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    background: #dfe5dc;
+    color: var(--on-surface);
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  /* Demo Top Control Strip */
+  .demo-bar {
+    height: 44px;
+    background: #1a211b;
+    color: #e6eee7;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    font-size: 12px;
+    gap: 12px;
+    user-select: none;
+  }
+  .demo-bar-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .demo-badge {
+    background: rgba(126, 214, 152, 0.16);
+    color: #9be7b0;
+    padding: 3px 9px;
+    border-radius: var(--radius-pill);
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+  }
+  .demo-meta {
+    color: #a9b8ab;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .demo-meta strong { color: #eef5ef; font-weight: 600; }
+  .demo-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .seg-group {
+    display: inline-flex;
+    background: rgba(255,255,255,0.08);
+    padding: 3px;
+    border-radius: var(--radius-pill);
+    gap: 2px;
+  }
+  .seg-btn {
+    border: none;
+    background: transparent;
+    color: #b7c4b9;
+    padding: 4px 11px;
+    border-radius: var(--radius-pill);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background var(--dur-fast) var(--ease-damped), color var(--dur-fast) var(--ease-damped);
+  }
+  .seg-btn.active {
+    background: #eef5ef;
+    color: #182019;
+  }
+  .seg-btn:active { transform: scale(0.96); }
+
+  /* Viewport Frame */
+  .stage-outer {
+    height: calc(100vh - 44px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    transition: padding var(--dur-med) var(--ease-damped);
+  }
+  .app-shell {
+    width: 100%;
+    height: 100%;
+    background: var(--surface);
+    border-radius: 24px;
+    box-shadow: 0 18px 48px rgba(18, 28, 20, 0.16), 0 0 0 1px rgba(24, 29, 24, 0.08);
+    display: flex;
+    overflow: hidden;
+    position: relative;
+    transition: width var(--dur-med) var(--ease-damped), max-width var(--dur-med) var(--ease-damped), border-radius var(--dur-med) var(--ease-damped);
+  }
+  .app-shell.mobile {
+    width: 412px;
+    max-width: 100%;
+    height: min(840px, 100%);
+    border-radius: 36px;
+    box-shadow: 0 24px 60px rgba(18, 28, 20, 0.28), 0 0 0 8px #1e241f;
+    flex-direction: column;
+  }
+
+  /* ==================== DESKTOP SIDEBAR (上站下库) ==================== */
+  .sidebar {
+    width: 248px;
+    flex-shrink: 0;
+    background: var(--surface-container-low);
+    border-right: 1px solid rgba(24, 29, 24, 0.07);
+    display: flex;
+    flex-direction: column;
+    padding: 12px 10px;
+    gap: 10px;
+    overflow-y: auto;
+  }
+  .app-shell.mobile .sidebar { display: none; }
+
+  /* Active Site Header Card */
+  .site-header-btn {
+    width: 100%;
+    border: none;
+    background: var(--site-accent-container);
+    color: var(--site-on-accent-container);
+    border-radius: 20px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    text-align: left;
+    transition: background var(--dur-med) var(--ease-damped), transform var(--dur-fast) var(--ease-damped);
+  }
+  .site-header-btn:active { transform: scale(0.98); }
+  .site-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 13px;
+    background: var(--site-accent);
+    color: var(--site-on-accent);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 13px;
+    flex-shrink: 0;
+    letter-spacing: -0.3px;
+  }
+  .site-header-info { min-width: 0; flex: 1; }
+  .site-header-name {
+    font-size: 14px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .archetype-tag {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 7px;
+    background: rgba(0,0,0,0.08);
+    color: inherit;
+  }
+  .site-header-sub {
+    font-size: 11px;
+    opacity: 0.78;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Quick Site Strip (Zero-friction 1-click site icons) */
+  .site-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 2px;
+  }
+  .site-dot {
+    width: 34px;
+    height: 34px;
+    border-radius: 12px;
+    border: 2px solid transparent;
+    background: var(--surface-container-high);
+    color: var(--on-surface-variant);
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    position: relative;
+    transition: border-radius var(--dur-fast) var(--ease-damped), background var(--dur-fast) var(--ease-damped), transform var(--dur-fast) var(--ease-damped);
+  }
+  .site-dot:active { transform: scale(0.94); }
+  .site-dot.active {
+    border-radius: 17px;
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+  }
+  .site-dot.alive::after {
+    content: "";
+    position: absolute;
+    bottom: -4px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--outline);
+    opacity: 0.6;
+  }
+  .site-dot.active.alive::after { opacity: 0; }
+  .site-dot-add {
+    margin-left: auto;
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+    border: 1px dashed var(--outline-variant);
+    background: transparent;
+    color: var(--on-surface-variant);
+    cursor: pointer;
+    font-size: 15px;
+    display: grid;
+    place-items: center;
+  }
+
+  /* Sidebar Section Labels */
+  .nav-section-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--on-surface-variant);
+    padding: 6px 10px 2px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    letter-spacing: 0.3px;
+  }
+  .nav-section-pill {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-container-high);
+    color: var(--on-surface-variant);
+    font-weight: 600;
+  }
+
+  .nav-list {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .nav-item {
+    border: none;
+    background: transparent;
+    color: var(--on-surface-variant);
+    border-radius: 15px;
+    padding: 9px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    transition: background var(--dur-fast) var(--ease-damped), color var(--dur-fast) var(--ease-damped), border-radius var(--dur-fast) var(--ease-damped);
+  }
+  .nav-item:hover { background: var(--surface-container-high); }
+  .nav-item:active { transform: scale(0.98); }
+  .nav-item.active-site {
+    background: var(--site-accent-container);
+    color: var(--site-on-accent-container);
+    border-radius: 18px;
+    font-weight: 700;
+  }
+  .nav-item.active-global {
+    background: var(--global-accent-container);
+    color: var(--global-on-accent-container);
+    border-radius: 18px;
+    font-weight: 700;
+  }
+  .nav-ico {
+    width: 20px;
+    text-align: center;
+    font-size: 15px;
+    flex-shrink: 0;
+  }
+  .nav-count {
+    margin-left: auto;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: var(--radius-pill);
+    background: rgba(24,29,24,0.08);
+  }
+
+  /* Shared Bubble Rail in Sidebar */
+  .bubble-tray {
+    margin-top: auto;
+    background: var(--surface-container);
+    border-radius: 18px;
+    padding: 8px 10px;
+  }
+  .bubble-tray-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--on-surface-variant);
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .bubble-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .bubble-chip {
+    border: none;
+    background: var(--surface-container-lowest);
+    color: var(--on-surface);
+    border-radius: var(--radius-pill);
+    padding: 4px 8px 4px 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .bubble-chip:active { transform: scale(0.96); }
+  .bubble-dot {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+    display: grid;
+    place-items: center;
+  }
+  .bubble-x {
+    opacity: 0.5;
+    font-size: 12px;
+    margin-left: 2px;
+  }
+  .bubble-empty {
+    font-size: 11px;
+    color: var(--outline);
+    padding: 2px 0;
+  }
+
+  /* ==================== MOBILE TOP & BOTTOM BARS ==================== */
+  .mobile-top-bar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px 8px;
+    background: var(--surface);
+    border-bottom: 1px solid rgba(24, 29, 24, 0.06);
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .app-shell.mobile .mobile-top-bar { display: flex; }
+
+  .mobile-site-pill {
+    border: none;
+    background: var(--site-accent-container);
+    color: var(--site-on-accent-container);
+    border-radius: var(--radius-pill);
+    padding: 5px 11px 5px 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .mobile-site-pill-avatar {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--site-accent);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+    display: grid;
+    place-items: center;
+  }
+  .mobile-global-btns {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .icon-pill-btn {
+    border: none;
+    background: var(--surface-container-high);
+    color: var(--on-surface);
+    height: 32px;
+    padding: 0 10px;
+    border-radius: var(--radius-pill);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .icon-pill-btn.active {
+    background: var(--global-accent-container);
+    color: var(--global-on-accent-container);
+  }
+
+  .mobile-bottom-bar {
+    display: none;
+    background: var(--surface-container-low);
+    border-top: 1px solid rgba(24, 29, 24, 0.07);
+    padding: 8px 10px 12px;
+    gap: 4px;
+    justify-content: space-around;
+    flex-shrink: 0;
+  }
+  .app-shell.mobile .mobile-bottom-bar { display: flex; }
+  .mobile-tab-btn {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--on-surface-variant);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 4px 2px;
+    border-radius: 14px;
+  }
+  .mobile-tab-btn.active .mobile-tab-pill {
+    background: var(--site-accent-container);
+    color: var(--site-on-accent-container);
+  }
+  .mobile-tab-btn.active { color: var(--on-surface); font-weight: 800; }
+  .mobile-tab-pill {
+    padding: 3px 14px;
+    border-radius: var(--radius-pill);
+    font-size: 14px;
+  }
+
+  /* ==================== MAIN CONTENT AREA ==================== */
+  .workspace-body {
+    flex: 1;
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    position: relative;
+    overflow: hidden;
+  }
+  .main-pane {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: var(--surface);
+  }
+  .pane-header {
+    padding: 14px 20px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid rgba(24, 29, 24, 0.05);
+  }
+  .app-shell.mobile .pane-header { padding: 10px 14px 8px; }
+  .pane-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .pane-title {
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.2px;
+  }
+  .keepalive-pill {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-container);
+    color: var(--on-surface-variant);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .keepalive-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #3d8b55;
+  }
+
+  /* Search & Filter Toolbar */
+  .toolbar-row {
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .app-shell.mobile .toolbar-row { padding: 8px 14px; }
+  .search-box {
+    flex: 1;
+    min-width: 190px;
+    display: flex;
+    align-items: center;
+    background: var(--surface-container-high);
+    border-radius: var(--radius-pill);
+    padding: 6px 14px;
+    gap: 8px;
+  }
+  .search-box input {
+    border: none;
+    background: transparent;
+    outline: none;
+    font-size: 13px;
+    color: var(--on-surface);
+    width: 100%;
+  }
+  .chip-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .filter-chip {
+    border: 1px solid var(--outline-variant);
+    background: var(--surface-container-lowest);
+    color: var(--on-surface-variant);
+    border-radius: 12px;
+    padding: 5px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background var(--dur-fast) var(--ease-damped), border-color var(--dur-fast) var(--ease-damped), border-radius var(--dur-fast) var(--ease-damped);
+  }
+  .filter-chip.active {
+    background: var(--site-accent-container);
+    color: var(--site-on-accent-container);
+    border-color: transparent;
+    border-radius: var(--radius-pill);
+    font-weight: 700;
+  }
+  .filter-chip.global-active {
+    background: var(--global-accent-container);
+    color: var(--global-on-accent-container);
+    border-color: transparent;
+    border-radius: var(--radius-pill);
+    font-weight: 700;
+  }
+
+  /* Cross-site quick re-search bar (No Mixed Workspace needed!) */
+  .cross-search-bar {
+    margin: 0 20px 8px;
+    padding: 8px 12px;
+    background: var(--surface-container-low);
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--on-surface-variant);
+  }
+  .app-shell.mobile .cross-search-bar { margin: 0 14px 8px; }
+  .cross-btn {
+    border: none;
+    background: var(--surface-container-lowest);
+    color: var(--on-surface);
+    border-radius: var(--radius-pill);
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+  }
+  .cross-btn:active { transform: scale(0.96); }
+
+  /* Scrollable Feed Container */
+  .feed-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 20px 28px;
+  }
+  .app-shell.mobile .feed-scroll { padding: 8px 14px 20px; }
+
+  /* Masonry / Waterfall Grid */
+  .masonry {
+    column-count: 3;
+    column-gap: 12px;
+  }
+  .app-shell.mobile .masonry { column-count: 2; column-gap: 10px; }
+  @media (min-width: 1360px) {
+    .app-shell:not(.mobile) .masonry { column-count: 4; }
+  }
+  .art-card {
+    break-inside: avoid;
+    margin-bottom: 12px;
+    background: var(--surface-container-lowest);
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(18, 28, 20, 0.06);
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: border-color var(--dur-fast) var(--ease-damped), transform var(--dur-fast) var(--ease-damped);
+  }
+  .art-card:active { transform: scale(0.985); }
+  .art-card.selected { border-color: var(--site-accent); }
+
+  .art-thumb {
+    width: 100%;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 10px;
+    color: #fff;
+  }
+  .art-badges-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .badge-pill {
+    font-size: 10px;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: var(--radius-pill);
+    background: rgba(16, 20, 17, 0.56);
+    backdrop-filter: blur(6px);
+    color: #fff;
+  }
+  .art-thumb-title {
+    font-size: 13px;
+    font-weight: 800;
+    text-shadow: 0 1px 6px rgba(0,0,0,0.38);
+    line-height: 1.3;
+  }
+  .art-meta {
+    padding: 9px 11px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .art-author-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .art-author {
+    font-weight: 700;
+    color: var(--on-surface);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .art-stats {
+    font-size: 11px;
+    color: var(--on-surface-variant);
+    flex-shrink: 0;
+  }
+  .art-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .mini-tag {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: var(--surface-container);
+    color: var(--on-surface-variant);
+    font-weight: 600;
+  }
+
+  /* Creator Archive Directory Cards (Pawchive Archetype) */
+  .creator-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 12px;
+  }
+  .creator-card {
+    background: var(--surface-container-lowest);
+    border-radius: 22px;
+    padding: 14px;
+    box-shadow: 0 1px 3px rgba(18, 28, 20, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    cursor: pointer;
+    border: 1px solid rgba(24,29,24,0.06);
+  }
+  .creator-card:active { transform: scale(0.985); }
+  .creator-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .creator-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 16px;
+    color: #fff;
+    font-weight: 800;
+    font-size: 15px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .creator-name { font-size: 14px; font-weight: 800; }
+  .creator-service { font-size: 11px; color: var(--on-surface-variant); margin-top: 2px; }
+  .creator-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .pill-action {
+    border: none;
+    background: var(--site-accent-container);
+    color: var(--site-on-accent-container);
+    border-radius: var(--radius-pill);
+    padding: 5px 12px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .pill-action.followed {
+    background: var(--surface-container-high);
+    color: var(--on-surface-variant);
+  }
+
+  /* Booru Pools List */
+  .pool-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 12px;
+  }
+  .pool-card {
+    background: var(--surface-container-lowest);
+    border-radius: 20px;
+    padding: 14px;
+    border: 1px solid rgba(24,29,24,0.06);
+    cursor: pointer;
+  }
+  .pool-card h4 { font-size: 14px; font-weight: 800; margin-bottom: 4px; }
+  .pool-card p { font-size: 12px; color: var(--on-surface-variant); line-height: 1.45; }
+
+  /* ==================== SHARED DETAIL INSPECTOR (PtiloLiveDetailHost) ==================== */
+  .detail-sidebar {
+    width: 340px;
+    flex-shrink: 0;
+    background: var(--surface-container-low);
+    border-left: 1px solid rgba(24, 29, 24, 0.08);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 14px;
+    gap: 12px;
+  }
+  .app-shell.mobile .detail-sidebar { display: none; }
+  .detail-empty {
+    margin: auto;
+    text-align: center;
+    color: var(--on-surface-variant);
+    padding: 24px 16px;
+  }
+  .detail-empty-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 18px;
+    background: var(--surface-container-high);
+    display: grid;
+    place-items: center;
+    margin: 0 auto 12px;
+    font-size: 22px;
+  }
+  .detail-empty h4 { font-size: 14px; font-weight: 800; color: var(--on-surface); margin-bottom: 6px; }
+  .detail-empty p { font-size: 12px; line-height: 1.5; }
+
+  .detail-hero {
+    height: 196px;
+    border-radius: 20px;
+    padding: 12px;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .bento-card {
+    background: var(--surface-container-lowest);
+    border-radius: 18px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .bento-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--on-surface-variant);
+  }
+  .action-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+  .detail-btn {
+    border: none;
+    background: var(--surface-container-high);
+    color: var(--on-surface);
+    border-radius: 14px;
+    padding: 8px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+  .detail-btn.primary {
+    background: var(--site-accent);
+    color: #fff;
+  }
+  .detail-btn.tonal {
+    background: var(--site-accent-container);
+    color: var(--site-on-accent-container);
+  }
+  .detail-btn:active { transform: scale(0.97); }
+
+  /* Mobile Floating Centered Detail Card + Modals */
+  .overlay-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(16, 22, 18, 0.48);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    z-index: 40;
+  }
+  .overlay-backdrop.open { display: flex; }
+  .modal-card {
+    width: 100%;
+    max-width: 460px;
+    max-height: 86%;
+    overflow-y: auto;
+    background: var(--surface);
+    border-radius: 28px;
+    padding: 18px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.26);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .modal-title { font-size: 16px; font-weight: 800; }
+  .close-btn {
+    border: none;
+    background: var(--surface-container-high);
+    color: var(--on-surface);
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-weight: 700;
+  }
+
+  /* Site Switcher Stage Cards */
+  .switcher-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .switcher-tile {
+    border: 2px solid transparent;
+    background: var(--surface-container-lowest);
+    border-radius: 20px;
+    padding: 12px;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .switcher-tile.active {
+    border-color: var(--site-accent);
+    background: var(--site-accent-container);
+  }
+  .switcher-tile-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .switcher-tile-desc {
+    font-size: 11px;
+    color: var(--on-surface-variant);
+    line-height: 1.4;
+  }
+
+  /* Toast */
+  .toast {
+    position: absolute;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%) translateY(16px);
+    background: #1b241d;
+    color: #f0f6f1;
+    padding: 9px 16px;
+    border-radius: var(--radius-pill);
+    font-size: 12px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 160ms var(--ease-damped), transform 160ms var(--ease-damped);
+    z-index: 60;
+    white-space: nowrap;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+
+<div class="demo-bar">
+  <div class="demo-bar-left">
+    <span class="demo-badge">Ptilo 架构原型 Demo</span>
+    <span class="demo-meta"><strong>站点即空间</strong>（零配置） · <strong>3 原型导航</strong>（Pixiv / Pawchive / Booru） · <strong>全局资产脊柱</strong> + 组件 100% 复用</span>
+  </div>
+  <div class="demo-controls">
+    <div class="seg-group" role="group" aria-label="视口切换">
+      <button class="seg-btn active" id="btnDesktop" onclick="setViewport('desktop')">桌面端</button>
+      <button class="seg-btn" id="btnMobile" onclick="setViewport('mobile')">移动端</button>
+    </div>
+    <button class="seg-btn" style="background:rgba(255,255,255,0.12);color:#fff" onclick="openSiteSwitcher()">切换舞台 (⌘K)</button>
+  </div>
+</div>
+
+<div class="stage-outer">
+  <div class="app-shell" id="appShell">
+
+    <!-- ==================== DESKTOP SIDEBAR (上站下库) ==================== -->
+    <aside class="sidebar">
+      <button class="site-header-btn" id="siteHeaderBtn" onclick="openSiteSwitcher()" title="点击切换站点，不再需要配置多源混流工作空间">
+        <div class="site-avatar" id="siteAvatar">PX</div>
+        <div class="site-header-info">
+          <div class="site-header-name">
+            <span id="siteName">Pixiv</span>
+            <span class="archetype-tag" id="siteArchetypeTag">Pixiv 原型</span>
+          </div>
+          <div class="site-header-sub" id="siteSub">社交算法流 · 100% 原版结构</div>
+        </div>
+        <span style="opacity:0.7;font-size:14px">⇅</span>
+      </button>
+
+      <!-- 1-click Site Quick Strip -->
+      <div class="site-strip" id="siteStrip"></div>
+
+      <!-- Upper Zone: Site-Specific Archetype Tabs -->
+      <div class="nav-section-label">
+        <span id="siteNavSectionTitle">Pixiv 浏览</span>
+        <span class="nav-section-pill" id="siteNavPill">随站点切换</span>
+      </div>
+      <div class="nav-list" id="siteNavList"></div>
+
+      <!-- Lower Zone: Global Asset Spine (Fixed Across All Sites) -->
+      <div class="nav-section-label" style="margin-top:6px">
+        <span>全局资产与工具</span>
+        <span class="nav-section-pill">跨站统一</span>
+      </div>
+      <div class="nav-list" id="globalNavList"></div>
+
+      <!-- Shared Bubble Stack -->
+      <div class="bubble-tray">
+        <div class="bubble-tray-title">
+          <span>共享气泡栈</span>
+          <span id="bubbleCountLabel">0</span>
+        </div>
+        <div class="bubble-row" id="bubbleRow"></div>
+      </div>
+    </aside>
+
+    <!-- ==================== MOBILE TOP BAR ==================== -->
+    <div class="mobile-top-bar">
+      <button class="mobile-site-pill" onclick="openSiteSwitcher()">
+        <span class="mobile-site-pill-avatar" id="mobileSiteAvatar">PX</span>
+        <span id="mobileSiteName">Pixiv</span>
+        <span style="font-size:11px;opacity:0.75">▾</span>
+      </button>
+      <div class="mobile-global-btns">
+        <button class="icon-pill-btn" id="mobileLibBtn" onclick="selectGlobalTab('library')">★ 资产库</button>
+        <button class="icon-pill-btn" id="mobileBubbleBtn" onclick="openBubbleModal()">🫧 <span id="mobileBubbleCount">0</span></button>
+      </div>
+    </div>
+
+    <!-- ==================== WORKSPACE BODY ==================== -->
+    <div class="workspace-body">
+      <main class="main-pane">
+        <div class="pane-header">
+          <div class="pane-title-wrap">
+            <h2 class="pane-title" id="paneTitle">推荐</h2>
+            <span class="keepalive-pill" id="keepalivePill">
+              <span class="keepalive-dot"></span>
+              <span id="keepaliveText">已保活 · 切站不刷新</span>
+            </span>
+          </div>
+          <div class="chip-row" id="headerExtraActions"></div>
+        </div>
+
+        <div class="toolbar-row" id="toolbarRow"></div>
+        <div class="cross-search-bar" id="crossSearchBar" style="display:none"></div>
+
+        <div class="feed-scroll" id="feedScroll"></div>
+      </main>
+
+      <!-- Desktop Shared Detail Sidebar (PtiloLiveDetailHost) -->
+      <aside class="detail-sidebar" id="detailSidebar"></aside>
+    </div>
+
+    <!-- ==================== MOBILE BOTTOM BAR ==================== -->
+    <nav class="mobile-bottom-bar" id="mobileBottomBar"></nav>
+
+    <!-- ==================== OVERLAYS ==================== -->
+    <div class="overlay-backdrop" id="overlayBackdrop" onclick="if(event.target===this) closeOverlay()">
+      <div class="modal-card" id="modalCard"></div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+</div>
+
+<script>
+// ==================== 1. SITE PROFILES (1 站点 = 1 空间，归属 3 种原型) ====================
+const ARCHETYPES = {
+  pixiv: {
+    label: 'Pixiv 原型',
+    desc: '社交算法流 · 与原版 Ptilo CMP 100% 隔离',
+    tabs: [
+      { id: 'recommend', label: '推荐', icon: '✦' },
+      { id: 'discover',  label: '发现', icon: '◈' },
+      { id: 'following', label: '动态', icon: '◎' },
+      { id: 'ranking',   label: '榜单', icon: '▲' },
+      { id: 'search',    label: '搜索', icon: '⌕' },
+    ],
+    defaultTab: 'recommend',
+  },
+  creatorArchive: {
+    label: 'Creator Archive 原型',
+    desc: '创作者归档流 · Pawchive / Kemono / Coomer 共用',
+    tabs: [
+      { id: 'creators', label: '创作者', icon: '◉' },
+      { id: 'followed', label: '关注动态', icon: '♡' },
+      { id: 'posts',    label: '最新投稿', icon: '▦' },
+      { id: 'search',   label: '搜索', icon: '⌕' },
+    ],
+    defaultTab: 'creators',
+  },
+  booru: {
+    label: 'Booru 原型',
+    desc: '标签帖子流 · Danbooru / Moebooru / Gelbooru 共用',
+    tabs: [
+      { id: 'posts',   label: '帖子', icon: '▦' },
+      { id: 'popular', label: '热门', icon: '★' },
+      { id: 'pools',   label: '图集池', icon: '▤' },
+      { id: 'search',  label: '标签搜索', icon: '⌕' },
+    ],
+    defaultTab: 'posts',
+  },
+};
+
+const SITES = [
+  {
+    id: 'pixiv',
+    name: 'Pixiv',
+    short: 'PX',
+    archetype: 'pixiv',
+    accent: '#3e6b48',
+    accentContainer: '#d2ecd6',
+    onAccentContainer: '#0f381b',
+    subtitle: '插画 · 漫画 · 轻小说 · 19 档榜单',
+    services: [],
+    ratings: ['全年龄', 'R-18'],
+  },
+  {
+    id: 'pawchive',
+    name: 'Pawchive',
+    short: 'PW',
+    archetype: 'creatorArchive',
+    accent: '#c05621',
+    accentContainer: '#fde2d0',
+    onAccentContainer: '#4b1c05',
+    subtitle: '创作者归档 · Fanbox / Patreon / Fantia',
+    services: ['全部服务', 'Fanbox', 'Patreon', 'Fantia', 'Gumroad'],
+    ratings: [],
+  },
+  {
+    id: 'danbooru',
+    name: 'Danbooru',
+    short: 'DB',
+    archetype: 'booru',
+    accent: '#2b6cb0',
+    accentContainer: '#d6e7fb',
+    onAccentContainer: '#0d2b4e',
+    subtitle: '高精度标签 · Pools · Notes 翻译',
+    services: [],
+    ratings: ['全部', 'General', 'Sensitive', 'Questionable'],
+  },
+  {
+    id: 'yandere',
+    name: 'Yande.re',
+    short: 'YD',
+    archetype: 'booru',
+    accent: '#b83254',
+    accentContainer: '#fbd8e2',
+    onAccentContainer: '#4e0d1f',
+    subtitle: '高清扫图 · 复用同一套 Booru 原型',
+    services: [],
+    ratings: ['全部', 'Safe', 'Questionable'],
+  },
+];
+
+const GLOBAL_TABS = [
+  { id: 'library',   label: '收藏与留存', icon: '★' },
+  { id: 'downloads', label: '下载中心',   icon: '↓' },
+  { id: 'history',   label: '浏览历史',   icon: '↺' },
+];
+
+// ==================== 2. MOCK UNIFIED DATA (PtiloArtworkItem / Creators / Pools) ====================
+const ARTWORKS = [
+  // Pixiv
+  { id: 'px-1', siteId: 'pixiv', tabHint: ['recommend','discover','following','ranking'], title: '抚云间 · 晨雾中的白面鸮', artist: '白面鸮画师', artistId: 'pixiv:ptilopsis', pages: 3, bookmarks: 4180, ratio: 195, colors: ['#4a6648','#222e21'], tags: ['白面鸮','明日方舟','厚涂'], bookmarked: true, kept: true, rating: '全年龄' },
+  { id: 'px-2', siteId: 'pixiv', tabHint: ['recommend','ranking'], title: '雨夜霓虹站台与末班电车', artist: '夜轨', artistId: 'pixiv:night_rail', pages: 4, bookmarks: 3320, ratio: 160, colors: ['#1f6366','#102e31'], tags: ['风景','雨夜','赛博'], bookmarked: false, kept: true, rating: '全年龄' },
+  { id: 'px-3', siteId: 'pixiv', tabHint: ['recommend','discover','following'], title: '玻璃花房里的午后微风', artist: '汐月', artistId: 'pixiv:shizuki', pages: 2, bookmarks: 2190, ratio: 135, colors: ['#566b36','#232c18'], tags: ['原创','花房','光影'], bookmarked: true, kept: false, rating: '全年龄' },
+  { id: 'px-4', siteId: 'pixiv', tabHint: ['discover','ranking'], title: '海岸物语 第 4 话 漫画特辑', artist: '墨叶', artistId: 'pixiv:ink_leaf', pages: 12, bookmarks: 5120, ratio: 175, colors: ['#35586c','#182a34'], tags: ['漫画','日常','海岸'], bookmarked: false, kept: false, rating: '全年龄' },
+  { id: 'px-5', siteId: 'pixiv', tabHint: ['recommend','following'], title: '夏希亚 · 海风中的白色草帽', artist: '街子まき', artistId: 'pixiv:maki', pages: 3, bookmarks: 2840, ratio: 185, colors: ['#2d6c70','#143235'], tags: ['水着','青髪','海边'], bookmarked: false, kept: false, rating: '全年龄' },
+
+  // Pawchive (Creator Archive)
+  { id: 'pw-1', siteId: 'pawchive', tabHint: ['posts','followed'], service: 'Fanbox', title: '12月支援者限定 · 完整差分 + PSD 源文件', artist: 'Kuroha Atelier', artistId: 'pawchive:kuroha', pages: 9, bookmarks: 890, ratio: 180, colors: ['#a64b2a','#4d1f0e'], tags: ['fanbox','psd','白面鸮','差分'], bookmarked: true, kept: true },
+  { id: 'pw-2', siteId: 'pawchive', tabHint: ['posts','followed'], service: 'Patreon', title: 'Monthly Sketch Pack #42 (4K Uncompressed)', artist: 'SoraWorks', artistId: 'pawchive:soraworks', pages: 18, bookmarks: 1240, ratio: 145, colors: ['#8a3b1b','#381608'], tags: ['patreon','sketch','原创'], bookmarked: false, kept: true },
+  { id: 'pw-3', siteId: 'pawchive', tabHint: ['posts'], service: 'Fantia', title: '冬日温泉特辑 · 高清无水印合集', artist: 'Mochi Lab', artistId: 'pawchive:mochilab', pages: 14, bookmarks: 670, ratio: 195, colors: ['#b55d3c','#492112'], tags: ['fantia','温泉','厚涂'], bookmarked: false, kept: false },
+  { id: 'pw-4', siteId: 'pawchive', tabHint: ['posts','followed'], service: 'Gumroad', title: '笔刷与光影分层教学归档 2026', artist: 'Kuroha Atelier', artistId: 'pawchive:kuroha', pages: 6, bookmarks: 520, ratio: 155, colors: ['#784023','#2e160a'], tags: ['gumroad','tutorial','光影'], bookmarked: false, kept: false },
+
+  // Danbooru
+  { id: 'db-1', siteId: 'danbooru', tabHint: ['posts','popular'], title: 'ptilopsis_(arknights) solo cathedral_light', artist: 'lm7', artistId: 'danbooru:lm7', pages: 1, bookmarks: 1540, ratio: 190, colors: ['#28598a','#112840'], tags: ['ptilopsis_(arknights)','arknights','1girl','white_hair'], bookmarked: true, kept: false, rating: 'General' },
+  { id: 'db-2', siteId: 'danbooru', tabHint: ['posts','popular'], title: 'scenery rainy_street neon_lights reflection', artist: 'vofan', artistId: 'danbooru:vofan', pages: 1, bookmarks: 2310, ratio: 140, colors: ['#1f4b78','#0c2138'], tags: ['scenery','rain','neon','cyberpunk'], bookmarked: false, kept: true, rating: 'General' },
+  { id: 'db-3', siteId: 'danbooru', tabHint: ['posts'], title: 'original_character botanical_garden sunlight', artist: 'ask_(askzy)', artistId: 'danbooru:ask', pages: 1, bookmarks: 1890, ratio: 175, colors: ['#356191','#162b42'], tags: ['original','greenhouse','sunlight','flowers'], bookmarked: false, kept: false, rating: 'Sensitive' },
+  { id: 'db-4', siteId: 'danbooru', tabHint: ['posts','popular'], title: 'arknights rhodes_island_bridge night', artist: 'liduke', artistId: 'danbooru:liduke', pages: 1, bookmarks: 2740, ratio: 165, colors: ['#214168','#0d1d30'], tags: ['arknights','night','sci-fi'], bookmarked: false, kept: false, rating: 'General' },
+
+  // Yande.re (Shares Booru Archetype!)
+  { id: 'yd-1', siteId: 'yandere', tabHint: ['posts','popular'], title: 'highres artbook_scan winter_sky 4800x3200', artist: 'kantoku', artistId: 'yandere:kantoku', pages: 1, bookmarks: 980, ratio: 155, colors: ['#9c2c4a','#42101e'], tags: ['highres','artbook','winter','white_hair'], bookmarked: true, kept: false, rating: 'Safe' },
+  { id: 'yd-2', siteId: 'yandere', tabHint: ['posts','popular'], title: 'wallpaper_size lakeside_dawn reflections', artist: 'hiten', artistId: 'yandere:hiten', pages: 1, bookmarks: 1420, ratio: 185, colors: ['#872540','#360c18'], tags: ['wallpaper','dawn','scenery','original'], bookmarked: false, kept: false, rating: 'Safe' },
+  { id: 'yd-3', siteId: 'yandere', tabHint: ['posts'], title: 'character_design_sheet mechanical_wings', artist: 'neco', artistId: 'yandere:neco', pages: 1, bookmarks: 760, ratio: 170, colors: ['#752d43','#2f1019'], tags: ['character_sheet','mecha','original'], bookmarked: false, kept: false, rating: 'Questionable' },
+];
+
+const PAWCHIVE_CREATORS = [
+  { id: 'pawchive:kuroha', name: 'Kuroha Atelier', service: 'Fanbox', posts: 148, updated: '2 小时前', followed: true, color: '#c05621', bio: '明日方舟同人 / 厚涂光影与 PSD 差分归档' },
+  { id: 'pawchive:soraworks', name: 'SoraWorks', service: 'Patreon', posts: 92, updated: '昨天', followed: true, color: '#9c4221', bio: '原创角色设定集与每月 4K 线稿合集' },
+  { id: 'pawchive:mochilab', name: 'Mochi Lab', service: 'Fantia', posts: 215, updated: '3 天前', followed: false, color: '#b7532a', bio: '日常插画 / 季节特辑高分辨率归档' },
+  { id: 'pawchive:nori', name: 'Nori Studio', service: 'Gumroad', posts: 37, updated: '1 周前', followed: false, color: '#7c3a1d', bio: '场景美术笔刷包与分层工程' },
+];
+
+const BOORU_POOLS = {
+  danbooru: [
+    { id: 'pool-1', name: 'Rhodes Island Visual Archive', count: 64, desc: '明日方舟官方与高质量同人视觉设定精选池' },
+    { id: 'pool-2', name: 'Rainy Neon Cityscapes', count: 42, desc: '赛博与雨夜光影场景合集（支持一键移交 Rossi 连续翻页）' },
+  ],
+  yandere: [
+    { id: 'pool-3', name: 'Artbook High-Res Scans 2026', count: 88, desc: '原画集无损扫图系列，适合桌面全屏阅览' },
+  ],
+};
+
+// ==================== 3. STATE (PER-SITE KEEP-ALIVE + GLOBAL SPINE) ====================
+const state = {
+  viewport: 'desktop', // 'desktop' | 'mobile'
+  activeSiteId: 'pixiv',
+  activeGlobalTab: null, // null | 'library' | 'downloads' | 'history'
+  // Each site keeps its own tab, search query, filter, and scroll position alive!
+  siteSessions: {
+    pixiv:    { tab: 'recommend', query: '', filter: '全年龄', scrollTop: 0, visited: true },
+    pawchive: { tab: 'creators',  query: '', filter: '全部服务', scrollTop: 0, visited: false },
+    danbooru: { tab: 'posts',     query: '', filter: '全部', scrollTop: 0, visited: false },
+    yandere:  { tab: 'posts',     query: '', filter: '全部', scrollTop: 0, visited: false },
+  },
+  globalFilterSite: 'all', // for Library / History
+  selectedArtworkId: null,
+  bubbles: [
+    { type: 'artist', id: 'pixiv:ptilopsis', label: '白面鸮画师', siteId: 'pixiv' },
+  ],
+  downloads: [
+    { id: 'dl-1', title: '12月支援者限定 · 完整差分 + PSD 源文件', siteId: 'pawchive', progress: 100, size: '142 MB' },
+    { id: 'dl-2', title: 'ptilopsis_(arknights) solo cathedral_light', siteId: 'danbooru', progress: 100, size: '6.4 MB' },
+  ],
+  history: ['px-1', 'pw-1', 'db-1'],
+};
+
+const $ = (id) => document.getElementById(id);
+const siteById = (id) => SITES.find((s) => s.id === id) || SITES[0];
+const artById = (id) => ARTWORKS.find((a) => a.id === id);
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+// ==================== 4. ACTIONS ====================
+function setViewport(mode) {
+  state.viewport = mode;
+  $('appShell').classList.toggle('mobile', mode === 'mobile');
+  $('btnDesktop').classList.toggle('active', mode === 'desktop');
+  $('btnMobile').classList.toggle('active', mode === 'mobile');
+  render();
+}
+
+function switchSite(siteId, opts = {}) {
+  // Save current site's scroll position before switching
+  if (!state.activeGlobalTab) {
+    state.siteSessions[state.activeSiteId].scrollTop = $('feedScroll').scrollTop;
+  }
+  const prevSite = state.activeSiteId;
+  state.activeSiteId = siteId;
+  state.activeGlobalTab = null;
+
+  const session = state.siteSessions[siteId];
+  const wasVisited = session.visited;
+  session.visited = true;
+
+  if (opts.tab) session.tab = opts.tab;
+  if (typeof opts.query === 'string') session.query = opts.query;
+
+  closeOverlay();
+  render();
+
+  // Restore exact scroll position (zero auto-refresh!)
+  requestAnimationFrame(() => {
+    $('feedScroll').scrollTop = session.scrollTop || 0;
+  });
+
+  if (prevSite !== siteId && !opts.silent) {
+    const s = siteById(siteId);
+    showToast(
+      wasVisited
+        ? `已切回 ${s.name}（保活恢复，未重新请求）`
+        : `已进入 ${s.name} · 自动套用「${ARCHETYPES[s.archetype].label}」`
+    );
+  }
+}
+
+function selectSiteTab(tabId) {
+  if (!state.activeGlobalTab) {
+    state.siteSessions[state.activeSiteId].scrollTop = $('feedScroll').scrollTop;
+  }
+  state.activeGlobalTab = null;
+  state.siteSessions[state.activeSiteId].tab = tabId;
+  render();
+}
+
+function selectGlobalTab(globalId) {
+  if (!state.activeGlobalTab) {
+    state.siteSessions[state.activeSiteId].scrollTop = $('feedScroll').scrollTop;
+  }
+  state.activeGlobalTab = globalId;
+  render();
+}
+
+function openArtwork(artId) {
+  state.selectedArtworkId = artId;
+  if (!state.history.includes(artId)) {
+    state.history.unshift(artId);
+  }
+  render();
+  if (state.viewport === 'mobile') {
+    openMobileDetailModal(artId);
+  }
+}
+
+function toggleBookmark(artId) {
+  const art = artById(artId);
+  if (!art) return;
+  art.bookmarked = !art.bookmarked;
+  showToast(art.bookmarked ? `已收藏到全局资产库（${siteById(art.siteId).name}）` : '已取消收藏');
+  render();
+  if (state.viewport === 'mobile' && $('overlayBackdrop').classList.contains('open')) {
+    openMobileDetailModal(artId);
+  }
+}
+
+function toggleKeep(artId) {
+  const art = artById(artId);
+  if (!art) return;
+  art.kept = !art.kept;
+  showToast(art.kept ? '已加入本地「留存 (Keep)」' : '已移出本地留存');
+  render();
+  if (state.viewport === 'mobile' && $('overlayBackdrop').classList.contains('open')) {
+    openMobileDetailModal(artId);
+  }
+}
+
+function pinToBubble(item) {
+  if (!state.bubbles.some((b) => b.id === item.id)) {
+    state.bubbles.push(item);
+    showToast(`已收入共享气泡栈：${item.label}`);
+  } else {
+    showToast(`已在气泡栈中：${item.label}`);
+  }
+  render();
+}
+
+function removeBubble(id, ev) {
+  if (ev) ev.stopPropagation();
+  state.bubbles = state.bubbles.filter((b) => b.id !== id);
+  render();
+}
+
+function openBubble(b) {
+  const s = siteById(b.siteId);
+  if (b.type === 'artwork') {
+    openArtwork(b.id);
+    if (state.viewport === 'desktop') showToast(`已从气泡唤醒详情（${s.name}）`);
+    return;
+  }
+  // Open unified PtiloArtistWorkspace modal for any site!
+  const works = ARTWORKS.filter((a) => a.artistId === b.id || a.artist === b.label);
+  const creatorInfo = PAWCHIVE_CREATORS.find((c) => c.id === b.id);
+  openOverlay(`
+    <div class="modal-head">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div class="site-avatar" style="background:${s.accent}">${s.short}</div>
+        <div>
+          <div class="modal-title">${b.label}</div>
+          <div style="font-size:11px;color:var(--on-surface-variant)">
+            复用统一 PtiloArtistWorkspace · 来源：${s.name}${creatorInfo ? ' · ' + creatorInfo.service : ''}
+          </div>
+        </div>
+      </div>
+      <button class="close-btn" onclick="closeOverlay()">✕</button>
+    </div>
+    <div class="bento-card" style="background:var(--surface-container-low)">
+      <div style="font-size:12px;color:var(--on-surface-variant)">
+        ${creatorInfo ? creatorInfo.bio : '无论来自 Pixiv、Pawchive 还是 Booru，点击画师都直接复用同一套画师气泡工作台。'}
+      </div>
+    </div>
+    <div style="font-size:12px;font-weight:700;color:var(--on-surface-variant)">作品（${works.length}）</div>
+    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px">
+      ${works.map((w) => `
+        <div class="art-card" style="margin:0" onclick="closeOverlay();openArtwork('${w.id}')">
+          <div class="art-thumb" style="height:104px;background:linear-gradient(145deg,${w.colors[0]},${w.colors[1]})">
+            <span class="badge-pill">${w.pages}P</span>
+            <div class="art-thumb-title" style="font-size:11px">${w.title}</div>
+          </div>
+        </div>
+      `).join('') || '<div style="font-size:12px;color:var(--outline)">暂无缓存作品</div>'}
+    </div>
+  `);
+}
+
+function enqueueDownload(artId) {
+  const art = artById(artId);
+  if (!art) return;
+  if (!state.downloads.some((d) => d.title === art.title)) {
+    state.downloads.unshift({
+      id: 'dl-' + Date.now(),
+      title: art.title,
+      siteId: art.siteId,
+      progress: 100,
+      size: (art.pages * 3.8).toFixed(1) + ' MB',
+    });
+  }
+  showToast(`已加入统一 Rust 下载队列（${siteById(art.siteId).name}）`);
+  render();
+}
+
+function searchTagInSite(siteId, tag) {
+  switchSite(siteId, { tab: 'search', query: tag, silent: true });
+  showToast(`已在 ${siteById(siteId).name} 搜索「${tag}」`);
+}
+
+function toggleCreatorFollow(creatorId, ev) {
+  if (ev) ev.stopPropagation();
+  const c = PAWCHIVE_CREATORS.find((x) => x.id === creatorId);
+  if (!c) return;
+  c.followed = !c.followed;
+  showToast(c.followed ? `已关注 Pawchive 创作者：${c.name}` : `已取消关注：${c.name}`);
+  render();
+}
+
+// ==================== 5. OVERLAYS ====================
+function openOverlay(html) {
+  $('modalCard').innerHTML = html;
+  $('overlayBackdrop').classList.add('open');
+}
+function closeOverlay() {
+  $('overlayBackdrop').classList.remove('open');
+}
+
+function openSiteSwitcher() {
+  openOverlay(`
+    <div class="modal-head">
+      <div>
+        <div class="modal-title">切换站点</div>
+        <div style="font-size:11px;color:var(--on-surface-variant);margin-top:2px">1 站点 = 1 空间 · 无需配置 Scope / Feature / Tab 白名单</div>
+      </div>
+      <button class="close-btn" onclick="closeOverlay()">✕</button>
+    </div>
+    <div class="switcher-grid">
+      ${SITES.map((s) => {
+        const isActive = s.id === state.activeSiteId && !state.activeGlobalTab;
+        const arch = ARCHETYPES[s.archetype];
+        const sess = state.siteSessions[s.id];
+        return `
+          <button class="switcher-tile ${isActive ? 'active' : ''}"
+                  style="${isActive ? `border-color:${s.accent};background:${s.accentContainer}` : ''}"
+                  onclick="switchSite('${s.id}')">
+            <div class="switcher-tile-top">
+              <div class="site-avatar" style="background:${s.accent};width:32px;height:32px;font-size:12px">${s.short}</div>
+              <span class="nav-section-pill">${arch.label}</span>
+            </div>
+            <div style="font-size:14px;font-weight:800;color:var(--on-surface)">${s.name}</div>
+            <div class="switcher-tile-desc">${s.subtitle}</div>
+            <div style="font-size:10px;font-weight:700;color:${s.accent}">
+              ${sess.visited ? '● 已保活 · 切回不刷新' : '○ 首次点击加载'}
+            </div>
+          </button>
+        `;
+      }).join('')}
+    </div>
+    <div class="bento-card" style="background:var(--surface-container-low)">
+      <div class="bento-label">对比旧版「工作空间编辑器」砍掉的心智负担</div>
+      <div style="font-size:12px;color:var(--on-surface-variant);line-height:1.5">
+        不再要求用户手配 <code>SourceScope (SINGLE/MULTIPLE/ALL)</code>、<code>12 个 FeatureId</code> 或 <code>visibleTabNames</code>。新增一个站点只需声明它属于哪一个 Archetype，UI 自动对齐。
+      </div>
+    </div>
+  `);
+}
+
+function openBubbleModal() {
+  openOverlay(`
+    <div class="modal-head">
+      <div class="modal-title">共享气泡栈（跨站统一）</div>
+      <button class="close-btn" onclick="closeOverlay()">✕</button>
+    </div>
+    ${state.bubbles.length ? `
+      <div style="display:flex;flex-direction:column;gap:8px">
+        ${state.bubbles.map((b) => {
+          const s = siteById(b.siteId);
+          return `
+            <div class="bento-card" style="flex-direction:row;align-items:center;justify-content:space-between;cursor:pointer" onclick="openBubble(${JSON.stringify(b).replace(/"/g, '&quot;')})">
+              <div style="display:flex;align-items:center;gap:10px">
+                <div class="bubble-dot" style="width:28px;height:28px;background:${s.accent}">${s.short}</div>
+                <div>
+                  <div style="font-size:13px;font-weight:700">${b.label}</div>
+                  <div style="font-size:11px;color:var(--on-surface-variant)">${b.type === 'artist' ? '画师气泡' : '作品气泡'} · ${s.name}</div>
+                </div>
+              </div>
+              <button class="close-btn" onclick="removeBubble('${b.id}', event)">✕</button>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    ` : '<div style="font-size:12px;color:var(--outline);padding:12px 0">在任意站点作品详情中点击「变气泡」，即可跨站常驻在这里。</div>'}
+  `);
+}
+
+function openMobileDetailModal(artId) {
+  const art = artById(artId);
+  if (!art) return;
+  openOverlay(renderDetailInnerHtml(art, true));
+}
+
+// ==================== 6. RENDERING ====================
+function applySiteTheme(site) {
+  const root = document.documentElement.style;
+  root.setProperty('--site-accent', site.accent);
+  root.setProperty('--site-accent-container', site.accentContainer);
+  root.setProperty('--site-on-accent-container', site.onAccentContainer);
+}
+
+function render() {
+  const site = siteById(state.activeSiteId);
+  const arch = ARCHETYPES[site.archetype];
+  const sess = state.siteSessions[site.id];
+  applySiteTheme(site);
+
+  // Desktop Site Header & Strip
+  $('siteAvatar').textContent = site.short;
+  $('siteName').textContent = site.name;
+  $('siteArchetypeTag').textContent = arch.label;
+  $('siteSub').textContent = site.subtitle;
+  $('siteNavSectionTitle').textContent = `${site.name} 浏览`;
+
+  $('siteStrip').innerHTML = SITES.map((s) => {
+    const active = s.id === site.id && !state.activeGlobalTab;
+    const alive = state.siteSessions[s.id].visited;
+    return `
+      <button class="site-dot ${active ? 'active' : ''} ${alive ? 'alive' : ''}"
+              style="${active ? `background:${s.accent}` : ''}"
+              title="${s.name}（${ARCHETYPES[s.archetype].label}）"
+              onclick="switchSite('${s.id}')">${s.short}</button>
+    `;
+  }).join('') + `<button class="site-dot-add" title="打开站点切换舞台" onclick="openSiteSwitcher()">+</button>`;
+
+  // Upper Nav: Site Archetype Tabs
+  $('siteNavList').innerHTML = arch.tabs.map((t) => {
+    const isActive = !state.activeGlobalTab && sess.tab === t.id;
+    return `
+      <button class="nav-item ${isActive ? 'active-site' : ''}" onclick="selectSiteTab('${t.id}')">
+        <span class="nav-ico">${t.icon}</span>
+        <span>${t.label}</span>
+      </button>
+    `;
+  }).join('');
+
+  // Lower Nav: Global Asset Spine
+  const libCount = ARTWORKS.filter((a) => a.bookmarked || a.kept).length;
+  const counts = { library: libCount, downloads: state.downloads.length, history: state.history.length };
+  $('globalNavList').innerHTML = GLOBAL_TABS.map((g) => {
+    const isActive = state.activeGlobalTab === g.id;
+    return `
+      <button class="nav-item ${isActive ? 'active-global' : ''}" onclick="selectGlobalTab('${g.id}')">
+        <span class="nav-ico">${g.icon}</span>
+        <span>${g.label}</span>
+        <span class="nav-count">${counts[g.id]}</span>
+      </button>
+    `;
+  }).join('');
+
+  // Bubble Tray
+  $('bubbleCountLabel').textContent = state.bubbles.length;
+  $('mobileBubbleCount').textContent = state.bubbles.length;
+  $('bubbleRow').innerHTML = state.bubbles.length
+    ? state.bubbles.map((b) => {
+        const s = siteById(b.siteId);
+        return `
+          <button class="bubble-chip" onclick='openBubble(${JSON.stringify(b)})'>
+            <span class="bubble-dot" style="background:${s.accent}">${s.short}</span>
+            <span>${b.label}</span>
+            <span class="bubble-x" onclick="removeBubble('${b.id}', event)">✕</span>
+          </button>
+        `;
+      }).join('')
+    : '<div class="bubble-empty">点击任意作品的「变气泡」跨站常驻</div>';
+
+  // Mobile Top & Bottom Bars
+  $('mobileSiteAvatar').textContent = site.short;
+  $('mobileSiteName').textContent = site.name;
+  $('mobileLibBtn').classList.toggle('active', state.activeGlobalTab === 'library');
+  $('mobileBottomBar').innerHTML = arch.tabs.slice(0, 5).map((t) => {
+    const active = !state.activeGlobalTab && sess.tab === t.id;
+    return `
+      <button class="mobile-tab-btn ${active ? 'active' : ''}" onclick="selectSiteTab('${t.id}')">
+        <span class="mobile-tab-pill">${t.icon}</span>
+        <span>${t.label}</span>
+      </button>
+    `;
+  }).join('');
+
+  // Main Content Pane
+  if (state.activeGlobalTab) {
+    renderGlobalPane(state.activeGlobalTab);
+  } else {
+    renderSitePane(site, arch, sess);
+  }
+
+  // Desktop Shared Detail Sidebar
+  renderDesktopDetailSidebar();
+}
+
+function renderSitePane(site, arch, sess) {
+  const tabObj = arch.tabs.find((t) => t.id === sess.tab) || arch.tabs[0];
+  $('paneTitle').textContent = `${site.name} · ${tabObj.label}`;
+  $('keepaliveText').textContent = `${arch.label} · 状态已保活`;
+  $('headerExtraActions').innerHTML = '';
+
+  const showSearch = sess.tab === 'search' || sess.tab === 'posts' || sess.tab === 'creators';
+  let toolbarHtml = '';
+  if (showSearch) {
+    toolbarHtml += `
+      <div class="search-box">
+        <span style="opacity:0.6">⌕</span>
+        <input type="text" placeholder="在 ${site.name} 中搜索标签或标题…"
+               value="${sess.query.replace(/"/g, '&quot;')}"
+               oninput="state.siteSessions['${site.id}'].query=this.value; renderFeedOnly()" />
+        ${sess.query ? `<button style="border:none;background:none;cursor:pointer;opacity:0.6" onclick="state.siteSessions['${site.id}'].query='';render()">✕</button>` : ''}
+      </div>
+    `;
+  }
+  if (site.services.length) {
+    toolbarHtml += `<div class="chip-row">${site.services.map((svc) => `
+      <button class="filter-chip ${sess.filter === svc ? 'active' : ''}"
+              onclick="state.siteSessions['${site.id}'].filter='${svc}';render()">${svc}</button>
+    `).join('')}</div>`;
+  } else if (site.ratings.length && sess.tab !== 'pools') {
+    toolbarHtml += `<div class="chip-row">${site.ratings.map((rt) => `
+      <button class="filter-chip ${sess.filter === rt ? 'active' : ''}"
+              onclick="state.siteSessions['${site.id}'].filter='${rt}';render()">${rt}</button>
+    `).join('')}</div>`;
+  }
+  $('toolbarRow').innerHTML = toolbarHtml;
+  $('toolbarRow').style.display = toolbarHtml ? 'flex' : 'none';
+
+  // Cross-site instant re-search pill (replaces heavy Mixed Workspace!)
+  const otherSites = SITES.filter((s) => s.id !== site.id);
+  if (sess.tab === 'search' || sess.query.trim()) {
+    const q = sess.query.trim() || '白面鸮';
+    $('crossSearchBar').style.display = 'flex';
+    $('crossSearchBar').innerHTML = `
+      <span>偶发跨站查图？无需建混合空间，一键换站重搜「<strong>${q}</strong>」：</span>
+      ${otherSites.map((o) => `
+        <button class="cross-btn" onclick="searchTagInSite('${o.id}', '${q.replace(/'/g, "\\'")}')">
+          → ${o.name}
+        </button>
+      `).join('')}
+    `;
+  } else {
+    $('crossSearchBar').style.display = 'none';
+  }
+
+  renderFeedOnly();
+}
+
+function renderFeedOnly() {
+  if (state.activeGlobalTab) return;
+  const site = siteById(state.activeSiteId);
+  const sess = state.siteSessions[site.id];
+  const q = sess.query.trim().toLowerCase();
+
+  // Pawchive Creators Directory
+  if (site.archetype === 'creatorArchive' && sess.tab === 'creators') {
+    const list = PAWCHIVE_CREATORS.filter((c) => {
+      if (sess.filter !== '全部服务' && c.service !== sess.filter) return false;
+      if (q && !c.name.toLowerCase().includes(q) && !c.bio.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    $('feedScroll').innerHTML = `
+      <div class="creator-grid">
+        ${list.map((c) => `
+          <div class="creator-card" onclick="openBubble({type:'artist',id:'${c.id}',label:'${c.name}',siteId:'pawchive'})">
+            <div class="creator-head">
+              <div class="creator-avatar" style="background:${c.color}">${c.name.slice(0,2).toUpperCase()}</div>
+              <div>
+                <div class="creator-name">${c.name}</div>
+                <div class="creator-service">${c.service} · ${c.posts} 篇归档 · ${c.updated}</div>
+              </div>
+            </div>
+            <div style="font-size:12px;color:var(--on-surface-variant);line-height:1.45">${c.bio}</div>
+            <div class="creator-footer">
+              <button class="pill-action ${c.followed ? 'followed' : ''}" onclick="toggleCreatorFollow('${c.id}', event)">
+                ${c.followed ? '✓ 已关注' : '+ 关注创作者'}
+              </button>
+              <button class="cross-btn" onclick="event.stopPropagation();pinToBubble({type:'artist',id:'${c.id}',label:'${c.name}',siteId:'pawchive'})">
+                🫧 变气泡
+              </button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+    return;
+  }
+
+  // Booru Pools
+  if (site.archetype === 'booru' && sess.tab === 'pools') {
+    const pools = BOORU_POOLS[site.id] || [];
+    $('feedScroll').innerHTML = `
+      <div class="pool-list">
+        ${pools.map((p) => `
+          <div class="pool-card" onclick="showToast('已打开图集池：${p.name}（复用同一套瀑布流与 Rossi 移交）')">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <span class="nav-section-pill">${site.name} Pool</span>
+              <span style="font-size:11px;font-weight:700;color:var(--site-accent)">${p.count} 张</span>
+            </div>
+            <h4>${p.name}</h4>
+            <p>${p.desc}</p>
+          </div>
+        `).join('')}
+      </div>
+    `;
+    return;
+  }
+
+  // Unified Masonry Feed (Pixiv / Pawchive Posts / Booru Posts)
+  let items = ARTWORKS.filter((a) => a.siteId === site.id);
+  if (sess.tab !== 'search' && sess.tab !== 'posts') {
+    const hinted = items.filter((a) => a.tabHint.includes(sess.tab));
+    if (hinted.length) items = hinted;
+  }
+  if (site.services.length && sess.filter !== '全部服务') {
+    items = items.filter((a) => a.service === sess.filter);
+  }
+  if (q) {
+    items = items.filter((a) =>
+      a.title.toLowerCase().includes(q) ||
+      a.artist.toLowerCase().includes(q) ||
+      a.tags.some((t) => t.toLowerCase().includes(q))
+    );
+  }
+
+  $('feedScroll').innerHTML = items.length
+    ? `<div class="masonry">${items.map((a) => renderArtworkCard(a, false)).join('')}</div>`
+    : `<div class="detail-empty"><h4>没有匹配的作品</h4><p>试试清空关键词，或点上方「换站重搜」直接去其他站点查同一个词。</p></div>`;
+}
+
+function renderGlobalPane(globalId) {
+  const tab = GLOBAL_TABS.find((g) => g.id === globalId);
+  $('paneTitle').textContent = `全局 · ${tab.label}`;
+  $('keepaliveText').textContent = '跨站统一资产层';
+  $('crossSearchBar').style.display = 'none';
+  $('headerExtraActions').innerHTML = '';
+
+  if (globalId === 'library' || globalId === 'history') {
+    $('toolbarRow').style.display = 'flex';
+    $('toolbarRow').innerHTML = `
+      <div class="chip-row">
+        <button class="filter-chip ${state.globalFilterSite === 'all' ? 'global-active' : ''}" onclick="state.globalFilterSite='all';render()">全部站点</button>
+        ${SITES.map((s) => `
+          <button class="filter-chip ${state.globalFilterSite === s.id ? 'global-active' : ''}" onclick="state.globalFilterSite='${s.id}';render()">${s.name}</button>
+        `).join('')}
+      </div>
+    `;
+    let items = globalId === 'library'
+      ? ARTWORKS.filter((a) => a.bookmarked || a.kept)
+      : state.history.map(artById).filter(Boolean);
+    if (state.globalFilterSite !== 'all') {
+      items = items.filter((a) => a.siteId === state.globalFilterSite);
+    }
+    $('feedScroll').innerHTML = items.length
+      ? `<div class="masonry">${items.map((a) => renderArtworkCard(a, true)).join('')}</div>`
+      : `<div class="detail-empty"><h4>暂无记录</h4><p>在任意站点收藏、留存或点开作品，都会自动汇聚在这里。</p></div>`;
+    return;
+  }
+
+  // Global Downloads
+  $('toolbarRow').style.display = 'none';
+  $('feedScroll').innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:10px">
+      ${state.downloads.map((d) => {
+        const s = siteById(d.siteId);
+        return `
+          <div class="bento-card" style="flex-direction:row;align-items:center;justify-content:space-between">
+            <div style="display:flex;align-items:center;gap:10px">
+              <div class="site-avatar" style="background:${s.accent};width:34px;height:34px;font-size:11px">${s.short}</div>
+              <div>
+                <div style="font-size:13px;font-weight:700">${d.title}</div>
+                <div style="font-size:11px;color:var(--on-surface-variant)">${s.name} · ${d.size} · Rust Range 断点续传已完成</div>
+              </div>
+            </div>
+            <span class="nav-section-pill" style="background:var(--global-accent-container);color:var(--global-on-accent-container)">${d.progress}%</span>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+function renderArtworkCard(art, showSourceBadge) {
+  const s = siteById(art.siteId);
+  const selected = state.selectedArtworkId === art.id;
+  return `
+    <article class="art-card ${selected ? 'selected' : ''}" onclick="openArtwork('${art.id}')">
+      <div class="art-thumb" style="height:${art.ratio}px;background:linear-gradient(155deg, ${art.colors[0]}, ${art.colors[1]})">
+        <div class="art-badges-top">
+          ${showSourceBadge
+            ? `<span class="badge-pill" style="background:${s.accent}">${s.name}</span>`
+            : (art.service ? `<span class="badge-pill">${art.service}</span>` : '<span></span>')
+          }
+          <span class="badge-pill">${art.pages > 1 ? art.pages + 'P' : '单图'}${art.kept ? ' · 留存' : ''}</span>
+        </div>
+        <div class="art-thumb-title">${art.title}</div>
+      </div>
+      <div class="art-meta">
+        <div class="art-author-row">
+          <span class="art-author">${art.artist}</span>
+          <span class="art-stats">${art.bookmarked ? '★ ' : '♡ '}${art.bookmarks}</span>
+        </div>
+        <div class="art-tags">
+          ${art.tags.slice(0, 3).map((t) => `<span class="mini-tag">#${t}</span>`).join('')}
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+function renderDesktopDetailSidebar() {
+  const el = $('detailSidebar');
+  const art = artById(state.selectedArtworkId);
+  if (!art) {
+    el.innerHTML = `
+      <div class="detail-empty">
+        <div class="detail-empty-icon">❖</div>
+        <h4>统一详情侧栏 (PtiloLiveDetailHost)</h4>
+        <p>点击任意站点（Pixiv / Pawchive / Danbooru / Yande.re）的作品，都会直接复用同一套 Ptilo 详情、手势、气泡、留存与 Rossi 移交。</p>
+      </div>
+    `;
+    return;
+  }
+  el.innerHTML = renderDetailInnerHtml(art, false);
+}
+
+function renderDetailInnerHtml(art, isModal) {
+  const s = siteById(art.siteId);
+  return `
+    ${isModal ? `
+      <div class="modal-head">
+        <span class="badge-pill" style="background:${s.accent}">${s.name} · 统一悬浮详情卡</span>
+        <button class="close-btn" onclick="closeOverlay()">✕</button>
+      </div>
+    ` : ''}
+    <div class="detail-hero" style="background:linear-gradient(150deg, ${art.colors[0]}, ${art.colors[1]})">
+      <div class="art-badges-top">
+        <span class="badge-pill" style="background:${s.accent}">${s.name}${art.service ? ' · ' + art.service : ''}</span>
+        <span class="badge-pill">${art.pages} 页</span>
+      </div>
+      <div class="art-thumb-title" style="font-size:15px">${art.title}</div>
+    </div>
+
+    <div class="bento-card">
+      <div class="bento-label">创作者（点击打开统一画师气泡）</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <strong style="font-size:13px">${art.artist}</strong>
+        <button class="pill-action" style="background:${s.accentContainer};color:${s.onAccentContainer}"
+                onclick="openBubble({type:'artist',id:'${art.artistId}',label:'${art.artist}',siteId:'${art.siteId}'})">
+          进入画师页 →
+        </button>
+      </div>
+    </div>
+
+    <div class="bento-card">
+      <div class="bento-label">复用核心动作（全站一致）</div>
+      <div class="action-grid">
+        <button class="detail-btn ${art.bookmarked ? 'primary' : ''}" onclick="toggleBookmark('${art.id}')">
+          ${art.bookmarked ? '★ 已收藏' : '☆ 收藏'}
+        </button>
+        <button class="detail-btn ${art.kept ? 'tonal' : ''}" onclick="toggleKeep('${art.id}')">
+          ${art.kept ? '◆ 已留存' : '◇ 本地留存'}
+        </button>
+        <button class="detail-btn" onclick="pinToBubble({type:'artwork',id:'${art.id}',label:'${art.title.slice(0,8)}…',siteId:'${art.siteId}'})">
+          🫧 变气泡
+        </button>
+        <button class="detail-btn" onclick="enqueueDownload('${art.id}')">
+          ↓ 下载队列
+        </button>
+      </div>
+      <button class="detail-btn" style="width:100%" onclick="showToast('已将《${art.title}》移交 Rossi 阅读器')">
+        ⤢ 移交 Rossi 阅读器
+      </button>
+    </div>
+
+    <div class="bento-card">
+      <div class="bento-label">标签（点击立即在 ${s.name} 内搜索）</div>
+      <div class="chip-row">
+        ${art.tags.map((t) => `
+          <button class="filter-chip" onclick="closeOverlay();searchTagInSite('${art.siteId}','${t.replace(/'/g, "\\'")}')">#${t}</button>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+// Keyboard Shortcut: Cmd/Ctrl + K opens Site Switcher
+window.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    openSiteSwitcher();
+  } else if (e.key === 'Escape') {
+    closeOverlay();
+  }
+});
+
+render();
+</script>
+</body>
+</html>
