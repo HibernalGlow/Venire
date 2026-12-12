@@ -15,6 +15,8 @@ import 'prisma_port/artists/domain/pawchive_sync_service.dart';
 import 'prisma_port/shim/result.dart';
 import 'prisma_port/shim/settings_service.dart';
 
+export 'creator_ui/creator_list_page.dart' show CreatorListFavorites;
+
 /// 宿主注入的画师页打开方式（如接入 Ptilo 统一画师工作区 `_PtiloArtistWorkspace`）。
 typedef CreatorProfileOpener = void Function(
   BuildContext context,
@@ -39,14 +41,31 @@ bool openPrismaArtistsCatalog(
   CreatorProfileOpener? onOpenCreator,
   CreatorWorkOpener? onOpenWork,
   void Function(BuildContext context, MediaWork work)? onOpenInReader,
+  Future<void> Function(BuildContext context)? openAccounts,
+  CreatorListFavorites? hostFavorites,
+  VoidCallback? onClosed,
 }) {
   final reg = registry ?? ContentSourceRegistry.instance;
   final source = reg.byId(PawchiveArtistBridge.providerId);
   if (source is! PawchiveSourceAdapter) return false;
   final bridge = PawchiveArtistBridge(source);
-  final settingsService = SettingsService();
-  final accountsStore = PawchiveAccountsStore(settingsService);
-  final syncService = PawchiveSyncService(accountsStore: accountsStore);
+  // Construct the Prisma account stores only when opening its own account UI.
+  Future<void> openPrismaAccounts(BuildContext context) {
+    final settingsService = SettingsService();
+    final accountsStore = PawchiveAccountsStore(settingsService);
+    return showPawchiveAccountsSheet(
+      context,
+      loadSettings: () async {
+        final result = await settingsService.getSettings();
+        return result is Success<AppSettings>
+            ? result.data
+            : AppSettings.defaults;
+      },
+      saveSettings: (settings) => settingsService.updateSettings(settings),
+      accountsStore: accountsStore,
+      syncService: PawchiveSyncService(accountsStore: accountsStore),
+    );
+  }
 
   Future<void> openLink(String url) async {
     final uri = Uri.tryParse(url);
@@ -104,22 +123,16 @@ bool openPrismaArtistsCatalog(
               catalog: bridge,
               title: '创作者',
               onOpenCreator: openCreator,
-              onOpenAccounts: () => showPawchiveAccountsSheet(
-                pageContext,
-                loadSettings: () async {
-                  final r = await settingsService.getSettings();
-                  return r is Success<AppSettings>
-                      ? r.data
-                      : AppSettings.defaults;
-                },
-                saveSettings: (s) => settingsService.updateSettings(s),
-                accountsStore: accountsStore,
-                syncService: syncService,
-              ),
+              hostFavorites: hostFavorites,
+              onOpenAccounts: () =>
+                  (openAccounts ?? openPrismaAccounts)(pageContext),
             ),
           ),
         ),
       )
-      .whenComplete(bridge.dispose);
+      .whenComplete(() {
+        bridge.dispose();
+        onClosed?.call();
+      });
   return true;
 }

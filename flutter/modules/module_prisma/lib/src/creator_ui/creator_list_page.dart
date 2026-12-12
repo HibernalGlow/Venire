@@ -8,6 +8,12 @@ import 'package:venire_source_contracts/venire_source_contracts.dart';
 
 import 'creator_catalog_refreshable.dart';
 
+/// Favorite creators supplied by an embedding workspace.
+abstract interface class CreatorListFavorites implements Listenable {
+  List<CreatorSummary> get creators;
+  Future<void> toggle(CreatorSummary creator);
+}
+
 /// 创作者列表页（目录 / 收藏），对齐 Venire 顶部可自定义工作区与 M3E / EnergyUI 设计语言。
 ///
 /// 只依赖 [CreatorCatalogCapability] 与 `venire_design_system` 公共组件，
@@ -23,6 +29,7 @@ class CreatorListPage extends StatefulWidget {
     required this.onOpenCreator,
     this.title = '创作者',
     this.onOpenAccounts,
+    this.hostFavorites,
     this.initialWorkspaceConfig,
     this.persistWorkspaceConfig = true,
     this.services = const [
@@ -41,6 +48,7 @@ class CreatorListPage extends StatefulWidget {
   onOpenCreator;
   final String title;
   final VoidCallback? onOpenAccounts;
+  final CreatorListFavorites? hostFavorites;
   final VenireTopWorkspaceConfig? initialWorkspaceConfig;
   final bool persistWorkspaceConfig;
   final List<CreatorArchiveService> services;
@@ -135,15 +143,22 @@ class _CreatorListPageState extends State<CreatorListPage> {
             if (mounted) unawaited(_silentRefresh());
           });
     }
-    _favSub = widget.catalog.watchFavorites().listen((next) {
-      if (mounted) setState(() => _favorites = next);
-    });
+    final hostFavorites = widget.hostFavorites;
+    if (hostFavorites != null) {
+      _readHostFavorites();
+      hostFavorites.addListener(_onHostFavoritesChanged);
+    } else {
+      _favSub = widget.catalog.watchFavorites().listen((next) {
+        if (mounted) setState(() => _favorites = next);
+      });
+    }
     _loadRecommended();
     _reload();
   }
 
   @override
   void dispose() {
+    widget.hostFavorites?.removeListener(_onHostFavoritesChanged);
     _favSub?.cancel();
     _searchDebounce?.cancel();
     _refreshSub?.cancel();
@@ -152,6 +167,19 @@ class _CreatorListPageState extends State<CreatorListPage> {
     _scrollController.dispose();
     super.dispose();
   }
+
+  final Map<CreatorRef, CreatorSummary> _hostSummaries = {};
+
+  void _readHostFavorites() {
+    _hostSummaries
+      ..clear()
+      ..addEntries(
+        widget.hostFavorites!.creators.map((c) => MapEntry(c.ref, c)),
+      );
+    _favorites = _hostSummaries.keys.toSet();
+  }
+
+  void _onHostFavoritesChanged() => setState(_readHostFavorites);
 
   Future<void> _loadWorkspaceConfig() async {
     try {
@@ -253,7 +281,9 @@ class _CreatorListPageState extends State<CreatorListPage> {
   }
 
   CreatorSummary _summaryFor(CreatorRef ref) =>
-      _known[ref] ?? CreatorSummary(ref: ref, name: ref.creatorId);
+      _known[ref] ??
+      _hostSummaries[ref] ??
+      CreatorSummary(ref: ref, name: ref.creatorId);
 
   List<VenireTopWorkspaceTabOption<_ListTab>> _buildTabOptions() => [
     VenireTopWorkspaceTabOption<_ListTab>(
@@ -309,9 +339,8 @@ class _CreatorListPageState extends State<CreatorListPage> {
       icon: const GlyphIcon(AppGlyphs.sparkle, size: 18),
       selected: _showRecommendedSection,
       defaultPlacement: VenireTopWorkspaceItemPlacement.overflow,
-      onPressed: () => setState(
-        () => _showRecommendedSection = !_showRecommendedSection,
-      ),
+      onPressed: () =>
+          setState(() => _showRecommendedSection = !_showRecommendedSection),
     ),
   ];
 
@@ -503,22 +532,18 @@ class _CreatorListPageState extends State<CreatorListPage> {
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           scrollDirection: Axis.horizontal,
                           itemCount: 4,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(width: 10),
+                          separatorBuilder: (_, _) => const SizedBox(width: 10),
                           itemBuilder: (_, _) => const VenireSkeletonBox(
                             width: 236,
                             height: 164,
-                            borderRadius: BorderRadius.all(
-                              Radius.circular(18),
-                            ),
+                            borderRadius: BorderRadius.all(Radius.circular(18)),
                           ),
                         )
                       : ListView.separated(
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           scrollDirection: Axis.horizontal,
                           itemCount: _recommended.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(width: 10),
+                          separatorBuilder: (_, _) => const SizedBox(width: 10),
                           itemBuilder: (context, i) =>
                               _buildRecommendedCard(context, _recommended[i]),
                         ),
@@ -667,10 +692,8 @@ class _CreatorListPageState extends State<CreatorListPage> {
         memCacheHeight: px,
         fadeInDuration: const Duration(milliseconds: 100),
         placeholder: (_, _) => const SizedBox.shrink(),
-        errorWidget: (_, _, _) => VenireCreatorAvatar(
-          name: c.effectiveName,
-          size: s,
-        ),
+        errorWidget: (_, _, _) =>
+            VenireCreatorAvatar(name: c.effectiveName, size: s),
       );
     },
   );
@@ -770,9 +793,16 @@ class _CreatorListPageState extends State<CreatorListPage> {
                     backgroundColor: scheme.primaryContainer,
                     foregroundColor: scheme.onPrimaryContainer,
                   )
-                : IconButton.styleFrom(foregroundColor: scheme.onSurfaceVariant),
-            onPressed: () => widget.catalog.toggleFavorite(c.ref),
-            icon: VenireAutoGlyphIcon.fromIconData(isFav ? Icons.star_rounded : Icons.star_outline_rounded, size: 20),
+                : IconButton.styleFrom(
+                    foregroundColor: scheme.onSurfaceVariant,
+                  ),
+            onPressed: () =>
+                widget.hostFavorites?.toggle(c) ??
+                widget.catalog.toggleFavorite(c.ref),
+            icon: VenireAutoGlyphIcon.fromIconData(
+              isFav ? Icons.star_rounded : Icons.star_outline_rounded,
+              size: 20,
+            ),
           ),
         ],
       ),
