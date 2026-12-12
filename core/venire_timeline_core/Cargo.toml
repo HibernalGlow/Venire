@@ -1,0 +1,10 @@
+[package]
+name = "venire_timeline_core"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "100% framework-agnostic Rust timeline bucketing, streaming pagination, and per-scope configuration engine for Venire. Zero Flutter/FRB/UniFFI/UI dependencies."
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"

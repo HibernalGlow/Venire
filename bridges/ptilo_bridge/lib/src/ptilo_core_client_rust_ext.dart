@@ -809,6 +809,60 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
     'layoutMode': layoutMode,
   });
 
+  // ── Framework-Agnostic Rust Timeline Engine (`core/venire_timeline_core`) ──
+
+  Future<Map<String, Object?>> getTimelineCapabilitiesRust(
+    String destination,
+  ) => _invokeDataMap('timeline.capabilities', {'destination': destination});
+
+  Future<Map<String, Object?>> getTimelineConfigRust({String? destination}) =>
+      _invokeDataMap('timeline.get_config', {
+        if (destination != null && destination.trim().isNotEmpty)
+          'destination': destination.trim(),
+      });
+
+  Future<Map<String, Object?>> setTimelineConfigRust({
+    required String destination,
+    required Map<String, Object?> config,
+  }) => _invokeDataMap('timeline.set_config', {
+    'destination': destination,
+    'config': config,
+  });
+
+  Future<Map<String, Object?>> buildTimelineRust({
+    required List<Map<String, Object?>> items,
+    String? destination,
+    Map<String, Object?>? config,
+    int? nowMs,
+    int? tzOffsetSeconds,
+  }) => _invokeDataMap('timeline.build', {
+    'items': items,
+    if (destination != null && destination.trim().isNotEmpty)
+      'destination': destination.trim(),
+    if (config != null) 'config': config,
+    if (nowMs != null) 'nowMs': nowMs,
+    if (tzOffsetSeconds != null) 'tzOffsetSeconds': tzOffsetSeconds,
+  });
+
+  Future<Map<String, Object?>> appendTimelinePageRust({
+    required List<Map<String, Object?>> existingSections,
+    required List<Map<String, Object?>> existingItems,
+    required List<Map<String, Object?>> newItems,
+    String? destination,
+    Map<String, Object?>? config,
+    int? nowMs,
+    int? tzOffsetSeconds,
+  }) => _invokeDataMap('timeline.append_page', {
+    'existingSections': existingSections,
+    'existingItems': existingItems,
+    'newItems': newItems,
+    if (destination != null && destination.trim().isNotEmpty)
+      'destination': destination.trim(),
+    if (config != null) 'config': config,
+    if (nowMs != null) 'nowMs': nowMs,
+    if (tzOffsetSeconds != null) 'tzOffsetSeconds': tzOffsetSeconds,
+  });
+
   // ── Parfait / Pansy / PixEz Rust Acceleration & Absorbed Capabilities ──
 
   /// Single-roundtrip concurrent artist profile + illusts loader with TTL/singleflight
