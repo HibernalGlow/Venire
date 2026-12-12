@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide WidgetSpan;
 import 'package:flutter/services.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_widget_board/venire_widget_board.dart';
@@ -49,12 +49,15 @@ class VenireSettingsLivePreview extends StatefulWidget {
     this.overflow = VenireLivePreviewOverflow.auto,
     this.initialDisplayMode = VenireLivePreviewDisplayMode.auto,
     this.enableCanvasMode = true,
+    this.enableLayoutCustomization = true,
     this.narrowBreakpoint,
     this.minStageWidth = 340,
     this.calloutCardWidth = 224,
     this.calloutGap = 24,
     this.popoverWidth = 260,
     this.stageSpacerCells = 0,
+    this.initialPlacements,
+    this.onPlacementsChanged,
     this.onPinItem,
   });
 
@@ -69,6 +72,9 @@ class VenireSettingsLivePreview extends StatefulWidget {
   /// 是否展示右上角视图模式切换条（支持移动端与桌面端自由切换画布/列表/引线）。
   final bool enableCanvasMode;
 
+  /// 是否启用小组件看板定制布局（拖拽重排、右下角自由缩放、外观检查器与堆叠）。
+  final bool enableLayoutCustomization;
+
   /// 默认：popover 560，callout 760。
   final double? narrowBreakpoint;
 
@@ -80,6 +86,12 @@ class VenireSettingsLivePreview extends StatefulWidget {
 
   /// 可选：需要视觉留白时，在舞台后插入的透明占位小组件列数（0 表示紧密填满无留空）。
   final int stageSpacerCells;
+
+  /// 可选：外部持久化的定制布局槽位（复用 `VenireWidgetPlacement`）。
+  final List<VenireWidgetPlacement>? initialPlacements;
+
+  /// 可选：用户在看板中拖拽、缩放、堆叠或重置布局时的回调（重置时传入空列表）。
+  final ValueChanged<List<VenireWidgetPlacement>>? onPlacementsChanged;
 
   /// 可选：为每张设置卡片提供「固定到…」回调（ADR-0029）。
   final ValueChanged<VenireLivePreviewItem>? onPinItem;
@@ -111,8 +123,46 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
       (_displayMode == VenireLivePreviewDisplayMode.list ||
           _layoutTier == VenireLivePreviewLayoutTier.narrow);
   int _shapeShuffleSeed = 0;
+  bool _isEditingLayout = false;
+  List<VenireWidgetPlacement>? _customPlacements;
   Map<String, VenireBentoTileMetrics> _bentoMetrics = const {};
   List<VenirePreviewLead> _leads = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialPlacements != null &&
+        widget.initialPlacements!.isNotEmpty) {
+      _customPlacements = List<VenireWidgetPlacement>.of(
+        widget.initialPlacements!,
+      );
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant VenireSettingsLivePreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!listEquals(oldWidget.initialPlacements, widget.initialPlacements)) {
+      _customPlacements =
+          widget.initialPlacements == null || widget.initialPlacements!.isEmpty
+          ? null
+          : List<VenireWidgetPlacement>.of(widget.initialPlacements!);
+    }
+  }
+
+  void _updateBoardPlacements(List<VenireWidgetPlacement> next) {
+    setState(() => _customPlacements = List<VenireWidgetPlacement>.of(next));
+    widget.onPlacementsChanged?.call(
+      List<VenireWidgetPlacement>.unmodifiable(next),
+    );
+    _scheduleMeasure();
+  }
+
+  void _resetBoardLayout() {
+    setState(() => _customPlacements = null);
+    widget.onPlacementsChanged?.call(const <VenireWidgetPlacement>[]);
+    _scheduleMeasure();
+  }
 
   VenireLivePreviewItem? _item(String? id) {
     for (final i in widget.items) {
@@ -167,6 +217,7 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
     }
     return ValueKey('venire-preview-card-dup-$_buildPassId-$id');
   }
+
   LayerLink _link(String id) => _links.putIfAbsent(id, LayerLink.new);
   FocusNode _fn(String id) =>
       _focus.putIfAbsent(id, () => FocusNode(debugLabel: 'venire-preview-$id'));
@@ -343,7 +394,9 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
     final resolvedIcon = venireResolveSettingIcon(item);
 
     // 轻量开关：升级为 Material 3 Expressive 紧凑 Glyph 触控按钮（整块可点切换，去掉宽大的 52dp Switch）
-    if (tileMetrics.isCompactPill && item.onVisibleChanged != null && !closable) {
+    if (tileMetrics.isCompactPill &&
+        item.onVisibleChanged != null &&
+        !closable) {
       final active = item.visible;
       final btnBg = active
           ? Color.alphaBlend(
@@ -511,9 +564,11 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
         variant: M3ECardVariant.filled,
         color: cardColor,
         border: BorderSide(color: borderColor, width: hi ? 1.8 : 1),
-        borderRadius: hi ? tileMetrics.highlightRadius : tileMetrics.borderRadius,
+        borderRadius: hi
+            ? tileMetrics.highlightRadius
+            : tileMetrics.borderRadius,
         elevation: 0,
-        padding: const EdgeInsets.fromLTRB(14, 10, 10, 12),
+        padding: const EdgeInsets.fromLTRB(12, 8, 10, 10),
         child: Material(
           type: MaterialType.transparency,
           child: Column(
@@ -778,8 +833,118 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
     });
   }
 
-  /// 复用小组件看板的二维贪心填满网格（`Grid` + `packGridSlots` + `WorkspaceGridBand`），
-  /// 将舞台本身（可选）、留白占位小组件（可选）与所有设置卡统一作为 `GridItem` 自动紧密排布。
+  static const List<WidgetSpan> _boardCycleSpans = [
+    WidgetSpan.compact1x1,
+    WidgetSpan.wide2x1,
+    WidgetSpan.medium2x2,
+    WidgetSpan(cols: 2, rows: 3),
+    WidgetSpan.full4x1,
+    WidgetSpan.expanded4x2,
+  ];
+
+  /// 将单个舞台或设置项包装为支持 `VenireWidgetBoard` 拖拽排序、右下角自由缩放与外观检查器的小组件槽位。
+  Widget _wrapBoardSlot({
+    required BuildContext context,
+    required String title,
+    required Widget child,
+    required Widget editControls,
+    required bool isEditing,
+    bool centerCompact = false,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final layoutScope = CardLayoutScope.maybeOf(context);
+    final onInspect = VenireWidgetInspectScope.maybeOf(context);
+    final scrollableChild = SingleChildScrollView(
+      primary: false,
+      physics: isEditing
+          ? const NeverScrollableScrollPhysics()
+          : const ClampingScrollPhysics(),
+      child: child,
+    );
+    final body = centerCompact
+        ? Center(child: scrollableChild)
+        : scrollableChild;
+
+    if (!isEditing) {
+      if (onInspect != null && widget.enableLayoutCustomization) {
+        return GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onSecondaryTap: onInspect,
+          child: body,
+        );
+      }
+      return body;
+    }
+
+    Widget surface = DecoratedBox(
+      decoration: ShapeDecoration(
+        color: scheme.primaryContainer.withValues(alpha: 0.08),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(
+            color: scheme.primary.withValues(alpha: 0.72),
+            width: 1.5,
+          ),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.only(top: 30, left: 2, right: 2, bottom: 2),
+        child: IgnorePointer(child: body),
+      ),
+    );
+
+    if (layoutScope != null) {
+      surface = layoutScope.wrapHeader(surface);
+    }
+
+    Widget topPill = Material(
+      color: scheme.surfaceContainerHighest.withValues(alpha: 0.94),
+      shape: const StadiumBorder(),
+      elevation: 1,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            GlyphIcon(AppGlyphs.dragHandle, size: 13, color: scheme.primary),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+            const SizedBox(width: 4),
+            Flexible(fit: FlexFit.loose, child: editControls),
+          ],
+        ),
+      ),
+    );
+    if (layoutScope != null) {
+      topPill = layoutScope.wrapHeader(topPill);
+    }
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        surface,
+        Positioned(
+          left: 6,
+          right: 6,
+          top: 4,
+          child: Align(alignment: Alignment.topLeft, child: topPill),
+        ),
+        if (layoutScope?.resizeHandle != null)
+          Positioned(right: 4, bottom: 4, child: layoutScope!.resizeHandle!),
+      ],
+    );
+  }
+
+  /// 完整复用 `VenireWidgetBoard` 定制布局系统（`SuperGrid` + `CardLayoutScope` + `CardResizeHandle`）：
+  /// 舞台、留白占位与所有设置小组件均可自由拖拽排序、右下角拖拽缩放宽高、外观检查与堆叠。
   Widget _buildWidgetBoardGrid({
     required List<VenireLivePreviewItem> items,
     required Map<String, VenireBentoTileMetrics> metricsById,
@@ -787,68 +952,94 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
     Widget? stageItem,
     double spacing = 10,
   }) {
-    final band = WorkspaceGridBand.of(availableWidth);
-    final gridChildren = <Widget>[];
+    final includeStage = stageItem != null;
+    final placements = venireSyncPreviewBoardPlacements(
+      orderedItems: items,
+      metricsById: metricsById,
+      includeStage: includeStage,
+      stageSpacerCells: includeStage ? widget.stageSpacerCells : 0,
+      existing: _customPlacements,
+    );
+    final itemById = {for (final item in items) item.id: item};
+    final columns = availableWidth < 680 ? 2 : 4;
 
-    if (stageItem != null) {
-      final stageCells = venireResolveStageGridCells(
-        band: band,
-        availableWidth: availableWidth,
-        minStageWidth: widget.minStageWidth,
-        spacing: spacing,
-      );
-      gridChildren.add(
-        GridItem(
-          key: const ValueKey('venire-preview-stage-grid-item'),
-          crossAxisCellCount: stageCells,
-          child: stageItem,
-        ),
-      );
-      if (widget.stageSpacerCells > 0) {
-        gridChildren.add(
-          GridItem(
+    return VenireWidgetBoard(
+      slotKeyPrefix: 'venire-preview-slot-',
+      placements: placements,
+      isEditing: widget.enableLayoutCustomization && _isEditingLayout,
+      columns: columns,
+      cellHeight: 112,
+      minCellHeight: 96,
+      maxCellHeight: 136,
+      spacing: spacing,
+      cycleSpans: _boardCycleSpans,
+      maxHeightSpan: 6,
+      shapeShuffleSeed: _shapeShuffleSeed,
+      canRemoveCard: (id) => id != venirePreviewStageWidgetId,
+      titleResolver: (id) {
+        if (id == venirePreviewStageWidgetId) {
+          return widget.strings.stageWidgetTitle;
+        }
+        if (id == venirePreviewSpacerWidgetId) {
+          return '留白占位';
+        }
+        return itemById[id]?.label ?? id;
+      },
+      onUpdatePlacements: _updateBoardPlacements,
+      onToggleEditing: () {
+        if (!widget.enableLayoutCustomization) return;
+        setState(() => _isEditingLayout = !_isEditingLayout);
+        _scheduleMeasure();
+      },
+      itemBuilder: (context, scope, editControls) {
+        if (scope.id == venirePreviewStageWidgetId) {
+          return KeyedSubtree(
+            key: const ValueKey('venire-preview-stage-grid-item'),
+            child: _wrapBoardSlot(
+              context: context,
+              title: widget.strings.stageWidgetTitle,
+              editControls: editControls,
+              isEditing: scope.isEditing,
+              child: stageItem ?? const SizedBox.shrink(),
+            ),
+          );
+        }
+        if (scope.id == venirePreviewSpacerWidgetId) {
+          final scheme = Theme.of(context).colorScheme;
+          return KeyedSubtree(
             key: const ValueKey('venire-preview-stage-spacer'),
-            crossAxisCellCount: widget.stageSpacerCells.clamp(1, band.columns),
-            child: const SizedBox.shrink(),
+            child: _wrapBoardSlot(
+              context: context,
+              title: '留白占位',
+              editControls: editControls,
+              isEditing: scope.isEditing,
+              child: scope.isEditing
+                  ? Center(
+                      child: Text(
+                        '留白占位',
+                        style: Theme.of(context).textTheme.labelSmall
+                            ?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          );
+        }
+        final item = itemById[scope.id];
+        if (item == null) return const SizedBox.shrink();
+        final metrics = metricsById[item.id];
+        return KeyedSubtree(
+          key: ValueKey('venire-preview-grid-item-${item.id}'),
+          child: _wrapBoardSlot(
+            context: context,
+            title: item.label,
+            editControls: editControls,
+            isEditing: scope.isEditing,
+            centerCompact: metrics?.isCompactPill ?? false,
+            child: _editorCard(item, metrics: metrics),
           ),
         );
-      }
-    }
-
-    for (final item in items) {
-      final metrics =
-          metricsById[item.id] ??
-          VenireBentoTileMetrics(
-            weight: venireEstimateBentoWeight(item),
-            emblemShape: VenireExpressiveShapes.pickRandom(
-              seedKey: item.id,
-              shuffleSeed: _shapeShuffleSeed,
-            ),
-            borderRadius: BorderRadius.circular(20),
-            highlightRadius: BorderRadius.circular(26),
-            isCompactPill: false,
-          );
-      final cells = venireResolvePreviewWidgetCells(
-        item: item,
-        metrics: metrics,
-        band: band,
-        availableWidth: availableWidth,
-        spacing: spacing,
-      );
-      gridChildren.add(
-        GridItem(
-          key: ValueKey('venire-preview-grid-item-${item.id}'),
-          crossAxisCellCount: cells,
-          child: _editorCard(item, metrics: metrics),
-        ),
-      );
-    }
-
-    return Grid(
-      crossAxisCount: band.columns,
-      crossAxisSpacing: spacing,
-      mainAxisSpacing: spacing,
-      children: gridChildren,
+      },
     );
   }
 
@@ -863,7 +1054,18 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
       required IconData icon,
       required String label,
       required VoidCallback onTap,
+      bool emphasizePrimary = false,
     }) {
+      final bg = selected
+          ? (emphasizePrimary
+                ? scheme.primaryContainer
+                : scheme.secondaryContainer)
+          : Colors.transparent;
+      final fg = selected
+          ? (emphasizePrimary
+                ? scheme.onPrimaryContainer
+                : scheme.onSecondaryContainer)
+          : scheme.onSurfaceVariant;
       return InkWell(
         key: key,
         borderRadius: BorderRadius.circular(999),
@@ -872,27 +1074,19 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
           duration: const Duration(milliseconds: 160),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
-            color: selected ? scheme.secondaryContainer : Colors.transparent,
+            color: bg,
             borderRadius: BorderRadius.circular(999),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                icon,
-                size: 14,
-                color: selected
-                    ? scheme.onSecondaryContainer
-                    : scheme.onSurfaceVariant,
-              ),
+              Icon(icon, size: 14, color: fg),
               const SizedBox(width: 4),
               Text(
                 label,
                 style: tt.labelSmall?.copyWith(
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                  color: selected
-                      ? scheme.onSecondaryContainer
-                      : scheme.onSurfaceVariant,
+                  color: fg,
                 ),
               ),
             ],
@@ -910,6 +1104,51 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
           runSpacing: 6,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
+            if (widget.enableLayoutCustomization && !_isCanvas)
+              DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: scheme.surfaceContainerLow,
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.circular(999),
+                    side: BorderSide(
+                      color: _isEditingLayout
+                          ? scheme.primary.withValues(alpha: 0.65)
+                          : scheme.outlineVariant.withValues(alpha: 0.45),
+                    ),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(3),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_isEditingLayout)
+                        chip(
+                          key: const ValueKey('venire-preview-reset-layout'),
+                          selected: false,
+                          icon: Icons.restart_alt_rounded,
+                          label: widget.strings.resetLayout,
+                          onTap: _resetBoardLayout,
+                        ),
+                      chip(
+                        key: const ValueKey('venire-preview-edit-layout'),
+                        selected: _isEditingLayout,
+                        emphasizePrimary: true,
+                        icon: _isEditingLayout
+                            ? Icons.check_rounded
+                            : Icons.tune_rounded,
+                        label: _isEditingLayout
+                            ? widget.strings.doneLayout
+                            : widget.strings.editLayout,
+                        onTap: () {
+                          setState(() => _isEditingLayout = !_isEditingLayout);
+                          _scheduleMeasure();
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             DecoratedBox(
               decoration: ShapeDecoration(
                 color: scheme.surfaceContainerLow,
@@ -955,8 +1194,8 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
                         label: widget.strings.modeCallout,
                         onTap: () {
                           setState(
-                            () =>
-                                _displayMode = VenireLivePreviewDisplayMode.auto,
+                            () => _displayMode =
+                                VenireLivePreviewDisplayMode.auto,
                           );
                           _syncPortal();
                         },

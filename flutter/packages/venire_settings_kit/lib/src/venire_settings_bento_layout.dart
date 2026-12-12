@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide WidgetSpan;
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_widget_board/venire_widget_board.dart';
 
@@ -69,50 +69,67 @@ IconData venireResolveSettingIcon(VenireLivePreviewItem item) {
   if (item.icon != null) return item.icon!;
   final key = '${item.entryId ?? ''} ${item.id}'.toLowerCase();
   if (key.contains('carousel')) return Icons.view_carousel_rounded;
-  if (key.contains('drag') || key.contains('swipe') || key.contains('gesture')) {
+  if (key.contains('drag') ||
+      key.contains('swipe') ||
+      key.contains('gesture')) {
     return Icons.touch_app_rounded;
   }
   if (key.contains('hover') || key.contains('magnif') || key.contains('zoom')) {
     return Icons.zoom_in_rounded;
   }
-  if (key.contains('spotlight') || key.contains('glow') || key.contains('spark')) {
+  if (key.contains('spotlight') ||
+      key.contains('glow') ||
+      key.contains('spark')) {
     return Icons.flare_rounded;
   }
   if (key.contains('title')) return Icons.title_rounded;
-  if (key.contains('author') || key.contains('artist') || key.contains('avatar')) {
+  if (key.contains('author') ||
+      key.contains('artist') ||
+      key.contains('avatar')) {
     return Icons.person_outline_rounded;
   }
-  if (key.contains('library') || key.contains('bookmark') || key.contains('fav')) {
+  if (key.contains('library') ||
+      key.contains('bookmark') ||
+      key.contains('fav')) {
     return Icons.bookmarks_outlined;
   }
   if (key.contains('tab')) return Icons.tab_rounded;
   if (key.contains('placeholder')) return Icons.crop_free_rounded;
   if (key.contains('detail')) return Icons.open_in_full_rounded;
-  if (key.contains('source') || key.contains('feed')) return Icons.rss_feed_rounded;
+  if (key.contains('source') || key.contains('feed'))
+    return Icons.rss_feed_rounded;
   if (key.contains('danmaku') || key.contains('comment')) {
     return Icons.chat_bubble_outline_rounded;
   }
   if (key.contains('tag')) return Icons.label_outline_rounded;
   if (key.contains('badge')) return Icons.auto_awesome_outlined;
-  if (key.contains('surface') || key.contains('radius') || key.contains('ratio')) {
+  if (key.contains('surface') ||
+      key.contains('radius') ||
+      key.contains('ratio')) {
     return Icons.rounded_corner_rounded;
   }
   if (key.contains('download') || key.contains('save')) {
     return Icons.download_rounded;
   }
-  if (key.contains('palette') || key.contains('theme') || key.contains('color')) {
+  if (key.contains('palette') ||
+      key.contains('theme') ||
+      key.contains('color')) {
     return Icons.palette_outlined;
   }
   if (key.contains('dock') || key.contains('nav') || key.contains('bar')) {
     return Icons.dock_rounded;
   }
-  if (key.contains('bubble') || key.contains('toast') || key.contains('notice')) {
+  if (key.contains('bubble') ||
+      key.contains('toast') ||
+      key.contains('notice')) {
     return Icons.notifications_active_rounded;
   }
   if (key.contains('mute') || key.contains('block') || key.contains('hide')) {
     return Icons.visibility_off_rounded;
   }
-  if (key.contains('restore') || key.contains('history') || key.contains('progress')) {
+  if (key.contains('restore') ||
+      key.contains('history') ||
+      key.contains('progress')) {
     return Icons.history_rounded;
   }
   if (key.contains('novel') || key.contains('font') || key.contains('text')) {
@@ -130,7 +147,9 @@ IconData venireResolveSettingIcon(VenireLivePreviewItem item) {
   if (key.contains('exit') || key.contains('back')) {
     return Icons.exit_to_app_rounded;
   }
-  if (key.contains('shape') || key.contains('morph') || key.contains('motion')) {
+  if (key.contains('shape') ||
+      key.contains('morph') ||
+      key.contains('motion')) {
     return Icons.animation_rounded;
   }
   if (key.contains('stack') || key.contains('layer') || key.contains('card')) {
@@ -156,8 +175,10 @@ double venireEstimateBentoWeight(VenireLivePreviewItem item) {
 
   // 无总开关的项通常是参数滑块、多选胶囊组或色板选择等富控件，需更大面积。
   if (item.onVisibleChanged == null) {
-    return (2.25 + (hasDesc ? 0.35 : 0.0) + (labelLen > 12 ? 0.2 : 0.0))
-        .clamp(2.0, 3.0);
+    return (2.25 + (hasDesc ? 0.35 : 0.0) + (labelLen > 12 ? 0.2 : 0.0)).clamp(
+      2.0,
+      3.0,
+    );
   }
 
   // 带说明文案的复合项：中大面积。
@@ -348,7 +369,10 @@ VenireStageBentoPartition venirePartitionStageAroundBento({
   var leftWeight = 0.0;
   var rightWeight = 0.0;
 
-  void placeInWingOrBottom(VenireLivePreviewItem item, {required bool preferLeft}) {
+  void placeInWingOrBottom(
+    VenireLivePreviewItem item, {
+    required bool preferLeft,
+  }) {
     final w = metricsById[item.id]?.weight ?? 1.5;
     if (tier == VenireLivePreviewLayoutTier.singleCallout) {
       if (rightWeight + w <= maxWingWeight || rightWing.isEmpty) {
@@ -427,8 +451,7 @@ List<List<VenireBentoPackedCell>> venirePackBentoRows(
 
   for (final item in items) {
     final w = metricsById[item.id]?.weight ?? 1.5;
-    if (currentRow.isNotEmpty &&
-        currentWeight + w > targetRowWeight * 1.18) {
+    if (currentRow.isNotEmpty && currentWeight + w > targetRowWeight * 1.18) {
       rawRows.add(currentRow);
       currentRow = [item];
       currentWeight = w;
@@ -547,4 +570,105 @@ int venireResolveStageGridCells({
     minimumWidth: targetMin,
     spacing: spacing,
   );
+}
+
+/// 实时预览舞台与留空占位在 `VenireWidgetBoard` 中的内置小组件 ID。
+const String venirePreviewStageWidgetId = '__venire_preview_stage__';
+const String venirePreviewSpacerWidgetId = '__venire_preview_spacer__';
+
+/// 为单个设置项生成在 `VenireWidgetBoard` 中的默认跨度（按内容权重决定面积）。
+VenireWidgetPlacement venireDefaultPreviewPlacement(
+  VenireLivePreviewItem item, {
+  required VenireBentoTileMetrics metrics,
+}) {
+  final WidgetSpan span;
+  if (metrics.isCompactPill) {
+    span = WidgetSpan.compact1x1;
+  } else if (metrics.weight < 2.05) {
+    span = WidgetSpan.wide2x1;
+  } else {
+    span = WidgetSpan.medium2x2;
+  }
+  return VenireWidgetPlacement(
+    id: item.id,
+    span: span,
+    chromeMode: WidgetChromeMode.ambient,
+  );
+}
+
+/// 生成或同步实时预览看板的 `VenireWidgetPlacement` 列表：
+/// 保留用户已拖拽排序、自由缩放、堆叠或隐藏的定制结果，同时自动补齐新增条目。
+List<VenireWidgetPlacement> venireSyncPreviewBoardPlacements({
+  required List<VenireLivePreviewItem> orderedItems,
+  required Map<String, VenireBentoTileMetrics> metricsById,
+  required bool includeStage,
+  int stageSpacerCells = 0,
+  List<VenireWidgetPlacement>? existing,
+}) {
+  final validIds = <String>{
+    if (includeStage) venirePreviewStageWidgetId,
+    if (includeStage && stageSpacerCells > 0) venirePreviewSpacerWidgetId,
+    for (final item in orderedItems) item.id,
+  };
+  final defaults = <String, VenireWidgetPlacement>{
+    if (includeStage)
+      venirePreviewStageWidgetId: const VenireWidgetPlacement(
+        id: venirePreviewStageWidgetId,
+        span: WidgetSpan(cols: 2, rows: 3),
+        surfaceStyle: WidgetSurfaceStyle.transparent,
+        chromeMode: WidgetChromeMode.ambient,
+      ),
+    if (includeStage && stageSpacerCells > 0)
+      venirePreviewSpacerWidgetId: VenireWidgetPlacement(
+        id: venirePreviewSpacerWidgetId,
+        span: WidgetSpan(cols: stageSpacerCells.clamp(1, 4), rows: 1),
+        surfaceStyle: WidgetSurfaceStyle.transparent,
+        chromeMode: WidgetChromeMode.ambient,
+      ),
+    for (final item in orderedItems)
+      item.id: venireDefaultPreviewPlacement(
+        item,
+        metrics:
+            metricsById[item.id] ??
+            const VenireBentoTileMetrics(
+              weight: 1.5,
+              emblemShape: M3EShapeKind.square,
+              borderRadius: BorderRadius.all(Radius.circular(20)),
+              highlightRadius: BorderRadius.all(Radius.circular(26)),
+              isCompactPill: false,
+            ),
+      ),
+  };
+
+  if (existing == null || existing.isEmpty) {
+    return [
+      if (includeStage) defaults[venirePreviewStageWidgetId]!,
+      if (includeStage && stageSpacerCells > 0)
+        defaults[venirePreviewSpacerWidgetId]!,
+      for (final item in orderedItems) defaults[item.id]!,
+    ];
+  }
+
+  final next = <VenireWidgetPlacement>[];
+  final seen = <String>{};
+  for (final p in existing) {
+    if (validIds.contains(p.id) && seen.add(p.id)) {
+      next.add(p);
+    }
+  }
+  if (includeStage && seen.add(venirePreviewStageWidgetId)) {
+    next.insert(0, defaults[venirePreviewStageWidgetId]!);
+  }
+  if (includeStage &&
+      stageSpacerCells > 0 &&
+      seen.add(venirePreviewSpacerWidgetId)) {
+    final stageIdx = next.indexWhere((p) => p.id == venirePreviewStageWidgetId);
+    next.insert(stageIdx + 1, defaults[venirePreviewSpacerWidgetId]!);
+  }
+  for (final item in orderedItems) {
+    if (seen.add(item.id)) {
+      next.add(defaults[item.id]!);
+    }
+  }
+  return next;
 }

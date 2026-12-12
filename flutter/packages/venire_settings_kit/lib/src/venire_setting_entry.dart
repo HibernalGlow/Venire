@@ -91,6 +91,7 @@ class VenireSettingEntry {
     this.onCycle,
     this.accentColor,
     this.importance = 1,
+    this.bentoWeight,
     this.choiceSpec,
     this.sliderSpec,
     this.onOpenInSettings,
@@ -154,6 +155,9 @@ class VenireSettingEntry {
   /// 功能重要程度（越大越重要，越靠近中心实时舞台）。
   final int importance;
 
+  /// 可选 Bento 面积权重覆盖（1.0=紧凑，1.6=中等，2.4=大卡）。
+  final double? bentoWeight;
+
   /// 可选选项规格（无定制 `widgetBuilder` 时自动渲染为分段按钮）。
   final VenireSettingChoiceSpec? choiceSpec;
 
@@ -207,6 +211,7 @@ class VenireSettingEntry {
       description: description,
       accentColor: accentColor,
       importance: importance,
+      bentoWeight: bentoWeight,
     );
   }
 }

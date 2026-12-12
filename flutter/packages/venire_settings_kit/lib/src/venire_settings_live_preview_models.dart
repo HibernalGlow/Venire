@@ -77,6 +77,10 @@ class VenireLivePreviewStrings {
     this.layerBreakdown = '图层拆解',
     this.resetView = '重置视图',
     this.shuffleShapes = '换形',
+    this.editLayout = '定制布局',
+    this.doneLayout = '完成布局',
+    this.resetLayout = '恢复默认',
+    this.stageWidgetTitle = '实时预览舞台',
   });
 
   final String show;
@@ -108,6 +112,14 @@ class VenireLivePreviewStrings {
 
   /// Expressive 随机形状一键换形按钮文案。
   final String shuffleShapes;
+
+  /// 定制布局模式按钮文案（复用小组件看板编辑态：拖拽重排、自由缩放与外观检查）。
+  final String editLayout;
+  final String doneLayout;
+  final String resetLayout;
+
+  /// 预览舞台在看板检查器中的小组件标题。
+  final String stageWidgetTitle;
 }
 
 Widget _emptyEditorBuilder(BuildContext _) => const SizedBox.shrink();

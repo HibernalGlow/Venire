@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide WidgetSpan;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_settings_kit/venire_settings_kit.dart';
+import 'package:venire_widget_board/venire_widget_board.dart';
 import 'package:venire_widget_grid/venire_widget_grid.dart';
 
 const _strings = VenireLivePreviewStrings(
@@ -740,5 +741,69 @@ void main() {
       find.byKey(const ValueKey('venire-preview-grid-item-title')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('LivePreview 复用 VenireWidgetBoard 定制布局：支持编辑态拖动/缩放/恢复默认', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    List<VenireWidgetPlacement>? saved;
+    await tester.pumpWidget(
+      _host(
+        VenireSettingsLivePreview(
+          overflow: VenireLivePreviewOverflow.callout,
+          strings: _strings,
+          onPlacementsChanged: (next) => saved = next,
+          items: [
+            VenireLivePreviewItem(
+              id: 'title',
+              label: '显示作品标题',
+              visible: true,
+              onVisibleChanged: (_) {},
+              editorBuilder: (_) => const Text('editor-title'),
+            ),
+            VenireLivePreviewItem(
+              id: 'badge',
+              label: '角标显示',
+              visible: true,
+              onVisibleChanged: (_) {},
+              editorBuilder: (_) => const Text('editor-badge'),
+            ),
+          ],
+          stageBuilder: (_) => const SizedBox(
+            height: 160,
+            child: VenirePreviewTarget(id: 'title', child: Text('stage-title')),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(VenireWidgetBoard), findsOneWidget);
+    expect(find.byType(CardResizeHandle), findsNothing);
+
+    // 进入定制布局编辑态：显示拖拽/外观控制条与右下角自由缩放手柄。
+    await tester.tap(find.byKey(const ValueKey('venire-preview-edit-layout')));
+    await tester.pumpAndSettle();
+    expect(find.byType(VenireWidgetEditControls), findsNWidgets(3));
+    expect(find.byType(CardResizeHandle), findsNWidgets(3));
+    expect(
+      find.byKey(const ValueKey('venire-preview-reset-layout')),
+      findsOneWidget,
+    );
+
+    // 点击跨度轮换按钮触发布局变更回调。
+    await tester.tap(find.byType(ActionChip).first);
+    await tester.pumpAndSettle();
+    expect(saved, isNotNull);
+    expect(saved, isNotEmpty);
+
+    // 点击恢复默认清空定制布局。
+    await tester.tap(find.byKey(const ValueKey('venire-preview-reset-layout')));
+    await tester.pumpAndSettle();
+    expect(saved, isEmpty);
   });
 }
