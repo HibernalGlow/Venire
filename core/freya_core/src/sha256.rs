@@ -35,7 +35,9 @@ impl Sha256 {
     }
 
     fn update(&mut self, mut input: &[u8]) {
-        self.len_bits = self.len_bits.wrapping_add((input.len() as u64).wrapping_mul(8));
+        self.len_bits = self
+            .len_bits
+            .wrapping_add((input.len() as u64).wrapping_mul(8));
         if self.buf_len > 0 {
             let need = 64 - self.buf_len;
             if input.len() < need {

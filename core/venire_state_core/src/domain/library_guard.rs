@@ -18,7 +18,11 @@ pub enum ContentSource {
 
 impl ContentSource {
     pub fn canonical_external_key(source_name: &str, work_id: &str) -> String {
-        format!("{}:{}", source_name.trim().to_ascii_lowercase(), work_id.trim())
+        format!(
+            "{}:{}",
+            source_name.trim().to_ascii_lowercase(),
+            work_id.trim()
+        )
     }
 }
 
@@ -244,15 +248,15 @@ impl LibraryGuardState {
             LibraryGuardEvent::RemoveMutedTag { tag } => {
                 entry.muted_tags.remove(&tag.trim().to_ascii_lowercase())
             }
-            LibraryGuardEvent::AddMutedPixivUser { user_id } => {
-                entry.muted_pixiv_user_ids.insert(user_id.trim().to_string())
-            }
+            LibraryGuardEvent::AddMutedPixivUser { user_id } => entry
+                .muted_pixiv_user_ids
+                .insert(user_id.trim().to_string()),
             LibraryGuardEvent::RemoveMutedPixivUser { user_id } => {
                 entry.muted_pixiv_user_ids.remove(user_id.trim())
             }
-            LibraryGuardEvent::AddMutedPixivWork { work_id } => {
-                entry.muted_pixiv_work_ids.insert(work_id.trim().to_string())
-            }
+            LibraryGuardEvent::AddMutedPixivWork { work_id } => entry
+                .muted_pixiv_work_ids
+                .insert(work_id.trim().to_string()),
             LibraryGuardEvent::RemoveMutedPixivWork { work_id } => {
                 entry.muted_pixiv_work_ids.remove(work_id.trim())
             }

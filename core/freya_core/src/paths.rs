@@ -74,7 +74,10 @@ fn non_empty_abs(val: Option<&str>, platform: FreyaPlatform) -> Option<PathBuf> 
 
 fn join_platform(platform: FreyaPlatform, base: &Path, segments: &[&str]) -> PathBuf {
     if platform == FreyaPlatform::Windows && cfg!(not(windows)) {
-        let mut s = base.to_string_lossy().trim_end_matches(['\\', '/']).to_string();
+        let mut s = base
+            .to_string_lossy()
+            .trim_end_matches(['\\', '/'])
+            .to_string();
         for seg in segments {
             s.push('\\');
             s.push_str(seg);
@@ -117,13 +120,17 @@ pub fn resolve_host_root(
                 "empty platform override root".into(),
             ));
         }
-        return Ok(ensure_dot_freya_suffix(platform, override_root.to_path_buf()));
+        return Ok(ensure_dot_freya_suffix(
+            platform,
+            override_root.to_path_buf(),
+        ));
     }
     match platform {
         FreyaPlatform::MacOS | FreyaPlatform::Linux => {
-            let home = non_empty_abs(env.get("HOME").map(String::as_str), platform).ok_or_else(
-                || FreyaError::PlatformRootUnavailable("HOME is missing or not absolute".into()),
-            )?;
+            let home =
+                non_empty_abs(env.get("HOME").map(String::as_str), platform).ok_or_else(|| {
+                    FreyaError::PlatformRootUnavailable("HOME is missing or not absolute".into())
+                })?;
             Ok(join_platform(platform, &home, &[FREYA_DIR_NAME]))
         }
         FreyaPlatform::Windows => {
@@ -135,7 +142,9 @@ pub fn resolve_host_root(
                 })?;
             Ok(join_platform(platform, &profile, &[FREYA_DIR_NAME]))
         }
-        FreyaPlatform::Android => Ok(PathBuf::from(DEFAULT_ANDROID_EXTERNAL_ROOT).join(FREYA_DIR_NAME)),
+        FreyaPlatform::Android => {
+            Ok(PathBuf::from(DEFAULT_ANDROID_EXTERNAL_ROOT).join(FREYA_DIR_NAME))
+        }
         FreyaPlatform::Ios => Err(FreyaError::PlatformRootUnavailable(
             "iOS App Group container path must be provided by the native host".into(),
         )),
@@ -154,11 +163,12 @@ pub fn breeze_support_root(
         FreyaPlatform::Windows => {
             non_empty_abs(env.get("LOCALAPPDATA").map(String::as_str), platform)
         }
-        FreyaPlatform::Linux => non_empty_abs(env.get("XDG_DATA_HOME").map(String::as_str), platform)
-            .or_else(|| {
+        FreyaPlatform::Linux => {
+            non_empty_abs(env.get("XDG_DATA_HOME").map(String::as_str), platform).or_else(|| {
                 non_empty_abs(env.get("HOME").map(String::as_str), platform)
                     .map(|h| join_platform(platform, &h, &[".local", "share"]))
-            }),
+            })
+        }
         FreyaPlatform::Android | FreyaPlatform::Ios => None,
     }
 }
@@ -171,7 +181,9 @@ pub fn legacy_v1_freya_root(
 ) -> Option<PathBuf> {
     let support = breeze_support_root(platform, env)?;
     match platform {
-        FreyaPlatform::MacOS | FreyaPlatform::Windows => Some(join_platform(platform, &support, &["Freya"])),
+        FreyaPlatform::MacOS | FreyaPlatform::Windows => {
+            Some(join_platform(platform, &support, &["Freya"]))
+        }
         FreyaPlatform::Linux => Some(join_platform(platform, &support, &["freya"])),
         FreyaPlatform::Android | FreyaPlatform::Ios => None,
     }
@@ -184,10 +196,14 @@ pub fn legacy_rossi_app_roots(
     let Some(support) = breeze_support_root(platform, env) else {
         return Vec::new();
     };
-    ["com.hibernalglow.rossi", "com.hibernalglow.venire", "dev.venire.venireUnified"]
-        .into_iter()
-        .map(|name| join_platform(platform, &support, &[name]))
-        .collect()
+    [
+        "com.hibernalglow.rossi",
+        "com.hibernalglow.venire",
+        "dev.venire.venireUnified",
+    ]
+    .into_iter()
+    .map(|name| join_platform(platform, &support, &[name]))
+    .collect()
 }
 
 pub fn legacy_ptilo_app_roots(
@@ -365,7 +381,9 @@ impl FreyaLayout {
 
 fn sanitize_project_name(name: &str) -> &str {
     let valid = !name.is_empty()
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
         && Path::new(name)
             .components()
             .all(|c| matches!(c, Component::Normal(_)));

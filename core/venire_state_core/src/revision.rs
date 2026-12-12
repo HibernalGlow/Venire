@@ -42,7 +42,9 @@ pub enum StateError {
     #[error("download task '{0}' was not found")]
     DownloadTaskNotFound(String),
 
-    #[error("invalid download state transition for '{task_id}': cannot {action} while in state {from}")]
+    #[error(
+        "invalid download state transition for '{task_id}': cannot {action} while in state {from}"
+    )]
     InvalidDownloadTransition {
         task_id: String,
         from: String,

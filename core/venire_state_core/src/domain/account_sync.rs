@@ -146,7 +146,9 @@ impl AccountSyncState {
                 if matches!(self.sync_status, SyncStatus::Syncing { .. }) {
                     return Ok(false);
                 }
-                self.sync_status = SyncStatus::Syncing { progress: Some(0.0) };
+                self.sync_status = SyncStatus::Syncing {
+                    progress: Some(0.0),
+                };
                 Ok(true)
             }
             AccountSyncEvent::UpdateSyncStatus { mut status } => {

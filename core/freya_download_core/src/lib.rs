@@ -43,7 +43,12 @@ pub enum SharedMediaKind {
 
 impl SharedMediaKind {
     pub fn from_extension(ext: &str) -> Self {
-        match ext.trim().trim_start_matches('.').to_ascii_lowercase().as_str() {
+        match ext
+            .trim()
+            .trim_start_matches('.')
+            .to_ascii_lowercase()
+            .as_str()
+        {
             "gif" | "apng" => Self::Animation,
             "mp4" | "webm" | "mov" | "mkv" | "m4v" | "avi" => Self::Video,
             "zip" | "cbz" | "cbr" | "7z" | "rar" | "tar" => Self::Archive,

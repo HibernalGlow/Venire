@@ -37,15 +37,27 @@ impl ManagedRoots {
     /// 已在任一受管根下则原样返回，否则挂到主同步根下。
     pub fn resolve(&self, remote_path: &str) -> Result<String> {
         let n = normalize_remote_path(remote_path)?;
-        if self.all().iter().any(|r| n == *r || n.starts_with(&format!("{r}/"))) {
+        if self
+            .all()
+            .iter()
+            .any(|r| n == *r || n.starts_with(&format!("{r}/")))
+        {
             return Ok(n);
         }
-        Ok(format!("/{}/{}", self.sync_root.trim_matches('/'), n.trim_start_matches('/')))
+        Ok(format!(
+            "/{}/{}",
+            self.sync_root.trim_matches('/'),
+            n.trim_start_matches('/')
+        ))
     }
 
     fn normalize_href(&self, href: &str) -> Result<String> {
         let n = normalize_remote_path(href)?;
-        Ok(self.all().iter().find_map(|r| strip_to_managed_root(&n, r)).unwrap_or(n))
+        Ok(self
+            .all()
+            .iter()
+            .find_map(|r| strip_to_managed_root(&n, r))
+            .unwrap_or(n))
     }
 }
 
@@ -58,7 +70,12 @@ pub struct WebDavClient {
 }
 
 impl WebDavClient {
-    pub fn new(agent: ClientWithMiddleware, host: &str, username: &str, password: &str) -> Result<Self> {
+    pub fn new(
+        agent: ClientWithMiddleware,
+        host: &str,
+        username: &str,
+        password: &str,
+    ) -> Result<Self> {
         if host.trim().is_empty() || username.trim().is_empty() || password.is_empty() {
             return Err(SyncError::ConfigIncomplete);
         }
@@ -72,7 +89,9 @@ impl WebDavClient {
 
     fn request(&self, method: Method, path: &str) -> RequestBuilder {
         let url = format!("{}/{}", self.host, path.trim_start_matches('/'));
-        self.agent.request(method, url).basic_auth(&self.username, Some(&self.password))
+        self.agent
+            .request(method, url)
+            .basic_auth(&self.username, Some(&self.password))
     }
 
     async fn send(&self, b: RequestBuilder) -> Result<Response> {
@@ -117,7 +136,8 @@ impl WebDavClient {
         for seg in n.split('/').filter(|s| !s.is_empty()) {
             cur.push('/');
             cur.push_str(seg);
-            self.ensure_single_dir(&directory_request_path(&cur)).await?;
+            self.ensure_single_dir(&directory_request_path(&cur))
+                .await?;
         }
         Ok(())
     }
@@ -130,7 +150,11 @@ impl WebDavClient {
         }
         let m = Method::from_bytes(b"MKCOL").expect("valid method");
         let code = self.send(self.request(m, dir)).await?.status().as_u16();
-        if matches!(code, 201 | 204 | 301 | 302 | 405) { Ok(()) } else { Err(SyncError::Status(code)) }
+        if matches!(code, 201 | 204 | 301 | 302 | 405) {
+            Ok(())
+        } else {
+            Err(SyncError::Status(code))
+        }
     }
 
     /// 远端 ETag（无则回退 Last-Modified）；404 返回 None，用于“无变化则跳过下载”。
@@ -173,9 +197,16 @@ impl WebDavClient {
                 self.ensure_directory(parent).await?;
             }
         }
-        let b = self.request(Method::PUT, path).header(CONTENT_TYPE, content_type).body(data);
+        let b = self
+            .request(Method::PUT, path)
+            .header(CONTENT_TYPE, content_type)
+            .body(data);
         let code = self.send(b).await?.status().as_u16();
-        if matches!(code, 200 | 201 | 204) { Ok(()) } else { Err(SyncError::Status(code)) }
+        if matches!(code, 200 | 201 | 204) {
+            Ok(())
+        } else {
+            Err(SyncError::Status(code))
+        }
     }
 
     /// 递归列出受管根下全部条目（404/409 视为空目录）。
@@ -189,7 +220,10 @@ impl WebDavClient {
             if !visited.insert(dir.clone()) {
                 continue;
             }
-            let entries = match self.list(&directory_request_path(&dir), Depth::Number(1)).await {
+            let entries = match self
+                .list(&directory_request_path(&dir), Depth::Number(1))
+                .await
+            {
                 Ok(e) => e,
                 Err(SyncError::Status(404 | 409)) => Vec::new(),
                 Err(e) => return Err(e),
@@ -224,7 +258,11 @@ impl WebDavClient {
         v.sort_by(|a, b| path_depth(b).cmp(&path_depth(a)).then_with(|| b.cmp(a)));
         v.dedup();
         for p in v {
-            let code = self.send(self.request(Method::DELETE, &p)).await?.status().as_u16();
+            let code = self
+                .send(self.request(Method::DELETE, &p))
+                .await?
+                .status()
+                .as_u16();
             if !matches!(code, 200 | 202 | 204 | 404) {
                 return Err(SyncError::Status(code));
             }
@@ -238,23 +276,35 @@ mod tests {
     use super::*;
 
     fn roots() -> ManagedRoots {
-        ManagedRoots { sync_root: "Rossi".into(), legacy_roots: vec!["RossiData".into(), String::new()] }
+        ManagedRoots {
+            sync_root: "Rossi".into(),
+            legacy_roots: vec!["RossiData".into(), String::new()],
+        }
     }
 
     #[test]
     fn resolve_keeps_managed_and_prefixes_others() {
-        assert_eq!(roots().resolve("/RossiData/a.zip").unwrap(), "/RossiData/a.zip");
+        assert_eq!(
+            roots().resolve("/RossiData/a.zip").unwrap(),
+            "/RossiData/a.zip"
+        );
         assert_eq!(roots().resolve("md5.txt").unwrap(), "/Rossi/md5.txt");
     }
 
     #[test]
     fn normalize_href_strips_server_prefix() {
-        assert_eq!(roots().normalize_href("https://h/dav/Rossi/x").unwrap(), "/Rossi/x");
+        assert_eq!(
+            roots().normalize_href("https://h/dav/Rossi/x").unwrap(),
+            "/Rossi/x"
+        );
     }
 
     #[test]
     fn rejects_incomplete_config() {
         let agent = reqwest_middleware::ClientBuilder::new(reqwest::Client::new()).build();
-        assert!(matches!(WebDavClient::new(agent, "", "u", "p"), Err(SyncError::ConfigIncomplete)));
+        assert!(matches!(
+            WebDavClient::new(agent, "", "u", "p"),
+            Err(SyncError::ConfigIncomplete)
+        ));
     }
 }

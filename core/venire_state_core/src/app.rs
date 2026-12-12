@@ -53,7 +53,10 @@ impl VenireEvent {
     /// Returns `true` for high-frequency progress ticks that may be throttled
     /// by `VenireStateRuntime` before pushing a `Render` snapshot to UI shells.
     pub fn is_throttlable_progress(&self) -> bool {
-        matches!(self, VenireEvent::Download(DownloadEvent::UpdateProgress { .. }))
+        matches!(
+            self,
+            VenireEvent::Download(DownloadEvent::UpdateProgress { .. })
+        )
     }
 }
 
@@ -187,9 +190,19 @@ impl App for VenireApp {
             VenireEvent::LibraryGuard(ev) => {
                 let active = model.account_sync.active_account_id.clone();
                 enum PendingGuardOp {
-                    Keep { account_id: String, key: String, kept: bool },
-                    Bookmark { account_id: String, artwork_id: String, bookmarked: bool },
-                    Mute { account_id: String },
+                    Keep {
+                        account_id: String,
+                        key: String,
+                        kept: bool,
+                    },
+                    Bookmark {
+                        account_id: String,
+                        artwork_id: String,
+                        bookmarked: bool,
+                    },
+                    Mute {
+                        account_id: String,
+                    },
                 }
                 let pending_op = active.as_ref().and_then(|account_id| match &ev {
                     LibraryGuardEvent::SetKept { key, kept } => Some(PendingGuardOp::Keep {
@@ -446,7 +459,10 @@ impl App for VenireApp {
                 novel_progress: model.novel_progress.view(),
                 artist_workspace: model.artist_workspace.view(),
                 last_host_error: model.last_host_error.clone(),
-                active_opaque_surface_handle: model.active_opaque_surface.as_ref().map(|(_, id)| *id),
+                active_opaque_surface_handle: model
+                    .active_opaque_surface
+                    .as_ref()
+                    .map(|(_, id)| *id),
                 last_shell_ack: model.last_shell_ack.clone(),
             },
         )

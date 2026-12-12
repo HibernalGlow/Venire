@@ -42,12 +42,13 @@ impl VenireProfile {
             .map(PathBuf::from);
         let effective_override = freya_root_override.or(env_freya.as_deref());
 
-        let freya_root = resolve_host_root(platform, &env, effective_override).unwrap_or_else(|_| {
-            std::env::var_os("HOME")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| PathBuf::from("."))
-                .join(".freya")
-        });
+        let freya_root =
+            resolve_host_root(platform, &env, effective_override).unwrap_or_else(|_| {
+                std::env::var_os("HOME")
+                    .map(PathBuf::from)
+                    .unwrap_or_else(|| PathBuf::from("."))
+                    .join(".freya")
+            });
 
         let layout = FreyaLayout::new(&freya_root);
         let ptilo_db_dir = layout.project_database_dir(PROJECT_PTILO);

@@ -67,7 +67,11 @@ pub struct ArtistWorkspaceState {
 impl ArtistWorkspaceState {
     pub fn canonical_key(source_id: &str, artist_id: &str) -> String {
         let src = source_id.trim().to_ascii_lowercase();
-        let src = if src.is_empty() { "pixiv" } else { src.as_str() };
+        let src = if src.is_empty() {
+            "pixiv"
+        } else {
+            src.as_str()
+        };
         format!("{src}:{}", artist_id.trim())
     }
 
@@ -143,9 +147,7 @@ impl ArtistWorkspaceState {
                 Ok(true)
             }
             ArtistWorkspaceEvent::SetTagFilter { tag } => {
-                let normalized = tag
-                    .map(|t| t.trim().to_string())
-                    .filter(|t| !t.is_empty());
+                let normalized = tag.map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
                 if self.active_artist_id.is_none() || self.tag_filter == normalized {
                     return Ok(false);
                 }

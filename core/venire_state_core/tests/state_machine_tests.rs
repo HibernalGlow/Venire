@@ -7,15 +7,22 @@ use venire_state_core::{
     StateError, SyncStatus, VenireApp, VenireEffect, VenireEvent, VenireModel, VenireViewModel,
 };
 
-fn register_account(core: &mut Core<VenireApp>, id: &str, name: &str, activate: bool) -> Vec<VenireEffect> {
-    core.process_event(VenireEvent::AccountSync(AccountSyncEvent::RegisterAccount {
-        profile: AccountProfile {
-            account_id: id.into(),
-            display_name: name.into(),
-            provider: "pixiv".into(),
+fn register_account(
+    core: &mut Core<VenireApp>,
+    id: &str,
+    name: &str,
+    activate: bool,
+) -> Vec<VenireEffect> {
+    core.process_event(VenireEvent::AccountSync(
+        AccountSyncEvent::RegisterAccount {
+            profile: AccountProfile {
+                account_id: id.into(),
+                display_name: name.into(),
+                provider: "pixiv".into(),
+            },
+            activate,
         },
-        activate,
-    }))
+    ))
 }
 
 #[test]
@@ -43,11 +50,10 @@ fn account_lifecycle_isolation_and_deterministic_fallback() {
     );
 
     // Switching to already-active account is a strict no-op (no revision bump, no effects).
-    let noop_effects = core.process_event(VenireEvent::AccountSync(
-        AccountSyncEvent::SwitchAccount {
+    let noop_effects =
+        core.process_event(VenireEvent::AccountSync(AccountSyncEvent::SwitchAccount {
             account_id: "acc_b".into(),
-        },
-    ));
+        }));
     assert!(noop_effects.is_empty());
     assert_eq!(core.view().revision, 2);
 
@@ -59,11 +65,9 @@ fn account_lifecycle_isolation_and_deterministic_fallback() {
     assert_eq!(core.view().data.library_guard.kept_count, 1);
 
     // Switch to acc_a -> library view isolates cleanly to acc_a (empty).
-    core.process_event(VenireEvent::AccountSync(
-        AccountSyncEvent::SwitchAccount {
-            account_id: "acc_a".into(),
-        },
-    ));
+    core.process_event(VenireEvent::AccountSync(AccountSyncEvent::SwitchAccount {
+        account_id: "acc_a".into(),
+    }));
     assert_eq!(
         core.view().data.account_sync.active_account_id.as_deref(),
         Some("acc_a")
@@ -71,19 +75,15 @@ fn account_lifecycle_isolation_and_deterministic_fallback() {
     assert_eq!(core.view().data.library_guard.kept_count, 0);
 
     // Switch back to acc_b -> acc_b's kept item is still intact.
-    core.process_event(VenireEvent::AccountSync(
-        AccountSyncEvent::SwitchAccount {
-            account_id: "acc_b".into(),
-        },
-    ));
+    core.process_event(VenireEvent::AccountSync(AccountSyncEvent::SwitchAccount {
+        account_id: "acc_b".into(),
+    }));
     assert_eq!(core.view().data.library_guard.kept_keys, vec!["pixiv:1001"]);
 
     // Remove active acc_b -> deterministically falls back to acc_a and purges acc_b library state.
-    core.process_event(VenireEvent::AccountSync(
-        AccountSyncEvent::RemoveAccount {
-            account_id: "acc_b".into(),
-        },
-    ));
+    core.process_event(VenireEvent::AccountSync(AccountSyncEvent::RemoveAccount {
+        account_id: "acc_b".into(),
+    }));
     assert_eq!(
         core.view().data.account_sync.active_account_id.as_deref(),
         Some("acc_a")
@@ -313,7 +313,10 @@ fn download_queue_full_lifecycle_and_summary_math() {
         e,
         VenireEffect::Host(req) if req.operation == HostOperation::PauseDownload { task_id: "t1".into() }
     )));
-    assert_eq!(core.view().data.downloads.tasks[0].status, DownloadStatus::Paused);
+    assert_eq!(
+        core.view().data.downloads.tasks[0].status,
+        DownloadStatus::Paused
+    );
 
     let resume_eff = core.process_event(VenireEvent::Download(DownloadEvent::Resume {
         task_id: "t1".into(),
@@ -322,7 +325,10 @@ fn download_queue_full_lifecycle_and_summary_math() {
         e,
         VenireEffect::Host(req) if matches!(&req.operation, HostOperation::ScheduleDownload { task_id, .. } if task_id == "t1")
     )));
-    assert_eq!(core.view().data.downloads.tasks[0].status, DownloadStatus::Queued);
+    assert_eq!(
+        core.view().data.downloads.tasks[0].status,
+        DownloadStatus::Queued
+    );
 
     core.process_event(VenireEvent::Download(DownloadEvent::MarkRunning {
         task_id: "t1".into(),
@@ -346,7 +352,10 @@ fn download_queue_full_lifecycle_and_summary_math() {
         task_id: "t2".into(),
         error: "network timeout".into(),
     }));
-    assert_eq!(core.view().data.downloads.tasks[1].status, DownloadStatus::Failed);
+    assert_eq!(
+        core.view().data.downloads.tasks[1].status,
+        DownloadStatus::Failed
+    );
 
     let retry_eff = core.process_event(VenireEvent::Download(DownloadEvent::Retry {
         task_id: "t2".into(),
@@ -355,7 +364,10 @@ fn download_queue_full_lifecycle_and_summary_math() {
         e,
         VenireEffect::Host(req) if matches!(&req.operation, HostOperation::ScheduleDownload { task_id, .. } if task_id == "t2")
     )));
-    assert_eq!(core.view().data.downloads.tasks[1].status, DownloadStatus::Queued);
+    assert_eq!(
+        core.view().data.downloads.tasks[1].status,
+        DownloadStatus::Queued
+    );
     assert_eq!(core.view().data.downloads.tasks[1].error, None);
 
     // ClearFinished removes t1 (Completed) and keeps t2 (Queued).
@@ -387,7 +399,10 @@ fn invalid_transitions_and_bad_inputs_preserve_error_atomicity() {
         Err(StateError::NoActiveAccount)
     );
     assert_eq!(
-        VenireApp::validate_event(&model, &VenireEvent::AccountSync(AccountSyncEvent::RequestSync)),
+        VenireApp::validate_event(
+            &model,
+            &VenireEvent::AccountSync(AccountSyncEvent::RequestSync)
+        ),
         Err(StateError::NoActiveAccount)
     );
 
@@ -487,10 +502,12 @@ fn invalid_transitions_and_bad_inputs_preserve_error_atomicity() {
 fn events_and_revisioned_viewmodel_json_roundtrip() {
     let mut core = Core::<VenireApp>::new();
     register_account(&mut core, "u1", "Glow", true);
-    core.process_event(VenireEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
-        artwork_id: "9001".into(),
-        bookmarked: true,
-    }));
+    core.process_event(VenireEvent::LibraryGuard(
+        LibraryGuardEvent::SetBookmarked {
+            artwork_id: "9001".into(),
+            bookmarked: true,
+        },
+    ));
     core.process_event(VenireEvent::Download(DownloadEvent::Enqueue {
         task_id: "dl_1".into(),
         source: "pixiv".into(),

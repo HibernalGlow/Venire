@@ -13,8 +13,8 @@ use crate::{
         load_or_default_manifest, now_timestamp_string, save_manifest_atomic,
     },
     migration::{
-        FreyaProjectPrepareRequest, FreyaProjectPrepareResult, FreyaStatus,
-        acquire_migration_lock, is_non_empty_sqlite_file,
+        FreyaProjectPrepareRequest, FreyaProjectPrepareResult, FreyaStatus, acquire_migration_lock,
+        is_non_empty_sqlite_file,
     },
     migration_fs::{
         backup_sqlite_readonly, copy_file_verified, copy_tree_verified, migrate_prefs_json,
@@ -63,7 +63,9 @@ pub(crate) fn prepare_rossi_internal(
                 false,
             ));
         }
-        let target_db = layout.project_database_dir(PROJECT_ROSSI).join("breeze_db.sqlite3");
+        let target_db = layout
+            .project_database_dir(PROJECT_ROSSI)
+            .join("breeze_db.sqlite3");
         if entry.status == PROJECT_STATUS_ACTIVE
             && entry.data_version >= ROSSI_TARGET_DATA_VERSION
             && is_non_empty_sqlite_file(&target_db)
@@ -154,7 +156,9 @@ pub(crate) fn prepare_rossi_internal(
 
     let source = &candidates[0];
     let token = unique_token(PROJECT_ROSSI);
-    let stage_root = layout.system_migrations_dir().join(format!(".stage-{token}"));
+    let stage_root = layout
+        .system_migrations_dir()
+        .join(format!(".stage-{token}"));
     let stage_project = stage_root.join("project");
     let stage_shared_models = stage_root.join("shared_models");
     fs::create_dir_all(&stage_project)?;
@@ -191,9 +195,11 @@ pub(crate) fn prepare_rossi_internal(
     if source.files_dir.is_dir() {
         let downloads_src = source.files_dir.join("downloads");
         if downloads_src.is_dir() {
-            for (rel, hash) in copy_tree_verified(&downloads_src, &stage_downloads_dir, &|_, name| {
-                should_skip_relative(name, name)
-            })? {
+            for (rel, hash) in
+                copy_tree_verified(&downloads_src, &stage_downloads_dir, &|_, name| {
+                    should_skip_relative(name, name)
+                })?
+            {
                 copied_files.insert(format!("downloads/{rel}"), hash);
             }
         }
@@ -229,20 +235,22 @@ pub(crate) fn prepare_rossi_internal(
         }
 
         // Copy remaining `files/**` (manga_translated, fonts, etc.) into `library/`.
-        for (rel, hash) in copy_tree_verified(&source.files_dir, &stage_library_dir, &|rel, name| {
-            let top = rel.split('/').next().unwrap_or("");
-            matches!(
-                top,
-                "downloads"
-                    | "super_resolution"
-                    | "manga_ocr"
-                    | "plugin_bytecode"
-                    | "mt_bench_models"
-                    | "freya"
-                    | "cache"
-                    | "image_cache"
-            ) || should_skip_relative(rel, name)
-        })? {
+        for (rel, hash) in
+            copy_tree_verified(&source.files_dir, &stage_library_dir, &|rel, name| {
+                let top = rel.split('/').next().unwrap_or("");
+                matches!(
+                    top,
+                    "downloads"
+                        | "super_resolution"
+                        | "manga_ocr"
+                        | "plugin_bytecode"
+                        | "mt_bench_models"
+                        | "freya"
+                        | "cache"
+                        | "image_cache"
+                ) || should_skip_relative(rel, name)
+            })?
+        {
             copied_files.insert(format!("library/{rel}"), hash);
         }
     }
@@ -262,9 +270,11 @@ pub(crate) fn prepare_rossi_internal(
     if let Some(sync_dir) = &source.sync_dir
         && sync_dir.is_dir()
     {
-        for (rel, hash) in copy_tree_verified(sync_dir, &stage_config_dir.join("sync"), &|_, name| {
-            should_skip_relative(name, name)
-        })? {
+        for (rel, hash) in
+            copy_tree_verified(sync_dir, &stage_config_dir.join("sync"), &|_, name| {
+                should_skip_relative(name, name)
+            })?
+        {
             copied_files.insert(format!("config/sync/{rel}"), hash);
         }
     }
@@ -462,10 +472,13 @@ fn probe_rossi_root(
         root.join("db").join("breeze_db.sqlite3"),
         root.join("app_flutter").join("breeze_db.sqlite3"),
     ];
-    let db_file = db_candidates.into_iter().find(|p| is_non_empty_sqlite_file(p))?;
+    let db_file = db_candidates
+        .into_iter()
+        .find(|p| is_non_empty_sqlite_file(p))?;
     let db_dir = db_file.parent()?;
     let settings_candidate = db_dir.join("settings.db");
-    let settings_db_file = is_non_empty_sqlite_file(&settings_candidate).then_some(settings_candidate);
+    let settings_db_file =
+        is_non_empty_sqlite_file(&settings_candidate).then_some(settings_candidate);
     let files_dir = root.join("files");
 
     let prefs_file = [
@@ -516,12 +529,15 @@ fn rebase_rossi_downloads_in_db(
         return Ok(());
     }
 
-    let breeze_downloads = breeze_support.map(|s| s.join("com.zephyr.breeze").join("files").join("downloads"));
+    let breeze_downloads =
+        breeze_support.map(|s| s.join("com.zephyr.breeze").join("files").join("downloads"));
     let updates: Vec<(String, i64)> = {
         let mut stmt = conn.prepare(
             "SELECT id, storageRoot FROM UnifiedComicDownload WHERE COALESCE(deleted, 0) = 0",
         )?;
-        let rows = stmt.query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)))?;
+        let rows = stmt.query_map([], |row| {
+            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+        })?;
         let mut acc = Vec::new();
         for item in rows {
             let (id, stored) = item?;
@@ -638,7 +654,10 @@ pub(crate) fn upgrade_rossi_sqlite_in_place(
         ("freya.layout_version", "1".to_string()),
         ("freya.project", PROJECT_ROSSI.to_string()),
         ("freya.data_version", ROSSI_TARGET_DATA_VERSION.to_string()),
-        ("freya.schema_version", ROSSI_TARGET_SCHEMA_VERSION.to_string()),
+        (
+            "freya.schema_version",
+            ROSSI_TARGET_SCHEMA_VERSION.to_string(),
+        ),
         ("freya.storage_mode", "freya_dotdir".to_string()),
         ("freya.root", freya_root.display().to_string()),
         ("freya.upgraded_at", now),

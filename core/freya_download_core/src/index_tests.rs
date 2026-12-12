@@ -195,5 +195,9 @@ fn persists_work_metadata_exports_shaft_parfait_txt_and_injects_jpeg_xmp() {
 
     let sidecar = crate::export_caption_sidecar(&jpg_path, &loaded).unwrap();
     assert_eq!(sidecar, tmp.path().join("12345678_p0.txt"));
-    assert!(fs::read_to_string(&sidecar).unwrap().contains("标题：Starlight"));
+    assert!(
+        fs::read_to_string(&sidecar)
+            .unwrap()
+            .contains("标题：Starlight")
+    );
 }

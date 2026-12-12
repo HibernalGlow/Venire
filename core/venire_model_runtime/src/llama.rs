@@ -31,7 +31,11 @@ pub struct GgufRuntime {
 
 impl GgufRuntime {
     pub fn new(idle: Duration) -> Self {
-        Self { slot: IdleSlot::new(idle), n_ctx: 4096, max_new_tokens: 1024 }
+        Self {
+            slot: IdleSlot::new(idle),
+            n_ctx: 4096,
+            max_new_tokens: 1024,
+        }
     }
 
     pub fn sweep(&self) -> bool {
@@ -48,10 +52,19 @@ impl GgufRuntime {
     }
 
     /// Chat-style generation using the model's own template (system + user).
-    pub fn chat(&self, store: &ModelStore, model_id: &str, system: &str, user: &str) -> Result<String> {
+    pub fn chat(
+        &self,
+        store: &ModelStore,
+        model_id: &str,
+        system: &str,
+        user: &str,
+    ) -> Result<String> {
         let path = store.path_of(model_id)?;
-        self.slot
-            .with(model_id, || Self::load(&path), |model| self.generate(model, system, user))?
+        self.slot.with(
+            model_id,
+            || Self::load(&path),
+            |model| self.generate(model, system, user),
+        )?
     }
 
     fn generate(&self, model: &LlamaModel, system: &str, user: &str) -> Result<String> {
@@ -75,7 +88,9 @@ impl GgufRuntime {
         let mut batch = LlamaBatch::new(tokens.len().max(512), 1);
         let last = tokens.len() as i32 - 1;
         for (i, t) in tokens.iter().enumerate() {
-            batch.add(*t, i as i32, &[0], i as i32 == last).map_err(|e| err(&e))?;
+            batch
+                .add(*t, i as i32, &[0], i as i32 == last)
+                .map_err(|e| err(&e))?;
         }
         ctx.decode(&mut batch).map_err(|e| err(&e))?;
         let mut sampler = LlamaSampler::greedy();
@@ -94,6 +109,10 @@ impl GgufRuntime {
             ctx.decode(&mut batch).map_err(|e| err(&e))?;
         }
         let out = String::from_utf8_lossy(&bytes).trim().to_owned();
-        if out.is_empty() { Err(Error::Load("empty generation".into())) } else { Ok(out) }
+        if out.is_empty() {
+            Err(Error::Load("empty generation".into()))
+        } else {
+            Ok(out)
+        }
     }
 }

@@ -33,10 +33,14 @@ pub struct StorageCapabilities {
 
 /// Applies WAL journal mode if supported by the filesystem, otherwise falls back cleanly
 /// to `DELETE` + `FULL` synchronous mode (required on Android FUSE `/storage/emulated/0`).
-pub fn apply_sqlite_journal_pragmas(conn: &Connection) -> Result<SqliteJournalStrategy, FreyaError> {
+pub fn apply_sqlite_journal_pragmas(
+    conn: &Connection,
+) -> Result<SqliteJournalStrategy, FreyaError> {
     conn.busy_timeout(Duration::from_secs(5))?;
     let wal_ok = conn
-        .query_row("PRAGMA journal_mode=WAL;", [], |row| row.get::<_, String>(0))
+        .query_row("PRAGMA journal_mode=WAL;", [], |row| {
+            row.get::<_, String>(0)
+        })
         .map(|mode| mode.eq_ignore_ascii_case("wal"))
         .unwrap_or(false);
     if wal_ok {

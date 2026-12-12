@@ -3,12 +3,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use freya_core::{
-    FREYA_DATA_LAYOUT_VERSION, FreyaError, FreyaLayout, FreyaPlatform,
-    FreyaProjectPrepareRequest, FreyaStatus, PROJECT_PTILO, PROJECT_ROSSI, PROJECT_VENIRE,
-    PTILO_TARGET_DATA_VERSION, PTILO_TARGET_SCHEMA_VERSION, ROSSI_TARGET_DATA_VERSION,
-    ROSSI_TARGET_SCHEMA_VERSION, breeze_support_root, ensure_root_skeleton, ensure_venire_project,
-    inspect_rossi_project, load_manifest, prepare_ptilo_project, prepare_rossi_project,
-    probe_storage_capabilities, resolve_host_root,
+    FREYA_DATA_LAYOUT_VERSION, FreyaError, FreyaLayout, FreyaPlatform, FreyaProjectPrepareRequest,
+    FreyaStatus, PROJECT_PTILO, PROJECT_ROSSI, PROJECT_VENIRE, PTILO_TARGET_DATA_VERSION,
+    PTILO_TARGET_SCHEMA_VERSION, ROSSI_TARGET_DATA_VERSION, ROSSI_TARGET_SCHEMA_VERSION,
+    breeze_support_root, ensure_root_skeleton, ensure_venire_project, inspect_rossi_project,
+    load_manifest, prepare_ptilo_project, prepare_rossi_project, probe_storage_capabilities,
+    resolve_host_root,
 };
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
@@ -28,8 +28,11 @@ fn make_rossi_sqlite(path: &Path, user_version: i64, download_root: Option<&str>
          CREATE TABLE IF NOT EXISTS \"UnifiedComicHistory\" (id INTEGER PRIMARY KEY, pageIndex INTEGER);",
     )
     .unwrap();
-    conn.execute("INSERT INTO \"UnifiedComicHistory\" (pageIndex) VALUES (42)", [])
-        .unwrap();
+    conn.execute(
+        "INSERT INTO \"UnifiedComicHistory\" (pageIndex) VALUES (42)",
+        [],
+    )
+    .unwrap();
     if let Some(root) = download_root {
         conn.execute(
             "INSERT INTO \"UnifiedComicDownload\" (storageRoot, deleted) VALUES (?1, 0)",
@@ -77,12 +80,7 @@ fn resolves_all_five_platform_roots() {
         PathBuf::from("/storage/emulated/0/.freya")
     );
     assert_eq!(
-        resolve_host_root(
-            FreyaPlatform::Android,
-            &env,
-            Some(Path::new("/mnt/sdcard"))
-        )
-        .unwrap(),
+        resolve_host_root(FreyaPlatform::Android, &env, Some(Path::new("/mnt/sdcard"))).unwrap(),
         PathBuf::from("/mnt/sdcard/.freya")
     );
     assert_eq!(
@@ -206,12 +204,18 @@ fn migrates_v1_rossi_root_rebases_downloads_preserves_breeze_and_bumps_v5() {
     assert!(layout.manifest_path().is_file());
 
     // Check database user_version == 5 and app_meta stamps
-    let new_db = layout.project_database_dir(PROJECT_ROSSI).join("breeze_db.sqlite3");
+    let new_db = layout
+        .project_database_dir(PROJECT_ROSSI)
+        .join("breeze_db.sqlite3");
     let conn = Connection::open(&new_db).unwrap();
-    let uv: i64 = conn.query_row("PRAGMA user_version;", [], |r| r.get(0)).unwrap();
+    let uv: i64 = conn
+        .query_row("PRAGMA user_version;", [], |r| r.get(0))
+        .unwrap();
     assert_eq!(uv, 5);
     let page: i64 = conn
-        .query_row("SELECT pageIndex FROM UnifiedComicHistory", [], |r| r.get(0))
+        .query_row("SELECT pageIndex FROM UnifiedComicHistory", [], |r| {
+            r.get(0)
+        })
         .unwrap();
     assert_eq!(page, 42);
     let storage_mode: String = conn
@@ -283,7 +287,11 @@ fn android_permission_gating_private_migration_unwraps_typed_prefs_and_venire_at
     let venire_private = tmp.path().join("data_user_0/com.hibernalglow.venire");
     fs::create_dir_all(&venire_private).unwrap();
 
-    make_rossi_sqlite(&rossi_private.join("app_flutter/breeze_db.sqlite3"), 4, None);
+    make_rossi_sqlite(
+        &rossi_private.join("app_flutter/breeze_db.sqlite3"),
+        4,
+        None,
+    );
     let freya_private = rossi_private.join("files/freya");
     fs::create_dir_all(&freya_private).unwrap();
     fs::write(
@@ -327,8 +335,8 @@ fn android_permission_gating_private_migration_unwraps_typed_prefs_and_venire_at
     assert_eq!(migrated.status, FreyaStatus::Migrated);
 
     let layout = FreyaLayout::new(ext_root.join(".freya"));
-    let prefs_raw = fs::read_to_string(layout.project_config_dir(PROJECT_ROSSI).join("prefs.json"))
-        .unwrap();
+    let prefs_raw =
+        fs::read_to_string(layout.project_config_dir(PROJECT_ROSSI).join("prefs.json")).unwrap();
     let prefs: Value = serde_json::from_str(&prefs_raw).unwrap();
     // Double stored as float 0.0, Int as 4, Bool as true
     assert!(prefs["flutter.md3e.contrastLevel"].is_f64());
@@ -362,7 +370,11 @@ fn divergent_desktop_sources_refuse_auto_selection() {
     env.insert("HOME".into(), tmp.path().display().to_string());
     let support = breeze_support_root(FreyaPlatform::MacOS, &env).unwrap();
 
-    make_rossi_sqlite(&support.join("com.hibernalglow.rossi/db/breeze_db.sqlite3"), 4, None);
+    make_rossi_sqlite(
+        &support.join("com.hibernalglow.rossi/db/breeze_db.sqlite3"),
+        4,
+        None,
+    );
     let venire_db = support.join("com.hibernalglow.venire/db/breeze_db.sqlite3");
     make_rossi_sqlite(&venire_db, 4, None);
     Connection::open(&venire_db)
@@ -405,14 +417,22 @@ fn ptilo_migration_preserves_room_v14_user_version_and_records_data_version_2() 
     assert_eq!(res.data_version, PTILO_TARGET_DATA_VERSION);
 
     let layout = FreyaLayout::new(tmp.path().join(".freya"));
-    let room_uv: i64 = Connection::open(layout.project_database_dir(PROJECT_PTILO).join("ptilo_room.db"))
-        .unwrap()
-        .query_row("PRAGMA user_version;", [], |r| r.get(0))
-        .unwrap();
+    let room_uv: i64 = Connection::open(
+        layout
+            .project_database_dir(PROJECT_PTILO)
+            .join("ptilo_room.db"),
+    )
+    .unwrap()
+    .query_row("PRAGMA user_version;", [], |r| r.get(0))
+    .unwrap();
     assert_eq!(room_uv, 14);
 
-    let rust_conn =
-        Connection::open(layout.project_database_dir(PROJECT_PTILO).join("ptilo_rust.db")).unwrap();
+    let rust_conn = Connection::open(
+        layout
+            .project_database_dir(PROJECT_PTILO)
+            .join("ptilo_rust.db"),
+    )
+    .unwrap();
     let rust_uv: i64 = rust_conn
         .query_row("PRAGMA user_version;", [], |r| r.get(0))
         .unwrap();
@@ -450,6 +470,12 @@ fn maintenance_barrier_fails_closed_and_probe_succeeds() {
         env_overrides: env,
         ..Default::default()
     };
-    assert_eq!(prepare_rossi_project(&req).status, FreyaStatus::UnderMaintenance);
-    assert_eq!(prepare_ptilo_project(&req).status, FreyaStatus::UnderMaintenance);
+    assert_eq!(
+        prepare_rossi_project(&req).status,
+        FreyaStatus::UnderMaintenance
+    );
+    assert_eq!(
+        prepare_ptilo_project(&req).status,
+        FreyaStatus::UnderMaintenance
+    );
 }

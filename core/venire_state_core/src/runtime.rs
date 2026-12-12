@@ -27,7 +27,10 @@ use crate::{
 /// Pluggable Rust-side host effect handler (SQLite persistence, download engine,
 /// network sync). Runs in-process inside Rust so heavy I/O never crosses FFI.
 pub trait HostEffectHandler: Send + Sync + 'static {
-    fn handle(&self, operation: HostOperation) -> Pin<Box<dyn Future<Output = HostAck> + Send + '_>>;
+    fn handle(
+        &self,
+        operation: HostOperation,
+    ) -> Pin<Box<dyn Future<Output = HostAck> + Send + '_>>;
 }
 
 /// Default no-op handler returning `HostAck::Ok` for every operation.
@@ -301,10 +304,7 @@ impl<Format: FfiFormat> VenireStateRuntime<Format> {
     /// - Returns `Ok(revision)` with the current monotonic revision on success.
     pub fn dispatch(&self, event: VenireEvent) -> Result<u64, StateError> {
         {
-            let mut guard = self
-                .coordinator
-                .lock()
-                .expect("coordinator lock poisoned");
+            let mut guard = self.coordinator.lock().expect("coordinator lock poisoned");
             VenireApp::validate_event(&guard.validator_model, &event)?;
             guard.throttlable_context = event.is_throttlable_progress();
             let _ = VenireApp.update(event.clone(), &mut guard.validator_model);
@@ -313,10 +313,7 @@ impl<Format: FfiFormat> VenireStateRuntime<Format> {
         self.router.update(event);
 
         {
-            let mut guard = self
-                .coordinator
-                .lock()
-                .expect("coordinator lock poisoned");
+            let mut guard = self.coordinator.lock().expect("coordinator lock poisoned");
             guard.throttlable_context = false;
         }
 
@@ -326,10 +323,7 @@ impl<Format: FfiFormat> VenireStateRuntime<Format> {
     /// Forces publishing any pending throttled `Render` snapshot immediately.
     pub fn flush_deferred_render(&self) -> bool {
         let snapshot = {
-            let mut guard = self
-                .coordinator
-                .lock()
-                .expect("coordinator lock poisoned");
+            let mut guard = self.coordinator.lock().expect("coordinator lock poisoned");
             if !guard.has_deferred_render {
                 return false;
             }
@@ -353,10 +347,7 @@ impl<Format: FfiFormat> VenireStateRuntime<Format> {
         ack: HostAck,
     ) -> Result<(), ResolveError> {
         {
-            let mut guard = self
-                .coordinator
-                .lock()
-                .expect("coordinator lock poisoned");
+            let mut guard = self.coordinator.lock().expect("coordinator lock poisoned");
             guard.throttlable_context = false;
             let _ = VenireApp.update(
                 VenireEvent::HostAck {
@@ -388,10 +379,7 @@ impl<Format: FfiFormat> VenireStateRuntime<Format> {
         handle: Option<OpaqueHandleRef>,
     ) -> Result<(), ResolveError> {
         {
-            let mut guard = self
-                .coordinator
-                .lock()
-                .expect("coordinator lock poisoned");
+            let mut guard = self.coordinator.lock().expect("coordinator lock poisoned");
             guard.throttlable_context = false;
             let _ = VenireApp.update(
                 VenireEvent::OpaqueSurfaceResolved {

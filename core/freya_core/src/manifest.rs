@@ -125,7 +125,11 @@ pub fn save_manifest_atomic(
     Ok(())
 }
 
-pub(crate) fn write_bytes_atomic(dir: &Path, target: &Path, bytes: &[u8]) -> Result<(), FreyaError> {
+pub(crate) fn write_bytes_atomic(
+    dir: &Path,
+    target: &Path,
+    bytes: &[u8],
+) -> Result<(), FreyaError> {
     let mut temp = NamedTempFile::new_in(dir)?;
     temp.write_all(bytes)?;
     temp.write_all(b"\n")?;

@@ -39,8 +39,8 @@ impl HostEffectHandler for RecordingHostHandler {
         operation: HostOperation,
     ) -> Pin<Box<dyn Future<Output = HostAck> + Send + '_>> {
         self.ops.lock().unwrap().push(operation.clone());
-        let should_fail =
-            matches!(operation, HostOperation::TriggerSync { .. }) && *self.fail_sync.lock().unwrap();
+        let should_fail = matches!(operation, HostOperation::TriggerSync { .. })
+            && *self.fail_sync.lock().unwrap();
         Box::pin(async move {
             tokio::time::sleep(Duration::from_millis(5)).await;
             if should_fail {
@@ -67,14 +67,16 @@ async fn runtime_executes_host_effects_asynchronously_and_propagates_errors() {
     let mut rx = runtime.subscribe();
 
     runtime
-        .dispatch(VenireEvent::AccountSync(AccountSyncEvent::RegisterAccount {
-            profile: AccountProfile {
-                account_id: "u1".into(),
-                display_name: "Glow".into(),
-                provider: "pixiv".into(),
+        .dispatch(VenireEvent::AccountSync(
+            AccountSyncEvent::RegisterAccount {
+                profile: AccountProfile {
+                    account_id: "u1".into(),
+                    display_name: "Glow".into(),
+                    provider: "pixiv".into(),
+                },
+                activate: true,
             },
-            activate: true,
-        }))
+        ))
         .unwrap();
 
     // RequestSync -> triggers async HostOperation::TriggerSync -> handler fails -> HostAck::Failed updates state.
@@ -202,7 +204,10 @@ async fn runtime_throttles_high_frequency_progress_but_flushes_terminal_events_i
     // Terminal Complete MUST be visible immediately on watch channel without waiting for throttle window.
     let published = rx.borrow().clone();
     assert_eq!(published.revision, runtime.view().revision);
-    assert_eq!(published.data.downloads.tasks[0].status, DownloadStatus::Completed);
+    assert_eq!(
+        published.data.downloads.tasks[0].status,
+        DownloadStatus::Completed
+    );
     assert_eq!(published.data.downloads.tasks[0].progress, 1.0);
 }
 
@@ -210,14 +215,16 @@ async fn runtime_throttles_high_frequency_progress_but_flushes_terminal_events_i
 async fn runtime_error_atomicity_and_concurrent_dispatch_safety() {
     let runtime = VenireStateRuntime::with_noop_handler();
     runtime
-        .dispatch(VenireEvent::AccountSync(AccountSyncEvent::RegisterAccount {
-            profile: AccountProfile {
-                account_id: "u1".into(),
-                display_name: "Glow".into(),
-                provider: "pixiv".into(),
+        .dispatch(VenireEvent::AccountSync(
+            AccountSyncEvent::RegisterAccount {
+                profile: AccountProfile {
+                    account_id: "u1".into(),
+                    display_name: "Glow".into(),
+                    provider: "pixiv".into(),
+                },
+                activate: true,
             },
-            activate: true,
-        }))
+        ))
         .unwrap();
 
     // Invalid dispatch returns Err and keeps revision unchanged.

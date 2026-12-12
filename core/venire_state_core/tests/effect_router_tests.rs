@@ -10,14 +10,16 @@ fn buffer_route_handles_host_effects_in_rust_without_crossing_ffi() {
     let runtime = VenireStateRuntime::buffered();
 
     runtime
-        .dispatch(VenireEvent::AccountSync(AccountSyncEvent::RegisterAccount {
-            profile: AccountProfile {
-                account_id: "u1".into(),
-                display_name: "Glow".into(),
-                provider: "pixiv".into(),
+        .dispatch(VenireEvent::AccountSync(
+            AccountSyncEvent::RegisterAccount {
+                profile: AccountProfile {
+                    account_id: "u1".into(),
+                    display_name: "Glow".into(),
+                    provider: "pixiv".into(),
+                },
+                activate: true,
             },
-            activate: true,
-        }))
+        ))
         .unwrap();
 
     // RequestSync -> HostOperation::TriggerSync is buffered inside Rust's Buffer lane.
@@ -158,5 +160,8 @@ fn serialized_route_roundtrips_events_effects_and_views_for_future_flutter_bridg
     // 4. Shell reads serialized Revisioned<VenireViewModel>.
     let view_bytes = runtime.view_serialized().unwrap();
     let decoded_view: Revisioned<VenireViewModel> = serde_json::from_slice(&view_bytes).unwrap();
-    assert_eq!(decoded_view.data.last_shell_ack, Some(ShellBridgeAck::Delivered));
+    assert_eq!(
+        decoded_view.data.last_shell_ack,
+        Some(ShellBridgeAck::Delivered)
+    );
 }

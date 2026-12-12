@@ -13,12 +13,12 @@ use crate::{
         load_or_default_manifest, now_timestamp_string, save_manifest_atomic,
     },
     migration::{
-        FreyaProjectPrepareRequest, FreyaProjectPrepareResult, FreyaStatus,
-        acquire_migration_lock, is_non_empty_sqlite_file,
+        FreyaProjectPrepareRequest, FreyaProjectPrepareResult, FreyaStatus, acquire_migration_lock,
+        is_non_empty_sqlite_file,
     },
     migration_fs::{
-        backup_sqlite_readonly, copy_file_verified, copy_tree_verified,
-        publish_staged_project_dir, should_skip_relative, unique_token, write_migration_receipt,
+        backup_sqlite_readonly, copy_file_verified, copy_tree_verified, publish_staged_project_dir,
+        should_skip_relative, unique_token, write_migration_receipt,
     },
     paths::{legacy_ptilo_app_roots, legacy_v1_freya_root},
     probe::{SqliteJournalStrategy, apply_sqlite_journal_pragmas},
@@ -104,7 +104,9 @@ pub(crate) fn prepare_ptilo_internal(
             ));
         }
         ensure_ptilo_project_dirs(layout)?;
-        let rust_db = layout.project_database_dir(PROJECT_PTILO).join("ptilo_rust.db");
+        let rust_db = layout
+            .project_database_dir(PROJECT_PTILO)
+            .join("ptilo_rust.db");
         let conn = Connection::open(&rust_db)?;
         let _ = apply_sqlite_journal_pragmas(&conn)?;
         drop(conn);
@@ -143,7 +145,9 @@ pub(crate) fn prepare_ptilo_internal(
     };
 
     let token = unique_token(PROJECT_PTILO);
-    let stage_root = layout.system_migrations_dir().join(format!(".stage-{token}"));
+    let stage_root = layout
+        .system_migrations_dir()
+        .join(format!(".stage-{token}"));
     let stage_project = stage_root.join("project");
     fs::create_dir_all(&stage_project)?;
     let _cleanup = StageCleanup(&stage_root);
@@ -191,10 +195,8 @@ pub(crate) fn prepare_ptilo_internal(
     ] {
         let p = source.root.join(sub_src);
         if p.is_dir() {
-            copied_count += copy_tree_verified(&p, sub_dst, &|_, name| {
-                should_skip_relative(name, name)
-            })?
-            .len();
+            copied_count +=
+                copy_tree_verified(&p, sub_dst, &|_, name| should_skip_relative(name, name))?.len();
         }
     }
     for lib_sub in ["community", "snapshots", "shaft-feed-cache"] {
@@ -206,7 +208,10 @@ pub(crate) fn prepare_ptilo_internal(
             .len();
         }
     }
-    for cfg_name in ["sync-credentials.properties", "rust_bridge_config.properties"] {
+    for cfg_name in [
+        "sync-credentials.properties",
+        "rust_bridge_config.properties",
+    ] {
         let p = source.root.join(cfg_name);
         if p.is_file() {
             copy_file_verified(&p, &stage_config.join(cfg_name))?;
@@ -216,7 +221,10 @@ pub(crate) fn prepare_ptilo_internal(
     if let Some(ref bridge_marker) = source.bridge_file
         && bridge_marker.is_file()
     {
-        copy_file_verified(bridge_marker, &layout.system_registry_dir().join("ptilo.bridge"))?;
+        copy_file_verified(
+            bridge_marker,
+            &layout.system_registry_dir().join("ptilo.bridge"),
+        )?;
     }
 
     fs::create_dir_all(layout.project_logs_dir(PROJECT_PTILO))?;
@@ -297,11 +305,8 @@ fn discover_ptilo_source(
         let v1_data = v1_root.join("data").join("ptilo");
         let bridge = v1_root.join("metadata").join("ptilo.bridge");
         if marker.is_file()
-            && let Some(src) = probe_ptilo_dir(
-                "freya_v1",
-                &v1_data,
-                bridge.is_file().then_some(bridge),
-            )
+            && let Some(src) =
+                probe_ptilo_dir("freya_v1", &v1_data, bridge.is_file().then_some(bridge))
         {
             return Ok(Some(src));
         }
@@ -405,7 +410,10 @@ pub fn stamp_ptilo_rust_meta(
         ("freya.layout_version", "1".to_string()),
         ("freya.project", PROJECT_PTILO.to_string()),
         ("freya.data_version", PTILO_TARGET_DATA_VERSION.to_string()),
-        ("freya.schema_version", PTILO_TARGET_SCHEMA_VERSION.to_string()),
+        (
+            "freya.schema_version",
+            PTILO_TARGET_SCHEMA_VERSION.to_string(),
+        ),
         ("freya.storage_mode", "freya_dotdir".to_string()),
         ("freya.root", freya_root.display().to_string()),
         ("freya.upgraded_at", now),

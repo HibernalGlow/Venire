@@ -103,7 +103,10 @@ impl ModelStore {
             return Err(Error::Invalid("models dir must be absolute"));
         }
         fs::create_dir_all(&root)?;
-        Ok(Self { root, lock: Mutex::new(()) })
+        Ok(Self {
+            root,
+            lock: Mutex::new(()),
+        })
     }
 
     pub fn root(&self) -> &Path {
@@ -147,7 +150,11 @@ impl ModelStore {
             .get(id)
             .ok_or_else(|| Error::NotInstalled(id.to_owned()))?;
         let path = self.root.join(&entry.file);
-        if path.is_file() { Ok(path) } else { Err(Error::NotInstalled(id.to_owned())) }
+        if path.is_file() {
+            Ok(path)
+        } else {
+            Err(Error::NotInstalled(id.to_owned()))
+        }
     }
 
     /// Copies (import) or streams (download, via any `Read`) a model into the store,
@@ -183,7 +190,11 @@ impl ModelStore {
         }
         out.sync_all()?;
         drop(out);
-        let digest: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
+        let digest: String = hasher
+            .finalize()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
         if let Some(expected) = expected_sha256
             && !expected.eq_ignore_ascii_case(&digest)
         {
@@ -231,7 +242,10 @@ pub struct IdleSlot<T> {
 
 impl<T> IdleSlot<T> {
     pub fn new(idle: Duration) -> Self {
-        Self { idle, inner: Mutex::new(None) }
+        Self {
+            idle,
+            inner: Mutex::new(None),
+        }
     }
 
     /// Runs `f` with the model `key`, loading it via `load` if absent or different.
@@ -254,7 +268,10 @@ impl<T> IdleSlot<T> {
     /// Call periodically (or before backgrounding); returns true if it unloaded.
     pub fn sweep(&self) -> bool {
         let mut guard = self.inner.lock().unwrap();
-        if guard.as_ref().is_some_and(|(_, _, used)| used.elapsed() >= self.idle) {
+        if guard
+            .as_ref()
+            .is_some_and(|(_, _, used)| used.elapsed() >= self.idle)
+        {
             *guard = None;
             return true;
         }
@@ -266,7 +283,11 @@ impl<T> IdleSlot<T> {
     }
 
     pub fn loaded_key(&self) -> Option<String> {
-        self.inner.lock().unwrap().as_ref().map(|(k, _, _)| k.clone())
+        self.inner
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(|(k, _, _)| k.clone())
     }
 }
 

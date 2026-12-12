@@ -191,7 +191,10 @@ pub(crate) struct LockGuard {
     _file: Option<File>,
 }
 
-pub(crate) fn acquire_migration_lock(layout: &FreyaLayout, project: &str) -> Result<LockGuard, FreyaError> {
+pub(crate) fn acquire_migration_lock(
+    layout: &FreyaLayout,
+    project: &str,
+) -> Result<LockGuard, FreyaError> {
     let locks_dir = layout.system_locks_dir();
     fs::create_dir_all(&locks_dir)?;
     let lock_path = locks_dir.join(format!("{project}.migration.lock"));
@@ -269,17 +272,32 @@ pub fn prepare_rossi_project(req: &FreyaProjectPrepareRequest) -> FreyaProjectPr
         );
     }
     if let Err(err) = ensure_root_skeleton(&layout) {
-        return map_prepare_error(Some(root), err, ROSSI_TARGET_SCHEMA_VERSION, ROSSI_TARGET_DATA_VERSION);
+        return map_prepare_error(
+            Some(root),
+            err,
+            ROSSI_TARGET_SCHEMA_VERSION,
+            ROSSI_TARGET_DATA_VERSION,
+        );
     }
     let caps = match probe_storage_capabilities(&layout) {
         Ok(caps) => caps,
         Err(err) => {
-            return map_prepare_error(Some(root), err, ROSSI_TARGET_SCHEMA_VERSION, ROSSI_TARGET_DATA_VERSION);
+            return map_prepare_error(
+                Some(root),
+                err,
+                ROSSI_TARGET_SCHEMA_VERSION,
+                ROSSI_TARGET_DATA_VERSION,
+            );
         }
     };
     match prepare_rossi_internal(platform, &env, &layout, req, caps.journal_strategy) {
         Ok(res) => res,
-        Err(err) => map_prepare_error(Some(root), err, ROSSI_TARGET_SCHEMA_VERSION, ROSSI_TARGET_DATA_VERSION),
+        Err(err) => map_prepare_error(
+            Some(root),
+            err,
+            ROSSI_TARGET_SCHEMA_VERSION,
+            ROSSI_TARGET_DATA_VERSION,
+        ),
     }
 }
 
@@ -333,7 +351,10 @@ pub fn inspect_rossi_project(req: &FreyaProjectPrepareRequest) -> FreyaProjectPr
         Ok(Some(manifest)) => {
             if let Some(entry) = manifest.projects.get(PROJECT_ROSSI)
                 && entry.status == PROJECT_STATUS_ACTIVE
-                && layout.project_database_dir(PROJECT_ROSSI).join("breeze_db.sqlite3").is_file()
+                && layout
+                    .project_database_dir(PROJECT_ROSSI)
+                    .join("breeze_db.sqlite3")
+                    .is_file()
             {
                 let mut res = FreyaProjectPrepareResult::with_layout_paths(
                     FreyaStatus::Active,
@@ -364,7 +385,12 @@ pub fn inspect_rossi_project(req: &FreyaProjectPrepareRequest) -> FreyaProjectPr
             ".freya/manifest.json has not been initialized yet",
             true,
         ),
-        Err(err) => map_prepare_error(Some(root), err, ROSSI_TARGET_SCHEMA_VERSION, ROSSI_TARGET_DATA_VERSION),
+        Err(err) => map_prepare_error(
+            Some(root),
+            err,
+            ROSSI_TARGET_SCHEMA_VERSION,
+            ROSSI_TARGET_DATA_VERSION,
+        ),
     }
 }
 
@@ -416,17 +442,32 @@ pub fn prepare_ptilo_project(req: &FreyaProjectPrepareRequest) -> FreyaProjectPr
         );
     }
     if let Err(err) = ensure_root_skeleton(&layout) {
-        return map_prepare_error(Some(root), err, PTILO_TARGET_SCHEMA_VERSION, PTILO_TARGET_DATA_VERSION);
+        return map_prepare_error(
+            Some(root),
+            err,
+            PTILO_TARGET_SCHEMA_VERSION,
+            PTILO_TARGET_DATA_VERSION,
+        );
     }
     let caps = match probe_storage_capabilities(&layout) {
         Ok(caps) => caps,
         Err(err) => {
-            return map_prepare_error(Some(root), err, PTILO_TARGET_SCHEMA_VERSION, PTILO_TARGET_DATA_VERSION);
+            return map_prepare_error(
+                Some(root),
+                err,
+                PTILO_TARGET_SCHEMA_VERSION,
+                PTILO_TARGET_DATA_VERSION,
+            );
         }
     };
     match prepare_ptilo_internal(platform, &env, &layout, req, caps.journal_strategy) {
         Ok(res) => res,
-        Err(err) => map_prepare_error(Some(root), err, PTILO_TARGET_SCHEMA_VERSION, PTILO_TARGET_DATA_VERSION),
+        Err(err) => map_prepare_error(
+            Some(root),
+            err,
+            PTILO_TARGET_SCHEMA_VERSION,
+            PTILO_TARGET_DATA_VERSION,
+        ),
     }
 }
 
@@ -477,12 +518,22 @@ pub fn ensure_venire_project(req: &FreyaProjectPrepareRequest) -> FreyaProjectPr
         );
     }
     if let Err(err) = ensure_root_skeleton(&layout) {
-        return map_prepare_error(Some(root), err, VENIRE_TARGET_SCHEMA_VERSION, VENIRE_TARGET_DATA_VERSION);
+        return map_prepare_error(
+            Some(root),
+            err,
+            VENIRE_TARGET_SCHEMA_VERSION,
+            VENIRE_TARGET_DATA_VERSION,
+        );
     }
     let _lock = match acquire_migration_lock(&layout, PROJECT_VENIRE) {
         Ok(guard) => guard,
         Err(err) => {
-            return map_prepare_error(Some(root), err, VENIRE_TARGET_SCHEMA_VERSION, VENIRE_TARGET_DATA_VERSION);
+            return map_prepare_error(
+                Some(root),
+                err,
+                VENIRE_TARGET_SCHEMA_VERSION,
+                VENIRE_TARGET_DATA_VERSION,
+            );
         }
     };
 
@@ -494,18 +545,30 @@ pub fn ensure_venire_project(req: &FreyaProjectPrepareRequest) -> FreyaProjectPr
         layout.project_logs_dir(PROJECT_VENIRE),
     ] {
         if let Err(err) = fs::create_dir_all(dir) {
-            return map_prepare_error(Some(root), FreyaError::Io(err), VENIRE_TARGET_SCHEMA_VERSION, VENIRE_TARGET_DATA_VERSION);
+            return map_prepare_error(
+                Some(root),
+                FreyaError::Io(err),
+                VENIRE_TARGET_SCHEMA_VERSION,
+                VENIRE_TARGET_DATA_VERSION,
+            );
         }
     }
 
     let mut manifest: FreyaManifest = match load_or_default_manifest(&layout) {
         Ok(m) => m,
         Err(err) => {
-            return map_prepare_error(Some(root), err, VENIRE_TARGET_SCHEMA_VERSION, VENIRE_TARGET_DATA_VERSION);
+            return map_prepare_error(
+                Some(root),
+                err,
+                VENIRE_TARGET_SCHEMA_VERSION,
+                VENIRE_TARGET_DATA_VERSION,
+            );
         }
     };
-    manifest.projects.entry(PROJECT_VENIRE.to_string()).or_insert_with(|| {
-        ProjectManifestEntry {
+    manifest
+        .projects
+        .entry(PROJECT_VENIRE.to_string())
+        .or_insert_with(|| ProjectManifestEntry {
             schema_version: VENIRE_TARGET_SCHEMA_VERSION,
             data_version: VENIRE_TARGET_DATA_VERSION,
             status: PROJECT_STATUS_ACTIVE.to_string(),
@@ -513,10 +576,14 @@ pub fn ensure_venire_project(req: &FreyaProjectPrepareRequest) -> FreyaProjectPr
             migrated_from: None,
             migrated_at: None,
             cutover_token: None,
-        }
-    });
+        });
     if let Err(err) = save_manifest_atomic(&layout, &mut manifest) {
-        return map_prepare_error(Some(root), err, VENIRE_TARGET_SCHEMA_VERSION, VENIRE_TARGET_DATA_VERSION);
+        return map_prepare_error(
+            Some(root),
+            err,
+            VENIRE_TARGET_SCHEMA_VERSION,
+            VENIRE_TARGET_DATA_VERSION,
+        );
     }
 
     FreyaProjectPrepareResult::with_layout_paths(

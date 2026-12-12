@@ -128,7 +128,8 @@ impl CliHost {
 
         // 内置 schema 导出命令
         root = root.subcommand(
-            Command::new("schema").about("导出全部命令的 CommandDescriptor 与 JSON Schema（供 MCP/Agent 消费）"),
+            Command::new("schema")
+                .about("导出全部命令的 CommandDescriptor 与 JSON Schema（供 MCP/Agent 消费）"),
         );
 
         let mut tree = CommandTreeNode::default();
@@ -146,7 +147,12 @@ impl CliHost {
         root
     }
 
-    fn compile_tree_node(&self, name: &str, default_about: &str, node: &CommandTreeNode) -> Command {
+    fn compile_tree_node(
+        &self,
+        name: &str,
+        default_about: &str,
+        node: &CommandTreeNode,
+    ) -> Command {
         if let Some(idx) = node.handler_index {
             let desc = &self.mounted[idx].descriptor;
             let mut cmd = Command::new(name.to_string()).about(desc.summary.to_string());
@@ -240,7 +246,11 @@ impl CliHost {
         }
     }
 
-    async fn dispatch_matches(self, matches: &ArgMatches, sink: &dyn OutputSink) -> CliResult<Value> {
+    async fn dispatch_matches(
+        self,
+        matches: &ArgMatches,
+        sink: &dyn OutputSink,
+    ) -> CliResult<Value> {
         let mut path = Vec::new();
         let mut current = matches;
         while let Some((name, sub)) = current.subcommand() {
@@ -262,11 +272,7 @@ impl CliHost {
             .get_one::<String>("ptilo_db")
             .map(std::path::PathBuf::from);
         let ctx = RuntimeContext::new(
-            VenireProfile::resolve(
-                &self.bin_name,
-                freya_root.as_deref(),
-                ptilo_db.as_deref(),
-            ),
+            VenireProfile::resolve(&self.bin_name, freya_root.as_deref(), ptilo_db.as_deref()),
             Arc::new(self.capabilities),
         );
         mounted.handler.execute(&ctx, input, sink).await

@@ -244,7 +244,13 @@ pub fn find_asset(
     } else if slot_clean.eq_ignore_ascii_case("video") {
         vec!["mp4".into(), "webm".into(), "mov".into(), "mkv".into()]
     } else {
-        vec!["jpg".into(), "png".into(), "webp".into(), "gif".into(), "mp4".into()]
+        vec![
+            "jpg".into(),
+            "png".into(),
+            "webp".into(),
+            "gif".into(),
+            "mp4".into(),
+        ]
     };
     for fmt in probe_formats {
         let candidate =

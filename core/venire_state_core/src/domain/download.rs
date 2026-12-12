@@ -158,7 +158,10 @@ impl DownloadQueueState {
             }
             DownloadEvent::Pause { task_id } => {
                 let task = self.get_task(task_id)?;
-                if !matches!(task.status, DownloadStatus::Queued | DownloadStatus::Running) {
+                if !matches!(
+                    task.status,
+                    DownloadStatus::Queued | DownloadStatus::Running
+                ) {
                     return Err(invalid_transition(task_id, task.status, "pause"));
                 }
                 Ok(())
@@ -179,7 +182,10 @@ impl DownloadQueueState {
             }
             DownloadEvent::Fail { task_id, .. } => {
                 let task = self.get_task(task_id)?;
-                if !matches!(task.status, DownloadStatus::Queued | DownloadStatus::Running) {
+                if !matches!(
+                    task.status,
+                    DownloadStatus::Queued | DownloadStatus::Running
+                ) {
                     return Err(invalid_transition(task_id, task.status, "fail"));
                 }
                 Ok(())
