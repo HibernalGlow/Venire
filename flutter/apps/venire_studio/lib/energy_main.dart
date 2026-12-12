@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:venire_design_system/energy.dart';
-import 'package:venire_design_system/venire_design_system.dart' show CalmToast, CalmTone;
+import 'package:venire_design_system/venire_design_system.dart'
+    show
+        CalmToast,
+        CalmTone,
+        VenireExpressiveThemeBridge,
+        VenirePrismUiLocalizationsDelegate,
+        kVenireMaterialUiLocalizationsDelegates;
 
 import 'src/energy_playground_page.dart';
 
@@ -26,6 +32,12 @@ class _VenireEnergyStandaloneAppState extends State<VenireEnergyStandaloneApp> {
       title: 'Venire EnergyUI · Flutter Playground',
       debugShowCheckedModeBanner: false,
       theme: theme,
+      localizationsDelegates: const [
+        VenirePrismUiLocalizationsDelegate(),
+        ...kVenireMaterialUiLocalizationsDelegates,
+      ],
+      builder: (context, child) =>
+          VenireExpressiveThemeBridge(child: child ?? const SizedBox.shrink()),
       home: VenireEnergyPlaygroundPage(
         brightness: _brightness,
         onToggleBrightness: () => setState(() {

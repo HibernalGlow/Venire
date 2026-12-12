@@ -346,6 +346,7 @@ class _VenireAppState extends State<VenireApp> {
                 const VenirePrismUiLocalizationsDelegate(),
                 ...?widget.localizationsDelegates,
                 ...GlobalMaterialLocalizations.delegates,
+                ...kVenireMaterialUiLocalizationsDelegates,
               ],
               builder: (_, child) => VenireMotionScope(
                 tier: _motionTier,

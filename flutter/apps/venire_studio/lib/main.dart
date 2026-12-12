@@ -39,6 +39,10 @@ class _VenireStudioAppState extends State<VenireStudioApp> {
       title: 'Venire Studio · EnergyUI',
       debugShowCheckedModeBanner: false,
       theme: theme,
+      localizationsDelegates: const [
+        VenirePrismUiLocalizationsDelegate(),
+        ...kVenireMaterialUiLocalizationsDelegates,
+      ],
       builder: (context, child) =>
           VenireExpressiveThemeBridge(child: child ?? const SizedBox.shrink()),
       home: _showEnergyPlayground

@@ -163,6 +163,13 @@ class _VenirePrismBridgeMarker extends InheritedWidget {
   bool updateShouldNotify(covariant _VenirePrismBridgeMarker oldWidget) => false;
 }
 
+/// `material_ui` + `cupertino_ui` 完整本地化委托列表，供根 `MaterialApp` 与
+/// [VenirePrismThemeBridge] 复用，避免 `ContextMenuController` 在根 `Overlay`
+/// 弹出 `AdaptiveTextSelectionToolbar` 时因缺少 `cupertino_ui.CupertinoLocalizations` 崩溃。
+const List<LocalizationsDelegate<dynamic>>
+kVenireMaterialUiLocalizationsDelegates =
+    mui.GlobalMaterialLocalizations.delegates;
+
 /// 将 FlClash `vendor/FlClash/plugins/prism_ui` 主题与动效环境桥接到 Venire 子树：
 /// - 实时同步 Flutter Material `ColorScheme` 与字体栈；
 /// - 强制关闭 Liquid Glass 折射着色器（`LiquidGlassScope(enabled: false)`），
@@ -210,22 +217,27 @@ class VenirePrismThemeBridge extends StatelessWidget {
       ),
     );
 
-    // `material_ui` 是 Flutter Material 的 fork，其 AppBar 等组件查找的是
-    // `mui.MaterialLocalizations` 类型，Flutter 的 GlobalMaterialLocalizations
-    // 无法满足；缺失时在此补齐，覆盖宿主所有 Navigator 路由。
+    // `material_ui` 是 Flutter Material 的 fork，其 AppBar 与 macOS/iOS 右键选词菜单
+    // （`AdaptiveTextSelectionToolbar` → `cupertino_ui.CupertinoLocalizations`）分别查找
+    // `material_ui` 与 `cupertino_ui` 的本地化类型，Flutter 自带委托无法满足；缺失时补齐
+    // 完整 `mui.GlobalMaterialLocalizations.delegates`，覆盖宿主根 Overlay 与所有路由。
     final hasMuiL10n =
         Localizations.of<mui.MaterialLocalizations>(
           context,
           mui.MaterialLocalizations,
         ) !=
         null;
+    final hasMuiCupertinoL10n = kVenireMaterialUiLocalizationsDelegates.every(
+      (delegate) => Localizations.of<Object>(context, delegate.type) != null,
+    );
 
-    if (!hasPrismL10n || !hasMuiL10n) {
+    if (!hasPrismL10n || !hasMuiL10n || !hasMuiCupertinoL10n) {
       wrapped = Localizations.override(
         context: context,
         delegates: [
           if (!hasPrismL10n) const VenirePrismUiLocalizationsDelegate(),
-          if (!hasMuiL10n) mui.GlobalMaterialLocalizations.delegate,
+          if (!hasMuiL10n || !hasMuiCupertinoL10n)
+            ...kVenireMaterialUiLocalizationsDelegates,
         ],
         child: wrapped,
       );

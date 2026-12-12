@@ -34,4 +34,25 @@ void main() {
       );
     }
   });
+
+  testWidgets(
+    'VenireExpressiveThemeBridge provides material_ui and cupertino_ui localizations for root overlay context menus',
+    (tester) async {
+      const marker = ValueKey('l10n_marker');
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: VenireExpressiveThemeBridge(child: SizedBox(key: marker)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final context = tester.element(find.byKey(marker));
+      for (final delegate in kVenireMaterialUiLocalizationsDelegates) {
+        expect(
+          Localizations.of<Object>(context, delegate.type),
+          isNotNull,
+          reason: 'Missing localization resource for ${delegate.type}',
+        );
+      }
+    },
+  );
 }

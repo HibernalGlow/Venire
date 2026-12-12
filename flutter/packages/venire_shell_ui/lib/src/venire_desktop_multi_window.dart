@@ -487,6 +487,7 @@ class _VenireDesktopMultiWindowAppState
           localizationsDelegates: const [
             VenirePrismUiLocalizationsDelegate(),
             ...GlobalMaterialLocalizations.delegates,
+            ...kVenireMaterialUiLocalizationsDelegates,
           ],
           builder: (_, child) => VenireMotionScope(
             tier: _motionTier,
