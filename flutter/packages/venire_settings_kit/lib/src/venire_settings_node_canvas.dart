@@ -957,14 +957,20 @@ class _CanvasHudControls extends StatelessWidget {
               visualDensity: VisualDensity.compact,
               constraints: const BoxConstraints.tightFor(width: 28, height: 28),
               padding: EdgeInsets.zero,
-              icon: const Icon(Icons.remove_rounded, size: 16),
+              icon: const VenireAutoGlyphIcon.fromIconData(
+                Icons.remove_rounded,
+                size: 16,
+              ),
               onPressed: onZoomOut,
             ),
             IconButton(
               visualDensity: VisualDensity.compact,
               constraints: const BoxConstraints.tightFor(width: 28, height: 28),
               padding: EdgeInsets.zero,
-              icon: const Icon(Icons.add_rounded, size: 16),
+              icon: const VenireAutoGlyphIcon.fromIconData(
+                Icons.add_rounded,
+                size: 16,
+              ),
               onPressed: onZoomIn,
             ),
             IconButton(
@@ -973,7 +979,10 @@ class _CanvasHudControls extends StatelessWidget {
               constraints: const BoxConstraints.tightFor(width: 28, height: 28),
               padding: EdgeInsets.zero,
               tooltip: resetTooltip,
-              icon: const Icon(Icons.center_focus_strong_rounded, size: 15),
+              icon: const VenireAutoGlyphIcon.fromIconData(
+                Icons.center_focus_strong_rounded,
+                size: 15,
+              ),
               onPressed: onReset,
             ),
           ],

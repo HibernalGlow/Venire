@@ -728,7 +728,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(Grid), findsOneWidget);
+    expect(find.byType(VenireWidgetBoard), findsOneWidget);
     expect(
       find.byKey(const ValueKey('venire-preview-stage-grid-item')),
       findsOneWidget,

@@ -505,7 +505,11 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
                         color: accent.withValues(alpha: 0.20),
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(Icons.check_rounded, size: 13, color: accent),
+                      child: VenireAutoGlyphIcon.fromIconData(
+                        Icons.check_rounded,
+                        size: 13,
+                        color: accent,
+                      ),
                     ),
                   ],
                   if (widget.onPinItem != null) ...[
@@ -961,16 +965,16 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
       existing: _customPlacements,
     );
     final itemById = {for (final item in items) item.id: item};
-    final columns = availableWidth < 680 ? 2 : 4;
+    final columns = availableWidth < 680 ? 2 : (availableWidth >= 1020 ? 6 : 4);
 
     return VenireWidgetBoard(
       slotKeyPrefix: 'venire-preview-slot-',
       placements: placements,
       isEditing: widget.enableLayoutCustomization && _isEditingLayout,
       columns: columns,
-      cellHeight: 112,
-      minCellHeight: 96,
-      maxCellHeight: 136,
+      cellHeight: 86,
+      minCellHeight: 80,
+      maxCellHeight: 96,
       spacing: spacing,
       cycleSpans: _boardCycleSpans,
       maxHeightSpan: 6,
