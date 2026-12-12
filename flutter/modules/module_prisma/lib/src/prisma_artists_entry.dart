@@ -15,7 +15,8 @@ import 'prisma_port/artists/domain/pawchive_sync_service.dart';
 import 'prisma_port/shim/result.dart';
 import 'prisma_port/shim/settings_service.dart';
 
-export 'creator_ui/creator_list_page.dart' show CreatorListFavorites, CreatorListWorkFavorites;
+export 'creator_ui/creator_list_page.dart'
+    show CreatorListFavorites, CreatorListWorkFavorites;
 
 /// 宿主注入的画师页打开方式（如接入 Ptilo 统一画师工作区 `_PtiloArtistWorkspace`）。
 typedef CreatorProfileOpener = void Function(
@@ -46,95 +47,146 @@ bool openPrismaArtistsCatalog(
   CreatorListWorkFavorites? hostWorkFavorites,
   VoidCallback? onClosed,
 }) {
+  final page = buildPrismaArtistsCatalog(
+    registry: registry,
+    onOpenCreator: onOpenCreator,
+    onOpenWork: onOpenWork,
+    onOpenInReader: onOpenInReader,
+    openAccounts: openAccounts,
+    hostFavorites: hostFavorites,
+    hostWorkFavorites: hostWorkFavorites,
+  );
+  if (page == null) return false;
+  Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => page))
+      .whenComplete(() => onClosed?.call());
+  return true;
+}
+
+/// Builds the same catalog for an embedded workspace, without pushing a route.
+Widget? buildPrismaArtistsCatalog({
+  ContentSourceRegistry? registry,
+  String? title,
+  VoidCallback? onBack,
+  String? backTooltip,
+  CreatorProfileOpener? onOpenCreator,
+  CreatorWorkOpener? onOpenWork,
+  void Function(BuildContext context, MediaWork work)? onOpenInReader,
+  Future<void> Function(BuildContext context)? openAccounts,
+  CreatorListFavorites? hostFavorites,
+  CreatorListWorkFavorites? hostWorkFavorites,
+}) {
   final reg = registry ?? ContentSourceRegistry.instance;
   final source = reg.byId(PawchiveArtistBridge.providerId);
-  if (source is! PawchiveSourceAdapter) return false;
-  final bridge = PawchiveArtistBridge(source);
-  // Construct the Prisma account stores only when opening its own account UI.
-  Future<void> openPrismaAccounts(BuildContext context) {
-    final settingsService = SettingsService();
-    final accountsStore = PawchiveAccountsStore(settingsService);
-    return showPawchiveAccountsSheet(
-      context,
-      loadSettings: () async {
-        final result = await settingsService.getSettings();
-        return result is Success<AppSettings>
-            ? result.data
-            : AppSettings.defaults;
-      },
-      saveSettings: (settings) => settingsService.updateSettings(settings),
-      accountsStore: accountsStore,
-      syncService: PawchiveSyncService(accountsStore: accountsStore),
-    );
-  }
+  if (source is! PawchiveSourceAdapter) return null;
+  return _PrismaCatalogScope(
+    key: ObjectKey(source),
+    source: source,
+    builder: (context, bridge) {
+      // Construct the Prisma account stores only when opening its own account UI.
+      Future<void> openPrismaAccounts(BuildContext context) {
+        final settingsService = SettingsService();
+        final accountsStore = PawchiveAccountsStore(settingsService);
+        return showPawchiveAccountsSheet(
+          context,
+          loadSettings: () async {
+            final result = await settingsService.getSettings();
+            return result is Success<AppSettings>
+                ? result.data
+                : AppSettings.defaults;
+          },
+          saveSettings: (settings) => settingsService.updateSettings(settings),
+          accountsStore: accountsStore,
+          syncService: PawchiveSyncService(accountsStore: accountsStore),
+        );
+      }
 
-  Future<void> openLink(String url) async {
-    final uri = Uri.tryParse(url);
-    if (uri == null) return;
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
-  }
+      Future<void> openLink(String url) async {
+        final uri = Uri.tryParse(url);
+        if (uri == null) return;
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
 
-  void openDetail(BuildContext ctx, MediaWork w, [List<MediaWork>? all]) {
-    // 唯一入口：宿主注册了作品打开器就交给宿主详情页。
-    if (VenireCreatorPageHost.openWork(w, all)) return;
-    Navigator.of(ctx).push(
-      MaterialPageRoute<void>(
-        builder: (_) => CreatorWorkDetailPage(
-          work: w,
-          onOpenLink: openLink,
-          onOpenInReader: onOpenInReader,
-        ),
-      ),
-    );
-  }
-
-  void openWork(BuildContext ctx, MediaWork w, List<MediaWork> all) {
-    if (onOpenWork != null) {
-      onOpenWork(ctx, w, all);
-    } else {
-      openDetail(ctx, w, all);
-    }
-  }
-
-  void openCreator(BuildContext ctx, CreatorSummary c) {
-    if (onOpenCreator != null) {
-      onOpenCreator(ctx, c);
-      return;
-    }
-    Navigator.of(ctx).push(
-      MaterialPageRoute<void>(
-        builder: (_) => CreatorProfilePage(
-          catalog: bridge,
-          creator: c.ref,
-          initialName: c.effectiveName,
-          onOpenWork: openWork,
-          // 视频在应用内详情页内嵌播放。
-          onPlayVideo: openDetail,
-          onOpenLink: openLink,
-        ),
-      ),
-    );
-  }
-
-  Navigator.of(context)
-      .push(
-        MaterialPageRoute<void>(
-          builder: (_) => Builder(
-            builder: (pageContext) => CreatorListPage(
-              catalog: bridge,
-              title: '创作者',
-              onOpenCreator: openCreator,
-              hostFavorites: hostFavorites,
-              hostWorkFavorites: hostWorkFavorites,
-              onOpenAccounts: () =>
-                  (openAccounts ?? openPrismaAccounts)(pageContext),
+      void openDetail(BuildContext ctx, MediaWork w, [List<MediaWork>? all]) {
+        // 唯一入口：宿主注册了作品打开器就交给宿主详情页。
+        if (VenireCreatorPageHost.openWork(w, all)) return;
+        Navigator.of(ctx).push(
+          MaterialPageRoute<void>(
+            builder: (_) => CreatorWorkDetailPage(
+              work: w,
+              onOpenLink: openLink,
+              onOpenInReader: onOpenInReader,
             ),
           ),
-        ),
-      )
-      .whenComplete(() {
-        bridge.dispose();
-        onClosed?.call();
-      });
-  return true;
+        );
+      }
+
+      void openWork(BuildContext ctx, MediaWork w, List<MediaWork> all) {
+        if (onOpenWork != null) {
+          onOpenWork(ctx, w, all);
+        } else {
+          openDetail(ctx, w, all);
+        }
+      }
+
+      void openCreator(BuildContext ctx, CreatorSummary c) {
+        if (onOpenCreator != null) {
+          onOpenCreator(ctx, c);
+          return;
+        }
+        Navigator.of(ctx).push(
+          MaterialPageRoute<void>(
+            builder: (_) => CreatorProfilePage(
+              catalog: bridge,
+              creator: c.ref,
+              initialName: c.effectiveName,
+              onOpenWork: openWork,
+              // 视频在应用内详情页内嵌播放。
+              onPlayVideo: openDetail,
+              onOpenLink: openLink,
+            ),
+          ),
+        );
+      }
+
+      return CreatorListPage(
+        catalog: bridge,
+        title: title ?? '创作者',
+        onBack: onBack,
+        backTooltip: backTooltip,
+        onOpenCreator: openCreator,
+        hostFavorites: hostFavorites,
+        hostWorkFavorites: hostWorkFavorites,
+        onOpenAccounts: () => (openAccounts ?? openPrismaAccounts)(context),
+      );
+    },
+  );
+}
+
+class _PrismaCatalogScope extends StatefulWidget {
+  const _PrismaCatalogScope({
+    super.key,
+    required this.source,
+    required this.builder,
+  });
+
+  final PawchiveSourceAdapter source;
+  final Widget Function(BuildContext context, PawchiveArtistBridge bridge)
+  builder;
+
+  @override
+  State<_PrismaCatalogScope> createState() => _PrismaCatalogScopeState();
+}
+
+class _PrismaCatalogScopeState extends State<_PrismaCatalogScope> {
+  late final _bridge = PawchiveArtistBridge(widget.source);
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _bridge);
+
+  @override
+  void dispose() {
+    _bridge.dispose();
+    super.dispose();
+  }
 }

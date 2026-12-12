@@ -42,6 +42,8 @@ class CreatorListPage extends StatefulWidget {
     required this.onOpenCreator,
     this.title = '创作者',
     this.onOpenAccounts,
+    this.onBack,
+    this.backTooltip,
     this.hostFavorites,
     this.hostWorkFavorites,
     this.initialWorkspaceConfig,
@@ -62,6 +64,8 @@ class CreatorListPage extends StatefulWidget {
   onOpenCreator;
   final String title;
   final VoidCallback? onOpenAccounts;
+  final VoidCallback? onBack;
+  final String? backTooltip;
   final CreatorListFavorites? hostFavorites;
   final CreatorListWorkFavorites? hostWorkFavorites;
   final VenireTopWorkspaceConfig? initialWorkspaceConfig;
@@ -401,6 +405,11 @@ class _CreatorListPageState extends State<CreatorListPage> {
               child: VenireTopWorkspaceBar<_ListTab>(
                 key: const ValueKey('creator_list_top_workspace'),
                 title: widget.title,
+                showBack: widget.onBack == null ? null : true,
+                onBack: widget.onBack,
+                backTooltip:
+                    widget.backTooltip ??
+                    MaterialLocalizations.of(context).backButtonTooltip,
                 config: _workspaceConfig,
                 actionSpecs: actions,
                 tabs: tabs,
