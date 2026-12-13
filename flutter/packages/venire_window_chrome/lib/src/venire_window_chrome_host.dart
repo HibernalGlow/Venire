@@ -38,6 +38,8 @@ class VenireWindowChromeHost extends StatefulWidget {
 }
 
 class _VenireWindowChromeHostState extends State<VenireWindowChromeHost> {
+  late VenireTitleBarStyle _style = widget.style;
+
   @override
   void initState() {
     super.initState();
@@ -47,25 +49,41 @@ class _VenireWindowChromeHostState extends State<VenireWindowChromeHost> {
   @override
   void didUpdateWidget(VenireWindowChromeHost oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.style != widget.style ||
-        oldWidget.applyToWindow != widget.applyToWindow) {
+    if (oldWidget.style != widget.style) {
+      _style = widget.style;
+      _apply();
+    } else if (oldWidget.applyToWindow != widget.applyToWindow) {
       _apply();
     }
   }
 
+  Future<void> _setStyle(VenireTitleBarStyle style) async {
+    if (_style != style && mounted) {
+      setState(() => _style = style);
+    }
+    await _applyAsync(style);
+  }
+
   void _apply() {
+    _applyAsync(_style);
+  }
+
+  Future<void> _applyAsync(VenireTitleBarStyle style) async {
     if (!widget.applyToWindow) return;
     // 窗口可能还没就绪（首帧之前），失败不阻塞 UI。
-    VenireWindowChrome.apply(widget.style).catchError((Object error) {
+    try {
+      await VenireWindowChrome.apply(style);
+    } catch (error) {
       debugPrint('VenireWindowChrome apply skipped: $error');
-    });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return buildVenireWindowChromeScope(
-      style: widget.style,
+      style: _style,
       platform: defaultTargetPlatform,
+      onStyleChanged: _setStyle,
       child: widget.child,
     );
   }

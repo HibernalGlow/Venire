@@ -16,6 +16,7 @@ import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_notifications/venire_notifications.dart';
 import 'package:venire_diagnostics/venire_diagnostics.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
+import 'package:venire_window_chrome/venire_window_chrome.dart';
 import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 
 import 'startup_config.dart';
@@ -85,15 +86,40 @@ Future<void> main(List<String> args) async {
     } catch (error, stackTrace) {
       debugPrint('Ptilo appearance load fallback: $error\n$stackTrace');
     }
-    runApp(
-      buildUnifiedApp(
-        ptiloModule: ptiloModule,
-        savedAppearance: savedAppearance,
-        entrypointArguments: args,
-        preferences: preferences,
-        entryOverride: _entryOverride,
-      ),
-    );
+    var titleBarStyle = defaultPtiloTitleBarStyle;
+    try {
+      titleBarStyle = await loadPtiloTitleBarStyle(
+        client: ptiloModule.client,
+      ).timeout(
+        const Duration(seconds: 4),
+        onTimeout: () => defaultPtiloTitleBarStyle,
+      );
+    } catch (error, stackTrace) {
+      debugPrint('Ptilo title bar style load fallback: $error\n$stackTrace');
+    }
+    if (isVenireDesktopWindowingAvailable) {
+      runWidget(
+        buildUnifiedMultiWindowApp(
+          ptiloModule: ptiloModule,
+          savedAppearance: savedAppearance,
+          titleBarStyle: titleBarStyle,
+          entrypointArguments: args,
+          preferences: preferences,
+          entryOverride: _entryOverride,
+        ),
+      );
+    } else {
+      runApp(
+        buildUnifiedApp(
+          ptiloModule: ptiloModule,
+          savedAppearance: savedAppearance,
+          titleBarStyle: titleBarStyle,
+          entrypointArguments: args,
+          preferences: preferences,
+          entryOverride: _entryOverride,
+        ),
+      );
+    }
   } catch (error, stackTrace) {
     runApp(_VenireBootFailureApp(error: error, stackTrace: stackTrace));
   }
@@ -131,6 +157,7 @@ Widget buildUnifiedApp({
   required PtiloModule ptiloModule,
   required PtiloSavedAppearance savedAppearance,
   RossiModule? rossiModule,
+  VenireTitleBarStyle titleBarStyle = defaultPtiloTitleBarStyle,
   String preferredEntryModuleId = 'rossi',
   String? entryOverride,
   UnifiedPreferences? preferences,
@@ -150,41 +177,112 @@ Widget buildUnifiedApp({
   // 后台通知（如云端覆盖本地设置）没有调用点上下文，回落到根导航。
   VenireNotifyGateway.instance.rootContext =
       () => _unifiedNavigatorKey.currentState?.overlay?.context;
-  final app = VenireScreenshotHost(
-    child: PtiloLocaleHost(
-      builder: (_, locale) => _FreyaAndroidPermissionPrompt(
-        navigatorKey: _unifiedNavigatorKey,
-        child: VenireApp(
+  final app = VenireWindowChromeHost(
+    style: titleBarStyle,
+    child: VenireScreenshotHost(
+      child: PtiloLocaleHost(
+        builder: (_, locale) => _FreyaAndroidPermissionPrompt(
           navigatorKey: _unifiedNavigatorKey,
-          title: 'Venire',
-          preferredEntryModuleId: entry,
-          androidTaskModuleId: taskModuleId,
-          modules: modules,
-          embeddedModules: embeddedModules,
-          initialPreset: savedAppearance.preset,
-          initialThemePackId: savedAppearance.themePackId,
-          initialThemeMode: savedAppearance.themeMode,
-          amoledBlack: savedAppearance.amoledBlack,
-          initialUseDynamicColor: savedAppearance.useDynamicColor,
-          initialMotionTier: savedAppearance.motionTier,
-          initialRefreshStyle: savedAppearance.refreshStyle,
-          onPresetChanged: ptiloModule.settingsStore.persistShellPreset,
-          onThemePackIdChanged:
-              ptiloModule.settingsStore.persistShellThemePackId,
-          onThemeModeChanged: ptiloModule.settingsStore.persistShellThemeMode,
-          onAmoledBlackChanged:
-              ptiloModule.settingsStore.persistShellAmoledBlack,
-          onUseDynamicColorChanged:
-              ptiloModule.settingsStore.persistShellUseDynamicColor,
-          onMotionTierChanged: ptiloModule.settingsStore.persistShellMotionTier,
-          onRefreshStyleChanged:
-              ptiloModule.settingsStore.persistShellRefreshStyle,
-          locale: locale,
-          supportedLocales: PtiloLocaleHost.supportedLocales,
-          // 保留 SDK 委托，兼容现有 Flutter 分发工具链。
-          // ignore: deprecated_member_use
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          child: VenireApp(
+            navigatorKey: _unifiedNavigatorKey,
+            title: 'Venire',
+            preferredEntryModuleId: entry,
+            androidTaskModuleId: taskModuleId,
+            modules: modules,
+            embeddedModules: embeddedModules,
+            initialPreset: savedAppearance.preset,
+            initialThemePackId: savedAppearance.themePackId,
+            initialThemeMode: savedAppearance.themeMode,
+            amoledBlack: savedAppearance.amoledBlack,
+            initialUseDynamicColor: savedAppearance.useDynamicColor,
+            initialMotionTier: savedAppearance.motionTier,
+            initialRefreshStyle: savedAppearance.refreshStyle,
+            onPresetChanged: ptiloModule.settingsStore.persistShellPreset,
+            onThemePackIdChanged:
+                ptiloModule.settingsStore.persistShellThemePackId,
+            onThemeModeChanged: ptiloModule.settingsStore.persistShellThemeMode,
+            onAmoledBlackChanged:
+                ptiloModule.settingsStore.persistShellAmoledBlack,
+            onUseDynamicColorChanged:
+                ptiloModule.settingsStore.persistShellUseDynamicColor,
+            onMotionTierChanged: ptiloModule.settingsStore.persistShellMotionTier,
+            onRefreshStyleChanged:
+                ptiloModule.settingsStore.persistShellRefreshStyle,
+            locale: locale,
+            supportedLocales: PtiloLocaleHost.supportedLocales,
+            // 保留 SDK 委托，兼容现有 Flutter 分发工具链。
+            // ignore: deprecated_member_use
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          ),
         ),
+      ),
+    ),
+  );
+  if (preferences == null) return app;
+  return VenireHostSettings(
+    builder: (_) => UnifiedSettings(
+      preferences: preferences,
+      fallbackEntry:
+          parseVenireEntry(preferredEntryModuleId) ?? VenireEntry.rossi,
+    ),
+    child: app,
+  );
+}
+
+/// 桌面多窗口根组件（配合 `runWidget` 使用）：
+/// - Rossi 与 Ptilo 各自拥有独立原生窗口，单 Engine / 单 Widget 树共享主题、语言与能力路由；
+/// - `VenireScreenshotHost` 放在主窗口内部（`primaryWindowWrapper`），避免在 `ViewCollection` 外引入 `RenderObject`。
+Widget buildUnifiedMultiWindowApp({
+  required PtiloModule ptiloModule,
+  required PtiloSavedAppearance savedAppearance,
+  RossiModule? rossiModule,
+  VenireTitleBarStyle titleBarStyle = defaultPtiloTitleBarStyle,
+  String preferredEntryModuleId = 'rossi',
+  String? entryOverride,
+  UnifiedPreferences? preferences,
+  List<String> entrypointArguments = const [],
+}) {
+  final modules = [rossiModule ?? RossiModule(), ptiloModule];
+  final embeddedModules = [NovelModule(), FushiModule()];
+  final entry = resolveVenireEntry(
+    arguments: entrypointArguments,
+    fallback: preferredEntryModuleId,
+    stored: preferences?.entry,
+    override: entryOverride,
+  );
+  VenireNotifyGateway.instance.rootContext =
+      () => _unifiedNavigatorKey.currentState?.overlay?.context;
+  final app = VenireWindowChromeHost(
+    style: titleBarStyle,
+    child: PtiloLocaleHost(
+      builder: (_, locale) => VenireDesktopMultiWindowApp(
+        navigatorKey: _unifiedNavigatorKey,
+        title: 'Venire',
+        preferredEntryModuleId: entry,
+        modules: modules,
+        embeddedModules: embeddedModules,
+        initialPreset: savedAppearance.preset,
+        initialThemePackId: savedAppearance.themePackId,
+        initialThemeMode: savedAppearance.themeMode,
+        amoledBlack: savedAppearance.amoledBlack,
+        initialUseDynamicColor: savedAppearance.useDynamicColor,
+        initialMotionTier: savedAppearance.motionTier,
+        initialRefreshStyle: savedAppearance.refreshStyle,
+        onPresetChanged: ptiloModule.settingsStore.persistShellPreset,
+        onThemePackIdChanged:
+            ptiloModule.settingsStore.persistShellThemePackId,
+        onThemeModeChanged: ptiloModule.settingsStore.persistShellThemeMode,
+        onAmoledBlackChanged: ptiloModule.settingsStore.persistShellAmoledBlack,
+        onUseDynamicColorChanged:
+            ptiloModule.settingsStore.persistShellUseDynamicColor,
+        onMotionTierChanged: ptiloModule.settingsStore.persistShellMotionTier,
+        onRefreshStyleChanged:
+            ptiloModule.settingsStore.persistShellRefreshStyle,
+        locale: locale,
+        supportedLocales: PtiloLocaleHost.supportedLocales,
+        // ignore: deprecated_member_use
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        primaryWindowWrapper: (child) => VenireScreenshotHost(child: child),
       ),
     ),
   );

@@ -19,6 +19,7 @@ dependencies:
   venire_notifications: any
   venire_diagnostics: any
   venire_shell_ui: any
+  venire_window_chrome: any
   venire_workspace_bubbles: any
   module_rossi: any
   module_ptilo: any

@@ -21,8 +21,13 @@ enum VenireTitleBarStyle {
   /// 内容是否会顶到窗口最上方（只有内嵌档会）。
   bool get contentUnderTitleBar => this == VenireTitleBarStyle.fused;
 
-  /// 是否需要在内容顶部为红绿灯让出高度。
-  bool get reservesTrafficLightInset => this == VenireTitleBarStyle.fused;
+  /// 是否需要在内容顶部为红绿灯让出高度并补回拖拽区。
+  ///
+  /// 透明档与内嵌档在 macOS 下都会启用 `fullSizeContentView`（内容从窗口
+  /// 最顶部 `y = 0` 开始绘制），红绿灯浮在左上角且原生标题栏拖拽区被遮盖，
+  /// 因此两档都需要让位并补回拖拽区；区别在于透明档保留独立顶栏行，
+  /// 内嵌档则让侧栏自行避让红绿灯（参考 FlClash）。
+  bool get reservesTrafficLightInset => this != VenireTitleBarStyle.native;
 }
 
 /// 解析持久化的两档布尔开关，得到三档标题栏。

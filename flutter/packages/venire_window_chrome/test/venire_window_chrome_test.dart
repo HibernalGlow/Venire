@@ -12,11 +12,11 @@ void main() {
       expect(style.reservesTrafficLightInset, isFalse);
     });
 
-    test('transparent 收起原生栏但不让出顶部高度', () {
+    test('transparent 收起原生栏，保留独立透明栏并让出红绿灯高度', () {
       const style = VenireTitleBarStyle.transparent;
       expect(style.hidesNativeTitleBar, isTrue);
       expect(style.contentUnderTitleBar, isFalse);
-      expect(style.reservesTrafficLightInset, isFalse);
+      expect(style.reservesTrafficLightInset, isTrue);
     });
 
     test('fused 收起原生栏且内容顶到最上方', () {
@@ -63,7 +63,7 @@ void main() {
   });
 
   group('顶部安全区几何', () {
-    test('只有 fused 档在 macOS 上让出 32pt', () {
+    test('透明与内嵌档在 macOS 上让出 32pt', () {
       expect(
         VenireWindowChromeMetrics.topInsetFor(
           TargetPlatform.macOS,
@@ -101,6 +101,37 @@ void main() {
   });
 
   group('VenireWindowChromeScope 下发', () {
+    testWidgets('transparent 档在 macOS 上也会把 32pt topInset 传给子树', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      double? observedInset;
+      VenireTitleBarStyle? observedStyle;
+      Size? observedTrafficLights;
+
+      await tester.pumpWidget(
+        VenireWindowChromeHost(
+          style: VenireTitleBarStyle.transparent,
+          applyToWindow: false,
+          child: Builder(
+            builder: (context) {
+              observedInset = VenireWindowChromeScope.topInsetOf(context);
+              observedStyle = VenireWindowChromeScope.styleOf(context);
+              observedTrafficLights =
+                  VenireWindowChromeScope.trafficLightsAreaOf(context);
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+
+      expect(observedStyle, VenireTitleBarStyle.transparent);
+      expect(observedInset, VenireWindowChromeMetrics.titleBarHeight);
+      expect(observedTrafficLights, VenireWindowChromeMetrics.trafficLightsArea);
+    });
+
     testWidgets('fused 档在 macOS 上把 topInset 传给子树', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -121,6 +152,51 @@ void main() {
           ),
         ),
       );
+
+      expect(observedStyle, VenireTitleBarStyle.fused);
+      expect(observedInset, VenireWindowChromeMetrics.titleBarHeight);
+    });
+
+    testWidgets('setStyleOf 可在运行时即时切换档位并刷新 topInset', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      BuildContext? captured;
+      double? observedInset;
+      VenireTitleBarStyle? observedStyle;
+
+      await tester.pumpWidget(
+        VenireWindowChromeHost(
+          style: VenireTitleBarStyle.native,
+          applyToWindow: false,
+          child: Builder(
+            builder: (context) {
+              captured = context;
+              observedInset = VenireWindowChromeScope.topInsetOf(context);
+              observedStyle = VenireWindowChromeScope.styleOf(context);
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+
+      expect(observedStyle, VenireTitleBarStyle.native);
+      expect(observedInset, 0);
+
+      await VenireWindowChromeScope.setStyleOf(
+        captured!,
+        VenireTitleBarStyle.transparent,
+      );
+      await tester.pump();
+
+      expect(observedStyle, VenireTitleBarStyle.transparent);
+      expect(observedInset, VenireWindowChromeMetrics.titleBarHeight);
+
+      await VenireWindowChromeScope.setStyleOf(
+        captured!,
+        VenireTitleBarStyle.fused,
+      );
+      await tester.pump();
 
       expect(observedStyle, VenireTitleBarStyle.fused);
       expect(observedInset, VenireWindowChromeMetrics.titleBarHeight);

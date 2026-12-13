@@ -173,9 +173,16 @@ class _RailSidebarPane extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                height: widget.windowControls.height + _kSidebarVerticalInset,
-              ),
+              if (widget.topSpacerBuilder != null &&
+                  widget.windowControls.height > 0)
+                widget.topSpacerBuilder!(
+                  context,
+                  widget.windowControls.height + _kSidebarVerticalInset,
+                )
+              else
+                SizedBox(
+                  height: widget.windowControls.height + _kSidebarVerticalInset,
+                ),
               if (widget.workspaceConfig != null &&
                   widget.workspaceConfig!.showHeader)
                 _VenireSidebarWorkspaceHeader(

@@ -19,6 +19,8 @@ class VenireTitleBarDragArea extends StatelessWidget {
     required this.child,
     this.window,
     this.enabled = true,
+    this.doubleTapEnabled = true,
+    this.behavior = HitTestBehavior.translucent,
   });
 
   final Widget child;
@@ -28,6 +30,13 @@ class VenireTitleBarDragArea extends StatelessWidget {
 
   /// 关掉后不接管手势（原生标题栏档位用）。
   final bool enabled;
+
+  /// 是否接管双击标题栏动作；叠在可点击内容上方的透传拖拽条可关闭它，
+  /// 避免双击识别器给单击按钮带来延迟。
+  final bool doubleTapEnabled;
+
+  /// 手势命中测试行为。独立空白条可用 [HitTestBehavior.opaque]。
+  final HitTestBehavior behavior;
 
   @override
   Widget build(BuildContext context) {
@@ -43,18 +52,20 @@ class VenireTitleBarDragArea extends StatelessWidget {
     }
 
     return GestureDetector(
-      behavior: HitTestBehavior.translucent,
+      behavior: behavior,
       onPanStart: (_) => resolve()?.startDragging(),
-      onDoubleTap: () => resolve()?.performTitleBarDoubleClick(),
+      onDoubleTap: doubleTapEnabled
+          ? () => resolve()?.performTitleBarDoubleClick()
+          : null,
       child: child,
     );
   }
 }
 
-/// 内嵌标题栏下，内容顶部为红绿灯让出的空白条。
+/// 透明 / 内嵌标题栏下，内容顶部为红绿灯让出的空白拖拽条。
 ///
 /// 它同时是拖拽区：把这条空白做成可拖动，用户就能像拖原生标题栏一样
-/// 拖动窗口。原生 / 透明档位下不占高度。
+/// 拖动窗口或双击缩放/最小化。原生档位下不占高度。
 class VenireTrafficLightsSpacer extends StatelessWidget {
   const VenireTrafficLightsSpacer({
     super.key,
@@ -74,6 +85,9 @@ class VenireTrafficLightsSpacer extends StatelessWidget {
     if (height <= 0) return const SizedBox.shrink();
     return VenireTitleBarDragArea(
       window: window,
+      behavior: child == null
+          ? HitTestBehavior.opaque
+          : HitTestBehavior.translucent,
       child: SizedBox(
         height: height,
         width: double.infinity,

@@ -126,6 +126,7 @@ class VenireSidebar extends StatefulWidget {
     this.workspaceConfig,
     this.headerBuilder,
     this.footerBuilder,
+    this.topSpacerBuilder,
     this.autoCompactDestinations = false,
     this.footerEstimatedHeight = 0.0,
   });
@@ -155,6 +156,10 @@ class VenireSidebar extends StatefulWidget {
   final VenireSidebarWorkspaceConfig? workspaceConfig;
   final Widget Function(BuildContext context, double progress)? headerBuilder;
   final Widget Function(BuildContext context, double progress)? footerBuilder;
+
+  /// 内嵌标题栏下（[windowControls].height > 0）替换顶部留白，通常用于挂载
+  /// 窗口拖拽区，使红绿灯右侧与侧栏顶部保持原生标题栏拖拽手感。
+  final Widget Function(BuildContext context, double height)? topSpacerBuilder;
 
   /// 侧栏展开且纵向空间不足时，自动将顶部主导航项切换为紧凑横排图标网格（优先 2 排），释放空间给底部插槽（如工作区气泡）。
   final bool autoCompactDestinations;
