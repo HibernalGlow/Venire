@@ -79,7 +79,10 @@ Future<void> main(List<String> args) async {
     PtiloSavedAppearance savedAppearance = defaultPtiloAppearance;
     try {
       savedAppearance =
-          await loadSavedPtiloAppearance(client: ptiloModule.client).timeout(
+          await loadSavedPtiloAppearance(
+            client: ptiloModule.client,
+            settingsStore: ptiloModule.settingsStore,
+          ).timeout(
             const Duration(seconds: 4),
             onTimeout: () => defaultPtiloAppearance,
           );
@@ -90,6 +93,7 @@ Future<void> main(List<String> args) async {
     try {
       titleBarStyle = await loadPtiloTitleBarStyle(
         client: ptiloModule.client,
+        settingsStore: ptiloModule.settingsStore,
       ).timeout(
         const Duration(seconds: 4),
         onTimeout: () => defaultPtiloTitleBarStyle,
