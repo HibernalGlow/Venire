@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:prism_ui/context.dart' as prism_ctx;
 import 'package:prism_ui/fade_through.dart' as prism_ft;
 import 'package:prism_ui/l10n.dart' as prism_l10n;
@@ -10,6 +11,7 @@ import 'energy/venire_energy_theme.dart';
 import 'energy/widgets/energy_decorators.dart';
 import 'expressive_motion.dart';
 import 'expressive_shapes.dart';
+import 'expressive_theme_bridge.dart';
 import 'motion/venire_motion_theme.dart';
 import 'venire_motion_tier.dart';
 import 'venire_prism_bridge.dart';
@@ -258,7 +260,7 @@ abstract final class VenireAdaptiveSheet {
     final isDark = scheme.brightness == Brightness.dark;
     final surfaceColor = isEnergy
         ? (isDark ? const Color(0xFF101216) : Colors.white)
-        : scheme.surfaceContainerHigh;
+        : scheme.surfaceContainerLow;
     final borderColor = isEnergy
         ? scheme.outlineVariant
         : scheme.outlineVariant.withValues(alpha: 0.42);
@@ -299,9 +301,9 @@ abstract final class VenireAdaptiveSheet {
               Padding(
                 padding: EdgeInsets.fromLTRB(
                   20,
-                  isWide ? 16 : 8,
+                  isWide ? 18 : 10,
                   14,
-                  10,
+                  12,
                 ),
                 child: Row(
                   children: [
@@ -309,19 +311,14 @@ abstract final class VenireAdaptiveSheet {
                       child: Text(
                         title,
                         style: Theme.of(sheetContext).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
+                            ?.copyWith(fontWeight: FontWeight.w800),
                       ),
                     ),
-                    IconButton.filledTonal(
+                    M3EIconButton(
+                      variant: M3EIconButtonVariant.tonal,
+                      size: M3EIconButtonSize.sm,
+                      shape: M3EIconButtonShapeVariant.round,
                       tooltip: barrierLabel,
-                      style: IconButton.styleFrom(
-                        minimumSize: const Size(34, 34),
-                        fixedSize: const Size(34, 34),
-                        padding: EdgeInsets.zero,
-                        backgroundColor: scheme.surfaceContainerHighest
-                            .withValues(alpha: isDark ? 0.72 : 0.85),
-                        foregroundColor: scheme.onSurfaceVariant,
-                      ),
                       onPressed: () => Navigator.of(sheetContext).pop(),
                       icon: const GlyphIcon(AppGlyphs.close, size: 17),
                     ),
@@ -426,8 +423,10 @@ class _VenireSideSheetRoute<T> extends prism_side.ModalSideSheetRoute<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    return VenirePrismThemeBridge(
-      child: super.buildPage(context, animation, secondaryAnimation),
+    return VenireExpressiveThemeBridge(
+      child: VenirePrismThemeBridge(
+        child: super.buildPage(context, animation, secondaryAnimation),
+      ),
     );
   }
 }
@@ -642,8 +641,10 @@ class _VenireSnapSheetRoute<T> extends prism_snap.SnapSheetRoute<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    return VenirePrismThemeBridge(
-      child: super.buildPage(context, animation, secondaryAnimation),
+    return VenireExpressiveThemeBridge(
+      child: VenirePrismThemeBridge(
+        child: super.buildPage(context, animation, secondaryAnimation),
+      ),
     );
   }
 }

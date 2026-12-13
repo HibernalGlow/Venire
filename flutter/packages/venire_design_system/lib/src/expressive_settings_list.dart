@@ -2,6 +2,9 @@ import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
+import 'energy/venire_energy_theme.dart';
+import 'expressive_motion.dart';
+import 'venire_motion_tier.dart';
 import 'venire_prism_controls.dart';
 
 /// Drop-in Material 3 Expressive replacement for [SwitchListTile] backed by
@@ -53,6 +56,7 @@ class VenireSettingToggle {
     this.key,
     required this.title,
     this.description,
+    this.leading,
     required this.value,
     required this.onChanged,
   });
@@ -60,6 +64,7 @@ class VenireSettingToggle {
   final Key? key;
   final String title;
   final String? description;
+  final Widget? leading;
   final bool value;
   final ValueChanged<bool>? onChanged;
 }
@@ -237,6 +242,7 @@ class _VenireSettingsToggleListState extends State<VenireSettingsToggleList> {
         final toggle = widget.toggles[index];
         return M3EListItem(
           key: toggle.key,
+          leading: toggle.leading,
           headline: toggle.title,
           supportingText: toggle.description,
           enabled: toggle.onChanged != null,
@@ -252,4 +258,99 @@ class _VenireSettingsToggleListState extends State<VenireSettingsToggleList> {
       },
     ),
   );
+}
+
+/// Material 3 Expressive 抽屉与设置面板分组标题（可选右侧徽章与快捷操作）。
+class VenireSheetSectionHeader extends StatelessWidget {
+  const VenireSheetSectionHeader({
+    super.key,
+    required this.title,
+    this.badge,
+    this.trailing,
+  });
+
+  final String title;
+  final Widget? badge;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return Row(
+      children: [
+        Text(
+          title,
+          style: textTheme.labelLarge?.copyWith(
+            color: scheme.onSurfaceVariant,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.2,
+          ),
+        ),
+        if (badge != null) ...[
+          const SizedBox(width: 8),
+          badge!,
+        ],
+        const Spacer(),
+        ?trailing,
+      ],
+    );
+  }
+}
+
+/// Material 3 Expressive 36×36 色调方圆图标底座（激活态圆角由 11dp 弹簧形变为 14dp，
+/// 同时兼容 EnergyUI 极细描边规范）。
+class VenireTonalIconBadge extends StatelessWidget {
+  const VenireTonalIconBadge({
+    super.key,
+    required this.child,
+    this.active = false,
+  });
+
+  final bool active;
+  final Widget child;
+
+  /// 解析当前主题下（兼容 MD3E 与 EnergyUI）图标底座对应的前景色。
+  static Color foregroundColorOf(
+    BuildContext context, {
+    bool active = false,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final isEnergy = Theme.of(context).extension<VenireEnergyTheme>() != null;
+    if (!active) return scheme.onSurfaceVariant;
+    return isEnergy ? scheme.onPrimary : scheme.onPrimaryContainer;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final energy = Theme.of(context).extension<VenireEnergyTheme>();
+    final isEnergy = energy != null;
+    final bg = active
+        ? (isEnergy ? scheme.primary : scheme.primaryContainer)
+        : (isEnergy
+              ? scheme.surfaceContainer
+              : scheme.surfaceContainerHighest.withValues(alpha: 0.72));
+    final fg = foregroundColorOf(context, active: active);
+    return AnimatedContainer(
+      duration: context.venireMotionDuration(VenireMotion.fastEffects),
+      curve: VenireMotion.standardSpatialCurve,
+      width: 36,
+      height: 36,
+      alignment: Alignment.center,
+      decoration: ShapeDecoration(
+        color: bg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(active ? 14 : 11),
+          side: isEnergy && !active
+              ? BorderSide(color: scheme.outlineVariant)
+              : BorderSide.none,
+        ),
+      ),
+      child: IconTheme.merge(
+        data: IconThemeData(color: fg),
+        child: child,
+      ),
+    );
+  }
 }
