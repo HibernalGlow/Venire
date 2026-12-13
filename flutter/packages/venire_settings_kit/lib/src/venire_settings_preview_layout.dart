@@ -48,37 +48,45 @@ extension _PreviewLayout on _VenireSettingsLivePreviewState {
           : const BoxDecoration(),
       child: Padding(
         padding: isEditing
-            ? const EdgeInsets.only(top: 30, left: 2, right: 2, bottom: 2)
+            ? const EdgeInsets.fromLTRB(4, 4, 4, 2)
             : EdgeInsets.zero,
-        child: GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onSecondaryTap: !isEditing && widget.enableLayoutCustomization
-              ? onInspect
-              : null,
-          child: VenireWidgetEditBody(isEditing: isEditing, child: body),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (isEditing)
+              Align(
+                alignment: Alignment.topLeft,
+                child: _buildBoardEditHeader(
+                  context,
+                  title,
+                  editControls,
+                  layoutScope,
+                ),
+              ),
+            Flexible(
+              key: const ValueKey('preview-content'),
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onSecondaryTap: !isEditing && widget.enableLayoutCustomization
+                    ? onInspect
+                    : null,
+                child: SizeChangedLayoutNotifier(
+                  child: VenireWidgetEditBody(
+                    isEditing: isEditing,
+                    child: body,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
-
     return Stack(
-      fit: StackFit.expand,
+      fit: StackFit.passthrough,
       children: [
         surface,
-        if (isEditing)
-          Positioned(
-            left: 6,
-            right: 6,
-            top: 4,
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: _buildBoardEditHeader(
-                context,
-                title,
-                editControls,
-                layoutScope,
-              ),
-            ),
-          ),
         if (layoutScope?.resizeHandle case final handle? when isEditing)
           Positioned(right: 4, bottom: 4, child: handle),
       ],
@@ -113,7 +121,14 @@ extension _PreviewLayout on _VenireSettingsLivePreviewState {
               ),
             ),
             const SizedBox(width: 4),
-            Flexible(fit: FlexFit.loose, child: editControls),
+            Flexible(
+              flex: 4,
+              child: SingleChildScrollView(
+                primary: false,
+                scrollDirection: Axis.horizontal,
+                child: editControls,
+              ),
+            ),
           ],
         ),
       ),
@@ -149,6 +164,17 @@ extension _PreviewLayout on _VenireSettingsLivePreviewState {
       isEditing: widget.enableLayoutCustomization && _isEditingLayout,
       columns: columns,
       adaptiveSizing: false,
+      fitContentHeight: (placement) {
+        if (placement.id == venirePreviewSpacerWidgetId) return false;
+        if (placement.id == venirePreviewStageWidgetId) {
+          return placement.span.rows == 6;
+        }
+        final item = itemById[placement.id];
+        final metrics = metricsById[placement.id];
+        if (item == null || metrics == null) return false;
+        return placement.span.rows ==
+            venireDefaultPreviewPlacement(item, metrics: metrics).span.rows;
+      },
       cellHeight: 50,
       minCellHeight: 48,
       maxCellHeight: 52,
@@ -251,7 +277,10 @@ extension _PreviewLayout on _VenireSettingsLivePreviewState {
         borderRadius: BorderRadius.circular(999),
         onTap: onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
+          duration: context
+              .venireMotionRole(VenireMotionRole.surfaceBento)
+              .duration,
+          curve: context.venireMotionRole(VenireMotionRole.surfaceBento).curve,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
             color: bg,
@@ -368,7 +397,8 @@ extension _PreviewLayout on _VenireSettingsLivePreviewState {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (!isCompact)
+                    if (!isCompact ||
+                        widget.overflow == VenireLivePreviewOverflow.callout)
                       chip(
                         key: const ValueKey('venire-preview-mode-callout'),
                         selected:
@@ -389,13 +419,18 @@ extension _PreviewLayout on _VenireSettingsLivePreviewState {
                     ),
                     chip(
                       key: const ValueKey('venire-preview-mode-list'),
-                      selected: isCompact
+                      selected:
+                          isCompact &&
+                              widget.overflow !=
+                                  VenireLivePreviewOverflow.callout
                           ? _displayMode != VenireLivePreviewDisplayMode.canvas
                           : _displayMode == VenireLivePreviewDisplayMode.list,
                       icon: Icons.view_agenda_outlined,
                       label: widget.strings.modeList,
                       onTap: () => _setDisplayMode(
-                        isCompact
+                        isCompact &&
+                                widget.overflow !=
+                                    VenireLivePreviewOverflow.callout
                             ? VenireLivePreviewDisplayMode.auto
                             : VenireLivePreviewDisplayMode.list,
                       ),

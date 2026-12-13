@@ -178,12 +178,16 @@ class VenireWidgetBoardHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        Text(
-          title,
-          style: Theme.of(context).textTheme.titleMedium
-              ?.copyWith(fontWeight: FontWeight.w800),
+        Expanded(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
         ),
-        const Spacer(),
+        const SizedBox(width: 8),
         if (onShuffleShapes != null) ...[
           FilledButton.tonalIcon(
             onPressed: onShuffleShapes,
@@ -278,6 +282,7 @@ class VenireWidgetBoard extends StatefulWidget {
     this.cycleSpans = defaultCycleSpans,
     this.maxHeightSpan = 6,
     this.adaptiveSizing = true,
+    this.fitContentHeight,
     this.minCellHeight = 128.0,
     this.maxCellHeight = 224.0,
     this.hiddenCards = const <HiddenCardEntry>[],
@@ -334,6 +339,9 @@ class VenireWidgetBoard extends StatefulWidget {
   final List<WidgetSpan> cycleSpans;
   final int maxHeightSpan;
   final bool adaptiveSizing;
+  /// Let the grid measure unstacked cards in view mode. Editing, stacks and
+  /// explicit pixel heights still need a bounded viewport.
+  final bool Function(VenireWidgetPlacement placement)? fitContentHeight;
   final double minCellHeight;
   final double maxCellHeight;
   final List<HiddenCardEntry> hiddenCards;
@@ -730,7 +738,12 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
     return GridItem(
       key: ValueKey<String>(rect.id),
       crossAxisCellCount: rect.colSpan.clamp(1, metrics.columns),
-      mainAxisCellCount: fractionalMainAxisCells,
+      mainAxisCellCount: !widget.isEditing &&
+              !isStacked &&
+              leader.customHeightDp == null &&
+              (widget.fitContentHeight?.call(leader) ?? false)
+          ? null
+          : fractionalMainAxisCells,
       logicalWidthSpan: rect.colSpan.clamp(1, metrics.columns),
       child: KeyedSubtree(
         key: ValueKey('${widget.slotKeyPrefix}${rect.id}'),
