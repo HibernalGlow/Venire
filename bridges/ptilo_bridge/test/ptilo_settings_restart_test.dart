@@ -61,6 +61,17 @@ void main() {
         'mobileDockTabOrder': ['following', 'me'],
         'mobileDockHiddenTabs': ['discover'],
         'mobileActionIds': ['action_switch_sidebar_style'],
+        'layeredIcons': true,
+        'tabLayers': {
+          'discover': {'back': 'clover4Leaf', 'front': 'cookie6Sided', 'overlap': true},
+        },
+        'siteDockLayouts': {
+          'sample': {
+            'tabLayers': {
+              'discover': {'back': 'square', 'front': 'circle', 'overlap': false},
+            },
+          },
+        },
         'topBarCustomization': {
           'version': 1,
           'default': {'showSearchBox': false},
