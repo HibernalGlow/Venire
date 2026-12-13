@@ -251,7 +251,8 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
 
   Future<Map<String, Object?>> getBookmarkMirrorState({
     String shelfKey = 'illust_public',
-  }) => _invokeDataMap('mirror.state', {'shelfKey': shelfKey});
+    int? accountId,
+  }) => _invokeDataMap('mirror.state', {'shelfKey': shelfKey, if(accountId!=null)'accountId': accountId});
 
   // ── BooruFlow 8 Presets, Query Planner & Workspaces (6605ab5cb + 5104007a9 + 23412a3f5) ──
 

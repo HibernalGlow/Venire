@@ -23,8 +23,30 @@ mixin _PtiloCoreClientBookmarks {
     return _unwrapDataMap(response);
   }
 
-  Future<Map<String, Object?>> syncIllustrationMirror() async {
-    final response = await transport.invoke('mirror.sync', {'mode': 'full'});
+  Future<Map<String, Object?>> syncIllustrationMirror({
+    int? accountId,
+    String? restrict,
+    bool automatic = false,
+  }) async {
+    final response = await transport.invoke('mirror.sync', {
+      'mode': automatic ? 'auto' : 'full',
+      if (accountId != null) 'accountId': accountId,
+      if (restrict != null) 'restrict': restrict,
+    });
+    _ensureOk(response);
+    _ensureEnvelopeOk(response);
+    return _unwrapDataMap(response);
+  }
+
+  Future<Map<String,Object?>> onlineIllustrationBookmarks({
+    required int accountId,
+    required String restrict,
+    int? maxBookmarkId,
+  }) async {
+    final response = await transport.invoke('bookmark.list', {
+      'accountId': accountId, 'restrict': restrict,
+      if(maxBookmarkId != null) 'maxBookmarkId':maxBookmarkId,
+    });
     _ensureOk(response);
     _ensureEnvelopeOk(response);
     return _unwrapDataMap(response);
@@ -42,10 +64,11 @@ mixin _PtiloCoreClientBookmarks {
     return _unwrapPagedIllusts(resp);
   }
 
-  Future<void> addBookmark(int illustId, {String restrict = 'public'}) async {
+  Future<void> addBookmark(int illustId, {String restrict = 'public', Map<String,Object?>? summary}) async {
     final resp = await transport.invoke('bookmark.add', {
       'illustId': illustId,
       'restrict': restrict,
+      if (summary != null) 'summary':summary,
     });
     _ensureOk(resp);
     _ensureEnvelopeOk(resp);
