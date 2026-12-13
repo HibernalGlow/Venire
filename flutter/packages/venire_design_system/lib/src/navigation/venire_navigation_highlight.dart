@@ -30,9 +30,13 @@ class VenireNavigationHighlight extends CustomPainter {
   static final _morphs = <(M3EShapeKind, M3EShapeKind), Morph>{};
 
   Path _outline(M3EShapeKind? from, M3EShapeKind to) {
-    if (from == null || from == to || progress >= 1) return _LayerPaint._path(to);
+    if (from == null || from == to || progress >= 1)
+      return _LayerPaint._path(to);
     if (progress <= 0) return _LayerPaint._path(from);
-    final morph = _morphs.putIfAbsent((from, to), () => Morph(from.polygon, to.polygon));
+    final morph = _morphs.putIfAbsent((
+      from,
+      to,
+    ), () => Morph(from.polygon, to.polygon));
     if (_morphs.length > 48) _morphs.remove(_morphs.keys.first);
     final path = morph.toPath(progress: progress);
     final bounds = path.getBounds();
@@ -59,34 +63,65 @@ class VenireNavigationHighlight extends CustomPainter {
     final alpha = strength.clamp(0.0, 1.0);
     canvas.save();
     canvas.clipPath(shape.getOuterPath(rect));
-    void draw(Path path, Color color, double opacity, double x, double y,
-        double width, double height, double rotation) {
+    void draw(
+      Path path,
+      Color color,
+      double opacity,
+      double x,
+      double y,
+      double width,
+      double height,
+      double rotation,
+    ) {
       canvas.save();
       canvas.translate(rect.right - span * x, rect.top + h * y);
       canvas.rotate(rotation);
       canvas.scale(width, height);
       canvas.translate(-0.5, -0.5);
-      canvas.drawPath(path, Paint()..color = color.withValues(alpha: opacity * alpha));
+      canvas.drawPath(
+        path,
+        Paint()..color = color.withValues(alpha: opacity * alpha),
+      );
       canvas.restore();
     }
-    draw(back, Color.lerp(faceTint, rearTint, overlap)!,
-        (energy ? 0.25 : 0.21) - overlap * 0.09,
-        0.24 + overlap * 0.14 + pulse * 0.08, 0.73 - pulse * 0.12,
-        span * 0.62, h * 1.06, -0.17 - pulse * bend);
+
+    draw(
+      back,
+      Color.lerp(faceTint, rearTint, overlap)!,
+      (energy ? 0.25 : 0.21) - overlap * 0.09,
+      0.24 + overlap * 0.14 + pulse * 0.08,
+      0.73 - pulse * 0.12,
+      span * 0.62,
+      h * 1.06,
+      -0.17 - pulse * bend,
+    );
     if (overlap > 0) {
       final front = _outline(previous?.front, layers.front);
-      draw(front, faceTint, (energy ? 0.21 : 0.18) * overlap,
-          0.13 + pulse * 0.07, 0.69 + pulse * 0.05,
-          span * 0.54, h * 1.08, 0.20 + pulse * bend);
+      draw(
+        front,
+        faceTint,
+        (energy ? 0.21 : 0.18) * overlap,
+        0.13 + pulse * 0.07,
+        0.69 + pulse * 0.05,
+        span * 0.54,
+        h * 1.08,
+        0.20 + pulse * bend,
+      );
     }
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(VenireNavigationHighlight old) =>
-      layers != old.layers || previous != old.previous || tint != old.tint ||
-      energy != old.energy || onSolid != old.onSolid || progress != old.progress ||
-      pulse != old.pulse || strength != old.strength || shape != old.shape;
+      layers != old.layers ||
+      previous != old.previous ||
+      tint != old.tint ||
+      energy != old.energy ||
+      onSolid != old.onSolid ||
+      progress != old.progress ||
+      pulse != old.pulse ||
+      strength != old.strength ||
+      shape != old.shape;
 }
 
 /// Shared paint adapter for both floating renderers, including drag and snap.
@@ -110,7 +145,8 @@ VenireNavigationHighlight? navigationDockHighlight({
   if (to == null || to < 0 || to >= layers.length) return null;
   final target = layers[to];
   final source = from != null && from >= 0 && from < layers.length
-      ? layers[from] : target;
+      ? layers[from]
+      : target;
   if (target == null && source == null) return null;
   return VenireNavigationHighlight(
     layers: target ?? source!,
@@ -120,7 +156,11 @@ VenireNavigationHighlight? navigationDockHighlight({
     onSolid: true,
     progress: progress,
     pulse: pulse,
-    strength: target == null ? 1 - progress : source == null ? progress : 1,
+    strength: target == null
+        ? 1 - progress
+        : source == null
+        ? progress
+        : 1,
   );
 }
 

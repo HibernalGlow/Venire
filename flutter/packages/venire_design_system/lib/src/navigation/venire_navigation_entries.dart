@@ -79,9 +79,14 @@ class VenireNavigationLayoutDraft {
           mapEquals(layers, other.layers);
 
   @override
-  int get hashCode =>
-      Object.hash(layeredIcons, Object.hashAll(main), Object.hashAll(actions),
-        Object.hashAllUnordered(layers.entries.map((e) => Object.hash(e.key, e.value))));
+  int get hashCode => Object.hash(
+    layeredIcons,
+    Object.hashAll(main),
+    Object.hashAll(actions),
+    Object.hashAllUnordered(
+      layers.entries.map((e) => Object.hash(e.key, e.value)),
+    ),
+  );
 }
 
 /// 导航形态分支：桌面/平板左侧栏 或 移动端底栏 Dock。

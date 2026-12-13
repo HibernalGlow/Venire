@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_new_shapes/material_new_shapes.dart' show Morph, MorphToPathExtension;
 
 import '../energy/venire_energy_theme.dart';
 import '../energy/widgets/energy_decorators.dart';
@@ -14,25 +13,54 @@ part 'venire_navigation_highlight.dart';
 /// Resolved once per destination. Neither ordering nor localization is a seed.
 @immutable
 final class VenireNavigationLayers {
-  const VenireNavigationLayers(this.back, this.front, {this.overlap = false});
+  const VenireNavigationLayers(
+    this.back,
+    this.front, {
+    this.overlap = false,
+    this.randomOnSelect = false,
+  });
 
   final M3EShapeKind back;
   final M3EShapeKind front;
+
   /// The second silhouette stays available when returning to double mode.
   /// Optional icon decoration has its own independent switch.
   final bool overlap;
+  final bool randomOnSelect;
 
   VenireNavigationLayers copyWith({
-    M3EShapeKind? back, M3EShapeKind? front, bool? overlap,
+    M3EShapeKind? back,
+    M3EShapeKind? front,
+    bool? overlap,
+    bool? randomOnSelect,
   }) => VenireNavigationLayers(
-    back ?? this.back, front ?? this.front, overlap: overlap ?? this.overlap,
+    back ?? this.back,
+    front ?? this.front,
+    overlap: overlap ?? this.overlap,
+    randomOnSelect: randomOnSelect ?? this.randomOnSelect,
   );
 
-  factory VenireNavigationLayers.forId(String id, {int seed = 0}) {
-    final pair = VenireExpressiveShapes.assignUniqueRandomTokens(
-      const ['back', 'front'],
+  VenireNavigationLayers shuffled(String id) {
+    final seed = math.Random().nextInt(1 << 30);
+    final pool = VenireExpressiveShapes.widgetContainerPool;
+    final candidates = VenireExpressiveShapes.assignUniqueRandomTokens(
+      [for (final kind in pool) kind.name],
       shuffleSeed: _stableSeed(id) + seed,
+    ).values.map((token) => VenireExpressiveShapes.resolve(token)!);
+    final next = candidates.firstWhere((kind) => kind != back);
+    return copyWith(
+      back: next,
+      front: overlap
+          ? candidates.firstWhere((kind) => kind != next && kind != front)
+          : null,
     );
+  }
+
+  factory VenireNavigationLayers.forId(String id, {int seed = 0}) {
+    final pair = VenireExpressiveShapes.assignUniqueRandomTokens(const [
+      'back',
+      'front',
+    ], shuffleSeed: _stableSeed(id) + seed);
     return VenireNavigationLayers(
       VenireExpressiveShapes.resolve(pair['back'])!,
       VenireExpressiveShapes.resolve(pair['front'])!,
@@ -40,11 +68,15 @@ final class VenireNavigationLayers {
   }
 
   static int _stableSeed(String id) => id.codeUnits.fold<int>(
-    17, (hash, code) => (hash * 31 + code) & 0x7fffffff,
+    17,
+    (hash, code) => (hash * 31 + code) & 0x7fffffff,
   );
 
   Map<String, Object> toJson() => {
-    'back': back.name, 'front': front.name, 'overlap': overlap,
+    'back': back.name,
+    'front': front.name,
+    'overlap': overlap,
+    'randomOnSelect': randomOnSelect,
   };
 
   static Map<String, VenireNavigationLayers> decode(Object? raw) {
@@ -60,21 +92,84 @@ final class VenireNavigationLayers {
             ? VenireExpressiveShapes.resolve(token, seedKey: '$id/$layer')
             : null;
       }
+
       final back = read('back');
       final front = read('front');
       if (back != null && front != null) {
-        result[id] = VenireNavigationLayers(back, front, overlap: value['overlap'] == true);
+        result[id] = VenireNavigationLayers(
+          back,
+          front,
+          overlap: value['overlap'] == true,
+          randomOnSelect: value['randomOnSelect'] == true,
+        );
       }
     }
     return result;
   }
 
   @override
-  bool operator ==(Object other) => other is VenireNavigationLayers &&
-      back == other.back && front == other.front && overlap == other.overlap;
+  bool operator ==(Object other) =>
+      other is VenireNavigationLayers &&
+      back == other.back &&
+      front == other.front &&
+      overlap == other.overlap &&
+      randomOnSelect == other.randomOnSelect;
 
   @override
-  int get hashCode => Object.hash(back, front, overlap);
+  int get hashCode => Object.hash(back, front, overlap, randomOnSelect);
+}
+
+/// One draw per actual destination change. Keep the last draw for inactive
+/// items so the outgoing pill and optional icons retain their silhouettes.
+class VenireNavigationLayerBuilder extends StatefulWidget {
+  const VenireNavigationLayerBuilder({
+    super.key,
+    required this.layers,
+    required this.activeId,
+    required this.builder,
+    this.workspaceId,
+  });
+  final Map<String, VenireNavigationLayers> layers;
+  final String activeId;
+  final String? workspaceId;
+  final Widget Function(BuildContext, Map<String, VenireNavigationLayers>)
+  builder;
+
+  @override
+  State<VenireNavigationLayerBuilder> createState() =>
+      _NavigationLayerBuilderState();
+}
+
+class _NavigationLayerBuilderState extends State<VenireNavigationLayerBuilder> {
+  final _draws = <String, VenireNavigationLayers>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _draw();
+  }
+
+  void _draw() {
+    final id = widget.activeId;
+    final configured = widget.layers[id];
+    if (configured == null || !configured.randomOnSelect) return;
+    _draws[id] = (_draws[id] ?? configured).shuffled(id);
+  }
+
+  @override
+  void didUpdateWidget(VenireNavigationLayerBuilder oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final changed = oldWidget.workspaceId != widget.workspaceId;
+    if (changed) _draws.clear();
+    _draws.removeWhere((id, _) => widget.layers[id] != oldWidget.layers[id]);
+    if (changed || oldWidget.activeId != widget.activeId) _draw();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(
+    context,
+    _draws.isEmpty ? widget.layers : {...widget.layers, ..._draws},
+  );
 }
 
 /// Shared by the navigation renderers and the shape picker. The parent still
@@ -106,14 +201,22 @@ class VenireNavigationMark extends StatelessWidget {
     final theme = Theme.of(context);
     final energy = theme.extension<VenireEnergyTheme>() != null;
     final motion = VenireMotionTheme.of(context);
-    final reduced = reduceMotion || motion.effectiveSpatial(context) == Duration.zero;
+    final reduced =
+        reduceMotion || motion.effectiveSpatial(context) == Duration.zero;
     final colors = theme.colorScheme;
     final target = selected ? 1.0 : 0.0;
     Widget frame(double t) {
-      final pulse = reduced || !motion.enableSpatial ? 0.0 : math.sin(t * math.pi);
+      final pulse = reduced || !motion.enableSpatial
+          ? 0.0
+          : math.sin(t * math.pi);
       final paint = _LayerPaint(
-        layers: layers, family: family, colors: colors,
-        energy: energy, onPill: onPill, selection: t, pulse: pulse,
+        layers: layers,
+        family: family,
+        colors: colors,
+        energy: energy,
+        onPill: onPill,
+        selection: t,
+        pulse: pulse,
       );
       return SizedBox.square(
         dimension: size,
@@ -128,6 +231,7 @@ class VenireNavigationMark extends StatelessWidget {
         ),
       );
     }
+
     // Floating and docked items already animate their selection. A sidebar
     // has only the destination's bool and drives this same frame locally.
     if (progress != null || reduced) return frame(reduced ? target : progress!);
@@ -142,8 +246,12 @@ class VenireNavigationMark extends StatelessWidget {
 
 final class _LayerPaint extends CustomPainter {
   _LayerPaint({
-    required this.layers, required this.family, required this.colors,
-    required this.energy, required this.onPill, required this.selection,
+    required this.layers,
+    required this.family,
+    required this.colors,
+    required this.energy,
+    required this.onPill,
+    required this.selection,
     required this.pulse,
   });
 
@@ -159,7 +267,8 @@ final class _LayerPaint extends CustomPainter {
   // operations on animation frames.
   static final _paths = <M3EShapeKind, Path>{};
   static Path _path(M3EShapeKind shape) => _paths.putIfAbsent(
-    shape, () => M3EShapeClipper(shape).getClip(const Size.square(1)),
+    shape,
+    () => M3EShapeClipper(shape).getClip(const Size.square(1)),
   );
 
   Offset get frontOffset {
@@ -168,14 +277,20 @@ final class _LayerPaint extends CustomPainter {
   }
 
   Color get _tone => switch (family) {
-    VenireEnergyAccentFamily.blue || VenireEnergyAccentFamily.cyan => colors.primary,
-    VenireEnergyAccentFamily.red || VenireEnergyAccentFamily.violet => colors.tertiary,
+    VenireEnergyAccentFamily.blue ||
+    VenireEnergyAccentFamily.cyan => colors.primary,
+    VenireEnergyAccentFamily.red ||
+    VenireEnergyAccentFamily.violet => colors.tertiary,
     _ => colors.secondary,
   };
 
   Color get _front {
     if (energy) {
-      final rest = Color.lerp(colors.surfaceContainerHigh, family.midColor, 0.36)!;
+      final rest = Color.lerp(
+        colors.surfaceContainerHigh,
+        family.midColor,
+        0.36,
+      )!;
       final active = onPill ? family.basePlane : family.topColor;
       return Color.lerp(rest, active, selection)!;
     }
@@ -183,8 +298,8 @@ final class _LayerPaint extends CustomPainter {
     return Color.lerp(rest, onPill ? colors.surface : _tone, selection)!;
   }
 
-  Color get ink => _front.computeLuminance() > 0.24
-      ? const Color(0xff11131a) : Colors.white;
+  Color get ink =>
+      _front.computeLuminance() > 0.24 ? const Color(0xff11131a) : Colors.white;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -194,7 +309,8 @@ final class _LayerPaint extends CustomPainter {
         ? Color.lerp(family.basePlane, family.midColor, onPill ? t * 0.45 : 0)!
         : Color.lerp(colors.primaryContainer, colors.tertiary, 0.55)!;
     final front = _front;
-    final joint = energy ? family.highlightColor
+    final joint = energy
+        ? family.highlightColor
         : Color.lerp(colors.secondaryContainer, colors.primary, 0.50)!;
     final center = size.center(Offset.zero);
     final extent = size.shortestSide;
@@ -212,15 +328,20 @@ final class _LayerPaint extends CustomPainter {
       canvas.scale(rearSize);
       canvas.translate(-0.5, -0.5);
     }
+
     void positionFront() {
       canvas.translate(offset.dx, offset.dy);
       canvas.rotate(pulse * (energy ? 0.10 : 0.32));
       canvas.scale(faceSize);
       canvas.translate(-0.5, -0.5);
     }
+
     canvas.save();
     positionBack();
-    canvas.drawPath(rear, Paint()..color = back.withValues(alpha: 0.62 + t * 0.38));
+    canvas.drawPath(
+      rear,
+      Paint()..color = back.withValues(alpha: 0.62 + t * 0.38),
+    );
     canvas.restore();
     canvas.save();
     positionFront();
@@ -258,7 +379,11 @@ final class _LayerPaint extends CustomPainter {
 
   @override
   bool shouldRepaint(_LayerPaint old) =>
-      layers != old.layers || family != old.family || colors != old.colors ||
-      energy != old.energy || selection != old.selection ||
-      pulse != old.pulse || onPill != old.onPill;
+      layers != old.layers ||
+      family != old.family ||
+      colors != old.colors ||
+      energy != old.energy ||
+      selection != old.selection ||
+      pulse != old.pulse ||
+      onPill != old.onPill;
 }

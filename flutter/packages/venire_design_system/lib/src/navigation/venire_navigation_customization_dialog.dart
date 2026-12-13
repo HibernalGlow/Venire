@@ -2,7 +2,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:material_3_expressive/material_3_expressive.dart'
-    show M3EIconButton, M3EIconButtonVariant, M3EShapeContainer, M3EShapeKind;
+    show
+        M3EButton,
+        M3EButtonStyle,
+        M3EIconButton,
+        M3EIconButtonVariant,
+        M3EShapeContainer,
+        M3EShapeKind;
 import 'package:prism_ui/fade_box.dart' as prism_fade;
 import 'package:prism_ui/icons/icons.dart' as prism_icons;
 
@@ -48,6 +54,7 @@ class VenireNavigationCustomizationLabels {
     this.front = 'Front',
     this.single = 'Single',
     this.doubleShape = 'Overlap',
+    this.randomOnSelect = 'Randomize on selection',
   });
 
   factory VenireNavigationCustomizationLabels.defaults(BuildContext context) {
@@ -98,6 +105,7 @@ class VenireNavigationCustomizationLabels {
   final String front;
   final String single;
   final String doubleShape;
+  final String randomOnSelect;
 }
 
 /// 打开共享双平台（桌面侧栏 / 移动端 Dock）、双分段（主导航区 + 底部快捷区）自定义弹窗。
@@ -281,8 +289,10 @@ class _VenireNavigationCustomizationDialogState
     );
   }
 
-  Future<void> _editLayers(VenireNavigationEntrySpec entry,
-      VenireNavigationCustomizationLabels labels) async {
+  Future<void> _editLayers(
+    VenireNavigationEntrySpec entry,
+    VenireNavigationCustomizationLabels labels,
+  ) async {
     final result = await showDialog<VenireNavigationLayers>(
       context: context,
       builder: (_) => _NavigationLayerPicker(
@@ -413,7 +423,9 @@ class _VenireNavigationCustomizationDialogState
       );
     }
 
-    final hasLayers = widget.availableEntries.any((entry) => entry.defaultLayers != null);
+    final hasLayers = widget.availableEntries.any(
+      (entry) => entry.defaultLayers != null,
+    );
     return AlertDialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       backgroundColor: scheme.surfaceContainerHigh,
@@ -432,13 +444,15 @@ class _VenireNavigationCustomizationDialogState
                 contentPadding: EdgeInsets.zero,
                 dense: true,
                 value: _desktop.layeredIcons,
-                onChanged: _saving ? null : (value) {
-                  setState(() {
-                    _desktop = _desktop.copyWith(layeredIcons: value);
-                    _mobile = _mobile?.copyWith(layeredIcons: value);
-                  });
-                  widget.onChanged?.call(_desktop, _mobile);
-                },
+                onChanged: _saving
+                    ? null
+                    : (value) {
+                        setState(() {
+                          _desktop = _desktop.copyWith(layeredIcons: value);
+                          _mobile = _mobile?.copyWith(layeredIcons: value);
+                        });
+                        widget.onChanged?.call(_desktop, _mobile);
+                      },
               ),
             Expanded(
               child: IgnorePointer(ignoring: _saving, child: body),
@@ -681,51 +695,63 @@ class _LayoutTab extends StatelessWidget {
       key: ValueKey('$scope/${section.name}/$id'),
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Material(
-      color: scheme.surfaceContainerHighest,
-      shape: VenireShapes.allShape(10),
-      child: ListTile(
-        dense: true,
-        leading: spec == null
-            ? const GlyphIcon(AppGlyphs.ring, size: 20)
-            : spec.defaultLayers == null
-            ? _entryLeadingIcon(context, spec, size: 20)
-            : M3EIconButton(
-                key: ValueKey('$scope/layers/$id'),
-                variant: M3EIconButtonVariant.standard,
-                tooltip: '${spec.label} · ${labels.editLayers}',
-                onPressed: () => onEditLayers(spec),
-                icon: _entryMark(spec, draft.layers[id] ?? spec.defaultLayers!, 23, draft.layeredIcons),
-              ),
-        title: Text(spec?.label ?? id, maxLines: 2, overflow: TextOverflow.ellipsis),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (isAction) _ActionTag(label: labels.actionTag, scheme: scheme),
-            if (isAction && showActionsSection)
+        color: scheme.surfaceContainerHighest,
+        shape: VenireShapes.allShape(10),
+        child: ListTile(
+          dense: true,
+          leading: spec == null
+              ? const GlyphIcon(AppGlyphs.ring, size: 20)
+              : spec.defaultLayers == null
+              ? _entryLeadingIcon(context, spec, size: 20)
+              : M3EIconButton(
+                  key: ValueKey('$scope/layers/$id'),
+                  variant: M3EIconButtonVariant.standard,
+                  tooltip: '${spec.label} · ${labels.editLayers}',
+                  onPressed: () => onEditLayers(spec),
+                  icon: _entryMark(
+                    spec,
+                    draft.layers[id] ?? spec.defaultLayers!,
+                    23,
+                    draft.layeredIcons,
+                  ),
+                ),
+          title: Text(
+            spec?.label ?? id,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (isAction) _ActionTag(label: labels.actionTag, scheme: scheme),
+              if (isAction && showActionsSection)
+                IconButton(
+                  tooltip: inMain ? labels.moveToActions : labels.moveToMain,
+                  onPressed: () => onMove(section, id),
+                  visualDensity: VisualDensity.compact,
+                  icon: VenireAutoGlyphIcon.fromIconData(
+                    inMain
+                        ? Icons.arrow_downward_rounded
+                        : Icons.arrow_upward_rounded,
+                    size: 18,
+                  ),
+                ),
               IconButton(
-                tooltip: inMain ? labels.moveToActions : labels.moveToMain,
-                onPressed: () => onMove(section, id),
+                tooltip: labels.hide,
+                onPressed: canRemove ? () => onRemove(section, id) : null,
                 visualDensity: VisualDensity.compact,
-                icon: VenireAutoGlyphIcon.fromIconData(inMain
-                      ? Icons.arrow_downward_rounded
-                      : Icons.arrow_upward_rounded, size: 18),
+                icon: const GlyphIcon(AppGlyphs.close, size: 18),
               ),
-            IconButton(
-              tooltip: labels.hide,
-              onPressed: canRemove ? () => onRemove(section, id) : null,
-              visualDensity: VisualDensity.compact,
-              icon: const GlyphIcon(AppGlyphs.close, size: 18),
-            ),
-            ReorderableDragStartListener(
-              index: index,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8),
-                child: GlyphIcon(AppGlyphs.dragHandle, size: 18),
+              ReorderableDragStartListener(
+                index: index,
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 8),
+                  child: GlyphIcon(AppGlyphs.dragHandle, size: 18),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
       ),
     );
   }

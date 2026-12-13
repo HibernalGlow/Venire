@@ -171,11 +171,13 @@ class VenireEnergyOverlapBadge extends StatefulWidget {
     required this.icon,
     required this.family,
     this.size = 34,
+    this.foregroundColor = Colors.white,
   });
 
   final IconData icon;
   final VenireEnergyAccentFamily family;
   final double size;
+  final Color foregroundColor;
 
   @override
   State<VenireEnergyOverlapBadge> createState() =>
@@ -193,7 +195,10 @@ class _VenireEnergyOverlapBadgeState extends State<VenireEnergyOverlapBadge> {
       onExit: (_) => setState(() => _hovered = false),
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0.0, end: _hovered ? 1.0 : 0.0),
-        duration: VenireEnergyMotion.microIgnition,
+        duration: VenireMotionTheme.of(context).effectiveEffects(context) ==
+                Duration.zero
+            ? Duration.zero
+            : VenireEnergyMotion.microIgnition,
         curve: VenireEnergyMotion.ignitionCurve,
         builder: (context, ignite, child) {
           return SizedBox.square(
@@ -220,7 +225,7 @@ class _VenireEnergyOverlapBadgeState extends State<VenireEnergyOverlapBadge> {
           child: VenireAutoGlyphIcon.fromIconData(
             widget.icon,
             size: widget.size * 0.48,
-            color: Colors.white,
+            color: widget.foregroundColor,
           ),
         ),
       ),

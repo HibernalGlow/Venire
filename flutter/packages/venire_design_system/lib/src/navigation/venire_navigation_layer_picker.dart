@@ -7,20 +7,22 @@ Widget _entryMark(
   bool layered,
 ) {
   if (!layered) {
-    return entry.glyph == null ? entry.icon : prism_icons.GlyphIcon(entry.glyph!, size: size);
+    return entry.glyph == null
+        ? entry.icon
+        : prism_icons.GlyphIcon(entry.glyph!, size: size);
   }
   return VenireNavigationMark(
-  layers: layers,
-  family: entry.energyFamily ?? VenireEnergyAccentFamily.blue,
-  selected: true,
-  size: size,
-  iconBuilder: (side, color) => entry.glyph != null
-      ? prism_icons.GlyphIcon(entry.glyph!, size: side, fill: 1, color: color)
-      : IconTheme.merge(
-          data: IconThemeData(size: side, color: color),
-          child: entry.selectedIcon ?? entry.icon,
-        ),
-);
+    layers: layers,
+    family: entry.energyFamily ?? VenireEnergyAccentFamily.blue,
+    selected: true,
+    size: size,
+    iconBuilder: (side, color) => entry.glyph != null
+        ? prism_icons.GlyphIcon(entry.glyph!, size: side, fill: 1, color: color)
+        : IconTheme.merge(
+            data: IconThemeData(size: side, color: color),
+            child: entry.selectedIcon ?? entry.icon,
+          ),
+  );
 }
 
 class _NavigationLayerPicker extends StatefulWidget {
@@ -45,25 +47,14 @@ class _NavigationLayerPickerState extends State<_NavigationLayerPicker> {
   bool _front = false;
 
   void _shuffle() {
-    final random = math.Random();
-    var pair = _layers;
-    while (pair.back == _layers.back) {
-      pair = VenireNavigationLayers.forId(
-        widget.entry.id,
-        seed: random.nextInt(1 << 30),
-      );
-    }
-    setState(() => _layers = _layers.copyWith(
-      back: pair.back,
-      front: _layers.overlap ? pair.front : null,
-    ));
+    setState(() => _layers = _layers.shuffled(widget.entry.id));
   }
 
   void _select(M3EShapeKind kind) {
     setState(() {
       _layers = _front
-          ? _layers.copyWith(front: kind)
-          : _layers.copyWith(back: kind);
+          ? _layers.copyWith(front: kind, randomOnSelect: false)
+          : _layers.copyWith(back: kind, randomOnSelect: false);
     });
   }
 
@@ -80,20 +71,28 @@ class _NavigationLayerPickerState extends State<_NavigationLayerPicker> {
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       titlePadding: const EdgeInsets.fromLTRB(24, 14, 12, 0),
-      title: SizedBox(width: 360, height: 48, child: Row(
-        children: [
-          Expanded(
-            child: Text(widget.entry.label, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-          M3EIconButton(
-            key: const ValueKey('layers/shuffle'),
-            tooltip: labels.shuffle,
-            variant: M3EIconButtonVariant.tonal,
-            onPressed: _shuffle,
-            icon: const GlyphIcon(AppGlyphs.shuffle, size: 20),
-          ),
-        ],
-      )),
+      title: SizedBox(
+        width: 360,
+        height: 48,
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                widget.entry.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            M3EButton(
+              key: const ValueKey('layers/shuffle'),
+              label: Text(labels.shuffle),
+              style: M3EButtonStyle.tonal,
+              onPressed: _shuffle,
+              icon: const GlyphIcon(AppGlyphs.shuffle, size: 20),
+            ),
+          ],
+        ),
+      ),
       content: SizedBox(
         width: 360,
         height: math.min(535, MediaQuery.sizeOf(context).height * 0.66),
@@ -139,28 +138,39 @@ class _NavigationLayerPickerState extends State<_NavigationLayerPicker> {
                 ),
               ],
             ),
-            if (_layers.overlap) ...[
-            const SizedBox(height: 8),
-            ConnectedButtonGroup.singleSelect<bool>(
-              equalWidth: true,
-              height: 48,
-              selected: _front,
-              onChanged: (front) => setState(() => _front = front),
-              options: [
-                ConnectedButtonOption(
-                  key: const ValueKey('layers/back'),
-                  label: Text(labels.back),
-                  icon: _swatch(_layers.back, scheme),
-                  value: false,
-                ),
-                ConnectedButtonOption(
-                  key: const ValueKey('layers/front'),
-                  label: Text(labels.front),
-                  icon: _swatch(_layers.front, scheme),
-                  value: true,
-                ),
-              ],
+            VenireSwitchListTile(
+              key: const ValueKey('layers/randomOnSelect'),
+              title: Text(labels.randomOnSelect),
+              value: _layers.randomOnSelect,
+              dense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+              onChanged: (value) => setState(() {
+                _layers = _layers.copyWith(randomOnSelect: value);
+                if (value) _layers = _layers.shuffled(widget.entry.id);
+              }),
             ),
+            if (_layers.overlap) ...[
+              const SizedBox(height: 8),
+              ConnectedButtonGroup.singleSelect<bool>(
+                equalWidth: true,
+                height: 48,
+                selected: _front,
+                onChanged: (front) => setState(() => _front = front),
+                options: [
+                  ConnectedButtonOption(
+                    key: const ValueKey('layers/back'),
+                    label: Text(labels.back),
+                    icon: _swatch(_layers.back, scheme),
+                    value: false,
+                  ),
+                  ConnectedButtonOption(
+                    key: const ValueKey('layers/front'),
+                    label: Text(labels.front),
+                    icon: _swatch(_layers.front, scheme),
+                    value: true,
+                  ),
+                ],
+              ),
             ],
             const SizedBox(height: 12),
             Expanded(
@@ -186,9 +196,15 @@ class _NavigationLayerPickerState extends State<_NavigationLayerPicker> {
                           kind: shape.kind,
                           width: 26,
                           height: 26,
-                          color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                          color: selected
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant,
                           child: selected
-                              ? GlyphIcon(AppGlyphs.check, size: 16, color: scheme.onPrimary)
+                              ? GlyphIcon(
+                                  AppGlyphs.check,
+                                  size: 16,
+                                  color: scheme.onPrimary,
+                                )
                               : const SizedBox.shrink(),
                         ),
                       ),
@@ -225,7 +241,9 @@ class _NavigationLayerPickerState extends State<_NavigationLayerPicker> {
   }
 
   Widget _swatch(M3EShapeKind shape, ColorScheme scheme) => M3EShapeContainer(
-    kind: shape, width: 18, height: 18,
+    kind: shape,
+    width: 18,
+    height: 18,
     color: scheme.onSecondaryContainer,
     child: const SizedBox.shrink(),
   );
