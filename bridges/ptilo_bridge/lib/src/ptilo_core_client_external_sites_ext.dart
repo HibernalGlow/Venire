@@ -425,6 +425,28 @@ extension PtiloCoreClientExternalSitesExtensions on PtiloCoreClient {
     if (proxyUrl != null && proxyUrl.isNotEmpty) 'proxyUrl': proxyUrl,
   });
 
+  Future<Map<String, Object?>> fetchExternalTagsMetadataRust({
+    required String engine,
+    required List<String> tags,
+    String? sourceId,
+    String? baseUrl,
+    String? apiKey,
+    String? userId,
+    String? login,
+    String? cookie,
+    String? proxyUrl,
+  }) => _invokeExternalDataMap('booru.tag_metadata', {
+    'engine': engine,
+    'tags': tags,
+    if (sourceId != null && sourceId.isNotEmpty) 'sourceId': sourceId,
+    if (baseUrl != null && baseUrl.isNotEmpty) 'baseUrl': baseUrl,
+    if (apiKey != null && apiKey.isNotEmpty) 'apiKey': apiKey,
+    if (userId != null && userId.isNotEmpty) 'userId': userId,
+    if (login != null && login.isNotEmpty) 'login': login,
+    if (cookie != null && cookie.isNotEmpty) 'cookie': cookie,
+    if (proxyUrl != null && proxyUrl.isNotEmpty) 'proxyUrl': proxyUrl,
+  });
+
   // ── Wave 4: Canonical Web Links, Bulk Download Orchestrator, WebView Session Sync ──
 
   Future<Map<String, Object?>> fetchCanonicalWebLinksRust({
