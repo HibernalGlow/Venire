@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "design": {
+      "commit": "dd82a214dfddf1833acf431cf250359ffae6d56d",
+      "computedHash": "81f95eb699e104516f8419372c61ccaea92c90a3fc339da6a9d89ec88c3f1e6a",
+      "skillPath": "skills/design/SKILL.md",
+      "source": "AgentsORG/DESIGN",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
