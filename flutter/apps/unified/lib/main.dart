@@ -32,7 +32,7 @@ final GlobalKey<NavigatorState> _unifiedNavigatorKey =
     GlobalKey<NavigatorState>();
 
 Future<void> main(List<String> args) async {
-  WidgetsFlutterBinding.ensureInitialized();
+  initializeVenireBinding();
   final preferences = UnifiedPreferences(
     SharedPreferencesAsync(),
     // 默认启动入口同时落到 ~/.freya/system/startup.json：应用起不来时
