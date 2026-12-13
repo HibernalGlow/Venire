@@ -238,4 +238,138 @@ void main() {
       expect(activeId, 'unified');
     },
   );
+
+  testWidgets(
+    'Multi-category sites stage renders asymmetric Bento without overflow and filters via bottom category dock & search',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 820);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      const manySites = [
+        VenireSidebarWorkspaceItem(
+          id: 'ptilo',
+          name: 'Ptilo',
+          iconText: 'PT',
+          subtitle: 'Pixiv 独立空间',
+          badgeText: 'Pixiv',
+          accentColor: Color(0xFF3E6B48),
+          pinned: true,
+        ),
+        VenireSidebarWorkspaceItem(
+          id: 'pawchive',
+          name: 'Pawchive',
+          iconText: 'PA',
+          subtitle: '创作者归档 · Fanbox / Patreon',
+          badgeText: '归档',
+          accentColor: Color(0xFFC05621),
+        ),
+        VenireSidebarWorkspaceItem(
+          id: 'danbooru',
+          name: 'Danbooru',
+          iconText: 'DB',
+          subtitle: '高精度标签 · 图集池',
+          badgeText: 'Booru',
+          accentColor: Color(0xFF2B6CB0),
+        ),
+        VenireSidebarWorkspaceItem(
+          id: 'yandere',
+          name: 'Yande.re',
+          iconText: 'YD',
+          subtitle: '高清原图 · 扫图归档',
+          badgeText: 'Booru',
+          accentColor: Color(0xFFB83254),
+        ),
+        VenireSidebarWorkspaceItem(
+          id: 'kemono',
+          name: 'Kemono',
+          iconText: 'KM',
+          subtitle: '创作者归档 · Patreon / Pixiv Fanbox 长描述测试',
+          badgeText: '归档',
+          accentColor: Color(0xFFC05621),
+        ),
+        VenireSidebarWorkspaceItem(
+          id: 'coomer',
+          name: 'Coomer',
+          iconText: 'CO',
+          subtitle: 'Coomer 创作者归档适配器（支持自定义镜像与多行描述）',
+          badgeText: '归档',
+          accentColor: Color(0xFF5A748A),
+        ),
+        VenireSidebarWorkspaceItem(
+          id: 'e621',
+          name: 'e621 / e926',
+          iconText: 'E6',
+          subtitle: 'e621/e926 JSON API（评分与收藏数排序、自动 rating:s 映射）',
+          badgeText: 'Booru',
+          accentColor: Color(0xFF2B6CB0),
+        ),
+        VenireSidebarWorkspaceItem(
+          id: 'safebooru',
+          name: 'Safebooru',
+          iconText: 'SA',
+          subtitle: 'Safebooru 全年龄精选二次元图站（免登录直连）',
+          badgeText: 'Booru',
+          accentColor: Color(0xFF3E6B48),
+        ),
+      ];
+
+      String? selectedId;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: VenireTheme.build(
+            brightness: Brightness.dark,
+            preset: VenirePalettePreset.ptiloSage,
+          ),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: FilledButton(
+                  onPressed: () async {
+                    final res = await showVenireWorkspaceSwitcher(
+                      context,
+                      workspaces: manySites,
+                      activeWorkspaceId: 'pawchive',
+                      initialMode: VenireWorkspaceSwitcherMode.fullscreen,
+                      manageLabel: '管理',
+                    );
+                    selectedId = res?.selectedWorkspaceId;
+                  },
+                  child: const Text('打开多站舞台'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('打开多站舞台'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final manageFinder = find.byKey(
+        const ValueKey('venire_sidebar_ws_menu_manage'),
+      );
+      expect(manageFinder, findsOneWidget);
+      expect(tester.getRect(manageFinder).right, lessThanOrEqualTo(1280));
+
+      // Filter by category "归档" via bottom connected dock
+      await tester.tap(find.byKey(const ValueKey('venire_ws_filter_归档')));
+      await tester.pumpAndSettle();
+      expect(find.text('Kemono'), findsOneWidget);
+      expect(find.text('Safebooru'), findsNothing);
+
+      // Filter further via top search pill and select Coomer
+      await tester.enterText(
+        find.byKey(const ValueKey('venire_ws_switcher_search')),
+        'coomer',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('venire_sidebar_ws_menu_coomer')),
+      );
+      await tester.pumpAndSettle();
+      expect(selectedId, 'coomer');
+    },
+  );
 }

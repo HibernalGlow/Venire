@@ -14,11 +14,12 @@ import '../venire_prism_motion.dart';
 import 'venire_sidebar.dart';
 import 'venire_workspace_emblem.dart';
 
+part 'venire_workspace_switcher_bento.dart';
 part 'venire_workspace_switcher_tiles.dart';
 
 /// Display mode for the Venire Workspace Switcher overlay.
 enum VenireWorkspaceSwitcherMode {
-  /// Full-screen Material 3 Expressive workspace stage (responsive Bento grid
+  /// Full-screen Material 3 Expressive workspace stage (asymmetric Bento stage
   /// in landscape, connected grouped list deck in portrait).
   fullscreen,
 
@@ -133,8 +134,14 @@ class _VenireExpressiveWorkspaceStage extends StatefulWidget {
 class _VenireExpressiveWorkspaceStageState
     extends State<_VenireExpressiveWorkspaceStage> {
   late VenireWorkspaceSwitcherMode _mode;
-  late int _focusedIndex;
+  late String _focusedWorkspaceId;
+  String? _selectedCategory;
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
   final FocusNode _focusNode = FocusNode(debugLabel: 'VenireWorkspaceSwitcher');
+  final FocusNode _searchFocusNode = FocusNode(
+    debugLabel: 'VenireWorkspaceSwitcherSearch',
+  );
   bool _committing = false;
 
   @override
@@ -144,7 +151,9 @@ class _VenireExpressiveWorkspaceStageState
     final activeIdx = widget.workspaces.indexWhere(
       (w) => w.id == widget.activeWorkspaceId,
     );
-    _focusedIndex = activeIdx >= 0 ? activeIdx : 0;
+    _focusedWorkspaceId = activeIdx >= 0
+        ? widget.workspaces[activeIdx].id
+        : widget.workspaces.first.id;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focusNode.requestFocus();
@@ -153,23 +162,66 @@ class _VenireExpressiveWorkspaceStageState
 
   @override
   void dispose() {
+    _searchController.dispose();
     _focusNode.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
-  void _focusWorkspace(int index) {
-    final clamped = index.clamp(0, widget.workspaces.length - 1);
-    if (clamped == _focusedIndex) return;
-    setState(() => _focusedIndex = clamped);
+  /// Extracts meaningful workspace categories from [badgeText] when at least
+  /// two distinct semantic groups exist (ignoring per-workspace numeric counts
+  /// like "1源"/"6源" on small 3-item setups).
+  List<({String label, int count})> get _categories {
+    if (widget.workspaces.length <= 3) return const [];
+    final counts = <String, int>{};
+    for (final ws in widget.workspaces) {
+      final raw = (ws.badgeText ?? '').trim();
+      final label = raw.isEmpty ? '其他' : raw;
+      counts[label] = (counts[label] ?? 0) + 1;
+    }
+    if (counts.length < 2) return const [];
+    if (!counts.values.any((c) => c >= 2)) return const [];
+    return [
+      for (final entry in counts.entries)
+        (label: entry.key, count: entry.value),
+    ];
   }
 
-  void _commitWorkspace(int index) {
+  String _categoryOf(VenireSidebarWorkspaceItem ws) {
+    final raw = (ws.badgeText ?? '').trim();
+    return raw.isEmpty ? '其他' : raw;
+  }
+
+  List<VenireSidebarWorkspaceItem> get _visibleWorkspaces {
+    final query = _searchQuery.trim().toLowerCase();
+    return [
+      for (final ws in widget.workspaces)
+        if ((_selectedCategory == null ||
+                _categoryOf(ws) == _selectedCategory) &&
+            (query.isEmpty ||
+                ws.name.toLowerCase().contains(query) ||
+                ws.subtitle.toLowerCase().contains(query) ||
+                ws.id.toLowerCase().contains(query) ||
+                (ws.badgeText ?? '').toLowerCase().contains(query)))
+          ws,
+    ];
+  }
+
+  int _originalIndexOf(String id) {
+    final idx = widget.workspaces.indexWhere((w) => w.id == id);
+    return idx < 0 ? 0 : idx;
+  }
+
+  void _focusWorkspaceById(String id) {
+    if (_focusedWorkspaceId == id) return;
+    setState(() => _focusedWorkspaceId = id);
+  }
+
+  void _commitWorkspaceById(String id) {
     if (_committing) return;
     _committing = true;
-    final clamped = index.clamp(0, widget.workspaces.length - 1);
-    final item = widget.workspaces[clamped];
     HapticFeedback.lightImpact();
-    Navigator.of(context).pop(VenireWorkspaceSwitcherResult.select(item.id));
+    Navigator.of(context).pop(VenireWorkspaceSwitcherResult.select(id));
   }
 
   void _openManage() {
@@ -187,45 +239,91 @@ class _VenireExpressiveWorkspaceStageState
     });
   }
 
+  void _selectCategory(String? category) {
+    if (_selectedCategory == category) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _selectedCategory = category;
+      final visible = _visibleWorkspaces;
+      if (visible.isNotEmpty &&
+          !visible.any((w) => w.id == _focusedWorkspaceId)) {
+        _focusedWorkspaceId = visible.first.id;
+      }
+    });
+  }
+
+  void _updateSearch(String value) {
+    setState(() {
+      _searchQuery = value;
+      final visible = _visibleWorkspaces;
+      if (visible.isNotEmpty &&
+          !visible.any((w) => w.id == _focusedWorkspaceId)) {
+        _focusedWorkspaceId = visible.first.id;
+      }
+    });
+  }
+
+  void _resetFilters() {
+    _searchController.clear();
+    setState(() {
+      _selectedCategory = null;
+      _searchQuery = '';
+      if (widget.workspaces.isNotEmpty) {
+        _focusedWorkspaceId = widget.activeWorkspaceId;
+      }
+    });
+  }
+
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
+    final isTyping = _searchFocusNode.hasFocus;
+
     if (key == LogicalKeyboardKey.escape) {
+      if (_searchQuery.isNotEmpty) {
+        _searchController.clear();
+        _updateSearch('');
+        _focusNode.requestFocus();
+        return KeyEventResult.handled;
+      }
       Navigator.of(context).pop();
       return KeyEventResult.handled;
     }
+
+    final visible = _visibleWorkspaces;
+    if (visible.isEmpty) return KeyEventResult.ignored;
+    final currentIdx = visible.indexWhere((w) => w.id == _focusedWorkspaceId);
+    final safeIdx = currentIdx >= 0 ? currentIdx : 0;
+
     if (key == LogicalKeyboardKey.arrowRight ||
         key == LogicalKeyboardKey.arrowDown) {
-      _focusWorkspace((_focusedIndex + 1) % widget.workspaces.length);
+      final next = visible[(safeIdx + 1) % visible.length];
+      _focusWorkspaceById(next.id);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowLeft ||
         key == LogicalKeyboardKey.arrowUp) {
-      _focusWorkspace(
-        (_focusedIndex - 1 + widget.workspaces.length) %
-            widget.workspaces.length,
-      );
+      final prev = visible[(safeIdx - 1 + visible.length) % visible.length];
+      _focusWorkspaceById(prev.id);
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.space) {
-      _commitWorkspace(_focusedIndex);
+    if (key == LogicalKeyboardKey.enter ||
+        (!isTyping && key == LogicalKeyboardKey.space)) {
+      _commitWorkspaceById(visible[safeIdx].id);
       return KeyEventResult.handled;
     }
-    final digit = key.keyLabel;
-    if (digit.length == 1) {
-      final parsed = int.tryParse(digit);
-      if (parsed != null &&
-          parsed >= 1 &&
-          parsed <= widget.workspaces.length) {
-        _commitWorkspace(parsed - 1);
-        return KeyEventResult.handled;
+    if (!isTyping) {
+      final digit = key.keyLabel;
+      if (digit.length == 1) {
+        final parsed = int.tryParse(digit);
+        if (parsed != null && parsed >= 1 && parsed <= visible.length) {
+          _commitWorkspaceById(visible[parsed - 1].id);
+          return KeyEventResult.handled;
+        }
       }
     }
     return KeyEventResult.ignored;
   }
-
-  Color _accentFor(VenireSidebarWorkspaceItem item, ColorScheme scheme) =>
-      item.accentColor ?? scheme.primary;
 
   @override
   Widget build(BuildContext context) {
@@ -254,7 +352,6 @@ class _VenireExpressiveWorkspaceStageState
                   fit: StackFit.expand,
                   children: [
                     if (_mode == VenireWorkspaceSwitcherMode.fullscreen) ...[
-                      // Pure Material 3 Expressive solid tonal canvas
                       GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: () => Navigator.of(context).pop(),
@@ -276,7 +373,6 @@ class _VenireExpressiveWorkspaceStageState
                         ),
                       ),
                     ] else ...[
-                      // Clean M3 scrim + anchored Expressive floating panel
                       GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: () => Navigator.of(context).pop(),
@@ -299,6 +395,7 @@ class _VenireExpressiveWorkspaceStageState
   Widget _buildTopBar(
     BuildContext context, {
     required bool isLandscape,
+    required bool showSearchPill,
     required bool showKeyboardHint,
   }) {
     final scheme = Theme.of(context).colorScheme;
@@ -307,9 +404,9 @@ class _VenireExpressiveWorkspaceStageState
     return Padding(
       padding: EdgeInsets.fromLTRB(
         isLandscape ? 32 : 20,
-        isLandscape ? 24 : 14,
+        isLandscape ? 22 : 14,
         isLandscape ? 32 : 16,
-        isLandscape ? 12 : 8,
+        isLandscape ? 10 : 8,
       ),
       child: Row(
         children: [
@@ -360,7 +457,74 @@ class _VenireExpressiveWorkspaceStageState
               ],
             ),
           ),
-          const SizedBox(width: 12),
+          if (showSearchPill) ...[
+            const SizedBox(width: 12),
+            SizedBox(
+              width: 224,
+              height: 38,
+              child: Material(
+                color: scheme.surfaceContainerHigh,
+                shape: VenireShapes.pillShape.copyWith(
+                  side: BorderSide(
+                    color: scheme.outlineVariant.withValues(alpha: 0.42),
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Row(
+                  children: [
+                    const SizedBox(width: 12),
+                    GlyphIcon(
+                      AppGlyphs.search,
+                      size: 16,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        key: const ValueKey('venire_ws_switcher_search'),
+                        controller: _searchController,
+                        focusNode: _searchFocusNode,
+                        onChanged: _updateSearch,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurface,
+                        ),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          border: InputBorder.none,
+                          hintText: '筛选站点…',
+                          hintStyle: textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 9,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (_searchQuery.isNotEmpty)
+                      InkWell(
+                        onTap: () {
+                          _searchController.clear();
+                          _updateSearch('');
+                        },
+                        customBorder: const CircleBorder(),
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: GlyphIcon(
+                            AppGlyphs.close,
+                            size: 14,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      )
+                    else
+                      const SizedBox(width: 10),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(width: 10),
           M3EIconButton(
             key: const ValueKey('venire_ws_switcher_mode_toggle'),
             variant: M3EIconButtonVariant.tonal,
@@ -385,225 +549,49 @@ class _VenireExpressiveWorkspaceStageState
     );
   }
 
-  Widget _buildLandscapeStage(BuildContext context, Size size) {
-    final count = widget.workspaces.length;
-    final horizontalPad = size.width >= 1040 ? 40.0 : 24.0;
-    final columns = count <= 2
-        ? count
-        : (count == 3 ? 3 : (size.width >= 1080 ? 4 : 2));
-    const spacing = 16.0;
-    final maxGridWidth = columns >= 4 ? 1140.0 : (columns == 3 ? 980.0 : 760.0);
-
+  Widget _buildPortraitStage(BuildContext context) {
+    final visible = _visibleWorkspaces;
+    final count = visible.length;
     return Column(
       children: [
         _buildTopBar(
           context,
-          isLandscape: true,
-          showKeyboardHint: size.width >= 960,
+          isLandscape: false,
+          showSearchPill: false,
+          showKeyboardHint: false,
         ),
         Expanded(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: maxGridWidth),
-              child: LayoutBuilder(
-                builder: (context, gridBox) {
-                  final gridW = gridBox.maxWidth - horizontalPad * 2;
-                  final itemW =
-                      (gridW - spacing * (columns - 1)) /
-                      math.max(1, columns);
-                  final rows = (count / columns).ceil();
-                  final idealH = rows == 1
-                      ? (size.height * 0.46).clamp(220.0, 320.0)
-                      : 210.0;
-                  final aspectRatio = (itemW / idealH).clamp(0.85, 2.2);
-
-                  return GridView.builder(
-                    key: const ValueKey('venire_ws_landscape_carousel'),
-                    shrinkWrap: true,
-                    padding: EdgeInsets.symmetric(
-                      horizontal: horizontalPad,
-                      vertical: 12,
-                    ),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: columns,
-                      mainAxisSpacing: spacing,
-                      crossAxisSpacing: spacing,
-                      childAspectRatio: aspectRatio,
-                    ),
-                    itemCount: count,
-                    itemBuilder: (context, index) {
-                      final ws = widget.workspaces[index];
-                      final isCurrent = ws.id == widget.activeWorkspaceId;
-                      final isFocused = index == _focusedIndex;
-                      final card = _ExpressiveLandscapeTile(
-                        item: ws,
-                        index: index,
-                        isCurrent: isCurrent,
-                        isFocused: isFocused,
-                        currentBadgeLabel: widget.currentBadgeLabel,
-                        activeLeading: isCurrent ? widget.activeLeading : null,
-                        reduceMotion: widget.reduceMotion,
-                        onTap: () => _commitWorkspace(index),
-                        onHover: () => _focusWorkspace(index),
-                      );
-                      if (widget.reduceMotion) return card;
-                      return VenireStaggeredEntrance(index: index, child: card);
-                    },
-                  );
-                },
-              ),
-            ),
-          ),
-        ),
-        _buildFloatingToolbar(context, isLandscape: true),
-      ],
-    );
-  }
-
-  Widget _buildPortraitStage(BuildContext context) {
-    final count = widget.workspaces.length;
-    return Column(
-      children: [
-        _buildTopBar(context, isLandscape: false, showKeyboardHint: false),
-        Expanded(
-          child: ListView.separated(
-            key: const ValueKey('venire_ws_portrait_deck'),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-            itemCount: count,
-            separatorBuilder: (_, _) => const SizedBox(height: 3),
-            itemBuilder: (context, index) {
-              final ws = widget.workspaces[index];
-              final isCurrent = ws.id == widget.activeWorkspaceId;
-              final isFocused = index == _focusedIndex;
-              final row = _ExpressiveGroupedRow(
-                item: ws,
-                index: index,
-                totalCount: count,
-                isCurrent: isCurrent,
-                isFocused: isFocused,
-                currentBadgeLabel: widget.currentBadgeLabel,
-                activeLeading: isCurrent ? widget.activeLeading : null,
-                compact: false,
-                reduceMotion: widget.reduceMotion,
-                onTap: () => _commitWorkspace(index),
-                onHover: () => _focusWorkspace(index),
-              );
-              if (widget.reduceMotion) return row;
-              return VenireStaggeredEntrance(index: index, child: row);
-            },
-          ),
+          child: visible.isEmpty
+              ? _buildEmptyFilterState(context)
+              : ListView.separated(
+                  key: const ValueKey('venire_ws_portrait_deck'),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  itemCount: count,
+                  separatorBuilder: (_, _) => const SizedBox(height: 3),
+                  itemBuilder: (context, index) {
+                    final ws = visible[index];
+                    final isCurrent = ws.id == widget.activeWorkspaceId;
+                    final isFocused = ws.id == _focusedWorkspaceId;
+                    final row = _ExpressiveGroupedRow(
+                      item: ws,
+                      index: index,
+                      totalCount: count,
+                      isCurrent: isCurrent,
+                      isFocused: isFocused,
+                      currentBadgeLabel: widget.currentBadgeLabel,
+                      activeLeading: isCurrent ? widget.activeLeading : null,
+                      compact: false,
+                      reduceMotion: widget.reduceMotion,
+                      onTap: () => _commitWorkspaceById(ws.id),
+                      onHover: () => _focusWorkspaceById(ws.id),
+                    );
+                    if (widget.reduceMotion) return row;
+                    return VenireStaggeredEntrance(index: index, child: row);
+                  },
+                ),
         ),
         _buildFloatingToolbar(context, isLandscape: false),
       ],
-    );
-  }
-
-  Widget _buildFloatingToolbar(
-    BuildContext context, {
-    required bool isLandscape,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 4, 16, isLandscape ? 24 : 16),
-      child: Material(
-        color: scheme.surfaceContainerHigh,
-        shape: VenireShapes.pillShape.copyWith(
-          side: BorderSide(
-            color: scheme.outlineVariant.withValues(alpha: 0.45),
-          ),
-        ),
-        elevation: 2,
-        shadowColor: scheme.shadow.withValues(alpha: 0.14),
-        clipBehavior: Clip.antiAlias,
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final (index, ws) in widget.workspaces.indexed)
-                () {
-                  final accent = _accentFor(ws, scheme);
-                  final isFocused = index == _focusedIndex;
-                  final isCurrent = ws.id == widget.activeWorkspaceId;
-                  final initials = ws.iconText
-                      .substring(0, ws.iconText.length.clamp(0, 2))
-                      .toUpperCase();
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
-                    child: Tooltip(
-                      message: ws.name,
-                      child: Material(
-                        color: isFocused
-                            ? scheme.secondaryContainer
-                            : Colors.transparent,
-                        shape: VenireShapes.pillShape,
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: () => _focusWorkspace(index),
-                          onDoubleTap: () => _commitWorkspace(index),
-                          child: AnimatedContainer(
-                            duration: VenireMotion.fastEffects,
-                            curve: VenireMotion.standardSpatialCurve,
-                            height: 36,
-                            padding: EdgeInsets.symmetric(
-                              horizontal: isFocused ? 14 : 10,
-                            ),
-                            alignment: Alignment.center,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  width: isCurrent ? 8 : 6,
-                                  height: isCurrent ? 8 : 6,
-                                  decoration: BoxDecoration(
-                                    color: accent,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  initials,
-                                  style: textTheme.labelMedium?.copyWith(
-                                    fontWeight: isFocused || isCurrent
-                                        ? FontWeight.w800
-                                        : FontWeight.w600,
-                                    color: isFocused
-                                        ? scheme.onSecondaryContainer
-                                        : scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }(),
-              if (widget.showManageAction) ...[
-                Container(
-                  width: 1,
-                  height: 20,
-                  margin: const EdgeInsets.symmetric(horizontal: 6),
-                  color: scheme.outlineVariant.withValues(alpha: 0.55),
-                ),
-                M3EButton(
-                  key: const ValueKey('venire_sidebar_ws_menu_manage'),
-                  style: M3EButtonStyle.tonal,
-                  size: M3EButtonSize.sm,
-                  shape: M3EButtonShape.round,
-                  icon: const GlyphIcon(AppGlyphs.sliders, size: 15),
-                  label: Text(widget.manageLabel),
-                  onPressed: _openManage,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
     );
   }
 
@@ -706,7 +694,7 @@ class _VenireExpressiveWorkspaceStageState
                       itemBuilder: (context, index) {
                         final ws = widget.workspaces[index];
                         final isCurrent = ws.id == widget.activeWorkspaceId;
-                        final isFocused = index == _focusedIndex;
+                        final isFocused = ws.id == _focusedWorkspaceId;
                         return _ExpressiveGroupedRow(
                           item: ws,
                           index: index,
@@ -719,8 +707,8 @@ class _VenireExpressiveWorkspaceStageState
                               : null,
                           compact: true,
                           reduceMotion: widget.reduceMotion,
-                          onTap: () => _commitWorkspace(index),
-                          onHover: () => _focusWorkspace(index),
+                          onTap: () => _commitWorkspaceById(ws.id),
+                          onHover: () => _focusWorkspaceById(ws.id),
                         );
                       },
                     ),
