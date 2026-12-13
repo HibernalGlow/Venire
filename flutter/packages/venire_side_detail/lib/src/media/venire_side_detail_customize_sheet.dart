@@ -3,6 +3,7 @@ import 'package:venire_design_system/venire_design_system.dart';
 
 import 'venire_detail_media_mode.dart';
 import 'venire_detail_thumbnail_strip.dart';
+import 'venire_image_load_settings.dart';
 
 /// 共享多图切换区外观自定义弹窗结果（同时覆盖模式/位置与缩略条外观）。
 @immutable
@@ -240,167 +241,15 @@ Future<VenireSideDetailAppearance?> showVenireSideDetailCustomizeSheet(
                   },
                 ),
                 const SizedBox(height: 12),
-                Text('图片加载边框动画', style: tt.labelLarge),
+                Text(VenireImageLoadSettings.title(ctx), style: tt.labelLarge),
                 const SizedBox(height: 8),
-                Center(
-                  child: SizedBox(
-                    width: 176,
-                    height: 98,
-                    child: VenireImageLoadFrame(
-                      enabled: config.imageLoadFrame.enabled,
-                      style: config.imageLoadFrame.style,
-                      showCenterIndicator:
-                          config.imageLoadFrame.showCenterIndicator,
-                      indicatorStyle: config.imageLoadFrame.indicatorStyle,
-                      showPercentage: config.imageLoadFrame.showPercentage,
-                      progress: 0.68,
-                      borderRadius: 16,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: config.imageLoadFrame.enabled
-                            ? const SizedBox.expand()
-                            : Center(
-                                child: Text(
-                                  '已关闭',
-                                  style: tt.labelSmall?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                VenireSwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('启用图片加载边框动画'),
-                  value: config.imageLoadFrame.enabled,
-                  onChanged: (v) {
-                    setState(
-                      () => config = config.copyWith(
-                        imageLoadFrame: config.imageLoadFrame.copyWith(
-                          enabled: v,
-                        ),
-                      ),
-                    );
+                VenireImageLoadSettings(
+                  config: config.imageLoadFrame,
+                  onChanged: (next) {
+                    setState(() => config = config.copyWith(imageLoadFrame: next));
                     emit();
                   },
                 ),
-                if (config.imageLoadFrame.enabled) ...[
-                  const SizedBox(height: 6),
-                  ConnectedButtonGroup.singleSelect<VenireImageLoadFrameStyle>(
-                    equalWidth: true,
-                    size: ConnectedButtonSize.s,
-                    selected: config.imageLoadFrame.style,
-                    options: const [
-                      ConnectedButtonOption(
-                        value: VenireImageLoadFrameStyle.auto,
-                        label: Text('跟随主题'),
-                      ),
-                      ConnectedButtonOption(
-                        value: VenireImageLoadFrameStyle.energy,
-                        label: Text('能量流光'),
-                      ),
-                      ConnectedButtonOption(
-                        value: VenireImageLoadFrameStyle.expressive,
-                        label: Text('M3E 波浪'),
-                      ),
-                      ConnectedButtonOption(
-                        value: VenireImageLoadFrameStyle.staticBorder,
-                        label: Text('静态描边'),
-                      ),
-                    ],
-                    onChanged: (v) {
-                      setState(
-                        () => config = config.copyWith(
-                          imageLoadFrame: config.imageLoadFrame.copyWith(
-                            style: v,
-                          ),
-                        ),
-                      );
-                      emit();
-                    },
-                  ),
-                  VenireSwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('叠加中心加载指示器'),
-                    value: config.imageLoadFrame.showCenterIndicator,
-                    onChanged: (v) {
-                      setState(
-                        () => config = config.copyWith(
-                          imageLoadFrame: config.imageLoadFrame.copyWith(
-                            showCenterIndicator: v,
-                          ),
-                        ),
-                      );
-                      emit();
-                    },
-                  ),
-                  if (config.imageLoadFrame.showCenterIndicator) ...[
-                    const SizedBox(height: 6),
-                    Text('进度指示器样式', style: tt.labelLarge),
-                    const SizedBox(height: 6),
-                    ConnectedButtonGroup.singleSelect<
-                      VenireImageLoadIndicatorStyle
-                    >(
-                      equalWidth: false,
-                      size: ConnectedButtonSize.s,
-                      selected: config.imageLoadFrame.indicatorStyle,
-                      options: const [
-                        ConnectedButtonOption(
-                          value: VenireImageLoadIndicatorStyle
-                              .wavyAndCircularPercent,
-                          label: Text('波浪+环形'),
-                        ),
-                        ConnectedButtonOption(
-                          value: VenireImageLoadIndicatorStyle.wavyBar,
-                          label: Text('波浪条'),
-                        ),
-                        ConnectedButtonOption(
-                          value: VenireImageLoadIndicatorStyle.circularRing,
-                          label: Text('环形'),
-                        ),
-                        ConnectedButtonOption(
-                          value: VenireImageLoadIndicatorStyle.percentOnly,
-                          label: Text('百分比'),
-                        ),
-                        ConnectedButtonOption(
-                          value: VenireImageLoadIndicatorStyle.morphShape,
-                          label: Text('循环形状'),
-                        ),
-                      ],
-                      onChanged: (v) {
-                        setState(
-                          () => config = config.copyWith(
-                            imageLoadFrame: config.imageLoadFrame.copyWith(
-                              indicatorStyle: v,
-                            ),
-                          ),
-                        );
-                        emit();
-                      },
-                    ),
-                    VenireSwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('显示数字百分比'),
-                      value: config.imageLoadFrame.showPercentage,
-                      onChanged: (v) {
-                        setState(
-                          () => config = config.copyWith(
-                            imageLoadFrame: config.imageLoadFrame.copyWith(
-                              showPercentage: v,
-                            ),
-                          ),
-                        );
-                        emit();
-                      },
-                    ),
-                  ],
-                ],
               ],
             ),
           ),

@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   material_ui: any
+  slang: ^4.6.0
   venire_design_system: any
   venire_bento_detail: any
 

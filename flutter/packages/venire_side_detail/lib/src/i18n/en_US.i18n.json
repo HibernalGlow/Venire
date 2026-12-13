@@ -1,0 +1,18 @@
+{
+  "imageLoad": {
+    "title": "Image loading progress",
+    "wavyRing": "Wave ring",
+    "ring": "Ring",
+    "wavyBar": "Wave bar",
+    "duo": "Ring + bar",
+    "morph": "Morph",
+    "percentOnly": "Percent only",
+    "percent": "Show percentage",
+    "border": "Show loading border",
+    "center": "Show progress in center",
+    "auto": "Auto",
+    "energy": "Energy",
+    "expressive": "Wave",
+    "still": "Static"
+  }
+}

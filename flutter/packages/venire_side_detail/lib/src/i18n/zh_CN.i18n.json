@@ -1,0 +1,18 @@
+{
+  "imageLoad": {
+    "title": "图片加载进度",
+    "wavyRing": "波浪环",
+    "ring": "圆环",
+    "wavyBar": "波浪条",
+    "duo": "环形＋波浪条",
+    "morph": "变形徽章",
+    "percentOnly": "仅百分比",
+    "percent": "显示百分比",
+    "border": "显示加载边框",
+    "center": "居中显示进度",
+    "auto": "跟随主题",
+    "energy": "能量流光",
+    "expressive": "波浪描边",
+    "still": "静态描边"
+  }
+}
