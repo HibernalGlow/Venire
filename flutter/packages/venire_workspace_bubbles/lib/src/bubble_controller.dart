@@ -665,6 +665,53 @@ final class WorkspaceBubbleController extends ChangeNotifier {
     _dismissWorkspaceDart(workspaceId);
   }
 
+  /// 批量关闭指定工作区气泡。
+  void dismissWorkspaces(Iterable<String> workspaceIds) {
+    for (final id in List<String>.of(workspaceIds)) {
+      dismissWorkspace(id);
+    }
+  }
+
+  /// 关闭除 [keepWorkspaceId] 以外的全部工作区气泡。
+  void dismissOtherWorkspaces(String keepWorkspaceId) {
+    final ids = [
+      for (final w in _workspaces)
+        if (w.workspaceId != keepWorkspaceId) w.workspaceId,
+    ];
+    dismissWorkspaces(ids);
+  }
+
+  /// 关闭位于 [workspaceId] 之前（上方/左侧）的全部工作区气泡。
+  void dismissWorkspacesBefore(String workspaceId) {
+    final idx = _workspaces.indexWhere((w) => w.workspaceId == workspaceId);
+    if (idx <= 0) return;
+    dismissWorkspaces([for (var i = 0; i < idx; i++) _workspaces[i].workspaceId]);
+  }
+
+  /// 关闭位于 [workspaceId] 之后（下方/右侧）的全部工作区气泡。
+  void dismissWorkspacesAfter(String workspaceId) {
+    final idx = _workspaces.indexWhere((w) => w.workspaceId == workspaceId);
+    if (idx < 0 || idx >= _workspaces.length - 1) return;
+    dismissWorkspaces([
+      for (var i = idx + 1; i < _workspaces.length; i++)
+        _workspaces[i].workspaceId,
+    ]);
+  }
+
+  /// 关闭当前全部休眠中的工作区气泡。
+  void dismissDormantWorkspaces({String? keepWorkspaceId}) {
+    final ids = [
+      for (final w in _workspaces)
+        if (w.dormant && w.workspaceId != keepWorkspaceId) w.workspaceId,
+    ];
+    dismissWorkspaces(ids);
+  }
+
+  /// 关闭全部工作区气泡。
+  void dismissAllWorkspaces() {
+    dismissWorkspaces([for (final w in _workspaces) w.workspaceId]);
+  }
+
   void setBarState(BubbleBarVisualState state) {
     if (_rust != null) {
       if (_barState == state) return;

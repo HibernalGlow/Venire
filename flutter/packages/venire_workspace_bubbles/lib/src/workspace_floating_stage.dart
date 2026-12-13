@@ -3,6 +3,7 @@ import 'package:venire_design_system/venire_design_system.dart';
 
 import 'bubble_controller.dart';
 import 'workspace_bubble_avatar.dart';
+import 'workspace_bubble_context_menu.dart';
 
 /// 1:1 对齐 Ptilo `LocalWorkspaceWindowMode` / `LocalToggleWorkspaceFloating` /
 /// `LocalFloatingStageHostsWindowActions`。
@@ -248,6 +249,7 @@ class FloatingBubbleStrip extends StatelessWidget {
     required this.onSelectWorkspace,
     required this.onExpandFullscreen,
     required this.onCollapseToFeed,
+    this.onDismissWorkspace,
     this.onCloseActiveWorkspace,
     this.vertical = false,
     this.fused = false,
@@ -258,6 +260,7 @@ class FloatingBubbleStrip extends StatelessWidget {
   final ValueChanged<String> onSelectWorkspace;
   final VoidCallback onExpandFullscreen;
   final VoidCallback onCollapseToFeed;
+  final ValueChanged<String>? onDismissWorkspace;
   final VoidCallback? onCloseActiveWorkspace;
   final bool vertical;
   final bool fused;
@@ -293,6 +296,18 @@ class FloatingBubbleStrip extends StatelessWidget {
                               controller.selectedWorkspaceId == ws.workspaceId,
                           vertical: true,
                           onTap: () => onSelectWorkspace(ws.workspaceId),
+                          onContextMenu: (pos) =>
+                              showWorkspaceBubbleContextMenu(
+                                context: context,
+                                globalPosition: pos,
+                                controller: controller,
+                                workspace: ws,
+                                onSelectWorkspace: onSelectWorkspace,
+                                onDismissWorkspace:
+                                    onDismissWorkspace ??
+                                    controller.dismissWorkspace,
+                                axis: BubbleMenuAxis.vertical,
+                              ),
                           imageBuilder: imageBuilder,
                         ),
                         const SizedBox(height: 8),
@@ -337,6 +352,16 @@ class FloatingBubbleStrip extends StatelessWidget {
                             controller.selectedWorkspaceId == ws.workspaceId,
                         vertical: false,
                         onTap: () => onSelectWorkspace(ws.workspaceId),
+                        onContextMenu: (pos) => showWorkspaceBubbleContextMenu(
+                          context: context,
+                          globalPosition: pos,
+                          controller: controller,
+                          workspace: ws,
+                          onSelectWorkspace: onSelectWorkspace,
+                          onDismissWorkspace:
+                              onDismissWorkspace ?? controller.dismissWorkspace,
+                          axis: BubbleMenuAxis.horizontal,
+                        ),
                         imageBuilder: imageBuilder,
                       ),
                       const SizedBox(width: 8),
@@ -395,6 +420,7 @@ class _FloatingStripBubbleItem extends StatelessWidget {
     required this.selected,
     required this.vertical,
     required this.onTap,
+    this.onContextMenu,
     this.imageBuilder,
   });
 
@@ -402,6 +428,7 @@ class _FloatingStripBubbleItem extends StatelessWidget {
   final bool selected;
   final bool vertical;
   final VoidCallback onTap;
+  final ValueChanged<Offset>? onContextMenu;
   final BubbleAvatarImageBuilder? imageBuilder;
 
   @override
@@ -424,25 +451,31 @@ class _FloatingStripBubbleItem extends StatelessWidget {
       imageBuilder: imageBuilder,
     );
 
-    return Semantics(
-      label: '切换到 ${workspace.displayTitle}',
-      button: true,
-      child: VenireInteractiveSurface(
-        radius: VenireShapes.medium,
-        pressedRadius: VenireShapes.small,
-        padding: vertical
-            ? const EdgeInsets.symmetric(vertical: 2, horizontal: 1)
-            : const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
-        onTap: onTap,
-        child: vertical
-            ? Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [indicator, const SizedBox(width: 3), avatar],
-              )
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [avatar, const SizedBox(height: 3), indicator],
-              ),
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onSecondaryTapUp: onContextMenu == null
+          ? null
+          : (details) => onContextMenu!(details.globalPosition),
+      child: Semantics(
+        label: '切换到 ${workspace.displayTitle}',
+        button: true,
+        child: VenireInteractiveSurface(
+          radius: VenireShapes.medium,
+          pressedRadius: VenireShapes.small,
+          padding: vertical
+              ? const EdgeInsets.symmetric(vertical: 2, horizontal: 1)
+              : const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+          onTap: onTap,
+          child: vertical
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [indicator, const SizedBox(width: 3), avatar],
+                )
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [avatar, const SizedBox(height: 3), indicator],
+                ),
+        ),
       ),
     );
   }

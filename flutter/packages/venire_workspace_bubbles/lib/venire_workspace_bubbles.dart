@@ -8,6 +8,7 @@ export 'src/top_bar_workspace_bubble.dart';
 export 'src/workspace_bubble_avatar.dart';
 export 'src/workspace_bottom_bar_customizer.dart';
 export 'src/workspace_bubble_bar_overlay.dart';
+export 'src/workspace_bubble_context_menu.dart';
 export 'src/workspace_bubble_drag_dismiss.dart';
 export 'src/workspace_context_bottom_bar.dart';
 export 'src/workspace_floating_stage.dart';

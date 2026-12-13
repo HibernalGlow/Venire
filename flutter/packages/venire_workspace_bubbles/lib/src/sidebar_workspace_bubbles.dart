@@ -3,6 +3,7 @@ import 'package:venire_design_system/venire_design_system.dart';
 
 import 'bubble_controller.dart';
 import 'workspace_bubble_avatar.dart';
+import 'workspace_bubble_context_menu.dart';
 import 'workspace_bubble_drag_dismiss.dart';
 
 /// 1:1 对齐 Ptilo `PtiloSidebarWorkspaceBubbles.kt`（M3E 表现力升级版）：
@@ -137,6 +138,15 @@ class SidebarWorkspaceBubbles extends StatelessWidget {
                   sidebarExpanded: sidebarExpanded,
                   onSelect: () => onSelectWorkspace(ws.workspaceId),
                   onDismiss: () => onDismissWorkspace(ws.workspaceId),
+                  onContextMenu: (pos) => showWorkspaceBubbleContextMenu(
+                    context: context,
+                    globalPosition: pos,
+                    controller: controller,
+                    workspace: ws,
+                    onSelectWorkspace: onSelectWorkspace,
+                    onDismissWorkspace: onDismissWorkspace,
+                    axis: BubbleMenuAxis.vertical,
+                  ),
                   imageBuilder: imageBuilder,
                 ),
                 const SizedBox(height: 6),
@@ -259,6 +269,15 @@ class _EmbeddedSidebarBubbleStrip extends StatelessWidget {
                       sidebarExpanded: true,
                       onSelect: () => onSelectWorkspace(ws.workspaceId),
                       onDismiss: () => onDismissWorkspace(ws.workspaceId),
+                      onContextMenu: (pos) => showWorkspaceBubbleContextMenu(
+                        context: context,
+                        globalPosition: pos,
+                        controller: controller,
+                        workspace: ws,
+                        onSelectWorkspace: onSelectWorkspace,
+                        onDismissWorkspace: onDismissWorkspace,
+                        axis: BubbleMenuAxis.vertical,
+                      ),
                       imageBuilder: imageBuilder,
                     ),
                     const SizedBox(height: 6),
@@ -404,6 +423,17 @@ class _EmbeddedSidebarBubbleStrip extends StatelessWidget {
                                         onSelectWorkspace(ws.workspaceId),
                                     onDismiss: () =>
                                         onDismissWorkspace(ws.workspaceId),
+                                    onContextMenu: (pos) =>
+                                        showWorkspaceBubbleContextMenu(
+                                          context: context,
+                                          globalPosition: pos,
+                                          controller: controller,
+                                          workspace: ws,
+                                          onSelectWorkspace: onSelectWorkspace,
+                                          onDismissWorkspace:
+                                              onDismissWorkspace,
+                                          axis: BubbleMenuAxis.vertical,
+                                        ),
                                     imageBuilder: imageBuilder,
                                   ),
                                   const SizedBox(height: 6),
@@ -450,6 +480,7 @@ class _CompactEmbeddedBubbleItem extends StatelessWidget {
     required this.selected,
     required this.onTap,
     required this.onDismiss,
+    this.onContextMenu,
     this.imageBuilder,
   });
 
@@ -457,6 +488,7 @@ class _CompactEmbeddedBubbleItem extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback onDismiss;
+  final ValueChanged<Offset>? onContextMenu;
   final BubbleAvatarImageBuilder? imageBuilder;
 
   @override
@@ -492,17 +524,23 @@ class _CompactEmbeddedBubbleItem extends StatelessWidget {
           onTap: () {},
           imageBuilder: imageBuilder,
         ),
-        child: Semantics(
-          label: '切换到 ${workspace.displayTitle}',
-          button: true,
-          child: VenireInteractiveSurface(
-            radius: VenireShapes.medium,
-            pressedRadius: VenireShapes.small,
-            padding: const EdgeInsets.symmetric(vertical: 1),
-            onTap: onTap,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [indicator, const SizedBox(width: 2), avatar],
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onSecondaryTapUp: onContextMenu == null
+              ? null
+              : (details) => onContextMenu!(details.globalPosition),
+          child: Semantics(
+            label: '切换到 ${workspace.displayTitle}',
+            button: true,
+            child: VenireInteractiveSurface(
+              radius: VenireShapes.medium,
+              pressedRadius: VenireShapes.small,
+              padding: const EdgeInsets.symmetric(vertical: 1),
+              onTap: onTap,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [indicator, const SizedBox(width: 2), avatar],
+              ),
             ),
           ),
         ),
@@ -518,6 +556,7 @@ class _BubbleInlineEntry extends StatelessWidget {
     required this.sidebarExpanded,
     required this.onSelect,
     required this.onDismiss,
+    this.onContextMenu,
     this.imageBuilder,
   });
 
@@ -526,6 +565,7 @@ class _BubbleInlineEntry extends StatelessWidget {
   final bool sidebarExpanded;
   final VoidCallback onSelect;
   final VoidCallback onDismiss;
+  final ValueChanged<Offset>? onContextMenu;
   final BubbleAvatarImageBuilder? imageBuilder;
 
   @override
@@ -655,6 +695,14 @@ class _BubbleInlineEntry extends StatelessWidget {
   }
 
   Widget _wrapDrag(Widget child) {
+    final wrapped = onContextMenu == null
+        ? child
+        : GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onSecondaryTapUp: (details) =>
+                onContextMenu!(details.globalPosition),
+            child: child,
+          );
     return WorkspaceBubbleDragDismiss(
       key: ValueKey('sidebar_workspace_bubble_${item.workspaceId}'),
       direction: WorkspaceBubbleDismissDirection.left,
@@ -665,7 +713,7 @@ class _BubbleInlineEntry extends StatelessWidget {
         onTap: () {},
         imageBuilder: imageBuilder,
       ),
-      child: child,
+      child: wrapped,
     );
   }
 }
