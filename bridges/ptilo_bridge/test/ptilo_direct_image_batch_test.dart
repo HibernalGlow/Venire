@@ -6,6 +6,32 @@ import 'package:test/test.dart';
 void main() {
   final library = Platform.environment['PTILO_RUST_LIB'];
   final db = Platform.environment['PTILO_RUST_DB_PATH'];
+  test(
+    'FRB manages the external image directory independently',
+    () async {
+      final transport = PtiloRustFrbTransport(libraryPath: library);
+      addTearDown(transport.disconnect);
+      final client = PtiloCoreClient(transport: transport);
+      final dir = await Directory.systemTemp.createTemp('ptilo-cache-frb-');
+      addTearDown(() => dir.delete(recursive: true));
+      final path = dir.path;
+      await File('$path/a.png').writeAsBytes(List.filled(1024, 1));
+      await File('$path/b.png').writeAsBytes(List.filled(1024, 2));
+      final stats = await client.getImageCacheStatsRust(cacheDir: path);
+      expect(stats['fileCount'], 2);
+      expect(stats['totalBytes'], 2048);
+      final pruned = await client.pruneImageCacheRust(
+        maxBytes: 1024,
+        cacheDir: path,
+      );
+      expect(pruned['removedFiles'], 1);
+      await client.clearImageCacheRust(cacheDir: path);
+      expect(await dir.list().isEmpty, isTrue);
+    },
+    skip: library == null || db == null
+        ? 'Set PTILO_RUST_LIB and an isolated PTILO_RUST_DB_PATH'
+        : false,
+  );
   final urls = (Platform.environment['PTILO_TEST_IMAGE_URLS'] ?? '')
       .split(',')
       .map((s) => s.trim())
