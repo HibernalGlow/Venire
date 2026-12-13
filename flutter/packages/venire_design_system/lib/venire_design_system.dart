@@ -87,6 +87,7 @@ export 'src/ui/venire_carousel.dart';
 export 'src/ui/venire_chips_and_badges.dart';
 export 'src/ui/venire_creator_ui.dart';
 export 'src/ui/venire_page_chrome.dart';
+export 'src/ui/venire_page_badge.dart';
 export 'src/ui/venire_top_workspace.dart';
 export 'src/ui/venire_top_workspace_rule_editor.dart';
 export 'src/ui/venire_top_workspace_rule_kernel.dart';
