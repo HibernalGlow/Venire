@@ -9,6 +9,27 @@ mixin _PtiloCoreClientBookmarks {
     PtiloBridgeResponse response,
   );
 
+  Future<Map<String, Object?>> bookmarkSimilarity(
+    String operation, {
+    required String scope,
+    Map<String, Object?> params = const {},
+  }) async {
+    final response = await transport.invoke('bookmark_similarity.$operation', {
+      ...params,
+      'scope': scope,
+    });
+    _ensureOk(response);
+    _ensureEnvelopeOk(response);
+    return _unwrapDataMap(response);
+  }
+
+  Future<Map<String, Object?>> syncIllustrationMirror() async {
+    final response = await transport.invoke('mirror.sync', {'mode': 'full'});
+    _ensureOk(response);
+    _ensureEnvelopeOk(response);
+    return _unwrapDataMap(response);
+  }
+
   Future<PtiloPagedResult<PtiloIllustSummary>> listBookmarks({
     int limit = 30,
     int? maxBookmarkId,
