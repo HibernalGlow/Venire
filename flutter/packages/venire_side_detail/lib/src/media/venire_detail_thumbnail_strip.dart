@@ -170,14 +170,14 @@ class _VenireDetailThumbnailStripState
     final offset =
         (math.max(0, target - 1) * (widget.settings.thumbnailSize + _gap))
             .clamp(0.0, _scroll.position.maxScrollExtent);
-    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    if (reduce) {
+    final spec = context.venireMotionRole(VenireMotionRole.mediaChrome);
+    if (spec.isInstant) {
       _scroll.jumpTo(offset);
     } else {
       _scroll.animateTo(
         offset,
-        duration: const Duration(milliseconds: 280),
-        curve: Curves.easeOutCubic,
+        duration: spec.duration,
+        curve: spec.curve,
       );
     }
   }
@@ -263,7 +263,7 @@ class _VenireDetailThumbnailStripState
         onTap: () => widget.onSelectPage(idx),
         child: AnimatedContainer(
           duration: morph,
-          curve: Curves.easeOutBack,
+          curve: context.venireMotionRole(VenireMotionRole.mediaChrome).curve,
           width: size,
           height: size,
           clipBehavior: Clip.antiAlias,
@@ -341,10 +341,12 @@ class _VenireDetailThumbnailStripState
   Widget build(BuildContext context) {
     if (widget.pageCount <= 1) return const SizedBox.shrink();
     final cfg = widget.settings;
-    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    final morph = (reduce || !cfg.enableSpringMorph)
+    final mediaChromeSpec = context.venireMotionRole(
+      VenireMotionRole.mediaChrome,
+    );
+    final morph = !cfg.enableSpringMorph
         ? Duration.zero
-        : const Duration(milliseconds: 320);
+        : mediaChromeSpec.duration;
     final (color, side) = _containerPaint(Theme.of(context).colorScheme);
     final window = _window;
     final indicator = _indicator(context);

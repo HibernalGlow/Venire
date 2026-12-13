@@ -244,27 +244,32 @@ Future<VenireSideDetailAppearance?> showVenireSideDetailCustomizeSheet(
                 const SizedBox(height: 8),
                 Center(
                   child: SizedBox(
-                    width: 140,
-                    height: 84,
+                    width: 176,
+                    height: 98,
                     child: VenireImageLoadFrame(
                       enabled: config.imageLoadFrame.enabled,
                       style: config.imageLoadFrame.style,
                       showCenterIndicator:
                           config.imageLoadFrame.showCenterIndicator,
+                      indicatorStyle: config.imageLoadFrame.indicatorStyle,
+                      showPercentage: config.imageLoadFrame.showPercentage,
+                      progress: 0.68,
                       borderRadius: 16,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           color: scheme.surfaceContainerHigh,
                           borderRadius: BorderRadius.circular(16),
                         ),
-                        child: Center(
-                          child: Text(
-                            config.imageLoadFrame.enabled ? '加载中预览' : '已关闭',
-                            style: tt.labelSmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
+                        child: config.imageLoadFrame.enabled
+                            ? const SizedBox.expand()
+                            : Center(
+                                child: Text(
+                                  '已关闭',
+                                  style: tt.labelSmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
                       ),
                     ),
                   ),
@@ -335,6 +340,66 @@ Future<VenireSideDetailAppearance?> showVenireSideDetailCustomizeSheet(
                       emit();
                     },
                   ),
+                  if (config.imageLoadFrame.showCenterIndicator) ...[
+                    const SizedBox(height: 6),
+                    Text('进度指示器样式', style: tt.labelLarge),
+                    const SizedBox(height: 6),
+                    ConnectedButtonGroup.singleSelect<
+                      VenireImageLoadIndicatorStyle
+                    >(
+                      equalWidth: false,
+                      size: ConnectedButtonSize.s,
+                      selected: config.imageLoadFrame.indicatorStyle,
+                      options: const [
+                        ConnectedButtonOption(
+                          value: VenireImageLoadIndicatorStyle
+                              .wavyAndCircularPercent,
+                          label: Text('波浪+环形'),
+                        ),
+                        ConnectedButtonOption(
+                          value: VenireImageLoadIndicatorStyle.wavyBar,
+                          label: Text('波浪条'),
+                        ),
+                        ConnectedButtonOption(
+                          value: VenireImageLoadIndicatorStyle.circularRing,
+                          label: Text('环形'),
+                        ),
+                        ConnectedButtonOption(
+                          value: VenireImageLoadIndicatorStyle.percentOnly,
+                          label: Text('百分比'),
+                        ),
+                        ConnectedButtonOption(
+                          value: VenireImageLoadIndicatorStyle.morphShape,
+                          label: Text('循环形状'),
+                        ),
+                      ],
+                      onChanged: (v) {
+                        setState(
+                          () => config = config.copyWith(
+                            imageLoadFrame: config.imageLoadFrame.copyWith(
+                              indicatorStyle: v,
+                            ),
+                          ),
+                        );
+                        emit();
+                      },
+                    ),
+                    VenireSwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('显示数字百分比'),
+                      value: config.imageLoadFrame.showPercentage,
+                      onChanged: (v) {
+                        setState(
+                          () => config = config.copyWith(
+                            imageLoadFrame: config.imageLoadFrame.copyWith(
+                              showPercentage: v,
+                            ),
+                          ),
+                        );
+                        emit();
+                      },
+                    ),
+                  ],
                 ],
               ],
             ),
