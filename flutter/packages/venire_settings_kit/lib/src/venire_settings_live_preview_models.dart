@@ -135,6 +135,8 @@ class VenireLivePreviewItem {
     this.icon,
     this.onVisibleChanged,
     this.editorBuilder = _emptyEditorBuilder,
+    this.selfFramed = false,
+    this.onOpenEditor,
     this.placement = VenireLivePreviewPlacement.auto,
     this.interaction = VenireLivePreviewInteraction.editor,
     this.onCycle,
@@ -157,6 +159,12 @@ class VenireLivePreviewItem {
   /// 为 null 时编辑卡顶部不展示总开关（用于常驻显示、仅切选项或参数的项）。
   final ValueChanged<bool>? onVisibleChanged;
   final WidgetBuilder editorBuilder;
+
+  /// A complete embedded panel already supplies its own header and surface.
+  final bool selfFramed;
+  final VoidCallback? onOpenEditor;
+
+  bool get hasEditor => editorBuilder != _emptyEditorBuilder;
 
   /// 仅 [VenireLivePreviewOverflow.auto] 下生效。
   final VenireLivePreviewPlacement placement;

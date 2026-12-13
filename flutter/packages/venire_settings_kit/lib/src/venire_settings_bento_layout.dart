@@ -187,7 +187,7 @@ double venireEstimateBentoWeight(VenireLivePreviewItem item) {
   }
 
   // 显式 placement == callout 的开关升级为紧凑 Glyph 按钮：去掉 52dp Switch 后横向更省空间。
-  if (item.placement == VenireLivePreviewPlacement.callout) {
+  if (item.placement == VenireLivePreviewPlacement.callout && !item.hasEditor) {
     final lenBonus = ((labelLen - 6).clamp(0, 12) * 0.02);
     return (0.85 + lenBonus).clamp(0.85, 1.12);
   }

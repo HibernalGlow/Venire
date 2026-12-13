@@ -8,6 +8,14 @@ extension _PreviewEditorCard on _VenireSettingsLivePreviewState {
     bool stableKey = false,
     VenireBentoTileMetrics? metrics,
   }) {
+    if (item.selfFramed && !closable) {
+      return MouseRegion(
+        key: stableKey ? _ck(item.id) : _claimCardKey(item.id),
+        onEnter: (_) => _setHighlight(item.id),
+        onExit: (_) => _setHighlight(null),
+        child: Builder(builder: item.editorBuilder),
+      );
+    }
     final scheme = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final isCallout = _isCallout(item);
