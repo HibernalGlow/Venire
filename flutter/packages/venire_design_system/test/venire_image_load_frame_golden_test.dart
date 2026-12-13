@@ -12,6 +12,7 @@ Widget _tile(String label, double? progress, Color bg, Color fg) => Column(
       height: 220,
       child: VenireImageLoadFrame(
         progress: progress,
+        showCenterIndicator: false,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(24),
           child: ColoredBox(color: bg),
