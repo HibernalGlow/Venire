@@ -1,0 +1,4 @@
+interface:
+  display_name: "Ptilo 外站分类与 Tab 适配"
+  short_description: "按原站逐项梳理分类与功能，重排 Ptilo 外站 Tab 并验证实际接线"
+  default_prompt: "使用 $ptilo-site-parity 对照 Pawchive 原站重排 Ptilo 的分类和 Tab，逐项实现功能并核验实际行为。"
