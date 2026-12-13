@@ -156,6 +156,7 @@ final class PtiloIllustDetail {
     required this.summary,
     this.caption = '',
     this.pageUrls = const [],
+    this.pageSlots,
   });
 
   factory PtiloIllustDetail.fromJson(Map<String, Object?> json) {
@@ -165,12 +166,16 @@ final class PtiloIllustDetail {
       summary: PtiloIllustSummary.fromJson(summaryMap),
       caption: (json['caption'] as String?) ?? '',
       pageUrls: rawUrls.whereType<String>().toList(growable: false),
+      pageSlots: (json['pageSlots'] as List? ?? json['pageUrls'] as List?)
+          ?.map((url) => url is String ? url : '')
+          .toList(growable: false),
     );
   }
 
   final PtiloIllustSummary summary;
   final String caption;
   final List<String> pageUrls;
+  final List<String>? pageSlots;
 }
 
 final class PtiloPagedResult<T> {
