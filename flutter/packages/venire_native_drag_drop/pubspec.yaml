@@ -1,0 +1,13 @@
+name: venire_native_drag_drop
+publish_to: none
+resolution: workspace
+environment:
+  sdk: ^3.13.0
+dependencies:
+  flutter:
+    sdk: flutter
+  super_drag_and_drop: 0.9.1
+  super_clipboard: 0.9.1
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
