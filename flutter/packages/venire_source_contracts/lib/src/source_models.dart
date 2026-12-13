@@ -325,6 +325,12 @@ final class MediaWork {
     this.translatedTitle,
     this.translatedArtistName,
     this.aspectRatio = 0.75,
+    this.width,
+    this.height,
+    this.fileSize,
+    this.originUrl = '',
+    this.uploaderName = '',
+    this.tagGroups = const {},
     this.pageCount = 1,
     this.score = 0,
     this.bookmarkCount = 0,
@@ -359,6 +365,12 @@ final class MediaWork {
   final String artistName;
   final String? translatedArtistName;
   final double aspectRatio;
+  final int? width;
+  final int? height;
+  final int? fileSize;
+  final String originUrl;
+  final String uploaderName;
+  final Map<String, List<String>> tagGroups;
   final int pageCount;
   final int score;
   final int bookmarkCount;
@@ -403,6 +415,12 @@ final class MediaWork {
     String? artistName,
     String? translatedArtistName,
     double? aspectRatio,
+    int? width,
+    int? height,
+    int? fileSize,
+    String? originUrl,
+    String? uploaderName,
+    Map<String, List<String>>? tagGroups,
     int? pageCount,
     int? score,
     int? bookmarkCount,
@@ -438,6 +456,12 @@ final class MediaWork {
       artistName: artistName ?? this.artistName,
       translatedArtistName: translatedArtistName ?? this.translatedArtistName,
       aspectRatio: aspectRatio ?? this.aspectRatio,
+      width: width ?? this.width,
+      height: height ?? this.height,
+      fileSize: fileSize ?? this.fileSize,
+      originUrl: originUrl ?? this.originUrl,
+      uploaderName: uploaderName ?? this.uploaderName,
+      tagGroups: tagGroups ?? this.tagGroups,
       pageCount: pageCount ?? this.pageCount,
       score: score ?? this.score,
       bookmarkCount: bookmarkCount ?? this.bookmarkCount,
