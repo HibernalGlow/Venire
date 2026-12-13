@@ -31,7 +31,9 @@ extension _VenireSettingsPreviewTarget on _VenireSettingsLivePreviewState {
         }
         return;
       case VenireLivePreviewInteraction.editor:
-        if (!_isCallout(item)) {
+        if (item.onOpenEditor case final open?) {
+          open();
+        } else if (!_isCallout(item)) {
           _open(id);
         } else {
           _focusCard(id);

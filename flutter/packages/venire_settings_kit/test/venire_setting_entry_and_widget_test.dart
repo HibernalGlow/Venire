@@ -147,7 +147,11 @@ void main() {
     await tester.pumpWidget(buildAt(480));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('venire-preview-narrow-list')), findsOneWidget);
-    expect(find.byType(Badge), findsNWidgets(2));
+    expect(find.descendant(of: find.byType(Badge), matching: find.text('1')), findsOneWidget);
+    expect(find.descendant(
+      of: find.byKey(const ValueKey('venire-preview-grid-item-a')),
+      matching: find.text('1'),
+    ), findsOneWidget);
   });
 
   testWidgets('VenireSettingWidget 支持 native 原样模式与自动小组件化（开关/选项/滑块/定制）', (tester) async {
