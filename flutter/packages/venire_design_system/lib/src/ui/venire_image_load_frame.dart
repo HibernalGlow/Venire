@@ -1,14 +1,15 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show SemanticsProperties;
+import 'package:material_ui/material_ui.dart';
 import 'package:material_3_expressive/material_3_expressive.dart'
     show
         M3ELoadingIndicator,
-        M3ELoadingIndicatorVariant,
         M3EProgressIndicator;
 
 import '../energy/energy.dart';
+import '../motion/venire_motion_theme.dart';
 
 /// 图片加载边框动效风格。
 enum VenireImageLoadFrameStyle {
@@ -27,7 +28,10 @@ enum VenireImageLoadFrameStyle {
 
 /// 图片加载进度指示器样式（叠加在图片中心或角标位置）。
 enum VenireImageLoadIndicatorStyle {
-  /// 默认组合：环形进度条 + 波浪进度条 + 数字百分比。
+  /// M3E 环形波浪，百分比居中。
+  wavyRing,
+
+  /// 旧版双行组合，保留已保存的用户选择。
   wavyAndCircularPercent,
 
   /// M3E 波浪进度条（可配数字百分比）。
@@ -50,7 +54,7 @@ class VenireImageLoadFrameConfig {
     this.enabled = true,
     this.style = VenireImageLoadFrameStyle.auto,
     this.showCenterIndicator = true,
-    this.indicatorStyle = VenireImageLoadIndicatorStyle.wavyAndCircularPercent,
+    this.indicatorStyle = VenireImageLoadIndicatorStyle.wavyRing,
     this.showPercentage = true,
   });
 
@@ -63,7 +67,7 @@ class VenireImageLoadFrameConfig {
   /// 是否在中心叠加加载进度指示器。
   final bool showCenterIndicator;
 
-  /// 加载进度指示器样式（默认：波浪进度条 + 环形进度条 + 数字百分比）。
+  /// 中心和右下角共用的加载指示器样式。
   final VenireImageLoadIndicatorStyle indicatorStyle;
 
   /// 是否在指示器中显示数字百分比。
@@ -139,6 +143,7 @@ class VenireImageLoadFrame extends StatefulWidget {
     this.progress,
     this.borderRadius = 24,
     this.animate = true,
+    this.showBadgeWhenDisabled = false,
     this.enabled,
     this.style,
     this.showCenterIndicator,
@@ -151,6 +156,9 @@ class VenireImageLoadFrame extends StatefulWidget {
   final double? progress;
   final double borderRadius;
   final bool animate;
+
+  /// 详情原图关闭边框后仍在右下角显示同款进度。
+  final bool showBadgeWhenDisabled;
 
   /// 为 null 时继承 [VenireImageLoadFrameScope.of(context).enabled]。
   final bool? enabled;
@@ -195,7 +203,7 @@ class _VenireImageLoadFrameState extends State<VenireImageLoadFrame>
       config.enabled &&
       config.style != VenireImageLoadFrameStyle.staticBorder &&
       widget.animate &&
-      !MediaQuery.disableAnimationsOf(context);
+      !VenireMotionTheme.of(context).tier.isOff;
 
   @override
   void didChangeDependencies() {
@@ -227,8 +235,36 @@ class _VenireImageLoadFrameState extends State<VenireImageLoadFrame>
   @override
   Widget build(BuildContext context) {
     final config = _resolvedConfig(context);
+    final progress = _normalizedProgress(widget.progress);
     if (!config.enabled) {
-      return widget.child ?? const SizedBox.shrink();
+      if (!widget.showBadgeWhenDisabled) {
+        return widget.child ?? const SizedBox.shrink();
+      }
+      return Stack(
+        fit: StackFit.passthrough,
+        children: [
+          ?widget.child,
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Align(
+                  alignment: Alignment.bottomRight,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: VenireImageLoadProgressBadge(
+                      progress: progress,
+                      indicatorStyle: config.indicatorStyle,
+                      showPercentage: config.showPercentage,
+                      animate: widget.animate,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
     }
 
     final hasEnergyTheme =
@@ -240,7 +276,6 @@ class _VenireImageLoadFrameState extends State<VenireImageLoadFrame>
       VenireImageLoadFrameStyle.staticBorder => false,
     };
     final running = _shouldRun(context, config);
-    final progress = widget.progress?.clamp(0.0, 1.0);
     final scheme = Theme.of(context).colorScheme;
 
     final Widget frame;
@@ -311,6 +346,7 @@ class _VenireImageLoadFrameState extends State<VenireImageLoadFrame>
                     fit: BoxFit.scaleDown,
                     child: _VenireImageLoadProgressOverlay(
                       progress: progress,
+                      animate: widget.animate,
                       indicatorStyle: config.indicatorStyle,
                       showPercentage: config.showPercentage,
                     ),
@@ -324,33 +360,32 @@ class _VenireImageLoadFrameState extends State<VenireImageLoadFrame>
   }
 }
 
-String _formatImageLoadPercent(double? progress) {
-  if (progress == null || !progress.isFinite) return '--%';
-  return '${(progress.clamp(0.0, 1.0) * 100).round()}%';
-}
+double? _normalizedProgress(double? value) =>
+    value != null && value.isFinite ? value.clamp(0.0, 1.0) : null;
 
-/// 紧凑型图片加载角标（在边框动画关闭时替代纯循环形状角标，默认展示环形进度条 + 波浪进度条 + 数字百分比）。
+/// Uses the same progress and typography as the centered detail overlay.
 class VenireImageLoadProgressBadge extends StatelessWidget {
   const VenireImageLoadProgressBadge({
     super.key,
     this.progress,
     this.indicatorStyle,
     this.showPercentage,
+    this.animate = true,
   });
 
   final double? progress;
   final VenireImageLoadIndicatorStyle? indicatorStyle;
   final bool? showPercentage;
+  final bool animate;
 
   @override
   Widget build(BuildContext context) {
     final scoped = VenireImageLoadFrameScope.of(context);
-    final resolvedStyle = indicatorStyle ?? scoped.indicatorStyle;
-    final resolvedPercent = showPercentage ?? scoped.showPercentage;
     return _VenireImageLoadProgressOverlay(
-      progress: progress?.clamp(0.0, 1.0),
-      indicatorStyle: resolvedStyle,
-      showPercentage: resolvedPercent,
+      progress: _normalizedProgress(progress),
+      indicatorStyle: indicatorStyle ?? scoped.indicatorStyle,
+      showPercentage: showPercentage ?? scoped.showPercentage,
+      animate: animate,
       compact: true,
     );
   }
@@ -361,6 +396,7 @@ class _VenireImageLoadProgressOverlay extends StatelessWidget {
     required this.progress,
     required this.indicatorStyle,
     required this.showPercentage,
+    required this.animate,
     this.compact = false,
   });
 
@@ -368,168 +404,220 @@ class _VenireImageLoadProgressOverlay extends StatelessWidget {
   final VenireImageLoadIndicatorStyle indicatorStyle;
   final bool showPercentage;
   final bool compact;
+  final bool animate;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    final percentText = _formatImageLoadPercent(progress);
-    final bgColor = compact
-        ? Colors.black.withValues(alpha: 0.62)
-        : scheme.surfaceContainerHighest.withValues(alpha: 0.88);
-    final fgColor = compact ? Colors.white : scheme.onSurface;
-    final activeColor = compact ? Colors.white : scheme.primary;
-    final trackColor = compact
-        ? Colors.white.withValues(alpha: 0.24)
-        : scheme.outlineVariant.withValues(alpha: 0.38);
-    final borderColor = compact
-        ? Colors.white.withValues(alpha: 0.16)
-        : scheme.outlineVariant.withValues(alpha: 0.45);
-    final percentStyle = (compact ? tt.labelSmall : tt.labelMedium)?.copyWith(
-      color: fgColor,
-      fontWeight: FontWeight.w700,
-      fontFeatures: const [ui.FontFeature.tabularFigures()],
-    );
+    final motion = VenireMotionTheme.of(context);
+    final moving = animate && !motion.tier.isOff;
+    final background = compact
+        ? scheme.scrim.withValues(alpha: 0.78)
+        : scheme.surfaceContainerHighest.withValues(alpha: 0.96);
+    final active = compact ? scheme.primaryFixed : scheme.primary;
+    final track = active.withValues(alpha: 0.22);
+    final number = compact ? Colors.white : scheme.onSurface;
+    final accent = compact ? scheme.tertiaryFixed : scheme.tertiary;
+    final value = progress;
+    final onlyDigits = indicatorStyle == VenireImageLoadIndicatorStyle.percentOnly;
+    final percent = value == null ? null : (value * 100).round();
+    final digits = percent != null && (showPercentage || onlyDigits)
+        ? _LoadPercentage(
+            percent: percent,
+            compact: compact,
+            color: number,
+            accent: accent,
+            animate: moving,
+          )
+        : null;
 
-    Widget buildPercentLabel() => Text(
-      percentText,
-      key: const ValueKey('venire_image_load_percent_text'),
-      style: percentStyle,
-    );
-
-    Widget buildPill({required Widget child, double radius = 18}) => Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: compact ? 10 : 12,
-        vertical: compact ? 6 : 8,
-      ),
+    Widget pill(Widget child) => DecoratedBox(
       decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: borderColor, width: 1),
+        color: background,
+        borderRadius: BorderRadius.circular(20),
       ),
-      child: child,
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 10 : 14,
+          vertical: compact ? 6 : 8,
+        ),
+        child: child,
+      ),
     );
 
-    final ringSize = compact ? 16.0 : 22.0;
-    final ringStroke = compact ? 2.2 : 2.8;
-    final wavyWidth = compact ? 76.0 : 112.0;
+    Widget ring({required bool wavy}) {
+      final diameter = compact ? 56.0 : 76.0;
+      final stroke = compact ? 3.5 : 4.5;
+      return DecoratedBox(
+        decoration: BoxDecoration(color: background, shape: BoxShape.circle),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              if (wavy)
+                M3EProgressIndicator.circularWavy(
+                  key: const ValueKey('venire_image_load_wavy_ring'),
+                  value: value,
+                  size: diameter,
+                  strokeWidth: stroke,
+                  trackStrokeWidth: stroke - 1,
+                  wavelength: compact ? 17 : 21,
+                  color: active,
+                  trackColor: track,
+                )
+              else
+                M3EProgressIndicator.circular(
+                  key: const ValueKey('venire_image_load_circular_indicator'),
+                  value: value,
+                  size: diameter,
+                  strokeWidth: stroke,
+                  trackStrokeWidth: stroke - 1,
+                  color: active,
+                  trackColor: track,
+                ),
+              if (digits != null)
+                SizedBox(
+                  width: diameter * 0.63,
+                  height: diameter * 0.4,
+                  child: FittedBox(fit: BoxFit.scaleDown, child: digits),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
 
-    return switch (indicatorStyle) {
-      VenireImageLoadIndicatorStyle.wavyAndCircularPercent => buildPill(
-        radius: compact ? 14 : 18,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
+    Widget bar({required bool includeRing}) => pill(
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (includeRing || digits != null) ...[
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                M3EProgressIndicator.circular(
-                  key: const ValueKey('venire_image_load_circular_indicator'),
-                  value: progress,
-                  size: ringSize,
-                  strokeWidth: ringStroke,
-                  color: activeColor,
-                  trackColor: trackColor,
-                ),
-                if (showPercentage) ...[
-                  const SizedBox(width: 8),
-                  buildPercentLabel(),
-                ],
+                if (includeRing)
+                  M3EProgressIndicator.circular(
+                    key: const ValueKey('venire_image_load_circular_indicator'),
+                    value: value,
+                    size: compact ? 16 : 22,
+                    strokeWidth: compact ? 2.2 : 2.8,
+                    color: active,
+                    trackColor: track,
+                  ),
+                if (includeRing && digits != null) const SizedBox(width: 8),
+                ?digits,
               ],
             ),
-            SizedBox(height: compact ? 6 : 8),
-            SizedBox(
-              width: wavyWidth,
-              child: M3EProgressIndicator.linearWavy(
-                key: const ValueKey('venire_image_load_wavy_indicator'),
-                value: progress,
-                color: activeColor,
-                trackColor: trackColor,
-              ),
-            ),
+            const SizedBox(height: 6),
           ],
-        ),
+          SizedBox(
+            width: compact ? 76 : 112,
+            child: M3EProgressIndicator.linearWavy(
+              key: const ValueKey('venire_image_load_wavy_indicator'),
+              value: value,
+              color: active,
+              trackColor: track,
+            ),
+          ),
+        ],
       ),
-      VenireImageLoadIndicatorStyle.wavyBar => buildPill(
-        radius: compact ? 14 : 18,
-        child: Column(
+    );
+
+    Widget morph() => M3ELoadingIndicator(
+      size: compact ? 26 : 36,
+      color: active,
+    );
+
+    final indicator = switch (indicatorStyle) {
+      VenireImageLoadIndicatorStyle.wavyRing => ring(wavy: true),
+      VenireImageLoadIndicatorStyle.circularRing => ring(wavy: false),
+      VenireImageLoadIndicatorStyle.wavyAndCircularPercent =>
+        bar(includeRing: true),
+      VenireImageLoadIndicatorStyle.wavyBar => bar(includeRing: false),
+      VenireImageLoadIndicatorStyle.percentOnly => pill(digits ?? morph()),
+      VenireImageLoadIndicatorStyle.morphShape => pill(
+        Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (showPercentage) ...[
-              buildPercentLabel(),
-              SizedBox(height: compact ? 5 : 6),
-            ],
-            SizedBox(
-              width: wavyWidth,
-              child: M3EProgressIndicator.linearWavy(
-                key: const ValueKey('venire_image_load_wavy_indicator'),
-                value: progress,
-                color: activeColor,
-                trackColor: trackColor,
-              ),
-            ),
+            morph(),
+            if (digits != null) ...[const SizedBox(width: 6), digits],
           ],
         ),
       ),
-      VenireImageLoadIndicatorStyle.circularRing => buildPill(
-        radius: 999,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            M3EProgressIndicator.circular(
-              key: const ValueKey('venire_image_load_circular_indicator'),
-              value: progress,
-              size: ringSize,
-              strokeWidth: ringStroke,
-              color: activeColor,
-              trackColor: trackColor,
-            ),
-            if (showPercentage) ...[
-              const SizedBox(width: 8),
-              buildPercentLabel(),
-            ],
-          ],
-        ),
-      ),
-      VenireImageLoadIndicatorStyle.percentOnly => buildPill(
-        radius: 999,
-        child: buildPercentLabel(),
-      ),
-      VenireImageLoadIndicatorStyle.morphShape =>
-        compact
-            ? buildPill(
-                radius: 999,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: M3ELoadingIndicator(
-                        color: activeColor,
-                        size: 16,
-                      ),
-                    ),
-                    if (showPercentage) ...[
-                      const SizedBox(width: 6),
-                      buildPercentLabel(),
-                    ],
-                  ],
-                ),
-              )
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const M3ELoadingIndicator(
-                    variant: M3ELoadingIndicatorVariant.contained,
-                  ),
-                  if (showPercentage) ...[
-                    const SizedBox(height: 6),
-                    buildPill(radius: 999, child: buildPercentLabel()),
-                  ],
-                ],
-              ),
     };
+
+    return Semantics.fromProperties(
+      container: true,
+      excludeSemantics: true,
+      properties: percent == null
+          ? const SemanticsProperties()
+          : SemanticsProperties(
+              role: ui.SemanticsRole.progressBar,
+              minValue: '0',
+              maxValue: '100',
+              value: '$percent%',
+            ),
+      child: TickerMode(enabled: moving, child: indicator),
+    );
+  }
+}
+
+/// One retargetable tween keeps fast chunk updates from stacking old labels.
+class _LoadPercentage extends StatelessWidget {
+  const _LoadPercentage({
+    required this.percent,
+    required this.compact,
+    required this.color,
+    required this.accent,
+    required this.animate,
+  });
+
+  final int percent;
+  final bool compact;
+  final Color color;
+  final Color accent;
+  final bool animate;
+
+  @override
+  Widget build(BuildContext context) {
+    final motion = VenireMotionTheme.of(context);
+    final style = Theme.of(context).textTheme.titleLarge!.copyWith(
+      fontSize: compact ? 17 : 24,
+      fontWeight: FontWeight.w900,
+      fontFeatures: const [ui.FontFeature.tabularFigures()],
+      color: color,
+      letterSpacing: 0,
+      height: 1,
+    );
+
+    Widget label(int amount) => Text.rich(
+      TextSpan(
+        text: '$amount',
+        children: [
+          TextSpan(
+            text: '%',
+            style: TextStyle(
+              fontSize: compact ? 11 : 15,
+              fontWeight: FontWeight.w800,
+              color: accent,
+            ),
+          ),
+        ],
+      ),
+      key: const ValueKey('venire_image_load_percent_text'),
+      style: style,
+      maxLines: 1,
+      textDirection: TextDirection.ltr,
+    );
+
+    if (!animate || percent == 100 || percent == 0) return label(percent);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: percent.toDouble()),
+      duration: motion.effectiveEffects(context),
+      curve: motion.effectsCurve,
+      builder: (_, value, _) => label(value.round()),
+    );
   }
 }
 

@@ -4,14 +4,14 @@ import 'package:venire_design_system/venire_design_system.dart';
 
 void main() {
   testWidgets(
-    'Default VenireImageLoadFrameConfig renders wavy bar, circular ring, and percentage',
+    'Default frame centers expressive percentage in one wavy ring',
     (tester) async {
       const defaults = VenireImageLoadFrameConfig();
       expect(defaults.enabled, isTrue);
       expect(defaults.showCenterIndicator, isTrue);
       expect(
         defaults.indicatorStyle,
-        VenireImageLoadIndicatorStyle.wavyAndCircularPercent,
+        VenireImageLoadIndicatorStyle.wavyRing,
       );
       expect(defaults.showPercentage, isTrue);
 
@@ -37,15 +37,18 @@ void main() {
       );
 
       expect(find.byKey(const ValueKey('inner_box')), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('venire_image_load_circular_indicator')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('venire_image_load_wavy_indicator')),
-        findsOneWidget,
-      );
-      expect(find.text('42%'), findsOneWidget);
+      final ring = find.byKey(const ValueKey('venire_image_load_wavy_ring'));
+      expect(find.byType(M3EProgressIndicator), findsOneWidget);
+      final indicator = tester.widget<M3EProgressIndicator>(ring);
+      expect(indicator.wavelength, isNotNull);
+      expect(indicator.value, 0.42);
+      final digits = find.text('42%');
+      expect(tester.getCenter(digits), tester.getCenter(ring));
+      final label = tester.widget<Text>(digits);
+      final suffix = (label.textSpan! as TextSpan).children!.single as TextSpan;
+      expect(suffix.text, '%');
+      expect(suffix.style!.fontSize, lessThan(label.style!.fontSize!));
+      expect(suffix.style!.color, isNot(label.style!.color));
     },
   );
 
@@ -173,13 +176,16 @@ void main() {
     expect(find.text('75%'), findsOneWidget);
   });
 
-  testWidgets('VenireImageLoadProgressBadge renders wavy, circular, and percent',
+  testWidgets('Legacy double indicator remains selectable',
       (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
           body: Center(
-            child: VenireImageLoadProgressBadge(progress: 0.88),
+            child: VenireImageLoadProgressBadge(
+              progress: 0.88,
+              indicatorStyle: VenireImageLoadIndicatorStyle.wavyAndCircularPercent,
+            ),
           ),
         ),
       ),
@@ -194,5 +200,51 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('88%'), findsOneWidget);
+  });
+
+  testWidgets('Corner badge follows progress and reduced motion', (tester) async {
+    Future<void> pump(double? value, {bool animate = true}) =>
+        tester.pumpWidget(MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(disableAnimations: !animate),
+            child: Center(
+              child: SizedBox(
+                width: 200,
+                height: 120,
+                child: VenireImageLoadFrame(
+                  enabled: false,
+                  showBadgeWhenDisabled: true,
+                  progress: value,
+                  child: const SizedBox.expand(),
+                ),
+              ),
+            ),
+          ),
+        ));
+    final ring = find.byKey(const ValueKey('venire_image_load_wavy_ring'));
+    final digits = find.byKey(const ValueKey('venire_image_load_percent_text'));
+    for (final value in [null, double.nan, double.infinity]) {
+      await pump(value);
+      expect(tester.widget<M3EProgressIndicator>(ring).value, isNull);
+      expect(digits, findsNothing);
+      expect(find.text('--%'), findsNothing);
+    }
+    await pump(0.25);
+    expect(tester.getCenter(find.text('25%')), tester.getCenter(ring));
+    final frame = tester.getRect(find.byType(VenireImageLoadFrame));
+    final badge = tester.getRect(find.byType(VenireImageLoadProgressBadge));
+    expect(badge.bottomRight, frame.bottomRight - const Offset(10, 10));
+    await pump(0.75);
+    await tester.pump(const Duration(milliseconds: 60));
+    final span = tester.widget<Text>(digits).textSpan!;
+    final intermediate = int.parse(span.toPlainText().replaceAll('%', ''));
+    expect(intermediate, inExclusiveRange(25, 75));
+    await pump(0.93, animate: false);
+    expect(find.text('93%'), findsOneWidget);
+    expect(TickerMode.of(tester.element(ring)), isFalse);
+    await pump(1.2);
+    expect(find.text('100%'), findsOneWidget);
+    await pump(-1);
+    expect(find.text('0%'), findsOneWidget);
   });
 }
