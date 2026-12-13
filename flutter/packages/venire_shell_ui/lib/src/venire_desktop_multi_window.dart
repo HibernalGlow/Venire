@@ -37,15 +37,28 @@ bool get isVenireDesktopWindowingAvailable {
 void runVenireApp({
   required String title,
   required List<VenireUiModule> modules,
+  List<VenireUiModule> embeddedModules = const [],
   String? preferredEntryModuleId,
   VenirePalettePreset initialPreset = VenirePalettePreset.system,
+  String initialThemePackId = ExpressiveThemePack.packId,
   Color? customSeedColor,
   bool amoledBlack = false,
+  bool initialUseDynamicColor = true,
   VenireMotionTier initialMotionTier = VenireMotionTier.rich,
   VenireRefreshStyle initialRefreshStyle = VenireRefreshStyle.auto,
   ThemeMode initialThemeMode = ThemeMode.dark,
+  ValueChanged<VenirePalettePreset>? onPresetChanged,
+  ValueChanged<String>? onThemePackIdChanged,
+  ValueChanged<ThemeMode>? onThemeModeChanged,
+  ValueChanged<bool>? onAmoledBlackChanged,
+  ValueChanged<bool>? onUseDynamicColorChanged,
   ValueChanged<VenireMotionTier>? onMotionTierChanged,
   ValueChanged<VenireRefreshStyle>? onRefreshStyleChanged,
+  Locale? locale,
+  List<Locale>? supportedLocales,
+  Iterable<LocalizationsDelegate<dynamic>>? localizationsDelegates,
+  GlobalKey<NavigatorState>? navigatorKey,
+  Widget Function(Widget child)? primaryWindowWrapper,
   bool openAllDesktopWindowsOnStart = false,
 }) {
   WidgetsFlutterBinding.ensureInitialized();
@@ -62,15 +75,28 @@ void runVenireApp({
       VenireDesktopMultiWindowApp(
         title: title,
         modules: modules,
+        embeddedModules: embeddedModules,
         preferredEntryModuleId: effectiveEntry,
         initialPreset: initialPreset,
+        initialThemePackId: initialThemePackId,
         customSeedColor: customSeedColor,
         amoledBlack: amoledBlack,
+        initialUseDynamicColor: initialUseDynamicColor,
         initialMotionTier: initialMotionTier,
         initialRefreshStyle: initialRefreshStyle,
         initialThemeMode: initialThemeMode,
+        onPresetChanged: onPresetChanged,
+        onThemePackIdChanged: onThemePackIdChanged,
+        onThemeModeChanged: onThemeModeChanged,
+        onAmoledBlackChanged: onAmoledBlackChanged,
+        onUseDynamicColorChanged: onUseDynamicColorChanged,
         onMotionTierChanged: onMotionTierChanged,
         onRefreshStyleChanged: onRefreshStyleChanged,
+        locale: locale,
+        supportedLocales: supportedLocales,
+        localizationsDelegates: localizationsDelegates,
+        navigatorKey: navigatorKey,
+        primaryWindowWrapper: primaryWindowWrapper,
         openAllModulesOnStart: openAllDesktopWindowsOnStart,
       ),
     );
@@ -81,15 +107,27 @@ void runVenireApp({
     VenireApp(
       title: title,
       modules: modules,
+      embeddedModules: embeddedModules,
       preferredEntryModuleId: effectiveEntry,
       initialPreset: initialPreset,
+      initialThemePackId: initialThemePackId,
       customSeedColor: customSeedColor,
       amoledBlack: amoledBlack,
+      initialUseDynamicColor: initialUseDynamicColor,
       initialMotionTier: initialMotionTier,
       initialRefreshStyle: initialRefreshStyle,
       initialThemeMode: initialThemeMode,
+      onPresetChanged: onPresetChanged,
+      onThemePackIdChanged: onThemePackIdChanged,
+      onThemeModeChanged: onThemeModeChanged,
+      onAmoledBlackChanged: onAmoledBlackChanged,
+      onUseDynamicColorChanged: onUseDynamicColorChanged,
       onMotionTierChanged: onMotionTierChanged,
       onRefreshStyleChanged: onRefreshStyleChanged,
+      locale: locale,
+      supportedLocales: supportedLocales,
+      localizationsDelegates: localizationsDelegates,
+      navigatorKey: navigatorKey,
       androidTaskModuleId: routeEntry,
     ),
   );
@@ -166,29 +204,55 @@ class VenireDesktopMultiWindowApp extends StatefulWidget {
     super.key,
     required this.title,
     required this.modules,
+    this.embeddedModules = const [],
     this.preferredEntryModuleId,
     this.initialPreset = VenirePalettePreset.system,
+    this.initialThemePackId = ExpressiveThemePack.packId,
     this.customSeedColor,
     this.amoledBlack = false,
+    this.initialUseDynamicColor = true,
     this.initialMotionTier = VenireMotionTier.rich,
     this.initialRefreshStyle = VenireRefreshStyle.auto,
     this.initialThemeMode = ThemeMode.dark,
+    this.onPresetChanged,
+    this.onThemePackIdChanged,
+    this.onThemeModeChanged,
+    this.onAmoledBlackChanged,
+    this.onUseDynamicColorChanged,
     this.onMotionTierChanged,
     this.onRefreshStyleChanged,
+    this.locale,
+    this.supportedLocales,
+    this.localizationsDelegates,
+    this.navigatorKey,
+    this.primaryWindowWrapper,
     this.openAllModulesOnStart = false,
   });
 
   final String title;
   final List<VenireUiModule> modules;
+  final List<VenireUiModule> embeddedModules;
   final String? preferredEntryModuleId;
   final VenirePalettePreset initialPreset;
+  final String initialThemePackId;
   final Color? customSeedColor;
   final bool amoledBlack;
+  final bool initialUseDynamicColor;
   final VenireMotionTier initialMotionTier;
   final VenireRefreshStyle initialRefreshStyle;
   final ThemeMode initialThemeMode;
+  final ValueChanged<VenirePalettePreset>? onPresetChanged;
+  final ValueChanged<String>? onThemePackIdChanged;
+  final ValueChanged<ThemeMode>? onThemeModeChanged;
+  final ValueChanged<bool>? onAmoledBlackChanged;
+  final ValueChanged<bool>? onUseDynamicColorChanged;
   final ValueChanged<VenireMotionTier>? onMotionTierChanged;
   final ValueChanged<VenireRefreshStyle>? onRefreshStyleChanged;
+  final Locale? locale;
+  final List<Locale>? supportedLocales;
+  final Iterable<LocalizationsDelegate<dynamic>>? localizationsDelegates;
+  final GlobalKey<NavigatorState>? navigatorKey;
+  final Widget Function(Widget child)? primaryWindowWrapper;
   final bool openAllModulesOnStart;
 
   @override
@@ -205,23 +269,35 @@ class _VenireDesktopMultiWindowAppState
   final Map<String, VenireShellController> _shellControllers = {};
 
   late VenirePalettePreset _preset;
+  late String _themePackId;
   late ThemeMode _themeMode;
+  late bool _amoledBlack;
+  late bool _useDynamicColor;
   late VenireMotionTier _motionTier;
   late VenireRefreshStyle _refreshStyle;
+  late String _primaryModuleId;
   late String _focusedModuleId;
 
   @override
   void initState() {
     super.initState();
     _preset = widget.initialPreset;
+    _themePackId = widget.initialThemePackId;
     _themeMode = widget.initialThemeMode;
+    _amoledBlack = widget.amoledBlack;
+    _useDynamicColor = widget.initialUseDynamicColor;
     _motionTier = widget.initialMotionTier;
     _refreshStyle = widget.initialRefreshStyle;
+    final preferredEntry = widget.preferredEntryModuleId;
     _registry = VenireModuleRegistry(
-      widget.modules,
-      preferredEntryModuleId: widget.preferredEntryModuleId,
+      [...widget.modules, ...widget.embeddedModules],
+      preferredEntryModuleId:
+          widget.modules.any((module) => module.descriptor.id == preferredEntry)
+          ? preferredEntry
+          : widget.modules.first.descriptor.id,
     );
-    _focusedModuleId = _registry.activeModuleId;
+    _primaryModuleId = _registry.activeModuleId;
+    _focusedModuleId = _primaryModuleId;
     _dispatcher = _MultiWindowCapabilityDispatcher(
       registry: _registry,
       onModuleActivated: openOrFocusModuleWindow,
@@ -284,19 +360,27 @@ class _VenireDesktopMultiWindowAppState
   VenireShellController _createShellControllerFor(String windowModuleId) {
     return VenireShellController(
       modules: widget.modules,
+      embeddedModules: widget.embeddedModules,
       activeModuleId: windowModuleId,
       statusOf: _registry.statusOf,
       switchToModule: openOrFocusModuleWindow,
       themeMode: _themeMode,
       preset: _preset,
+      themePackId: _themePackId,
+      amoledBlack: _amoledBlack,
+      useDynamicColor: _useDynamicColor,
       motionTier: _motionTier,
       refreshStyle: _refreshStyle,
       setThemeMode: _setThemeMode,
       setPreset: _setPreset,
+      setThemePackId: _setThemePackId,
+      setAmoledBlack: _setAmoledBlack,
+      setUseDynamicColor: _setUseDynamicColor,
       setMotionTier: _setMotionTier,
       setRefreshStyle: _setRefreshStyle,
       windowService: _windowService,
       ensureModuleInitialized: _ensureModuleInitialized,
+      lastErrorOf: _registry.lastErrorOf,
       dispatcher: _registry,
     );
   }
@@ -368,6 +452,7 @@ class _VenireDesktopMultiWindowAppState
       _themeMode = mode;
       _syncAllShellControllers();
     });
+    widget.onThemeModeChanged?.call(mode);
   }
 
   void _setPreset(VenirePalettePreset preset) {
@@ -376,6 +461,53 @@ class _VenireDesktopMultiWindowAppState
       _preset = preset;
       _syncAllShellControllers();
     });
+    widget.onPresetChanged?.call(preset);
+  }
+
+  void _setThemePackId(String packId) {
+    if (_themePackId == packId) return;
+    var presetChanged = false;
+    setState(() {
+      _themePackId = packId;
+      if (packId == ExpressiveThemePack.packId &&
+          _preset == VenirePalettePreset.energy) {
+        _preset = _useDynamicColor
+            ? VenirePalettePreset.system
+            : VenirePalettePreset.ptiloSage;
+        presetChanged = true;
+      }
+      _syncAllShellControllers();
+    });
+    widget.onThemePackIdChanged?.call(packId);
+    if (presetChanged) {
+      widget.onPresetChanged?.call(_preset);
+    }
+  }
+
+  void _setAmoledBlack(bool enabled) {
+    if (_amoledBlack == enabled) return;
+    setState(() {
+      _amoledBlack = enabled;
+      _syncAllShellControllers();
+    });
+    widget.onAmoledBlackChanged?.call(enabled);
+  }
+
+  void _setUseDynamicColor(bool enabled) {
+    if (_useDynamicColor == enabled) return;
+    var presetChanged = false;
+    setState(() {
+      _useDynamicColor = enabled;
+      if (enabled && _preset == VenirePalettePreset.energy) {
+        _preset = VenirePalettePreset.system;
+        presetChanged = true;
+      }
+      _syncAllShellControllers();
+    });
+    widget.onUseDynamicColorChanged?.call(enabled);
+    if (presetChanged) {
+      widget.onPresetChanged?.call(_preset);
+    }
   }
 
   void _setMotionTier(VenireMotionTier tier) {
@@ -405,10 +537,16 @@ class _VenireDesktopMultiWindowAppState
         switchToModule: openOrFocusModuleWindow,
         themeMode: _themeMode,
         preset: _preset,
+        themePackId: _themePackId,
+        amoledBlack: _amoledBlack,
+        useDynamicColor: _useDynamicColor,
         motionTier: _motionTier,
         refreshStyle: _refreshStyle,
         setThemeMode: _setThemeMode,
         setPreset: _setPreset,
+        setThemePackId: _setThemePackId,
+        setAmoledBlack: _setAmoledBlack,
+        setUseDynamicColor: _setUseDynamicColor,
         setMotionTier: _setMotionTier,
         setRefreshStyle: _setRefreshStyle,
         ensureModuleInitialized: _ensureModuleInitialized,
@@ -436,12 +574,14 @@ class _VenireDesktopMultiWindowAppState
   @override
   Widget build(BuildContext context) {
     return VenireSystemColorsBuilder(
+      enabled: _useDynamicColor,
       builder: (systemColors) {
         final themes = VenireHostThemes.resolve(
           preset: _preset,
+          themePackId: _themePackId,
           systemColors: systemColors,
           customSeedColor: widget.customSeedColor,
-          amoledBlack: widget.amoledBlack,
+          amoledBlack: _amoledBlack,
         );
         return VenireColorScope(
           colors: themes.colors,
@@ -468,52 +608,63 @@ class _VenireDesktopMultiWindowAppState
   }) {
     final module = _findModule(moduleId)!;
     final shellController = _shellControllers[moduleId]!;
+    final isPrimary = moduleId == _primaryModuleId;
+
+    Widget windowContent = VenireShellScope(
+      controller: shellController,
+      child: MaterialApp(
+        navigatorKey: isPrimary ? widget.navigatorKey : null,
+        title: '${module.descriptor.displayName} · ${widget.title}',
+        debugShowCheckedModeBanner: false,
+        themeMode: _themeMode,
+        theme: themes.light,
+        darkTheme: themes.dark,
+        themeAnimationDuration:
+            (_motionTier.isOff || _motionTier.enableThemeCrossFade)
+            ? Duration.zero
+            : VenireMotion.fastEffects,
+        locale: widget.locale,
+        supportedLocales:
+            widget.supportedLocales ?? const <Locale>[Locale('en', 'US')],
+        localizationsDelegates: [
+          const VenirePrismUiLocalizationsDelegate(),
+          ...?widget.localizationsDelegates,
+          ...GlobalMaterialLocalizations.delegates,
+          ...kVenireMaterialUiLocalizationsDelegates,
+        ],
+        builder: (_, child) => VenireMotionScope(
+          tier: _motionTier,
+          child: VenireRefreshStyleScope(
+            style: _refreshStyle,
+            child: VenireExpressiveThemeBridge(
+              child: VenireThemeCrossFade(
+                child: child ?? const SizedBox.shrink(),
+              ),
+            ),
+          ),
+        ),
+        home: VenireWindowPane(
+          title: widget.title,
+          module: module,
+          registry: _registry,
+          dispatcher: _dispatcher,
+          shellController: shellController,
+          onRetry: () => _activateModule(moduleId),
+          enablePlatformMenuBar:
+              !kIsWeb &&
+              defaultTargetPlatform == TargetPlatform.macOS &&
+              moduleId == _focusedModuleId,
+        ),
+      ),
+    );
+    if (isPrimary && widget.primaryWindowWrapper != null) {
+      windowContent = widget.primaryWindowWrapper!(windowContent);
+    }
 
     return Window(
       key: ValueKey('venire_desktop_window_$moduleId'),
       controller: controller,
-      child: VenireShellScope(
-        controller: shellController,
-        child: MaterialApp(
-          title: '${module.descriptor.displayName} · ${widget.title}',
-          debugShowCheckedModeBanner: false,
-          themeMode: _themeMode,
-          theme: themes.light,
-          darkTheme: themes.dark,
-          themeAnimationDuration:
-              (_motionTier.isOff || _motionTier.enableThemeCrossFade)
-              ? Duration.zero
-              : VenireMotion.fastEffects,
-          localizationsDelegates: const [
-            VenirePrismUiLocalizationsDelegate(),
-            ...GlobalMaterialLocalizations.delegates,
-            ...kVenireMaterialUiLocalizationsDelegates,
-          ],
-          builder: (_, child) => VenireMotionScope(
-            tier: _motionTier,
-            child: VenireRefreshStyleScope(
-              style: _refreshStyle,
-              child: VenireExpressiveThemeBridge(
-                child: VenireThemeCrossFade(
-                  child: child ?? const SizedBox.shrink(),
-                ),
-              ),
-            ),
-          ),
-          home: VenireWindowPane(
-            title: widget.title,
-            module: module,
-            registry: _registry,
-            dispatcher: _dispatcher,
-            shellController: shellController,
-            onRetry: () => _activateModule(moduleId),
-            enablePlatformMenuBar:
-                !kIsWeb &&
-                defaultTargetPlatform == TargetPlatform.macOS &&
-                moduleId == _focusedModuleId,
-          ),
-        ),
-      ),
+      child: windowContent,
     );
   }
 }
