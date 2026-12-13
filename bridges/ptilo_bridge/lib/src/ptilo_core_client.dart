@@ -607,6 +607,31 @@ final class PtiloCoreClient
         .toList(growable: false);
   }
 
+  Future<void> addBrowseHistory({
+    required int workId,
+    String workType = 'illust',
+    String title = '',
+    int authorId = 0,
+    String authorName = '',
+    String coverUrl = '',
+    int pageCount = 1,
+    List<String> tags = const [],
+    String sourceId = 'pixiv',
+  }) async {
+    final resp = await transport.invoke('history.add', {
+      'workId': workId,
+      'workType': workType,
+      'title': title,
+      'authorId': authorId,
+      'authorName': authorName,
+      'coverUrl': coverUrl,
+      'pageCount': pageCount,
+      'tags': tags,
+      'sourceId': sourceId,
+    });
+    _ensureOk(resp);
+  }
+
   Future<void> clearBrowseHistory() async {
     final resp = await transport.invoke('history.clear');
     _ensureOk(resp);
