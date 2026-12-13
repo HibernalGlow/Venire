@@ -193,12 +193,13 @@ class _VenireSettingsHorizontalPagerState
         final disableAnim =
             widget.instantTransitions ||
             MediaQuery.disableAnimationsOf(context);
+        final spec = ctx.venireMotionRole(VenireMotionRole.surfaceBento);
         unawaited(
           Scrollable.ensureVisible(
             ctx,
             alignment: 0.5,
-            duration: disableAnim ? Duration.zero : VenireMotion.fastEffects,
-            curve: Curves.easeOutCubic,
+            duration: disableAnim ? Duration.zero : spec.duration,
+            curve: spec.curve,
           ),
         );
       }
@@ -282,23 +283,23 @@ class _VenireSettingsHorizontalPagerState
     if (!widget.expand) {
       final disableAnim =
           widget.instantTransitions || MediaQuery.disableAnimationsOf(context);
+      final inlineChild = KeyedSubtree(
+        key: ValueKey('settings_pager_inline_${widget.pages[safeIndex].id}'),
+        child: widget.pages[safeIndex].buildContent(context),
+      );
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (widget.pages.length > 1 || widget.trailingHeaderAction != null)
             _buildHeader(context),
-          AnimatedSwitcher(
-            duration: disableAnim ? Duration.zero : VenireMotion.fastEffects,
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            child: KeyedSubtree(
-              key: ValueKey(
-                'settings_pager_inline_${widget.pages[safeIndex].id}',
-              ),
-              child: widget.pages[safeIndex].buildContent(context),
+          if (disableAnim)
+            inlineChild
+          else
+            VenireAutoMotion(
+              role: VenireMotionRole.surfaceBento,
+              child: inlineChild,
             ),
-          ),
         ],
       );
     }

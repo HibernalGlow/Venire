@@ -138,10 +138,6 @@ class _VenireSettingStickyOutlineBarState
                   ? 16
                   : 999,
             );
-            final rawScale = MediaQuery.textScalerOf(context).scale(16) / 16;
-            final pillMediaQuery = MediaQuery.of(context).copyWith(
-              textScaler: TextScaler.linear(rawScale.clamp(1.0, 1.15)),
-            );
             final activeIcon = _buildSpecIcon(
               context,
               activeSpec,
@@ -158,8 +154,9 @@ class _VenireSettingStickyOutlineBarState
                   )
                 : baseFill;
 
-            final pill = MediaQuery(
-              data: pillMediaQuery,
+            final pill = MediaQuery.withClampedTextScaling(
+              minScaleFactor: 1.0,
+              maxScaleFactor: 1.15,
               child: VenireElasticPress(
                 child: Semantics(
                   button: true,
@@ -261,7 +258,8 @@ class _VenireSettingStickyOutlineBarState
                                                   end: Offset.zero,
                                                 ).chain(
                                                   CurveTween(
-                                                    curve: Curves.easeOutCubic,
+                                                    curve: VenireMotion
+                                                        .standardSpatialCurve,
                                                   ),
                                                 ),
                                               ),

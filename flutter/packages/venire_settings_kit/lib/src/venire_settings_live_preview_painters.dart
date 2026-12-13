@@ -13,9 +13,9 @@ class VenirePreviewTogglePipBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final duration = VenireMotionScope.isOff(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 160);
+    final duration = context
+        .venireMotionRole(VenireMotionRole.surfaceBento)
+        .duration;
     return AnimatedContainer(
       duration: duration,
       width: 18,

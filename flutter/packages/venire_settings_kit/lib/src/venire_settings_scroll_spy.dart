@@ -311,8 +311,8 @@ class VenireSettingPageScrollSpyController extends ChangeNotifier {
           } else {
             await pos.animateTo(
               targetPixels,
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
+              duration: VenireMotion.defaultEffects,
+              curve: VenireMotion.standardSpatialCurve,
             );
           }
           await Future<void>.delayed(const Duration(milliseconds: 16));
@@ -322,13 +322,11 @@ class VenireSettingPageScrollSpyController extends ChangeNotifier {
     }
 
     if (targetCtx != null && targetCtx.mounted) {
-      final disableAnim =
-          instantTransitions || MediaQuery.disableAnimationsOf(targetCtx);
+      final spec = targetCtx.venireMotionRole(VenireMotionRole.surfaceBento);
+      final disableAnim = instantTransitions || spec.isInstant;
       await Scrollable.ensureVisible(
         targetCtx,
-        duration: disableAnim
-            ? Duration.zero
-            : const Duration(milliseconds: 320),
+        duration: disableAnim ? Duration.zero : VenireMotion.sidebarTransition,
         curve: VenireMotion.standardSpatialCurve,
         alignment: 0.06,
       );
@@ -542,8 +540,10 @@ class VenireSettingSectionAnchor extends StatelessWidget {
         builder: (context, highlightedId, _) {
           final highlighted = highlightedId == resolvedId;
           return AnimatedContainer(
-            duration: disableAnim ? Duration.zero : VenireMotion.defaultEffects,
-            curve: Curves.easeOutCubic,
+            duration: disableAnim
+                ? Duration.zero
+                : context.venireMotionRole(VenireMotionRole.surfaceBento).duration,
+            curve: context.venireMotionRole(VenireMotionRole.surfaceBento).curve,
             padding: highlighted ? highlightPadding : EdgeInsets.zero,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(borderRadius),
