@@ -92,7 +92,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(activeId, 'booruflow');
-      expect(find.text('BooruFlow'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('venire_sidebar_workspace_header')),
+          matching: find.text('BooruFlow'),
+        ),
+        findsOneWidget,
+      );
 
       // Tap workspace header to open popover and select Unified
       await tester.tap(
