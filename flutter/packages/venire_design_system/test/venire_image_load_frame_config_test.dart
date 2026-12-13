@@ -241,7 +241,7 @@ void main() {
     expect(intermediate, inExclusiveRange(25, 75));
     await pump(0.93, animate: false);
     expect(find.text('93%'), findsOneWidget);
-    expect(TickerMode.of(tester.element(ring)), isFalse);
+    expect(TickerMode.valuesOf(tester.element(ring)).enabled, isFalse);
     await pump(1.2);
     expect(find.text('100%'), findsOneWidget);
     await pump(-1);
