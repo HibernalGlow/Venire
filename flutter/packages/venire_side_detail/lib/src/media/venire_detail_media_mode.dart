@@ -29,23 +29,28 @@ class VenireSideDetailConfig {
     this.mediaMode = VenireDetailMediaMode.auto,
     this.tabsPlacement = VenireDetailTabsPlacement.overlay,
     this.imageLoadFrame = const VenireImageLoadFrameConfig(),
+    this.wheelScrollsHorizontally = true,
   });
 
   final double tabsMinWidth;
   final VenireDetailMediaMode mediaMode;
   final VenireDetailTabsPlacement tabsPlacement;
   final VenireImageLoadFrameConfig imageLoadFrame;
+  final bool wheelScrollsHorizontally;
 
   VenireSideDetailConfig copyWith({
     double? tabsMinWidth,
     VenireDetailMediaMode? mediaMode,
     VenireDetailTabsPlacement? tabsPlacement,
     VenireImageLoadFrameConfig? imageLoadFrame,
+    bool? wheelScrollsHorizontally,
   }) => VenireSideDetailConfig(
     tabsMinWidth: tabsMinWidth ?? this.tabsMinWidth,
     mediaMode: mediaMode ?? this.mediaMode,
     tabsPlacement: tabsPlacement ?? this.tabsPlacement,
     imageLoadFrame: imageLoadFrame ?? this.imageLoadFrame,
+    wheelScrollsHorizontally:
+        wheelScrollsHorizontally ?? this.wheelScrollsHorizontally,
   );
 }
 

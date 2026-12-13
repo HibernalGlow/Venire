@@ -240,6 +240,23 @@ Future<VenireSideDetailAppearance?> showVenireSideDetailCustomizeSheet(
                     emit();
                   },
                 ),
+                VenireSwitchListTile(
+                  key: const ValueKey(
+                    'venire_side_detail_wheel_horizontal_switch',
+                  ),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('图片上滚轮横向滚动'),
+                  subtitle: const Text('在多图画布上滚动滚轮时横向切页；图片外仍滚动详情页'),
+                  value: config.wheelScrollsHorizontally,
+                  onChanged: (v) {
+                    setState(
+                      () => config = config.copyWith(
+                        wheelScrollsHorizontally: v,
+                      ),
+                    );
+                    emit();
+                  },
+                ),
                 const SizedBox(height: 12),
                 Text(VenireImageLoadSettings.title(ctx), style: tt.labelLarge),
                 const SizedBox(height: 8),

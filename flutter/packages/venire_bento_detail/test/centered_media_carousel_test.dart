@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venire_bento_detail/venire_bento_detail.dart';
@@ -13,6 +14,7 @@ Widget _host({
   int? activePage,
   double width = 400,
   MediaCarouselLayout layout = MediaCarouselLayout.centered,
+  bool wheelScrollsHorizontally = true,
   ValueChanged<int>? onPageChanged,
   ValueChanged<int>? onPageTap,
 }) => MaterialApp(
@@ -27,6 +29,7 @@ Widget _host({
         initialPage: initialPage,
         activePage: activePage,
         layout: layout,
+        wheelScrollsHorizontally: wheelScrollsHorizontally,
         showThumbnailStrip: false,
         focusBeforeOpen: true,
         onPageChanged: onPageChanged,
@@ -231,6 +234,58 @@ void main() {
       await tester.pumpAndSettle();
       expect(_activePage(0), findsOneWidget);
       expect(find.text('0'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'vertical mouse wheel scrolls carousel horizontally when enabled and ignores when disabled',
+    (tester) async {
+      final changes = <int>[];
+      await tester.pumpWidget(
+        _host(
+          count: 4,
+          initialPage: 0,
+          wheelScrollsHorizontally: true,
+          onPageChanged: changes.add,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(_activePage(0), findsOneWidget);
+
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          position: tester.getCenter(find.byKey(_viewport)),
+          scrollDelta: const Offset(0, 200),
+          kind: PointerDeviceKind.mouse,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(changes, isNotEmpty);
+      expect(_activePage(0), findsNothing);
+
+      changes.clear();
+      await tester.pumpWidget(
+        _host(
+          count: 4,
+          initialPage: 0,
+          mediaKey: 'disabled',
+          wheelScrollsHorizontally: false,
+          onPageChanged: changes.add,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(_activePage(0), findsOneWidget);
+
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          position: tester.getCenter(find.byKey(_viewport)),
+          scrollDelta: const Offset(0, 200),
+          kind: PointerDeviceKind.mouse,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(changes, isEmpty);
+      expect(_activePage(0), findsOneWidget);
     },
   );
 }

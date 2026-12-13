@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
@@ -23,6 +24,7 @@ class CenteredMediaCarousel extends StatefulWidget {
     this.activePage,
     this.focusBeforeOpen = false,
     this.layout = MediaCarouselLayout.centered,
+    this.wheelScrollsHorizontally = true,
   });
 
   const CenteredMediaCarousel.leading({
@@ -36,6 +38,7 @@ class CenteredMediaCarousel extends StatefulWidget {
     this.onPageChanged,
     this.activePage,
     this.focusBeforeOpen = false,
+    this.wheelScrollsHorizontally = true,
   }) : layout = MediaCarouselLayout.leading;
 
   final int pageCount;
@@ -43,6 +46,7 @@ class CenteredMediaCarousel extends StatefulWidget {
   final MediaCarouselLayout layout;
   final int? activePage;
   final bool focusBeforeOpen;
+  final bool wheelScrollsHorizontally;
   final Widget Function(BuildContext context, int index, bool active)
   pageBuilder;
   final int initialPage;
@@ -161,6 +165,29 @@ class _CenteredMediaCarouselState extends State<CenteredMediaCarousel> {
     widget.onPageTap?.call(index);
   }
 
+  void _handlePointerSignal(PointerSignalEvent event) {
+    if (!widget.wheelScrollsHorizontally ||
+        _count <= 1 ||
+        event is! PointerScrollEvent) {
+      return;
+    }
+    final delta = event.scrollDelta;
+    if (delta.dy == 0 || delta.dy.abs() <= delta.dx.abs()) {
+      return;
+    }
+    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+      if (!_carouselController.hasClients) return;
+      final position = _carouselController.position;
+      final nextOffset = (position.pixels + delta.dy).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      );
+      if (nextOffset != position.pixels) {
+        position.jumpTo(nextOffset);
+      }
+    });
+  }
+
   Widget _buildCarousel(BuildContext context) {
     final children = [
       for (var i = 0; i < _count; i++)
@@ -170,17 +197,20 @@ class _CenteredMediaCarouselState extends State<CenteredMediaCarousel> {
               widget.pageBuilder(context, i, i == focusedIndex),
         ),
     ];
-    return VenireExpressiveCarousel(
-      key: const ValueKey('venire_shared_expressive_media_carousel'),
-      children: children,
-      layout: VenireCarouselLayout.multiBrowse,
-      flexWeights: _weights,
-      controller: _carouselController,
-      consumeMaxWeight: true,
-      itemSnapping: true,
-      enableSplash: widget.onPageTap != null || widget.focusBeforeOpen,
-      onFocusedIndexChanged: _handleFocusedIndex,
-      onTap: _handleTap,
+    return Listener(
+      onPointerSignal: _handlePointerSignal,
+      child: VenireExpressiveCarousel(
+        key: const ValueKey('venire_shared_expressive_media_carousel'),
+        children: children,
+        layout: VenireCarouselLayout.multiBrowse,
+        flexWeights: _weights,
+        controller: _carouselController,
+        consumeMaxWeight: true,
+        itemSnapping: true,
+        enableSplash: widget.onPageTap != null || widget.focusBeforeOpen,
+        onFocusedIndexChanged: _handleFocusedIndex,
+        onTap: _handleTap,
+      ),
     );
   }
 

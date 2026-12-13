@@ -308,6 +308,7 @@ class _VenireDetailMediaViewState extends State<VenireDetailMediaView>
           activePage: _page,
           focusBeforeOpen: widget.focusBeforeOpen,
           showThumbnailStrip: false,
+          wheelScrollsHorizontally: widget.config.wheelScrollsHorizontally,
           onPageChanged: _select,
           onPageTap: widget.onOpenPage,
           pageBuilder: (ctx, i, active) => Semantics(
