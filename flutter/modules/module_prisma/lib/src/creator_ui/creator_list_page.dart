@@ -468,11 +468,12 @@ class _CreatorListPageState extends State<CreatorListPage> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
     final tabs = _buildTabOptions();
     final actions = _buildActionSpecs();
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       backgroundColor: scheme.surface,
       body: VenireTopEdgeRefresh(
         onRefresh: () async {

@@ -141,6 +141,26 @@ Future<void> _search(WidgetTester tester, String text) async {
 }
 
 void main() {
+  testWidgets('keyboard animation keeps the creator grid stable', (
+    tester,
+  ) async {
+    final catalog = _FakeCatalog();
+    await _pumpCatalog(tester, catalog, []);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.tap(find.byType(EditableText));
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isTrue);
+    final calls = catalog.calls.length;
+    final grid = find.byType(CustomScrollView);
+    final size = tester.getSize(grid);
+    for (final height in [90.0, 180.0, 270.0, 90.0, 0.0]) {
+      tester.view.viewInsets = FakeViewPadding(bottom: height);
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(tester.getSize(grid), size);
+    }
+    expect(catalog.calls, hasLength(calls));
+  });
+
   testWidgets('search returns works alongside creators', (tester) async {
     final catalog = _FakeCatalog();
     final opened = <MediaWork>[];

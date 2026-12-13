@@ -190,6 +190,7 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
         : _page;
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
