@@ -108,7 +108,8 @@ List<Color> venireExpressiveAccentPalette(ColorScheme scheme) {
       : const Color(0xFFD07A5B);
   final teal = shift(-72, satFactor: 1.05);
   final secondary =
-      tooClose(scheme.secondary, primary) || tooClose(scheme.secondary, tertiary)
+      tooClose(scheme.secondary, primary) ||
+          tooClose(scheme.secondary, tertiary)
       ? shift(155)
       : scheme.secondary;
   final rose = Color.lerp(scheme.error, primary, 0.25) ?? scheme.error;
@@ -130,6 +131,7 @@ class VenirePreviewLead {
     required this.color,
     required this.isOrphan,
     this.isVertical = false,
+    this.railX,
   });
 
   final String id;
@@ -140,6 +142,32 @@ class VenirePreviewLead {
 
   /// 为 true 时表示连接舞台底部与下方 Bento 网格卡片，采用纵向平滑 S 曲线。
   final bool isVertical;
+  final double? railX;
+
+  Path path() {
+    final path = Path()..moveTo(from.dx, from.dy);
+    if (railX case final x?) {
+      // Keep the chamfers entirely inside the gutter, including short runs.
+      final direction = (to.dy - from.dy).sign;
+      final bend = [
+        (x - from.dx).abs() / 2,
+        (x - to.dx).abs() / 2,
+        (to.dy - from.dy).abs() / 2,
+        5.0,
+      ].reduce((a, b) => a < b ? a : b);
+      return path
+        ..lineTo(x + (from.dx - x).sign * bend, from.dy)
+        ..lineTo(x, from.dy + direction * bend)
+        ..lineTo(x, to.dy - direction * bend)
+        ..lineTo(x + (to.dx - x).sign * bend, to.dy)
+        ..lineTo(to.dx, to.dy);
+    }
+    final delta = (to - from) / 2;
+    final control = isVertical ? Offset(0, delta.dy) : Offset(delta.dx, 0);
+    final a = from + control;
+    final b = to - control;
+    return path..cubicTo(a.dx, a.dy, b.dx, b.dy, to.dx, to.dy);
+  }
 
   @override
   bool operator ==(Object other) =>
@@ -149,18 +177,17 @@ class VenirePreviewLead {
       other.to == to &&
       other.color == color &&
       other.isOrphan == isOrphan &&
+      other.railX == railX &&
       other.isVertical == isVertical;
 
   @override
-  int get hashCode => Object.hash(id, from, to, color, isOrphan, isVertical);
+  int get hashCode =>
+      Object.hash(id, from, to, color, isOrphan, isVertical, railX);
 }
 
 /// 透色贝塞尔引线画笔（舞台内实线 + 轻晕光，画面外彩色虚线；支持横向与纵向 S 曲线）。
 class VenirePreviewLeadPainter extends CustomPainter {
-  VenirePreviewLeadPainter({
-    required this.leads,
-    required this.highlight,
-  });
+  VenirePreviewLeadPainter({required this.leads, required this.highlight});
 
   final List<VenirePreviewLead> leads;
   final String? highlight;
@@ -173,33 +200,13 @@ class VenirePreviewLeadPainter extends CustomPainter {
       final lineAlpha = hi ? 0.95 : (hasHighlight ? 0.22 : 0.64);
       final haloAlpha = hi ? 0.20 : (hasHighlight ? 0.04 : 0.10);
       final strokeColor = l.color.withValues(alpha: lineAlpha);
-      final path = Path()..moveTo(l.from.dx, l.from.dy);
-      if (l.isVertical) {
-        final dy = (l.to.dy - l.from.dy) / 2;
-        path.cubicTo(
-          l.from.dx,
-          l.from.dy + dy,
-          l.to.dx,
-          l.to.dy - dy,
-          l.to.dx,
-          l.to.dy,
-        );
-      } else {
-        final dx = (l.to.dx - l.from.dx) / 2;
-        path.cubicTo(
-          l.from.dx + dx,
-          l.from.dy,
-          l.to.dx - dx,
-          l.to.dy,
-          l.to.dx,
-          l.to.dy,
-        );
-      }
+      final path = l.path();
 
       if (l.isOrphan) {
         final dashPaint = Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = hi ? 2.2 : 1.5
+          ..strokeJoin = StrokeJoin.round
           ..strokeCap = StrokeCap.round
           ..color = strokeColor;
         for (final PathMetric m in path.computeMetrics()) {
@@ -211,6 +218,7 @@ class VenirePreviewLeadPainter extends CustomPainter {
         final haloPaint = Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = hi ? 5.5 : 3.8
+          ..strokeJoin = StrokeJoin.round
           ..strokeCap = StrokeCap.round
           ..color = l.color.withValues(alpha: haloAlpha);
         canvas.drawPath(path, haloPaint);
@@ -218,21 +226,14 @@ class VenirePreviewLeadPainter extends CustomPainter {
         final linePaint = Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = hi ? 2.5 : 1.75
+          ..strokeJoin = StrokeJoin.round
           ..strokeCap = StrokeCap.round
           ..color = strokeColor;
         canvas.drawPath(path, linePaint);
       }
 
-      canvas.drawCircle(
-        l.from,
-        hi ? 4.2 : 3.5,
-        Paint()..color = strokeColor,
-      );
-      canvas.drawCircle(
-        l.to,
-        hi ? 3.0 : 2.2,
-        Paint()..color = strokeColor,
-      );
+      canvas.drawCircle(l.from, hi ? 4.2 : 3.5, Paint()..color = strokeColor);
+      canvas.drawCircle(l.to, hi ? 3.0 : 2.2, Paint()..color = strokeColor);
     }
   }
 
@@ -284,6 +285,7 @@ class VenirePreviewDashedBorderPainter extends CustomPainter {
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.6
+      ..strokeJoin = StrokeJoin.round
       ..strokeCap = StrokeCap.round
       ..color = color;
     final path = Path()
