@@ -17,6 +17,7 @@ export 'venire_settings_live_preview_models.dart';
 export 'venire_settings_node_canvas.dart';
 
 part 'venire_settings_preview_editor_card.dart';
+part 'venire_settings_edge_leads.dart';
 part 'venire_settings_preview_layout.dart';
 part 'venire_settings_preview_target.dart';
 
@@ -453,9 +454,19 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
   }
 
   // ---- 共享小组件网格（venire_widget_grid + venire_widget_board）与动态 2D 引线 ----
+  double _edgeGutter = 0;
+  bool _measurePending = false;
+
   void _scheduleMeasure() {
+    if (_measurePending) return;
+    _measurePending = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _narrow || _isCanvas || _isEditingLayout) return;
+      _measurePending = false;
+      if (!mounted ||
+          (_narrow && _edgeGutter == 0) ||
+          _isCanvas ||
+          _isEditingLayout)
+        return;
       final root = _rootKey.currentContext?.findRenderObject() as RenderBox?;
       if (root == null || !root.hasSize) return;
       Rect? rectOf(GlobalKey k) {
@@ -464,6 +475,13 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
         return root.globalToLocal(box.localToGlobal(Offset.zero)) & box.size;
       }
 
+      if (_edgeGutter > 0) {
+        final stage = rectOf(_stageKey);
+        if (stage == null) return;
+        final routed = _routeEdges(root.size, stage, rectOf);
+        if (!listEquals(routed, _leads)) setState(() => _leads = routed);
+        return;
+      }
       final leads = <VenirePreviewLead>[];
       for (final item in widget.items) {
         if (!_isCallout(item)) continue;
@@ -574,6 +592,18 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
       knownTargets: _knownTargets,
     );
 
+    final edgeRouting =
+        _displayMode == VenireLivePreviewDisplayMode.auto &&
+        (availableWidth < 680 || _narrow) &&
+        calloutItems.isNotEmpty &&
+        (!_narrow || widget.overflow == VenireLivePreviewOverflow.callout);
+    _edgeGutter = edgeRouting
+        ? (10.0 + (calloutItems.length ~/ 2) * 3).clamp(
+            10.0,
+            availableWidth < 410 ? 12.0 : 24.0,
+          )
+        : 0;
+    final boardWidth = availableWidth - _edgeGutter * 2;
     if (_narrow) {
       final primaryItems = [
         for (final item in orderedItems)
@@ -582,12 +612,10 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
       final orphans = widget.strings.more != null
           ? orderedItems.where(_isOrphan).toList()
           : const <VenireLivePreviewItem>[];
-      return Column(
-        key: const ValueKey('venire-preview-narrow-list'),
+      final body = Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          modeBar,
           VenireWidgetEditBody(isEditing: _isEditingLayout, child: stage),
           // 原地编辑卡 / 切换项长按详情卡紧跟预览
           if (_item(_selected) case final sel? when !_isCallout(sel)) ...[
@@ -600,7 +628,7 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
             _buildWidgetBoardGrid(
               items: primaryItems,
               metricsById: metricsById,
-              availableWidth: availableWidth,
+              availableWidth: boardWidth,
               spacing: 8,
             ),
           ],
@@ -621,46 +649,38 @@ class _VenireSettingsLivePreviewState extends State<VenireSettingsLivePreview> {
                 _buildWidgetBoardGrid(
                   items: orphans,
                   metricsById: metricsById,
-                  availableWidth: availableWidth,
+                  availableWidth: boardWidth,
                   spacing: 8,
                 ),
               ],
             ],
         ],
       );
+      return Column(
+        key: const ValueKey('venire-preview-narrow-list'),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [modeBar, if (edgeRouting) _withLeads(body) else body],
+      );
     }
 
-    _scheduleMeasure();
     return Column(
+      key: ValueKey(
+        _layoutTier == VenireLivePreviewLayoutTier.dualCallout
+            ? 'venire-preview-dual-callout'
+            : 'venire-preview-single-callout',
+      ),
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         modeBar,
-        Stack(
-          key: _rootKey,
-          children: [
-            // 舞台与所有设置卡片全部作为小组件进入同一张二维贪心 Grid，自动填满每一寸垂直空隙。
-            _buildWidgetBoardGrid(
-              items: orderedItems,
-              metricsById: metricsById,
-              availableWidth: availableWidth,
-              stageItem: stage,
-              spacing: 8,
-            ),
-            Positioned.fill(
-              child: IgnorePointer(
-                child: ExcludeSemantics(
-                  child: CustomPaint(
-                    key: const ValueKey('venire-preview-leads'),
-                    painter: VenirePreviewLeadPainter(
-                      leads: _isEditingLayout ? const [] : _leads,
-                      highlight: _highlight,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
+        _withLeads(
+          _buildWidgetBoardGrid(
+            items: orderedItems,
+            metricsById: metricsById,
+            availableWidth: boardWidth,
+            stageItem: stage,
+          ),
         ),
       ],
     );
