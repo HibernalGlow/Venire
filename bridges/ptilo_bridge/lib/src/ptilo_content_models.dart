@@ -81,6 +81,7 @@ final class PtiloIllustSummary {
     this.tagDetails = const [],
     this.previewUrl = '',
     this.pageUrls = const [],
+    this.pagePreviewUrls = const [],
     this.seriesId,
     this.seriesTitle,
     this.type = 'illust',
@@ -112,6 +113,9 @@ final class PtiloIllustSummary {
           .toList(growable: false),
       previewUrl: (json['previewUrl'] as String?) ?? '',
       pageUrls: rawPageUrls.whereType<String>().toList(growable: false),
+      pagePreviewUrls: (json['pagePreviewUrls'] as List<Object?>? ?? const [])
+          .map((url) => url is String ? url : '')
+          .toList(growable: false),
       seriesId: (json['seriesId'] as num?)?.toInt(),
       seriesTitle: json['seriesTitle'] as String?,
       type: (json['type'] as String?) ?? 'illust',
@@ -136,6 +140,7 @@ final class PtiloIllustSummary {
   final List<PtiloWorkTag> tagDetails;
   final String previewUrl;
   final List<String> pageUrls;
+  final List<String> pagePreviewUrls;
   final int? seriesId;
   final String? seriesTitle;
   final String type;
