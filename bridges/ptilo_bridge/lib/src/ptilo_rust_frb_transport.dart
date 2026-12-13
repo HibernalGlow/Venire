@@ -217,6 +217,7 @@ final class PtiloRustFrbTransport implements PtiloCoreTransport {
       final imageCacheDirectory = _imageCacheDirectory;
       final needsCacheDir =
           method == 'media.fetch_image' ||
+          method == 'search.iqdb' ||
           method == 'illustration.ugoira_resolve_gif' ||
           method == 'media.cache_stats' ||
           method == 'media.cache_clear' ||

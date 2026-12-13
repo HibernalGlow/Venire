@@ -72,6 +72,7 @@ final class PtiloBackendRoutingConfig {
           'sync',
           'local_ranking',
           'search.presets',
+          'search.iqdb',
           'search.history',
           'offline_queue',
           'cache',
