@@ -31,6 +31,8 @@ void registerPrismaCreatorPageHosts(ContentSourceRegistry registry) {
       onOpenWork: request.onOpenWork,
       onDownloadWorks: request.onDownloadWorks,
       onBack: request.onBack,
+      isFavorite: request.isFavorite,
+      onToggleFavorite: request.onToggleFavorite,
     );
   });
 }
@@ -44,6 +46,8 @@ class _PrismaCreatorProfileHost extends StatefulWidget {
     this.onOpenWork,
     this.onDownloadWorks,
     this.onBack,
+    this.isFavorite,
+    this.onToggleFavorite,
   });
 
   final PawchiveSourceAdapter source;
@@ -52,6 +56,8 @@ class _PrismaCreatorProfileHost extends StatefulWidget {
   final void Function(Object work, List<Object> all)? onOpenWork;
   final Future<void> Function(List<Object> works)? onDownloadWorks;
   final VoidCallback? onBack;
+  final bool? isFavorite;
+  final VoidCallback? onToggleFavorite;
 
   @override
   State<_PrismaCreatorProfileHost> createState() =>
@@ -105,6 +111,8 @@ class _PrismaCreatorProfileHostState extends State<_PrismaCreatorProfileHost> {
           ? null
           : (_, works) => hostDownload(works),
       onBack: widget.onBack,
+      isFavorite: widget.isFavorite,
+      onToggleFavorite: widget.onToggleFavorite,
     );
   }
 }

@@ -26,10 +26,14 @@ class CreatorProfilePage extends StatefulWidget {
     this.initialWorkspaceConfig,
     this.persistWorkspaceConfig = true,
     this.onBack,
+    this.isFavorite,
+    this.onToggleFavorite,
   });
 
   /// 宿主接管顶栏返回（如 Ptilo 气泡只退一级）；为空时回退到 `Navigator.maybePop`。
   final VoidCallback? onBack;
+  final bool? isFavorite;
+  final VoidCallback? onToggleFavorite;
 
   final CreatorCatalogCapability catalog;
   final CreatorRef creator;
@@ -409,7 +413,8 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
           isFav ? Icons.star_rounded : Icons.star_outline_rounded,
           size: 18,
         ),
-        onPressed: () => widget.catalog.toggleFavorite(widget.creator),
+        onPressed: widget.onToggleFavorite ??
+            () => widget.catalog.toggleFavorite(widget.creator),
       ),
       if (widget.onOpenLink != null && originUrl.isNotEmpty)
         VenireTopWorkspaceActionSpec(
@@ -462,7 +467,7 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final isFav = _favorites.contains(widget.creator);
+    final isFav = widget.isFavorite ?? _favorites.contains(widget.creator);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final visibleWorks = _visibleWorks;
     final visibleIds = {for (final w in visibleWorks) w.id};
