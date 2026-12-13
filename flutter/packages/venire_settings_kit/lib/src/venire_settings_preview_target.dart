@@ -64,9 +64,9 @@ extension _VenireSettingsPreviewTarget on _VenireSettingsLivePreviewState {
     Widget body = AnimatedOpacity(
       // 关闭后保留原文字与图标（降透明度），一眼认出是哪项、可点开重新启用
       opacity: visible ? 1 : 0.45,
-      duration: VenireMotionScope.isOff(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 180),
+      duration: context
+          .venireMotionRole(VenireMotionRole.surfaceBento)
+          .duration,
       // The layer canvas mounts its own responsive copy of the stage.  Keep
       // this live target focused on interaction and accessibility so the
       // canvas never captures the stage at its wide-screen constraints.
