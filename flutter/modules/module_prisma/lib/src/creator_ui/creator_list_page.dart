@@ -848,7 +848,7 @@ class _CreatorListPageState extends State<CreatorListPage> {
         fit: BoxFit.cover,
         memCacheWidth: px,
         memCacheHeight: px,
-        fadeInDuration: const Duration(milliseconds: 100),
+        fadeInDuration: context.venireMotionRole(VenireMotionRole.microEffect).duration,
         placeholder: (_, _) => const SizedBox.shrink(),
         errorWidget: (_, _, _) =>
             VenireCreatorAvatar(name: c.effectiveName, size: s),
@@ -880,7 +880,7 @@ class _CreatorListPageState extends State<CreatorListPage> {
             httpHeaders: w.mediaHeaders,
             fit: BoxFit.cover,
             memCacheWidth: decodeWidth,
-            fadeInDuration: const Duration(milliseconds: 120),
+            fadeInDuration: context.venireMotionRole(VenireMotionRole.microEffect).duration,
             placeholder: (_, _) =>
                 ColoredBox(color: scheme.surfaceContainerHighest),
             errorWidget: (_, _, _) =>

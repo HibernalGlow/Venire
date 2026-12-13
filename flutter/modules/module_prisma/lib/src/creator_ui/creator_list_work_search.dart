@@ -173,7 +173,7 @@ class _WorkCard extends StatelessWidget {
               fit: BoxFit.cover,
               memCacheWidth:
                   (240 * MediaQuery.devicePixelRatioOf(context)).round(),
-              fadeInDuration: const Duration(milliseconds: 120),
+              fadeInDuration: context.venireMotionRole(VenireMotionRole.microEffect).duration,
               placeholder: (_, _) =>
                   ColoredBox(color: scheme.surfaceContainerHighest),
               errorWidget: (_, _, _) =>

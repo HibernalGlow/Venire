@@ -607,7 +607,7 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
                     memCacheWidth: (MediaQuery.sizeOf(context).width *
                             MediaQuery.devicePixelRatioOf(context))
                         .round(),
-                    fadeInDuration: const Duration(milliseconds: 120),
+                    fadeInDuration: context.venireMotionRole(VenireMotionRole.microEffect).duration,
                     placeholder: (_, _) =>
                         ColoredBox(color: scheme.surfaceContainerHighest),
                     errorWidget: (_, _, _) =>
@@ -685,7 +685,7 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
               // 瀑布流卡片约 240 逻辑像素宽，按 DPR 限制解码尺寸。
               memCacheWidth:
                   (240 * MediaQuery.devicePixelRatioOf(context)).round(),
-              fadeInDuration: const Duration(milliseconds: 120),
+              fadeInDuration: context.venireMotionRole(VenireMotionRole.microEffect).duration,
               placeholder: (_, _) =>
                   ColoredBox(color: scheme.surfaceContainerHighest),
               errorWidget: (_, _, _) =>
