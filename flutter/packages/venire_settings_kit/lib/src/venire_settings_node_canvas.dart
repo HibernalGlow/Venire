@@ -8,6 +8,9 @@ import 'venire_settings_live_preview_models.dart';
 import 'venire_settings_live_preview_painters.dart';
 import 'venire_settings_preview_layers.dart';
 
+part 'venire_settings_canvas_controls.dart';
+part 'venire_settings_canvas_layout.dart';
+
 /// 自由画布模式的交互式节点画布（移动端与桌面端通用）：
 /// - 支持平移、双指/滚轮缩放、一键适配居中；
 /// - 设置开关/编辑节点、独立图层节点与真实预览组件均可自由拖动，彩色贝塞尔引线实时重绘；
@@ -86,68 +89,24 @@ class _VenireSettingsNodeCanvasState extends State<VenireSettingsNodeCanvas> {
     return true;
   }
 
-  Size get _worldSize {
-    final count = math.max(widget.items.length, 2);
-    final rows = _layerBreakdown ? count : (count + 1) ~/ 2;
-    final h = math.max(620.0, rows * (_layerBreakdown ? 240.0 : 168.0) + 180.0);
-    final w = _layerBreakdown ? 1140.0 : 1080.0;
-    return Size(w, h);
-  }
-
-  void _initDefaultPositions({bool force = false}) {
-    final world = _worldSize;
-    final items = widget.items;
-
-    if (force) {
-      _positions.clear();
-    }
-
-    if (_layerBreakdown) {
-      // 三列数据流：左列设置节点 -> 中列独立图层 -> 右列最终合成真实组件
-      const cardX = 36.0;
-      const layerX = 352.0;
-      const stageX = 648.0;
-      const rowStep = 240.0;
-      const startY = 48.0;
-      for (var i = 0; i < items.length; i++) {
-        final id = items[i].id;
-        _positions.putIfAbsent(id, () => Offset(cardX, startY + i * rowStep));
-        _positions.putIfAbsent(
-          'layer:$id',
-          () => Offset(layerX, startY + i * rowStep + 14),
-        );
-      }
-      final stageY = math.max(
-        72.0,
-        (startY + math.max(0, items.length - 1) * rowStep) * 0.42,
-      );
-      _positions.putIfAbsent(_stageNodeId, () => Offset(stageX, stageY));
-    } else {
-      // 双侧环绕：左右设置节点自由分布，真实组件居中悬浮（无卡片壳）
-      final centerX = (world.width - _stageWidth) / 2;
-      _positions.putIfAbsent(_stageNodeId, () => Offset(centerX, 110));
-
-      final leftCount = (items.length + 1) ~/ 2;
-      const startY = 48.0;
-      const rowStep = 152.0;
-      for (var i = 0; i < items.length; i++) {
-        final id = items[i].id;
-        final isLeft = i < leftCount;
-        final row = isLeft ? i : (i - leftCount);
-        final x = isLeft ? 36.0 : (world.width - widget.cardWidth - 36.0);
-        _positions.putIfAbsent(id, () => Offset(x, startY + row * rowStep));
-      }
-    }
-  }
+  Size _worldSize = Size.zero;
+  final _stageNodeKey = GlobalKey();
+  final _manualOffsets = <String, Offset>{};
+  final _heights = <String, double>{};
+  bool _measureScheduled = false;
+  bool _autoFit = true;
 
   void _fitCamera(Size viewport) {
     if (viewport.isEmpty) return;
     final world = _worldSize;
     final scaleX = (viewport.width - 24) / world.width;
-    final scaleY = (viewport.height - 24) / world.height;
+    final scaleY = (viewport.height - 92) / world.height;
     final scale = math.min(1.0, math.min(scaleX, scaleY)).clamp(0.42, 1.0);
     final dx = (viewport.width - world.width * scale) / 2;
-    final dy = math.max(12.0, (viewport.height - world.height * scale) / 2);
+    final dy = math.max(
+      42.0,
+      (viewport.height - 12 - world.height * scale) / 2,
+    );
     _transform.value = Matrix4.identity()
       ..translateByDouble(dx, dy, 0, 1)
       ..scaleByDouble(scale, scale, 1, 1);
@@ -155,6 +114,7 @@ class _VenireSettingsNodeCanvasState extends State<VenireSettingsNodeCanvas> {
 
   void _zoomBy(double factor) {
     if (_lastViewportSize.isEmpty) return;
+    _autoFit = false;
     final current = _currentScale;
     final next = (current * factor).clamp(0.42, 2.0);
     final ratio = next / current;
@@ -196,13 +156,17 @@ class _VenireSettingsNodeCanvasState extends State<VenireSettingsNodeCanvas> {
       (prev.dy + screenDelta.dy / scale).clamp(-80.0, world.height + 120.0),
     );
     setState(() {
+      _manualOffsets[key] = (_manualOffsets[key] ?? Offset.zero) + next - prev;
       _positions[key] = next;
     });
     _scheduleEdgeMeasure();
   }
 
   void _scheduleEdgeMeasure() {
+    if (_measureScheduled) return;
+    _measureScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _measureScheduled = false;
       if (!mounted) return;
       final worldBox =
           _worldKey.currentContext?.findRenderObject() as RenderBox?;
@@ -215,6 +179,12 @@ class _VenireSettingsNodeCanvasState extends State<VenireSettingsNodeCanvas> {
         return tl & box.size;
       }
 
+      if (_updateHeights(rectOf)) {
+        setState(() => _initDefaultPositions());
+        if (_autoFit) _fitCamera(_lastViewportSize);
+        _scheduleEdgeMeasure();
+        return;
+      }
       final stageRect = rectOf(widget.stageKey);
       Rect? tightContentRect;
       for (final item in widget.items) {
@@ -367,233 +337,247 @@ class _VenireSettingsNodeCanvasState extends State<VenireSettingsNodeCanvas> {
         ? energy.outlineVariant
         : scheme.outlineVariant.withValues(alpha: 0.45);
 
-    return VenirePreviewLayerScope(
-      registry: _layers,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final viewportSize = Size(
-            constraints.maxWidth,
-            widget.viewportHeight,
-          );
-          if (!_cameraInitialized ||
-              (viewportSize.width - _lastViewportSize.width).abs() > 24) {
-            _lastViewportSize = viewportSize;
-            _cameraInitialized = true;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (!mounted) return;
-              _fitCamera(viewportSize);
-              _scheduleEdgeMeasure();
-            });
-          }
+    return NotificationListener<SizeChangedLayoutNotification>(
+      onNotification: (_) {
+        _scheduleEdgeMeasure();
+        return false;
+      },
+      child: VenirePreviewLayerScope(
+        registry: _layers,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final viewportSize = Size(
+              constraints.maxWidth,
+              widget.viewportHeight,
+            );
+            if (!_cameraInitialized ||
+                (viewportSize.width - _lastViewportSize.width).abs() > 24) {
+              _lastViewportSize = viewportSize;
+              _cameraInitialized = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (!mounted) return;
+                _fitCamera(viewportSize);
+                _scheduleEdgeMeasure();
+              });
+            }
 
-          return SizedBox(
-            height: widget.viewportHeight,
-            width: double.infinity,
-            child: DecoratedBox(
-              decoration: ShapeDecoration(
-                color: canvasBg,
-                shape: RoundedSuperellipseBorder(
-                  borderRadius: BorderRadius.circular(28),
-                  side: BorderSide(color: rimColor, width: 1),
+            return SizedBox(
+              height: widget.viewportHeight,
+              width: double.infinity,
+              child: DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: canvasBg,
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.circular(28),
+                    side: BorderSide(color: rimColor, width: 1),
+                  ),
                 ),
-              ),
-              child: ClipRSuperellipse(
-                borderRadius: BorderRadius.circular(28),
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: InteractiveViewer(
-                        key: const ValueKey('venire-preview-node-canvas'),
-                        transformationController: _transform,
-                        constrained: false,
-                        boundaryMargin: const EdgeInsets.all(420),
-                        minScale: 0.42,
-                        maxScale: 2.0,
-                        child: SizedBox(
-                          key: _worldKey,
-                          width: world.width,
-                          height: world.height,
-                          child: CustomPaint(
-                            painter: _CanvasDotGridPainter(dotColor: dotColor),
-                            child: Stack(
-                              clipBehavior: Clip.none,
-                              children: [
-                                // 1) 连线画布层
-                                Positioned.fill(
-                                  child: IgnorePointer(
-                                    child: ExcludeSemantics(
-                                      child: CustomPaint(
-                                        key: const ValueKey(
-                                          'venire-preview-canvas-edges',
-                                        ),
-                                        painter: VenirePreviewLeadPainter(
-                                          leads: _edges,
-                                          highlight: widget.highlightId,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                // 2) 响应式图层捕获舞台。它是第二份真实组件树，
-                                // 在图层节点宽度下重新走 LayoutBuilder / Wrap / 分支布局；
-                                // 外层几乎透明且无语义，只为让 RepaintBoundary 得到正确尺寸。
-                                if (_layerBreakdown)
-                                  Positioned(
-                                    left: 0,
-                                    top: 0,
+                child: ClipRSuperellipse(
+                  borderRadius: BorderRadius.circular(28),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: InteractiveViewer(
+                          key: const ValueKey('venire-preview-node-canvas'),
+                          transformationController: _transform,
+                          onInteractionStart: (_) => _autoFit = false,
+                          constrained: false,
+                          boundaryMargin: const EdgeInsets.all(420),
+                          minScale: 0.42,
+                          maxScale: 2.0,
+                          child: SizedBox(
+                            key: _worldKey,
+                            width: world.width,
+                            height: world.height,
+                            child: CustomPaint(
+                              painter: _CanvasDotGridPainter(
+                                dotColor: dotColor,
+                              ),
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  // 1) 连线画布层
+                                  Positioned.fill(
                                     child: IgnorePointer(
                                       child: ExcludeSemantics(
-                                        child: Opacity(
-                                          opacity: 0.004,
-                                          child: VenirePreviewLayerCaptureStage(
-                                            registry: _layers,
-                                            stage: widget.stage,
-                                            width: _layerWidth,
-                                            revision: _captureRevision,
-                                            isTargetVisible: _isTargetVisible,
+                                        child: CustomPaint(
+                                          key: const ValueKey(
+                                            'venire-preview-canvas-edges',
+                                          ),
+                                          painter: VenirePreviewLeadPainter(
+                                            leads: _edges,
+                                            highlight: widget.highlightId,
                                           ),
                                         ),
                                       ),
                                     ),
                                   ),
-                                // 3) 真实 UI 预览组件（无卡片壳，仅顶部悬停轻量拖动手柄）
-                                Positioned(
-                                  left: _positions[_stageNodeId]?.dx ?? 360,
-                                  top: _positions[_stageNodeId]?.dy ?? 110,
-                                  child: SizedBox(
-                                    width: _stageWidth,
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        _CanvasDragPill(
-                                          label: _layerBreakdown
-                                              ? '最终合成组件'
-                                              : '拖动预览',
-                                          icon: Icons.open_with_rounded,
-                                          onDrag: (d) =>
-                                              _dragNode(_stageNodeId, d),
+                                  // 2) 响应式图层捕获舞台。它是第二份真实组件树，
+                                  // 在图层节点宽度下重新走 LayoutBuilder / Wrap / 分支布局；
+                                  // 外层几乎透明且无语义，只为让 RepaintBoundary 得到正确尺寸。
+                                  if (_layerBreakdown)
+                                    Positioned(
+                                      left: 0,
+                                      top: 0,
+                                      child: IgnorePointer(
+                                        child: ExcludeSemantics(
+                                          child: Opacity(
+                                            opacity: 0.004,
+                                            child:
+                                                VenirePreviewLayerCaptureStage(
+                                                  registry: _layers,
+                                                  stage: widget.stage,
+                                                  width: _layerWidth,
+                                                  revision: _captureRevision,
+                                                  isTargetVisible:
+                                                      _isTargetVisible,
+                                                ),
+                                          ),
                                         ),
-                                        const SizedBox(height: 6),
-                                        KeyedSubtree(
-                                          key: widget.stageKey,
-                                          child: widget.stage,
-                                        ),
-                                      ],
+                                      ),
                                     ),
+                                  // 3) 真实 UI 预览组件（无卡片壳，仅顶部悬停轻量拖动手柄）
+                                  Positioned(
+                                    left: _positions[_stageNodeId]?.dx ?? 360,
+                                    top: _positions[_stageNodeId]?.dy ?? 110,
+                                    child: SizedBox(
+                                      key: _stageNodeKey,
+                                      width: _stageWidth,
+                                      child: SizeChangedLayoutNotifier(
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            _CanvasDragPill(
+                                              label: _layerBreakdown
+                                                  ? '最终合成组件'
+                                                  : '拖动预览',
+                                              icon: Icons.open_with_rounded,
+                                              onDrag: (d) =>
+                                                  _dragNode(_stageNodeId, d),
+                                            ),
+                                            const SizedBox(height: 6),
+                                            KeyedSubtree(
+                                              key: widget.stageKey,
+                                              child: widget.stage,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  // 4) 可选：中间「独立图层拆解」节点层
+                                  if (_layerBreakdown)
+                                    Positioned.fill(
+                                      child: ListenableBuilder(
+                                        listenable: _layers,
+                                        builder: (context, _) {
+                                          final seenLayerIds = <String>{};
+                                          final items = widget.items
+                                              .where(
+                                                (item) =>
+                                                    _layers.contains(item.id) &&
+                                                    seenLayerIds.add(item.id),
+                                              )
+                                              .toList(growable: false);
+                                          return Stack(
+                                            clipBehavior: Clip.none,
+                                            children: [
+                                              for (
+                                                var i = 0;
+                                                i < items.length;
+                                                i++
+                                              )
+                                                _buildLayerNode(
+                                                  context,
+                                                  index: i,
+                                                  item: items[i],
+                                                ),
+                                            ],
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                  // 5) 可自由拖动的设置开关/编辑节点层
+                                  ...() {
+                                    final seenNodeIds = <String>{};
+                                    return [
+                                      for (final item in widget.items)
+                                        if (seenNodeIds.add(item.id))
+                                          _buildDraggableSettingNode(
+                                            context,
+                                            item,
+                                          ),
+                                    ];
+                                  }(),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      // 顶部左侧轻量提示
+                      Positioned(
+                        top: 12,
+                        left: 12,
+                        child: IgnorePointer(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: ShapeDecoration(
+                              color: scheme.surfaceContainerHigh.withValues(
+                                alpha: 0.88,
+                              ),
+                              shape: VenireShapes.pillShape,
+                              shadows: const [],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  _layerBreakdown
+                                      ? Icons.layers_rounded
+                                      : Icons.pan_tool_alt_outlined,
+                                  size: 13,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  _layerBreakdown
+                                      ? '设置 → 独立图层 (${widget.items.length}) → 合成组件'
+                                      : '拖动画布缩放 · 拖动节点重排',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                                // 4) 可选：中间「独立图层拆解」节点层
-                                if (_layerBreakdown)
-                                  Positioned.fill(
-                                    child: ListenableBuilder(
-                                      listenable: _layers,
-                                      builder: (context, _) {
-                                        final seenLayerIds = <String>{};
-                                        final items = widget.items
-                                            .where(
-                                              (item) =>
-                                                  _layers.contains(item.id) &&
-                                                  seenLayerIds.add(item.id),
-                                            )
-                                            .toList(growable: false);
-                                        return Stack(
-                                          clipBehavior: Clip.none,
-                                          children: [
-                                            for (
-                                              var i = 0;
-                                              i < items.length;
-                                              i++
-                                            )
-                                              _buildLayerNode(
-                                                context,
-                                                index: i,
-                                                item: items[i],
-                                              ),
-                                          ],
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                // 5) 可自由拖动的设置开关/编辑节点层
-                                ...() {
-                                  final seenNodeIds = <String>{};
-                                  return [
-                                    for (final item in widget.items)
-                                      if (seenNodeIds.add(item.id))
-                                        _buildDraggableSettingNode(
-                                          context,
-                                          item,
-                                        ),
-                                  ];
-                                }(),
                               ],
                             ),
                           ),
                         ),
                       ),
-                    ),
-                    // 顶部左侧轻量提示
-                    Positioned(
-                      top: 12,
-                      left: 12,
-                      child: IgnorePointer(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: ShapeDecoration(
-                            color: scheme.surfaceContainerHigh.withValues(
-                              alpha: 0.88,
-                            ),
-                            shape: VenireShapes.pillShape,
-                            shadows: const [],
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                _layerBreakdown
-                                    ? Icons.layers_rounded
-                                    : Icons.pan_tool_alt_outlined,
-                                size: 13,
-                                color: scheme.onSurfaceVariant,
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                _layerBreakdown
-                                    ? '设置 → 独立图层 (${widget.items.length}) → 合成组件'
-                                    : '拖动画布缩放 · 拖动节点重排',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
+                      // 底部右侧悬浮画布控制栏：图层拆解 + 缩放 + 适配居中
+                      Positioned(
+                        right: 12,
+                        bottom: 12,
+                        child: _CanvasHudControls(
+                          layerBreakdown: _layerBreakdown,
+                          layerLabel: widget.strings.layerBreakdown,
+                          resetTooltip: widget.strings.resetView,
+                          onToggleLayerBreakdown: _toggleLayerBreakdown,
+                          onZoomOut: () => _zoomBy(0.84),
+                          onZoomIn: () => _zoomBy(1.18),
+                          onReset: _resetLayout,
                         ),
                       ),
-                    ),
-                    // 底部右侧悬浮画布控制栏：图层拆解 + 缩放 + 适配居中
-                    Positioned(
-                      right: 12,
-                      bottom: 12,
-                      child: _CanvasHudControls(
-                        layerBreakdown: _layerBreakdown,
-                        layerLabel: widget.strings.layerBreakdown,
-                        resetTooltip: widget.strings.resetView,
-                        onToggleLayerBreakdown: _toggleLayerBreakdown,
-                        onZoomOut: () => _zoomBy(0.84),
-                        onZoomIn: () => _zoomBy(1.18),
-                        onReset: _resetLayout,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
@@ -614,51 +598,55 @@ class _VenireSettingsNodeCanvasState extends State<VenireSettingsNodeCanvas> {
         width: widget.cardWidth,
         child: KeyedSubtree(
           key: _cardKey(item.id),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // 顶部专属抓手条：拖动不与内部滑块/开关冲突
-              MouseRegion(
-                cursor: SystemMouseCursors.grab,
-                onEnter: (_) => widget.onHighlightChanged(item.id),
-                onExit: (_) => widget.onHighlightChanged(null),
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onPanUpdate: (details) => _dragNode(item.id, details.delta),
-                  child: Container(
-                    height: 18,
-                    margin: const EdgeInsets.symmetric(horizontal: 28),
-                    decoration: BoxDecoration(
-                      color: hi
-                          ? accent.withValues(alpha: 0.28)
-                          : scheme.surfaceContainerHigh.withValues(alpha: 0.85),
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(10),
+          child: SizeChangedLayoutNotifier(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 顶部专属抓手条：拖动不与内部滑块/开关冲突
+                MouseRegion(
+                  cursor: SystemMouseCursors.grab,
+                  onEnter: (_) => widget.onHighlightChanged(item.id),
+                  onExit: (_) => widget.onHighlightChanged(null),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onPanUpdate: (details) => _dragNode(item.id, details.delta),
+                    child: Container(
+                      height: 18,
+                      margin: const EdgeInsets.symmetric(horizontal: 28),
+                      decoration: BoxDecoration(
+                        color: hi
+                            ? accent.withValues(alpha: 0.28)
+                            : scheme.surfaceContainerHigh.withValues(
+                                alpha: 0.85,
+                              ),
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(10),
+                        ),
+                        border: Border(
+                          top: BorderSide(
+                            color: accent.withValues(alpha: hi ? 0.85 : 0.35),
+                          ),
+                          left: BorderSide(
+                            color: accent.withValues(alpha: hi ? 0.85 : 0.35),
+                          ),
+                          right: BorderSide(
+                            color: accent.withValues(alpha: hi ? 0.85 : 0.35),
+                          ),
+                        ),
                       ),
-                      border: Border(
-                        top: BorderSide(
-                          color: accent.withValues(alpha: hi ? 0.85 : 0.35),
-                        ),
-                        left: BorderSide(
-                          color: accent.withValues(alpha: hi ? 0.85 : 0.35),
-                        ),
-                        right: BorderSide(
-                          color: accent.withValues(alpha: hi ? 0.85 : 0.35),
-                        ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.drag_handle_rounded,
+                        size: 14,
+                        color: hi ? accent : scheme.onSurfaceVariant,
                       ),
-                    ),
-                    alignment: Alignment.center,
-                    child: Icon(
-                      Icons.drag_handle_rounded,
-                      size: 14,
-                      color: hi ? accent : scheme.onSurfaceVariant,
                     ),
                   ),
                 ),
-              ),
-              widget.cardBuilder(item),
-            ],
+                widget.cardBuilder(item),
+              ],
+            ),
           ),
         ),
       ),
@@ -695,7 +683,12 @@ class _VenireSettingsNodeCanvasState extends State<VenireSettingsNodeCanvas> {
               children: [
                 AnimatedContainer(
                   key: _layerKey(item.id),
-                  duration: const Duration(milliseconds: 160),
+                  duration: context
+                      .venireMotionRole(VenireMotionRole.surfaceBento)
+                      .duration,
+                  curve: context
+                      .venireMotionRole(VenireMotionRole.surfaceBento)
+                      .curve,
                   padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                   decoration: BoxDecoration(
                     color: hi
@@ -810,206 +803,4 @@ class _VenireSettingsNodeCanvasState extends State<VenireSettingsNodeCanvas> {
       ),
     );
   }
-}
-
-class _CanvasPortDot extends StatelessWidget {
-  const _CanvasPortDot({required this.color, required this.active});
-
-  final Color color;
-  final bool active;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: active ? 11 : 9,
-      height: active ? 11 : 9,
-      decoration: BoxDecoration(
-        color: color,
-        shape: BoxShape.circle,
-        border: Border.all(color: scheme.surface, width: 1.6),
-      ),
-    );
-  }
-}
-
-class _CanvasDragPill extends StatelessWidget {
-  const _CanvasDragPill({
-    required this.label,
-    required this.icon,
-    required this.onDrag,
-  });
-
-  final String label;
-  final IconData icon;
-  final ValueChanged<Offset> onDrag;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return MouseRegion(
-      cursor: SystemMouseCursors.grab,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onPanUpdate: (d) => onDrag(d.delta),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: ShapeDecoration(
-            color: scheme.surfaceContainerHigh.withValues(alpha: 0.9),
-            shape: VenireShapes.pillShape,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 12, color: scheme.onSurfaceVariant),
-              const SizedBox(width: 4),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  fontSize: 10.5,
-                  color: scheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CanvasHudControls extends StatelessWidget {
-  const _CanvasHudControls({
-    required this.layerBreakdown,
-    required this.layerLabel,
-    required this.resetTooltip,
-    required this.onToggleLayerBreakdown,
-    required this.onZoomOut,
-    required this.onZoomIn,
-    required this.onReset,
-  });
-
-  final bool layerBreakdown;
-  final String layerLabel;
-  final String resetTooltip;
-  final VoidCallback onToggleLayerBreakdown;
-  final VoidCallback onZoomOut;
-  final VoidCallback onZoomIn;
-  final VoidCallback onReset;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.surfaceContainerHigh.withValues(alpha: 0.94),
-      shape: RoundedSuperellipseBorder(
-        borderRadius: BorderRadius.circular(999),
-        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            InkWell(
-              key: const ValueKey('venire-preview-layer-toggle'),
-              borderRadius: BorderRadius.circular(999),
-              onTap: onToggleLayerBreakdown,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: layerBreakdown
-                      ? scheme.primaryContainer
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.layers_rounded,
-                      size: 14,
-                      color: layerBreakdown
-                          ? scheme.onPrimaryContainer
-                          : scheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      layerLabel,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: layerBreakdown
-                            ? scheme.onPrimaryContainer
-                            : scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 2),
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints.tightFor(width: 28, height: 28),
-              padding: EdgeInsets.zero,
-              icon: const VenireAutoGlyphIcon.fromIconData(
-                Icons.remove_rounded,
-                size: 16,
-              ),
-              onPressed: onZoomOut,
-            ),
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints.tightFor(width: 28, height: 28),
-              padding: EdgeInsets.zero,
-              icon: const VenireAutoGlyphIcon.fromIconData(
-                Icons.add_rounded,
-                size: 16,
-              ),
-              onPressed: onZoomIn,
-            ),
-            IconButton(
-              key: const ValueKey('venire-preview-canvas-reset'),
-              visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints.tightFor(width: 28, height: 28),
-              padding: EdgeInsets.zero,
-              tooltip: resetTooltip,
-              icon: const VenireAutoGlyphIcon.fromIconData(
-                Icons.center_focus_strong_rounded,
-                size: 15,
-              ),
-              onPressed: onReset,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CanvasDotGridPainter extends CustomPainter {
-  const _CanvasDotGridPainter({required this.dotColor});
-
-  final Color dotColor;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const step = 22.0;
-    final paint = Paint()
-      ..color = dotColor
-      ..style = PaintingStyle.fill;
-    for (double y = 14; y < size.height; y += step) {
-      for (double x = 14; x < size.width; x += step) {
-        canvas.drawCircle(Offset(x, y), 1.15, paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_CanvasDotGridPainter old) => old.dotColor != dotColor;
 }
