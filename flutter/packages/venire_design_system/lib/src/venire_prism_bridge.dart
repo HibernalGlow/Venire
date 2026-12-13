@@ -243,11 +243,13 @@ class VenirePrismThemeBridge extends StatelessWidget {
       );
     }
 
-    final mq = MediaQuery.maybeOf(context);
-    if (mq != null && !mq.disableAnimations && VenireMotionScope.isOff(context)) {
-      wrapped = MediaQuery(
-        data: mq.copyWith(disableAnimations: true),
-        child: wrapped,
+    if (MediaQuery.maybeDisableAnimationsOf(context) == false &&
+        VenireMotionScope.isOff(context)) {
+      return Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: wrapped,
+        ),
       );
     }
 

@@ -1,12 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:venire_design_system/icons.dart';
 
+import '../../motion/venire_motion_theme.dart';
 import '../venire_energy_motion.dart';
 import '../venire_energy_state.dart';
 import '../venire_energy_theme.dart';
 
-import 'package:venire_design_system/icons.dart';
 /// Single dominant hue families grounded 1:1 in Google AI Era 01_img_01,
 /// 02_img_02 (5 iconic single-hue app icons), and 04_img_04, extended with
 /// 2 harmonious auxiliary families (violet & cyan) for 6-slot multi-color
@@ -216,7 +217,11 @@ class _VenireEnergyOverlapBadgeState extends State<VenireEnergyOverlapBadge> {
             VenireEnergyAccentFamily.violet => const Alignment(0.14, 0.0),
             VenireEnergyAccentFamily.cyan => const Alignment(-0.10, 0.02),
           },
-          child: VenireAutoGlyphIcon.fromIconData(widget.icon, size: widget.size * 0.48, color: Colors.white),
+          child: VenireAutoGlyphIcon.fromIconData(
+            widget.icon,
+            size: widget.size * 0.48,
+            color: Colors.white,
+          ),
         ),
       ),
     );
@@ -464,15 +469,15 @@ class VenireEnergyHaloDecorator extends StatelessWidget {
         Positioned.fill(
           child: IgnorePointer(
             child: AnimatedOpacity(
-              duration: VenireEnergyMotion.haloBloom,
+              duration: VenireMotionTheme.of(context).effectiveEffects(context),
               curve: VenireEnergyMotion.recedeCurve,
-              opacity: active ? 1.0 : 0.0,
+              opacity: active || isLoading ? 1.0 : 0.0,
               child: RepaintBoundary(
                 child: CustomPaint(
                   painter: _FeatheredUnderGlowPainter(
                     isDark: energy.brightness == Brightness.dark,
                     haloColors: energy.haloColors,
-                    isLoading: isLoading,
+                    borderRadius: borderRadius,
                   ),
                 ),
               ),
@@ -485,9 +490,7 @@ class VenireEnergyHaloDecorator extends StatelessWidget {
             left: 24,
             right: 24,
             bottom: 0,
-            child: IgnorePointer(
-              child: VenireEnergyHeaderHorizon(height: 2.5),
-            ),
+            child: IgnorePointer(child: VenireEnergyHeaderHorizon(height: 2.5)),
           ),
       ],
     );
@@ -498,55 +501,47 @@ class _FeatheredUnderGlowPainter extends CustomPainter {
   const _FeatheredUnderGlowPainter({
     required this.isDark,
     required this.haloColors,
-    required this.isLoading,
+    required this.borderRadius,
   });
 
   final bool isDark;
   final List<Color> haloColors;
-  final bool isLoading;
+  final BorderRadius borderRadius;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final glowRect = Rect.fromLTWH(
-      6,
-      4,
-      math.max(0, size.width - 12),
-      size.height + 2,
+    if (size.isEmpty) return;
+    // Keep the light below the input. A full-height blur bleeds into the
+    // toolbar above and the filter chips immediately below compact fields.
+    final bounds = Offset.zero & size;
+    final depth = math.min(12.0, size.height * 0.25);
+    final shape = borderRadius.toRRect(bounds).scaleRadii();
+    final base = Rect.fromLTRB(
+      shape.left + shape.blRadiusX * 0.55,
+      shape.bottom - depth,
+      shape.right - shape.brRadiusX * 0.55,
+      shape.bottom + depth * 0.24,
     );
-    final glowRRect = RRect.fromRectAndRadius(
-      glowRect,
-      Radius.circular(size.height * 0.65),
+    final ribbon = RRect.fromRectAndRadius(base, Radius.circular(depth));
+    final shader = LinearGradient(
+      colors: [
+        haloColors.first.withValues(alpha: 0),
+        ...haloColors,
+        haloColors.last.withValues(alpha: 0),
+      ],
+    ).createShader(base);
+    canvas.drawRRect(
+      ribbon,
+      Paint()
+        ..shader = shader
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, depth * 0.75),
     );
-
-    final paint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.centerLeft,
-        end: Alignment.centerRight,
-        colors: haloColors,
-      ).createShader(glowRect)
-      ..maskFilter = MaskFilter.blur(
-        BlurStyle.normal,
-        isDark ? 18.0 : 16.0,
-      );
-
-    canvas.drawRRect(glowRRect, paint);
-
-    if (!isDark) {
-      final wideRect = Rect.fromLTWH(
-        18,
-        8,
-        math.max(0, size.width - 36),
-        size.height,
-      );
-      final wideColors = haloColors
-          .map((c) => c.withValues(alpha: 0.34))
-          .toList(growable: false);
-      final widePaint = Paint()
-        ..shader = LinearGradient(colors: wideColors).createShader(wideRect)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 26.0);
+    if (isDark) {
       canvas.drawRRect(
-        RRect.fromRectAndRadius(wideRect, Radius.circular(size.height)),
-        widePaint,
+        ribbon,
+        Paint()
+          ..shader = shader
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, depth * 0.28),
       );
     }
   }
@@ -554,7 +549,7 @@ class _FeatheredUnderGlowPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _FeatheredUnderGlowPainter oldDelegate) =>
       oldDelegate.isDark != isDark ||
-      oldDelegate.isLoading != isLoading ||
+      oldDelegate.borderRadius != borderRadius ||
       oldDelegate.haloColors != haloColors;
 }
 
@@ -565,10 +560,12 @@ class VenireEnergyHeaderHorizon extends StatelessWidget {
     super.key,
     this.scene = VenireEnergyScene.spectrumShiftRibbon,
     this.height = 3.0,
+    this.active = true,
   });
 
   final VenireEnergyScene scene;
   final double height;
+  final bool active;
 
   @override
   Widget build(BuildContext context) {
@@ -577,11 +574,16 @@ class VenireEnergyHeaderHorizon extends StatelessWidget {
     return SizedBox(
       height: height + 6,
       width: double.infinity,
-      child: CustomPaint(
-        painter: _LuminousHorizonPainter(
-          isDark: energy.brightness == Brightness.dark,
-          spectrumColors: energy.spectrumColors,
-          thickness: height,
+      child: AnimatedOpacity(
+        opacity: active ? 1 : 0,
+        duration: VenireMotionTheme.of(context).effectiveEffects(context),
+        curve: VenireEnergyMotion.recedeCurve,
+        child: CustomPaint(
+          painter: _LuminousHorizonPainter(
+            isDark: energy.brightness == Brightness.dark,
+            spectrumColors: energy.spectrumColors,
+            thickness: height,
+          ),
         ),
       ),
     );
@@ -610,9 +612,9 @@ class _LuminousHorizonPainter extends CustomPainter {
     final rrect = RRect.fromRectAndRadius(rect, Radius.circular(thickness));
     final alpha = isDark ? 0.92 : 0.72;
     final colors = <Color>[
-      Colors.transparent,
+      spectrumColors.first.withValues(alpha: 0),
       for (final c in spectrumColors) c.withValues(alpha: alpha),
-      Colors.transparent,
+      spectrumColors.last.withValues(alpha: 0),
     ];
     final spectrum = LinearGradient(colors: colors);
 

@@ -155,36 +155,37 @@ class VenireMotionScope extends StatelessWidget {
 
   static bool isOff(BuildContext context) => of(context).isOff;
 
-  static bool isReduced(BuildContext context) =>
-      of(context).isReducedOrOff;
+  static bool isReduced(BuildContext context) => of(context).isReducedOrOff;
 
   @override
   Widget build(BuildContext context) {
     final ancestor = context
         .dependOnInheritedWidgetOfExactType<_VenireMotionInherited>();
-    final mq = MediaQuery.maybeOf(context);
+    final disableAnimations = MediaQuery.maybeDisableAnimationsOf(context);
     final platformDisable =
-        ancestor?.platformDisableAnimations ?? (mq?.disableAnimations ?? false);
-    final effectiveTier =
-        (respectSystemDisableAnimations && platformDisable)
+        ancestor?.platformDisableAnimations ?? disableAnimations ?? false;
+    final effectiveTier = (respectSystemDisableAnimations && platformDisable)
         ? VenireMotionTier.off
         : tier;
 
-    Widget content = _VenireMotionInherited(
+    final content = _VenireMotionInherited(
       effectiveTier: effectiveTier,
       platformDisableAnimations: platformDisable,
       respectSystemDisableAnimations: respectSystemDisableAnimations,
       child: child,
     );
 
-    if (mq != null && mq.disableAnimations != effectiveTier.isOff) {
-      content = MediaQuery(
-        data: mq.copyWith(disableAnimations: effectiveTier.isOff),
-        child: content,
-      );
+    if (disableAnimations == null || disableAnimations == effectiveTier.isOff) {
+      return content;
     }
-
-    return content;
+    // Only the override needs to forward every frame of the keyboard insets.
+    return Builder(
+      builder: (context) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(disableAnimations: effectiveTier.isOff),
+        child: content,
+      ),
+    );
   }
 }
 

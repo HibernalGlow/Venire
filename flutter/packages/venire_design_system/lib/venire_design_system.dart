@@ -41,7 +41,10 @@ export 'package:m3_expressive/material_shapes.dart' show MaterialShapeBorder;
 export 'package:m3e_collection/m3e_collection.dart';
 
 export 'src/expressive_motion.dart';
+export 'src/motion/venire_auto_layout.dart';
+export 'src/motion/venire_motion_role.dart';
 export 'src/motion/venire_motion_theme.dart';
+export 'src/motion/venire_shared_origin.dart';
 export 'src/venire_motion_tier.dart';
 export 'src/expressive_shapes.dart';
 export 'src/theme_pack.dart';
