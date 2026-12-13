@@ -145,10 +145,11 @@ class _CenteredMediaCarouselState extends State<CenteredMediaCarousel> {
 
   void _animateTo(int index) {
     if (!_carouselController.hasClients) return;
+    final spec = context.venireMotionRole(VenireMotionRole.mediaStage);
     _carouselController.animateToItem(
       index.clamp(0, _count - 1),
-      duration: context.venireTokens.effectsDuration,
-      curve: Curves.easeOutCubic,
+      duration: spec.duration,
+      curve: spec.curve,
     );
   }
 

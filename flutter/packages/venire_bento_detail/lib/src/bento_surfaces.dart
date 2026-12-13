@@ -80,27 +80,107 @@ class _BentoTileSurfaceState extends State<BentoTileSurface> {
   }
 }
 
-/// 详情页 Bento 信息卡外框（柔和 tonal 底色 + 细描边 + 20dp 超椭圆圆角）。
+/// Material 3 Expressive 详情页 Bento 模块形态（消除千篇一律的同质矩形卡片）：
+/// 每个语义角色拥有独特的非对称超椭圆轮廓、tonal 层级与微弱色相描边。
+enum DetailBentoVariant {
+  standard,
+  hero,
+  tags,
+  stats,
+  comments,
+  gallery,
+  extension,
+}
+
+/// 详情页 Bento 信息卡外框（支持多形态 Expressive 非对称超椭圆轮廓与 tonal 层级）。
 class DetailBentoSurface extends StatelessWidget {
   const DetailBentoSurface({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(14),
     this.radius = VenireShapes.large + 4,
+    this.variant = DetailBentoVariant.standard,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final double radius;
+  final DetailBentoVariant variant;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final (Color bg, BorderRadius borderRadius, Color borderColor) =
+        switch (variant) {
+          DetailBentoVariant.standard => (
+            scheme.surfaceContainer,
+            BorderRadius.circular(radius),
+            scheme.outlineVariant.withValues(alpha: 0.22),
+          ),
+          DetailBentoVariant.hero => (
+            scheme.surfaceContainerHigh,
+            const BorderRadius.only(
+              topLeft: Radius.circular(28),
+              topRight: Radius.circular(28),
+              bottomLeft: Radius.circular(16),
+              bottomRight: Radius.circular(28),
+            ),
+            scheme.primary.withValues(alpha: 0.22),
+          ),
+          DetailBentoVariant.tags => (
+            scheme.surfaceContainer,
+            const BorderRadius.only(
+              topLeft: Radius.circular(26),
+              topRight: Radius.circular(14),
+              bottomLeft: Radius.circular(14),
+              bottomRight: Radius.circular(26),
+            ),
+            scheme.outlineVariant.withValues(alpha: 0.24),
+          ),
+          DetailBentoVariant.stats => (
+            scheme.surfaceContainerLow,
+            const BorderRadius.only(
+              topLeft: Radius.circular(14),
+              topRight: Radius.circular(26),
+              bottomLeft: Radius.circular(26),
+              bottomRight: Radius.circular(14),
+            ),
+            scheme.secondary.withValues(alpha: 0.20),
+          ),
+          DetailBentoVariant.comments => (
+            scheme.surfaceContainerLow,
+            const BorderRadius.only(
+              topLeft: Radius.circular(24),
+              topRight: Radius.circular(24),
+              bottomLeft: Radius.circular(8),
+              bottomRight: Radius.circular(24),
+            ),
+            scheme.tertiary.withValues(alpha: 0.20),
+          ),
+          DetailBentoVariant.gallery => (
+            scheme.surfaceContainerHigh.withValues(alpha: 0.72),
+            BorderRadius.circular(26),
+            scheme.outlineVariant.withValues(alpha: 0.20),
+          ),
+          DetailBentoVariant.extension => (
+            Color.alphaBlend(
+              scheme.secondaryContainer.withValues(alpha: 0.24),
+              scheme.surfaceContainer,
+            ),
+            const BorderRadius.only(
+              topLeft: Radius.circular(12),
+              topRight: Radius.circular(24),
+              bottomLeft: Radius.circular(24),
+              bottomRight: Radius.circular(12),
+            ),
+            scheme.secondary.withValues(alpha: 0.24),
+          ),
+        };
     return Material(
-      color: scheme.surfaceContainer,
+      color: bg,
       shape: RoundedSuperellipseBorder(
-        borderRadius: BorderRadius.circular(radius),
-        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.22)),
+        borderRadius: borderRadius,
+        side: BorderSide(color: borderColor),
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(padding: padding, child: child),
@@ -108,35 +188,68 @@ class DetailBentoSurface extends StatelessWidget {
   }
 }
 
-/// 通用 Bento 区块标题头（左侧 4×14 竖色条 + 标题 + 计数徽章 + 右侧控制胶囊）。
+/// 通用 Bento 区块标题头（支持 Expressive 多边形徽标或语义色条 + 标题 + 计数徽章 + 右侧控制胶囊）。
 class DetailBentoSectionHeader extends StatelessWidget {
   const DetailBentoSectionHeader({
     super.key,
     required this.title,
     this.countText,
     this.trailing = const [],
+    this.accentColor,
+    this.leadingShape,
+    this.leadingIcon,
   });
 
   final String title;
   final String? countText;
   final List<Widget> trailing;
+  final Color? accentColor;
+  final M3EShapeKind? leadingShape;
+  final IconData? leadingIcon;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final accent = accentColor ?? scheme.primary;
     return Row(
       children: [
         Expanded(
           child: Row(
             children: [
-              Container(
-                width: 4,
-                height: 14,
-                decoration: ShapeDecoration(
-                  color: scheme.primary,
-                  shape: VenireShapes.pillShape,
+              if (leadingShape != null)
+                M3EShapeContainer(
+                  kind: leadingShape!,
+                  color: accent.withValues(alpha: 0.20),
+                  width: 20,
+                  height: 20,
+                  child: leadingIcon != null
+                      ? Center(
+                          child: VenireAutoGlyphIcon.fromIconData(
+                            leadingIcon,
+                            size: 11,
+                            color: accent,
+                          ),
+                        )
+                      : Center(
+                          child: Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: accent,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                )
+              else
+                Container(
+                  width: 4,
+                  height: 14,
+                  decoration: ShapeDecoration(
+                    color: accent,
+                    shape: VenireShapes.pillShape,
+                  ),
                 ),
-              ),
               const SizedBox(width: 7),
               Flexible(
                 child: Text(

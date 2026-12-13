@@ -99,13 +99,18 @@ class _BookmarkArtistAnchorState extends State<BookmarkArtistAnchor>
     super.initState();
     _heartController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 260),
+      duration: VenireMotion.defaultEffects,
     );
     _heartScale = TweenSequence<double>([
       TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.80), weight: 20),
       TweenSequenceItem(tween: Tween(begin: 0.80, end: 1.24), weight: 40),
       TweenSequenceItem(tween: Tween(begin: 1.24, end: 1.0), weight: 40),
-    ]).animate(CurvedAnimation(parent: _heartController, curve: Curves.easeOut));
+    ]).animate(
+      CurvedAnimation(
+        parent: _heartController,
+        curve: VenireMotion.standardSpatialCurve,
+      ),
+    );
 
     _countdownController =
         AnimationController(
