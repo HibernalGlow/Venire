@@ -5,29 +5,38 @@ skillsScope: project
 # Add only constraints that should guide OpenSpec artifacts and workflows.
 # Include constraints an agent cannot infer by reading the code.
 # Keep general project documentation and discoverable codebase facts out.
-# Example:
-#   context: |
-#     Designs and tasks must cover Windows, macOS, and Linux
-#     Write all artifacts in Spanish
+context: |
+  Venire 是聚合宿主：四层隔离（apps/packages/modules/core+vendor），flutter/modules 之间严禁横向 import。
+  根级规格只记录跨模块契约与共享数据根（Freya）；模块内部功能与 UI 规格归模块自身，根不复制模块完整规格。
+  框架无关稳定 ID 注册表唯一位于 openspec/ids.yaml；Requirement 标题即权威锚点，跨版本重命名只用 RENAMED FROM/TO。
+  视觉契约唯一来源为仓库根 venire.DESIGN；不得在业务模块另建平行设计系统，也不得在 .design 中发明 ops/proposed_changes/history 字段。
+  所有工件用中文；FRB/ADR 编号、capability-path、DESIGN 点路径、技术术语保留英文原文。
+  状态必须诚实区分 verified / source-inferred / unknown，禁止把源码推断写成已验证。
+  每个工件必须显式写 out of scope；禁止一次性批量生成整个迁移账本或全部 ADR 的规格。
 
 # Per-artifact rules (optional)
 # Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always state what is out of scope
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
+rules:
+  proposal:
+    - 声明七类变更分类之一（FEATURE|BEHAVIOR|VISUAL|ARCHITECTURE|BUGFIX|REFACTOR|INTEGRATION），并列出受影响的 capability 与 ID。
+    - 必须写 out of scope，并说明本变更不会批量生成其他 capability。
+  specs:
+    - capability-path 使用 kebab-case 目录路径；主 spec 只含一个 ## Requirements；Scenario 用 WHEN/THEN，不用 Given/When/Then。
+    - 不引入 REQ-xxx 类自定义 ID；跨版本重命名只能用 ## RENAMED Requirements 的 FROM/TO。
+    - 每条 Requirement 标题须与 openspec/ids.yaml 的 requirement 字段逐字一致；引用视觉契约时写 venire.DESIGN 点路径，不复制 token 数值。
+  design:
+    - design.md 的 ## Decisions 引用 venire.DESIGN 点路径与 openspec/ids.yaml 条目 ID，不写死 token 值。
+  tasks:
+    - 按可独立验证的验收点拆分；每项含验证命令与 Unknown/Needs Verification 标注。
 
 # Per-operation guidance (optional)
-# Add advisory guidance for how apply and archive work should be conducted.
-# This is separate from artifact rules above.
-# Example:
-#   operations:
-#     apply:
-#       guidance:
-#         - Keep test summaries concise
-#     archive:
-#       guidance:
-#         - Summarize the archive outcome before finishing
+# For how to apply or archive a change, use operations.apply.guidance or operations.archive.guidance.
+operations:
+  apply:
+    guidance:
+      - 先执行 openspec list --json 并按 AGENTS.md 8.1 完成强制发现；命中 VISUAL 时必须先 READ/VERIFY venire.DESIGN，且不得修改 locked 路径。
+      - 完成门禁见 AGENTS.md 8.6；未复跑的 golden/截图证据不得标为 verified。
+  archive:
+    guidance:
+      - 归档前先 sync；确认 ids.yaml 相关条目状态与证据路径已更新、截图成对且非空。
+      - 归档目录使用 YYYY-MM-DD-<name>，不与功能提交混在一起。
