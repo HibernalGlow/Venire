@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:module_rossi/src/reader_profile_origin.dart';
+import 'package:module_rossi/src/rossi_qjs_plugin_host.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
+import 'package:venire_source_contracts/venire_source_contracts.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/config/router/router.gr.dart';
 import 'package:zephyr/icons/icons.dart';
@@ -18,6 +20,8 @@ import 'package:zephyr/service/reader/external_reader_media.dart';
 import 'package:zephyr/service/venire_workspace_scope.dart';
 import 'package:zephyr/workspace/workspace.dart';
 
+export 'package:module_rossi/src/rossi_qjs_plugin_host.dart'
+    show RossiQjsPluginHost;
 export 'package:zephyr/service/app_identity/freya_preferences.dart'
     show installFreyaPreferencesBackend, installFreyaPreferencesBackendAsync;
 
@@ -25,13 +29,23 @@ export 'package:zephyr/service/app_identity/freya_preferences.dart'
 /// - 真实运行时（`embeddedFullRossi: true`）直接惰性拉起完整 Rossi（Rust `windcore`/FRB 2.12.0 +
 ///   SQLite + BLoC + 书架 + 泳道工作区 + Breeze JS 插件 + 阅读器），0 阉割嵌入 Venire；
 /// - 缓存复用：Rust 编译目标自动走 `zephyr/hook/build.dart` → `/Volumes/BOX/rossi-target/native-assets-hook`；
-/// - 原地组件复用：实现 `VenireEmbeddedImageReaderProvider`，直接向 Ptilo 等模块提供可内嵌的 `ComicReadPage` 组件。
+/// - 原地组件复用：实现 `VenireEmbeddedImageReaderProvider`，直接向 Ptilo 等模块提供可内嵌的 `ComicReadPage` 组件；
+/// - 共享 QuickJS 宿主：将 Rossi 唯一的 `rquickjs` 运行时注册到 `VenireQjsPluginHostRegistry`，
+///   供 Ptilo / Venire 的外站站点脚本共用同一份引擎与网络策略。
 final class RossiModule
     implements
         VenireUiModule,
         VenireEmbeddedImageReaderProvider,
         VenireWebDavAccountProvider {
-  RossiModule({this.embeddedFullRossi = true, this.testWebDavCredentials});
+  RossiModule({this.embeddedFullRossi = true, this.testWebDavCredentials}) {
+    if (embeddedFullRossi) {
+      final host = RossiQjsPluginHost(
+        ensureRuntimeReady: _ensureRossiRuntimeReady,
+      );
+      _qjsHost = host;
+      VenireQjsPluginHostRegistry.instance.registerHost(host);
+    }
+  }
 
   /// 为 true 时挂载完整 Rossi 真身；单元测试无原生动态库环境可传 false 使用轻量测试桩。
   final bool embeddedFullRossi;
@@ -42,11 +56,17 @@ final class RossiModule
   final ValueNotifier<List<OpenMediaRequest>> _handoffQueue = ValueNotifier(
     const [],
   );
+  RossiQjsPluginHost? _qjsHost;
   Widget? _embeddedRossiApp;
   EmbeddedReaderSettingsCubit? _ptiloReaderSettings;
   WorkspaceReaderTarget? _pendingReaderTarget;
   bool _ptiloPanelRegistered = false;
   int _readerSessionSerial = 0;
+
+  Future<void> _ensureRossiRuntimeReady() async {
+    if (!embeddedFullRossi) return;
+    _embeddedRossiApp ??= await full_rossi.bootstrapEmbeddedRossiWidget();
+  }
 
   @override
   ModuleDescriptor get descriptor => const ModuleDescriptor(
@@ -64,10 +84,19 @@ final class RossiModule
     if (!embeddedFullRossi) return;
     _embeddedRossiApp = await full_rossi.bootstrapEmbeddedRossiWidget();
     _ptiloReaderSettings = await full_rossi.openEmbeddedPtiloReaderSettings();
+    final host = _qjsHost;
+    if (host != null) {
+      VenireQjsPluginHostRegistry.instance.registerHost(host);
+    }
   }
 
   @override
   Future<void> dispose() async {
+    final host = _qjsHost;
+    if (host != null) {
+      VenireQjsPluginHostRegistry.instance.unregisterHost(host);
+      _qjsHost = null;
+    }
     _pendingReaderTarget = null;
     if (_ptiloPanelRegistered) {
       WorkspacePanelRegistry.I.unregisterExternalPanel(WorkspacePanelId.ptilo);
