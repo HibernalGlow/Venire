@@ -38,6 +38,13 @@ class TranslationsEnUs extends Translations with BaseTranslations<AppLocale, Tra
 	TranslationsEnUs $copyWith({TranslationMetadata<AppLocale, Translations>? meta}) => TranslationsEnUs(meta: meta ?? this.$meta);
 
 	// Translations
+	@override String get animationBarPosition => 'Animation progress bar';
+	@override String get animationBelow => 'Below image';
+	@override String get animationInside => 'On image';
+	@override String get animationPlay => 'Play animation';
+	@override String get animationPause => 'Pause animation';
+	@override String get animationSpeed => 'Playback speed';
+	@override String animationFrame({required Object frame, required Object total}) => 'Frame ${frame} of ${total}';
 	@override String get revealVideoDownload => 'Open location';
 	@override String get videoDownloadFailed => 'Video download failed';
 	@override String get downloadVideo => 'Download current video';
@@ -65,6 +72,13 @@ class TranslationsEnUs extends Translations with BaseTranslations<AppLocale, Tra
 extension on TranslationsEnUs {
 	dynamic _flatMapFunction(String path) {
 		return switch (path) {
+			'animationBarPosition' => 'Animation progress bar',
+			'animationBelow' => 'Below image',
+			'animationInside' => 'On image',
+			'animationPlay' => 'Play animation',
+			'animationPause' => 'Pause animation',
+			'animationSpeed' => 'Playback speed',
+			'animationFrame' => ({required Object frame, required Object total}) => 'Frame ${frame} of ${total}',
 			'revealVideoDownload' => 'Open location',
 			'videoDownloadFailed' => 'Video download failed',
 			'downloadVideo' => 'Download current video',

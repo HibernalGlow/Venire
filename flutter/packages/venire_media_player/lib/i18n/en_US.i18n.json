@@ -1,4 +1,11 @@
 {
+  "animationBarPosition": "Animation progress bar",
+  "animationBelow": "Below image",
+  "animationInside": "On image",
+  "animationPlay": "Play animation",
+  "animationPause": "Pause animation",
+  "animationSpeed": "Playback speed",
+  "animationFrame": "Frame {frame} of {total}",
   "revealVideoDownload": "Open location",
   "videoDownloadFailed": "Video download failed",
   "downloadVideo": "Download current video",

@@ -36,6 +36,27 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 
 	// Translations
 
+	/// zh-CN: '动图进度条位置'
+	String get animationBarPosition => '动图进度条位置';
+
+	/// zh-CN: '图片下'
+	String get animationBelow => '图片下';
+
+	/// zh-CN: '图片内'
+	String get animationInside => '图片内';
+
+	/// zh-CN: '播放动图'
+	String get animationPlay => '播放动图';
+
+	/// zh-CN: '暂停动图'
+	String get animationPause => '暂停动图';
+
+	/// zh-CN: '播放速度'
+	String get animationSpeed => '播放速度';
+
+	/// zh-CN: '第 {frame} 帧，共 {total} 帧'
+	String animationFrame({required Object frame, required Object total}) => '第 ${frame} 帧，共 ${total} 帧';
+
 	/// zh-CN: '打开位置'
 	String get revealVideoDownload => '打开位置';
 
@@ -96,6 +117,13 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 extension on Translations {
 	dynamic _flatMapFunction(String path) {
 		return switch (path) {
+			'animationBarPosition' => '动图进度条位置',
+			'animationBelow' => '图片下',
+			'animationInside' => '图片内',
+			'animationPlay' => '播放动图',
+			'animationPause' => '暂停动图',
+			'animationSpeed' => '播放速度',
+			'animationFrame' => ({required Object frame, required Object total}) => '第 ${frame} 帧，共 ${total} 帧',
 			'revealVideoDownload' => '打开位置',
 			'videoDownloadFailed' => '视频下载失败',
 			'downloadVideo' => '下载当前视频',

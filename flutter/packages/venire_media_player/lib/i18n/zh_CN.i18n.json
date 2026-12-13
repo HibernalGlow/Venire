@@ -1,4 +1,11 @@
 {
+  "animationBarPosition": "动图进度条位置",
+  "animationBelow": "图片下",
+  "animationInside": "图片内",
+  "animationPlay": "播放动图",
+  "animationPause": "暂停动图",
+  "animationSpeed": "播放速度",
+  "animationFrame": "第 {frame} 帧，共 {total} 帧",
   "revealVideoDownload": "打开位置",
   "videoDownloadFailed": "视频下载失败",
   "downloadVideo": "下载当前视频",

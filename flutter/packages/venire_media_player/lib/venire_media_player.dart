@@ -18,6 +18,7 @@ export 'package:venire_media_player/src/service/video_waveform_service.dart';
 export 'package:venire_media_player/src/service/webview_video_session.dart';
 export 'package:venire_media_player/src/subtitle/video_subtitle.dart';
 export 'package:venire_media_player/src/view/active_video_scope.dart';
+export 'package:venire_media_player/src/view/animation_progress_bar.dart';
 export 'package:venire_media_player/src/view/media_history_sheet.dart';
 export 'package:venire_media_player/src/view/media_playlist_sheet.dart';
 export 'package:venire_media_player/src/view/reader_video_controls_scope.dart';
