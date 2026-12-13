@@ -19,6 +19,7 @@ class VenireGestureSettingsPane extends StatefulWidget {
     required this.store,
     this.strings,
     this.trailingTestWidget,
+    this.layoutBuilder,
   });
 
   final VenireGestureCommandStore store;
@@ -26,6 +27,14 @@ class VenireGestureSettingsPane extends StatefulWidget {
 
   /// 可选附加操作区（例如 Ptilo 一键测试圆圈手势快捷按钮）。
   final Widget? trailingTestWidget;
+
+  final Widget Function({
+    required Widget general,
+    required Widget activation,
+    required Widget recorder,
+    required Widget bindings,
+    required VenireGestureStrings strings,
+  })? layoutBuilder;
 
   @override
   State<VenireGestureSettingsPane> createState() =>
@@ -237,19 +246,21 @@ class _VenireGestureSettingsPaneState extends State<VenireGestureSettingsPane> {
         final templates = widget.store.allTemplates;
         final presets = VenireGestureActivationPreset.values;
 
-        return Column(
+        Widget section(List<Widget> children) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+          children: children,
+        );
+        final general = section([
             // 顶部快捷操作条：导入导出 + 恢复默认
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 4,
               children: [
                 TextButton(
                   key: const ValueKey('venire_gesture_import_export_btn'),
                   onPressed: () => _showJsonIoDialog(context, strings),
                   child: Text(strings.importExport),
                 ),
-                const SizedBox(width: 4),
                 TextButton(
                   key: const ValueKey('venire_gesture_reset_defaults_btn'),
                   onPressed: () => widget.store.resetDefaults(),
@@ -329,8 +340,8 @@ class _VenireGestureSettingsPaneState extends State<VenireGestureSettingsPane> {
                 ],
               ),
             ),
-            const SizedBox(height: 16),
-
+        ]);
+        final activation = section([
             // 2. 跨平台触发方式（无冲突设计）
             Padding(
               padding: const EdgeInsets.only(left: 6, bottom: 6),
@@ -397,10 +408,8 @@ class _VenireGestureSettingsPaneState extends State<VenireGestureSettingsPane> {
                 ),
               ),
             ],
-            const SizedBox(height: 16),
-
-            // 3. 实时测试 & 自定义录制画板
-            M3ECard(
+        ]);
+        final recorder = M3ECard(
               variant: M3ECardVariant.filled,
               color: scheme.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(24),
@@ -409,26 +418,20 @@ class _VenireGestureSettingsPaneState extends State<VenireGestureSettingsPane> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
+                  Wrap(
+                    spacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Expanded(
-                        child: Text(
-                          strings.recorderCardTitle,
-                          style: tt.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                      Text(
+                        strings.recorderCardTitle,
+                        style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                       ),
-                      const SizedBox(width: 8),
                       FilterChip(
                         key: const ValueKey('venire_gesture_mode_test'),
                         selected: !_recordMode,
                         onSelected: (_) => setState(() => _recordMode = false),
                         label: Text(strings.testModeLabel),
                       ),
-                      const SizedBox(width: 6),
                       FilterChip(
                         key: const ValueKey('venire_gesture_mode_record'),
                         selected: _recordMode,
@@ -537,9 +540,8 @@ class _VenireGestureSettingsPaneState extends State<VenireGestureSettingsPane> {
                   ],
                 ],
               ),
-            ),
-            const SizedBox(height: 16),
-
+        );
+        final bindings = section([
             // 4. 手势 → 命令绑定列表
             Padding(
               padding: const EdgeInsets.only(left: 6, bottom: 6),
@@ -635,7 +637,17 @@ class _VenireGestureSettingsPaneState extends State<VenireGestureSettingsPane> {
                 },
               ),
             ],
-          ],
+        ]);
+        return widget.layoutBuilder?.call(
+          general: general,
+          activation: activation,
+          recorder: recorder,
+          bindings: bindings,
+          strings: strings,
+        ) ?? Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 16,
+          children: [general, activation, recorder, bindings],
         );
       },
     );
