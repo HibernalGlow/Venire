@@ -544,6 +544,27 @@ extension PtiloCoreClientExternalSitesExtensions on PtiloCoreClient {
         if (sourceId != null && sourceId.isNotEmpty) 'sourceId': sourceId,
       });
 
+  Future<void> setLocalUploaderFollow({
+    required String sourceId,
+    required String name,
+    required bool following,
+  }) async {
+    final key = 'uploader:$sourceId:${name.toLowerCase()}';
+    final result = await _invokeExternalDataMap(
+      following ? 'source_follow.add' : 'source_follow.remove',
+      {
+        'canonicalKey': key,
+        'sourceId': sourceId,
+        'service': 'uploader',
+        'artistId': name.toLowerCase(),
+        'artistName': name,
+      },
+    );
+    if (result['canonicalKey'] != key || result['following'] != following) {
+      throw StateError('Unexpected local uploader follow response');
+    }
+  }
+
   Future<Map<String, Object?>> toggleSourceFollowRemoteRust({
     required String canonicalKey,
     required bool following,
