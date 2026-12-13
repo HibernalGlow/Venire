@@ -86,4 +86,139 @@ void main() {
 
     expectNoSquishedText(tester, contextLabel: '390x844');
   });
+
+  testWidgets(
+    'auditToolbarLayout detects unnecessary row split, cross-row drift, and duplicate overflow menus',
+    (tester) async {
+      tester.view.physicalSize = const Size(620, 400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      // 复现 Pawchive 截图中的三种问题：
+      // 1) 外层 Row 居中包裹双行 Column（标题与尾部按钮垂直悬空错位）
+      // 2) 双行 Column 内两行按钮总宽远小于容器宽度却强行拆两行（浪费空间）
+      // 3) 两个「更多操作」按钮并排相邻（重复溢出菜单）
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.all(12),
+              child: SizedBox(
+                width: 580,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    const Text('Pawchive'),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (var i = 0; i < 4; i++)
+                                Container(
+                                  width: 38,
+                                  height: 38,
+                                  margin: const EdgeInsets.only(right: 2),
+                                  color: Colors.grey,
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 38,
+                                  height: 38,
+                                  color: Colors.grey,
+                                ),
+                                const SizedBox(width: 2),
+                                Tooltip(
+                                  message: '更多操作',
+                                  child: Container(
+                                    width: 38,
+                                    height: 38,
+                                    color: Colors.grey,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Tooltip(
+                      message: '更多操作',
+                      child: Container(
+                        width: 38,
+                        height: 38,
+                        color: Colors.grey,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final violations = auditToolbarLayout(tester);
+      final reasons = violations.map((v) => v.reason).toSet();
+      expect(reasons, contains('UNNECESSARY_ROW_SPLIT'));
+      expect(reasons, contains('CROSS_ROW_VERTICAL_DRIFT'));
+      expect(reasons, contains('DUPLICATE_OVERFLOW_MENU'));
+    },
+  );
+
+  testWidgets('expectNoToolbarLayoutIssues passes for merged single-row bar', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(620, 400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                const Text('Pawchive'),
+                const SizedBox(width: 12),
+                for (var i = 0; i < 4; i++)
+                  Container(
+                    width: 38,
+                    height: 38,
+                    margin: const EdgeInsets.only(right: 2),
+                    color: Colors.grey,
+                  ),
+                const Spacer(),
+                Container(width: 38, height: 38, color: Colors.grey),
+                const SizedBox(width: 2),
+                Tooltip(
+                  message: '更多操作',
+                  child: Container(width: 38, height: 38, color: Colors.grey),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expectHealthyLayout(tester, contextLabel: '620x400 single-row');
+  });
 }
