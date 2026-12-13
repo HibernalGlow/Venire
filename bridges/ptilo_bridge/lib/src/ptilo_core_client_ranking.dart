@@ -39,6 +39,7 @@ extension PtiloCoreClientRanking on PtiloCoreClient {
     String? startDate,
     String? endDate,
     List<Map<String, Object?>> sortRules = const [],
+    Map<String, Object?>? collectionFilter,
   }) => _invokeDataMap('local_ranking.list', {
     'presetId': presetId,
     'sort': sort,
@@ -53,6 +54,7 @@ extension PtiloCoreClientRanking on PtiloCoreClient {
     if (startDate != null && startDate.isNotEmpty) 'startDate': startDate,
     if (endDate != null && endDate.isNotEmpty) 'endDate': endDate,
     if (sortRules.isNotEmpty) 'sortRules': sortRules,
+    if (collectionFilter != null) 'collectionFilter': collectionFilter,
   });
 
   Future<Map<String, Object?>> collectLocalRankingPresetRust({
