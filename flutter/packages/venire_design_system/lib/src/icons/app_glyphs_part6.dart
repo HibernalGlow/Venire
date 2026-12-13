@@ -302,3 +302,431 @@ const _g_leaderboard = Glyph([
   GlyphBox(15.8, 12.8, 20.6, 20.2, 1.4),
 ]);
 
+/// 日榜 / 今日日历（日历框 + 居中实心「1」单日标记）。
+const _g_calendarDay = Glyph([
+  GlyphBox(3.8, 5, 20.2, 20, 2.2),
+  GlyphPolyline([
+    GlyphVertex(3.8, 9.6),
+    GlyphVertex(20.2, 9.6),
+  ], role: GlyphRole.detail),
+  GlyphPolyline([GlyphVertex(8, 3), GlyphVertex(8, 7)], role: GlyphRole.line),
+  GlyphPolyline([
+    GlyphVertex(16, 3),
+    GlyphVertex(16, 7),
+  ], role: GlyphRole.line),
+  GlyphPolyline([
+    GlyphVertex(10.8, 13.4),
+    GlyphVertex(12.4, 12.2, 0.3),
+    GlyphVertex(12.4, 17.6),
+  ], role: GlyphRole.detail),
+]);
+
+/// 周榜 / 日期区间日历（日历框 + 横向整周高亮胶囊条）。
+const _g_calendarWeek = Glyph([
+  GlyphBox(3.8, 5, 20.2, 20, 2.2),
+  GlyphPolyline([
+    GlyphVertex(3.8, 9.6),
+    GlyphVertex(20.2, 9.6),
+  ], role: GlyphRole.detail),
+  GlyphPolyline([GlyphVertex(8, 3), GlyphVertex(8, 7)], role: GlyphRole.line),
+  GlyphPolyline([
+    GlyphVertex(16, 3),
+    GlyphVertex(16, 7),
+  ], role: GlyphRole.line),
+  GlyphPath(
+    'M6.6 13.4 L17.4 13.4 L17.4 16.4 L6.6 16.4 Z',
+    role: GlyphRole.detail,
+    solid: true,
+  ),
+]);
+
+/// 月榜 / 月历（日历框 + 3×2 日期网格点阵）。
+const _g_calendarMonth = Glyph([
+  GlyphBox(3.8, 5, 20.2, 20, 2.2),
+  GlyphPolyline([
+    GlyphVertex(3.8, 9.6),
+    GlyphVertex(20.2, 9.6),
+  ], role: GlyphRole.detail),
+  GlyphPolyline([GlyphVertex(8, 3), GlyphVertex(8, 7)], role: GlyphRole.line),
+  GlyphPolyline([
+    GlyphVertex(16, 3),
+    GlyphVertex(16, 7),
+  ], role: GlyphRole.line),
+  GlyphCircle(8, 12.8, 1.0, role: GlyphRole.detail, solid: true),
+  GlyphCircle(12, 12.8, 1.0, role: GlyphRole.detail, solid: true),
+  GlyphCircle(16, 12.8, 1.0, role: GlyphRole.detail, solid: true),
+  GlyphCircle(8, 16.6, 1.0, role: GlyphRole.detail, solid: true),
+  GlyphCircle(12, 16.6, 1.0, role: GlyphRole.detail, solid: true),
+  GlyphCircle(16, 16.6, 1.0, role: GlyphRole.detail, solid: true),
+]);
+
+/// 等宽 2×2 网格（与不等高瀑布流 [dashboard] 区分）。
+const _g_gridView = Glyph([
+  GlyphBox(3.8, 3.8, 10.6, 10.6, 1.8),
+  GlyphBox(13.4, 3.8, 20.2, 10.6, 1.8),
+  GlyphBox(3.8, 13.4, 10.6, 20.2, 1.8),
+  GlyphBox(13.4, 13.4, 20.2, 20.2, 1.8),
+]);
+
+/// 筛选漏斗（与参数滑块 [sliders] 区分）。
+const _g_filter = Glyph([
+  GlyphPolyline([
+    GlyphVertex(3.8, 5.2),
+    GlyphVertex(20.2, 5.2),
+    GlyphVertex(14, 12.6, 0.8),
+    GlyphVertex(14, 18.8, 0.6),
+    GlyphVertex(10, 20.4, 0.6),
+    GlyphVertex(10, 12.6, 0.8),
+  ], closed: true),
+]);
+
+/// 取消筛选（漏斗 + 斜杠）。
+const _g_filterOff = Glyph([
+  GlyphPolyline([
+    GlyphVertex(3.8, 5.2),
+    GlyphVertex(20.2, 5.2),
+    GlyphVertex(14, 12.6, 0.8),
+    GlyphVertex(14, 18.8, 0.6),
+    GlyphVertex(10, 20.4, 0.6),
+    GlyphVertex(10, 12.6, 0.8),
+  ], closed: true, role: GlyphRole.line),
+  GlyphPolyline([
+    GlyphVertex(4.2, 4.2),
+    GlyphVertex(19.8, 19.8),
+  ], role: GlyphRole.detail),
+]);
+
+/// 多人群组（前景人物 + 右后方副人物，与单人 [account] 区分）。
+const _g_people = Glyph([
+  GlyphCircle(9.2, 8.2, 3.2),
+  GlyphPath('M3.4 19.4 C3.4 15.6 5.9 13.8 9.2 13.8 C12.5 13.8 15 15.6 15 19.4'),
+  GlyphCircle(16.2, 9.2, 2.5, role: GlyphRole.line),
+  GlyphPath(
+    'M15.8 14.2 C18.4 14.4 20.6 16.1 20.6 19.4',
+    role: GlyphRole.line,
+  ),
+]);
+
+/// 添加用户 / 关注画师（人物 + 右侧加号）。
+const _g_personAdd = Glyph([
+  GlyphCircle(9.5, 8.2, 3.4),
+  GlyphPath('M3.6 19.6 C3.6 15.8 6.2 14 9.5 14 C12.8 14 15.4 15.8 15.4 19.6'),
+  GlyphPolyline([
+    GlyphVertex(18.2, 9.6),
+    GlyphVertex(18.2, 15.2),
+  ], role: GlyphRole.line),
+  GlyphPolyline([
+    GlyphVertex(15.4, 12.4),
+    GlyphVertex(21, 12.4),
+  ], role: GlyphRole.line),
+]);
+
+/// 移除用户 / 取消关注（人物 + 右侧减号）。
+const _g_personRemove = Glyph([
+  GlyphCircle(9.5, 8.2, 3.4),
+  GlyphPath('M3.6 19.6 C3.6 15.8 6.2 14 9.5 14 C12.8 14 15.4 15.8 15.4 19.6'),
+  GlyphPolyline([
+    GlyphVertex(15.4, 12.4),
+    GlyphVertex(21, 12.4),
+  ], role: GlyphRole.line),
+]);
+
+/// 添加书签（书签丝带 + 内部加号）。
+const _g_bookmarkAdd = Glyph([
+  GlyphPolyline([
+    GlyphVertex(6.2, 4.2),
+    GlyphVertex(17.8, 4.2),
+    GlyphVertex(17.8, 20.2),
+    GlyphVertex(12, 16.4, 0.8),
+    GlyphVertex(6.2, 20.2),
+  ], closed: true),
+  GlyphPolyline([
+    GlyphVertex(12, 7.6),
+    GlyphVertex(12, 12.8),
+  ], role: GlyphRole.detail),
+  GlyphPolyline([
+    GlyphVertex(9.4, 10.2),
+    GlyphVertex(14.6, 10.2),
+  ], role: GlyphRole.detail),
+]);
+
+/// 移除书签（书签丝带 + 内部减号）。
+const _g_bookmarkRemove = Glyph([
+  GlyphPolyline([
+    GlyphVertex(6.2, 4.2),
+    GlyphVertex(17.8, 4.2),
+    GlyphVertex(17.8, 20.2),
+    GlyphVertex(12, 16.4, 0.8),
+    GlyphVertex(6.2, 20.2),
+  ], closed: true),
+  GlyphPolyline([
+    GlyphVertex(9.4, 10.2),
+    GlyphVertex(14.6, 10.2),
+  ], role: GlyphRole.detail),
+]);
+
+/// 单曲循环（循环箭头 + 居中「1」）。
+const _g_loopOne = Glyph([
+  GlyphPath('M5.6 10.2 C5.6 6.9 8.2 4.9 11.4 4.9 L17.6 4.9'),
+  GlyphPolyline([
+    GlyphVertex(15.2, 2.4),
+    GlyphVertex(17.8, 4.9, 0.4),
+    GlyphVertex(15.2, 7.4),
+  ], role: GlyphRole.line),
+  GlyphPath('M18.4 13.8 C18.4 17.1 15.8 19.1 12.6 19.1 L6.4 19.1'),
+  GlyphPolyline([
+    GlyphVertex(8.8, 16.6),
+    GlyphVertex(6.2, 19.1, 0.4),
+    GlyphVertex(8.8, 21.6),
+  ], role: GlyphRole.line),
+  GlyphPolyline([
+    GlyphVertex(10.9, 10.4),
+    GlyphVertex(12.2, 9.2, 0.3),
+    GlyphVertex(12.2, 14.8),
+  ], role: GlyphRole.detail),
+]);
+
+/// 左上方向箭头（与右上 [openExternal] 镜像区分）。
+const _g_northWest = Glyph([
+  GlyphPolyline([
+    GlyphVertex(17.8, 17.8),
+    GlyphVertex(6.2, 6.2),
+  ], role: GlyphRole.line),
+  GlyphPolyline([
+    GlyphVertex(6.2, 13.4),
+    GlyphVertex(6.2, 6.2, 0.6),
+    GlyphVertex(13.4, 6.2),
+  ], role: GlyphRole.line),
+]);
+
+/// 合并汇流（下两支汇合向上箭头，与 [split] 互为反义）。
+const _g_merge = Glyph([
+  GlyphPolyline([
+    GlyphVertex(12, 4.4),
+    GlyphVertex(12, 12.2),
+  ], role: GlyphRole.line),
+  GlyphPolyline([
+    GlyphVertex(8.4, 7.8),
+    GlyphVertex(12, 4.2, 0.6),
+    GlyphVertex(15.6, 7.8),
+  ], role: GlyphRole.line),
+  GlyphPath('M12 12.2 L6.4 19.2', role: GlyphRole.line),
+  GlyphPath('M12 12.2 L17.6 19.2', role: GlyphRole.line),
+]);
+
+/// 登录 / 进入（右门框 + 向右进入箭头，与 [export] 退出区分）。
+const _g_login = Glyph([
+  GlyphPolyline([
+    GlyphVertex(12.4, 4.6),
+    GlyphVertex(19.2, 4.6, 1.2),
+    GlyphVertex(19.2, 19.4, 1.2),
+    GlyphVertex(12.4, 19.4),
+  ], role: GlyphRole.line),
+  GlyphPolyline([
+    GlyphVertex(4.4, 12),
+    GlyphVertex(14.8, 12),
+  ], role: GlyphRole.line),
+  GlyphPolyline([
+    GlyphVertex(11.2, 8.4),
+    GlyphVertex(14.8, 12, 0.6),
+    GlyphVertex(11.2, 15.6),
+  ], role: GlyphRole.line),
+]);
+
+/// 放大字号（A + 加号）。
+const _g_textIncrease = Glyph([
+  GlyphPolyline([
+    GlyphVertex(3.6, 18.4),
+    GlyphVertex(8.2, 6.2, 0.5),
+    GlyphVertex(12.8, 18.4),
+  ], role: GlyphRole.line),
+  GlyphPolyline([
+    GlyphVertex(5.2, 14.4),
+    GlyphVertex(11.2, 14.4),
+  ], role: GlyphRole.detail),
+  GlyphPolyline([
+    GlyphVertex(17.8, 9.2),
+    GlyphVertex(17.8, 14.8),
+  ], role: GlyphRole.line),
+  GlyphPolyline([
+    GlyphVertex(15, 12),
+    GlyphVertex(20.6, 12),
+  ], role: GlyphRole.line),
+]);
+
+/// 缩小字号（A + 减号）。
+const _g_textDecrease = Glyph([
+  GlyphPolyline([
+    GlyphVertex(3.6, 18.4),
+    GlyphVertex(8.2, 6.2, 0.5),
+    GlyphVertex(12.8, 18.4),
+  ], role: GlyphRole.line),
+  GlyphPolyline([
+    GlyphVertex(5.2, 14.4),
+    GlyphVertex(11.2, 14.4),
+  ], role: GlyphRole.detail),
+  GlyphPolyline([
+    GlyphVertex(15, 12),
+    GlyphVertex(20.6, 12),
+  ], role: GlyphRole.line),
+]);
+
+/// 头戴式耳机（听书 / 音频，与音符 [music] 区分）。
+const _g_headphones = Glyph([
+  GlyphPath('M4.2 14.2 L4.2 12 A7.8 7.8 0 0 1 19.8 12 L19.8 14.2'),
+  GlyphBox(3.6, 13.4, 7.6, 19.4, 1.6),
+  GlyphBox(16.4, 13.4, 20.4, 19.4, 1.6),
+]);
+
+/// 点赞（大拇指，与星标 [star] 区分）。
+const _g_thumbUp = Glyph([
+  GlyphBox(3.8, 10.8, 7.6, 19.6, 1.2),
+  GlyphPath(
+    'M7.6 11.4 L11.4 4.8 C12.4 4.8 13.6 5.6 13.6 7.2 L13 10.2 '
+    'L18.6 10.2 C19.8 10.2 20.6 11.2 20.4 12.4 L19.2 18.2 '
+    'C19 19.1 18.2 19.6 17.2 19.6 L7.6 19.6 Z',
+  ),
+]);
+
+/// RSS 订阅源（左下圆点 + 两道 1/4 同心弧，与 Wi-Fi 区分）。
+const _g_rssFeed = Glyph([
+  GlyphCircle(6.2, 17.8, 1.8, solid: true),
+  GlyphPath('M4.6 11.2 A8.2 8.2 0 0 1 12.8 19.4', role: GlyphRole.line),
+  GlyphPath('M4.6 5.2 A14.2 14.2 0 0 1 18.8 19.4', role: GlyphRole.line),
+]);
+
+/// 关闭字幕（字幕框 + 斜杠）。
+const _g_subtitlesOff = Glyph([
+  GlyphBox(3.4, 5.4, 20.6, 18.6, 2.2, role: GlyphRole.line),
+  GlyphPolyline([
+    GlyphVertex(6.8, 14.6),
+    GlyphVertex(11.2, 14.6),
+  ], role: GlyphRole.detail),
+  GlyphPolyline([
+    GlyphVertex(4.2, 4.2),
+    GlyphVertex(19.8, 19.8),
+  ], role: GlyphRole.detail),
+]);
+
+/// 禁用扩展（拼图方块 + 斜杠）。
+const _g_puzzleOff = Glyph([
+  GlyphBox(5.2, 5.2, 18.8, 18.8, 2.4, role: GlyphRole.line),
+  GlyphPolyline([
+    GlyphVertex(4.2, 4.2),
+    GlyphVertex(19.8, 19.8),
+  ], role: GlyphRole.detail),
+]);
+
+/// 无密钥 / 禁用密钥（钥匙 + 斜杠）。
+const _g_keyOff = Glyph([
+  GlyphCircle(8.4, 12, 3.6, role: GlyphRole.line),
+  GlyphPolyline([
+    GlyphVertex(12, 12),
+    GlyphVertex(20.2, 12),
+  ], role: GlyphRole.line),
+  GlyphPolyline([
+    GlyphVertex(4.2, 4.2),
+    GlyphVertex(19.8, 19.8),
+  ], role: GlyphRole.detail),
+]);
+
+/// 取消归档 / 还原箱（归档箱 + 向上箭头）。
+const _g_unarchive = Glyph([
+  GlyphBox(3.8, 4.6, 20.2, 8.6, 1.2),
+  GlyphBox(5.2, 8.6, 18.8, 19.6, 1.8),
+  GlyphPolyline([
+    GlyphVertex(12, 16.8),
+    GlyphVertex(12, 11.4),
+  ], role: GlyphRole.detail),
+  GlyphPolyline([
+    GlyphVertex(9.4, 13.8),
+    GlyphVertex(12, 11.2, 0.4),
+    GlyphVertex(14.6, 13.8),
+  ], role: GlyphRole.detail),
+]);
+
+/// 低音量（喇叭 + 单道声波）。
+const _g_volumeDown = Glyph([
+  GlyphPolyline([
+    GlyphVertex(4.6, 9.4),
+    GlyphVertex(8.2, 9.4, 0.8),
+    GlyphVertex(12.8, 5.4, 0.8),
+    GlyphVertex(12.8, 18.6, 0.8),
+    GlyphVertex(8.2, 14.6, 0.8),
+    GlyphVertex(4.6, 14.6),
+  ], closed: true),
+  GlyphPath('M16.2 9.4 A4 4 0 0 1 16.2 14.6', role: GlyphRole.detail),
+]);
+
+/// 双左箭头（快速后退 / 首尾跳转）。
+const _g_chevronDoubleBack = Glyph([
+  GlyphPolyline([
+    GlyphVertex(11.4, 6.2),
+    GlyphVertex(5.8, 12, 0.6),
+    GlyphVertex(11.4, 17.8),
+  ], role: GlyphRole.line),
+  GlyphPolyline([
+    GlyphVertex(17.6, 6.2),
+    GlyphVertex(12, 12, 0.6),
+    GlyphVertex(17.6, 17.8),
+  ], role: GlyphRole.line),
+]);
+
+/// 双右箭头（快速前进 / 首尾跳转）。
+const _g_chevronDoubleForward = Glyph([
+  GlyphPolyline([
+    GlyphVertex(6.4, 6.2),
+    GlyphVertex(12, 12, 0.6),
+    GlyphVertex(6.4, 17.8),
+  ], role: GlyphRole.line),
+  GlyphPolyline([
+    GlyphVertex(12.6, 6.2),
+    GlyphVertex(18.2, 12, 0.6),
+    GlyphVertex(12.6, 17.8),
+  ], role: GlyphRole.line),
+]);
+
+/// 新人 / 新内容徽章（菱形花瓣徽章 + 中心实心点，与 [sparkle] 区分）。
+const _g_badgeNew = Glyph([
+  GlyphPath(
+    'M12 3.2 L15.2 6.8 L19.8 7.8 L18.2 12.2 L19.8 16.6 '
+    'L15.2 17.6 L12 20.8 L8.8 17.6 L4.2 16.6 L5.8 12.2 '
+    'L4.2 7.8 L8.8 6.8 Z',
+  ),
+  GlyphCircle(12, 12, 2.2, role: GlyphRole.detail, solid: true),
+]);
+
+/// 爪印（兽耳 / 宠物分类，与 [sparkle] 区分）。
+const _g_paw = Glyph([
+  GlyphCircle(12, 15.2, 3.4),
+  GlyphCircle(6.8, 10.6, 1.8),
+  GlyphCircle(10.2, 7.2, 1.8),
+  GlyphCircle(13.8, 7.2, 1.8),
+  GlyphCircle(17.2, 10.6, 1.8),
+]);
+
+/// 柱状统计图（递增三柱，与排行榜领奖台 [leaderboard] 区分）。
+const _g_barChart = Glyph([
+  GlyphBox(4.2, 13.4, 8.2, 19.8, 1.2),
+  GlyphBox(10, 8.8, 14, 19.8, 1.2),
+  GlyphBox(15.8, 4.4, 19.8, 19.8, 1.2),
+]);
+
+/// 关注动态流（前景卡片 + 左下错位背卡片）。
+const _g_dynamicFeed = Glyph([
+  GlyphBox(7.2, 4.4, 20.2, 15.4, 2.0),
+  GlyphPolyline([
+    GlyphVertex(4, 9.2),
+    GlyphVertex(4, 18.6, 1.4),
+    GlyphVertex(15.8, 18.6),
+  ], role: GlyphRole.line),
+]);
+
+/// 工作空间（三圆聚合，与 3×3 九宫格 [apps] 区分）。
+const _g_workspaces = Glyph([
+  GlyphCircle(12, 7.4, 3.1),
+  GlyphCircle(7.4, 15.6, 3.1),
+  GlyphCircle(16.6, 15.6, 3.1),
+]);
+
+

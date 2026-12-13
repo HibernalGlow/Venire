@@ -133,9 +133,9 @@ class CreatorLink {
       case CreatorLinkType.fanbox:
         return Icons.favorite_rounded;
       case CreatorLinkType.patreon:
-        return Icons.volunteer_activism_rounded;
+        return Icons.thumb_up_alt_rounded;
       case CreatorLinkType.fantia:
-        return Icons.stars_rounded;
+        return Icons.auto_awesome_rounded;
       case CreatorLinkType.boosty:
         return Icons.rocket_launch_rounded;
       case CreatorLinkType.twitch:

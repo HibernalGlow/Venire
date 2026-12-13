@@ -77,7 +77,7 @@ final class RossiModule
   );
 
   @override
-  IconData get icon => Icons.menu_book_rounded;
+  IconData get icon => Icons.collections_bookmark_rounded;
 
   @override
   Future<void> initialize(CapabilityDispatcher dispatcher) async {
