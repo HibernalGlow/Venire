@@ -813,113 +813,118 @@ class VenireTopWorkspaceBar<T> extends StatelessWidget {
       previewOnly: previewOnly,
     );
 
-    Widget content = LayoutBuilder(
-      builder: (context, constraints) {
-        final isWide = constraints.maxWidth >= 760;
-        final canMergeSingleRow = config.mergeHeaderRows && isWide;
-
-        if (canMergeSingleRow) {
-          return Row(
-            spacing: 10,
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 220),
-                child: buildTitleBlock(),
-              ),
-              if (tabWidget != null)
-                if (showSearch)
-                  Flexible(
-                    flex: 0,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: constraints.maxWidth * 0.42,
-                      ),
-                      child: tabWidget,
-                    ),
-                  )
-                else
-                  Expanded(
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: tabWidget,
-                    ),
-                  ),
-              if (showSearch)
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 420),
-                      child: inlineSearchBuilder!(context),
-                    ),
-                  ),
-                )
-              else if (tabWidget == null)
-                const Spacer(),
-              Flexible(
-                flex: 0,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: constraints.maxWidth * 0.42,
-                  ),
-                  child: actionGroup,
-                ),
-              ),
-            ],
-          );
-        }
-
-        final showSecondaryRow = tabWidget != null || showSearch;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 8,
-          children: [
-            Row(
-              spacing: 8,
-              children: [
-                Expanded(child: buildTitleBlock()),
-                Flexible(
-                  flex: 0,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: constraints.maxWidth * 0.62,
-                    ),
-                    child: actionGroup,
-                  ),
-                ),
-              ],
+    Widget content = !showSearch
+        ? VenireAdaptiveMergeBar(
+            leading: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 220),
+              child: buildTitleBlock(),
             ),
-            if (showSecondaryRow)
-              if (tabWidget != null &&
-                  showSearch &&
-                  constraints.maxWidth >= 520)
-                Row(
-                  spacing: 8,
+            primary: tabWidget != null
+                ? SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: tabWidget,
+                  )
+                : null,
+            secondary: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: actionGroup,
+            ),
+            mergeRows: config.mergeHeaderRows,
+            spacing: 10,
+            runSpacing: 8,
+          )
+        : LayoutBuilder(
+            builder: (context, constraints) {
+              final isWide = constraints.maxWidth >= 760;
+              final canMergeSingleRow = config.mergeHeaderRows && isWide;
+
+              if (canMergeSingleRow) {
+                return Row(
+                  spacing: 10,
                   children: [
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 220),
+                      child: buildTitleBlock(),
+                    ),
+                    if (tabWidget != null)
+                      Flexible(
+                        flex: 0,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: constraints.maxWidth * 0.42,
+                          ),
+                          child: tabWidget,
+                        ),
+                      ),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 420),
+                          child: inlineSearchBuilder!(context),
+                        ),
+                      ),
+                    ),
                     Flexible(
                       flex: 0,
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
-                          maxWidth: constraints.maxWidth * 0.52,
+                          maxWidth: constraints.maxWidth * 0.42,
                         ),
-                        child: tabWidget,
+                        child: actionGroup,
                       ),
                     ),
-                    Expanded(child: inlineSearchBuilder!(context)),
                   ],
-                )
-              else ...[
-                if (tabWidget != null)
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: tabWidget,
+                );
+              }
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: [
+                  Row(
+                    spacing: 8,
+                    children: [
+                      Expanded(child: buildTitleBlock()),
+                      Flexible(
+                        flex: 0,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: constraints.maxWidth * 0.62,
+                          ),
+                          child: actionGroup,
+                        ),
+                      ),
+                    ],
                   ),
-                if (showSearch) inlineSearchBuilder!(context),
-              ],
-          ],
-        );
-      },
-    );
+                  if (tabWidget != null && constraints.maxWidth >= 520)
+                    Row(
+                      spacing: 8,
+                      children: [
+                        Flexible(
+                          flex: 0,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: constraints.maxWidth * 0.52,
+                            ),
+                            child: tabWidget,
+                          ),
+                        ),
+                        Expanded(child: inlineSearchBuilder!(context)),
+                      ],
+                    )
+                  else ...[
+                    if (tabWidget != null)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: tabWidget,
+                      ),
+                    inlineSearchBuilder!(context),
+                  ],
+                ],
+              );
+            },
+          );
 
     if (!previewOnly && onOpenCustomize != null) {
       content = GestureDetector(
