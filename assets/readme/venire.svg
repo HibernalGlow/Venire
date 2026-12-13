@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400"
+     role="img" aria-labelledby="title desc">
+  <title id="title">Venire · 看插画，读漫画和小说</title>
+  <desc id="desc">沿用 Venire 应用图标的拱门。圆点、金色花形和一叠插画从门里依次浮现。</desc>
+  <defs>
+    <clipPath id="frame">
+      <rect width="1200" height="400" rx="32"/>
+    </clipPath>
+    <linearGradient id="arch" x1="0" y1="0" x2="0.81" y2="1">
+      <stop stop-color="#00B853"/>
+      <stop offset=".3" stop-color="#52E5FF"/>
+      <stop offset=".62" stop-color="#3186FF"/>
+      <stop offset="1" stop-color="#A6B2FF"/>
+    </linearGradient>
+    <radialGradient id="inner" cx=".52" cy="1" r=".97">
+      <stop stop-color="#93CFFF"/>
+      <stop offset=".36" stop-color="#3186FF"/>
+      <stop offset=".62" stop-color="#1A2968"/>
+      <stop offset="1"/>
+    </radialGradient>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#D7FFFA"/>
+      <stop offset="1" stop-color="#5CC8FF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="spectrum">
+      <stop stop-color="#3186FF" stop-opacity="0"/>
+      <stop offset=".23" stop-color="#3186FF"/>
+      <stop offset=".38" stop-color="#A6B2FF"/>
+      <stop offset=".51" stop-color="#FF5E99"/>
+      <stop offset=".61" stop-color="#FFCA00"/>
+      <stop offset=".73" stop-color="#52E5FF"/>
+      <stop offset=".87" stop-color="#3186FF"/>
+      <stop offset="1" stop-color="#3186FF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="fade" x2="0" y2="1">
+      <stop stop-color="white" stop-opacity="0"/>
+      <stop offset=".52" stop-color="white" stop-opacity=".13"/>
+      <stop offset=".85" stop-color="white" stop-opacity=".66"/>
+      <stop offset="1" stop-color="white"/>
+    </linearGradient>
+    <mask id="tail">
+      <rect x="0" y="240" width="1200" height="130" fill="url(#fade)"/>
+    </mask>
+    <clipPath id="horizon">
+      <path d="M0 0H1200V333C1042 272 950 275 761 324S512 349 368 339S151 381 0 356Z"/>
+    </clipPath>
+    <filter id="diffuse" x="-.25" y="-2" width="1.5" height="5">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+    <linearGradient id="gold" x2=".4" y2="1">
+      <stop stop-color="#FFCA00"/>
+      <stop offset=".5" stop-color="#FFCA00"/>
+      <stop offset="1" stop-color="#FFC4F0"/>
+    </linearGradient>
+    <linearGradient id="paper" x2=".35" y2="1">
+      <stop stop-color="#FF443B"/>
+      <stop offset=".5" stop-color="#FF443B"/>
+      <stop offset="1" stop-color="#FF5E99"/>
+    </linearGradient>
+    <radialGradient id="overlap" cx=".9" cy=".9" r=".9">
+      <stop stop-color="#FFBCEF"/>
+      <stop offset=".46" stop-color="#FF5EAB"/>
+      <stop offset="1" stop-color="#FF443B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="400" fill="#000"/>
+    <g clip-path="url(#horizon)">
+      <path d="M755 344V183a144 144 0 0 1 288 0v161Z" fill="url(#arch)"/>
+      <path d="M782 344V183a117 117 0 0 1 234 0v161Z" fill="url(#inner)"/>
+      <path d="M782 250V183a117 117 0 0 1 234 0v67" fill="none" stroke="url(#rim)" stroke-width="2"/>
+      <path d="M0 356C151 381 224 329 368 339S572 373 761 324S1042 272 1200 333"
+            fill="none" stroke="url(#spectrum)" stroke-width="58" opacity=".86" filter="url(#diffuse)"/>
+      <rect x="0" y="240" width="1200" height="130" fill="url(#spectrum)" mask="url(#tail)" opacity=".45"/>
+    </g>
+    <path d="M0 356C151 381 224 329 368 339S572 373 761 324S1042 272 1200 333"
+          fill="none" stroke="url(#spectrum)" stroke-width="2.5"/>
+
+    <!-- 门内的三种形状沿用应用图标中由远及近的顺序。 -->
+    <g id="arrivals">
+      <circle cx="927" cy="113" r="15" fill="white"/>
+      <path transform="translate(918 180) rotate(16)" fill="url(#gold)"
+            d="M-12-34Q0-51 12-34Q14-30 20-30Q40-31 34-12Q32-6 36-2Q51 12 31 20Q26 22 25 28Q22 48 5 37Q0 34-5 37Q-22 48-25 28Q-26 22-31 20Q-51 12-36-2Q-32-6-34-12Q-40-31-20-30Q-14-30-12-34Z"/>
+      <rect x="807" y="222" width="138" height="130" rx="37" transform="rotate(9 876 287)" fill="#FFC4F0"/>
+      <g transform="rotate(-21 851 277)">
+        <rect x="780" y="206" width="142" height="142" rx="38" fill="url(#paper)"/>
+        <rect x="780" y="206" width="142" height="142" rx="38" fill="url(#overlap)"/>
+        <circle cx="832" cy="257" r="11" fill="white"/>
+        <path d="M811 298L831 278Q836 273 841 278L851 288L873 266Q878 261 883 266L898 281"
+              stroke="white" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      </g>
+    </g>
+
+    <!-- 几何字标单独描边界，避免不同平台的拉丁字体改变间距。 -->
+    <g id="venire" transform="translate(84 90)" fill="#F2F3F5">
+      <path d="M0 7H25L59 102L93 7H118L72 128H46Z"/>
+      <path id="e" fill-rule="evenodd"
+            d="M202 90H134C136 105 146 112 160 112C171 112 178 107 182 100L200 108C192 123 179 131 159 131C131 131 112 111 112 84C112 57 131 37 157 37C185 37 203 56 203 82L202 90ZM135 74H181C179 62 171 55 158 55C147 55 138 62 135 74Z"/>
+      <path d="M217 40H238V51C244 42 254 37 266 37C288 37 301 51 301 74V128H279V77C279 63 272 56 260 56C248 56 239 66 239 81V128H217Z"/>
+      <circle cx="331" cy="14" r="13.5"/>
+      <path d="M320 40H342V128H320ZM362 40H383V54C388 43 399 37 409 37Q416 37 421 39L415 60Q411 58 404 58C392 58 384 68 384 82V128H362Z"/>
+      <use href="#e" x="308"/>
+    </g>
+    <text x="87" y="286" fill="#E4E5E8" font-size="42" font-weight="500"
+          font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">看插画，读漫画和小说</text>
+  </g>
+</svg>
