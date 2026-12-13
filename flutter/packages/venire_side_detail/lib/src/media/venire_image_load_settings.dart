@@ -145,9 +145,9 @@ class VenireImageLoadSettings extends StatelessWidget {
               for (final option in borders.entries)
                 VenireAnimatedPill(
                   key: ValueKey('detail_image_load_frame_style_${option.key}'),
-                  label: Text(option.value),
+                  label: option.value,
                   selected: config.style == option.key,
-                  onSelected: (_) => onChanged(config.copyWith(style: option.key)),
+                  onTap: () => onChanged(config.copyWith(style: option.key)),
                 ),
             ],
           ),
