@@ -53,3 +53,6 @@ lostlits.tsv
 
 # Flutter 工具运行日志（flutter_01.log 等）。
 flutter_*.log
+
+# Perch 本地运行配置（含本机绝对路径），不入库。
+.perch/
