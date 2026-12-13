@@ -2,7 +2,8 @@ part of 'venire_energy_dock.dart';
 
 class _EnergyDockItem extends StatefulWidget {
   const _EnergyDockItem({
-    required this.index,
+    required this.drag,
+    required this.family,
     required this.destination,
     required this.selected,
     required this.labelMode,
@@ -13,7 +14,8 @@ class _EnergyDockItem extends StatefulWidget {
     required this.onTap,
   });
 
-  final int index;
+  final VenireEnergyAccentFamily family;
+  final ({Animation<double> position, int index})? drag;
   final VenireDockDestination destination;
   final bool selected;
   final VenireDockLabelMode labelMode;
@@ -92,7 +94,7 @@ class _EnergyDockItemState extends State<_EnergyDockItem>
 
   @override
   Widget build(BuildContext context) {
-    final family = VenireEnergyAccentFamily.forIndex(widget.index);
+    final family = widget.family;
     final isDark = widget.brightness == Brightness.dark;
     // Radical Muted Grayscale resting icons: pure neutral grayscale with only a
     // restrained whisper of the slot's dominant hue so the active Energy optical
@@ -153,9 +155,7 @@ class _EnergyDockItemState extends State<_EnergyDockItem>
                         renderLabel ? labelT : 0.0,
                       )!;
                       // Subtle arrival ignition pop on icon (never changes pill shape).
-                      final iconScale = _pressed
-                          ? 0.92
-                          : 1.0 + math.sin(selectT * math.pi) * 0.08;
+                      final iconScale = 1.0 + math.sin(selectT * math.pi) * 0.08;
 
                       return Padding(
                         padding: EdgeInsets.symmetric(
@@ -164,14 +164,23 @@ class _EnergyDockItemState extends State<_EnergyDockItem>
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Transform.scale(
-                              scale: iconScale,
-                              child: widget.destination.effectiveSelectedIcon
-                                  .resolve(
+                            AnimatedScale(
+                              scale: _pressed && !widget.reduceMotion ? 0.92 : 1,
+                              duration: widget.reduceMotion
+                                  ? Duration.zero
+                                  : Duration(milliseconds: _pressed ? 85 : 175),
+                              curve: Curves.easeOutCubic,
+                              child: Transform.scale(
+                                scale: iconScale,
+                              child: widget.destination.buildNavigationIcon(
+                                    drag: widget.drag,
+                                    reduceMotion: widget.reduceMotion,
+                                    progress: selectT,
                                     selected: widget.selected,
                                     size: 24,
                                     color: fg,
                                   ),
+                              ),
                             ),
                             if (renderLabel)
                               ClipRect(

@@ -13,7 +13,7 @@ const double _kSidebarIndicatorHeight = 16.0;
 const Duration _kSidebarIndicatorDuration = Duration(milliseconds: 320);
 
 class _SidebarColors {
-  _SidebarColors(ColorScheme scheme, {VenireEnergyTheme? energy})
+  _SidebarColors(ColorScheme scheme, {VenireEnergyTheme? energy, required this.reduceMotion})
     : isEnergy = energy != null,
       isDark = scheme.brightness == Brightness.dark,
       energyAccent = energy?.primaryAccent ?? scheme.primary,
@@ -36,6 +36,7 @@ class _SidebarColors {
       });
 
   final bool isEnergy;
+  final bool reduceMotion;
   final bool isDark;
   final Color energyAccent;
   final Color energyHighlight;
@@ -120,7 +121,7 @@ class _RailSidebarPane extends StatelessWidget {
       widget: widget,
       progress: progress,
     );
-    final colors = _SidebarColors(scheme, energy: energy);
+    final colors = _SidebarColors(scheme, energy: energy, reduceMotion: reduceMotion);
     final indexed = [
       for (var i = 0; i < widget.destinations.length; i++)
         (index: i, dest: widget.destinations[i]),

@@ -1,6 +1,9 @@
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart' as prism_icons;
+
+import '../energy/widgets/energy_decorators.dart';
+import 'venire_navigation_layers.dart';
 
 /// 导航条目类型：页面（切换当前视图）或动作（触发回调/弹窗，不改当前选中页）。
 enum VenireNavigationEntryKind { page, action }
@@ -17,6 +20,8 @@ class VenireNavigationEntrySpec {
     this.tooltip,
     this.group,
     this.badgeText,
+    this.defaultLayers,
+    this.energyFamily,
     this.kind = VenireNavigationEntryKind.page,
   });
 
@@ -28,6 +33,8 @@ class VenireNavigationEntrySpec {
   final String? tooltip;
   final String? group;
   final String? badgeText;
+  final VenireNavigationLayers? defaultLayers;
+  final VenireEnergyAccentFamily? energyFamily;
   final VenireNavigationEntryKind kind;
 
   bool get isAction => kind == VenireNavigationEntryKind.action;
@@ -41,17 +48,25 @@ class VenireNavigationLayoutDraft {
   const VenireNavigationLayoutDraft({
     required this.main,
     required this.actions,
+    this.layers = const {},
+    this.layeredIcons = false,
   });
 
   final List<String> main;
   final List<String> actions;
+  final Map<String, VenireNavigationLayers> layers;
+  final bool layeredIcons;
 
   VenireNavigationLayoutDraft copyWith({
     List<String>? main,
     List<String>? actions,
+    Map<String, VenireNavigationLayers>? layers,
+    bool? layeredIcons,
   }) => VenireNavigationLayoutDraft(
     main: main ?? this.main,
     actions: actions ?? this.actions,
+    layers: layers ?? this.layers,
+    layeredIcons: layeredIcons ?? this.layeredIcons,
   );
 
   @override
@@ -59,11 +74,14 @@ class VenireNavigationLayoutDraft {
       identical(this, other) ||
       other is VenireNavigationLayoutDraft &&
           listEquals(main, other.main) &&
-          listEquals(actions, other.actions);
+          listEquals(actions, other.actions) &&
+          layeredIcons == other.layeredIcons &&
+          mapEquals(layers, other.layers);
 
   @override
   int get hashCode =>
-      Object.hash(Object.hashAll(main), Object.hashAll(actions));
+      Object.hash(layeredIcons, Object.hashAll(main), Object.hashAll(actions),
+        Object.hashAllUnordered(layers.entries.map((e) => Object.hash(e.key, e.value))));
 }
 
 /// 导航形态分支：桌面/平板左侧栏 或 移动端底栏 Dock。

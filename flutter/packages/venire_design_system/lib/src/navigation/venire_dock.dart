@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:prism_ui/icons/glyph.dart' show Glyph;
-import 'package:prism_ui/icons/glyph_icon.dart' show GlyphIcon;
-
-import '../icons/animated_glyph_icon.dart';
-import '../venire_motion_tier.dart';
-
 import 'package:venire_design_system/icons.dart';
+
+import '../energy/widgets/energy_decorators.dart';
+import '../venire_motion_tier.dart';
+import 'venire_navigation_layers.dart';
+
 /// 底栏图标来源（sealed，一次覆盖三方底栏的图标类型）。
 ///
 /// - [VenireGlyphIcon]：prism `Glyph`（`NavigationDockDestination` 硬要求，支持未选中描边 / 选中填充双态）；
@@ -128,6 +127,9 @@ class VenireDockDestination {
     this.selectedIcon,
     this.badgeCount,
     this.shortcut,
+    this.energyFamily,
+    this.layers,
+    this.layeredIcon = false,
   });
 
   final String label;
@@ -135,6 +137,45 @@ class VenireDockDestination {
   final VenireNavIcon? selectedIcon;
   final int? badgeCount;
   final String? shortcut;
+  final VenireEnergyAccentFamily? energyFamily;
+  final VenireNavigationLayers? layers;
+  final bool layeredIcon;
+
+  Widget buildNavigationIcon({
+    required bool selected,
+    required double progress,
+    required double size,
+    required Color color,
+    bool onPill = true,
+    bool reduceMotion = false,
+    ({Animation<double> position, int index})? drag,
+  }) {
+    Widget resolve(double side, Color ink) => (selected ? effectiveSelectedIcon : icon).resolve(
+      selected: selected, size: side, color: ink,
+    );
+    final pair = layers;
+    if (pair == null || !layeredIcon) return resolve(size, color);
+    Widget mark(double selection) => VenireNavigationMark(
+      layers: pair,
+      family: energyFamily ?? VenireEnergyAccentFamily.blue,
+      size: size,
+      selected: selected,
+      progress: selection,
+      reduceMotion: reduceMotion,
+      onPill: onPill,
+      iconBuilder: resolve,
+    );
+    if (drag == null || reduceMotion) return mark(progress);
+    // Track the same fractional slot as the sliding pill. Preview only the
+    // visual state until release, keeping the current page and its semantics.
+    return AnimatedBuilder(
+      animation: drag.position,
+      builder: (_, _) {
+        final distance = (drag.position.value - drag.index).abs();
+        return mark(1 - distance.clamp(0.0, 1.0));
+      },
+    );
+  }
 
   /// 选中态图标（未给 [selectedIcon] 时回落 [icon]）。
   VenireNavIcon get effectiveSelectedIcon => selectedIcon ?? icon;

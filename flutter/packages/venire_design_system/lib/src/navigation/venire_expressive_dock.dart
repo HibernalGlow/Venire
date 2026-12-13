@@ -222,6 +222,8 @@ class _ExpressiveFloatingDockState extends State<_ExpressiveFloatingDock>
                           toIndex: _toIndex,
                           animation: _slideController,
                           pillColor: scheme.primary,
+                          tint: scheme.tertiaryContainer,
+                          layers: [for (final item in widget.destinations) item.layers],
                           dragPosition: _posController,
                           dragActive: _dragging || _settling,
                           lift: _liftController,
@@ -231,6 +233,9 @@ class _ExpressiveFloatingDockState extends State<_ExpressiveFloatingDock>
                               for (final (index, destination)
                                   in widget.destinations.indexed)
                                 _ExpressiveDockItem(
+                                  drag: _dragging || _settling
+                                      ? (position: _posController, index: index)
+                                      : null,
                                   destination: destination,
                                   selected: widget.selectedIndex == index,
                                   labelMode: widget.labelMode,
@@ -271,6 +276,8 @@ class _ExpressiveSlidingPillHost extends SingleChildRenderObjectWidget {
     required this.toIndex,
     required this.animation,
     required this.pillColor,
+    required this.tint,
+    required this.layers,
     required this.dragPosition,
     required this.dragActive,
     required this.lift,
@@ -281,6 +288,8 @@ class _ExpressiveSlidingPillHost extends SingleChildRenderObjectWidget {
   final int? toIndex;
   final Animation<double> animation;
   final Color pillColor;
+  final Color tint;
+  final List<VenireNavigationLayers?> layers;
   final Animation<double> dragPosition;
   final bool dragActive;
   final Animation<double> lift;
@@ -292,6 +301,8 @@ class _ExpressiveSlidingPillHost extends SingleChildRenderObjectWidget {
       toIndex: toIndex,
       animation: animation,
       pillColor: pillColor,
+      tint: tint,
+      layers: layers,
       dragPosition: dragPosition,
       dragActive: dragActive,
       lift: lift,
@@ -308,6 +319,8 @@ class _ExpressiveSlidingPillHost extends SingleChildRenderObjectWidget {
       ..toIndex = toIndex
       ..animation = animation
       ..pillColor = pillColor
+      ..tint = tint
+      ..layers = layers
       ..dragPosition = dragPosition
       ..dragActive = dragActive
       ..lift = lift;
@@ -320,6 +333,8 @@ class _RenderExpressiveSlidingPill extends RenderProxyBox {
     required int? toIndex,
     required Animation<double> animation,
     required Color pillColor,
+    required Color tint,
+    required List<VenireNavigationLayers?> layers,
     required Animation<double> dragPosition,
     required bool dragActive,
     required Animation<double> lift,
@@ -327,6 +342,8 @@ class _RenderExpressiveSlidingPill extends RenderProxyBox {
        _toIndex = toIndex,
        _animation = animation,
        _pillColor = pillColor,
+       _tint = tint,
+       _layers = layers,
        _dragPosition = dragPosition,
        _dragActive = dragActive,
        _lift = lift;
@@ -334,6 +351,34 @@ class _RenderExpressiveSlidingPill extends RenderProxyBox {
   Animation<double> _dragPosition;
   bool _dragActive;
   Animation<double> _lift;
+  Color _tint;
+  List<VenireNavigationLayers?> _layers;
+
+  set tint(Color value) {
+    if (_tint == value) return;
+    _tint = value;
+    markNeedsPaint();
+  }
+
+  set layers(List<VenireNavigationLayers?> value) {
+    if (listEquals(_layers, value)) return;
+    _layers = value;
+    markNeedsPaint();
+  }
+
+  void _paintSelection(Canvas canvas, RRect pill, double pulse) {
+    canvas.drawRRect(pill, Paint()..color = _pillColor);
+    navigationDockHighlight(
+      layers: _layers,
+      from: _fromIndex,
+      to: _toIndex,
+      progress: _animation.value.clamp(0.0, 1.0),
+      dragPosition: _dragActive ? _dragPosition.value : null,
+      tint: _tint,
+      energy: false,
+      pulse: pulse,
+    )?.paintIn(canvas, pill.outerRect);
+  }
 
   set dragPosition(Animation<double> value) {
     if (identical(_dragPosition, value)) return;
@@ -440,7 +485,7 @@ class _RenderExpressiveSlidingPill extends RenderProxyBox {
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8.0),
       );
     }
-    canvas.drawRRect(rrect, Paint()..color = _pillColor);
+    _paintSelection(canvas, rrect, math.max(liftT, between));
     return true;
   }
 
@@ -527,7 +572,7 @@ class _RenderExpressiveSlidingPill extends RenderProxyBox {
           rect,
           Radius.circular(rect.height / 2),
         );
-        context.canvas.drawRRect(rrect, Paint()..color = _pillColor);
+        _paintSelection(context.canvas, rrect, math.sin(t * math.pi));
       }
     }
     super.paint(context, offset);
@@ -536,6 +581,7 @@ class _RenderExpressiveSlidingPill extends RenderProxyBox {
 
 class _ExpressiveDockItem extends StatefulWidget {
   const _ExpressiveDockItem({
+    required this.drag,
     required this.destination,
     required this.selected,
     required this.labelMode,
@@ -550,6 +596,7 @@ class _ExpressiveDockItem extends StatefulWidget {
   });
 
   final VenireDockDestination destination;
+  final ({Animation<double> position, int index})? drag;
   final bool selected;
   final VenireDockLabelMode labelMode;
   final bool reduceMotion;
@@ -750,7 +797,10 @@ class _ExpressiveDockItemState extends State<_ExpressiveDockItem>
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              widget.destination.effectiveSelectedIcon.resolve(
+                              widget.destination.buildNavigationIcon(
+                                drag: widget.drag,
+                                reduceMotion: widget.reduceMotion,
+                                progress: selectionT,
                                 selected: widget.selected,
                                 size: 24,
                                 color: fg,

@@ -3,9 +3,11 @@ import 'package:prism_ui/animated_visibility.dart' as prism_vis;
 import 'package:prism_ui/icons/glyph.dart' show Glyph;
 import 'package:salomon_bottom_bar/salomon_bottom_bar.dart';
 
+import 'energy/widgets/energy_decorators.dart';
 import 'expressive_motion.dart';
 import 'navigation/venire_dock.dart';
 import 'navigation/venire_dock_renderers.dart';
+import 'navigation/venire_navigation_layers.dart';
 import 'theme_pack.dart';
 import 'venire_motion_tier.dart';
 
@@ -17,11 +19,17 @@ final class VenireFloatingDestination {
     required this.icon,
     this.selectedIcon,
     this.glyph,
+    this.energyFamily,
+    this.layers,
+    this.layeredIcon = false,
   });
 
   final String label;
   final Widget icon;
   final Widget? selectedIcon;
+  final VenireEnergyAccentFamily? energyFamily;
+  final VenireNavigationLayers? layers;
+  final bool layeredIcon;
 
   /// 可选的 FlClash `Glyph`：提供时底栏使用原生双态填充（未选中描边 ↔ 选中实心）。
   final Glyph? glyph;
@@ -29,6 +37,9 @@ final class VenireFloatingDestination {
   /// 转成多风格底栏契约的目标（优先走 [VenireGlyphIcon]，否则包成 [VenireWidgetIcon]）。
   VenireDockDestination toDockDestination() => VenireDockDestination(
     label: label,
+    energyFamily: energyFamily,
+    layers: layers,
+    layeredIcon: layeredIcon,
     icon: glyph != null
         ? VenireGlyphIcon(glyph!)
         : VenireWidgetIcon(icon),

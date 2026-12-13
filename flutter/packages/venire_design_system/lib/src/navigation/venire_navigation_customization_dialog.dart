@@ -1,14 +1,25 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:material_3_expressive/material_3_expressive.dart'
+    show M3EIconButton, M3EIconButtonVariant, M3EShapeContainer, M3EShapeKind;
 import 'package:prism_ui/fade_box.dart' as prism_fade;
 import 'package:prism_ui/icons/icons.dart' as prism_icons;
 
 import '../expressive_shapes.dart';
+import '../expressive_settings_list.dart';
+import '../energy/widgets/energy_decorators.dart';
+import '../ui/venire_connected_button_group.dart';
 import '../venire_prism_bridge.dart';
+import '../venire_floating_navigation.dart';
+import 'venire_dock.dart';
 import 'venire_navigation_entries.dart';
+import 'venire_navigation_layers.dart';
 
 import 'package:venire_design_system/icons.dart';
+
+part 'venire_navigation_layer_picker.dart';
+
 /// [VenireNavigationCustomizationDialog] 的全部展示文案，支持各业务模块注入本地化翻译。
 @immutable
 class VenireNavigationCustomizationLabels {
@@ -30,6 +41,13 @@ class VenireNavigationCustomizationLabels {
     required this.save,
     required this.saveFailed,
     required this.done,
+    this.shuffle = 'Shuffle',
+    this.layeredIcons = 'Layered icons',
+    this.editLayers = 'Background shapes',
+    this.back = 'Back',
+    this.front = 'Front',
+    this.single = 'Single',
+    this.doubleShape = 'Overlap',
   });
 
   factory VenireNavigationCustomizationLabels.defaults(BuildContext context) {
@@ -73,6 +91,13 @@ class VenireNavigationCustomizationLabels {
   final String save;
   final String saveFailed;
   final String done;
+  final String shuffle;
+  final String layeredIcons;
+  final String editLayers;
+  final String back;
+  final String front;
+  final String single;
+  final String doubleShape;
 }
 
 /// 打开共享双平台（桌面侧栏 / 移动端 Dock）、双分段（主导航区 + 底部快捷区）自定义弹窗。
@@ -256,6 +281,31 @@ class _VenireNavigationCustomizationDialogState
     );
   }
 
+  Future<void> _editLayers(VenireNavigationEntrySpec entry,
+      VenireNavigationCustomizationLabels labels) async {
+    final result = await showDialog<VenireNavigationLayers>(
+      context: context,
+      builder: (_) => _NavigationLayerPicker(
+        entry: entry,
+        initial: _desktop.layers[entry.id] ?? entry.defaultLayers!,
+        layeredIcons: _desktop.layeredIcons,
+        labels: labels,
+      ),
+    );
+    if (!mounted || result == null || _saving) return;
+    final next = Map.of(_desktop.layers);
+    if (result == entry.defaultLayers) {
+      next.remove(entry.id);
+    } else {
+      next[entry.id] = result;
+    }
+    setState(() {
+      _desktop = _desktop.copyWith(layers: next);
+      _mobile = _mobile?.copyWith(layers: next);
+    });
+    widget.onChanged?.call(_desktop, _mobile);
+  }
+
   void _reset() {
     setState(() {
       _desktop = widget.defaultDesktop;
@@ -363,7 +413,9 @@ class _VenireNavigationCustomizationDialogState
       );
     }
 
+    final hasLayers = widget.availableEntries.any((entry) => entry.defaultLayers != null);
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       backgroundColor: scheme.surfaceContainerHigh,
       shape: VenireShapes.allShape(VenireShapes.extraLargeIncreased),
       title: Text(labels.title),
@@ -373,6 +425,21 @@ class _VenireNavigationCustomizationDialogState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (hasLayers)
+              VenireSwitchListTile(
+                key: const ValueKey('navigation/layeredIcons'),
+                title: Text(labels.layeredIcons),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                value: _desktop.layeredIcons,
+                onChanged: _saving ? null : (value) {
+                  setState(() {
+                    _desktop = _desktop.copyWith(layeredIcons: value);
+                    _mobile = _mobile?.copyWith(layeredIcons: value);
+                  });
+                  widget.onChanged?.call(_desktop, _mobile);
+                },
+              ),
             Expanded(
               child: IgnorePointer(ignoring: _saving, child: body),
             ),
@@ -428,6 +495,7 @@ class _VenireNavigationCustomizationDialogState
       onReorder: (section, oldIndex, newIndex) =>
           _reorder(isDesktop, section, oldIndex, newIndex),
       onMove: (section, id) => _move(isDesktop, section, id),
+      onEditLayers: (entry) => _editLayers(entry, labels),
     );
   }
 }
@@ -445,6 +513,7 @@ class _LayoutTab extends StatelessWidget {
     required this.onRemove,
     required this.onReorder,
     required this.onMove,
+    required this.onEditLayers,
   });
 
   final String scope;
@@ -459,6 +528,7 @@ class _LayoutTab extends StatelessWidget {
   final void Function(_NavSection section, int oldIndex, int newIndex)
   onReorder;
   final void Function(_NavSection section, String id) onMove;
+  final ValueChanged<VenireNavigationEntrySpec> onEditLayers;
 
   _NavSection _defaultSectionFor(VenireNavigationEntrySpec spec) =>
       spec.isAction && showActionsSection
@@ -607,19 +677,26 @@ class _LayoutTab extends StatelessWidget {
           )
         : true;
 
-    return Container(
+    return Padding(
       key: ValueKey('$scope/${section.name}/$id'),
-      margin: const EdgeInsets.symmetric(vertical: 2),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(10),
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Material(
+      color: scheme.surfaceContainerHighest,
+      shape: VenireShapes.allShape(10),
       child: ListTile(
         dense: true,
-        leading: spec != null
+        leading: spec == null
+            ? const GlyphIcon(AppGlyphs.ring, size: 20)
+            : spec.defaultLayers == null
             ? _entryLeadingIcon(context, spec, size: 20)
-            : const GlyphIcon(AppGlyphs.ring, size: 20),
-        title: Text(spec?.label ?? id),
+            : M3EIconButton(
+                key: ValueKey('$scope/layers/$id'),
+                variant: M3EIconButtonVariant.standard,
+                tooltip: '${spec.label} · ${labels.editLayers}',
+                onPressed: () => onEditLayers(spec),
+                icon: _entryMark(spec, draft.layers[id] ?? spec.defaultLayers!, 23, draft.layeredIcons),
+              ),
+        title: Text(spec?.label ?? id, maxLines: 2, overflow: TextOverflow.ellipsis),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -648,6 +725,7 @@ class _LayoutTab extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

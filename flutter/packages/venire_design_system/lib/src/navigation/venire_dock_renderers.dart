@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation;
 import 'package:flutter/rendering.dart';
@@ -18,6 +19,7 @@ import '../expressive_shapes.dart';
 import '../venire_motion_tier.dart';
 import 'venire_dock.dart';
 import 'venire_energy_dock.dart';
+import 'venire_navigation_layers.dart';
 
 part 'venire_expressive_dock.dart';
 
@@ -335,9 +337,26 @@ class _DockedDockItemState extends State<_DockedDockItem>
                                     color: pillColor,
                                     shape: pillShape,
                                   ),
+                                  child: widget.destination.layers == null
+                                      ? null
+                                      : CustomPaint(
+                                          painter: VenireNavigationHighlight(
+                                            layers: widget.destination.layers!,
+                                            energy: Theme.of(context).extension<VenireEnergyTheme>() != null,
+                                            tint: widget.destination.energyFamily != null &&
+                                                    Theme.of(context).extension<VenireEnergyTheme>() != null
+                                                ? widget.destination.energyFamily!.midColor
+                                                : Theme.of(context).colorScheme.primary,
+                                            shape: pillShape,
+                                            strength: selectionT,
+                                            pulse: widget.reduceMotion ? 0 : math.sin(selectionT * math.pi),
+                                          ),
+                                        ),
                                 ),
-                                widget.destination.effectiveSelectedIcon
-                                    .resolve(
+                                widget.destination.buildNavigationIcon(
+                                      reduceMotion: widget.reduceMotion,
+                                      progress: selectionT,
+                                      onPill: false,
                                       selected: widget.selected,
                                       size: 22,
                                       color: fg,

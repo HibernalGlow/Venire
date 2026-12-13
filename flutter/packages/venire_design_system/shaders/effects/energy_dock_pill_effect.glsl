@@ -33,7 +33,8 @@ vec4 evalEnergyDockPill(
   vec3 cTop,
   vec3 cMid,
   vec3 cCore,
-  float freeShape
+  float freeShape,
+  float hostLayers
 ) {
   vec2 safeRes = max(res, vec2(1.0));
   vec2 center = safeRes * 0.5;
@@ -54,7 +55,7 @@ vec4 evalEnergyDockPill(
   // 1. Front layer: solid primary, bar-style drift to partner hue at the end.
   vec3 primary = mix(cTop, cMid, 0.35);
   float drift = smoothstep(0.10, 0.95, nx + ny * 0.12);
-  vec3 front = mix(primary, cCore, drift * 0.85);
+  vec3 front = mix(primary, cCore, drift * mix(0.85, 0.42, hostLayers));
 
   // 2. Back layer: pastel translucent plane, offset lower-right (follows motion dir).
   vec3 back = mix(cCore, vec3(1.0), isDark > 0.5 ? 0.38 : 0.30);
@@ -62,7 +63,7 @@ vec4 evalEnergyDockPill(
   float a = -0.18 + dir * 0.10 * pulse;
   vec2 rp = mat2(cos(a), -sin(a), sin(a), cos(a)) * (vec2(nx, ny) - off);
   float backD = dockPillSdRoundedBox(rp, vec2(0.62 + 0.10 * pulse, 0.78), 0.42);
-  float backMask = 1.0 - smoothstep(-0.10, 0.14, backD);
+  float backMask = (1.0 - hostLayers) * (1.0 - smoothstep(-0.10, 0.14, backD));
 
   // 3. Overlap: translucent front over pastel back ignites a third hue.
   vec3 third = mix(front, back, 0.55);

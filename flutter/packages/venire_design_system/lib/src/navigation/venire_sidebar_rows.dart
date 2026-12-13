@@ -58,9 +58,7 @@ class _DestinationListWithIndicator extends StatelessWidget {
       }
 
       final isSelected = !dest.isAction && entry.index == selectedIndex;
-      final family = colors.isEnergy
-          ? VenireEnergyAccentFamily.forIndex(entry.index)
-          : null;
+      final family = colors.familyFor(dest, entry.index);
       if (isSelected) {
         activeIndicatorTop = y + (stride - _kSidebarIndicatorHeight) / 2;
         activeFamily = family;
@@ -84,6 +82,7 @@ class _DestinationListWithIndicator extends StatelessWidget {
           key: ValueKey('venire_sidebar_item_${dest.id}'),
           colors: colors,
           accentFamily: family,
+          layers: dest.isAction ? null : dest.layers,
           height: geo.itemHeight,
           sideInset: geo.sideInset,
           selected: dest.isAction ? null : isSelected,
@@ -91,6 +90,7 @@ class _DestinationListWithIndicator extends StatelessWidget {
           onTap: () => onSelected(entry.index),
           child: _DestinationRowContent(
             destination: dest,
+            reduceMotion: reduceMotion,
             selected: isSelected,
             width: geo.rowWidth,
             iconInset: geo.iconInset,
@@ -301,6 +301,49 @@ class _SidebarToggleRow extends StatelessWidget {
   }
 }
 
+extension on _SidebarColors {
+  VenireEnergyAccentFamily? familyFor(
+    VenireSidebarDestination dest,
+    int index,
+  ) => isEnergy
+      ? dest.energyFamily ?? VenireEnergyAccentFamily.forIndex(index)
+      : null;
+
+  Color destinationInk(bool selected, VenireEnergyAccentFamily? family) {
+    if (!selected) return icon;
+    if (family == null) return selectedForeground;
+    // Pull bright hues toward the theme's ink, especially amber on white.
+    return Color.lerp(
+      isDark ? family.midColor : family.topColor,
+      selectedForeground,
+      isDark ? 0.22 : 0.34,
+    )!;
+  }
+
+  Decoration selectionWash(
+    VenireEnergyAccentFamily? family, {
+    bool compact = false,
+  }) {
+    final accent = family?.topColor ?? energyAccent;
+    final highlight = family?.highlightColor ?? energyHighlight;
+    return ShapeDecoration(
+      shape: itemShape,
+      gradient: LinearGradient(
+        begin: compact
+            ? Alignment.bottomCenter
+            : AlignmentDirectional.centerStart,
+        end: compact ? Alignment.topCenter : AlignmentDirectional.centerEnd,
+        colors: [
+          accent.withValues(alpha: isDark ? 0.20 : 0.13),
+          highlight.withValues(alpha: isDark ? 0.09 : 0.06),
+          selectedForeground.withValues(alpha: 0.035),
+        ],
+        stops: const [0, 0.55, 1],
+      ),
+    );
+  }
+}
+
 class _SidebarRowButton extends StatelessWidget {
   const _SidebarRowButton({
     super.key,
@@ -311,12 +354,14 @@ class _SidebarRowButton extends StatelessWidget {
     required this.onTap,
     required this.child,
     this.accentFamily,
+    this.layers,
     this.selected,
     this.tooltipIsLabel = false,
   });
 
   final _SidebarColors colors;
   final VenireEnergyAccentFamily? accentFamily;
+  final VenireNavigationLayers? layers;
   final double height;
   final double sideInset;
   final bool? selected;
@@ -328,23 +373,22 @@ class _SidebarRowButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isEnergySelected = colors.isEnergy && selected == true;
-    final accent = accentFamily?.topColor ?? colors.energyAccent;
-    final highlight = accentFamily?.highlightColor ?? colors.energyHighlight;
-    final iconColor = colors.isEnergy && accentFamily != null
-        ? (selected == true
-              ? (colors.isDark
-                    ? accentFamily!.midColor
-                    : accentFamily!.topColor)
-              : accentFamily!.restingTint(
-                  colors.icon,
-                  colors.isDark ? Brightness.dark : Brightness.light,
-                ))
-        : (selected == true ? colors.selectedForeground : colors.icon);
+    final iconColor = colors.destinationInk(selected == true, accentFamily);
 
     Widget body = IconTheme.merge(
       data: IconThemeData(size: _kSidebarIconSize, color: iconColor),
       child: SizedBox(height: height, child: child),
     );
+    if (layers != null) {
+      body = VenireNavigationSelection(
+        layers: layers!,
+        selected: selected == true,
+        reduceMotion: colors.reduceMotion,
+        tint: accentFamily?.midColor ?? Theme.of(context).colorScheme.primary,
+        shape: colors.itemShape,
+        child: body,
+      );
+    }
     if (tooltip.isNotEmpty) {
       body = Tooltip(
         message: tooltip,
@@ -364,22 +408,7 @@ class _SidebarRowButton extends StatelessWidget {
 
     if (isEnergySelected) {
       interactive = DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          gradient: LinearGradient(
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-            colors: [
-              accent.withValues(alpha: colors.isDark ? 0.24 : 0.16),
-              highlight.withValues(alpha: colors.isDark ? 0.10 : 0.06),
-              Colors.transparent,
-            ],
-            stops: const [0.0, 0.58, 1.0],
-          ),
-          border: Border.all(
-            color: accent.withValues(alpha: colors.isDark ? 0.44 : 0.30),
-          ),
-        ),
+        decoration: colors.selectionWash(accentFamily),
         child: interactive,
       );
     }
@@ -429,6 +458,7 @@ class _DestinationRowContent extends StatelessWidget {
     required this.style,
     required this.labelOpacity,
     this.badgeAccent,
+    this.reduceMotion = false,
   });
 
   final VenireSidebarDestination destination;
@@ -438,6 +468,7 @@ class _DestinationRowContent extends StatelessWidget {
   final TextStyle? style;
   final double labelOpacity;
   final Color? badgeAccent;
+  final bool reduceMotion;
 
   @override
   Widget build(BuildContext context) {
@@ -466,7 +497,7 @@ class _DestinationRowContent extends StatelessWidget {
         child: Row(
           children: [
             SizedBox(width: iconInset),
-            iconWidget,
+            _sidebarMark(destination, iconWidget, selected, reduceMotion, _kSidebarIconSize),
             const SizedBox(width: _kSidebarLabelGap),
             Expanded(
               child: Opacity(
@@ -501,6 +532,20 @@ class _DestinationRowContent extends StatelessWidget {
       ),
     );
   }
+}
+
+Widget _sidebarMark(VenireSidebarDestination dest, Widget icon, bool selected,
+    bool reduceMotion, double size) {
+  final layers = dest.layers;
+  if (layers == null || !dest.layeredIcon || dest.isAction) return icon;
+  return VenireNavigationMark(
+    layers: layers, family: dest.energyFamily ?? VenireEnergyAccentFamily.blue,
+    size: size, selected: selected, reduceMotion: reduceMotion,
+    iconBuilder: (side, color) => IconTheme.merge(
+      data: IconThemeData(size: side, color: color),
+      child: SizedBox.square(dimension: side, child: FittedBox(child: icon)),
+    ),
+  );
 }
 
 class _SidebarBadge extends StatelessWidget {
@@ -809,20 +854,9 @@ class _CompactGridTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dest = entry.dest;
-    final family = colors.isEnergy
-        ? VenireEnergyAccentFamily.forIndex(entry.index)
-        : null;
+    final family = colors.familyFor(dest, entry.index);
     final isEnergySelected = colors.isEnergy && selected;
-    final accent = family?.topColor ?? colors.energyAccent;
-    final highlight = family?.highlightColor ?? colors.energyHighlight;
-    final iconColor = colors.isEnergy && family != null
-        ? (selected
-              ? (colors.isDark ? family.midColor : family.topColor)
-              : family.restingTint(
-                  colors.icon,
-                  colors.isDark ? Brightness.dark : Brightness.light,
-                ))
-        : (selected ? colors.selectedForeground : colors.icon);
+    final iconColor = colors.destinationInk(selected, family);
 
     final Widget iconWidget;
     if (dest.glyph != null) {
@@ -849,7 +883,7 @@ class _CompactGridTile extends StatelessWidget {
           children: [
             IconTheme.merge(
               data: IconThemeData(size: 22, color: iconColor),
-              child: iconWidget,
+              child: _sidebarMark(dest, iconWidget, selected, colors.reduceMotion, 22),
             ),
             if (selected)
               Positioned(
@@ -868,22 +902,19 @@ class _CompactGridTile extends StatelessWidget {
       ),
     );
 
+    if (!dest.isAction && dest.layers != null) {
+      tile = VenireNavigationSelection(
+        layers: dest.layers!,
+        selected: selected,
+        reduceMotion: colors.reduceMotion,
+        tint: family?.midColor ?? Theme.of(context).colorScheme.primary,
+        shape: colors.itemShape,
+        child: tile,
+      );
+    }
     if (isEnergySelected) {
       tile = DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              accent.withValues(alpha: colors.isDark ? 0.24 : 0.16),
-              highlight.withValues(alpha: colors.isDark ? 0.10 : 0.06),
-            ],
-          ),
-          border: Border.all(
-            color: accent.withValues(alpha: colors.isDark ? 0.44 : 0.30),
-          ),
-        ),
+        decoration: colors.selectionWash(family, compact: true),
         child: tile,
       );
     }

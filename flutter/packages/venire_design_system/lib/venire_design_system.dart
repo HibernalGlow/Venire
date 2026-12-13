@@ -75,6 +75,7 @@ export 'src/navigation/venire_dock_renderers.dart';
 export 'src/navigation/venire_mobile_workspace_switcher.dart';
 export 'src/navigation/venire_navigation_customization_dialog.dart';
 export 'src/navigation/venire_navigation_entries.dart';
+export 'src/navigation/venire_navigation_layers.dart';
 export 'src/navigation/venire_page_transitions.dart';
 export 'src/navigation/venire_predictive_back.dart';
 export 'src/navigation/venire_sidebar.dart';

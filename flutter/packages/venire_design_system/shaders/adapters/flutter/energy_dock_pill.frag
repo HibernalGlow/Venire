@@ -12,6 +12,7 @@
 //  8-10 u_mid      family midColor rgb
 // 11-13 u_core     family ignitionCore rgb ("1 + 1 = 3" third color)
 // 14   u_free_shape 1.0 = outline from host clip path, 0.0 = built-in stadium
+// 15   u_host_layers 1.0 = the host supplies the lower-right silhouettes
 
 uniform vec2 u_res;
 uniform float u_is_dark;
@@ -21,6 +22,7 @@ uniform vec3 u_top;
 uniform vec3 u_mid;
 uniform vec3 u_core;
 uniform float u_free_shape;
+uniform float u_host_layers;
 
 out vec4 fragColor;
 
@@ -35,6 +37,7 @@ void main() {
     u_top,
     u_mid,
     u_core,
-    u_free_shape
+    u_free_shape,
+    u_host_layers
   );
 }
