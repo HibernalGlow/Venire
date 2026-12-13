@@ -63,12 +63,21 @@ void main() {
         'mobileActionIds': ['action_switch_sidebar_style'],
         'layeredIcons': true,
         'tabLayers': {
-          'discover': {'back': 'clover4Leaf', 'front': 'cookie6Sided', 'overlap': true},
+          'discover': {
+            'back': 'clover4Leaf',
+            'front': 'cookie6Sided',
+            'overlap': true,
+            'randomOnSelect': true,
+          },
         },
         'siteDockLayouts': {
           'sample': {
             'tabLayers': {
-              'discover': {'back': 'square', 'front': 'circle', 'overlap': false},
+              'discover': {
+                'back': 'square',
+                'front': 'circle',
+                'overlap': false,
+              },
             },
           },
         },
