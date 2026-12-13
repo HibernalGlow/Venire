@@ -558,15 +558,21 @@ final class PtiloCoreClient
   /// 调用 Rust 引擎执行按需本地标签池采集（分页抓取 Booru 并落盘 SQLite 5 表）。
   Future<Map<String, Object?>> collectLocalPool({
     required String poolId,
+    Map<String, Object?>? snapshot,
     required String engine,
-    required String baseUrl,
-    required List<String> tags,
+    String? sourceId,
+    List<Map<String, Object?>>? items,
+    String baseUrl = '',
+    List<String> tags = const [],
     int maxPages = 3,
     int limitPerPage = 40,
   }) async {
     final resp = await transport.invoke('pool.collect', {
-      'poolId': poolId,
+      if (snapshot == null) 'poolId': poolId,
+      if (snapshot != null) 'snapshot': snapshot,
       'engine': engine,
+      if (sourceId != null) 'sourceId': sourceId,
+      if (items != null) 'items': items,
       'baseUrl': baseUrl,
       'tags': tags,
       'maxPages': maxPages,
