@@ -1,0 +1,345 @@
+# Venire 根级视觉契约 —— 框架无关的产品视觉真源。
+# 功能/行为契约在 openspec/specs/；本文件只描述"长什么样、说什么话、交互到什么水准"。
+# 状态标注：本文件 tokens 值均来自源码读取（source-inferred），未在本轮逐项做像素级 VERIFY。
+schema: design.v1
+name: venire
+version: 0.1.0
+status: bootstrap
+description: Venire 聚合宿主的根级视觉契约；跨框架迁移时以本文件为准，而非旧框架的组件树。
+
+agent:
+  instructions: |
+    READ
+    - 在任何 UI 生成、restyle 或视觉评审前先加载本文件。大文件先读规范性核心：
+      intent → constraints → policy/decisions → tokens(含 elevation/motion) → themes → voice → components/patterns → locked；rationale 按需。
+    - tokens 与结构化规则是规范性的(normative)；rationale 是在 token 未覆盖时的判断依据。
+    - 顺序：overview/intent → constraints → policy/decisions → tokens → voice → rationale → components/patterns → locked。
+
+    FOLLOW (generate or edit UI)
+    - 优先使用 components 目录中的组件，遵守其 when / when_not 与 decisions（首条匹配优先）。
+    - 实现时绑定每个列出的组件属性(backgroundColor/textColor/typography/rounded/padding/size/height/width)。
+    - 已有 token 时禁止发明裸 hex / spacing / radius；一律用点路径引用(如 {tokens.color.seed})。
+    - 应用 patterns.*；强制 constraints.always / never；所有 UI 文案应用 voice.*。
+    - 大胆度集中在 intent.signature，其余保持克制；themes 为各自设计过的模式(light/dark/energy)，不得简单反色。
+    - 匹配项目现有样式栈(Material 3 Expressive)，不要切换技术栈。
+    - 组件缺失走 policy.if_missing；跨框架迁移时以本契约为视觉依据，不复刻旧框架组件树。
+
+    UPDATE
+    - 设计真正改变时就地(in place)编辑本文件；Git 是历史。
+    - 修改 locked 列表中的任何点路径前必须先询问用户；改完按 SemVer 递增 version。
+    - 禁止在本文件新增 ops / proposed_changes / history 字段；禁止发明平行设计系统。
+
+    VERIFY
+    - 把 tokens 与实际 CSS/主题/token 源码对比，把 components 与实际实现对比。
+    - 按 token 组报告 added / removed / modified，并在消费者依赖被移除或改变时标 regression flag。
+    - 默认只报告差异；仅在用户明确要求时才改写本文件。功能行为变化同步到 openspec/specs/。
+
+overview: |
+  Venire 是聚合宿主（Rossi 漫画阅读 / Ptilo 插画发现 / Prisma 站点适配器 / Freya 共享数据根）的统一视觉语言。
+  基于 Material 3 Expressive，强调超椭圆连续圆角、临界阻尼零过冲的弹簧动效、高密度但克制的信息呈现。
+  约定：所有具体数值来自 flutter/packages/venire_design_system 源码，标注为 source-inferred；
+  本轮未做像素级 VERIFY，未复跑 golden，因此不宣称任何项为 verified。
+
+intent:
+  reference: "Material 3 Expressive 的富表现力形状与动效，叠加 Ptilo 原版高密度工具面板的克制密度"
+  direction: expressive-utilitarian
+  signature: "超椭圆连续圆角(RoundedSuperellipseBorder) + 临界阻尼零过冲弹簧 + 浮动导航选中胶囊形变"
+  treatment: utilitarian
+  density: comfortable
+  trust: high
+
+voice:
+  register: "直接、克制、专业；工具语境不卖萌、不夸张。"
+  casing: sentence
+  terminology:
+    keep: "保留 / 留存（local keep）"
+    watch_later: "稍后再看 / 收件"
+    workspace: "工作区"
+  errors: "说明发生了什么以及下一步怎么做；不要只给错误代号。"
+
+tokens:
+  color:
+    # 8 个 seed preset，取自 VenirePalettePreset；UI 语义色由 ColorScheme.fromSeed(seed, tonalSpot) 派生，不在此硬编码。
+    seed: "#4F6D7A"                 # fuyunjian（Ptilo 实机默认所在组；ptiloSage #5D7A44 亦为默认候选）
+    presets:
+      ptiloSage: "#5D7A44"
+      fuyunjian: "#4F6D7A"
+      rossiCrimson: "#B3261E"
+      emeraldMist: "#2E6F5E"
+      sakuraClay: "#9C4146"
+      indigoNight: "#3E5BA9"
+      energy: "#3186FF"             # VenireEnergyTokens.blueBase
+      system: "#5D7A44"
+    scheme_variant: tonalSpot
+    amoled_dark_surface: "#000000"
+    calm_seeds:
+      sky: "#2B8CEE"
+      mint: "#18A883"
+      coral: "#E86655"
+      tangerine: "#E5811C"
+      iris: "#675FEA"
+      sakura: "#DC5788"
+    source: flutter/packages/venire_design_system/lib/src/venire_theme.dart
+
+  radius:
+    # 全部使用 RoundedSuperellipseBorder（超椭圆连续圆角），禁止普通圆角矩形态。
+    extraSmall: 4
+    small: 8
+    medium: 12
+    large: 16
+    extraLarge: 24
+    extraLargeIncreased: 28
+    full: 999
+    island: "{tokens.radius.extraLarge}"
+    card: "{tokens.radius.large}"
+    sheetTop: 32
+    source: flutter/packages/venire_design_system/lib/src/expressive_shapes.dart
+
+  elevation:
+    card: 0
+    shadowSm: "alpha 0.045 blur10 offset(0,2) + alpha 0.03 blur3 offset(0,1)"
+    shadowMd: "alpha 0.11 blur28 offset(0,10) + alpha 0.05 blur8 offset(0,2)"
+    source: flutter/packages/venire_design_system/lib/src/calm/theme/calm_colors.dart
+
+  typography:
+    # 字号(dp)分三档，按显示器逻辑短边判定：desktop(>=600dp 宽屏) / tablet / phone。
+    # 无独立全局 fontFamily token；字重由 M3E 主题与局部 copyWith 决定 —— 标为 unknown parts。
+    desktop:
+      titleLarge: 17
+      appBarTitle: 14.5
+      bodyLarge: 12.5
+      label: 11.5
+      caption: 11
+      navLabel: 10
+      buttonMdHeight: 35
+      iconButtonSize: 32
+    phone:
+      titleLarge: 22
+      appBarTitle: 20
+      bodyLarge: 16
+      label: 14
+      caption: 12
+      navLabel: 12
+      buttonMdHeight: 46
+      iconButtonSize: 40
+    fontFamily: null                # unknown: 由宿主主题透传，无全局 token
+    fontWeight: null                # unknown: 由 M3E 与局部 copyWith 决定
+    source: flutter/packages/venire_design_system/lib/src/calm/theme/calm_metrics.dart
+
+  spacing:
+    unit: 4
+    rowVPadding_compact: 8
+    rowVPadding_comfortable: 11
+    source: flutter/packages/venire_design_system/lib/src/calm/theme/calm_metrics.dart
+
+  motion:
+    # 弹簧：临界阻尼（damping = 2*sqrt(mass*stiffness)），零过冲；curve 把 [0,1] 映射到约 0.55s 收敛窗口。
+    spring:
+      default:  { mass: 1.0, stiffness: 380, damping: 39.0 }
+      fast:     { mass: 1.0, stiffness: 620, damping: 49.85 }
+      press:    { mass: 1.0, stiffness: 780, damping: 55.90 }
+      sheet:    { mass: 1.0, stiffness: 420, damping: 41.0 }
+      mediaStage: { mass: 1.0, stiffness: 340, damping: 36.9 }
+      autoLayout: { mass: 1.0, stiffness: 420, damping: 41.0 }
+      sharedFlight: { mass: 1.0, stiffness: 360, damping: 38.0 }
+      overshoot: false
+    duration:
+      fastEffects: 160
+      defaultEffects: 240
+      sidebarTransition: 300
+      navMorphTransition: 260
+      themeSpatial: 280
+      themeEffects: 180
+      pressScale: 0.96
+    # 12 个语义动效角色：duration/spring/stagger/slide/scale；仅列规范值，实现细节见源码。
+    roles:
+      surfaceBento:   { duration: 240, spring: autoLayout, stagger: 24, slide: 10, enterScale: 0.985 }
+      surfaceCard:    { duration: 240, spring: default, stagger: 28, slide: 12, enterScale: 0.98 }
+      navTab:         { duration: 240, spring: default, slide: 18 }
+      navWorkspace:   { duration: 300, spring: default, slide: 24, enterScale: 0.97, exitScale: 0.985 }
+      overlaySheet:   { duration: 300, spring: sheet, slide: 32 }
+      overlayDialog:  { duration: 240, spring: fast, enterScale: 0.94 }
+      overlayPopover: { duration: 160, spring: fast, slide: 6, enterScale: 0.96 }
+      listItem:       { duration: 240, spring: autoLayout, stagger: 24, slide: 12 }
+      mediaStage:     { duration: 300, reducedDuration: 120, spring: mediaStage, slide: 40, enterScale: 0.94 }
+      mediaChrome:    { duration: 190, reducedDuration: 110, spring: fast, stagger: 24, slide: 8 }
+      microEffect:    { duration: 160, spring: press }
+    stagger_cap: 120                # VenireAutoMotion 里 clamp(0, staggerIndex*step, 120ms)
+    reduced_motion: "时长减半并 clamp<=150ms；tier=off 时传播 disableAnimations 且不挂 ticker"
+    source: flutter/packages/venire_design_system/lib/src/expressive_motion.dart
+
+  background:
+    island_alpha_expressive: 0.92
+    island_alpha_energy: 0.96
+    source: flutter/packages/venire_design_system/lib/src/theme_pack.dart
+
+themes:
+  default: expressive
+  expressive:
+    description: "Material 3 Expressive，packId=material_3_expressive；M3EMotion.aospSpatial。"
+    liquid_glass: false            # venire_prism_bridge 强制 LiquidGlassScope(enabled:false)
+  energy:
+    description: "极简中性灰度基底 + Hue-Shifting 能量光效（Venire EnergyUI）。"
+    stateMorph: 320
+    gestureActivate: 420
+    recedeSettle: 480
+  dark:
+    amoled: true
+    note: "AMOLED 深色下 surface=black / lowest=black / low=#0A0C0E。"
+  dynamic_color:
+    enabled: true
+    note: "系统色板在 App 根解析一次，经 VenireColorScope 复用；优先级 自定义seed > 预设 > 系统 > 回退苔青绿。"
+    source: flutter/packages/venire_design_system/lib/src/venire_system_colors.dart
+
+components:
+  floating_navigation:
+    when: ["顶层或模块级主导航切换", "工作区/标签切换"]
+    when_not: ["超过一层嵌套的局部筛选", "表单内分段选择"]
+    variants: [expressiveFloating, expressiveDocked, calmBottom, calmRail, prismDock, legacySalomon]
+    states: [unselected, selected, pressed, disabled]
+    tokens:
+      selected:
+        backgroundColor: "{tokens.color.seed}"
+        rounded: "{tokens.radius.full}"
+      morph:
+        duration: "{tokens.motion.duration.navMorphTransition}"
+        curve: "{tokens.motion.spring.default}"
+    source: flutter/packages/venire_design_system/lib/src/venire_floating_navigation.dart
+
+  expressive_sheet:
+    when: ["需要用户聚焦的模态内容", "设置/详情操作面"]
+    when_not: ["非阻塞的轻量提示", "确认型对话框"]
+    variants: [bottomSnap, sideSheet]
+    states: [collapsed, partiallyExpanded, expanded, dragging]
+    tokens:
+      bottomSnap:
+        detents: [0.58, 0.9]
+        dragHandle: "36x4"
+      sideSheet:
+        breakpoint: 640
+        rounded: "{tokens.radius.extraLargeIncreased}"
+      scrimAlpha: 0.36
+    source: flutter/packages/venire_design_system/lib/src/venire_prism_motion.dart
+
+  artist_workspace:
+    when: ["从插画详情/列表进入画师主工作区"]
+    when_not: ["画师信息的浅层预览卡片"]
+    variants: [standard, booruSource]
+    states: [loading, ready, empty, error]
+    tokens:
+      container:
+        backgroundColor: "{tokens.background.island_alpha_expressive}"
+        rounded: "{tokens.radius.large}"
+      entrance:
+        motion: "{tokens.motion.roles.navWorkspace}"
+    evidence: "screen.ptilo.artist_workspace (openspec/ids.yaml)"
+    source: vendor/ptilo/flutter/lib/features/detail/ptilo_artist_workspace.dart
+
+  workspace_bubble:
+    when: ["工作区需要在不同页面间保活的浮动实体"]
+    when_not: ["一次性模态确认"]
+    variants: [sidebar, topBar, bottomChip]
+    states: [resting, dragging, overDropZone, dismissing]
+    tokens:
+      resting:
+        rounded: "{tokens.radius.full}"
+      dragging:
+        scale: 1.08
+        opacity: 0.96
+      dismissing:
+        scale: 0.9
+        opacity: 0.72
+        rounded: "{tokens.radius.large}"
+        elevation: 8
+    source: flutter/packages/venire_workspace_bubbles/lib/src/workspace_bubble_drag_dismiss.dart
+
+  media_progress_bar:
+    when: ["音视频播放进度展示与拖动定位"]
+    when_not: ["静态进度百分比文本"]
+    variants: [wavy, plain]
+    states: [playing, paused, dragging, buffered]
+    tokens:
+      wavy:
+        trackThickness: 6
+        wavelength: 28
+        waveSpeed: 22
+        amplitude: 0.6
+      minTarget: "48x40"
+    source: flutter/packages/venire_media_player/lib/src/view/animation_progress_bar.dart
+
+patterns:
+  - name: shape_morph_selection
+    description: "选中态用超椭圆连续圆角形变表达，配合临界阻尼弹簧；避免过冲导致负圆角渲染异常。"
+    treatment: utilitarian
+  - name: retained_workspace_switch
+    description: "顶层工作区切换用 IndexedStack 保活 + 共享元素飞行(rich 档)；退场位移衰减、入场错峰。"
+    treatment: utilitarian
+
+policy:
+  hierarchy: [typography, spacing, contrast, color]
+  if_missing: ask
+  reuse: "优先复用 venire_design_system / venire_shell_ui 等公共包组件，禁止业务侧手搓等价控件。"
+  a11y:
+    contrast: "正文与背景需满足 WCAG AA；动态取色不得降低对比度。"
+    reduced_motion: "尊重 prefers-reduced-motion；tier=reduced/ off 时按 tokens.motion.reduced_motion 降级。"
+    target_size: "可点击目标不小于 44x44（媒体控件最小 48x40）。"
+
+decisions:
+  - if: "跨框架迁移（Flutter→Compose/GPUI 或 Ptilo 换框架）"
+    then: "以本 .DESIGN 的 tokens/components 与 openspec/specs/ 的 Requirement 为依据重建，不得复刻旧框架组件树。"
+  - if: "模块需要不同的视觉表达"
+    then: "在与代码同一 git 仓库内建模块级 .design，用 extends 继承本文件并只做增量覆盖；不得跨 submodule 边界依赖本文件路径。"
+  - if: "动效形状出现负圆角或渲染异常"
+    then: "禁止引入弹簧过冲；保持 critical damping（overshoot=false）。"
+
+constraints:
+  always:
+    - 使用语义 token 与点路径引用，不在业务代码发明裸 hex/spacing/radius。
+    - 圆角一律用超椭圆（RoundedSuperellipseBorder）。
+    - 弹簧保持临界阻尼、零过冲。
+    - 动态取色只在 App 根解析一次，页面/组件只消费宿主主题。
+    - 可点击目标满足最小尺寸与可见焦点。
+  never:
+    - 渐变 / 玻璃拟态作为通用装饰（Energy 主题的能量光效除外）。
+    - 在 .design 中新增 ops / proposed_changes / history。
+    - 未经询问修改 locked 路径。
+    - 把偶然的实现差异提升为设计决策。
+
+locked:
+  - tokens.color.seed
+  - tokens.radius.*
+  - tokens.motion.spring.*
+  - tokens.motion.duration.*
+  - tokens.motion.roles.*
+  - tokens.type.*
+
+sources:
+  - flutter/packages/venire_design_system/lib/src/venire_theme.dart
+  - flutter/packages/venire_design_system/lib/src/expressive_shapes.dart
+  - flutter/packages/venire_design_system/lib/src/expressive_motion.dart
+  - flutter/packages/venire_design_system/lib/src/motion/venire_motion_role.dart
+  - flutter/packages/venire_design_system/lib/src/calm/theme/calm_metrics.dart
+  - flutter/packages/venire_design_system/lib/src/calm/theme/calm_colors.dart
+  - docs/adr/0008-pluggable-design-system-themes.md
+
+rationale:
+  overview: |
+    Venire 的视觉语言服务于高密度工具面板（Ptilo 画师工作区、Rossi 书架/阅读器）与跨模块一致体验。
+    通过单一 token 真源 + 语义动效角色，让不同框架的实现都能对齐同一视觉契约。
+  colors: "8 个 seed preset 覆盖各模块品牌色；语义色由 fromSeed tonalSpot 派生，避免散落的硬编码色值。"
+  shapes: "超椭圆连续圆角是 MD3 Expressive 与 Ptilo 原版 TomatoShapeDefaults 的共同特征，是身份识别关键。"
+  motion: "临界阻尼零过冲源于真实渲染事故（圆角插值被过冲推成负值触发渲染异常，见 Ptilo cf172e66f）。"
+  components: "组件目录列出 when/when_not 与属性袋，是为了跨框架迁移时能 1:1 还原交互状态而非只还原静态外观。"
+  dos:
+    - 用点路径引用 token
+    - 用语义动效角色而非裸时长
+    - 迁移时对照本契约与 OpenSpec Requirement
+  donts:
+    - 硬编码视觉数值
+    - 引入弹簧过冲
+    - 复刻旧框架组件树作为目标架构
+
+omitted:
+  - sound_tokens: "产品当前不发布音效；tokens.sound 未启用。"
+  - full_type_scale: "缺少独立 fontFamily/fontWeight token，由宿主主题透传，标为 unknown。"
+  - exports: "DESIGN skill 安装未包含 export 脚本，本轮不生成 CSS/Tailwind/DTCG 产物。"
