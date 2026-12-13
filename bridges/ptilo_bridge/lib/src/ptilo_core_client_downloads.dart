@@ -312,8 +312,30 @@ mixin _PtiloCoreClientDownloads {
     String? destFilePath,
     String? ext,
     bool videoAttachment = false,
+    bool fileAttachment = false,
     Map<String, String> headers = const {},
+    Map<String, String> mediaHeaders = const {},
   }) async {
+    String? publicReferer;
+    for (final entry in mediaHeaders.entries) {
+      final uri = Uri.tryParse(entry.value);
+      if (entry.key.toLowerCase() != 'referer' ||
+          publicReferer != null ||
+          uri == null ||
+          !const {'http', 'https'}.contains(uri.scheme) ||
+          uri.host.isEmpty ||
+          uri.userInfo.isNotEmpty ||
+          uri.hasQuery ||
+          uri.hasFragment ||
+          (uri.path.isNotEmpty && uri.path != '/') ||
+          entry.value.contains(RegExp(r'[\s\\%]'))) {
+        throw const PtiloBridgeError(
+          code: 'INVALID_ARGUMENT',
+          message: 'Expected a public site origin as media Referer',
+        );
+      }
+      publicReferer = '${uri.origin}/';
+    }
     var canonicalKey = '$sourceId:$nativeId';
     if (videoAttachment) {
       final cached = await findDownloadedExternalVideo(
@@ -330,7 +352,9 @@ mixin _PtiloCoreClientDownloads {
       'sourceDisplayName': sourceDisplayName ?? sourceId,
       'title': title,
       'mediaUrl': mediaUrl,
+      if (publicReferer != null) 'mediaHeaders': {'Referer': publicReferer},
       if (videoAttachment) 'videoAttachment': true,
+      if (fileAttachment) 'fileAttachment': true,
       if (rootDir != null && rootDir.trim().isNotEmpty) 'rootDir': rootDir,
       if (destFilePath != null && destFilePath.trim().isNotEmpty)
         'destFilePath': destFilePath,
@@ -343,6 +367,7 @@ mixin _PtiloCoreClientDownloads {
     }
     final requestHeaders = {
       for (final entry in headers.entries) entry.key.toLowerCase(): entry.value,
+      if (publicReferer != null) 'referer': publicReferer,
     };
     final resolvedDest = taskMap is Map
         ? ((taskMap['destFilePath'] as String?) ?? destFilePath ?? '')
@@ -351,6 +376,13 @@ mixin _PtiloCoreClientDownloads {
       throw const PtiloBridgeError(
         code: 'INVALID_ARGUMENT',
         message: '未能解析外部下载目标路径',
+      );
+    }
+    if (fileAttachment &&
+        !canonicalKey.startsWith('$sourceId:$nativeId:file-')) {
+      throw const PtiloBridgeError(
+        code: 'UNSUPPORTED',
+        message: 'File attachment tasks require an updated backend.',
       );
     }
     if (videoAttachment &&
