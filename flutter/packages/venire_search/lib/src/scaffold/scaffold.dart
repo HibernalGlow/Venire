@@ -905,7 +905,9 @@ class ScaffoldState extends State<Scaffold>
           ? _buildFootActions(widget.confirmationAction!)
           : null,
       backgroundColor: widget.backgroundColor,
-      resizeToAvoidBottomInset: widget.resizeToAvoidBottomInset,
+      // A toolbar search should not resize the results on every IME frame.
+      resizeToAvoidBottomInset:
+          widget.resizeToAvoidBottomInset ?? (widget.searchState == null),
     );
   }
 }
