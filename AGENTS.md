@@ -66,7 +66,6 @@
   3. **行为测试与对账报告校验**：必须绑定可运行的 `test_files` + `required_test_anchors`，并提供真实存在的结构化视觉/行为对账报告（`parity_evidence`，如 `docs/parity/reports/<module>_visual_parity.md`）；
   4. **强制真截图并排对比校验（UI 项必填，见 [docs/VISUAL_SCREENSHOT_PARITY_GUIDE.md](docs/VISUAL_SCREENSHOT_PARITY_GUIDE.md)）**：所有 UI 类别条目（`screen` / `settings_pane` / `dialog` / `widget`）在升为 `VERIFIED` 前，**必须**完成原版 Ptilo（CMP）与 Venire（Flutter）的真实截图并排对比，并在账本声明真实存在且非空的 `screenshot_evidence.baseline` 与 `screenshot_evidence.venire`（`.png`/`.jpg`/`.webp`）；严禁仅凭代码阅读或 Widget 测试绿灯宣称 UI 已 1:1 还原。
 - **逐模块闭环与汇报红线**：
-  - 每次提交或汇报迁移进度，**必须运行 `task verify:migration` 并直接贴出命令行原始输出**；
   - **严禁再说“已完整迁移 / 1:1 完成”**，一切以 `VERIFIED / TOTAL` 实测数字为准；
   - 严格逐模块闭环推进：每完成一个子模块（代码 + Kotlin Bridge 接线 + 测试 + **原版/Venire 截图并排对比**）才将账本里对应条目升为 `VERIFIED`，不混着做、不跳步。
 
@@ -87,3 +86,50 @@
 - **子模块与主仓分离**：遵循「先子后主」（ADR-0003）——先在 `venire` 分支提交子模块改动，回主仓后 gitlink 指针更新单独作为一次 `chore(vendor)` 提交，不与功能提交混合。
 - **机械性变更独立提交**：i18n 重新生成、格式化、依赖锁文件更新等配套变更，若与功能没有强绑定就单独提交，不塞进功能提交里充数。
 - **提交信息**：统一用 `feat/fix/chore/docs/refactor/test(scope): 简短描述`，scope 落到具体模块或包，不用泛化标签代替。
+
+### Git 身份与署名（硬红线，适用于所有 AI Agent）
+
+- **不得自行修改 author / committer**：任何 Agent 不得改写 `user.name` / `user.email`，不得通过 `--author`、`--committer`、`GIT_AUTHOR_*` / `GIT_COMMITTER_*` 环境变量、`git -c user.*`、`git commit --amend --reset-author` 等方式替换提交人。
+- **不得添加 `Co-authored-by`**：提交信息、merge 信息、tag 与 PR 描述中禁止出现 `Co-authored-by:` 及其他署名 trailer，也禁止 "Generated with …"、Agent/工具名署名。
+- **不得使用 Agent 自身身份**：禁止以 Agent 的 GitHub 账号、机器人邮箱或任何非用户指定身份提交。
+- **一律使用用户指定的 Git 身份**：所有提交必须使用用户指定的身份（当前为 `HibernalGlow <3090253564@qq.com>`，以用户实际指定为准）。发现身份不符或缺失时停下交给用户处理，不得自行"补救"或静默绕过。
+- **不得新建身份或改全局配置**：禁止擅自 `git config --global`、新增临时/仓库级其他身份、修改 credential 或签名相关配置。
+
+## 7. Skill 存放规范
+
+- **唯一 skill 目录**：所有 Agent skill（含 OpenSpec 系列、AgentsORG DESIGN 的 `design`、项目自有 skill）只能放在仓库根 `.agents/skills/`。该目录是框架中立、harness 无关的规范位置。
+- **禁止 harness dotfile 外置 skill**：严禁在 `.agents/` 以外为存放或写入 skill 创建 harness 专用 dotfile（如 `.codebuddy/`、`.claude/`、`.cursor/` 等）。已安装 skill 的 harness 链接必须由 `.agents/skills/` 指向，不得反向把真实 skill 复制进 harness 目录。
+- **安装方式**：新增 skill 一律落到 `.agents/skills/`——用 skills CLI 时直接指定该目标或用 `--copy` 放置真实文件，OpenSpec 相关命令不得生成 harness 侧副本/链接；`skills-lock.json` 是 skill 来源清单，保留仓库根属正常工具产物，不算被禁的 harness dotfile。
+- **全局与个人 skill 不受约束**：用户主目录下的全局 skill（如 `~/.codebuddy/skills`）属于个人环境，不在本规范范围内。
+
+## 8. Specification Maintenance Policy（规格维护政策）
+
+本节与第 6 节（提交粒度）、第 7 节（Skill 存放）配套使用；第 1–7 节保持不变。核心原则：规格描述产品应该是什么，不是代码变化的流水账；同一信息只有一个权威来源。
+
+### 8.1 强制发现（Mandatory discovery）
+修改产品功能、UI、架构或共享契约前，按顺序执行：① `openspec list --json` 掌握现有规格与变更；② 读相关的 `openspec/specs/<capability>/spec.md`；③ 读 `openspec/ids.yaml` 找到相关稳定 ID 与证据；④ 用 `design` skill 的 READ 流程读仓库根 `venire.DESIGN` 及其继承契约；⑤ 读相关 ADR 与迁移账本条目。若没有对应 capability，先用 `openspec new change` 建立，不得先写代码再补规格。不要假设规格是最新的——必须结合实现核对。
+
+### 8.2 变更分类（Change classification）
+实施前先分类，可多选：`FEATURE`（新增/改变产品能力）、`BEHAVIOR`（交互、状态转换或业务规则变化）、`VISUAL`（布局、字体、颜色、形状、动效或组件外观变化）、`ARCHITECTURE`（内部实现或模块边界变化）、`BUGFIX`（纠正违反既有契约的行为）、`REFACTOR`（无外部行为变化的纯实现改动）、`INTEGRATION`（跨模块或 Venire 全局契约变化）。分类决定触发哪些工件维护（见 8.3 / 8.4）。
+
+### 8.3 OpenSpec 维护
+- `FEATURE` / `BEHAVIOR` / `BUGFIX`（若改变行为）/ `INTEGRATION`：使用已安装的 OpenSpec 工作流——读现有规格 → 建或更新 change proposal → 用框架无关语言描述预期行为 → 跟踪 tasks → 对照规格 verify → 验收后同步长期规格并归档。**必须通过 `openspec new change` 创建 change，禁止手写 change 目录。**
+- delta 用 `WHEN/THEN`，capability-path 用 kebab-case；`RENAMED` 的 FROM/TO 是跨版本追踪同一需求的唯一机制；主 spec 只含单一 `## Requirements`；归档前先 sync，完成后 `openspec validate --specs --strict`。
+- `REFACTOR`：不为无行为变化的重构制造产品规格变更；仅当文档化架构或依赖真的改变时才更新架构类文档。
+
+### 8.4 DESIGN 维护
+- 每个 `VISUAL` 变更：用 `design` skill 的 `READ → FOLLOW → UPDATE → VERIFY`；先读最近的 `.design`（根为 `venire.DESIGN`），遵循继承契约；对照现有 tokens/components/patterns/constraints 验证实现并报告设计漂移。
+- `VERIFY` 默认只报告每组的 added/removed/modified 与 regression 标记，**只在用户明确要求时才改写 `.design`**；不得把偶然的实现差异提升为设计决策。
+- `locked` 路径（见 venire.DESIGN 的 locked 列表）改前必须询问用户，不得静默修改；版本按 SemVer（MAJOR 破坏性 / MINOR 新增 / PATCH 澄清）递增；禁止在 `.design` 中新增 `ops` / `proposed_changes` / `history` 字段，历史交给 Git。
+- 若视觉变化同时改变功能行为，同步更新 OpenSpec（按 8.3）。
+
+### 8.5 Venire 聚合规则
+- 根级只拥有跨模块集成、共享架构、共享数据契约（Freya）与统一产品体验；各独立维护的模块拥有自身功能与 UI 规格；共享契约只有一个权威来源，禁止在 Venire 复制模块完整规格。
+- 影响多模块的变更须同时更新相关模块规格与 Venire 集成规格；四层隔离与 modules 禁横向 import 红线不变；vendor 子模块遵循「先子后主」（ADR-0003）。
+- 稳定 ID 单一注册表为 `openspec/ids.yaml`；`.design` 用点路径引用、不发明 ID 字段；真实截图证据只放既有 `docs/parity/screenshots/`，不新建第二套证据体系。
+
+### 8.6 完成门禁（Completion gate）
+宣告任务完成前必须报告：① 变更分类；② 读/改了哪些 OpenSpec 规格；③ 读/改了哪些 DESIGN 契约；④ 检查了哪些测试与视觉证据；⑤ 剩余的漂移或未知行为；⑥ 是否可归档。通过条件：`openspec validate --specs` 通过、DESIGN VERIFY 无未解释漂移、证据成对且非空、ADR-0006 四道硬校验全过才可将账本项升为 `VERIFIED`、「另一个 Agent 仅凭规格重建页面」检查通过、Unknown/Needs Verification 已显式列出。未实际核对前不得声称规格已同步。
+
+### 8.7 不做无谓维护
+- 变更分类未命中时不改工件；不为每次 commit 更新规格；不创建重复文档；不改写无关规格；不修改未获批准的 locked 决策；不静默遗漏对外可见变化的规格更新。目标是让产品规格准确、精简、框架无关、可迁移。
