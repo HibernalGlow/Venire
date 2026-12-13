@@ -143,7 +143,7 @@ class VenireImageLoadSettings extends StatelessWidget {
             runSpacing: 4,
             children: [
               for (final option in borders.entries)
-                ChoiceChip(
+                VenireAnimatedPill(
                   key: ValueKey('detail_image_load_frame_style_${option.key}'),
                   label: Text(option.value),
                   selected: config.style == option.key,
