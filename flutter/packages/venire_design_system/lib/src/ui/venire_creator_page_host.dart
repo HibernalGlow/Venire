@@ -10,6 +10,8 @@ final class VenireCreatorPageRequest {
     this.onOpenWork,
     this.onDownloadWorks,
     this.onBack,
+    this.isFavorite,
+    this.onToggleFavorite,
   });
 
   final String providerId;
@@ -28,6 +30,8 @@ final class VenireCreatorPageRequest {
   /// 宿主接管顶栏返回：为 `null` 时页面回退到最近 Navigator 的 `maybePop`。
   /// 嵌在气泡等宿主内时必须传入，否则 pop 会穿透到外层导航，一次退两级。
   final VoidCallback? onBack;
+  final bool? isFavorite;
+  final VoidCallback? onToggleFavorite;
 }
 
 /// 返回创作者主页 Widget；站点模块无法处理该请求时返回 `null`，调用方回退到自带实现。
