@@ -12,6 +12,31 @@ export RUSTC=$(rustup which rustc)
 export PATH="$(dirname "$RUSTC"):$PATH"
 export RUSTC_WRAPPER=
 
+# 本机 macOS 27 的 dyld 要求 LINKEDIT 8 字节对齐，而 cargo release 默认的
+# `-C strip=debuginfo` 会让刚链接出来的 proc-macro dylib 字符串池落到 4 字节偏移；
+# dyld 拒载后 rustc 只报一句 `E0463: can't find crate for syn/quote`，看不到真因。
+# 与 vendor/rossi/hook/build.dart 的同一条 workaround 对齐，只在 Darwin 生效；
+# 出货 .so 的符号仍由 AGP 的 native strip 任务剥掉，不影响包体积。
+if [[ $(uname -s) == Darwin && -z ${CARGO_PROFILE_RELEASE_STRIP:-} ]]; then
+  export CARGO_PROFILE_RELEASE_STRIP=none
+fi
+
+# macFUSE 卷上 cargo 并行写产物会偶发丢 rlib，编译到某个 crate 时才炸
+# `E0463: can't find crate for X`，而且每次红的 crate 都不一样（历史实测：
+# 同一棵依赖图 `-j 8` 必红、`-j 1` 才过）。别去清缓存，症状会一模一样再来一次。
+# 与 vendor/rossi/hook/build.dart 的同一条兜底一致：只在用户没显式设
+# CARGO_BUILD_JOBS 时按挂载卷类型注入 1。
+if [[ -z ${CARGO_BUILD_JOBS:-} ]]; then
+  while read -r mnt; do
+    [[ -n $mnt ]] || continue
+    if [[ "$CARGO_TARGET_DIR/" == "$mnt/"* ]]; then
+      export CARGO_BUILD_JOBS=1
+      echo "[ptilo-native] target 在 macFUSE 卷上（${CARGO_TARGET_DIR}），注入 CARGO_BUILD_JOBS=1 串行编译以避免丢 rlib" >&2
+      break
+    fi
+  done < <(mount | grep -E 'macfuse|fusefs' | sed -E 's/^.* on (.*) \(.*$/\1/')
+fi
+
 # AGP passes its resolved NDK path; the host tag differs across CI runners.
 shopt -s nullglob
 for bin in "$ndk"/toolchains/llvm/prebuilt/*/bin; do
