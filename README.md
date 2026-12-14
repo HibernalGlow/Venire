@@ -45,10 +45,6 @@
 git clone https://github.com/HibernalGlow/Venire.git
 cd Venire
 git submodule update --init
-git -C vendor/FlClash config \
-  submodule.plugins/prism_ui.url \
-  https://github.com/chen08209/prism_ui.git
-git -C vendor/FlClash submodule update --init plugins/prism_ui
 git -C vendor/rossi submodule update --init vendor/mimageviewer
 git -C vendor/ptilo submodule update --init \
   upstream/pixiv-shaft upstream/pipixiv

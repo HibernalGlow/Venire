@@ -34,7 +34,7 @@
 
 ### 1. 底座 = `prism_ui`（零拷贝）+ Rossi 修改版
 
-- **FlClash `prism_ui`** 继续以 `path: ../../../vendor/FlClash/plugins/prism_ui` 零拷贝直连，不复制文件、不改上游源码，跟随 `vendor/FlClash` 上游更新。
+- **`prism_ui`** 以 git 依赖直连独立仓库 `https://github.com/chen08209/prism_ui.git`，固定 commit `cae9a43`（即原 `vendor/FlClash/plugins/prism_ui` 内嵌版本），零文件复制、不改上游源码，跟随独立仓库更新。pub.dev 0.1.3 缺少 `connected_button.dart` / `proportion_bar.dart`（Venire 实际 import），不可直接用作版本依赖；`ref/prism_ui` 仅为本地只读参考副本，不参与构建。
 - **Rossi `CalmUI` 移植进 `venire_design_system/lib/src/calm/`**，1:1 镜像 rossi 文件名，作为「Rossi 修改版」底座；移植后按 Venire 令牌改造（见第 2 条）。
 - **Calm 兼容为 opportunistic**（用户明确口径：「能兼容就兼容，不能也没事」）：**不冻结 `Calm*` API、不在 rossi 侧做 re-export shim、不为 Breeze 合并保留内联圆角**。凡与 Venire 令牌冲突处一律改造为继承 Venire 令牌。`vendor/rossi/lib/ui/**` 保持原样（108 个 `package:zephyr/ui/ui.dart` 引用零改动），Venire 侧独立演进，rossi 后续择机改为 re-export Venire。
   - 代价：rossi 与 Venire 的 calm 副本会分叉；收益：Venire 侧可自由继承超椭圆/弹簧，符合「形状系统直接继承」。
