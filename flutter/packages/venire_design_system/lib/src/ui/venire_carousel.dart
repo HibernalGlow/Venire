@@ -1,7 +1,9 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../expressive_shapes.dart';
+import 'venire_carousel_physics.dart';
 
 /// Material 3 Expressive 轮播图布局模式（Venire 全项目共用：Ptilo / Rossi / Prisma）。
 enum VenireCarouselLayout {
@@ -39,6 +41,7 @@ class VenireExpressiveCarousel extends StatefulWidget {
     this.borderRadius,
     this.backgroundColor,
     this.elevation = 0,
+    this.swipeConfig,
   });
 
   const VenireExpressiveCarousel.hero({
@@ -56,6 +59,7 @@ class VenireExpressiveCarousel extends StatefulWidget {
     this.borderRadius,
     this.backgroundColor,
     this.elevation = 0,
+    this.swipeConfig,
   }) : layout = VenireCarouselLayout.hero,
        itemExtent = 280,
        shrinkExtent = 56;
@@ -75,6 +79,7 @@ class VenireExpressiveCarousel extends StatefulWidget {
     this.borderRadius,
     this.backgroundColor,
     this.elevation = 0,
+    this.swipeConfig,
   }) : layout = VenireCarouselLayout.multiBrowse,
        itemExtent = 220,
        shrinkExtent = 56;
@@ -94,6 +99,7 @@ class VenireExpressiveCarousel extends StatefulWidget {
     this.borderRadius,
     this.backgroundColor,
     this.elevation = 0,
+    this.swipeConfig,
   }) : layout = VenireCarouselLayout.uncontained,
        flexWeights = null,
        consumeMaxWeight = false;
@@ -120,6 +126,10 @@ class VenireExpressiveCarousel extends StatefulWidget {
   final Color? backgroundColor;
   final double elevation;
 
+  /// 归一化轮播滚动物理配置；为 `null` 时保持 Flutter `CarouselView` 原始物理，
+  /// 避免改变发现页/书架等未接入该配置的既有轮播行为。
+  final VenireCarouselSwipeConfig? swipeConfig;
+
   List<int> _resolveWeights(double width, int count) {
     if (flexWeights != null && flexWeights!.isNotEmpty) {
       return count == 1 ? const [1] : flexWeights!;
@@ -145,6 +155,7 @@ class VenireExpressiveCarousel extends StatefulWidget {
 
 class _VenireExpressiveCarouselState extends State<VenireExpressiveCarousel> {
   final PageStorageBucket _isolatedStorage = PageStorageBucket();
+  final VenireCarouselDragSession _dragSession = VenireCarouselDragSession();
   late CarouselController _internalController;
   List<int>? _weights;
   double _viewportWidth = 0;
@@ -173,6 +184,7 @@ class _VenireExpressiveCarouselState extends State<VenireExpressiveCarousel> {
       }
       _controller.addListener(_handleScroll);
       _lastFocusedIndex = widget.initialItem;
+      _dragSession.reset();
     }
   }
 
@@ -288,23 +300,75 @@ class _VenireExpressiveCarouselState extends State<VenireExpressiveCarousel> {
           _viewportWidth = width;
           _weights = weights;
 
-          return CarouselView.weighted(
-            key: ValueKey(
-              'weighted:${weights.join(',')}:${widget.consumeMaxWeight}:${identityHashCode(_controller)}',
+          final effectiveItemSnapping = widget.itemSnapping ?? true;
+          final swipeConfig = widget.swipeConfig;
+          if (!effectiveItemSnapping || swipeConfig == null) {
+            return CarouselView.weighted(
+              key: ValueKey(
+                'weighted:${weights.join(',')}:${widget.consumeMaxWeight}:${identityHashCode(_controller)}',
+              ),
+              controller: _controller,
+              flexWeights: weights,
+              consumeMaxWeight: widget.consumeMaxWeight,
+              itemSnapping: effectiveItemSnapping,
+              padding: widget.padding,
+              backgroundColor: widget.backgroundColor ?? Colors.transparent,
+              elevation: widget.elevation,
+              shape: shape,
+              enableSplash: effectiveEnableSplash,
+              onTap: widget.onTap,
+              children: [
+                for (final child in carouselChildren) stabilizeChild(child),
+              ],
+            );
+          }
+
+          final totalWeight = weights.fold<int>(0, (sum, w) => sum + w);
+          final firstWeightFraction =
+              totalWeight > 0 ? weights.first / totalWeight : 1.0;
+          final carouselBehavior = _VenireCarouselScrollBehavior(
+            parent: behavior,
+            firstWeightFraction: firstWeightFraction,
+            swipeConfig: swipeConfig,
+            session: _dragSession,
+          );
+
+          return NotificationListener<ScrollNotification>(
+            onNotification: (notification) {
+              if (notification.depth == 0 &&
+                  notification is ScrollEndNotification) {
+                _dragSession.reset();
+              }
+              return false;
+            },
+            child: ScrollConfiguration(
+              behavior: carouselBehavior,
+              child: CarouselView.weighted(
+                key: ValueKey(
+                  'weighted:${weights.join(',')}:${widget.consumeMaxWeight}:${identityHashCode(_controller)}',
+                ),
+                controller: _controller,
+                flexWeights: weights,
+                consumeMaxWeight: widget.consumeMaxWeight,
+                // Use our normalized VenireCarouselScrollPhysics via
+                // ScrollConfiguration instead of Flutter's raw
+                // CarouselScrollPhysics.
+                itemSnapping: false,
+                padding: widget.padding,
+                backgroundColor: widget.backgroundColor ?? Colors.transparent,
+                elevation: widget.elevation,
+                shape: shape,
+                enableSplash: effectiveEnableSplash,
+                onTap: widget.onTap,
+                children: [
+                  for (final child in carouselChildren)
+                    ScrollConfiguration(
+                      behavior: behavior,
+                      child: stabilizeChild(child),
+                    ),
+                ],
+              ),
             ),
-            controller: _controller,
-            flexWeights: weights,
-            consumeMaxWeight: widget.consumeMaxWeight,
-            itemSnapping: widget.itemSnapping ?? true,
-            padding: widget.padding,
-            backgroundColor: widget.backgroundColor ?? Colors.transparent,
-            elevation: widget.elevation,
-            shape: shape,
-            enableSplash: effectiveEnableSplash,
-            onTap: widget.onTap,
-            children: [
-              for (final child in carouselChildren) stabilizeChild(child),
-            ],
           );
         },
       ),
@@ -357,5 +421,77 @@ class _VenireCarouselKeepAliveState extends State<VenireCarouselKeepAlive>
   Widget build(BuildContext context) {
     super.build(context);
     return widget.child;
+  }
+}
+
+class _VenireCarouselScrollBehavior extends ScrollBehavior {
+  const _VenireCarouselScrollBehavior({
+    required this.parent,
+    required this.firstWeightFraction,
+    required this.swipeConfig,
+    required this.session,
+  });
+
+  final ScrollBehavior parent;
+  final double firstWeightFraction;
+  final VenireCarouselSwipeConfig swipeConfig;
+  final VenireCarouselDragSession session;
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => parent.dragDevices;
+
+  @override
+  Set<LogicalKeyboardKey> get pointerAxisModifiers =>
+      parent.pointerAxisModifiers;
+
+  @override
+  TargetPlatform getPlatform(BuildContext context) =>
+      parent.getPlatform(context);
+
+  @override
+  MultitouchDragStrategy getMultitouchDragStrategy(BuildContext context) =>
+      parent.getMultitouchDragStrategy(context);
+
+  @override
+  Widget buildOverscrollIndicator(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) => parent.buildOverscrollIndicator(context, child, details);
+
+  @override
+  Widget buildScrollbar(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) => parent.buildScrollbar(context, child, details);
+
+  @override
+  GestureVelocityTrackerBuilder velocityTrackerBuilder(BuildContext context) =>
+      parent.velocityTrackerBuilder(context);
+
+  @override
+  ScrollViewKeyboardDismissBehavior getKeyboardDismissBehavior(
+    BuildContext context,
+  ) => parent.getKeyboardDismissBehavior(context);
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) {
+    return VenireCarouselScrollPhysics(
+      firstWeightFraction: firstWeightFraction,
+      swipeConfig: swipeConfig,
+      session: session,
+      parent: parent.getScrollPhysics(context),
+    );
+  }
+
+  @override
+  bool shouldNotify(covariant _VenireCarouselScrollBehavior oldDelegate) {
+    return (firstWeightFraction - oldDelegate.firstWeightFraction).abs() >
+            1e-6 ||
+        swipeConfig != oldDelegate.swipeConfig ||
+        !identical(session, oldDelegate.session) ||
+        parent.runtimeType != oldDelegate.parent.runtimeType ||
+        parent.shouldNotify(oldDelegate.parent);
   }
 }

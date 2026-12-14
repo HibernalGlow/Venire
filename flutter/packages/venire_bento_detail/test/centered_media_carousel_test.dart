@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venire_bento_detail/venire_bento_detail.dart';
+import 'package:venire_design_system/venire_design_system.dart';
 
 const _viewport = ValueKey('carousel_viewport');
 Finder _page(int index) => find.byKey(ValueKey(index));
@@ -15,6 +16,7 @@ Widget _host({
   double width = 400,
   MediaCarouselLayout layout = MediaCarouselLayout.centered,
   bool wheelScrollsHorizontally = true,
+  VenireCarouselSwipeConfig swipeConfig = const VenireCarouselSwipeConfig(),
   ValueChanged<int>? onPageChanged,
   ValueChanged<int>? onPageTap,
 }) => MaterialApp(
@@ -30,6 +32,7 @@ Widget _host({
         activePage: activePage,
         layout: layout,
         wheelScrollsHorizontally: wheelScrollsHorizontally,
+        swipeConfig: swipeConfig,
         showThumbnailStrip: false,
         focusBeforeOpen: true,
         onPageChanged: onPageChanged,
@@ -286,6 +289,37 @@ void main() {
       await tester.pumpAndSettle();
       expect(changes, isEmpty);
       expect(_activePage(0), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'default swipe flips 1 page per screen width; distancePaging flips by threshold',
+    (tester) async {
+      await tester.pumpWidget(_host(count: 10, initialPage: 0));
+      await tester.pumpAndSettle();
+      expect(_activePage(0), findsOneWidget);
+
+      await tester.drag(find.byKey(_viewport), const Offset(-400, 0));
+      await tester.pumpAndSettle();
+      expect(_activePage(1), findsOneWidget);
+
+      await tester.pumpWidget(
+        _host(
+          count: 10,
+          initialPage: 0,
+          mediaKey: 'distance',
+          swipeConfig: const VenireCarouselSwipeConfig(
+            distancePaging: true,
+            distancePerPageFraction: 0.25,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(_activePage(0), findsOneWidget);
+
+      await tester.drag(find.byKey(_viewport), const Offset(-400, 0));
+      await tester.pumpAndSettle();
+      expect(_activePage(4), findsOneWidget);
     },
   );
 }

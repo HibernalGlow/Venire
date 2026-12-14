@@ -25,6 +25,7 @@ class CenteredMediaCarousel extends StatefulWidget {
     this.focusBeforeOpen = false,
     this.layout = MediaCarouselLayout.centered,
     this.wheelScrollsHorizontally = true,
+    this.swipeConfig = const VenireCarouselSwipeConfig(),
   });
 
   const CenteredMediaCarousel.leading({
@@ -39,6 +40,7 @@ class CenteredMediaCarousel extends StatefulWidget {
     this.activePage,
     this.focusBeforeOpen = false,
     this.wheelScrollsHorizontally = true,
+    this.swipeConfig = const VenireCarouselSwipeConfig(),
   }) : layout = MediaCarouselLayout.leading;
 
   final int pageCount;
@@ -47,6 +49,7 @@ class CenteredMediaCarousel extends StatefulWidget {
   final int? activePage;
   final bool focusBeforeOpen;
   final bool wheelScrollsHorizontally;
+  final VenireCarouselSwipeConfig swipeConfig;
   final Widget Function(BuildContext context, int index, bool active)
   pageBuilder;
   final int initialPage;
@@ -207,6 +210,7 @@ class _CenteredMediaCarouselState extends State<CenteredMediaCarousel> {
         controller: _carouselController,
         consumeMaxWeight: true,
         itemSnapping: true,
+        swipeConfig: widget.swipeConfig,
         enableSplash: widget.onPageTap != null || widget.focusBeforeOpen,
         onFocusedIndexChanged: _handleFocusedIndex,
         onTap: _handleTap,
