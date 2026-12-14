@@ -98,8 +98,8 @@ final class PtiloIllustSummary {
       title: (json['title'] as String?) ?? '',
       authorId: (json['authorId'] as num?)?.toInt() ?? 0,
       authorName: (json['authorName'] as String?) ?? '',
-      width: (json['width'] as num?)?.toInt() ?? 900,
-      height: (json['height'] as num?)?.toInt() ?? 1200,
+      width: (json['width'] as num?)?.toInt() ?? 0,
+      height: (json['height'] as num?)?.toInt() ?? 0,
       pageCount: (json['pageCount'] as num?)?.toInt() ?? 1,
       totalBookmarks: (json['totalBookmarks'] as num?)?.toInt() ?? 0,
       totalViews: (json['totalViews'] as num?)?.toInt() ?? 0,
@@ -179,10 +179,17 @@ final class PtiloIllustDetail {
 }
 
 final class PtiloPagedResult<T> {
-  const PtiloPagedResult({required this.items, this.nextCursor});
+  const PtiloPagedResult({
+    required this.items,
+    this.nextCursor,
+    this.effectiveSort,
+    this.noticeCode,
+  });
 
   final List<T> items;
   final String? nextCursor;
+  final String? effectiveSort;
+  final String? noticeCode;
 }
 
 final class PtiloTrendingTag {
@@ -472,6 +479,8 @@ final class PtiloBrowseHistoryItem {
     this.workType = 'illust',
     this.visitedAt = 0,
     this.pageCount = 1,
+    this.width = 0,
+    this.height = 0,
     this.tags = const [],
     this.sourceId = 'pixiv',
   });
@@ -486,6 +495,8 @@ final class PtiloBrowseHistoryItem {
         workType: (json['workType'] as String?) ?? 'illust',
         visitedAt: (json['visitedAt'] as num?)?.toInt() ?? 0,
         pageCount: (json['pageCount'] as num?)?.toInt() ?? 1,
+        width: (json['width'] as num?)?.toInt() ?? 0,
+        height: (json['height'] as num?)?.toInt() ?? 0,
         tags: (json['tags'] as List<Object?>? ?? const [])
             .whereType<String>()
             .toList(growable: false),
@@ -502,6 +513,8 @@ final class PtiloBrowseHistoryItem {
   final String workType;
   final int visitedAt;
   final int pageCount;
+  final int width;
+  final int height;
   final List<String> tags;
   final String sourceId;
 }

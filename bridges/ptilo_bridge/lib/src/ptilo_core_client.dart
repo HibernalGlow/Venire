@@ -615,6 +615,8 @@ final class PtiloCoreClient
     String authorName = '',
     String coverUrl = '',
     int pageCount = 1,
+    int width = 0,
+    int height = 0,
     List<String> tags = const [],
     String sourceId = 'pixiv',
   }) async {
@@ -626,6 +628,8 @@ final class PtiloCoreClient
       'authorName': authorName,
       'coverUrl': coverUrl,
       'pageCount': pageCount,
+      'width': width,
+      'height': height,
       'tags': tags,
       'sourceId': sourceId,
     });
@@ -971,6 +975,8 @@ final class PtiloCoreClient
           .map(PtiloIllustSummary.fromJson)
           .toList(growable: false),
       nextCursor: data['nextCursor'] as String?,
+      effectiveSort: data['effectiveSort'] as String?,
+      noticeCode: data['noticeCode'] as String?,
     );
   }
 

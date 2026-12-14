@@ -485,7 +485,7 @@ final class VenireStateStore {
   }) => dispatch({
     'domain': 'account_sync',
     'payload': {
-      'type': 'upsert_account',
+      'type': 'register_account',
       'profile': {
         'account_id': accountId,
         'display_name': displayName,
@@ -513,12 +513,14 @@ final class VenireStateStore {
     'payload': {
       'type': 'hydrate_account_library',
       'account_id': accountId,
-      'kept_keys': keptKeys.toList(),
-      'bookmarked_ids': bookmarkedIds.toList(),
-      'muted_tags': mutedTags.toList(),
-      'muted_pixiv_user_ids': mutedPixivUserIds.toList(),
-      'muted_pixiv_work_ids': mutedPixivWorkIds.toList(),
-      'muted_external_keys': mutedExternalKeys.toList(),
+      'state': {
+        'kept_keys': keptKeys.toList(),
+        'bookmarked_ids': bookmarkedIds.toList(),
+        'muted_tags': mutedTags.toList(),
+        'muted_pixiv_user_ids': mutedPixivUserIds.toList(),
+        'muted_pixiv_work_ids': mutedPixivWorkIds.toList(),
+        'muted_external_keys': mutedExternalKeys.toList(),
+      },
     },
   });
 

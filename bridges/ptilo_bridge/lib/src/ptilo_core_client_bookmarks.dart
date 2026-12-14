@@ -107,6 +107,22 @@ mixin _PtiloCoreClientBookmarks {
     _ensureEnvelopeOk(response);
   }
 
+  /// 本机持久化的收藏状态（含 `false` 墓碑），用于云同步后回灌界面。
+  Future<Map<int, bool>> listBookmarkStates({required int accountId}) async {
+    final resp = await transport.invoke('bookmark_state.list', {
+      'accountId': accountId,
+    });
+    _ensureOk(resp);
+    final data = _unwrapDataMap(resp);
+    final out = <int, bool>{};
+    for (final entry in data.entries) {
+      final id = int.tryParse(entry.key);
+      final value = entry.value;
+      if (id != null && value is bool) out[id] = value;
+    }
+    return out;
+  }
+
   Future<Set<int>> listKeptIds({int? accountId, String? sourceId}) async {
     final resp = await transport.invoke('keep.list', {
       if (accountId != null) 'accountId': accountId,
