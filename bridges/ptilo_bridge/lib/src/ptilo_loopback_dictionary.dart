@@ -17,7 +17,9 @@ final class _LoopbackDictEntry {
     this.enName = '',
     this.zhName = '',
     List<String>? aliases,
-  }) : aliases = aliases ?? <String>[];
+    List<String>? otherNames,
+  }) : aliases = aliases ?? <String>[],
+       otherNames = otherNames ?? <String>[];
 
   final String site;
   final String rawTag;
@@ -28,49 +30,13 @@ final class _LoopbackDictEntry {
   final String enName;
   String zhName;
   final List<String> aliases;
+  final List<String> otherNames;
 }
 
 final class _LoopbackDictState {
   int seq = 0;
 
-  final List<Map<String, Object?>> presets = [
-    {
-      'id': 'ffdkj_pixiv',
-      'site': 'pixiv',
-      'inputFormat': 'ffdkj_pixiv_sqlite',
-      'title': 'Pixiv 中文标签词典 (ffdkj)',
-      'description': '每日更新 ~16.9 万条 Pixiv 日/英/中对照标签 (SQLite)',
-      'approxSizeMb': 15,
-      'recommended': true,
-      'urls': [
-        'https://raw.githubusercontent.com/ffdkj/Pixiv_Tag-Chinese-English-Translation-Table/main/tag.sqlite',
-      ],
-    },
-    {
-      'id': 'ffdkj_danbooru',
-      'site': 'danbooru',
-      'inputFormat': 'ffdkj_danbooru_sqlite',
-      'title': 'Danbooru 中文标签词典 (ffdkj)',
-      'description': '约 34.2 万条 Danbooru 标签中英文对照与分类 (SQLite)',
-      'approxSizeMb': 25,
-      'recommended': true,
-      'urls': [
-        'https://raw.githubusercontent.com/ffdkj/ffdkj-Danbooru_Tag-Chinese-English-Translation-Table/main/tag.sqlite',
-      ],
-    },
-    {
-      'id': 'deepghs_e621',
-      'site': 'e621',
-      'inputFormat': 'deepghs_site_tags_sqlite',
-      'title': 'e621 站点标签库 (deepghs/site_tags)',
-      'description': 'HuggingFace deepghs/site_tags e621.net 全量标签库',
-      'approxSizeMb': 281,
-      'recommended': false,
-      'urls': [
-        'https://huggingface.co/datasets/deepghs/site_tags/resolve/main/e621.net/tags.sqlite',
-      ],
-    },
-  ];
+  final List<Map<String, Object?>> presets = _loopbackDictionaryPresets();
 
   final Map<String, Map<String, Object?>> sites = {
     'pixiv': {
@@ -130,50 +96,7 @@ final class _LoopbackDictState {
     },
   };
 
-  final List<_LoopbackDictEntry> entries = [
-    _LoopbackDictEntry(
-      site: 'pixiv',
-      rawTag: '初音ミク',
-      canonicalTag: '初音ミク',
-      category: 'character',
-      postCount: 245000,
-      description: 'Crypton Future Media virtual singer Hatsune Miku.',
-      enName: 'Hatsune Miku',
-      zhName: '初音未来',
-      aliases: ['miku', 'hatsune_miku'],
-    ),
-    _LoopbackDictEntry(
-      site: 'pixiv',
-      rawTag: '風景',
-      canonicalTag: '風景',
-      category: 'general',
-      postCount: 185000,
-      description: 'Natural or urban scenery illustrations.',
-      enName: 'scenery',
-      zhName: '风景',
-    ),
-    _LoopbackDictEntry(
-      site: 'danbooru',
-      rawTag: 'blue_eyes',
-      canonicalTag: 'blue_eyes',
-      category: 'general',
-      postCount: 2581527,
-      description: 'Characters depicted with blue irides.',
-      enName: 'blue eyes',
-      zhName: '蓝瞳',
-      aliases: ['aqua_eyes'],
-    ),
-    _LoopbackDictEntry(
-      site: 'e621',
-      rawTag: 'feral',
-      canonicalTag: 'feral',
-      category: 'species',
-      postCount: 420000,
-      description: 'Non-anthropomorphic anatomy.',
-      enName: 'feral',
-      zhName: '兽态',
-    ),
-  ];
+  final List<_LoopbackDictEntry> entries = _loopbackDictionaryEntries();
 
   final Map<String, Map<String, Object?>> overrides = {};
   final Map<String, Map<String, Object?>> aliases = {};
@@ -261,8 +184,9 @@ final class _LoopbackDictState {
         {
           'displayName': ov['displayName'],
           'locale': ov['locale'],
-          'source':
-              (ov['isLocked'] == true) ? 'user_manual_locked' : 'user_manual',
+          'source': (ov['isLocked'] == true)
+              ? 'user_manual_locked'
+              : 'user_manual',
           'revision': 'local',
           'confidence': 1.0,
           'priorityRank': (ov['isLocked'] == true) ? 100 : 90,
@@ -296,10 +220,19 @@ final class _LoopbackDictState {
       'rawTag': entry?.rawTag ?? resolvedCanonical,
       'canonicalTag': entry?.canonicalTag ?? resolvedCanonical,
       'category': entry?.category ?? 'general',
+      // Mirrors the Rust `normalize_category_tokens` contract (comma multi-label
+      // for Pixiv, single semantic label for booru sites).
+      'categories': (entry?.category ?? 'general')
+          .split(RegExp(r'[;,|/]'))
+          .map((s) => s.trim().toLowerCase())
+          .where((s) => s.isNotEmpty)
+          .toSet()
+          .toList(growable: false),
       'postCount': entry?.postCount ?? 0,
       'description': entry?.description ?? '',
       'enName': entry?.enName ?? '',
       'aliases': entry?.aliases ?? const <String>[],
+      'otherNames': entry?.otherNames ?? const <String>[],
       'translations': translations,
       'preferredDisplay': preferred,
       'matchedVia': matchedVia,
@@ -370,37 +303,55 @@ PtiloBridgeResponse? _maybeInvokeDictionaryAndAgentLoopback(
     case 'dictionary.sync':
     case 'dictionary.import':
       final presetId = str('preset');
-      final site = str('site', presetId.contains('danbooru') ? 'danbooru' : 'pixiv')
-          .toLowerCase();
-      final format = str('inputFormat', 'ffdkj_pixiv_sqlite');
+      Map<String, Object?>? preset;
+      for (final p in st.presets) {
+        if (p['id'] == presetId) {
+          preset = p;
+          break;
+        }
+      }
+      final site = str(
+        'site',
+        (preset?['site'] as String?) ??
+            (presetId.contains('danbooru') ? 'danbooru' : 'pixiv'),
+      ).toLowerCase();
+      // The wiki mirror publishes into its own namespace, mirroring Rust.
+      final resolvedSite = presetId == 'deepghs_danbooru_wiki'
+          ? 'danbooru_wiki'
+          : site;
+      final format = str(
+        'inputFormat',
+        (preset?['inputFormat'] as String?) ?? 'ffdkj_pixiv_sqlite',
+      );
       final rev = str('revision', '20261215-r${++st.seq}');
-      final existing = st.sites[site];
+      final existing = st.sites[resolvedSite];
       final prev = existing?['activeRev'] as String?;
-      final versions = List<Map<String, Object?>>.from(
-        (existing?['versions'] as List?) ?? const [],
-      )..insert(0, {
-        'revision': rev,
-        'fileRelPath': '$site/$rev/dict.sqlite',
-        'sha256': 'sha_$rev',
-        'rowCount': 170000,
-        'aliasCount': 12600,
-        'translationCount': 170000,
-        'sourceId': presetId.isEmpty ? 'local_import' : presetId,
-        'format': format,
-        'createdAt': now,
-      });
-      st.sites[site] = {
-        'siteNamespace': site,
+      final versions =
+          List<Map<String, Object?>>.from(
+            (existing?['versions'] as List?) ?? const [],
+          )..insert(0, {
+            'revision': rev,
+            'fileRelPath': '$resolvedSite/$rev/dict.sqlite',
+            'sha256': 'sha_$rev',
+            'rowCount': 170000,
+            'aliasCount': 12600,
+            'translationCount': 170000,
+            'sourceId': presetId.isEmpty ? 'local_import' : presetId,
+            'format': format,
+            'createdAt': now,
+          });
+      st.sites[resolvedSite] = {
+        'siteNamespace': resolvedSite,
         'activeRev': rev,
         'prevRev': prev,
-        'fileRelPath': '$site/$rev/dict.sqlite',
+        'fileRelPath': '$resolvedSite/$rev/dict.sqlite',
         'sha256': 'sha_$rev',
         'rowCount': 170000,
         'updatedAt': now,
         'versions': versions,
       };
       return okData({
-        'siteNamespace': site,
+        'siteNamespace': resolvedSite,
         'format': format,
         'revision': rev,
         'rowCount': 170000,
@@ -559,6 +510,63 @@ PtiloBridgeResponse? _maybeInvokeDictionaryAndAgentLoopback(
         'count': items.length,
         'items': items,
       });
+    case 'tags.correspond':
+      final site = str('site', 'pixiv').toLowerCase();
+      final svc = str('service').toLowerCase();
+      final tag = str('tag');
+      final loc = str('locale', 'zh_CN');
+      final card = st.buildCard(site, svc, tag, loc);
+      final anchor =
+          (card?['canonicalTag'] as String?) ??
+          (card?['rawTag'] as String?) ??
+          tag;
+      String normalize(String value) =>
+          value.trim().toLowerCase().replaceAll(RegExp(r'[\s\-.]'), '_');
+      final requestedTargets = strList('targets')
+          .map((t) => t.toLowerCase())
+          .where((t) => t.isNotEmpty)
+          .toSet();
+      final links = <Map<String, Object?>>[];
+      for (final target in st.entries) {
+        if (target.site == site) continue;
+        if (requestedTargets.isNotEmpty &&
+            !requestedTargets.contains(target.site)) {
+          continue;
+        }
+        final sourceKeys = <String>{
+          normalize(anchor),
+          if (card != null) normalize((card['enName'] as String?) ?? ''),
+        }..remove('');
+        final targetKeys = <String>{
+          normalize(target.rawTag),
+          normalize(target.canonicalTag),
+          ...target.aliases.map(normalize),
+        }..remove('');
+        final otherKeys = target.otherNames.map(normalize).toSet();
+        String? via;
+        var confidence = 0.0;
+        if (sourceKeys.any(targetKeys.contains)) {
+          via = '${target.site}_name';
+          confidence = 0.95;
+        } else if (sourceKeys.any(otherKeys.contains)) {
+          via = '${target.site}_other_name';
+          confidence = 0.8;
+        }
+        if (via == null) continue;
+        links.add({
+          'targetSite': target.site,
+          'targetCanonical': target.canonicalTag,
+          'confidence': confidence,
+          'matchedVia': via,
+          'card': st.buildCard(target.site, '', target.rawTag, loc),
+        });
+      }
+      return okData({
+        'site': site,
+        'tag': anchor,
+        'card': card,
+        'links': links,
+      });
     case 'tags.resolve_for_remote':
       return okData(_resolveForRemoteLoopback(st, params));
     case 'tags.archive.observed_list':
@@ -590,15 +598,18 @@ PtiloBridgeResponse? _maybeInvokeDictionaryAndAgentLoopback(
         'title': 'Work #$wid',
         'isBookmarked': true,
         'restrict': 'public',
-        'stateSource': src == 'pixiv' ? 'local_mirror' : 'local_source_bookmark',
+        'stateSource': src == 'pixiv'
+            ? 'local_mirror'
+            : 'local_source_bookmark',
         'remoteSyncSupported': src == 'pixiv',
         'remoteTags': remote,
         'translatedTags': [
           for (final raw in remote)
             {
               'rawTag': raw,
-              'displayName': (st.buildCard(src, svc, raw, loc)?['preferredDisplay']
-                  as Map<String, Object?>?)?['displayName'],
+              'displayName':
+                  (st.buildCard(src, svc, raw, loc)?['preferredDisplay']
+                      as Map<String, Object?>?)?['displayName'],
             },
         ],
         'localTags': local,

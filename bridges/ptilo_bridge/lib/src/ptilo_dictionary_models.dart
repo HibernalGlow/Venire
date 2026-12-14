@@ -233,10 +233,12 @@ final class PtiloResolvedTagCard {
     required this.rawTag,
     required this.canonicalTag,
     required this.category,
+    required this.categories,
     required this.postCount,
     required this.description,
     required this.enName,
     required this.aliases,
+    required this.otherNames,
     required this.translations,
     required this.preferredDisplay,
     required this.matchedVia,
@@ -246,32 +248,56 @@ final class PtiloResolvedTagCard {
   final String subScope;
   final String rawTag;
   final String canonicalTag;
+
+  /// Raw upstream category text (kept for search/debug and legacy callers).
   final String category;
+
+  /// Normalized multi-label category tokens from the Rust core
+  /// (`character`, `game`, `anime`, `general`, …). Empty when unclassified.
+  final List<String> categories;
   final int postCount;
   final String description;
   final String enName;
   final List<String> aliases;
+
+  /// Danbooru wiki `Other names` (cross-site alternative names such as the
+  /// Pixiv spelling `黒タイツ` for `pantyhose`). Kept separate from [aliases],
+  /// which are recall-only search aliases.
+  final List<String> otherNames;
   final List<PtiloTagTranslationEntry> translations;
   final PtiloTagTranslationEntry? preferredDisplay;
   final String matchedVia;
 
+  /// Splits legacy category text for peers that predate `categories`.
+  static List<String> _legacyCategories(String raw) => raw
+      .split(RegExp(r'[;,|/]'))
+      .map((s) => s.trim().toLowerCase())
+      .where((s) => s.isNotEmpty)
+      .toSet()
+      .toList(growable: false);
+
   factory PtiloResolvedTagCard.fromJson(Map<String, Object?> json) {
     final pref = _asMap(json['preferredDisplay']);
+    final rawCategory = _s(json['category']);
+    final tokens = _strList(json['categories']);
     return PtiloResolvedTagCard(
       siteNamespace: _s(json['siteNamespace']),
       subScope: _s(json['subScope']),
       rawTag: _s(json['rawTag']),
       canonicalTag: _s(json['canonicalTag']),
-      category: _s(json['category']),
+      category: rawCategory,
+      categories: tokens.isEmpty ? _legacyCategories(rawCategory) : tokens,
       postCount: _i(json['postCount']),
       description: _s(json['description']),
       enName: _s(json['enName']),
       aliases: _strList(json['aliases']),
+      otherNames: _strList(json['otherNames']),
       translations: _mapList(json['translations'])
           .map(PtiloTagTranslationEntry.fromJson)
           .toList(growable: false),
-      preferredDisplay:
-          pref.isEmpty ? null : PtiloTagTranslationEntry.fromJson(pref),
+      preferredDisplay: pref.isEmpty
+          ? null
+          : PtiloTagTranslationEntry.fromJson(pref),
       matchedVia: _s(json['matchedVia']),
     );
   }
@@ -519,6 +545,67 @@ final class PtiloTranslatedTagDisplay {
     return PtiloTranslatedTagDisplay(
       rawTag: _s(json['rawTag']),
       displayName: dn.isEmpty ? null : dn,
+    );
+  }
+}
+
+/// One cross-site counterpart of a tag, with the target card when available.
+@immutable
+final class PtiloCrossSiteLinkCard {
+  const PtiloCrossSiteLinkCard({
+    required this.targetSite,
+    required this.targetCanonical,
+    required this.confidence,
+    required this.matchedVia,
+    required this.card,
+  });
+
+  final String targetSite;
+  final String targetCanonical;
+
+  /// 0..1 confidence of the derived mapping.
+  final double confidence;
+
+  /// Evidence label: `danbooru_name`, `danbooru_alias`, `danbooru_other_name`, …
+  final String matchedVia;
+  final PtiloResolvedTagCard? card;
+
+  factory PtiloCrossSiteLinkCard.fromJson(Map<String, Object?> json) {
+    final cardMap = _asMap(json['card']);
+    return PtiloCrossSiteLinkCard(
+      targetSite: _s(json['targetSite']),
+      targetCanonical: _s(json['targetCanonical']),
+      confidence: _d(json['confidence'], 0),
+      matchedVia: _s(json['matchedVia']),
+      card: cardMap.isEmpty ? null : PtiloResolvedTagCard.fromJson(cardMap),
+    );
+  }
+}
+
+/// Cross-site resolution: the source card plus every linked target card.
+@immutable
+final class PtiloCrossSiteResolution {
+  const PtiloCrossSiteResolution({
+    required this.site,
+    required this.tag,
+    required this.card,
+    required this.links,
+  });
+
+  final String site;
+  final String tag;
+  final PtiloResolvedTagCard? card;
+  final List<PtiloCrossSiteLinkCard> links;
+
+  factory PtiloCrossSiteResolution.fromJson(Map<String, Object?> json) {
+    final cardMap = _asMap(json['card']);
+    return PtiloCrossSiteResolution(
+      site: _s(json['site']),
+      tag: _s(json['tag']),
+      card: cardMap.isEmpty ? null : PtiloResolvedTagCard.fromJson(cardMap),
+      links: _mapList(json['links'])
+          .map(PtiloCrossSiteLinkCard.fromJson)
+          .toList(growable: false),
     );
   }
 }

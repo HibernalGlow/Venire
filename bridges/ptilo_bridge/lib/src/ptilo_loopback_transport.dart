@@ -74,6 +74,7 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
     'syncIncludeMutes': true,
     'syncIncludeCollections': true,
     'syncIncludeTagDictionary': true,
+    'syncIncludeEmojiReactions': true,
     'lastTimestamp': 0,
     'lastSummary': '',
     'widgetBoardCount': 1,
@@ -146,6 +147,13 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
   ]) async {
     _connected = true;
     final id = 'loop_${++_seq}';
+    final reactionResp = _maybeInvokeReactionsLoopback(
+      this,
+      id,
+      method,
+      params,
+    );
+    if (reactionResp != null) return reactionResp;
     switch (method) {
       case 'system.ping':
         return PtiloBridgeResponse(
@@ -203,84 +211,6 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
           id: id,
           ok: true,
           result: {'ok': true, 'data': _accounts},
-        );
-      case 'keep.list':
-        final aid = (params['accountId'] as num?)?.toInt() ?? 0;
-        final srcFilter = params['sourceId'] as String?;
-        final keys = _accountKeepKeys[aid] ?? const <String>{};
-        return PtiloBridgeResponse(
-          id: id,
-          ok: true,
-          result: {
-            'ok': true,
-            'data': {
-              'items': [
-                for (final key in keys)
-                  if (srcFilter == null || key.startsWith('$srcFilter:'))
-                    {
-                      'accountId': aid,
-                      'sourceId': key.contains(':')
-                          ? key.split(':').first
-                          : 'pixiv',
-                      'nativeId': key.contains(':')
-                          ? key.substring(key.indexOf(':') + 1)
-                          : key,
-                      'canonicalKey': key,
-                      if (int.tryParse(
-                            key.contains(':')
-                                ? key.substring(key.indexOf(':') + 1)
-                                : key,
-                          ) !=
-                          null)
-                        'artworkId': int.parse(
-                          key.contains(':')
-                              ? key.substring(key.indexOf(':') + 1)
-                              : key,
-                        ),
-                      'createdAt': 1764700000000,
-                    },
-              ],
-            },
-          },
-        );
-      case 'keep.toggle':
-        final aid = (params['accountId'] as num?)?.toInt() ?? 0;
-        final sid = (params['sourceId'] as String?) ?? 'pixiv';
-        final nid =
-            (params['nativeId'] as String?) ??
-            ((params['artworkId'] as num?)?.toInt().toString() ?? '0');
-        final canonical = '$sid:$nid';
-        final set = _accountKeepKeys.putIfAbsent(aid, () => <String>{});
-        final kept = !set.contains(canonical);
-        if (kept) {
-          set.add(canonical);
-        } else {
-          set.remove(canonical);
-        }
-        return PtiloBridgeResponse(
-          id: id,
-          ok: true,
-          result: {
-            'ok': true,
-            'data': {
-              'accountId': aid,
-              'sourceId': sid,
-              'nativeId': nid,
-              'artworkId': int.tryParse(nid) ?? 0,
-              'kept': kept,
-            },
-          },
-        );
-      case 'keep.clear_account':
-        final aid = (params['accountId'] as num?)?.toInt() ?? 0;
-        final removed = _accountKeepKeys.remove(aid)?.length ?? 0;
-        return PtiloBridgeResponse(
-          id: id,
-          ok: true,
-          result: {
-            'ok': true,
-            'data': {'accountId': aid, 'cleared': removed},
-          },
         );
       case 'watch_later.list':
         final aid = (params['accountId'] as num?)?.toInt() ?? 0;
@@ -811,6 +741,7 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
           'syncIncludeMutes',
           'syncIncludeCollections',
           'syncIncludeTagDictionary',
+          'syncIncludeEmojiReactions',
         ]) {
           if (params.containsKey(key)) {
             _syncConfig[key] = params[key];
@@ -975,6 +906,8 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
           ok: true,
           result: {'ok': true, 'data': {'importedCount': _settingsKv.length}},
         );
+      case 'collection.filter':
+        return _invokeCollectionFilterLoopback(this, id, params);
       default:
         final dictResp = _maybeInvokeDictionaryAndAgentLoopback(
           this,

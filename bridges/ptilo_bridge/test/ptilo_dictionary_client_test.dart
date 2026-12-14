@@ -70,7 +70,27 @@ void main() {
     await client.connect();
 
     final presets = await client.dictionaryPresets();
-    expect(presets.map((p) => p.id), containsAll(['ffdkj_pixiv', 'ffdkj_danbooru']));
+    expect(
+      presets.map((p) => p.id),
+      containsAll([
+        'ffdkj_pixiv',
+        'ffdkj_danbooru',
+        'deepghs_danbooru_wiki',
+        'deepghs_danbooru_alias',
+      ]),
+    );
+
+    // Bulk wiki names land in their own namespace; aliases enrich the dictionary.
+    final wikiSync = await client.dictionarySync(
+      preset: 'deepghs_danbooru_wiki',
+    );
+    expect(wikiSync.siteNamespace, 'danbooru_wiki');
+    expect(wikiSync.format, 'danbooru_wiki_pages_csv');
+    final aliasSync = await client.dictionarySync(
+      preset: 'deepghs_danbooru_alias',
+    );
+    expect(aliasSync.siteNamespace, 'danbooru');
+    expect(aliasSync.format, 'danbooru_tag_aliases_csv');
 
     final syncRep = await client.dictionarySync(preset: 'ffdkj_pixiv');
     expect(syncRep.siteNamespace, 'pixiv');
@@ -150,6 +170,32 @@ void main() {
     expect(syncAfter['syncIncludeTagDictionary'], isFalse);
 
     await client.disconnect();
+  });
+
+  test('cross-site correspondence links Pixiv tags to Danbooru cards', () async {
+    final client = PtiloCoreClient(transport: LoopbackPtiloTransport());
+    await client.connect();
+
+    final resolution = await client.correspondTag(site: 'pixiv', tag: '初音ミク');
+    expect(resolution.site, 'pixiv');
+    expect(resolution.card, isNotNull);
+    expect(resolution.links, hasLength(1));
+
+    final link = resolution.links.first;
+    expect(link.targetSite, 'danbooru');
+    expect(link.targetCanonical, 'hatsune_miku');
+    expect(link.matchedVia, 'danbooru_name');
+    expect(link.confidence, greaterThan(0.9));
+    expect(link.card?.categories, ['character']);
+    expect(link.card?.postCount, 151152);
+    // Wiki other names stay separate from recall aliases.
+    expect(link.card?.otherNames, contains('初音ミク'));
+    expect(link.card?.aliases, isNot(contains('初音ミク')));
+
+    // Unknown tag resolves to no card and no links rather than throwing.
+    final missing = await client.correspondTag(site: 'pixiv', tag: '不存在的标签');
+    expect(missing.card, isNull);
+    expect(missing.links, isEmpty);
   });
 
   test('Remote Tag Guard and Agent plan -> apply -> idempotent replay -> rollback work end to end', () async {

@@ -267,6 +267,28 @@ extension PtiloCoreClientDictionaryExt on PtiloCoreClient {
     return card.isEmpty ? null : PtiloResolvedTagCard.fromJson(card);
   }
 
+  /// Resolves a tag across sites using the derived `cross_links` layer.
+  ///
+  /// Returns the source card plus linked target cards (Danbooru category,
+  /// post count, aliases, wiki other names). No network access.
+  Future<PtiloCrossSiteResolution> correspondTag({
+    required String site,
+    String? service,
+    required String tag,
+    String locale = 'zh_CN',
+    List<String>? targets,
+  }) async {
+    final data = await _invokeDictData('tags.correspond', {
+      'site': site.trim(),
+      if (service != null && service.trim().isNotEmpty)
+        'service': service.trim(),
+      'tag': tag.trim(),
+      'locale': locale.trim(),
+      if (targets != null && targets.isNotEmpty) 'targets': targets,
+    });
+    return PtiloCrossSiteResolution.fromJson(data);
+  }
+
   Future<List<PtiloResolvedTagCard>> searchTags({
     required String site,
     String? service,
