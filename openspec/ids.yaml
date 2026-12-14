@@ -39,7 +39,8 @@ entries:
       - core/freya_core/src/lib.rs
       - core/freya_core/src/paths.rs
       - docs/adr/0023-freya-dotdir-project-isolated-storage.md
-    note: ADR-0019/0023；projects/ 下 venire/rossi/ptilo 平级隔离。
+      - docs/adr/0030-ptilo-multi-site-tag-dictionary-and-agent-bookmarks.md
+    note: ADR-0019/0023/0030；projects/ 下 venire/rossi/ptilo 平级隔离，shared/dictionaries/ptilo/ 存放只读公共词典。
 
   - id: data.freya.preferences_backend
     capability: shared-data
@@ -81,7 +82,8 @@ entries:
     sources:
       - bridges/ptilo_bridge/lib/src/ptilo_backend_router.dart
       - docs/adr/0018-ptilo-rustification-and-dual-bindings.md
-    note: PtiloBackendRoutingConfig.singleRustFirst 前缀清单；FRB 2.12.0 + Kotlin 过渡回退。
+      - docs/adr/0030-ptilo-multi-site-tag-dictionary-and-agent-bookmarks.md
+    note: PtiloBackendRoutingConfig.singleRustFirst 前缀清单（含 dictionary/agent_ops/bookmarks Rust-only）；FRB 2.12.0 + Kotlin 过渡回退。
 
   - id: contract.design.single_source
     capability: design-integration
@@ -261,3 +263,243 @@ entries:
       - vendor/ptilo/flutter/lib/features/detail/ptilo_detail_illust_layout.dart
     evidence:
       test: vendor/ptilo/flutter/test/ptilo_detail_tab_positions_test.dart
+
+  - id: feature.ptilo.bookmark_state_sync
+    capability: ptilo-cloud-sync
+    requirement: 本机收藏状态参与云同步
+    design: null
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - vendor/ptilo/rust/crates/ptilo-engine/src/sync_backup_domains/bookmark_states.rs
+      - vendor/ptilo/rust/crates/ptilo-engine/src/ptilo_compat_sync.rs
+      - vendor/ptilo/rust/crates/ptilo-engine/src/local_extended/sync_snapshot.rs
+      - vendor/ptilo/flutter/lib/workspace/ptilo_workspace_state_bridge.dart
+    evidence:
+      test: vendor/ptilo/rust/crates/ptilo-engine/src/cloud_and_oauth/tests.rs
+      rust: vendor/ptilo/rust/crates/ptilo-engine/src/sync_backup_domains/bookmark_states.rs
+    note: 只同步本机收藏状态与墓碑，不上传整张 bookmark_mirror_table；Pixiv 仍是远端真源。
+
+  - id: feature.ptilo.cloud_sync_status_indicator
+    capability: ptilo-cloud-sync
+    requirement: 顶栏云同步状态指示
+    design: components.floating_navigation
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - vendor/ptilo/flutter/lib/shell/ptilo_sync_action.dart
+      - vendor/ptilo/flutter/lib/workspace/ptilo_sync_status_scope.dart
+      - vendor/ptilo/flutter/lib/workspace/ptilo_workspace_sync_actions.dart
+      - vendor/ptilo/rust/crates/ptilo-engine/src/local_extended/sync_pending.rs
+    evidence:
+      test: vendor/ptilo/flutter/test/ptilo_sync_action_test.dart
+      rust: vendor/ptilo/rust/crates/ptilo-engine/src/local_extended/sync_pending.rs
+    note: 相位停留/角标为 UI 行为；待上传数由 sync.status.pendingChanges 与 __sync_base_snapshot__ 对比得到。
+
+  - id: feature.ptilo.cloud_sync_pending_count
+    capability: ptilo-cloud-sync
+    requirement: 待上传记录数指示
+    design: null
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - vendor/ptilo/rust/crates/ptilo-engine/src/local_extended/sync_pending.rs
+      - vendor/ptilo/rust/crates/ptilo-engine/src/local_extended.rs
+    evidence:
+      rust: vendor/ptilo/rust/crates/ptilo-engine/src/local_extended/tests.rs
+    note: 无基线返回 0；时间戳与内部 __ 键不参与计数。
+
+  # ---------- 作品流布局 ----------
+  - id: feature.ptilo.feed_real_aspect
+    capability: ptilo-feed-layout
+    requirement: 作品卡片高度按真实画幅决定
+    design: null
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - vendor/ptilo/flutter/lib/core/ptilo_workspace_models.dart
+      - vendor/ptilo/flutter/lib/features/discover/ptilo_feed_cards.dart
+      - vendor/ptilo/flutter/lib/core/ptilo_async_image.dart
+      - flutter/packages/venire_design_system/lib/src/ui/venire_masonry_grid.dart
+    evidence:
+      test: vendor/ptilo/flutter/test/ptilo_feed_aspect_test.dart
+    note: 未知画幅返回 null 并由首帧 intrinsic size 回填；显式画框模式仍保持固定比例。
+
+  - id: feature.ptilo.feed_layout_semantics
+    capability: ptilo-feed-layout
+    requirement: 布局模式与容器实现一致
+    design: null
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - vendor/ptilo/flutter/lib/features/discover/ptilo_masonry_grid.dart
+      - vendor/ptilo/flutter/lib/features/discover/ptilo_local_ranking_board.dart
+      - vendor/ptilo/flutter/lib/features/discover/ptilo_recommendation_batch_detail.dart
+      - flutter/modules/module_prisma/lib/src/creator_ui/creator_profile_page.dart
+    note: masonry 使用变高容器，grid 使用等高网格；旧 grid 值回落瀑布流。
+
+  - id: feature.ptilo.quick_review_feed_layout
+    capability: ptilo-feed-layout
+    requirement: 快速回顾布局不静默退化
+    design: null
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - vendor/ptilo/flutter/lib/features/quick_review/ptilo_quick_review_page.dart
+      - vendor/ptilo/flutter/lib/features/quick_review/ptilo_quick_review_presentation.dart
+    note: 单击布局只在瀑布流/信息流间切换；显式网格走 SliverGrid，瀑布流不再强制 1:1。
+
+  - id: data.ptilo.history_dimensions
+    capability: ptilo-feed-layout
+    requirement: 历史与外部来源保留画幅元数据
+    design: null
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - vendor/ptilo/rust/crates/ptilo-engine/src/local_extended.rs
+      - vendor/ptilo/rust/crates/ptilo-engine/src/quick_review_store/quick_review_history.rs
+      - bridges/ptilo_bridge/lib/src/ptilo_content_models.dart
+      - vendor/ptilo/flutter/lib/workspace/ptilo_workspace_collection_loads.dart
+    evidence:
+      rust: vendor/ptilo/rust/crates/ptilo-engine/src/local_extended/tests.rs
+    note: 历史表新增 width/height 并沿 history.add/list、quick_review.history_page 与云同步往返。
+
+  - id: test.ptilo.feed_layout_evidence
+    capability: ptilo-feed-layout
+    requirement: 作品流布局变更具备比例与截图证据
+    design: null
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - vendor/ptilo/flutter/test/ptilo_feed_aspect_test.dart
+    evidence:
+      test: vendor/ptilo/flutter/test/ptilo_feed_aspect_test.dart
+    note: 比例测试已存在；真实成对截图尚未采集，状态不升 verified。
+
+  # ---------- 多站点标签词典与 Agent 收藏管理 ----------
+  - id: data.ptilo.tag_dictionary_layers
+    capability: ptilo-tag-dictionary
+    requirement: 多站点词典三层物理隔离存储
+    design: null
+    owner: module:ptilo
+    status: verified
+    sources:
+      - core/freya_core/src/paths.rs
+      - vendor/ptilo/rust/crates/ptilo-dictionary/src/schema.rs
+      - docs/adr/0030-ptilo-multi-site-tag-dictionary-and-agent-bookmarks.md
+    evidence:
+      rust: vendor/ptilo/rust/crates/ptilo-dictionary/src/tests.rs
+      test: core/freya_core/tests/freya_core_tests.rs
+    note: 公共只读词典（.freya/shared/dictionaries/ptilo）、cross_links 与 ptilo_tag_user.db 物理隔离，ptilo_rust.db 保持 PRAGMA user_version = 14。
+
+  - id: feature.ptilo.tag_dictionary_lookup
+    capability: ptilo-tag-dictionary
+    requirement: 五概念分离与确定性译名解析
+    design: null
+    owner: module:ptilo
+    status: verified
+    sources:
+      - vendor/ptilo/rust/crates/ptilo-dictionary/src/store.rs
+      - vendor/ptilo/rust/crates/ptilo-engine/src/dictionary_rpc.rs
+      - vendor/ptilo/rust/crates/ptilo-engine/src/dictionary_enrichment.rs
+    evidence:
+      rust: vendor/ptilo/rust/crates/ptilo-dictionary/src/tests.rs
+    note: 严格区分 raw_tag/canonical_tag/aliases/translations/description；别名只作检索召回不覆盖展示译名。
+
+  - id: feature.ptilo.tag_dictionary_sync_rollback
+    capability: ptilo-tag-dictionary
+    requirement: 零信任安全导入与原子版本回滚
+    design: null
+    owner: module:ptilo
+    status: verified
+    sources:
+      - vendor/ptilo/rust/crates/ptilo-dictionary/src/importer.rs
+      - vendor/ptilo/rust/crates/ptilo-dictionary/src/manifest.rs
+    evidence:
+      rust: vendor/ptilo/rust/crates/ptilo-dictionary/src/tests.rs
+    note: SQLITE_OPEN_READ_ONLY + query_only + trusted_schema=OFF 防御导入，manifest.json 原子切换与 SHA-256 校验回滚。
+
+  - id: feature.ptilo.bookmark_unified_ops
+    capability: ptilo-agent-bookmarks
+    requirement: 跨站点统一收藏操作单一真源
+    design: null
+    owner: module:ptilo
+    status: verified
+    sources:
+      - vendor/ptilo/upstream/pixiv-api/src/api/illust.rs
+      - vendor/ptilo/rust/crates/ptilo-engine/src/service/bookmark_actions.rs
+      - vendor/ptilo/rust/crates/ptilo-engine/src/unified_bookmarks.rs
+      - vendor/ptilo/rust/crates/ptilo-cli/src/bookmarks_commands.rs
+    evidence:
+      rust: vendor/ptilo/rust/crates/ptilo-engine/src/unified_bookmarks.rs
+    note: 修复 illust_bookmark_add tags[] 重复表单编码并统一 Pixiv/Booru/Pawchive 收藏读写与 CLI/Core 单一真源。
+
+  - id: contract.ptilo.remote_tag_guard
+    capability: ptilo-agent-bookmarks
+    requirement: 远端原始标签守卫
+    design: null
+    owner: module:ptilo
+    status: verified
+    sources:
+      - vendor/ptilo/rust/crates/ptilo-dictionary/src/resolver.rs
+      - vendor/ptilo/rust/crates/ptilo-engine/src/agent_ops/planner.rs
+    evidence:
+      rust: vendor/ptilo/rust/crates/ptilo-engine/src/agent_ops/tests.rs
+    note: Booru/Pawchive 强制 strict_raw，Pixiv 默认 strict_raw，防止中文译名或歧义词直写远端参数。
+
+  - id: feature.ptilo.agent_bookmark_plan_apply
+    capability: ptilo-agent-bookmarks
+    requirement: Agent 两阶段安全执行与可逆审计
+    design: null
+    owner: module:ptilo
+    status: verified
+    sources:
+      - vendor/ptilo/rust/crates/ptilo-engine/src/agent_ops/mod.rs
+      - vendor/ptilo/rust/crates/ptilo-engine/src/agent_ops/executor.rs
+    evidence:
+      rust: vendor/ptilo/rust/crates/ptilo-engine/src/agent_ops/tests.rs
+    note: Plan-Apply 两阶段执行，强制 confirmedByUser/expectedPlanHash/idempotencyKey/restrict 乐观锁与 retry/rollback。
+
+  - id: feature.ptilo.tag_dictionary_flutter_ui
+    capability: ptilo-tag-dictionary
+    requirement: Flutter 多站点标签词典设置与词卡覆盖双主题界面
+    design: components.dialog_shell
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - bridges/ptilo_bridge/lib/src/ptilo_core_client_dictionary_ext.dart
+      - vendor/ptilo/flutter/lib/features/settings/ptilo_tag_dictionary_settings_section.dart
+      - vendor/ptilo/flutter/lib/features/settings/ptilo_tag_dictionary_dialogs.dart
+      - vendor/ptilo/flutter/lib/features/detail/ptilo_tag_meaning_sheet.dart
+    evidence:
+      test: vendor/ptilo/flutter/test/ptilo_tag_dictionary_and_organize_ui_test.dart
+    note: 复用 venire_design_system（Expressive + EnergyUI）与 slang 双语，交付词典设置面板、预设同步/回滚与 5 概念释义覆盖卡。
+
+  - id: feature.ptilo.agent_bookmark_flutter_ui
+    capability: ptilo-agent-bookmarks
+    requirement: Flutter 收藏本地标签编辑与 Agent 两阶段安全整理界面
+    design: components.dialog_shell
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - vendor/ptilo/flutter/lib/features/library/ptilo_bookmark_organize_sheet.dart
+      - vendor/ptilo/flutter/lib/features/detail/ptilo_detail_more_menu.dart
+      - vendor/ptilo/flutter/lib/features/library/ptilo_library_and_following_views.dart
+    evidence:
+      test: vendor/ptilo/flutter/test/ptilo_tag_dictionary_and_organize_ui_test.dart
+    note: 交付本地标签 CRUD、Agent Plan Diff 预览、守卫阻断提示、显式确认 Apply 与审计历史 Rollback。
+
+  - id: feature.ptilo.tag_dictionary_cloud_sync
+    capability: shared-data
+    requirement: 第 3 层用户标签数据云同步与墓碑隔离
+    design: null
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - vendor/ptilo/rust/crates/ptilo-dictionary/src/sync_state.rs
+      - vendor/ptilo/rust/crates/ptilo-engine/src/sync_backup_domains/tag_dictionary.rs
+      - vendor/ptilo/flutter/lib/features/settings/ptilo_sync_settings_pane.dart
+    evidence:
+      rust: vendor/ptilo/rust/crates/ptilo-engine/src/dictionary_and_bookmarks_tests.rs
+      test: vendor/ptilo/flutter/test/ptilo_tag_dictionary_and_organize_ui_test.dart
+    note: 仅同步第 3 层 user_tag_overrides / user_tag_aliases / bookmark_local_tags（含墓碑），严格隔离第 1/2 层公共词典与瞬时缓存。

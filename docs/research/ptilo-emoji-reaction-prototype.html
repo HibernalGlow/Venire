@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ptilo · Emoji Reaction 原型</title>
+<style>
+:root{
+  --seed:#4F6D7A;
+  --bg:#0f1416; --surface:#161d20; --surface2:#1d262a; --surface3:#243036;
+  --on-surface:#e4eaec; --on-surface-var:#9fb0b6; --outline:#33424a;
+  --primary:#8fb8c9; --primary-container:#2b4148; --on-primary-container:#cfe6ef;
+  --r-xs:4px; --r-s:8px; --r-m:12px; --r-l:16px; --r-xl:24px; --r-full:999px;
+  --spring:cubic-bezier(.2,.9,.25,1);
+  --card-w:168px;
+}
+[data-theme="light"]{
+  --bg:#f4f6f7; --surface:#ffffff; --surface2:#eef2f3; --surface3:#e3eaec;
+  --on-surface:#141b1e; --on-surface-var:#5a6b72; --outline:#c6d2d6;
+  --primary:#3c5f6d; --primary-container:#d3e5ec; --on-primary-container:#1d3a44;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{
+  background:var(--bg); color:var(--on-surface);
+  font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  overflow:hidden;
+}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.app{display:flex;height:100vh}
+
+/* ---------- sidebar ---------- */
+.side{
+  width:216px;flex:0 0 216px;background:var(--surface);border-right:1px solid var(--outline);
+  display:flex;flex-direction:column;padding:14px 10px;gap:2px;overflow-y:auto;
+}
+.brand{display:flex;align-items:center;gap:9px;padding:6px 8px 14px;font-weight:650;letter-spacing:.2px}
+.brand .dot{width:22px;height:22px;border-radius:var(--r-s);background:var(--primary);display:grid;place-items:center;color:var(--bg);font-size:12px;font-weight:800}
+.side h4{margin:14px 8px 6px;font-size:11px;letter-spacing:.9px;text-transform:uppercase;color:var(--on-surface-var);font-weight:600}
+.nav{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:var(--r-m);color:var(--on-surface-var);font-size:13px;width:100%;text-align:left;transition:background .16s var(--spring),color .16s}
+.nav:hover{background:var(--surface2);color:var(--on-surface)}
+.nav.on{background:var(--primary-container);color:var(--on-primary-container);font-weight:600}
+.nav .em{font-size:14px;width:18px;text-align:center}
+.nav .cnt{margin-left:auto;font-size:11px;opacity:.65;font-variant-numeric:tabular-nums}
+
+/* ---------- main ---------- */
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.topbar{
+  display:flex;align-items:center;gap:10px;padding:12px 18px;
+  border-bottom:1px solid var(--outline);background:var(--surface);
+}
+.title{font-size:15px;font-weight:650;margin-right:auto}
+.title small{display:block;font-size:11px;font-weight:400;color:var(--on-surface-var);margin-top:1px}
+.seg{display:flex;background:var(--surface2);border-radius:var(--r-full);padding:2px;gap:2px}
+.seg button{padding:5px 12px;border-radius:var(--r-full);font-size:12px;color:var(--on-surface-var);transition:.16s var(--spring)}
+.seg button.on{background:var(--primary-container);color:var(--on-primary-container);font-weight:600}
+.icon-btn{width:32px;height:32px;border-radius:var(--r-m);display:grid;place-items:center;color:var(--on-surface-var);transition:.16s}
+.icon-btn:hover{background:var(--surface2);color:var(--on-surface)}
+
+/* filter chips row */
+.filters{display:flex;align-items:center;gap:6px;padding:9px 18px;border-bottom:1px solid var(--outline);flex-wrap:wrap;background:var(--surface)}
+.fchip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:var(--r-full);background:var(--primary-container);color:var(--on-primary-container);font-size:12px;font-weight:550}
+.fchip .x{opacity:.55;font-size:13px;line-height:1}
+.fchip .x:hover{opacity:1}
+.addfilter{padding:4px 10px;border-radius:var(--r-full);border:1px dashed var(--outline);color:var(--on-surface-var);font-size:12px}
+.addfilter:hover{border-color:var(--primary);color:var(--primary)}
+.saver{margin-left:auto;font-size:12px;color:var(--primary);font-weight:600;padding:4px 8px;border-radius:var(--r-s)}
+.saver:hover{background:var(--surface2)}
+
+/* grid */
+.scroll{flex:1;overflow-y:auto;padding:16px 18px 90px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--card-w),1fr));gap:14px}
+.card{
+  background:var(--surface);border-radius:var(--r-l);overflow:hidden;position:relative;
+  border:1px solid transparent;transition:border-color .16s var(--spring),transform .16s var(--spring);
+}
+.card:hover{border-color:var(--outline)}
+.card.sel{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-container)}
+.thumb{aspect-ratio:3/4;position:relative;overflow:hidden;background:var(--surface3)}
+.thumb .art{position:absolute;inset:0}
+.card .meta{padding:7px 9px 8px;display:flex;align-items:center;gap:6px;min-height:34px}
+.card .who{font-size:11.5px;color:var(--on-surface-var);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+
+/* reaction pills on card */
+.pills{display:flex;gap:3px;align-items:center;flex:0 0 auto}
+.pill{
+  font-size:12px;line-height:1;padding:3px 5px;border-radius:var(--r-full);
+  background:var(--primary-container);border:1px solid transparent;
+  transition:transform .12s var(--spring),background .12s;
+}
+.pill:hover{transform:scale(1.12)}
+.pill.more{font-size:10px;font-weight:700;color:var(--on-primary-container);padding:3px 6px}
+/* the ghost + button: invisible at rest, appears on hover / focus / longpress */
+.ghost{
+  position:absolute;right:7px;bottom:7px;width:24px;height:24px;border-radius:var(--r-full);
+  background:var(--surface2);border:1px solid var(--outline);color:var(--on-surface-var);
+  display:grid;place-items:center;font-size:13px;line-height:1;
+  opacity:0;transform:scale(.9);transition:opacity .18s var(--spring),transform .18s var(--spring);
+  pointer-events:none;
+}
+.card:hover .ghost,.card:focus-within .ghost,.ghost.show{opacity:1;transform:scale(1);pointer-events:auto}
+.ghost:hover{background:var(--primary-container);color:var(--on-primary-container);border-color:var(--primary)}
+
+/* quick bar */
+.quickbar{
+  position:fixed;z-index:60;display:flex;align-items:center;gap:2px;
+  background:var(--surface2);border:1px solid var(--outline);border-radius:var(--r-full);
+  padding:5px 6px;box-shadow:0 8px 28px rgba(0,0,0,.34);
+  opacity:0;transform:translateY(6px) scale(.96);pointer-events:none;
+  transition:opacity .16s var(--spring),transform .16s var(--spring);
+}
+.quickbar.open{opacity:1;transform:none;pointer-events:auto}
+.qb{
+  width:32px;height:32px;border-radius:var(--r-full);display:grid;place-items:center;font-size:17px;
+  transition:background .12s,transform .12s var(--spring);position:relative;
+}
+.qb:hover{background:var(--surface3);transform:scale(1.14)}
+.qb.on{background:var(--primary-container);box-shadow:inset 0 0 0 1.5px var(--primary)}
+.qb .recent{position:absolute;bottom:1px;right:2px;width:4px;height:4px;border-radius:50%;background:var(--primary);opacity:.7}
+.qb-sep{width:1px;height:20px;background:var(--outline);margin:0 3px}
+.qb-more{width:32px;height:32px;border-radius:var(--r-full);display:grid;place-items:center;color:var(--on-surface-var);font-size:15px}
+.qb-more:hover{background:var(--surface3);color:var(--on-surface)}
+
+/* picker sheet */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s;z-index:70}
+.scrim.open{opacity:1;pointer-events:auto}
+.sheet{
+  position:fixed;z-index:80;left:50%;bottom:0;transform:translate(-50%,100%);
+  width:min(560px,100%);background:var(--surface);border-radius:var(--r-xl) var(--r-xl) 0 0;
+  border:1px solid var(--outline);border-bottom:0;
+  transition:transform .3s var(--spring);display:flex;flex-direction:column;max-height:76vh;
+}
+.sheet.open{transform:translate(-50%,0)}
+.sheet-head{padding:14px 16px 10px;border-bottom:1px solid var(--outline)}
+.grab{width:32px;height:4px;border-radius:var(--r-full);background:var(--outline);margin:0 auto 12px}
+.sheet-head .row{display:flex;align-items:center;gap:10px}
+.sheet-head h3{margin:0;font-size:14px;font-weight:650;flex:1}
+.sheet-head .scope{font-size:11px;color:var(--on-surface-var);background:var(--surface2);padding:3px 8px;border-radius:var(--r-full)}
+.search{width:100%;margin-top:10px;padding:8px 11px;border-radius:var(--r-m);background:var(--surface2);border:1px solid var(--outline);color:var(--on-surface);font-size:13px;outline:none}
+.search:focus{border-color:var(--primary)}
+.sheet-body{overflow-y:auto;padding:12px 16px 4px}
+.grp{margin-bottom:14px}
+.grp h5{margin:0 0 7px;font-size:11px;letter-spacing:.7px;text-transform:uppercase;color:var(--on-surface-var);font-weight:600}
+.egrid{display:flex;flex-wrap:wrap;gap:6px}
+.eitem{
+  display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:var(--r-full);
+  background:var(--surface2);border:1px solid transparent;font-size:12px;transition:.14s var(--spring);
+}
+.eitem .g{font-size:16px;line-height:1}
+.eitem:hover{background:var(--surface3)}
+.eitem.on{background:var(--primary-container);border-color:var(--primary);color:var(--on-primary-container);font-weight:600}
+.sheet-foot{padding:10px 16px 16px;border-top:1px solid var(--outline);display:flex;gap:8px;align-items:center}
+.btn{padding:8px 16px;border-radius:var(--r-full);font-size:13px;font-weight:600;transition:.14s}
+.btn.primary{background:var(--primary);color:var(--bg)}
+.btn.primary:hover{filter:brightness(1.1)}
+.btn.ghost2{color:var(--on-surface-var);border:1px solid var(--outline)}
+.btn.ghost2:hover{background:var(--surface2);color:var(--on-surface)}
+
+/* artist page mock */
+.artist{display:none;padding:16px 18px;overflow-y:auto;flex:1}
+.artist.show{display:block}
+.aprof{display:flex;gap:14px;align-items:flex-start;background:var(--surface);border-radius:var(--r-l);padding:16px;border:1px solid var(--outline)}
+.avatar{width:56px;height:56px;border-radius:var(--r-full);flex:0 0 56px}
+.aprof .info{flex:1;min-width:0}
+.aprof h2{margin:0 0 3px;font-size:16px;font-weight:650}
+.aprof .sub{font-size:12px;color:var(--on-surface-var);margin-bottom:9px}
+.bio{font-size:12.5px;color:var(--on-surface-var);line-height:1.6;margin-bottom:11px}
+.myrating{border-top:1px solid var(--outline);padding-top:10px}
+.myrating .lbl{font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--on-surface-var);font-weight:600;margin-bottom:7px}
+.myrating .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rpill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:var(--r-full);background:var(--primary-container);color:var(--on-primary-container);font-size:12px;font-weight:550}
+.rpill .x{opacity:.5;font-size:13px}
+.rpill .x:hover{opacity:1}
+.addr{width:26px;height:26px;border-radius:var(--r-full);border:1px dashed var(--outline);color:var(--on-surface-var);display:grid;place-items:center;font-size:13px}
+.addr:hover{border-color:var(--primary);color:var(--primary)}
+.applyall{margin-left:auto;font-size:11.5px;color:var(--primary);font-weight:600}
+.applyall:hover{text-decoration:underline}
+.artist .grid{margin-top:14px}
+.note{font-size:11.5px;color:var(--on-surface-var);padding:9px 11px;background:var(--surface2);border-radius:var(--r-m);margin-top:12px;border-left:2px solid var(--primary)}
+
+/* batch bar */
+.batch{
+  position:fixed;left:50%;bottom:18px;transform:translate(-50%,140%);
+  display:flex;align-items:center;gap:10px;background:var(--surface2);
+  border:1px solid var(--outline);border-radius:var(--r-full);padding:8px 10px 8px 16px;
+  box-shadow:0 10px 34px rgba(0,0,0,.4);z-index:50;transition:transform .26s var(--spring);
+}
+.batch.open{transform:translate(-50%,0)}
+.batch .n{font-size:12.5px;font-weight:600;margin-right:4px}
+.batch .b{padding:6px 13px;border-radius:var(--r-full);font-size:12.5px;font-weight:600;background:var(--surface3)}
+.batch .b:hover{background:var(--primary-container);color:var(--on-primary-container)}
+.batch .b.close{background:none;color:var(--on-surface-var);padding:6px 8px}
+
+/* toast */
+.toast{
+  position:fixed;left:50%;bottom:80px;transform:translate(-50%,20px);
+  background:var(--surface3);border:1px solid var(--outline);color:var(--on-surface);
+  padding:9px 16px;border-radius:var(--r-full);font-size:12.5px;z-index:90;
+  opacity:0;pointer-events:none;transition:.2s var(--spring);display:flex;gap:12px;align-items:center;
+}
+.toast.open{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast .undo{color:var(--primary);font-weight:650}
+
+/* saved views demo */
+.views{display:none;flex:1;overflow-y:auto;padding:16px 18px}
+.views.show{display:block}
+.vcard{background:var(--surface);border:1px solid var(--outline);border-radius:var(--r-l);padding:14px 16px;margin-bottom:10px;display:flex;align-items:center;gap:12px}
+.vcard .vi{font-size:20px}
+.vcard .vt{flex:1}
+.vcard .vt b{font-size:13.5px;font-weight:650;display:block}
+.vcard .vt span{font-size:11.5px;color:var(--on-surface-var)}
+.vcard .vc{font-size:12px;color:var(--on-surface-var);font-variant-numeric:tabular-nums}
+.hint{font-size:12px;color:var(--on-surface-var);margin:0 0 14px;line-height:1.7}
+.hint b{color:var(--on-surface)}
+kbd{background:var(--surface3);border:1px solid var(--outline);border-bottom-width:2px;border-radius:var(--r-xs);padding:1px 5px;font-size:11px;font-family:inherit}
+
+/* mobile preview */
+@media (max-width:760px){
+  .side{display:none}
+  :root{--card-w:150px}
+  .sheet{max-height:82vh}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- sidebar -->
+  <aside class="side">
+    <div class="brand"><span class="dot">P</span>Ptilo</div>
+    <h4>库</h4>
+    <button class="nav on" data-view="library"><span class="em">▦</span>全部收藏<span class="cnt" id="cntAll">8</span></button>
+    <button class="nav"><span class="em">♡</span>留存<span class="cnt">1.2k</span></button>
+    <button class="nav"><span class="em">◷</span>稍后再看<span class="cnt">36</span></button>
+    <h4>我的视图</h4>
+    <button class="nav" data-view="views"><span class="em">❤️</span>真心喜欢<span class="cnt">142</span></button>
+    <button class="nav" data-view="views"><span class="em">🎨</span>画风收藏<span class="cnt">89</span></button>
+    <button class="nav" data-view="views"><span class="em">📌</span>待重看<span class="cnt">27</span></button>
+    <h4>评价</h4>
+    <button class="nav" data-view="views"><span class="em">＋</span>新建视图</button>
+  </aside>
+
+  <!-- main -->
+  <div class="main">
+    <div class="topbar">
+      <div class="title">全部收藏<small><span id="workCount">12</span> 件作品 · 已选 <span id="selCount">0</span></small></div>
+      <div class="seg">
+        <button class="on" data-tab="library">作品</button>
+        <button data-tab="artist">作者</button>
+      </div>
+      <button class="icon-btn" id="themeBtn" title="切换明暗">◐</button>
+    </div>
+
+    <!-- filter chips -->
+    <div class="filters" id="filterRow">
+      <span class="fchip">❤️ 喜欢 <span class="x" data-rm="heart">×</span></span>
+      <span class="fchip">🔥 强烈 <span class="x" data-rm="fire">×</span></span>
+      <span class="fchip" style="background:var(--surface2);color:var(--on-surface-var)">任一匹配</span>
+      <button class="addfilter" id="addFilter">＋ 评价筛选</button>
+      <button class="saver" id="saveView">保存为视图</button>
+    </div>
+
+    <!-- library grid -->
+    <div class="scroll" id="libraryView">
+      <div class="grid" id="grid"></div>
+    </div>
+
+    <!-- artist view -->
+    <div class="artist" id="artistView">
+      <div class="aprof">
+        <div class="avatar" style="background:linear-gradient(135deg,#5b7f8f,#8fb8c9)"></div>
+        <div class="info">
+          <h2>しろま / Shiroma</h2>
+          <div class="sub">Pixiv · UID 1234567 · 关注中</div>
+          <div class="bio">柔光厚涂，冷调偏青，喜欢画逆光和雨夜。构图常留大面积负空间。</div>
+          <div class="myrating">
+            <div class="lbl">我的评价（作者）</div>
+            <div class="row" id="artistPills">
+              <span class="rpill">🎨 画风 <span class="x" data-arm="style">×</span></span>
+              <span class="rpill">💖 特别喜欢 <span class="x" data-arm="love">×</span></span>
+              <span class="rpill">✨ 构图 <span class="x" data-arm="comp">×</span></span>
+              <button class="addr" id="artistAdd">＋</button>
+              <button class="applyall" id="applyAll">应用到其全部作品</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="note">作者评价与作品评价<b>互相独立</b>。这里的 🎨 不会自动出现在下方任何一张作品卡上。</div>
+      <div class="grid" id="artistGrid"></div>
+    </div>
+
+    <!-- saved views -->
+    <div class="views" id="viewsView">
+      <p class="hint">视图保存的是<b>筛选条件</b>，不是成员列表。新收藏只要满足条件就自动进入，不需要手动归类。</p>
+      <div class="vcard"><span class="vi">❤️</span><div class="vt"><b>真心喜欢</b><span>作品 · ❤️ 任一</span></div><span class="vc">142</span></div>
+      <div class="vcard"><span class="vi">🎨</span><div class="vt"><b>画风收藏</b><span>作者 · 🎨 任一</span></div><span class="vc">89</span></div>
+      <div class="vcard"><span class="vi">📌</span><div class="vt"><b>待重看</b><span>作品 · 📌 任一</span></div><span class="vc">27</span></div>
+      <div class="vcard"><span class="vi">🔥</span><div class="vt"><b>作者强 / 作品也强</b><span>作者 🔥 且 作品 🔥</span></div><span class="vc">18</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- quick bar -->
+<div class="quickbar" id="quickbar"></div>
+
+<!-- picker -->
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet">
+  <div class="sheet-head">
+    <div class="grab"></div>
+    <div class="row">
+      <h3>选择评价</h3>
+      <span class="scope" id="sheetScope">作品</span>
+      <button class="icon-btn" id="sheetClose">✕</button>
+    </div>
+    <input class="search" id="search" placeholder="搜索评价名称…">
+  </div>
+  <div class="sheet-body" id="sheetBody"></div>
+  <div class="sheet-foot">
+    <button class="btn primary" id="sheetDone">完成</button>
+    <button class="btn ghost2" id="sheetNew">＋ 新建自定义</button>
+    <span style="margin-left:auto;font-size:11.5px;color:var(--on-surface-var)" id="sheetCount"></span>
+  </div>
+</div>
+
+<!-- batch bar -->
+<div class="batch" id="batch">
+  <span class="n"><span id="batchN">0</span> 项已选</span>
+  <button class="b" id="batchRate">评价</button>
+  <button class="b" id="batchRemove">移除评价</button>
+  <button class="b close" id="batchClose">✕</button>
+</div>
+
+<!-- toast -->
+<div class="toast" id="toast"><span id="toastMsg"></span><button class="undo" id="toastUndo">撤销</button></div>
+
+<script>
+/* ---------- emoji catalog (Ptilo groups, not Unicode groups) ---------- */
+const EMOJI = [
+  {id:'heart', g:'❤️', label:'喜欢',       grp:'喜爱'},
+  {id:'fire',  g:'🔥', label:'强烈',       grp:'喜爱'},
+  {id:'love',  g:'💖', label:'特别喜欢',   grp:'喜爱'},
+  {id:'style', g:'🎨', label:'画风',       grp:'画风'},
+  {id:'comp',  g:'✨', label:'构图',       grp:'构图'},
+  {id:'color', g:'🌸', label:'色彩',       grp:'色彩'},
+  {id:'dark',  g:'🖤', label:'暗黑',       grp:'色彩'},
+  {id:'pin',   g:'📌', label:'重看',       grp:'用途'},
+  {id:'later', g:'⏳', label:'待定',       grp:'用途'},
+  {id:'laugh', g:'😂', label:'好笑',       grp:'情绪'},
+  {id:'touch', g:'😢', label:'触动',       grp:'情绪'},
+  {id:'world', g:'🧠', label:'设定',       grp:'其他'},
+  {id:'story', g:'📖', label:'剧情',       grp:'其他'},
+];
+const byId = Object.fromEntries(EMOJI.map(e=>[e.id,e]));
+
+/* ---------- fake data ---------- */
+const GRADS = [
+  'linear-gradient(160deg,#2b4148,#5b7f8f 60%,#8fb8c9)',
+  'linear-gradient(160deg,#3a2f4a,#6b4f7a 55%,#c9a3d6)',
+  'linear-gradient(160deg,#1f3330,#3f6b5c 60%,#8fc9b0)',
+  'linear-gradient(160deg,#4a2f2f,#8a4f4f 55%,#d6a3a3)',
+  'linear-gradient(160deg,#2a2f4a,#4f5a8a 55%,#a3b0d6)',
+  'linear-gradient(160deg,#3d3320,#7a6440 55%,#d6c3a3)',
+  'linear-gradient(160deg,#20303a,#40606f 55%,#a3c3d6)',
+  'linear-gradient(160deg,#33203a,#6a4070 55%,#c3a3d6)',
+];
+let works = [
+  {id:'w1', who:'しろま',  r:['heart','style']},
+  {id:'w2', who:'しろま',  r:['fire','comp','color']},
+  {id:'w3', who:'kagari',  r:[]},
+  {id:'w4', who:'kagari',  r:['pin']},
+  {id:'w5', who:'mizuki',  r:['heart','color','dark','story']},
+  {id:'w6', who:'mizuki',  r:[]},
+  {id:'w7', who:'touma',   r:['later']},
+  {id:'w8', who:'touma',   r:['fire']},
+  {id:'w9', who:'asahi',   r:['heart','color']},
+  {id:'w10',who:'asahi',   r:['comp','style','fire','pin']},
+  {id:'w11',who:'nagisa',  r:['touch']},
+  {id:'w12',who:'nagisa',  r:[]},
+];
+let recent = ['heart','fire','pin'];   // shared "recent" pool for demo
+let artistR = ['style','love','comp'];
+let selected = new Set();
+let quickTarget = null;   // {kind:'card'|'artist', id}
+let sheetTarget = null;
+let toastTimer = null;
+
+/* ---------- render ---------- */
+function renderGrid(){
+  const g = document.getElementById('grid');
+  g.innerHTML = works.map((w,i)=>{
+    const pills = w.r.slice(0,3).map(id=>`<button class="pill" data-card="${w.id}" data-emoji="${id}" title="${byId[id].label}">${byId[id].g}</button>`).join('');
+    const more = w.r.length>3 ? `<span class="pill more">+${w.r.length-3}</span>` : '';
+    const pillWrap = w.r.length ? `<div class="pills">${pills}${more}</div>` : '';
+    return `<div class="card ${selected.has(w.id)?'sel':''}" data-id="${w.id}" tabindex="0">
+      <div class="thumb"><div class="art" style="background:${GRADS[i%GRADS.length]}"></div>
+        <button class="ghost" data-open="${w.id}">＋</button>
+      </div>
+      <div class="meta"><span class="who">${w.who}</span>${pillWrap}</div>
+    </div>`;
+  }).join('');
+  document.getElementById('cntAll').textContent = works.length;
+  document.getElementById('workCount').textContent = works.length;
+  document.getElementById('selCount').textContent = selected.size;
+}
+
+function renderArtistGrid(){
+  const g = document.getElementById('artistGrid');
+  g.innerHTML = works.slice(0,4).map((w,i)=>{
+    const pills = w.r.slice(0,3).map(id=>`<button class="pill" data-card="${w.id}" data-emoji="${id}">${byId[id].g}</button>`).join('');
+    return `<div class="card" data-id="${w.id}">
+      <div class="thumb"><div class="art" style="background:${GRADS[(i+2)%GRADS.length]}"></div>
+        <button class="ghost" data-open="${w.id}">＋</button></div>
+      <div class="meta"><span class="who">${w.who}</span>${w.r.length?`<div class="pills">${pills}</div>`:''}</div>
+    </div>`;
+  }).join('');
+}
+
+/* ---------- quick bar ---------- */
+function quickItems(kind){
+  const cur = kind==='artist' ? artistR : (works.find(w=>w.id===quickTarget?.id)?.r || []);
+  const rec = recent.slice(0,3);
+  // default pool must be larger than 3 so it still yields 3 after removing recents
+  const DEF = ['heart','fire','style','comp','color','pin','love','later'];
+  const def = DEF.filter(x=>!rec.includes(x)).slice(0,3);
+  return {cur, list:[...rec, ...def]};
+}
+
+function openQuick(anchorEl, kind, id){
+  quickTarget = {kind, id};
+  const bar = document.getElementById('quickbar');
+  const {cur, list} = quickItems(kind);
+  bar.innerHTML = list.map((eid,i)=>{
+    const e = byId[eid];
+    const isRecent = recent.slice(0,3).includes(eid);
+    return `<button class="qb ${cur.includes(eid)?'on':''}" data-qb="${eid}" title="${e.label}">${e.g}${isRecent?'<span class="recent"></span>':''}</button>` + (i===2?'<span class="qb-sep"></span>':'');
+  }).join('') + `<button class="qb-more" id="qbMore" title="更多">⋯</button>`;
+
+  const r = anchorEl.getBoundingClientRect();
+  bar.classList.add('open');
+  const bw = bar.offsetWidth || 260;
+  let left = r.left + r.width/2 - bw/2;
+  left = Math.max(10, Math.min(left, window.innerWidth - bw - 10));
+  let top = r.top - bar.offsetHeight - 8;
+  if (top < 8) top = r.bottom + 8;
+  bar.style.left = left+'px';
+  bar.style.top = top+'px';
+}
+
+function closeQuick(){
+  document.getElementById('quickbar').classList.remove('open');
+  quickTarget = null;
+}
+
+function toggleReaction(kind, id, eid){
+  if(kind==='artist'){
+    const i = artistR.indexOf(eid);
+    if(i>=0) artistR.splice(i,1); else artistR.push(eid);
+    renderArtistPills();
+  } else {
+    const w = works.find(x=>x.id===id);
+    const i = w.r.indexOf(eid);
+    if(i>=0) w.r.splice(i,1); else w.r.push(eid);
+    renderGrid(); renderArtistGrid();
+  }
+  // update recent
+  recent = [eid, ...recent.filter(x=>x!==eid)].slice(0,6);
+}
+
+function renderArtistPills(){
+  const row = document.getElementById('artistPills');
+  const pills = artistR.map(id=>`<span class="rpill">${byId[id].g} ${byId[id].label} <span class="x" data-arm="${id}">×</span></span>`).join('');
+  row.innerHTML = pills + `<button class="addr" id="artistAdd">＋</button><button class="applyall" id="applyAll">应用到其全部作品</button>`;
+  bindArtistRow();
+}
+
+function bindArtistRow(){
+  document.getElementById('artistAdd').onclick = e => {
+    e.stopPropagation();   // otherwise the document-level handler closes the bar immediately
+    openQuick(e.currentTarget,'artist','a1');
+  };
+  document.getElementById('applyAll').onclick = () => {
+    let n=0;
+    works.forEach(w=>{ artistR.forEach(id=>{ if(!w.r.includes(id)){ w.r.push(id); n++; } }); });
+    renderGrid(); renderArtistGrid();
+    showToast(`已把作者的 ${artistR.length} 个评价应用到 ${works.length} 件作品（新增 ${n} 处）`);
+  };
+  document.querySelectorAll('[data-arm]').forEach(el=>{
+    el.onclick = ev => {
+      ev.stopPropagation();
+      const id = el.dataset.arm;
+      artistR = artistR.filter(x=>x!==id);
+      renderArtistPills();
+      showToast(`已移除 ${byId[id].g}`, ()=>{ artistR.push(id); renderArtistPills(); });
+    };
+  });
+}
+
+/* ---------- picker sheet ---------- */
+function openSheet(kind, id){
+  sheetTarget = {kind, id};
+  document.getElementById('sheetScope').textContent = kind==='artist'?'作者':'作品';
+  document.getElementById('search').value = '';
+  renderSheet('');
+  document.getElementById('scrim').classList.add('open');
+  document.getElementById('sheet').classList.add('open');
+}
+function closeSheet(){
+  document.getElementById('scrim').classList.remove('open');
+  document.getElementById('sheet').classList.remove('open');
+  sheetTarget = null;
+}
+function currentSet(){
+  if(!sheetTarget) return [];
+  return sheetTarget.kind==='artist' ? artistR : (works.find(w=>w.id===sheetTarget.id)?.r || []);
+}
+function renderSheet(q){
+  const cur = currentSet();
+  const groups = {};
+  EMOJI.filter(e=>!q || e.label.includes(q) || e.g.includes(q)).forEach(e=>{
+    (groups[e.grp] ||= []).push(e);
+  });
+  const body = document.getElementById('sheetBody');
+  body.innerHTML = Object.entries(groups).map(([g,list])=>`
+    <div class="grp"><h5>${g}</h5><div class="egrid">
+      ${list.map(e=>`<button class="eitem ${cur.includes(e.id)?'on':''}" data-sheet="${e.id}"><span class="g">${e.g}</span>${e.label}</button>`).join('')}
+    </div></div>`).join('') || `<div style="padding:20px;text-align:center;color:var(--on-surface-var);font-size:12.5px">没有匹配的评价</div>`;
+  document.getElementById('sheetCount').textContent = `${cur.length} 个已选`;
+  body.querySelectorAll('[data-sheet]').forEach(el=>{
+    el.onclick = ()=>{
+      const eid = el.dataset.sheet;
+      toggleReaction(sheetTarget.kind, sheetTarget.id, eid);
+      renderSheet(document.getElementById('search').value);
+    };
+  });
+}
+
+/* ---------- toast ---------- */
+function showToast(msg, undo){
+  const t = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent = msg;
+  const u = document.getElementById('toastUndo');
+  u.style.display = undo ? '' : 'none';
+  u.onclick = ()=>{ undo && undo(); t.classList.remove('open'); };
+  t.classList.add('open');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('open'), 5000);
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', e=>{
+  const openBtn = e.target.closest('[data-open]');
+  if(openBtn){
+    e.stopPropagation();
+    const id = openBtn.dataset.open;
+    const kind = document.getElementById('artistView').classList.contains('show') ? 'artist' : 'card';
+    openQuick(openBtn, kind, id);
+    return;
+  }
+  const pill = e.target.closest('[data-card][data-emoji]');
+  if(pill){
+    e.stopPropagation();
+    const {card, emoji} = pill.dataset;
+    const w = works.find(x=>x.id===card);
+    const i = w.r.indexOf(emoji);
+    if(i>=0){
+      w.r.splice(i,1);
+      renderGrid(); renderArtistGrid();
+      showToast(`已移除 ${byId[emoji].g}`, ()=>{ w.r.push(emoji); renderGrid(); renderArtistGrid(); });
+    }
+    return;
+  }
+  const qb = e.target.closest('[data-qb]');
+  if(qb && quickTarget){
+    e.stopPropagation();
+    toggleReaction(quickTarget.kind, quickTarget.id, qb.dataset.qb);
+    const {cur, list} = quickItems(quickTarget.kind);
+    document.querySelectorAll('[data-qb]').forEach(b=>{
+      b.classList.toggle('on', cur.includes(b.dataset.qb));
+    });
+    return;
+  }
+  if(e.target.closest('#qbMore')){
+    e.stopPropagation();
+    const t = quickTarget;
+    closeQuick();
+    openSheet(t.kind, t.id);
+    return;
+  }
+  if(!e.target.closest('#quickbar')) closeQuick();
+
+  // card select (long press / ctrl-click)
+  const card = e.target.closest('.card');
+  if(card && !e.target.closest('.ghost') && !e.target.closest('.pill')){
+    if(e.metaKey || e.ctrlKey || e.shiftKey){
+      const id = card.dataset.id;
+      selected.has(id) ? selected.delete(id) : selected.add(id);
+      renderGrid();
+      document.getElementById('batch').classList.toggle('open', selected.size>0);
+      document.getElementById('batchN').textContent = selected.size;
+    }
+  }
+});
+
+document.getElementById('sheetClose').onclick = closeSheet;
+document.getElementById('sheetDone').onclick = closeSheet;
+document.getElementById('scrim').onclick = closeSheet;
+document.getElementById('search').oninput = e => renderSheet(e.target.value.trim());
+document.getElementById('sheetNew').onclick = ()=> showToast('自定义评价：需要填名称，emoji 可选 Unicode 或上传图片');
+
+document.getElementById('batchClose').onclick = ()=>{
+  selected.clear(); renderGrid();
+  document.getElementById('batch').classList.remove('open');
+};
+document.getElementById('batchRate').onclick = ()=>{
+  if(!selected.size) return;
+  const eid = 'heart';
+  selected.forEach(id=>{ const w = works.find(x=>x.id===id); if(w && !w.r.includes(eid)) w.r.push(eid); });
+  renderGrid(); renderArtistGrid();
+  showToast(`已给 ${selected.size} 项添加 ❤️`);
+};
+document.getElementById('batchRemove').onclick = ()=>{
+  if(!selected.size) return;
+  const ids = [...selected];
+  const snapshot = ids.map(id=>({id, r:[...(works.find(w=>w.id===id)?.r||[])]}));
+  ids.forEach(id=>{ const w = works.find(x=>x.id===id); if(w) w.r = []; });
+  renderGrid(); renderArtistGrid();
+  showToast(`已清除 ${ids.length} 项的评价`, ()=>{
+    snapshot.forEach(s=>{ const w = works.find(x=>x.id===s.id); if(w) w.r = [...s.r]; });
+    renderGrid(); renderArtistGrid();
+  });
+};
+
+document.getElementById('saveView').onclick = ()=>{
+  showToast('已保存视图「❤️ + 🔥 的作品」· 动态集合，新收藏自动进入');
+};
+document.getElementById('addFilter').onclick = ()=>{
+  openSheet('card', works[0].id);
+};
+
+/* tabs */
+document.querySelectorAll('[data-tab]').forEach(b=>{
+  b.onclick = ()=>{
+    document.querySelectorAll('[data-tab]').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+    const artist = b.dataset.tab==='artist';
+    document.getElementById('libraryView').style.display = artist?'none':'block';
+    document.getElementById('artistView').classList.toggle('show', artist);
+    document.getElementById('filterRow').style.display = artist?'none':'flex';
+    document.querySelector('.title').firstChild.textContent = artist?'作者页':'全部收藏';
+  };
+});
+document.querySelectorAll('[data-view]').forEach(b=>{
+  b.onclick = ()=>{
+    document.querySelectorAll('.nav').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+    const v = b.dataset.view;
+    document.getElementById('libraryView').style.display = v==='library'?'block':'none';
+    document.getElementById('viewsView').classList.toggle('show', v==='views');
+    document.getElementById('artistView').classList.remove('show');
+    document.getElementById('filterRow').style.display = v==='library'?'flex':'none';
+    document.querySelector('.title').firstChild.textContent = v==='views'?'我的视图':'全部收藏';
+  };
+});
+
+/* theme */
+document.getElementById('themeBtn').onclick = ()=>{
+  const cur = document.documentElement.getAttribute('data-theme');
+  document.documentElement.setAttribute('data-theme', cur==='light'?'dark':'light');
+};
+
+/* keyboard: Esc closes */
+document.addEventListener('keydown', e=>{
+  if(e.key==='Escape'){ closeQuick(); closeSheet(); }
+});
+
+/* init */
+renderGrid();
+renderArtistGrid();
+bindArtistRow();
+</script>
+</body>
+</html>
