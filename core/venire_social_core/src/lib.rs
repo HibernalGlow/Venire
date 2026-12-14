@@ -13,7 +13,13 @@ pub use models::{
     XAction, XActionResult, XCapabilities, XPage, XPost, XUser, XUserTimelineRequest,
 };
 pub use session::{
-    EncryptedXSessionEnvelope, XCookieExportError, XSessionBroker, XSessionError,
-    XSessionReference, XRequestSession,
+    EncryptedXSessionEnvelope, XCookieExportError, XRequestSession, XSessionBroker, XSessionError,
+    XSessionReference,
 };
 pub use transport::{XConnector, XTransport, XTransportError};
+mod envelope;
+mod native;
+pub use transport::Xsh;
+pub mod rpc;
+#[cfg(test)]
+mod tests;

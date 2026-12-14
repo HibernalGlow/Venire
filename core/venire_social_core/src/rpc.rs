@@ -1,0 +1,179 @@
+//! Shared by the generated Ptilo bindings. All errors are fixed codes and are non-retryable.
+use crate::{
+    XAction, XConnector, XSessionBroker, XSessionReference, XTransport, XTransportError as Error,
+    Xsh,
+};
+use serde_json::{Value, json};
+use std::{collections::HashMap, sync::Mutex};
+use tokio::sync::oneshot;
+
+pub struct XService<T = Xsh> {
+    connector: XConnector<T>,
+    pending: Pending,
+}
+
+impl Default for XService {
+    fn default() -> Self {
+        Self::new(Xsh)
+    }
+}
+impl<T: XTransport> XService<T> {
+    pub fn new(transport: T) -> Self {
+        Self {
+            connector: XConnector::new(XSessionBroker::new(), transport),
+            pending: Mutex::default(),
+        }
+    }
+    pub async fn dispatch(&self, method: &str, p: &Value) -> Value {
+        match self.handle(method, p).await {
+            Ok(data) => json!({"ok":true,"data":data}),
+            Err(err) => error_payload(err),
+        }
+    }
+    async fn handle(&self, method: &str, p: &Value) -> Result<Value, Error> {
+        let session = p["sessionRef"]
+            .as_str()
+            .and_then(|s| s.parse::<XSessionReference>().ok());
+        let broker = self.connector.broker();
+        let key = || p["key"].as_str().ok_or(Error::SyncFailed);
+        match method {
+            "x.capabilities" => {
+                let mut v = json!(self.connector.capabilities(session.as_ref()));
+                v["os"] = json!(std::env::consts::OS);
+                v["transport"] = json!("xsh");
+                v["available"] = json!(self.connector.transport_available());
+                v["abi"] = json!(1);
+                return Ok(v);
+            }
+            "x.session.importBrowserJson" => {
+                let key = key()?;
+                let raw = p["browserJson"].as_str().ok_or(Error::InvalidArgument)?;
+                let reference = broker
+                    .import_cookie_editor_json(raw)
+                    .map_err(|_| Error::InvalidArgument)?;
+                match broker.seal(&reference, key) {
+                    Ok(envelope) => {
+                        return Ok(json!({"sessionRef":reference.to_string(),"envelope":envelope}));
+                    }
+                    Err(_) => {
+                        broker.revoke(&reference);
+                        return Err(Error::SyncFailed);
+                    }
+                }
+            }
+            "x.session.sync" => {
+                let envelope =
+                    serde_json::from_value(p["envelope"].clone()).map_err(|_| Error::SyncFailed)?;
+                let reference = broker
+                    .restore(envelope, key()?)
+                    .map_err(|_| Error::SyncFailed)?;
+                return Ok(json!({"sessionRef":reference.to_string()}));
+            }
+            "x.session.revoke" => {
+                let r = session.ok_or(Error::InvalidArgument)?;
+                return Ok(json!({"revoked":broker.revoke(&r)}));
+            }
+            "x.cancel" => {
+                let id = request_id(p)?;
+                let cancelled = self
+                    .pending
+                    .lock()
+                    .unwrap()
+                    .get_mut(id)
+                    .and_then(Option::take)
+                    .is_some_and(|tx| tx.send(()).is_ok());
+                return Ok(json!({"cancelled":cancelled}));
+            }
+            "x.account" | "x.searchPosts" | "x.searchUsers" | "x.userTimeline" | "x.like"
+            | "x.unlike" | "x.follow" | "x.unfollow" => {}
+            _ => return Err(Error::Unsupported),
+        }
+        let session = session.ok_or(Error::AuthenticationRequired)?;
+        let task = self.query(method, p, &session);
+        if p.get("requestId").is_none() {
+            return task.await;
+        }
+        let id = request_id(p)?;
+        let (tx, rx) = oneshot::channel();
+        {
+            let mut pending = self.pending.lock().unwrap();
+            if pending.contains_key(id) {
+                return Err(Error::InvalidArgument);
+            }
+            pending.insert(id.into(), Some(tx));
+        }
+        let _cleanup = Cleanup(&self.pending, id);
+        tokio::select! {
+            biased;
+            result=task=>result,
+            _=rx=>Err(if matches!(method,"x.like"|"x.unlike"|"x.follow"|"x.unfollow"){Error::ResultUnknown}else{Error::Cancelled}),
+        }
+    }
+
+    async fn query(&self, method: &str, p: &Value, r: &XSessionReference) -> Result<Value, Error> {
+        let c = &self.connector;
+        let query = p["query"].as_str().unwrap_or_default();
+        let cursor = match &p["cursor"] {
+            Value::Null => None,
+            Value::String(v) => Some(v.as_str()),
+            _ => return Err(Error::InvalidArgument),
+        };
+        let limit = match p.get("limit") {
+            None => 20,
+            Some(v) => v
+                .as_u64()
+                .and_then(|n| u16::try_from(n).ok())
+                .ok_or(Error::InvalidArgument)?,
+        };
+        Ok(match method {
+            "x.account" => json!(c.account(r).await?),
+            "x.searchPosts" => json!(c.search_posts(r, query, cursor, limit).await?),
+            "x.searchUsers" => json!(c.search_users(r, query, cursor, limit).await?),
+            "x.userTimeline" => json!(
+                c.user_timeline(r, p["userId"].as_str().unwrap_or_default(), cursor, limit)
+                    .await?
+            ),
+            _ => {
+                let action = match method {
+                    "x.like" => XAction::Like,
+                    "x.unlike" => XAction::Unlike,
+                    "x.follow" => XAction::Follow,
+                    "x.unfollow" => XAction::Unfollow,
+                    _ => return Err(Error::Unsupported),
+                };
+                let target = p["targetId"].as_str().ok_or(Error::InvalidArgument)?;
+                let mut value = json!(c.action(r, action, target).await?);
+                value["platform"] = json!("x");
+                value
+            }
+        })
+    }
+}
+type Pending = Mutex<HashMap<String, Option<oneshot::Sender<()>>>>;
+struct Cleanup<'a>(&'a Pending, &'a str);
+impl Drop for Cleanup<'_> {
+    fn drop(&mut self) {
+        self.0.lock().unwrap().remove(self.1);
+    }
+}
+fn request_id(p: &Value) -> Result<&str, Error> {
+    p["requestId"]
+        .as_str()
+        .filter(|s| !s.trim().is_empty() && s.len() <= 128)
+        .ok_or(Error::InvalidArgument)
+}
+pub fn error_payload(err: Error) -> Value {
+    let code = match err {
+        Error::AuthenticationRequired => "X_AUTHENTICATION_REQUIRED",
+        Error::Unavailable => "X_UNAVAILABLE",
+        Error::RateLimited => "X_RATE_LIMITED",
+        Error::PermissionDenied => "X_PERMISSION_DENIED",
+        Error::ResultUnknown => "X_RESULT_UNKNOWN",
+        Error::Request => "X_REQUEST_FAILED",
+        Error::Cancelled => "X_CANCELLED",
+        Error::InvalidArgument => "X_INVALID_ARGUMENT",
+        Error::Unsupported => "X_UNSUPPORTED",
+        Error::SyncFailed => "X_SYNC_FAILED",
+    };
+    json!({"ok":false,"error":{"code":code,"message":err.to_string(),"retryable":false}})
+}

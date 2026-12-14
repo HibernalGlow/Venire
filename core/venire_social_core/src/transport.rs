@@ -1,148 +1,271 @@
+use crate::native;
+use crate::{
+    XAction, XActionResult, XCapabilities, XPage, XPost, XRequestSession, XSessionBroker,
+    XSessionReference, XUser,
+};
 use async_trait::async_trait;
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
+use zeroize::Zeroizing;
 
-use crate::models::{XAction, XActionResult, XCapabilities, XPage, XPost, XUser};
-use crate::session::{XSessionBroker, XSessionError, XSessionReference};
-
-#[derive(Debug, Error)]
+#[derive(Debug, Error, PartialEq, Eq)]
 pub enum XTransportError {
-    #[error("X authentication is required")]
+    #[error("X authentication required")]
     AuthenticationRequired,
-    #[error("X transport is unavailable: {0}")]
-    Unavailable(String),
-    #[error("X request was rate limited: {0}")]
-    RateLimited(String),
-    #[error("X request permission denied: {0}")]
-    PermissionDenied(String),
-    #[error("X request result is unknown: {0}")]
-    ResultUnknown(String),
-    #[error("X request failed: {0}")]
-    Request(String),
-    #[error("X session error: {0}")]
-    Session(#[from] XSessionError),
+    #[error("X transport unavailable")]
+    Unavailable,
+    #[error("X rate limited")]
+    RateLimited,
+    #[error("X permission denied")]
+    PermissionDenied,
+    #[error("X action result unknown")]
+    ResultUnknown,
+    #[error("X request failed")]
+    Request,
+    #[error("X request cancelled")]
+    Cancelled,
+    #[error("Invalid X argument")]
+    InvalidArgument,
+    #[error("Unsupported X operation")]
+    Unsupported,
+    #[error("X session sync failed")]
+    SyncFailed,
+}
+use XTransportError as Error;
+
+#[derive(Serialize)]
+pub struct Request<'a> {
+    op: &'static str,
+    value: &'a str,
+    cursor: &'a str,
+    limit: u16,
+}
+impl Request<'_> {
+    fn write(&self) -> bool {
+        matches!(self.op, "like" | "unlike" | "follow" | "unfollow")
+    }
 }
 
 #[async_trait]
 pub trait XTransport: Send + Sync {
-    async fn capabilities(&self) -> Result<XCapabilities, XTransportError>;
-    async fn search_posts(
+    fn available(&self) -> bool;
+    async fn execute(
         &self,
-        session: &XSessionReference,
-        query: &str,
-        cursor: Option<&str>,
-        limit: u16,
-    ) -> Result<XPage<XPost>, XTransportError>;
-    async fn search_users(
-        &self,
-        session: &XSessionReference,
-        query: &str,
-        cursor: Option<&str>,
-        limit: u16,
-    ) -> Result<XPage<XUser>, XTransportError>;
-    async fn user_timeline(
-        &self,
-        session: &XSessionReference,
-        user_id: &str,
-        cursor: Option<&str>,
-        limit: u16,
-    ) -> Result<XPage<XPost>, XTransportError>;
-    async fn action(
-        &self,
-        session: &XSessionReference,
-        action: XAction,
-        target_id: &str,
-    ) -> Result<XActionResult, XTransportError>;
+        session: &XRequestSession,
+        request: Request<'_>,
+    ) -> Result<serde_json::Value, Error>;
 }
 
-/// Connector owns session lookup and keeps transports unaware of raw cookies.
+pub struct Xsh;
+#[async_trait]
+impl XTransport for Xsh {
+    fn available(&self) -> bool {
+        native::available()
+    }
+    async fn execute(
+        &self,
+        session: &XRequestSession,
+        request: Request<'_>,
+    ) -> Result<serde_json::Value, Error> {
+        #[derive(Serialize)]
+        struct Input<'a> {
+            #[serde(flatten)]
+            request: &'a Request<'a>,
+            credentials: &'a crate::session::XCredentials,
+        }
+        let input = Input {
+            request: &request,
+            credentials: &session.credentials,
+        };
+        let raw = Zeroizing::new(serde_json::to_vec(&input).map_err(|_| Error::InvalidArgument)?);
+        let result = native::invoke(raw).await.and_then(|buf| decode(&buf));
+        match result {
+            Err(Error::Request | Error::Cancelled) if request.write() => Err(Error::ResultUnknown),
+            other => other,
+        }
+    }
+}
+fn decode(raw: &[u8]) -> Result<serde_json::Value, Error> {
+    let mut v: serde_json::Value = serde_json::from_slice(raw).map_err(|_| Error::Request)?;
+    Err(match v["error"].as_str() {
+        None if !v["data"].is_null() => return Ok(v["data"].take()),
+        Some("authentication_required") => Error::AuthenticationRequired,
+        Some("rate_limited") => Error::RateLimited,
+        Some("permission_denied") => Error::PermissionDenied,
+        Some("result_unknown") => Error::ResultUnknown,
+        Some("cancelled") => Error::Cancelled,
+        Some("unsupported") => Error::Unsupported,
+        Some("invalid_argument") => Error::InvalidArgument,
+        Some("unavailable") => Error::Unavailable,
+        _ => Error::Request,
+    })
+}
+
 pub struct XConnector<T> {
     broker: XSessionBroker,
     transport: T,
 }
-
-impl<T> XConnector<T> {
+impl<T: XTransport> XConnector<T> {
     pub fn new(broker: XSessionBroker, transport: T) -> Self {
         Self { broker, transport }
     }
-
     pub fn broker(&self) -> &XSessionBroker {
         &self.broker
     }
-
-    pub fn transport(&self) -> &T {
-        &self.transport
+    pub fn transport_available(&self) -> bool {
+        self.transport.available()
     }
-}
-
-impl<T: XTransport> XConnector<T> {
-    pub async fn capabilities(&self) -> Result<XCapabilities, XTransportError> {
-        self.transport.capabilities().await
+    pub fn capabilities(&self, reference: Option<&XSessionReference>) -> XCapabilities {
+        let authenticated = reference.is_some_and(|r| self.broker.contains(r));
+        let ready = authenticated && self.transport.available();
+        XCapabilities {
+            platform: "x",
+            authenticated,
+            search_posts: ready,
+            search_users: ready,
+            user_timeline: ready,
+            like: ready,
+            follow: ready,
+        }
     }
 
+    async fn run(
+        &self,
+        reference: &XSessionReference,
+        op: &'static str,
+        value: &str,
+        cursor: Option<&str>,
+        limit: u16,
+    ) -> Result<serde_json::Value, Error> {
+        let session = self
+            .broker
+            .resolve(reference)
+            .map_err(|_| Error::AuthenticationRequired)?;
+        let value = value.trim();
+        let cursor = cursor.unwrap_or_default();
+        if !(1..=100).contains(&limit)
+            || cursor.len() > 4096
+            || cursor.chars().any(char::is_control)
+            || value.len() > 2048
+            || (op != "account" && value.is_empty())
+            || (!matches!(op, "account" | "searchPosts" | "searchUsers")
+                && !value
+                    .parse::<u64>()
+                    .is_ok_and(|n| n > 0 && n.to_string() == value))
+        {
+            return Err(Error::InvalidArgument);
+        }
+        if !self.transport.available() {
+            return Err(Error::Unavailable);
+        }
+        let result = self
+            .transport
+            .execute(
+                &session,
+                Request {
+                    op,
+                    value,
+                    cursor,
+                    limit,
+                },
+            )
+            .await;
+        if matches!(result, Err(Error::AuthenticationRequired)) {
+            self.broker.revoke(reference);
+        }
+        result
+    }
+
+    pub async fn account(&self, r: &XSessionReference) -> Result<XUser, Error> {
+        serde_json::from_value(self.run(r, "account", "", None, 1).await?)
+            .map_err(|_| Error::Request)
+    }
     pub async fn search_posts(
         &self,
-        session: &XSessionReference,
+        r: &XSessionReference,
         query: &str,
         cursor: Option<&str>,
         limit: u16,
-    ) -> Result<XPage<XPost>, XTransportError> {
-        ensure_session(&self.broker, session)?;
-        if query.trim().is_empty() {
-            return Err(XTransportError::Request("query is required".into()));
-        }
-        self.transport.search_posts(session, query, cursor, limit).await
+    ) -> Result<XPage<XPost>, Error> {
+        posts(self.run(r, "searchPosts", query, cursor, limit).await?)
     }
-
-    pub async fn search_users(
-        &self,
-        session: &XSessionReference,
-        query: &str,
-        cursor: Option<&str>,
-        limit: u16,
-    ) -> Result<XPage<XUser>, XTransportError> {
-        ensure_session(&self.broker, session)?;
-        if query.trim().is_empty() {
-            return Err(XTransportError::Request("query is required".into()));
-        }
-        self.transport.search_users(session, query, cursor, limit).await
-    }
-
     pub async fn user_timeline(
         &self,
-        session: &XSessionReference,
+        r: &XSessionReference,
         user_id: &str,
         cursor: Option<&str>,
         limit: u16,
-    ) -> Result<XPage<XPost>, XTransportError> {
-        ensure_session(&self.broker, session)?;
-        if user_id.trim().is_empty() {
-            return Err(XTransportError::Request("user_id is required".into()));
-        }
-        self.transport.user_timeline(session, user_id, cursor, limit).await
+    ) -> Result<XPage<XPost>, Error> {
+        posts(self.run(r, "userTimeline", user_id, cursor, limit).await?)
     }
-
+    pub async fn search_users(
+        &self,
+        r: &XSessionReference,
+        query: &str,
+        cursor: Option<&str>,
+        limit: u16,
+    ) -> Result<XPage<XUser>, Error> {
+        let mut value = self.run(r, "searchUsers", query, cursor, limit).await?;
+        let users = serde_json::from_value(value["users"].take()).map_err(|_| Error::Request)?;
+        Ok(page(users, &value))
+    }
     pub async fn action(
         &self,
-        session: &XSessionReference,
+        r: &XSessionReference,
         action: XAction,
         target_id: &str,
-    ) -> Result<XActionResult, XTransportError> {
-        ensure_session(&self.broker, session)?;
-        if target_id.trim().is_empty() {
-            return Ok(XActionResult::invalid_argument("target_id is required"));
+    ) -> Result<XActionResult, Error> {
+        let op = match action {
+            XAction::Like => "like",
+            XAction::Unlike => "unlike",
+            XAction::Follow => "follow",
+            XAction::Unfollow => "unfollow",
+        };
+        let result = self.run(r, op, target_id, None, 1).await?;
+        if result != true {
+            return Err(Error::ResultUnknown);
         }
-        self.transport.action(session, action, target_id).await
+        Ok(XActionResult::Success {
+            action,
+            target_id: target_id.trim().into(),
+        })
     }
 }
 
-fn ensure_session(
-    broker: &XSessionBroker,
-    reference: &XSessionReference,
-) -> Result<(), XTransportError> {
-    broker.resolve(reference).map(|_| ()).map_err(|error| match error {
-        XSessionError::UnknownReference | XSessionError::Revoked => {
-            XTransportError::AuthenticationRequired
-        }
-        other => XTransportError::Session(other),
-    })
+fn page<T>(items: Vec<T>, value: &serde_json::Value) -> XPage<T> {
+    XPage {
+        items,
+        next_cursor: value["cursor_bottom"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .map(String::from),
+        source: "x".into(),
+    }
+}
+fn posts(mut value: serde_json::Value) -> Result<XPage<XPost>, Error> {
+    #[derive(Deserialize)]
+    struct Tweet {
+        #[serde(flatten)]
+        post: XPost,
+        media: Option<Vec<Media>>,
+    }
+    #[derive(Deserialize)]
+    struct Media {
+        url: String,
+    }
+    let tweets: Vec<Tweet> =
+        serde_json::from_value(value["tweets"].take()).map_err(|_| Error::Request)?;
+    let posts = tweets
+        .into_iter()
+        .map(|mut tweet| {
+            tweet.post.media_urls = tweet
+                .media
+                .unwrap_or_default()
+                .into_iter()
+                .map(|m| m.url)
+                .collect();
+            tweet.post
+        })
+        .collect();
+    Ok(page(posts, &value))
 }

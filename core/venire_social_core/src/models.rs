@@ -41,6 +41,7 @@ pub struct XUser {
     pub id: String,
     pub handle: String,
     pub name: Option<String>,
+    #[serde(alias = "bio")]
     pub description: Option<String>,
 }
 
@@ -48,7 +49,7 @@ pub struct XUser {
 pub struct XPage<T> {
     pub items: Vec<T>,
     pub next_cursor: Option<String>,
-    pub source: &'static str,
+    pub source: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

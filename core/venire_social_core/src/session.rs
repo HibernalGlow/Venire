@@ -3,9 +3,10 @@ use std::fmt;
 use std::str::FromStr;
 use std::sync::{Arc, RwLock};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use uuid::Uuid;
+use zeroize::Zeroize;
 
 const X_HOSTS: [&str; 4] = ["x.com", ".x.com", "twitter.com", ".twitter.com"];
 
@@ -45,6 +46,8 @@ pub enum XCookieExportError {
     InvalidShape,
     #[error("Cookie Editor export contains an invalid cookie entry")]
     InvalidCookie,
+    #[error("X cookie has expired")]
+    Expired,
     #[error("Cookie Editor export is missing the X {0} cookie")]
     MissingRequiredCookie(&'static str),
     #[error("Cookie Editor export contains conflicting {0} cookies")]
@@ -59,46 +62,13 @@ pub enum XSessionError {
     UnknownReference,
     #[error("X session has been revoked")]
     Revoked,
+    #[error("X session sync failed")]
+    SyncFailed,
     #[error("X cookie import failed: {0}")]
     CookieImport(#[from] XCookieExportError),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EncryptedXSessionEnvelope {
-    version: u8,
-    key_id: String,
-    nonce: Vec<u8>,
-    ciphertext: Vec<u8>,
-}
-
-impl EncryptedXSessionEnvelope {
-    /// The host supplies ciphertext produced by its platform key/sync layer.
-    /// The core deliberately cannot inspect or decrypt this value.
-    pub fn new(key_id: impl Into<String>, nonce: Vec<u8>, ciphertext: Vec<u8>) -> Self {
-        Self {
-            version: 1,
-            key_id: key_id.into(),
-            nonce,
-            ciphertext,
-        }
-    }
-
-    pub fn version(&self) -> u8 {
-        self.version
-    }
-
-    pub fn key_id(&self) -> &str {
-        &self.key_id
-    }
-
-    pub fn nonce(&self) -> &[u8] {
-        &self.nonce
-    }
-
-    pub fn ciphertext(&self) -> &[u8] {
-        &self.ciphertext
-    }
-}
+pub use crate::envelope::EncryptedXSessionEnvelope;
 
 #[derive(Clone)]
 pub struct XSessionBroker {
@@ -123,9 +93,11 @@ impl XSessionBroker {
         &self,
         raw_json: &str,
     ) -> Result<XSessionReference, XSessionError> {
-        let value: serde_json::Value = serde_json::from_str(raw_json).map_err(|_| {
-            XCookieExportError::InvalidShape
-        })?;
+        if raw_json.len() > 1024 * 1024 {
+            return Err(XCookieExportError::InvalidShape.into());
+        }
+        let value: serde_json::Value =
+            serde_json::from_str(raw_json).map_err(|_| XCookieExportError::InvalidShape)?;
         let entries = match value {
             serde_json::Value::Array(entries) => entries,
             serde_json::Value::Object(mut object) => object
@@ -138,6 +110,8 @@ impl XSessionBroker {
         let mut auth_token: Option<String> = None;
         let mut ct0: Option<String> = None;
         let mut found_x_domain = false;
+        let mut source = None;
+        let mut expires = None::<f64>;
         for entry in entries {
             let cookie: CookieEditorEntry =
                 serde_json::from_value(entry).map_err(|_| XCookieExportError::InvalidCookie)?;
@@ -147,11 +121,31 @@ impl XSessionBroker {
             let Some(value) = cookie.value else {
                 continue;
             };
-            let domain = cookie.domain.as_deref().unwrap_or_default().to_ascii_lowercase();
+            let domain = cookie
+                .domain
+                .as_deref()
+                .unwrap_or_default()
+                .to_ascii_lowercase();
             if X_HOSTS.iter().any(|host| domain == *host) {
                 found_x_domain = true;
             } else {
                 continue;
+            }
+            if !matches!(name, "auth_token" | "ct0") {
+                continue;
+            }
+            let host = domain.trim_start_matches('.');
+            if source
+                .replace(host.to_owned())
+                .is_some_and(|prev| prev != host)
+            {
+                return Err(XCookieExportError::WrongDomain.into());
+            }
+            if let Some(expiry) = cookie.expiration_date {
+                if expiry <= now() {
+                    return Err(XCookieExportError::Expired.into());
+                }
+                expires = Some(expires.map_or(expiry, |t| t.min(expiry)));
             }
             match name {
                 "auth_token" => merge_required_cookie(&mut auth_token, value, "auth_token")?,
@@ -163,13 +157,32 @@ impl XSessionBroker {
         if !found_x_domain {
             return Err(XCookieExportError::WrongDomain.into());
         }
-        let auth_token = auth_token.ok_or(XCookieExportError::MissingRequiredCookie("auth_token"))?;
+        let auth_token =
+            auth_token.ok_or(XCookieExportError::MissingRequiredCookie("auth_token"))?;
         let ct0 = ct0.ok_or(XCookieExportError::MissingRequiredCookie("ct0"))?;
-        let reference = XSessionReference::new();
+        self.install(
+            XSessionReference::new(),
+            XCredentials {
+                auth_token,
+                ct0,
+                expires,
+            },
+        )
+    }
+
+    pub(crate) fn install(
+        &self,
+        reference: XSessionReference,
+        credentials: XCredentials,
+    ) -> Result<XSessionReference, XSessionError> {
+        if !credentials.valid() {
+            return Err(XCookieExportError::InvalidCookie.into());
+        }
+
         self.sessions
             .write()
             .expect("XSessionBroker lock poisoned")
-            .insert(reference.clone(), XCredentials { auth_token, ct0 });
+            .insert(reference.clone(), credentials);
         Ok(reference)
     }
 
@@ -185,18 +198,20 @@ impl XSessionBroker {
         self.sessions
             .read()
             .expect("XSessionBroker lock poisoned")
-            .contains_key(reference)
+            .get(reference)
+            .is_some_and(XCredentials::valid)
     }
 
     pub(crate) fn resolve(
         &self,
         reference: &XSessionReference,
-    ) -> Result<ResolvedXSession, XSessionError> {
+    ) -> Result<XRequestSession, XSessionError> {
         let credentials = self
             .sessions
             .read()
             .expect("XSessionBroker lock poisoned")
             .get(reference)
+            .filter(|c| c.valid())
             .cloned()
             .ok_or(XSessionError::UnknownReference)?;
         Ok(XRequestSession {
@@ -204,40 +219,47 @@ impl XSessionBroker {
             credentials,
         })
     }
-
 }
 
 #[derive(Clone)]
 pub struct XRequestSession {
     reference: XSessionReference,
-    credentials: XCredentials,
+    pub(crate) credentials: XCredentials,
 }
 
 impl XRequestSession {
     pub fn reference(&self) -> &XSessionReference {
         &self.reference
     }
-
-    /// Raw cookies are available only to trusted Rust transport code.
-    /// They are never serialized into DTOs or passed to QuickJS.
-    pub fn cookie_header(&self) -> String {
-        self.credentials.cookie_header()
-    }
-
-    pub fn csrf_token(&self) -> &str {
-        &self.credentials.ct0
-    }
+}
+fn now() -> f64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs_f64()
 }
 
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct XCredentials {
-    pub(crate) auth_token: String,
-    pub(crate) ct0: String,
+    auth_token: String,
+    ct0: String,
+    expires: Option<f64>,
 }
 
+impl Drop for XCredentials {
+    fn drop(&mut self) {
+        self.auth_token.zeroize();
+        self.ct0.zeroize();
+    }
+}
 impl XCredentials {
-    pub(crate) fn cookie_header(&self) -> String {
-        format!("auth_token={}; ct0={}", self.auth_token, self.ct0)
+    fn valid(&self) -> bool {
+        self.expires.is_none_or(|t| t > now())
+            && [&self.auth_token, &self.ct0].iter().all(|v| {
+                (1..=4096).contains(&v.len())
+                    && v.bytes()
+                        .all(|b| b.is_ascii_graphic() && !matches!(b, 34 | 44 | 59 | 92))
+            })
     }
 }
 
@@ -246,6 +268,8 @@ struct CookieEditorEntry {
     name: Option<String>,
     value: Option<String>,
     domain: Option<String>,
+    #[serde(rename = "expirationDate", alias = "expires")]
+    expiration_date: Option<f64>,
 }
 
 fn merge_required_cookie(
@@ -257,10 +281,8 @@ fn merge_required_cookie(
         return Err(XCookieExportError::InvalidCookie);
     }
     match current {
-        Some(existing) if existing != &incoming => {
-            Err(XCookieExportError::ConflictingCookie(name))
-        }
-        Some(_) => Ok(()),
+        Some(_) => Err(XCookieExportError::ConflictingCookie(name)),
+
         None => {
             *current = Some(incoming);
             Ok(())
@@ -294,7 +316,11 @@ mod tests {
     fn accepts_cookie_editor_object_wrapper() {
         let broker = XSessionBroker::new();
         let wrapped = serde_json::json!({"cookies": serde_json::from_str::<serde_json::Value>(&export()).unwrap()});
-        assert!(broker.import_cookie_editor_json(&wrapped.to_string()).is_ok());
+        assert!(
+            broker
+                .import_cookie_editor_json(&wrapped.to_string())
+                .is_ok()
+        );
     }
 
     #[test]
