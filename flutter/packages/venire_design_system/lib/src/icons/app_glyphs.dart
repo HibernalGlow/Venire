@@ -306,6 +306,8 @@ abstract final class AppGlyphs {
   static const barChart = _g_barChart;
   static const dynamicFeed = _g_dynamicFeed;
   static const workspaces = _g_workspaces;
+  static const pixiv = _g_pixiv;
+  static const pixivSearch = _g_pixivSearch;
 
   static Glyph sidebar(double progress) {
     final divider = lerpDouble(8.5, 11.5, progress)!;

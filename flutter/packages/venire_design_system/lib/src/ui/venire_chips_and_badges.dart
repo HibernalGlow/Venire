@@ -215,6 +215,7 @@ class VenireAnimatedPill extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.leading,
     this.icon,
     this.minHeight = 36,
     this.unselectedRadius = VenireShapes.medium,
@@ -224,6 +225,7 @@ class VenireAnimatedPill extends StatelessWidget {
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final Widget? leading;
   final IconData? icon;
   final double minHeight;
   final double unselectedRadius;
@@ -273,6 +275,10 @@ class VenireAnimatedPill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (leading != null) ...[
+                leading!,
+                const SizedBox(width: 6),
+              ],
               if (icon != null) ...[
                 VenireAutoGlyphIcon.fromIconData(icon, size: 16, color: fg),
                 const SizedBox(width: 6),

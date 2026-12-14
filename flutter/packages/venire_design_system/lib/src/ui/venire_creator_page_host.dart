@@ -7,17 +7,22 @@ final class VenireCreatorPageRequest {
     required this.service,
     required this.creatorId,
     this.name = '',
+    this.pixivUserId,
     this.onOpenWork,
     this.onDownloadWorks,
     this.onBack,
     this.isFavorite,
     this.onToggleFavorite,
+    this.onOpenPixiv,
+    this.onOpenLinkedCreator,
+    this.onReportCreatorMetadata,
   });
 
   final String providerId;
   final String service;
   final String creatorId;
   final String name;
+  final String? pixivUserId;
 
   /// 宿主接管「点击作品」：传入站点模块的作品对象（如 `MediaWork`）与当前列表，
   /// 由宿主直接打开它自己的详情页。为 `null` 时站点模块使用自带详情页。
@@ -32,6 +37,10 @@ final class VenireCreatorPageRequest {
   final VoidCallback? onBack;
   final bool? isFavorite;
   final VoidCallback? onToggleFavorite;
+  final void Function(String? pixivUserId)? onOpenPixiv;
+  final void Function(String url)? onOpenLinkedCreator;
+  final void Function(String bio, List<String> urls, List<String> aliases)?
+  onReportCreatorMetadata;
 }
 
 /// 返回创作者主页 Widget；站点模块无法处理该请求时返回 `null`，调用方回退到自带实现。

@@ -729,4 +729,43 @@ const _g_workspaces = Glyph([
   GlyphCircle(16.6, 15.6, 3.1),
 ]);
 
+/// Pixiv 站点标志（小写 p 轮廓：修长竖笔 + 圆润右弧，带轻微顶撇）。
+const _g_pixiv = Glyph([
+  GlyphPolyline([
+    GlyphVertex(6.2, 7.2),
+    GlyphVertex(8.2, 5.2, 0.8),
+    GlyphVertex(8.2, 20.5),
+  ], role: GlyphRole.line),
+  GlyphArc(
+    12.2,
+    10.6,
+    5.3,
+    -math.pi * 0.72,
+    math.pi * 1.44,
+    role: GlyphRole.line,
+  ),
+]);
+
+/// Pixiv 未关联/搜索态标志（左上小写 p + 右下放大镜）。
+const _g_pixivSearch = Glyph([
+  GlyphPolyline([
+    GlyphVertex(5.2, 6.8),
+    GlyphVertex(6.8, 5.2, 0.7),
+    GlyphVertex(6.8, 18.0),
+  ], role: GlyphRole.line),
+  GlyphArc(
+    9.8,
+    9.5,
+    4.0,
+    -math.pi * 0.72,
+    math.pi * 1.44,
+    role: GlyphRole.line,
+  ),
+  GlyphCircle(16.5, 16.5, 2.8, role: GlyphRole.line),
+  GlyphPolyline([
+    GlyphVertex(18.5, 18.5),
+    GlyphVertex(20.5, 20.5),
+  ], role: GlyphRole.line),
+]);
+
 

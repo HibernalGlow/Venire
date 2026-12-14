@@ -84,6 +84,7 @@ export 'src/navigation/venire_workspace_switcher_stage.dart';
 export 'src/navigation/venire_workspace_switcher_widget.dart';
 export 'src/ui/venire_adaptive_layout.dart';
 export 'src/ui/venire_carousel.dart';
+export 'src/ui/venire_carousel_physics.dart';
 export 'src/ui/venire_chips_and_badges.dart';
 export 'src/ui/venire_creator_ui.dart';
 export 'src/ui/venire_page_chrome.dart';
