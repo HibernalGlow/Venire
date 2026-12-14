@@ -149,6 +149,7 @@ class VenireReactionWheelController extends ChangeNotifier {
     _lastRing = null;
     _layout = null;
     entry?.remove();
+    entry?.dispose();
     final cb = _onDismissedCallback;
     _onDismissedCallback = null;
     if (notifyDismissCallback) {
