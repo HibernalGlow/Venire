@@ -19,6 +19,10 @@
 - [x] 4.2 将 Telegram 稳定 ID 登记到 `openspec/ids.yaml`，运行 `openspec validate --specs --strict`。
 - [x] 4.3 更新调研报告，区分源码/构建验证与真实 Telegram 账号行为验证，明确公开凭据风险。
 
+## 5. 图片读取
+
+- [x] 5.1 验证 tgcli 图片选择、大小限制、引擎授权与生成绑定的图片路由。tgcli-embedded 7/7，ptilo-engine telegram::tests 8/8，带原生库的 FRB 3/3。线上媒体访问与 Android 图片加载待核。
+
 ## Out of Scope
 
 不新增 Telegram UI 页面或视觉样式，不在本 change 中实现 X/Twitter，不进行真实账号登录、发消息或正式发布凭据。

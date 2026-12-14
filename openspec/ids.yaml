@@ -122,7 +122,9 @@ entries:
       - openspec/changes/add-ptilo-telegram-client/specs/ptilo-telegram/spec.md
       - vendor/ptilo/rust/crates/ptilo-engine/src/telegram.rs
       - vendor/ptilo/rust/crates/ptilo-engine/src/telegram/tests.rs
-    note: 聊天列表/搜索、消息搜索与历史分页已实现；真实 Telegram 响应与权限边界尚未验证。
+      - vendor/tgcli/crates/tgcli-embedded/src/image.rs
+      - bridges/ptilo_bridge/test/ptilo_telegram_frb_test.dart
+    note: 会话与消息查询支持历史分页和按消息读取图片。真实 Telegram 响应与权限边界尚未验证。
 
   - id: feature.ptilo.telegram_text_send
     capability: ptilo-telegram
@@ -147,6 +149,8 @@ entries:
       - vendor/ptilo/flutter/lib/shell/ptilo_workspace_switcher.dart
       - vendor/ptilo/flutter/lib/features/telegram/ptilo_telegram_page.dart
       - vendor/ptilo/flutter/test/ptilo_telegram_page_test.dart
+      - vendor/ptilo/flutter/lib/features/telegram/telegram_image.dart
+      - vendor/ptilo/flutter/test/ptilo_telegram_image_test.dart
       - vendor/ptilo/flutter/test/ptilo_telegram_navigation_test.dart
       - vendor/ptilo/flutter/lib/shell/ptilo_direct_site_catalog.dart
       - vendor/ptilo/flutter/lib/workspace/ptilo_workspace_sites.dart

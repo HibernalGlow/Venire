@@ -6,6 +6,7 @@ Ptilo 已有 Telegram 个人账号客户端，用户仍无法从站点切换器�
 
 ## What Changes
 
+- 会话历史和会话内搜索按需显示图片，点击可放大。
 - 桌面与移动端共用 Telegram 独立站点，支持切换、选中、冷启动恢复，保留 Pawchive 快捷入口，不改变 13 个主导航 Tab。
 - 根据当前认证步骤展示表单或会话列表。支持全局与会话内搜索、历史分页、发送确认与退出。
 
@@ -25,4 +26,4 @@ FEATURE、BEHAVIOR、VISUAL。独立版与聚合版共用 Ptilo Flutter 页面�
 
 ## Out of Scope
 
-不改 CMP、图源插件、后端协议或 X，不批量生成其他 capability，不增加媒体传输、推送或本地消息库。
+不改 CMP、图源插件、后端协议或 X，不批量生成其他 capability，不增加通用附件传输、推送或本地消息库。

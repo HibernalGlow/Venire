@@ -16,7 +16,7 @@
 **Non-Goals:**
 
 - 实现 QuickJS 插件、外部 CLI 子进程、Telegram Bot API 或 X Provider。
-- 实现 tdata 导入、媒体传输、实时更新 daemon、群组管理或频道管理。
+- 实现 tdata 导入、通用附件传输、实时更新 daemon、群组管理或频道管理。
 - 复用 tgcli 的本地消息数据库作为 Ptilo 数据库，或同步保存 Telegram 消息副本。
 - 改写其他后端能力路由、增加 Telegram Kotlin 业务实现、批量同步或重组其他 capability。
 - 变更 `venire.DESIGN` 或添加 Telegram 专属视觉设计系统。
@@ -32,6 +32,8 @@
 6. **SQLite 在整个进程只链接一次。** grammers-session 0.8 依赖 sqlite3-sys，Ptilo 依赖 rusqlite。工作区用 compat/sqlite3-src 把前者的原生链接转给后者使用的 libsqlite3-sys。保留 grammers 原生 SQLite 会话格式，CLI 单独构建时使用上游依赖。
 7. **会话目标和错误。** 统一使用有符号对话 ID 区分用户、小群与频道，按 Telegram 返回顺序保留公开搜索目标的访问引用。历史用额外一条结果判定是否还有下一页。无认证、挑战不存在、验证码无效或过期、密码错误、限流及发送结果未知均返回独立错误码。发送失败不自动重试，退出时即使远端不可达也清理本地会话并报告失败。
 8. **绑定只接收 Telegram 域。** Flutter 经 PtiloBackendRouter 和 FRB，CMP 经 Gobley 的 suspend 函数，均等待 Rust 长生命周期 Tokio runtime 上的同一服务。同步入口拒绝 Telegram 请求，避免写操作重放及参数日志泄露。
+
+9. 图片通过现有异步 telegram.messages.image 按会话和消息重新核对权限与媒体，优先取缩略图，单张最多 8 MiB。只传内存数据，UI 线程外解码响应。
 
 ## Risks / Trade-offs
 
@@ -50,4 +52,4 @@
 
 ## Out of Scope
 
-不改 Telegram 服务端权限、不保证公开凭据长期有效、不做 API ID 申请、不导入 tdata、不实现媒体或实时 daemon，也不更新 Venire UI 设计契约。
+不改 Telegram 服务端权限、不保证公开凭据长期有效、不做 API ID 申请、不导入 tdata、不实现通用附件传输或实时 daemon，也不更新 Venire UI 设计契约。

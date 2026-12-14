@@ -31,3 +31,4 @@ Ptilo 的直达站点默认生成作品工作区。Telegram 提供会话与消�
 | 会话 | 桌面侧栏或手机分段控件选择会话，输入名称后提交。窄屏返回列表，宽屏保留列表 | telegram.chats.list 与 telegram.chats.search | page 与 navigation 测试，真实会话权限待核 |
 | 消息查询 | 切到消息搜索全部会话，或在会话内点搜索。关闭会话搜索回到历史 | telegram.messages.search 与 telegram.messages.history | page 测试覆盖分页与过期响应，线上结果待核 |
 | 发送 | 正常历史视图底部输入，明确点击发送。未确认时刷新核对 | telegram.messages.send | page 与 FRB 测试覆盖单次提交和禁止自动重放，未向私人账号发信 |
+| 消息图片 | 列表内按比例预览，点击查看大图，关闭留在原位 | telegram.messages.image，仅在内存显示。VenireImageReaderHost 面向 OpenMediaRequest，缺少私有消息内存源，单图预览复用 SDK Dialog.fullscreen 和 InteractiveViewer | 合成图验证，线上待核 |

@@ -6,6 +6,7 @@
 
 ## What Changes
 
+- 对可访问的照片与 JPEG、PNG、WebP 图片文件提供按消息读取的预览和大图。
 - 将 fork 的 MTProto 客户端能力整理为可复用 Rust library，同时保留 `tgcli` 命令行入口。
 - 在 Ptilo Rust 后端接入个人账号认证流程，包括发起登录、提交验证码、按需提交两步验证密码、检查登录状态与退出。
 - 在 Ptilo Rust 契约中提供聊天搜索、消息搜索、会话历史读取与文本消息发送，并将 Telegram session 独立保存在 Ptilo 数据目录。
@@ -32,7 +33,7 @@
 ## Out of Scope
 
 - X/Twitter 连接器及与 Telegram 的统一社交模型。
-- Bot API、tdata 导入、外部 `tgcli` 子进程、媒体下载、实时 daemon、群组管理和频道管理。
+- Bot API、tdata 导入、外部 `tgcli` 子进程、通用附件下载、实时 daemon、群组管理和频道管理。
 - 获得 Telegram 自有 `api_id`、公开分发合规审查或规避共享凭据限制。
 - 其他后端能力路由改写、Telegram Kotlin 业务实现、批量同步或重组其他 capability。
 - 向 QuickJS 插件暴露 Telegram 消息或凭据。
