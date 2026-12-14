@@ -1,0 +1,53 @@
+name: venire_assets
+description: 三个分发壳（Rossi 独立版 / 独立版 Ptilo / unified）共用的随包资源：字体、图标、EhTagTranslation 字典。
+publish_to: none
+resolution: workspace
+version: 0.1.0
+
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.41.0"
+
+# 资源只在这里声明一次。消费方（vendor/rossi、vendor/ptilo/flutter、
+# flutter/apps/unified）通过 `packages/venire_assets/asset/...` 读取，
+# 不再各自声明一份、也不再靠 `asset` 目录软链共用同一批文件。
+flutter:
+  fonts:
+    # 包内声明的字体族会被前缀化成 `packages/venire_assets/<family>`，
+    # 消费方用 lib/venire_assets.dart 里的常量，不要手写裸名。
+    - family: Pacifico-Regular
+      fonts:
+        - asset: asset/fonts/Pacifico-Regular.ttf
+    - family: JetBrainsMonoNL-Regular
+      fonts:
+        - asset: asset/fonts/JetBrainsMonoNL-Regular.ttf
+  assets:
+    # OCR 译文回填的中文字体（霞鹜文楷轻便版）。故意不进上面的 `fonts:` 段，
+    # 而是由 TranslatedPageRenderer 首次回填时用 FontLoader 显式注册 —— 详见
+    # vendor/rossi/lib/service/ocr/translated_page_renderer.dart 的注释。
+    - asset/fonts/LXGWWenKaiLite-Regular.ttf
+    - asset/fonts/LXGWWenKaiLite-OFL.txt
+    # 字典存**未压缩** JSON：APK 里资源本来就会被 deflate，实测 1.28 MiB JSON 压到
+    # 0.600 MiB，与原来 615 KiB 的 .gz 完全同价；而 AGP 合并资源时会把 `.gz` 解压改名
+    # （包内变成 etht.json，键与 Dart 侧对不上），所以直接存 .json 更省事也更稳。
+    - asset/tag_translation/etht.json
+    - asset/image/app-icon.png
+    # 下面四个是桌面/窗口图标（系统托盘、标题栏、菜单栏），Android/iOS 不用，按平台裁剪。
+    - path: asset/image/app-icon-expressive.png
+      platforms: [windows, linux, macos]
+    - path: asset/image/app_icon.ico
+      platforms: [windows, linux, macos]
+    - path: asset/image/app_icon_expressive.ico
+      platforms: [windows, linux, macos]
+    - path: asset/image/menu_bar_icon.png
+      platforms: [windows, linux, macos]
+    - path: asset/image/menu_bar_icon_expressive.png
+      platforms: [windows, linux, macos]
+    - asset/image/error_image/404.png
+    - asset/image/assets/default_cover.png
+    # 注：cat_*.jpg（bika 分类横幅）与 aifadian.jpg / sentry-wordmark 全仓无读取点，
+    # 历史上只在各壳 pubspec 里声明、白占体积，这里不再声明。
+    - asset/image/processing_examples/trim_before.png
+    - asset/image/processing_examples/trim_after.png
+    - asset/image/processing_examples/denoise_before.png
+    - asset/image/processing_examples/denoise_after.png
