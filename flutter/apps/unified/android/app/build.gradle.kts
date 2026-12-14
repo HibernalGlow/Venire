@@ -76,10 +76,7 @@ val ptiloRequestedAbis: List<String> = (project.findProperty("target-platform") 
 
 android {
     namespace = "com.hibernalglow.venire"
-    // 必须带上 minor API level：内嵌的 vendor/ptilo 13 个 KMP 模块全部用
-    // compileSdk { version = release(37) { minorApiLevel = 2 } } 编译，AAR metadata
-    // 会要求依赖方也编译到 37.2。只写 compileSdk = 37 等于 37.0，
-    // :app:checkReleaseAarMetadata 直接红（13 issues were found）。
+    // 保持既有 37.2 构建矩阵不变（不再由 ptilo KMP AAR metadata 约束）。
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -100,7 +97,7 @@ android {
         applicationId = "com.hibernalglow.venire"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        // vendor/ptilo KMP Android 模块要求 minSdk >= 26
+        // 保持 minSdk 26 作为已发布产物的兼容下限（不再由 ptilo KMP 模块约束）。
         minSdk = maxOf(flutter.minSdkVersion, 26)
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
@@ -159,7 +156,9 @@ android {
 
     sourceSets {
         getByName("main") {
-            kotlin.srcDir("../../../../../core_jvm/ptilo_bridge/src/shared/kotlin")
+            // UniFFI 生成的 Rust 绑定（非 CMP 业务代码）：供平台薄壳 PtiloAndroidTls 初始化 TLS/SQLite。
+            kotlin.srcDir("../../../../../vendor/ptilo/rust/bindings/ptilo-uniffi/generated/commonMain/kotlin")
+            kotlin.srcDir("../../../../../vendor/ptilo/rust/bindings/ptilo-uniffi/generated/androidMain/kotlin")
             jniLibs.srcDir(libcppJniLibsDir.get().asFile)
             jniLibs.srcDir(ptiloRustJniLibsDir.get().asFile)
         }
@@ -219,25 +218,14 @@ val preparePtiloVerifier = tasks.register("preparePtiloVerifier") {
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 
-    // ADR-0011: Android 内嵌纯血 Kotlin Ptilo 核心（直连 vendor/ptilo KMP，零 Dart 业务重写）
-    implementation("org.ptilo:core-contracts:0.0.0")
-    implementation("org.ptilo:core-domain:0.0.0")
-    implementation("org.ptilo:core-application:0.0.0")
-    implementation("org.ptilo:infra-config:0.0.0")
-    implementation("org.ptilo:infra-storage:0.0.0")
-    implementation("org.ptilo:infra-pixiv-network:0.0.0")
-    implementation("org.ptilo:infra-booru-network:0.0.0")
-    implementation("org.ptilo:infra-sync:0.0.0")
-    implementation("org.ptilo:gesture-engine-core:0.0.0")
-    implementation("org.ptilo:plugins-ptilo-host:0.0.0")
-    implementation("org.ptilo:mcp:0.0.0")
+    // UniFFI 生成的 Rust 绑定（Rust fat 核心导出，非 Kotlin CMP）：
+    // commonMain/androidMain 已作为 kotlin.srcDir 加入，JNA 用于加载 libptilo_uniffi.so
+    // 版本与 vendor/ptilo 原 core/application 一致。
+    implementation("net.java.dev.jna:jna:5.18.1@aar")
 
-    implementation("androidx.room3:room3-runtime:3.0.3")
-    implementation("androidx.sqlite:sqlite-bundled:2.7.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.0")
-    implementation("com.squareup.okhttp3:okhttp:5.3.2")
     // Android 离线翻译（ML Kit）：语言包按需下载，不随 APK 打包
     implementation("com.google.mlkit:translate:17.0.3")
     implementation(files(ptiloVerifierAar).builtBy(preparePtiloVerifier))
