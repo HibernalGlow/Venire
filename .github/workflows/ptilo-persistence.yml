@@ -30,6 +30,16 @@ jobs:
           flutter-version: '3.50.0'
           cache: true
       - uses: dtolnay/rust-toolchain@stable
+      # 只缓存 cargo registry + git 依赖（全平台通用、体积几百 MB），不缓存
+      # target（宿主 + 交叉产物动辄数 G，三条 workflow 叠加会冲破 10GB 上限）。
+      # 该 job 可被 pull_request 触发，save-if 限定只有 main 才写缓存，
+      # 避免每条 PR 分支各存一份。
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: vendor/ptilo/rust
+          cache-targets: false
+          cache-bin: false
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: 准备 Rossi native-assets 的宿主依赖
         uses: ./vendor/rossi/.github/actions/setup-dav1d-macos
       - name: 运行进度持久化硬门禁

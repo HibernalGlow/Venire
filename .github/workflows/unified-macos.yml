@@ -37,9 +37,19 @@ jobs:
           # upstream/pixiv-shaft 与 upstream/pipixiv 嵌套子模块。
 
       - name: 安装 Rust 1.96.1
-        run: |
-          rustup toolchain install 1.96.1 --profile minimal
-          rustup default 1.96.1
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.96.1'
+
+      # 只缓存 cargo registry + git 依赖（全平台通用、体积几百 MB），不缓存
+      # target：macOS 宿主产物数 G，与 Android 缓存叠加会冲破 10GB 上限。
+      # 本 workflow 仅 workflow_dispatch 手动触发；save-if 限定 main 写缓存。
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: vendor/ptilo/rust
+          cache-targets: false
+          cache-bin: false
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: 设置 Flutter
         uses: subosito/flutter-action@v2

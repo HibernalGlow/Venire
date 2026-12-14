@@ -5,10 +5,10 @@ name: Android 构建（Venire unified）
 # unified 需要的两条子模块链（缺一条构建就红，别再以为它是纯 Dart 壳）：
 #   1. vendor/rossi —— unified → module_rossi → zephyr → hook/build.dart
 #      → RustBuilder 编 vendor/rossi/rust 的 windcore，core/rossi_rust 也指向它。
-#   2. vendor/ptilo —— unified/android/settings.gradle.kts 用 includeBuild
-#      内嵌它的 KMP 核心（ADR-0011），把 org.ptilo:* 全部 substitution 到
-#      它的 :core:* / :infrastructure:* / :mcp 子项目。Ptilo 后端在 Android 上
-#      是进程内 Kotlin（MethodChannel），不走桌面端那种独立 JVM daemon。
+#   2. vendor/ptilo —— 仅提供 Rust fat 核心（vendor/ptilo/rust）、
+#      upstream/pixiv-api（pixiv-client 本地 crate）和 UniFFI 生成绑定。
+#      Android 侧不再 includeBuild KMP 核心（ADR-0011 已退役），Ptilo 后端
+#      由 buildPtiloRust 编出 libptilo_uniffi.so，Dart 经 FRB 消费。
 #      vendor/ptilo 现已公开，可匿名拉取。
 # unified 没有 third_party/ 下的 ncnn / waifu2x CLI / dav1d 交叉编译，
 # 也没有 vendor/rossi 那套 script/android 原生依赖脚本。
@@ -80,11 +80,9 @@ jobs:
       # unified 有两条必须落地的子模块链，缺一条构建就红：
       #   1. vendor/rossi —— 提供 zephyr Flutter workspace 成员和 Rust core；core/rossi_rust 指向其 rust/。
       #      依赖链：unified → module_rossi → zephyr → hook/build.dart → RustBuilder。
-      #   2. vendor/ptilo —— unified/android/settings.gradle.kts 用 includeBuild
-      #      内嵌它的 KMP 核心（ADR-0011），dependencySubstitution 把
-      #      org.ptilo:* 全部映射到它的 :core:* / :infrastructure:* / :mcp 等子项目。
-      #      缺了它 Gradle 会把空目录当成名为 'ptilo' 的 build，报
-      #      "Project with path ':core:contracts' not found in build ':ptilo'"。
+      #   2. vendor/ptilo —— 仅提供 Rust fat 核心（vendor/ptilo/rust）、
+      #      upstream/pixiv-api 本地 crate 与 UniFFI 生成绑定；不再 includeBuild KMP。
+      #      buildPtiloRust 任务从它编出 libptilo_uniffi.so。
       # ⚠️ 本步必须 working-directory: . —— 文件头的 defaults.run.working-directory
       # 是 flutter/apps/unified，在那里跑找不到仓库根的 .gitmodules，
       # 会报 "pathspec 'vendor/rossi' did not match any file(s) known to git"。
@@ -116,11 +114,12 @@ jobs:
             || { echo "::error::vendor/mimageviewer 没拉下来，local_core 的 build.rs 会 panic"; exit 1; }
           echo "✅ vendor/mimageviewer 就位"
 
-          # 判据 2：ptilo 的 settings.gradle.kts 必须在，否则 includeBuild 会
-          # 退化成一个空 build，Gradle 在 configure 阶段才报「项目找不到」，
-          # 那时报错信息离根因很远。
-          test -f vendor/ptilo/settings.gradle.kts \
-            || { echo "::error::vendor/ptilo 没拉下来，includeBuild 会退化成空 build"; exit 1; }
+          # 判据 2：ptilo 的 Rust workspace 与 UniFFI 生成绑定必须在，
+          # 否则 Gradle 的 buildPtiloRust 任务会因为找不到 Cargo.toml / 绑定源码而失败。
+          test -f vendor/ptilo/rust/Cargo.toml \
+            || { echo "::error::vendor/ptilo 没拉下来，Rust fat 核心缺失"; exit 1; }
+          test -f vendor/ptilo/rust/bindings/ptilo-uniffi/generated/androidMain/kotlin/org/ptilo/bindings/rust/ptilo_uniffi.android.kt \
+            || { echo "::error::UniFFI 生成绑定缺失"; exit 1; }
           echo "✅ vendor/ptilo 就位：$(git -C vendor/ptilo rev-parse --short HEAD)"
 
           # venire 分支已切到 Flutter + Rust fat 核心，不再需要 ptilo 的
@@ -235,22 +234,82 @@ jobs:
           channel: stable
           cache: true
 
-      # rust/ 是符号链，rust-toolchain.toml 钉 1.96.1。用 rustup 的 toolchain
-      # 文件解析而不是写死版本，避免两处漂移。
+      # rust/ 是符号链，rust-toolchain.toml 钉 1.96.1。用现成的 dtolnay action
+      # 装（自带 toolchain/target 下载缓存），不再手写 curl rustup。
       - name: 安装 Rust (Android 目标)
-        working-directory: .
-        run: |
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-          rustup toolchain install 1.96.1 --profile minimal \
-            --target aarch64-linux-android,x86_64-linux-android
-          rustup default 1.96.1
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.96.1'
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      # 缓存 cargo registry + git 依赖（crates.io 上现成的 crate 包，全平台通用），
+      # 省掉每次重下几百个 crate / 重 clone git 依赖的固定开销。
+      # 刻意不缓存 target：Android aarch64 release 单份就 ~7.5G，三组 workflow
+      # 全缓存必然冲破 GitHub Free 的 10GB 上限并触发计费。cache-targets:false
+      # 只留体积几百 MB 的下载缓存，零超限风险；target 由下面 dav1d 专项缓存
+      # 与各 crate 自身的增量承担。
+      - name: 缓存 Cargo 依赖（registry + git）
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: vendor/ptilo/rust
+          cache-targets: false
+          cache-bin: false
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # libwindcore.so 依赖 NDK 的 libc++_shared.so，但 native-assets 不会自动打包它。
       # jniLibs/ 被 .gitignore 忽略，CI checkout 里没有，缺了就会启动闪退。
       - name: 补齐 libc++_shared.so
         working-directory: vendor/rossi
         run: python3 script/android/prepare_android_libcpp_shared.py
+
+      # dav1d 交叉静态库与 NDK 版本绑定，但源码固定 1.5.0、产物稳定，缓存命中
+      # 后直接复用，跳过 meson+ninja（CI 上这段要几分钟）。体积仅几十 MB，
+      # 远低于 10GB 上限；只在 main 保存，避免每条 PR 分支各存一份。
+      - name: 缓存 dav1d 交叉静态库 (arm64)
+        uses: actions/cache@v5
+        with:
+          path: vendor/rossi/third_party/android_sysroot/aarch64-linux-android
+          key: ${{ runner.os }}-dav1d-arm64-ndk${{ steps.ndk-config.outputs.ndk_version }}-v1
+
+      # 优先从 dav1d-prebuilt 的 Release 下载 arm64 静态库（带 SHA256 校验）。
+      # 下载成功后三件产物齐全，下面的编译步骤会自动跳过 meson/ninja；下载或
+      # 校验失败一律静默回退，不阻断，由缓存 / meson 编译两道防线兜底。
+      # Release tag 与基址可用仓库 Variables 覆盖，默认锁定 dav1d 版本 + NDK。
+      - name: 下载 dav1d prebuilt (arm64)
+        working-directory: vendor/rossi
+        env:
+          PREBUILT_TAG: ${{ vars.DAV1D_PREBUILT_TAG || 'dav1d-1.5.0-ndk29.0.14206865' }}
+          PREBUILT_BASE: ${{ vars.DAV1D_PREBUILT_BASE || format('https://github.com/{0}/dav1d-prebuilt/releases/download', github.repository_owner) }}
+        run: |
+          set -uo pipefail   # 不用 -e：下载失败要能静默回退，不让 workflow 红
+          PREFIX="$PWD/third_party/android_sysroot/aarch64-linux-android"
+          # 缓存已命中（三件齐全）就别费网络下载
+          if [ -f "$PREFIX/lib/libdav1d.a" ] && [ -f "$PREFIX/lib/pkgconfig/dav1d.pc" ] && [ -f "$PREFIX/lib/libpthread.so" ]; then
+            echo "♻️ 缓存已有 dav1d 产物，跳过 prebuilt 下载"
+            exit 0
+          fi
+          URL="$PREBUILT_BASE/$PREBUILT_TAG"
+          TARBALL=dav1d-android-arm64.tar.gz
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          ok=1
+          curl -fsSL --retry 3 -o "$tmp/$TARBALL" "$URL/$TARBALL" || ok=0
+          if [ "$ok" -eq 1 ]; then
+            curl -fsSL --retry 3 -o "$tmp/$TARBALL.sha256" "$URL/$TARBALL.sha256" || ok=0
+          fi
+          if [ "$ok" -eq 1 ]; then
+            (cd "$tmp" && sha256sum -c "$TARBALL.sha256") || ok=0
+          fi
+          if [ "$ok" -eq 1 ]; then
+            mkdir -p "$PWD/third_party/android_sysroot"
+            tar -xzf "$tmp/$TARBALL" -C "$PWD/third_party/android_sysroot" || ok=0
+          fi
+          if [ "$ok" -eq 1 ] && [ -f "$PREFIX/lib/libdav1d.a" ]; then
+            echo "✅ dav1d prebuilt 就位：$PREBUILT_TAG"
+          else
+            echo "⚠️ dav1d prebuilt 下载/校验失败，回退到缓存或 meson 编译"
+          fi
+          # 始终 exit 0：prebuilt 只是加速手段，失败不应让构建红
 
       # libwindcore.so 链了 dav1d 与 -lpthread，两个都得先备好，否则 cargo 编到
       # windcore 才在 ld.lld 阶段报 "unable to find library -ldav1d / -lpthread"。
@@ -280,10 +339,16 @@ jobs:
 
           T=aarch64-linux-android
           SRC="$PWD/third_party/dav1d-src"
+          PREFIX="$PWD/third_party/android_sysroot/$T"
+          # 缓存命中（三个产物齐全）时直接复用，跳过 clone + meson + ninja。
+          # 下面 heredoc 与块内各行保持原缩进：bash 不依赖缩进，但 heredoc
+          # 结束符 EOF 必须顶格（YAML block scalar 会去掉 10 空格公共前缀）。
+          if [ -f "$PREFIX/lib/libdav1d.a" ] && [ -f "$PREFIX/lib/pkgconfig/dav1d.pc" ] && [ -f "$PREFIX/lib/libpthread.so" ]; then
+            echo "♻️ dav1d 交叉静态库命中缓存，跳过 meson/ninja：$PREFIX"
+          else
           if [ ! -d "$SRC/.git" ]; then
             git clone --depth 1 -b 1.5.0 https://code.videolan.org/videolan/dav1d.git "$SRC"
           fi
-          PREFIX="$PWD/third_party/android_sysroot/$T"
           INI="$PWD/third_party/meson-android-aarch64.ini"
           cat > "$INI" <<EOF
           [binaries]
@@ -313,6 +378,7 @@ jobs:
           ninja -C "$SRC/build-cross-aarch64"
           ninja -C "$SRC/build-cross-aarch64" install
           printf 'INPUT(-lc)\n' > "$PREFIX/lib/libpthread.so"
+          fi
 
           # 判据：必须有 .a 和 .pc，且架构是 AArch64（llvm-readelf 打的是
           # "AArch64"，先转小写再比，别用 *arch64* 接大小写敏感的 case）。
