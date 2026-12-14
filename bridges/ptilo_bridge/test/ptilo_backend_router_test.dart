@@ -160,4 +160,113 @@ void main() {
     expect(rust.invokedMethods, methods);
     expect(kotlin.invokedMethods, isEmpty);
   });
+
+  test('artist.* and source_follow.* route Rust-only without Kotlin fallback', () async {
+    final kotlin = _RecordingTransport('kotlin');
+    const methods = [
+      'artist.resolve',
+      'artist.identities.get',
+      'artist.identities.list',
+      'artist.identities.upsert',
+      'artist.link',
+      'artist.unlink',
+      'source_follow.add',
+      'source_follow.list',
+    ];
+    final rust = _RecordingTransport('rust', failMethods: {'artist.identities.upsert'});
+    final router = PtiloBackendRouter(
+      kotlinTransport: kotlin,
+      rustTransport: rust,
+      config: PtiloBackendRoutingConfig.singleRustFirst,
+    );
+    for (final method in methods) {
+      final resp = await router.invoke(method);
+      if (method == 'artist.identities.upsert') {
+        expect(resp.ok, isFalse);
+      } else {
+        expect(resp.ok, isTrue);
+      }
+    }
+    expect(rust.invokedMethods, methods);
+    expect(kotlin.invokedMethods, isEmpty);
+  });
+
+  test(
+    'dictionary, agent_ops, and bookmarks RPCs are Rust-only without Kotlin fallback',
+    () async {
+      final kotlin = _RecordingTransport('kotlin');
+      const methods = [
+        'dictionary.status',
+        'dictionary.import',
+        'agent_ops.bookmarks.plan',
+        'agent_ops.bookmarks.apply',
+        'bookmarks.list',
+        'bookmarks.inspect',
+      ];
+      final rust = _RecordingTransport(
+        'rust',
+        failMethods: {'agent_ops.bookmarks.apply'},
+      );
+      final router = PtiloBackendRouter(
+        kotlinTransport: kotlin,
+        rustTransport: rust,
+        config: PtiloBackendRoutingConfig.singleRustFirst,
+      );
+      for (final method in methods) {
+        final resp = await router.invoke(method);
+        if (method == 'agent_ops.bookmarks.apply') {
+          expect(resp.ok, isFalse);
+        } else {
+          expect(resp.ok, isTrue);
+        }
+      }
+      expect(rust.invokedMethods, methods);
+      expect(kotlin.invokedMethods, isEmpty);
+    },
+  );
+
+  test('PtiloArtistIdentitySnapshot tolerates full and minimal JSON payloads', () {
+    final minimal = PtiloArtistIdentitySnapshot.fromJson({
+      'handles': [
+        {'workspaceId': '42', 'engine': 'pixiv', 'confidence': 1.0},
+        {'workspaceId': 'booru:danbooru:river', 'engine': 'danbooru', 'confidence': 0.9},
+      ],
+    });
+    expect(minimal.pixivUserId, '42');
+    expect(minimal.handles, hasLength(2));
+    expect(minimal.platformIds, isEmpty);
+
+    final full = PtiloArtistIdentitySnapshot.fromJson({
+      'identityId': 'pixiv:123456',
+      'displayName': 'River Owl',
+      'primary': 'danbooru:tag:river_owl',
+      'pixivUserId': '123456',
+      'bio': 'Illustrator bio',
+      'aliases': ['河鸮'],
+      'platformIds': [
+        {
+          'platform': 'pixiv',
+          'nativeId': '123456',
+          'workspaceId': '123456',
+          'displayLabel': 'UID 123456',
+          'confidence': 0.95,
+          'linkOrigin': 'auto:artist_urls',
+          'isActive': true,
+        },
+        {
+          'platform': 'twitter',
+          'nativeId': 'river_x',
+          'profileUrl': 'https://x.com/river_x',
+          'displayLabel': '@river_x',
+        },
+      ],
+      'fetchedFromRemote': true,
+      'updatedAt': 999,
+    });
+    expect(full.pixivUserId, '123456');
+    expect(full.aliases, ['河鸮']);
+    expect(full.platformIds, hasLength(2));
+    expect(full.platformIds[1].displayLabel, '@river_x');
+    expect(full.fetchedFromRemote, isTrue);
+  });
 }

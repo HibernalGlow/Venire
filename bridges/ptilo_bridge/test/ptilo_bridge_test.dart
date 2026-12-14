@@ -75,5 +75,70 @@ void main() {
       expect(matched.matched, isTrue);
       expect(matched.symbol, '○');
     });
+
+    test(
+      'searchIllustrations forwards startDate/endDate and parses effectiveSort/noticeCode',
+      () async {
+        final transport = _RecordingSearchTransport();
+        final client = PtiloCoreClient(transport: transport);
+
+        final page = await client.searchIllustrations(
+          query: 'hifumi',
+          sort: 'popular_preview',
+          startDate: '2026-10-01',
+          endDate: '2026-12-15',
+        );
+
+        expect(transport.lastMethod, 'search.illustrations');
+        expect(transport.lastParams['startDate'], '2026-10-01');
+        expect(transport.lastParams['endDate'], '2026-12-15');
+        expect(transport.lastParams['sort'], 'popular_preview');
+        expect(page.effectiveSort, 'date_desc');
+        expect(page.noticeCode, 'popular_preview_disabled_for_date_filter');
+        expect(page.items, hasLength(1));
+        expect(page.items.single.id, 42);
+      },
+    );
   });
+}
+
+class _RecordingSearchTransport implements PtiloCoreTransport {
+  String? lastMethod;
+  Map<String, Object?> lastParams = const {};
+
+  @override
+  bool get isConnected => true;
+
+  @override
+  String get transportName => 'recording-search';
+
+  @override
+  Future<void> connect() async {}
+
+  @override
+  Future<void> disconnect() async {}
+
+  @override
+  Future<PtiloBridgeResponse> invoke(
+    String method, [
+    Map<String, Object?> params = const {},
+  ]) async {
+    lastMethod = method;
+    lastParams = Map<String, Object?>.from(params);
+    return const PtiloBridgeResponse(
+      id: 'search_1',
+      ok: true,
+      result: {
+        'ok': true,
+        'data': {
+          'items': [
+            {'id': 42, 'title': 'Hifumi', 'authorId': 7, 'authorName': 'Artist'},
+          ],
+          'nextCursor': null,
+          'effectiveSort': 'date_desc',
+          'noticeCode': 'popular_preview_disabled_for_date_filter',
+        },
+      },
+    );
+  }
 }
