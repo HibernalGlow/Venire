@@ -30,6 +30,7 @@ class VenireSideDetailConfig {
     this.tabsPlacement = VenireDetailTabsPlacement.overlay,
     this.imageLoadFrame = const VenireImageLoadFrameConfig(),
     this.wheelScrollsHorizontally = true,
+    this.carouselSwipe = const VenireCarouselSwipeConfig(),
   });
 
   final double tabsMinWidth;
@@ -37,6 +38,7 @@ class VenireSideDetailConfig {
   final VenireDetailTabsPlacement tabsPlacement;
   final VenireImageLoadFrameConfig imageLoadFrame;
   final bool wheelScrollsHorizontally;
+  final VenireCarouselSwipeConfig carouselSwipe;
 
   VenireSideDetailConfig copyWith({
     double? tabsMinWidth,
@@ -44,6 +46,7 @@ class VenireSideDetailConfig {
     VenireDetailTabsPlacement? tabsPlacement,
     VenireImageLoadFrameConfig? imageLoadFrame,
     bool? wheelScrollsHorizontally,
+    VenireCarouselSwipeConfig? carouselSwipe,
   }) => VenireSideDetailConfig(
     tabsMinWidth: tabsMinWidth ?? this.tabsMinWidth,
     mediaMode: mediaMode ?? this.mediaMode,
@@ -51,6 +54,7 @@ class VenireSideDetailConfig {
     imageLoadFrame: imageLoadFrame ?? this.imageLoadFrame,
     wheelScrollsHorizontally:
         wheelScrollsHorizontally ?? this.wheelScrollsHorizontally,
+    carouselSwipe: carouselSwipe ?? this.carouselSwipe,
   );
 }
 

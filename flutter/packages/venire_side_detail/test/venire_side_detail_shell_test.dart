@@ -241,6 +241,24 @@ void main() {
     expect(tester.getSize(find.byType(VenireSideDetailTabCover)).height, 32);
   });
 
+  testWidgets('悬停入口只有单个标签时不显示数量徽标', (tester) async {
+    Widget build(int count) => _wrap(
+      VenireHoverDetailTabs(
+        strip: const SizedBox(height: 48, child: Text('STRIP')),
+        showLabel: '展开多标签',
+        hideLabel: '收起多标签',
+        count: count,
+      ),
+    );
+
+    await tester.pumpWidget(build(1));
+    expect(find.byType(Badge), findsNothing);
+
+    await tester.pumpWidget(build(2));
+    await tester.pumpAndSettle();
+    expect(find.byType(Badge), findsOneWidget);
+  });
+
   testWidgets('标签文字按 maxLabelWidth 截断', (tester) async {
     await tester.pumpWidget(
       _wrap(

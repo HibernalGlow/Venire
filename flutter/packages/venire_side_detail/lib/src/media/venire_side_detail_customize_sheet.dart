@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
+import '../i18n/strings.g.dart';
 import 'venire_detail_media_mode.dart';
 import 'venire_detail_thumbnail_strip.dart';
 import 'venire_image_load_settings.dart';
@@ -46,6 +47,12 @@ Future<VenireSideDetailAppearance?> showVenireSideDetailCustomizeSheet(
       builder: (ctx, setState) {
         final scheme = Theme.of(ctx).colorScheme;
         final tt = Theme.of(ctx).textTheme;
+        final localeCode = Localizations.maybeLocaleOf(ctx)?.languageCode ?? 'zh';
+        final swipeLabels = (localeCode == 'en'
+                ? AppLocale.enUs
+                : AppLocale.zhCn)
+            .translations
+            .carouselSwipe;
         return Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
           child: SingleChildScrollView(
@@ -257,6 +264,93 @@ Future<VenireSideDetailAppearance?> showVenireSideDetailCustomizeSheet(
                     emit();
                   },
                 ),
+                VenireSwitchListTile(
+                  key: const ValueKey(
+                    'venire_side_detail_carousel_distance_paging_switch',
+                  ),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(swipeLabels.distancePaging),
+                  subtitle: Text(swipeLabels.distancePagingHint),
+                  value: config.carouselSwipe.distancePaging,
+                  onChanged: (v) {
+                    setState(
+                      () => config = config.copyWith(
+                        carouselSwipe: config.carouselSwipe.copyWith(
+                          distancePaging: v,
+                        ),
+                      ),
+                    );
+                    emit();
+                  },
+                ),
+                if (config.carouselSwipe.distancePaging) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(swipeLabels.threshold, style: tt.labelLarge),
+                      ),
+                      Text(
+                        swipeLabels.thresholdValue(
+                          percent: config.carouselSwipe.distanceThresholdPercent,
+                        ),
+                      ),
+                    ],
+                  ),
+                  VenireSlider(
+                    key: const ValueKey(
+                      'venire_side_detail_carousel_distance_threshold_slider',
+                    ),
+                    value: config.carouselSwipe.distanceThresholdPercent
+                        .toDouble(),
+                    min: VenireCarouselSwipeConfig.minDistanceThresholdPercent
+                        .toDouble(),
+                    max: VenireCarouselSwipeConfig.maxDistanceThresholdPercent
+                        .toDouble(),
+                    divisions: 18,
+                    onChanged: (v) {
+                      setState(
+                        () => config = config.copyWith(
+                          carouselSwipe: config.carouselSwipe.copyWith(
+                            distancePerPageFraction: v.round() / 100.0,
+                          ),
+                        ),
+                      );
+                      emit();
+                    },
+                  ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          swipeLabels.fast,
+                          textAlign: TextAlign.start,
+                          style: tt.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          swipeLabels.defaultLabel,
+                          textAlign: TextAlign.center,
+                          style: tt.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          swipeLabels.onePerScreen,
+                          textAlign: TextAlign.end,
+                          style: tt.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 12),
                 Text(VenireImageLoadSettings.title(ctx), style: tt.labelLarge),
                 const SizedBox(height: 8),

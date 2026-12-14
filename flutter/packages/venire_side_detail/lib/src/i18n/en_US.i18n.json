@@ -14,5 +14,14 @@
     "energy": "Energy",
     "expressive": "Wave",
     "still": "Static"
+  },
+  "carouselSwipe": {
+    "distancePaging": "Swipe distance multi-page",
+    "distancePagingHint": "Off: one screen width flips at most 1 page. On: drag distance flips multiple pages",
+    "threshold": "Swipe distance per page",
+    "thresholdValue": "$percent% width/page",
+    "fast": "10% Fast",
+    "defaultLabel": "35% Default",
+    "onePerScreen": "100% 1/screen"
   }
 }

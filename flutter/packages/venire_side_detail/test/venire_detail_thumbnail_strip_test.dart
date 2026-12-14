@@ -1,3 +1,7 @@
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart'
+    as flutter_material
+    show DefaultMaterialLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:venire_side_detail/venire_side_detail.dart';
@@ -216,8 +220,13 @@ void main() {
     expect(find.text('2/3'), findsOneWidget);
   });
 
+  // 全部页网格经 VenireAdaptiveSheet 弹出，需要 Flutter 的
+  // MaterialLocalizations（material_ui 的 MaterialApp 只提供自己那份）。
   Widget mediaView() => MaterialApp(
     theme: ThemeData(),
+    localizationsDelegates: const [
+      flutter_material.DefaultMaterialLocalizations.delegate,
+    ],
     home: Scaffold(
       body: Center(
         child: SizedBox(

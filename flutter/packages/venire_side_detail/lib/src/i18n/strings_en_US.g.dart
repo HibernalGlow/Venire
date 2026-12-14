@@ -39,6 +39,7 @@ class TranslationsEnUs extends Translations with BaseTranslations<AppLocale, Tra
 
 	// Translations
 	@override late final _Translations$imageLoad$en_US imageLoad = _Translations$imageLoad$en_US._(_root);
+	@override late final _Translations$carouselSwipe$en_US carouselSwipe = _Translations$carouselSwipe$en_US._(_root);
 }
 
 // Path: imageLoad
@@ -64,6 +65,22 @@ class _Translations$imageLoad$en_US extends Translations$imageLoad$zh_CN {
 	@override String get still => 'Static';
 }
 
+// Path: carouselSwipe
+class _Translations$carouselSwipe$en_US extends Translations$carouselSwipe$zh_CN {
+	_Translations$carouselSwipe$en_US._(TranslationsEnUs root) : this._root = root, super.internal(root);
+
+	final TranslationsEnUs _root; // ignore: unused_field
+
+	// Translations
+	@override String get distancePaging => 'Swipe distance multi-page';
+	@override String get distancePagingHint => 'Off: one screen width flips at most 1 page. On: drag distance flips multiple pages';
+	@override String get threshold => 'Swipe distance per page';
+	@override String thresholdValue({required Object percent}) => '${percent}% width/page';
+	@override String get fast => '10% Fast';
+	@override String get defaultLabel => '35% Default';
+	@override String get onePerScreen => '100% 1/screen';
+}
+
 /// The flat map containing all translations for locale <en-US>.
 /// Only for edge cases! For simple maps, use the map function of this library.
 ///
@@ -86,6 +103,13 @@ extension on TranslationsEnUs {
 			'imageLoad.energy' => 'Energy',
 			'imageLoad.expressive' => 'Wave',
 			'imageLoad.still' => 'Static',
+			'carouselSwipe.distancePaging' => 'Swipe distance multi-page',
+			'carouselSwipe.distancePagingHint' => 'Off: one screen width flips at most 1 page. On: drag distance flips multiple pages',
+			'carouselSwipe.threshold' => 'Swipe distance per page',
+			'carouselSwipe.thresholdValue' => ({required Object percent}) => '${percent}% width/page',
+			'carouselSwipe.fast' => '10% Fast',
+			'carouselSwipe.defaultLabel' => '35% Default',
+			'carouselSwipe.onePerScreen' => '100% 1/screen',
 			_ => null,
 		};
 	}

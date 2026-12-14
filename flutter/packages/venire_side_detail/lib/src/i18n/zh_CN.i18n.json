@@ -14,5 +14,14 @@
     "energy": "能量流光",
     "expressive": "波浪描边",
     "still": "静态描边"
+  },
+  "carouselSwipe": {
+    "distancePaging": "按滑动距离连续翻页",
+    "distancePagingHint": "关闭时滑动一整屏最多翻 1 张；开启后按滑动距离连续翻多张",
+    "threshold": "每翻一张所需滑动距离",
+    "thresholdValue": "$percent% 屏宽/张",
+    "fast": "10% 灵敏",
+    "defaultLabel": "35% 默认",
+    "onePerScreen": "100% 一屏一张"
   }
 }

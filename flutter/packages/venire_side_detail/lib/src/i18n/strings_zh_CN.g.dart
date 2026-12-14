@@ -36,6 +36,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 
 	// Translations
 	late final Translations$imageLoad$zh_CN imageLoad = Translations$imageLoad$zh_CN.internal(_root);
+	late final Translations$carouselSwipe$zh_CN carouselSwipe = Translations$carouselSwipe$zh_CN.internal(_root);
 }
 
 // Path: imageLoad
@@ -89,6 +90,36 @@ class Translations$imageLoad$zh_CN {
 	String get still => '静态描边';
 }
 
+// Path: carouselSwipe
+class Translations$carouselSwipe$zh_CN {
+	Translations$carouselSwipe$zh_CN.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// zh-CN: '按滑动距离连续翻页'
+	String get distancePaging => '按滑动距离连续翻页';
+
+	/// zh-CN: '关闭时滑动一整屏最多翻 1 张；开启后按滑动距离连续翻多张'
+	String get distancePagingHint => '关闭时滑动一整屏最多翻 1 张；开启后按滑动距离连续翻多张';
+
+	/// zh-CN: '每翻一张所需滑动距离'
+	String get threshold => '每翻一张所需滑动距离';
+
+	/// zh-CN: '$percent% 屏宽/张'
+	String thresholdValue({required Object percent}) => '${percent}% 屏宽/张';
+
+	/// zh-CN: '10% 灵敏'
+	String get fast => '10% 灵敏';
+
+	/// zh-CN: '35% 默认'
+	String get defaultLabel => '35% 默认';
+
+	/// zh-CN: '100% 一屏一张'
+	String get onePerScreen => '100% 一屏一张';
+}
+
 /// The flat map containing all translations for locale <zh-CN>.
 /// Only for edge cases! For simple maps, use the map function of this library.
 ///
@@ -111,6 +142,13 @@ extension on Translations {
 			'imageLoad.energy' => '能量流光',
 			'imageLoad.expressive' => '波浪描边',
 			'imageLoad.still' => '静态描边',
+			'carouselSwipe.distancePaging' => '按滑动距离连续翻页',
+			'carouselSwipe.distancePagingHint' => '关闭时滑动一整屏最多翻 1 张；开启后按滑动距离连续翻多张',
+			'carouselSwipe.threshold' => '每翻一张所需滑动距离',
+			'carouselSwipe.thresholdValue' => ({required Object percent}) => '${percent}% 屏宽/张',
+			'carouselSwipe.fast' => '10% 灵敏',
+			'carouselSwipe.defaultLabel' => '35% 默认',
+			'carouselSwipe.onePerScreen' => '100% 一屏一张',
 			_ => null,
 		};
 	}

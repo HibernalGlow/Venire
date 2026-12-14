@@ -885,10 +885,12 @@ class _VenireHoverDetailTabsState extends State<VenireHoverDetailTabs> {
             : IconButton.filledTonal(
                 tooltip: widget.showLabel,
                 onPressed: () => _setOpen(true),
-                icon: Badge.count(
-                  count: widget.count,
-                  child: const Icon(Icons.tab_rounded),
-                ),
+                icon: widget.count > 1
+                    ? Badge.count(
+                        count: widget.count,
+                        child: const Icon(Icons.tab_rounded),
+                      )
+                    : const Icon(Icons.tab_rounded),
               ),
       ),
     );
