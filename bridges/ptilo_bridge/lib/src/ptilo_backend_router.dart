@@ -118,7 +118,8 @@ final class PtiloBackendRoutingConfig {
       _matches(rustCapabilityPrefixes, method) || isRustOnly(method);
 
   bool isRustOnly(String method) =>
-      _matches(rustOnlyCapabilityPrefixes, method);
+      // A legacy fallback must never see a session import or replay an interaction.
+      method.startsWith('x.') || _matches(rustOnlyCapabilityPrefixes, method);
 }
 
 /// Strangler Fig dual-core router implementing [PtiloCoreTransport].
