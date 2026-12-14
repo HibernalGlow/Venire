@@ -1,4 +1,4 @@
-/// Runtime adapter connecting `vendor/Fushi/packages/fushi_video_player`'s
+/// Runtime adapter connecting the playback-kit `fushi_video_player` package's
 /// [FushiVideoControllerPort] into `venire_media_player`'s [VideoTransport].
 library;
 
@@ -492,7 +492,7 @@ class FushiHostVideoTransport implements VideoTransport {
 }
 
 /// Extracted real Fushi backend instantiating [FushiStandaloneVideoController]
-/// from `vendor/Fushi/packages/fushi_video_player` and adapting it via
+/// from the playback-kit `fushi_video_player` package and adapting it via
 /// [FushiHostVideoTransport].
 class FushiExtractedMediaBackend extends FushiMediaAdapter {
   const FushiExtractedMediaBackend({

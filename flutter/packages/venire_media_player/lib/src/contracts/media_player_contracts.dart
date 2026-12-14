@@ -134,7 +134,7 @@ abstract interface class MediaPlaybackReadView implements Listenable {
 /// `VideoPlaybackSource`, `VideoAudioOutputRecovery`, `VideoPlayableEnd`, `SeekTracker`,
 /// and `EpisodeStartIntent`) into `venire_media_player` via [VideoTransport].
 ///
-/// Note: `vendor/Fushi/fushi` is an application target wired to 20 workspace packages and native
+/// Note: the full Fushi app is an application target wired to 20 workspace packages and native
 /// Rust FFIs (`fushi_compute`, `fushi_srs`, `fushi_p2p`, etc.), so this standalone package extracts
 /// Fushi's reusable video core engines and accepts an optional Fushi host controller transport
 /// via [FushiCompatMediaBackend] / [transportFactory].
@@ -175,7 +175,7 @@ enum MediaPlayerBackendKind {
 
 /// Process-wide registration slot allowing a Fushi host app to inject its live
 /// `VideoPlayerController` adapter without creating a compile-time dependency
-/// from `venire_media_player` onto `vendor/Fushi`.
+/// from `venire_media_player` onto the Fushi app.
 class FushiMediaHostRegistry {
   FushiMediaHostRegistry._();
 

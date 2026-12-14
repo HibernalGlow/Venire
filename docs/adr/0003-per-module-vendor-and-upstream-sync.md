@@ -1,6 +1,6 @@
 # ADR-0003：Vendor Git Submodule 治理、独立 `venire` 分支隔离与上游双向反补
 
-- **状态**：已采纳（2026-12-06 修订；独立入口收敛见 [ADR-0021](./0021-retire-standalone-app-shells.md)）
+- **状态**：已采纳（2026-12-06 修订，2026-12-14 修订移除 `vendor/Fushi`；独立入口收敛见 [ADR-0021](./0021-retire-standalone-app-shells.md)）
 - **决策背景**：Venire 聚合 Rossi 与 Ptilo，而原 `HibernalGlow/rossi` 与 `HibernalGlow/Ptilo` 仓库也在持续演进并合并各自上游。通过真实 git submodule + 独立 `venire` 分支隔离，既能让子仓库与原仓库各自合并上游互不撞车，又能随时将 Venire 期间沉淀的核心优化反补回原仓库。
 
 ## 决策
@@ -16,9 +16,9 @@
 | :--- | :--- | :--- |
 | `module_rossi` + `core/windcore` | `vendor/mimageviewer`（`MikageSawatari/mimageviewer`）、上游 `breeze-project-org/Breeze` | 同步解码/超分算法、QuickJS 插件 ABI 与 Breeze 上游修复；不牵连 Ptilo/Fushi/Prisma |
 | `module_ptilo` + Ptilo Rust fat 核心 | `vendor/ptilo/rust` + `upstream/pixiv-api`（普通目录） | Ptilo 后端统一在 Rust core（ADR-0018），经 UniFFI/FRB 双绑定消费；不再保留 Gradle 源码直连的 upstream submodule，拉取后重跑 Rust 单元测试与桥接测试验证 |
-| `module_fushi` | `vendor/fushi`（`hajisensai/Fushi`） | 仅消费其独立子包（`fushi_audio`、`fushi_music`、`fushi_p2p`、`fushi_engine`、小说阅读引擎）及 MD3E 主题/颜色/形状系统，独立跟进 Fushi 上游更新 |
+| `module_fushi` / `venire_media_player` | `HibernalGlow/playback-kit`（`git` + `path`，固定 commit） | `vendor/Fushi` 子模块已移除：只消费 `fushi_video_player` 与 `fushi_cli` 两个独立叶子包；小说阅读等能力已按 ADR-0025 收敛到 Rust core，不再从 Fushi 源码树同步 |
 | `module_prisma` | `vendor/prisma`（`RarDog/Prisma`） | 独立拉取 Pawchive、Kemono/Coomer 与各 Booru 站点解析修复，通过薄适配器接入 `venire_source_contracts` |
 
 3. **多端云同步主干**：
    - 冷备与跨网同步：WebDAV / S3（含 path-style 开关），以统一压缩快照同步 `venire_library`、账号配置、标签池与键位手势；
-   - 局域网 / 端到端直连同步：直接复用 `vendor/fushi` 的 `fushi_p2p`（Rust `iroh`）独立子包。
+   - 局域网 / 端到端直连同步：不再从 `vendor/fushi` 拉取 `fushi_p2p`；同步实现以 Venire Rust core 为准（Fushi 子模块已移除）。
