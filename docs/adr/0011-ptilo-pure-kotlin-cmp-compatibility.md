@@ -23,12 +23,12 @@
    - `bridges/ptilo_jvm`：纯 Dart 薄客户端包，只负责进程懒启停、JSON-RPC 编解码、强类型 DTO 映射与故障隔离降级，不含业务规则。
    - **同一套 `BridgeRequest` / `BridgeResponse` / `BridgeEvent`（v1.1，详见 [ADR-0014](./0014-ptilo-bridge-event-stream-and-single-channel.md)）契约按平台分派到两种传输**（`PtiloAndroidChannelTransport.resolvePlatformTransport()`）：
      - **Desktop**：`PtiloNdjsonDaemonTransport` 懒启动 `ptilo-bridge-daemon` 子进程，通过 `stdout` 同时承载响应帧与主动推送的 `event` 推流帧（下载进度、收藏、留存变更）。
-     - **Android**：`PtiloAndroidChannelTransport` 走单入口 Flutter `MethodChannel("org.venire.ptilo/bridge")` + `EventChannel("org.venire.ptilo/bridge_events")`（**不使用 JNIgen**），直连宿主进程内的 `PtiloAndroidBridgeHost` → `PtiloBridgeDispatcher` → `vendor/ptilo` KMP 核心，与桌面端共享同一套 JSON 协议与 Dart `PtiloCoreClient`。Android 上没有独立 JVM 进程可起，`sqlite-jdbc` 也不可用，因此**不走 daemon**，改由 `unified/android` 用 Gradle `includeBuild` 把 ptilo 的 KMP 模块作为 Android 依赖编进 APK，SQLite 走 `androidx.room3` + `sqlite-bundled`。
+     - **Android（已退役 Kotlin 进程内通道，venire 分支现行 Rust fat 核心）**：早期 `PtiloAndroidChannelTransport` 走单入口 Flutter `MethodChannel("org.venire.ptilo/bridge")` + `EventChannel("org.venire.ptilo/bridge_events")`（**不使用 JNIgen**），经 `unified/android` 的 Gradle `includeBuild` 把 ptilo KMP 模块编进 APK。ADR-0018 后 Android 端已改为纯 Rust fat 核心：`settings.gradle.kts` 不再 `includeBuild`，`buildPtiloRust` 编出 `libptilo_uniffi.so`，Dart 经 FRB 消费，平台薄壳 `PtiloAndroidTls` 只做 TLS/SQLite 初始化。桌面端守护桥（`core_jvm/ptilo_bridge`）当前仍通过 `includeBuild` 直连 `vendor/ptilo` 的 Kotlin KMP 模块； venire 分支已移除 ptilo 的嵌套 upstream submodule，这些 Kotlin 模块的构建脚本需随之调整（Desktop 后端最终也应以 ADR-0018 的 Rust core 为真源）。
      - **无宿主环境**（`flutter test`）：回退 `LoopbackPtiloTransport`。它只用于单测，**不是可交付的运行时路径** —— 任何真机/桌面包都必须落在上面两条真实传输上。
-   - Android 侧接线要点（踩过的坑）：
-     - `unified/android/settings.gradle.kts` 的 `dependencySubstitution` 必须覆盖全部 `org.ptilo:*` 坐标，缺一个就会在 configure 阶段报 `Project with path ':core:xxx' not found in build ':ptilo'`。
-     - `org.venire.ptilo.bridge` 这个包只存在于 `core_jvm/ptilo_bridge/src/shared/kotlin`，`vendor/ptilo` 里没有，所以 `sourceSets` 的相对路径必须从 `android/app` 往上数 **5 层**才到仓库根（4 层只到 `flutter/`）。
-     - `vendor/ptilo` 的 `upstream/pixiv-shaft` 与 `upstream/pipixiv` 是**构建期硬依赖**：7 个模块的 `build.gradle.kts` 直接从它们抽源码进 generated 目录，缺了会在 Sync/Extract 任务里失败。CI 必须显式递归拉这两个（`upstream/kototoro` 只有 `:reader` 用，unified 不引 `:reader`，可不拉）。
+   - 历史 Android 接线要点（Kotlin KMP 路径已退役，仅作迁移回溯）：
+     - 旧 `unified/android/settings.gradle.kts` 曾用 `dependencySubstitution` 覆盖全部 `org.ptilo:*` 坐标；现行配置已移除，不再需要。
+     - 旧 `org.venire.ptilo.bridge` 包只存在于 `core_jvm/ptilo_bridge/src/shared/kotlin`，`sourceSets` 相对路径从 `android/app` 往上数 5 层才到仓库根；这一路径已被 UniFFI 生成绑定的 `kotlin.srcDir` 取代。
+     - 旧 Kotlin KMP 路径下 `upstream/pixiv-shaft` 与 `upstream/pipixiv` 是构建期硬依赖，CI 需显式递归拉取；venire 分支已移除这两个嵌套 submodule 及对应 CI 拉取，Rust 核心只依赖普通目录 `upstream/pixiv-api`（`pixiv-client` 本地 crate）。
 3. **前端 1:1 UI 复刻 + 复用 Venire 公共组件**
    - `flutter/modules/module_ptilo` 1:1 复刻原版 Ptilo 全部 11 个主导航 Tab（推荐、发现、榜单、动态、搜索、收藏、回顾、数据、我的、下载、设置）、画师/小说/搜索气泡工作区与便当详情页。
    - **阅读器本体不在复刻范围内**：图片/漫画归 Rossi，小说归 Fushi；Ptilo 只对账详情与回顾入口、宿主接入和来源数据回传，见 [ADR-0015](./0015-reader-component-reuse-session-delegate-and-swimlane-responsive.md)。

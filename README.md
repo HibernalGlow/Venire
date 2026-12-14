@@ -46,8 +46,8 @@ git clone https://github.com/HibernalGlow/Venire.git
 cd Venire
 git submodule update --init
 git -C vendor/rossi submodule update --init vendor/mimageviewer
-git -C vendor/ptilo submodule update --init \
-  upstream/pixiv-shaft upstream/pipixiv
+# vendor/ptilo 的 venire 分支无嵌套 upstream submodule（已切 Rust fat 核心），
+# 只需主 submodule 拉取即可；upstream/pixiv-api 是随仓库提供的普通目录。
 touch vendor/rossi/.env.proxy flutter/apps/unified/.env.proxy
 ```
 

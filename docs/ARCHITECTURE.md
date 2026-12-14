@@ -24,7 +24,7 @@ Venire/
 │
 └── vendor/                # 【真实 Git Submodule 层】自带独立 .git，各自在 venire 分支工作（ADR-0003）
     ├── rossi/             # HibernalGlow/rossi.git (branch: venire) + 嵌套 vendor/mimageviewer
-    └── ptilo/             # HibernalGlow/Ptilo.git (branch: venire) + 嵌套 upstream/pipixiv & upstream/pixiv-shaft
+    └── ptilo/             # HibernalGlow/Ptilo.git (branch: venire)；已移除全部嵌套 upstream submodule，仅保留普通目录 upstream/pixiv-api（Rust 本地 crate）
 ```
 
 Rossi Flutter 代码以 `vendor/rossi` 为唯一维护点，既独立运行，也通过 `module_rossi` 接入聚合壳。Ptilo 独立版运行 `vendor/ptilo` 的 Compose 应用；Flutter 版保留在 `module_ptilo`，由聚合壳装配。开发入口分别为 `task dev:rossi`、`task dev:ptilo` 和 `task dev ENTRY=ptilo`。
