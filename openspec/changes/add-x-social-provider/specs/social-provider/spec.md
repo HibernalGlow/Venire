@@ -37,11 +37,15 @@
 - **THEN** 系统 SHALL 删除本地安全存储和待同步的 X 会话 envelope，并使后续请求返回需要认证
 
 ### Requirement: X 帖子与用户查询
-系统 SHALL 支持按关键词查询帖子、按标识查询用户、读取用户动态，并返回统一的帖子、用户、分页游标和来源信息。
+系统 SHALL 支持按关键词查询帖子、按关键词查询用户、读取用户动态，并返回统一的帖子、用户、分页游标和来源信息。
 
 #### Scenario: 帖子搜索
 - **WHEN** 调用方提交非空关键词和可选分页参数
 - **THEN** 系统 SHALL 返回结构化帖子列表、来源为 X 的平台标识，以及可继续请求下一页的分页信息
+
+#### Scenario: 搜索用户
+- **WHEN** 用户按关键字搜索账号
+- **THEN** 系统 SHALL 返回匹配的用户列表和下一页游标，不得用单条精确账号查询替代
 
 #### Scenario: 用户动态
 - **WHEN** 调用方提交用户标识和可选分页参数
@@ -67,7 +71,7 @@
 - **THEN** 系统 SHALL 返回结果未知状态，并禁止自动重放可能产生重复副作用的动作
 
 ### Requirement: 认证与凭据隔离
-X 连接器 SHALL 将会话凭据限制在 Rust session broker 和安全存储边界内，QuickJS 插件 SHALL NOT 自动读取浏览器 Cookie、宿主 Token、完整 Cookie 字符串或核心数据库。
+X 连接器 SHALL 将会话凭据限制在 Rust session broker、进程内的受信任请求库和安全存储边界内，QuickJS 插件 SHALL NOT 自动读取浏览器 Cookie、宿主 Token、完整 Cookie 字符串或核心数据库。
 
 #### Scenario: 宿主显式注入会话引用
 - **WHEN** 宿主为一次 X 请求显式提供已授权 session reference
@@ -82,7 +86,11 @@ X 连接器 SHALL 将会话凭据限制在 Rust session broker 和安全存储�
 - **THEN** 宿主 SHALL 在受控边界内解析会话，QuickJS 参数 SHALL 不包含 `auth_token`、`ct0` 或完整 Cookie 字符串
 
 ### Requirement: Transport 可替换且结果一致
-系统 SHALL 允许 X 连接器在不改变上层契约的情况下替换外部 CLI、原生 HTTP 或 QuickJS transport，并统一解析数据与错误。
+系统 SHALL 允许 X 连接器在不改变上层契约的情况下升级或替换进程内的原生请求库，并统一解析数据与错误。
+
+#### Scenario: 移动端请求
+- **WHEN** 用户在移动端调用已支持的 X 能力
+- **THEN** 系统 SHALL 复用与桌面相同的请求核心，不依赖独立可执行文件或插件读取浏览器数据
 
 #### Scenario: 切换 transport
 - **WHEN** 宿主将 X transport 从一种实现切换到另一种实现
@@ -102,3 +110,5 @@ X 连接器 SHALL 将会话凭据限制在 Rust session broker 和安全存储�
 #### Scenario: 非产品用途限制
 - **WHEN** 上层尝试把 X 数据用于模型训练、自动化群发或绕过平台风控
 - **THEN** 连接器 SHALL 拒绝该用途，并保留正常查询与用户显式互动的边界
+
+范围外（out of scope）见 X 连接器范围边界。

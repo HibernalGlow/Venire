@@ -2,87 +2,28 @@
 
 ## Context
 
-`venire_source_core` 已有 Native Rust source driver、统一错误和异步边界，可作为新的社交 core 设计参考。现有 `VenireQjsPluginHost` 支持 bundle 加载、异步 `fetch`、`extern` 参数和任务取消。现有 QJS 契约没有浏览器 Cookie 读取、宿主凭据代理或社交写操作确认；Rossi 的 QJS 运行时也主要围绕图站函数与下载任务组织。仓库已有 `flutter_inappwebview` 的 Cookie API 和 `venire_secure_store`，不过本变更不把 WebView 作为认证入口，避免为 Android、iOS、桌面分别维护 Cookie 行为。
-
-`xsh` 已提供 X 网页 Cookie 登录、帖子搜索、用户动态、点赞和关注，并支持 JSON 输出。它是 Go CLI，不能作为 QuickJS bundle 嵌入，也不能在 Android APK 中直接假定存在。
+移动端和桌面共用 Ptilo 的 Rust 路由。xsh 的 core 包已有搜索、动态、点赞和关注实现。现有 QuickJS 图站插件的 extern 会把参数交给插件，不能承担会话管理。
 
 ## Goals / Non-Goals
 
-**Goals:**
-
-- 在 Rust core 形成与 transport 无关的 X 数据模型、动作模型和错误模型。
-- 以 Cookie Editor JSON 导入作为唯一认证入口，导入后由 Rust 会话 broker 统一提供给所有 transport。
-- 移动端和桌面端使用同一条 Rust X transport，避免把 Go CLI 当作移动端运行时依赖。
-- 桌面端可以用受控 `xsh --json` 适配器做开发验证，不能新增第二套登录和 Cookie 提取流程。
-- 让上层只看统一的查询和动作结果，不依赖 `xsh` 的文本输出或退出码细节。
-- 让 QuickJS 保持可选 transport 入口，明确凭据只通过不透明 session reference 由宿主提供，插件不能自行寻找 Cookie。
-- 对无 transport、无会话、同步失败和写操作未知结果给出可诊断状态。
-
-**Non-Goals:**
-
-- 本阶段不把 X GraphQL 全部重写进 Rust，也不把 `xsh` 源码复制进 Venire。
-- 本阶段不把 X 账号 Cookie 传入普通 QuickJS `extern`，不扩展现有图站插件 ABI。
-- 本阶段不为 Android 打包 Go 运行时，也不把浏览器 Cookie 数据库读取能力带入移动端。
-- 本阶段不新增社交 UI、导航项或迁移账本条目。
-- out of scope：Telegram、私信、发帖、回复、书签、媒体上传和 X Developer API。
+只维护一份请求实现和一个 Cookie Editor JSON 导入入口。范围外（out of scope）包括独立 CLI 进程、浏览器数据库提取、WebView 登录、第二套 GraphQL、生产 QuickJS transport、新 UI、Telegram、发帖和私信。
 
 ## Decisions
 
-### 1. Rust core 先定义 `SocialProvider`、`XSessionBroker` 与 `XTransport`
-
-在新的 `core/venire_social_core` crate 中放置框架无关模型和 trait。`XSessionBroker` 负责校验导入的 Cookie Editor JSON、生成不透明 session reference、从安全存储读取会话，并为同步层生成加密 envelope。`SocialProvider` 负责能力描述、查询和动作语义，`XTransport` 只负责一次请求的外部执行与原始结构化结果。解析、字段归一化和错误分类位于 Rust core，避免 Dart、Kotlin、QuickJS 各维护一套 X DTO。
-
-候选方案是把 X 适配放入 `venire_source_core`。该 crate 的实体围绕虚拟书、章节和下载，直接放入社交模型会扩大边界并把内容源与社交数据耦合，因此不选。
-
-### 2. 认证只保留 Cookie Editor JSON 导入
-
-导入端只接受浏览器 Cookie Editor 的 JSON 导出，要求存在 X 会话所需的 `auth_token` 和 `ct0`。导入器只保留标准化字段，原始 JSON 不进入普通设置、日志或内容数据库。会话写入 `venire_secure_store` 对应的安全存储，跨设备同步使用加密 envelope，移动端收到后直接恢复本地 session reference。
-
-候选方案是读取桌面 Chrome/Firefox Cookie 数据库或在应用内嵌 WebView 登录。前者需要维护平台数据库和钥匙串解密，后者需要维护多端 WebView CookieStore 和登录状态，都会产生第二套认证行为，因此不选。
-
-### 3. 移动端优先使用原生 Rust transport
-
-Android 和 iOS 不能依赖桌面 `xsh` 可执行文件。生产请求由 Rust `XTransport` 直接执行，读取 `XSessionBroker` 提供的会话，不让 Flutter 或 QuickJS 持有长期 Cookie。桌面可以复用同一 transport，`xsh --json` 只作为可选的开发诊断适配器。
-
-### 4. QuickJS 只接收不透明 session reference
-
-QuickJS 若要执行 X 请求，必须由宿主提供不透明 session reference 或受控 HTTP capability。插件不能通过文件系统扫描浏览器 Cookie，也不能从普通 `extern` 接收 `auth_token`、`ct0` 或完整 Cookie 字符串。生产默认走 Rust transport，QJS 只承担可替换请求执行和 fixture/parser 实验，不承担认证生命周期。
-
-候选方案是把 Cookie 放进插件配置，再由 QJS bundle 直接调用 X GraphQL。它会把高敏感凭据暴露在插件命名空间，并让 QJS 自己维护认证失效和同步，故不作为默认路径。
-
-### 5. 写操作使用不可重放的动作语义
-
-`like`、`unlike`、`follow`、`unfollow` 每次生成一个动作请求，transport 返回明确成功或失败。超时发生在服务端结果未知时，core 返回 `ResultUnknown`，上层不得自动重试。这样可以避免把点赞/关注重复发送当成普通网络重试。
-
-### 6. 平台能力显式声明，禁止静默降级
-
-只有存在有效 session reference 和可用 Rust transport 时才声明 X 读取和写入能力。导入前、同步失败、会话失效或 transport 不支持某动作时，能力描述和错误结果都要明确标记。不能因为 QuickJS 可用就把未经认证的读请求当作可用，也不能把 native 失败静默改走另一套写入实现。
-
-### 7. 桥接只暴露统一请求
-
-后续 FRB/CLI bridge 只暴露 `x.account`、`x.searchPosts`、`x.searchUsers`、`x.userTimeline`、`x.like`、`x.unlike`、`x.follow`、`x.unfollow` 这类稳定操作。桥接层负责 DTO 编解码、取消和错误传递，不包含 X 查询规则。Flutter UI 通过 Ptilo 的统一后端路由访问，不直接启动进程或调用 QuickJS。
+- vendor/xsh 是 HibernalGlow/xsh 的真实子模块，venire 分支跟踪上游 master 的更新。复用 core、models 及用户时间线解析器，fork 仅补关键词搜用户和受限的进程内入口。
+- Go 以 c-archive 编译，由 Rust 内部适配层链接。Go 没有现成 Rust 绑定，故仅在此处以 C ABI 传递有界请求和结果，调用方负责释放返回内存。上游有等价稳定库接口时退役此层。Flutter 走 PtiloBackendRouter 和 FRB，CMP 走 UniFFI。阻塞调用移到工作线程，通过上下文取消。
+- venire_social_core 统一管理凭据、请求约束、分页、DTO 和错误。Ptilo 的引擎负责按需装配。会话引用只在宿主授权时交出，浏览器导出只进入导入边界。设备安全存储保存解密密钥和会话密文；启用 HTTPS WebDAV 且配置密码时，Rust 使用 WebDAV URL、用户名和密码经 PBKDF2-HMAC-SHA256（600,000 次）派生相同的 X 专用密钥，让其他已配置同一同步账号的设备直接恢复 envelope。密钥本身不上传，只上传认证加密的信封。未配置可派生凭据时使用本机随机密钥，X 会话保持本机可用且不参与跨设备同步。撤销清除本地会话和待同步副本。
+- QuickJS 仅用于契约实验。插件不得获得密钥和 Cookie。原生库不可用时明确报告，禁止切换到插件执行写操作。
+- 互动请求只有明确确认才返回成功。超时、取消或断线造成结果未知时禁止自动重放。所有错误仅跨边界传递固定类别。
 
 ## Risks / Trade-offs
 
-- [xsh 上游使用 X 内部 GraphQL，端点可能失效] → 保留 transport trait、版本探测、JSON fixtures 和明确的 `TransportUnavailable`，不把 xsh 输出格式扩散到 UI。
-- [xsh 只适合桌面运行环境] → 它只作为可选桌面诊断适配器，移动端默认使用同一份 Rust transport。
-- [浏览器 Cookie 属于高敏感凭据] → 不进入 Social DTO、日志、普通 QuickJS `extern` 或 Freya 内容数据库，由 `XSessionBroker` 和安全存储管理。
-- [写操作超时后无法确认平台状态] → 返回 `ResultUnknown`，要求用户显式复核，不自动重放。
-- [QuickJS 与 Rust 的请求模型可能分裂] → QuickJS 只能实现 `XTransport` 适配，不得新增第二套公共 DTO；正式接入前必须通过同一组 Rust fixtures。
-- [现有工作区有大量未提交并行改动] → 新增文件限定在 OpenSpec 工件与独立 social crate/测试目录，不触碰现有 vendor gitlink 和无关改动。
+应用需承载 Go 运行时，按目标 ABI 构建，检查最终链接和移动端体积。X 的非公开接口可能变化，离线测试无法确认真实账号权限。
 
 ## Migration Plan
 
-1. 先合并 OpenSpec 规格、稳定 ID 和设计决策。
-2. 新增纯 Rust 会话模型、Cookie Editor JSON 导入、加密同步 envelope、错误分类和 transport trait。
-3. 接入移动端和桌面端共用的 Rust X transport，导入前保持不可用。
-4. 经 FRB/CLI bridge 接入 Rust connector 和会话导入/同步操作，先提供查询，再提供显式写操作。
-5. 可选接入受控 `xsh --json` 桌面诊断适配器，复用同一份 session reference，不新增登录流程。
-6. 用真实 X 会话做一次搜索、用户动态、点赞和关注验证，记录失败类型与未验证项，禁止记录 Cookie。
-7. 若需要 QuickJS，增加只接受 session reference 的 QJS transport 适配器，该步骤不改变现有图站插件 ABI。
-8. 回滚时移除 connector 注册和 bridge 路由即可，删除安全存储中的 X session，不触碰其他插件会话。
+先固定子模块和接口，验证 Go、Rust 和跨语言链接，再接入 Ptilo 现有生成绑定及安全存储。升级时在 fork 的 venire 分支合并 upstream/master，复跑上述检查后再更新 gitlink。回滚时取消 X 路由和依赖，撤销本地会话。
 
 ## Open Questions
 
-- 加密会话同步应复用现有 Ptilo/Freya 同步 envelope，还是建立只服务凭据的独立密钥包。这个选择不改变本规格的上层操作名。
-- 首个 FRB bridge 应归入现有 `ptilo_bridge`，还是建立独立 `social_bridge` 包。这个选择不改变本规格的上层操作名。
+真实账号可用性、移动端启动和已授权设备的同步验收仍需实测。

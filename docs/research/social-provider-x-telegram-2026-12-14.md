@@ -17,18 +17,18 @@
 
 | 平台 | 结论 | 说明 |
 | --- | --- | --- |
-| Telegram | **选择 tgcli 的公开凭据，Ptilo 内嵌 Rust Provider** | 在 `vendor/ptilo/rust` 内直接使用 grammers，实现个人账号登录、聊天/消息搜索读取与发送。tgcli 是功能参考和凭据来源，不把其 CLI 当运行依赖 |
+| Telegram | **Ptilo Rust 内嵌 tgcli fork library** | Fork 提供 MTProto library，Ptilo 通过异步生成绑定实现个人账号登录、聊天/消息搜索读取与文本发送，不运行 CLI 子进程 |
 | X 读（时间线/书签/单帖/列表/长文/News） | **可行，现成** | `tweetctl` web session |
 | X 搜索 / 作者主页 / 作者历史 | **可行，需小改** | fork `tweetctl`，`web.rs` 已是通用 GraphQL 客户端 |
 | X 互动（赞/藏/回复） | **可行，需接线** | web 后端已实现（`feed.rs:116`），只是 CLI 未接 |
 
-**一句话**：X 的 cookie-only 路线由另一任务推进。Telegram 采用 `vendor/ptilo/rust` 内嵌 grammers 的原生 Provider。参考 tgcli 已验证的功能与公开凭据，不再要求用户安装外部 CLI。此举解决集成形态，不改变 Telegram 条款要求应用拥有自己的 `api_id`。
+**接入边界**：X 与 Telegram 分别实现，各自管理认证、数据模型和后端入口。X 的 cookie-only 路线由另一任务推进。Telegram 采用 Ptilo Rust 内嵌 tgcli fork library，不运行外部 CLI。共享凭据仍有 Telegram 条款与长期可用性风险。
 
 ---
 
 ## 1. Telegram：个人账号通过 Ptilo Rust Provider 接入
 
-`api_id` 与 `api_hash` 仍是 MTProto 用户授权所需参数。用户已决定不自行申请，采用 tgcli 源码公开的凭据。Ptilo 会在 Rust workspace 直接创建 grammers 客户端，不运行 tgcli 子进程，也不把 CLI 的命令行与 JSON 输出作为应用内部契约。
+`api_id` 与 `api_hash` 仍是 MTProto 用户授权所需参数。用户已决定不自行申请，采用 tgcli 源码公开的凭据。Ptilo Rust workspace 通过 tgcli fork 的 `tgcli-embedded` library 调用客户端，不运行 tgcli 子进程，也不把 CLI 命令行与 JSON 输出作为应用内部契约。
 
 ### 1.1 事实链
 
@@ -210,24 +210,17 @@ if !client.is_authorized().await? {
 - **可直连 raw TL**：`Client::invoke` 能调任何官方 API 方法，`tl::types` 暴露完整原始返回。
 - **feature flags**：`markdown` / `html` / `proxy` / `parse_invite_link`。`proxy` 与 ADR-0010 的直连策略对齐。
 
-### 1.5 `dgrr/tgcli`：已 fork 为 Venire vendor 子模块
+### 1.5 `dgrr/tgcli`：fork 后作为 Rust library 内嵌
 
-当前源码在 `src/tg/mod.rs:9-10` 定义了：
+2026-12-14 已将 `dgrr/tgcli` fork 到 `HibernalGlow/tgcli`，并以 `venire` 分支维护。fork 新增 `tgcli-embedded` library target，向 Ptilo 提供手机号验证码与 2FA 登录、会话查询、消息搜索/历史、文本发送及安全会话存储 API。CLI 继续作为独立 binary，并复用 library 中的协议连接与登录验证码请求能力。
 
-```rust
-pub const API_ID: i32 = 32529142;
-pub const API_HASH: &str = "cf7543485b4c077f67423f57fe42911f";
-```
+用户已选择使用 fork 源码中已有的公开共享 App 凭据。报告不复述凭据值，也不将它描述成 Telegram 官方发布或认可。Telegram API Terms 要求应用取得自己的 `api_id`，官方文档说明公开示例 ID 仅适合测试，并警告非官方客户端账号会受到观察。将共享凭据编入 Ptilo 可能触发 `API_ID_PUBLISHED_FLOOD`、限流、登录失败或账号限制。用户接受这项自用风险，正式分发与长期可用性仍未验证。
 
-`tgcli` 支持手机号、验证码和 2FA 登录，会话与消息读取、聊天/消息搜索、发送，且提供 JSON 与 JSONL 输出。源码 `Cargo.toml` 目前只声明了 `[[bin]]`，没有 `lib` target；其命令、App 存储、输出与 MTProto 实现耦合，因此它不能直接作为 Rust library dependency 被 Ptilo 调用。
+Ptilo Rust engine 通过 Ptilo 子模块内的 `vendor/tgcli` Cargo path 依赖嵌入 `tgcli-embedded`，确保独立检出 Ptilo 时也能解析依赖，不启动 CLI 子进程，也不解析 CLI 输出。Venire 当前同时保留根级 `vendor/tgcli` 源码入口与 Ptilo 内部依赖指针，两者都指向 fork 的 `venire` 分支同一修订。Telegram service 位于 `vendor/ptilo/rust/crates/ptilo-engine/src/telegram.rs`，经 FRB 与 Gobley/UniFFI 独立异步入口提供认证、聊天列表/搜索、消息搜索/历史、文本发送和退出。session 放在 Ptilo 私有数据目录；Flutter 与 CMP 适配层只调用生成绑定。
 
-2026-12-14 已将 `dgrr/tgcli` fork 到 `HibernalGlow/tgcli`，并在 Venire 主仓注册为 `vendor/tgcli` Git submodule。`venire` 分支初始指向上游 `main` 提交 `f7686add1def02487e43e85beb165ba7b076c796`，没有改动上游源码。`.gitmodules` 跟踪 `venire` 分支。
+由于 grammers session 与 Ptilo 数据库使用的 SQLite native link 声明冲突，Ptilo workspace 增加兼容 crate，将 session SQLite 链接转接到现有 `libsqlite3-sys`，保持原有 grammers session 格式。用户的 Telegram 会话与消息数据不进入 QuickJS 配置，当前也没有将 Telegram 消息暴露给 QuickJS 插件。
 
-用户已选择接受这组公开凭据。此处不把它称为 Telegram 官方发布或认可的凭据，也没有确认凭据注册归属。Telegram API Terms 要求应用取得自己的 `api_id`，官方文档也说明公开示例 ID 仅适合测试，并警告非官方客户端账号会受到观察。把相同凭据编进 Ptilo 可能遭遇 `API_ID_PUBLISHED_FLOOD`、限流、登录失败或账号限制。该风险在当前选择中由用户明确接受，仍须作为发布风险公开记录。
-
-**架构决定**：不启动外部 `tgcli` 子进程。目标是在框架无关的 Ptilo Rust core 中使用 grammers，并以独立的 `TelegramProvider` 暴露授权、聊天列表/搜索、消息读取/搜索、发送和会话状态。`vendor/tgcli` 目前是 fork 源码子模块，尚无 Ptilo Cargo 依赖，也尚未改造成 library target。集成阶段再决定从该 fork 提取复用模块，或直接用当前维护的 grammers 版本重写 Provider；不把 CLI 命令行或 JSON 输出作为应用内部契约。
-
-采用内嵌而非子进程的原因：Ptilo 已有 Rust core 和 Flutter → Rust 异步 FRB 路由；内嵌可省去用户安装 CLI、进程生命周期与跨平台分发、TTY 登录和 CLI JSON 兼容层，也让 QuickJS 插件只调用宿主能力，不接触账号 session 或凭据。相应代价是 Ptilo 自己维护登录状态机、数据库 schema、同步、错误分类与 flood-wait 退避。
+内嵌的取舍是省去 CLI 安装、进程生命周期、跨平台 binary 分发与 JSON 协议维护，同时要求 Ptilo 自己维护登录状态、错误分类、会话安全与绑定。后续若让 QuickJS 插件调用 Telegram，应通过受控的 Rust Host API 明确授权，不把 MTProto client 或 session 暴露给脚本。
 
 ### 1.6 `gotd/cli`：未选的独立进程备选
 
@@ -235,29 +228,13 @@ pub const API_HASH: &str = "cf7543485b4c077f67423f57fe42911f";
 
 它与 tgcli 一样，使用的是第三方客户端应用凭据。tgcli 的公开源码凭据与 gotd Release 中维护者注入的凭据在可见性和分发方式上不同，但两者都不能让 Ptilo 的合规责任自动消失。当前已选择内嵌 Rust Provider，因此 gotd/cli 不进入接入路径。
 
-**证据状态**：源码核对覆盖到 tgcli 的登录、搜索、发送、JSON 输出及 Cargo target；本轮未登录真实账号、未发送消息、未测 flood wait 与跨平台编译。grammers 版本和平台支持须在实现阶段实测。
+**证据状态**：源码与离线验证已覆盖 library 和 CLI 构建、Ptilo Rust 合约测试、FRB/Dart 路由测试、Android arm64 Rust 构建、Android/JVM suspend 绑定编译，以及在嵌套依赖路径调整后的 `cargo check --locked -p ptilo-engine`。未使用真实账号登录或发送消息，未验证服务端搜索结果、权限边界、flood wait、正式发布凭据或真实设备运行。完整 Gradle 构建被现有 `upstream/pipixiv` 源文件检查阻塞。
 
-### 1.7 Telegram Rust Provider 落点
+### 1.7 当前接入边界
 
-Ptilo 功能代码应落在 `vendor/ptilo/rust/` 子模块中，按“先子后主”维护。建议在该 Rust workspace 内新增独立 `ptilo-telegram` crate，再由 `ptilo-engine` 与 `ptilo-frb` 暴露调用。它保持 Telegram 独立接入，不要求和 X 共享 Provider、账号状态或内部模型。`vendor/tgcli` 只作为已 fork 的源码依赖候选，后续若被 Cargo 直接依赖，必须先解决 library target、旧版依赖与 Ptilo 独立构建缺少兄弟子模块的问题。
+Telegram 作为独立 Ptilo 接入，不与 X 共用账号状态或 provider 模型。首期覆盖个人账号登录、会话列表/搜索、消息搜索/历史、文本发送与退出。Bot API、tdata、媒体传输、实时 daemon、群组管理和 QuickJS 暴露均不在本轮范围内。Rust session 及消息数据保留在 Ptilo 私有域；任何未来脚本入口都应经 Rust Host API 并定义操作授权。
 
-```text
-vendor/ptilo/rust/crates/ptilo-telegram/
-  provider.rs                     # TelegramProvider 与公开异步操作
-  auth.rs                         # 手机号、验证码、2FA 登录状态机
-  session.rs                      # MTProto 授权密钥的安全持久化
-  client.rs                       # grammers client/session 创建及请求封装
-  sync.rs                         # 增量拉取、checkpoint、退避
-  search.rs                       # 本地索引与 Telegram API 搜索
-  models.rs                       # Chat / Message / User / Media DTO
-```
-
-- QuickJS 插件通过 Ptilo Rust Host API 调用 Telegram 操作，不直接运行 grammers、不保存 API 凭据或 session。
-- `api_id` 与 `api_hash` 留在 Rust crate 的受控配置层，不暴露给 Dart、QuickJS、CLI 输出或日志。代码库接受它们会出现在公开源代码和构建产物中。
-- Session 是可接管账号的敏感凭据，需按账户隔离存储、限制文件权限，并明确登出与删除行为。
-- 消息读取、搜索、发送、媒体下载都走异步 Rust API；发送操作须提供显式用户意图和目标确认，避免插件隐式发信。
-- 媒体读取复用 ADR-0020 的 `DownloadTransport` / `DownloadStorageSink`。
-- Telegram 官方条款禁止将 Telegram 数据用于 AI/ML 模型训练；任何摘要、翻译或自动标签功能必须单独核对这一限制。官方条款也要求可访问频道内容的客户端支持官方赞助消息。
+实现和验证细节由 `openspec/changes/add-ptilo-telegram-client/` 跟踪。代码与构建通过不代表共享凭据获得 Telegram 官方认可，也不代表真实账号流程已验证。
 
 ---
 
@@ -503,52 +480,13 @@ X 的认证请求需要 `x-client-transaction-id` 头。这个 crate 从 x.com �
 
 ---
 
-## 4. 与现有架构的落点
+## 4. 两个平台的独立接入边界
 
-### 4.1 已有可复用的东西
+Telegram 归 Ptilo Rust backend，由 `tgcli-embedded` 提供 MTProto 会话和请求，Ptilo service 负责应用侧状态、session 私有存储、错误映射及 FRB/UniFFI 异步入口。它不复用 X 的账户状态、认证材料、DTO 或 provider trait。
 
-| 现有资产 | 路径 | 对 Social Provider 的用处 |
-| --- | --- | --- |
-| `NativeSourceDriver` trait | `core/venire_source_core/src/source_driver.rs` | 形态可参考，但**语义不匹配**：它是「搜索→虚拟书→章节页」的漫画模型 |
-| `DownloadTransport` / `DownloadStorageSink` | `core/venire_source_core/src/download_transport.rs`、`storage_sink.rs` | **直接复用**。Telegram 媒体、X 图片视频都走这套 |
-| `ExportProjector` | `core/venire_source_core/src/export_projector.rs` | 零拷贝导出，媒体归档可直接用 |
-| `TimelineBucketer` | `core/venire_timeline_core/src/bucketer.rs` | **直接复用**。`TimelineItemInput` 已有 `source_key` / `artist_key` / `published_at_ms` / `bookmarked_at_ms` |
-| `UnifiedSearchProvider` | `core/venire_cli_core/src/capability.rs` | CLI 侧统一搜索，社交源可作新 Provider 接入 |
-| Freya 数据根 | `openspec/specs/shared-data/spec.md` | Session、缓存、下载的落点，项目隔离已有规格 |
+X 连接器由另一项工作单独维护。Venire 的 `core/venire_social_core`、X Cookie broker 与 X DTO 属于 X 的实现，不作为 Telegram 接入的依赖。两个平台若未来需要在 UI 中并列展示，应由上层显式组合各自能力，不要求底层共享统一模型。
 
-### 4.2 需要新增的
-
-`NativeSourceDriver` 装不下社交源。它的 `search` 返回 `SourceFeedPage`（虚拟书列表），`resolve_chapter_pages` 返回 `Vec<SourcePage>`（图片页）。社交模型需要帖子、作者、互动、书签、媒体附件。
-
-建议新增 `core/venire_social_core`：
-
-```rust
-// provider.rs
-#[async_trait]
-pub trait SocialProvider: Send + Sync {
-    fn descriptor(&self) -> SocialProviderDescriptor;
-    async fn account(&self) -> SocialResult<SocialAccount>;
-    async fn feed(&self, req: FeedRequest) -> SocialResult<SocialFeedPage>;
-    async fn search(&self, req: SocialSearchRequest) -> SocialResult<SocialFeedPage>;
-    async fn post(&self, id: &str) -> SocialResult<SocialPost>;
-    async fn author(&self, handle: &str) -> SocialResult<SocialAuthor>;
-    async fn author_posts(&self, req: AuthorFeedRequest) -> SocialResult<SocialFeedPage>;
-    async fn bookmarks(&self, req: BookmarkRequest) -> SocialResult<SocialFeedPage>;
-    async fn media(&self, post_id: &str) -> SocialResult<Vec<SocialMediaRef>>;
-}
-```
-
-`SocialPost` 要能同时装下 Telegram 消息和 X 帖子：`id`、`author`、`text`、`created_at_ms`、`edited_at_ms`、`reply_to`、`media: Vec<SocialMediaRef>`、`metrics`、`source_key`。
-
-**注意**：`TimelineItemInput` 已经够用，`SocialPost` 应能无损映射到它，这样时间线分桶零成本复用。
-
-### 4.3 规格与账本
-
-按 AGENTS.md 第 8 节，这是 `FEATURE` + `INTEGRATION` 变更：
-
-- 需要 `openspec new change` 建 change（禁止手写 change 目录）
-- 影响 `shared-data`（Session/缓存落点）与新增 `social-provider` capability
-- 不需要动 `.design`（无视觉变更）
+本轮 Telegram 工件在 `openspec/changes/add-ptilo-telegram-client/`，包含 Ptilo Telegram 行为与 Venire Rust-first 异步路由契约。没有视觉改动，因此未修改 `venire.DESIGN`。
 
 ---
 
@@ -559,8 +497,8 @@ pub trait SocialProvider: Send + Sync {
 1. `tweetctl` 的 `--json` 实际输出结构。`SCHEMA.md` 给了 envelope 和字段语义，但没有完整样本。**接入前必须实跑一次抓真实 JSON**。
 2. `tweetctl` 的 web session 在 X 侧的实际存活时长。README 提到会过期、需要重新粘贴，但没说典型寿命。
 3. **fork 后 `Operation::Search` 能否真的用 web cookie 打通**。placeholder.json 里有 `SearchTimeline` 的 queryId 和 variables 结构，但没实测过 X 是否对 web session 放行搜索端点。**这是路线 C 的核心假设，必须先验证。**
-4. `grammers-client` 在 Venire 目标平台（macOS / Windows / Android）的实际编译与运行。
-5. **grammers 内嵌 Provider 的登录、存储与多端运行行为**。本轮只核对 tgcli 的源代码，未实现 Ptilo Provider。
+4. **真实 Telegram 账号授权、搜索、历史读取与文本发送**，包括 flood wait、账号限制和服务端权限行为。
+5. Windows 目标构建与各桌面平台真实运行；本轮已完成 Android arm64 Rust 构建及 Android/JVM 绑定编译，完整 Gradle 构建仍受 `upstream/pipixiv` 检查阻塞。
 6. `gallery-dl-rs` 的 X 登录态提取。README 自己说未验证。如果 tweetctl 能覆盖媒体下载，这个依赖可以整个跳过。
 7. 公开共享 api_id 的可用性与账号风险。官方文档警告公开示例凭据不适合发布给终端用户，实际对 tgcli 所用凭据的影响范围没有公开数据。
 8. X web GraphQL 读端点是否强制 `x-client-transaction-id`。tweetctl 没有这个头却能工作，说明读端点可能不强制。但 X 随时可能收紧，这决定方案寿命。
@@ -569,11 +507,11 @@ pub trait SocialProvider: Send + Sync {
 
 ## 6. 建议的执行顺序
 
-0. **建立 Telegram Provider 规格**。定义账号授权、session 安全存储、聊天/消息搜索读取、发送、异步 FRB 路由与 QuickJS Host 能力边界。
+0. **Telegram Ptilo 接入已实现并写入 OpenSpec change**。若后续增加 QuickJS 入口，先定义受控 Rust Host API 与授权边界。
 1. **验证路线 C 的核心假设**。拿一份真实 web cookie，手工打一次 `SearchTimeline` GraphQL 请求，确认 X 放行。这是整个 X 方案的地基。
 2. **X 薄 Provider**。先只做现成的 6 个命令（feed / bookmarks / tweet / list / article / news），跑通 `--json` → 统一模型 → `TimelineBucketer`。
 3. **fork tweetctl 补搜索和作者主页**。按 ADR-0003「先子后主」在 `venire` 分支提交。
 4. **媒体下载统一走 `DownloadTransport`**，不新造轮子。
-5. **跨平台编译与凭据风险仍待验证**。检查 grammers 在 Venire/Ptilo 各目标平台的编译和网络运行，不宣称共享凭据获得 Telegram 官方许可。
+5. **继续补目标平台与账号验证**。验证 Windows 构建、真实账号授权和只读操作；真实发送单独显式确认。共享凭据仍不代表 Telegram 官方认可。
 
 不要反过来。先自研 X 是最容易烂尾的顺序。
