@@ -764,3 +764,60 @@ entries:
     sources:
       - openspec/changes/add-x-social-provider/specs/social-provider/spec.md
     note: 本变更限定为查询、点赞和关注；未支持动作与风控绕过拒绝语义待桥接验证。
+
+  # ---------- Unified Native Plugin Host ----------
+  - id: contract.plugin_host.generated_bridge
+    capability: backend-contracts
+    requirement: 插件宿主经生成绑定异步访问
+    design: null
+    owner: root
+    status: unknown
+    sources:
+      - openspec/changes/unified-plugin-host/specs/backend-contracts/spec.md
+      - docs/adr/0031-unified-rust-go-native-plugin-host.md
+    note: 提案阶段；FRB 宿主接线、错误映射及非阻塞调用待实现验证。
+
+  - id: contract.plugin_host.driver_lifecycle
+    capability: backend-contracts
+    requirement: 插件驱动遵循统一调用与生命周期契约
+    design: null
+    owner: root
+    status: unknown
+    sources:
+      - openspec/changes/unified-plugin-host/specs/backend-contracts/spec.md
+      - docs/adr/0031-unified-rust-go-native-plugin-host.md
+    note: 提案阶段；Rust 与 Go 驱动帧兼容、取消和逆序清理待测试。
+
+  - id: feature.plugin_host.registration_dispatch
+    capability: module-integration
+    requirement: 插件能力由根级宿主注册与分发
+    design: null
+    owner: root
+    status: unknown
+    sources:
+      - openspec/changes/unified-plugin-host/specs/module-integration/spec.md
+      - docs/adr/0031-unified-rust-go-native-plugin-host.md
+    note: 提案阶段；统一 App 插件装配、依赖门控与失败隔离待实现验证。
+
+  - id: contract.plugin_host.legacy_coexistence
+    capability: module-integration
+    requirement: 现有脚本与原生源接入保持边界
+    design: null
+    owner: root
+    status: unknown
+    sources:
+      - openspec/changes/unified-plugin-host/specs/module-integration/spec.md
+      - flutter/packages/venire_source_contracts/lib/src/qjs_plugin_host.dart
+      - core/venire_source_core/src/source_driver.rs
+    note: 提案阶段；QuickJS 凭据隔离和 NativeSource 路由回归待跑。
+
+  - id: contract.distribution.native_plugin_packaging
+    capability: distribution
+    requirement: 原生插件随应用构建与签名分发
+    design: null
+    owner: root
+    status: unknown
+    sources:
+      - openspec/changes/unified-plugin-host/specs/distribution/spec.md
+      - docs/adr/0031-unified-rust-go-native-plugin-host.md
+    note: 提案阶段；Android ABI、iOS 签名和移动端无运行时下载路径待构建验证。
