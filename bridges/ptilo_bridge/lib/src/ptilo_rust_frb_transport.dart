@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:meta/meta.dart' show visibleForTesting;
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
@@ -235,7 +236,9 @@ final class PtiloRustFrbTransport implements PtiloCoreTransport {
         method: method,
         paramsJson: jsonEncode(rpcParams),
       );
-      final decoded = jsonDecode(raw);
+      final decoded = method == 'telegram.messages.image'
+          ? await decodeTelegramImageResponse(raw)
+          : jsonDecode(raw);
       if (decoded is Map<String, Object?> && decoded['ok'] == false) {
         final err = decoded['error'] as Map<String, Object?>?;
         final code = (err?['code'] as String?) ?? 'RUST_FRB_ERROR';
@@ -295,3 +298,14 @@ final class PtiloRustFrbTransport implements PtiloCoreTransport {
     }
   }
 }
+
+/// Decode private image data outside the UI isolate. No URL or disk cache.
+@visibleForTesting
+Future<Object?> decodeTelegramImageResponse(String raw) => Isolate.run(() {
+  final response = jsonDecode(raw) as Map<String, Object?>;
+  if (response['ok'] == true) {
+    final data = response['data'] as Map<String, Object?>;
+    data['bytes'] = base64Decode(data['bytes'] as String);
+  }
+  return response;
+});

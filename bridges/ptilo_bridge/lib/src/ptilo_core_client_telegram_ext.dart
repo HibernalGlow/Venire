@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'ptilo_bridge_models.dart';
 import 'ptilo_core_client.dart';
 
@@ -66,6 +68,24 @@ extension PtiloCoreClientTelegramExt on PtiloCoreClient {
     if (beforeMessageId != null) 'beforeMessageId': beforeMessageId,
     if (limit != null) 'limit': limit,
   });
+
+  Future<Uint8List> telegramMessageImage(
+    int chatId,
+    int messageId, {
+    required bool full,
+  }) async {
+    final data = await _telegram('messages.image', {
+      'chatId': chatId,
+      'messageId': messageId,
+      'full': full,
+    });
+    final bytes = data['bytes'];
+    if (bytes is Uint8List && bytes.isNotEmpty) return bytes;
+    throw const PtiloBridgeError(
+      code: 'TELEGRAM_INVALID_RESPONSE',
+      message: 'Image unavailable',
+    );
+  }
 
   Future<Map<String, Object?>> telegramSendText(int chatId, String text) =>
       _telegram('messages.send', {'chatId': chatId, 'text': text});
