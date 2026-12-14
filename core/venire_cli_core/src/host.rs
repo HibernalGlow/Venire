@@ -166,6 +166,11 @@ impl CliHost {
                 }
                 if spec.kind == ArgKind::Boolean {
                     arg = arg.action(ArgAction::SetTrue);
+                } else if spec.kind == ArgKind::StringList {
+                    arg = arg.action(ArgAction::Append);
+                    if spec.required && spec.default_value.is_none() {
+                        arg = arg.required(true);
+                    }
                 } else {
                     if spec.required && spec.default_value.is_none() {
                         arg = arg.required(true);
@@ -300,6 +305,33 @@ fn extract_args_to_json(desc: &CommandDescriptor, matches: &ArgMatches) -> CliRe
                     map.insert(spec.name.to_string(), Value::String(raw.clone()));
                 }
             }
+            ArgKind::StringList => {
+                let items: Vec<Value> = matches
+                    .get_many::<String>(spec.name)
+                    .map(|vals| vals.map(|s| Value::String(s.clone())).collect())
+                    .unwrap_or_default();
+                if !items.is_empty() {
+                    map.insert(spec.name.to_string(), Value::Array(items));
+                }
+            }
+            ArgKind::Json => {
+                if let Some(raw) = matches.get_one::<String>(spec.name) {
+                    let json_text = if let Some(file_path) = raw.strip_prefix('@') {
+                        std::fs::read_to_string(file_path.trim()).map_err(|e| {
+                            CliError::InvalidArgument(format!(
+                                "读取 {} JSON 文件失败: {e}",
+                                spec.name
+                            ))
+                        })?
+                    } else {
+                        raw.clone()
+                    };
+                    let parsed: Value = serde_json::from_str(&json_text).map_err(|e| {
+                        CliError::InvalidArgument(format!("{} 必须为合法 JSON: {e}", spec.name))
+                    })?;
+                    map.insert(spec.name.to_string(), parsed);
+                }
+            }
         }
     }
     Ok(Value::Object(map))
@@ -391,5 +423,98 @@ mod tests {
             .run_with_args(["demo", "--format", "json", "search", "landscape"])
             .await;
         assert_eq!(code_standalone, 0);
+    }
+
+    struct MultiHandler;
+    const MULTI_ARGS: &[ArgSpec] = &[
+        ArgSpec::option("tags", "tag", "可重复标签", ArgKind::StringList),
+        ArgSpec::option("payload", "payload", "JSON 载荷", ArgKind::Json),
+    ];
+
+    #[async_trait]
+    impl CommandHandler for MultiHandler {
+        fn descriptor(&self) -> CommandDescriptor {
+            CommandDescriptor {
+                id: "demo.batch",
+                namespace: "demo",
+                path: &["batch"],
+                summary: "多值与 JSON 参数测试",
+                args: MULTI_ARGS,
+                permissions: Permissions::RemoteWrite,
+                streaming: false,
+                output_schema: json!({"type": "object"}),
+            }
+        }
+
+        async fn execute(
+            &self,
+            ctx: &RuntimeContext,
+            input: Value,
+            _sink: &dyn OutputSink,
+        ) -> CliResult<Value> {
+            assert!(
+                ctx.profile
+                    .ptilo_dictionaries_dir
+                    .ends_with(".freya/shared/dictionaries/ptilo")
+            );
+            assert!(
+                ctx.profile
+                    .ptilo_tag_user_db_path
+                    .ends_with(".freya/projects/ptilo/database/ptilo_tag_user.db")
+            );
+            assert!(
+                ctx.profile
+                    .ptilo_agent_ops_db_path
+                    .ends_with(".freya/projects/ptilo/database/ptilo_agent_ops.db")
+            );
+            assert_eq!(input["tags"], json!(["a", "b"]));
+            assert_eq!(input["payload"]["k"], json!(1));
+            Ok(input)
+        }
+    }
+
+    struct MultiModule;
+    impl CliModule for MultiModule {
+        fn name(&self) -> &'static str {
+            "demo"
+        }
+        fn about(&self) -> &'static str {
+            "demo"
+        }
+        fn handlers(&self) -> Vec<Box<dyn CommandHandler>> {
+            vec![Box::new(MultiHandler)]
+        }
+    }
+
+    #[tokio::test]
+    async fn string_list_json_args_and_profile_dict_paths_work() {
+        let tmp = std::env::temp_dir().join(format!("cli_core_test_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let mut host = CliHost::new("venire", "Venire CLI", "0.1.0");
+        host.mount_module(Box::new(MultiModule), MountMode::Namespaced);
+        let catalog = host.export_schema_catalog();
+        assert_eq!(
+            catalog["commands"][0]["permissions"],
+            json!("remote_write")
+        );
+        let code = host
+            .run_with_args([
+                "venire",
+                "--format",
+                "json",
+                "--freya-root",
+                tmp.to_str().unwrap(),
+                "demo",
+                "batch",
+                "--tag",
+                "a",
+                "--tag",
+                "b",
+                "--payload",
+                r#"{"k":1}"#,
+            ])
+            .await;
+        assert_eq!(code, 0);
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

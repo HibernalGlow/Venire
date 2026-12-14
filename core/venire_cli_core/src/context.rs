@@ -18,6 +18,9 @@ pub struct VenireProfile {
     pub data_dir: PathBuf,
     pub ptilo_db_path: PathBuf,
     pub ptilo_room_db_path: PathBuf,
+    pub ptilo_dictionaries_dir: PathBuf,
+    pub ptilo_tag_user_db_path: PathBuf,
+    pub ptilo_agent_ops_db_path: PathBuf,
     pub legacy_ptilo_roots: Vec<PathBuf>,
     pub rossi_db_dir: PathBuf,
     pub shared_downloads_dir: PathBuf,
@@ -57,11 +60,25 @@ impl VenireProfile {
             .map(|s| s.trim())
             .filter(|s| !s.is_empty())
             .map(PathBuf::from);
+        let has_ptilo_db_override = ptilo_db_override.is_some() || env_ptilo_db.is_some();
         let ptilo_db_path = ptilo_db_override
             .map(Path::to_path_buf)
             .or(env_ptilo_db)
-            .unwrap_or_else(|| ptilo_db_dir.join("ptilo_rust.db"));
+            .unwrap_or_else(|| layout.ptilo_rust_db_path());
         let ptilo_room_db_path = ptilo_db_dir.join("ptilo_room.db");
+        let ptilo_dictionaries_dir = layout.shared_ptilo_dictionaries_dir();
+        let (ptilo_tag_user_db_path, ptilo_agent_ops_db_path) = if has_ptilo_db_override {
+            let parent = ptilo_db_path.parent().unwrap_or(&ptilo_db_dir);
+            (
+                parent.join("ptilo_tag_user.db"),
+                parent.join("ptilo_agent_ops.db"),
+            )
+        } else {
+            (
+                layout.ptilo_tag_user_db_path(),
+                layout.ptilo_agent_ops_db_path(),
+            )
+        };
         let legacy_ptilo_roots = legacy_ptilo_app_roots(platform, &env);
         let rossi_db_dir = layout.project_database_dir(PROJECT_ROSSI);
         let shared_downloads_dir = layout.shared_downloads_dir();
@@ -72,6 +89,9 @@ impl VenireProfile {
             freya_root,
             ptilo_db_path,
             ptilo_room_db_path,
+            ptilo_dictionaries_dir,
+            ptilo_tag_user_db_path,
+            ptilo_agent_ops_db_path,
             legacy_ptilo_roots,
             rossi_db_dir,
             shared_downloads_dir,

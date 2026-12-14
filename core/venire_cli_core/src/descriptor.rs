@@ -8,6 +8,7 @@ pub enum Permissions {
     ReadOnly,
     LocalFsWrite,
     Network,
+    RemoteWrite,
     Destructive,
 }
 
@@ -19,6 +20,8 @@ pub enum ArgKind {
     Integer,
     Boolean,
     Path,
+    StringList,
+    Json,
 }
 
 impl ArgKind {
@@ -27,6 +30,8 @@ impl ArgKind {
             ArgKind::String | ArgKind::Path => "string",
             ArgKind::Integer => "integer",
             ArgKind::Boolean => "boolean",
+            ArgKind::StringList => "array",
+            ArgKind::Json => "object",
         }
     }
 }
@@ -129,6 +134,9 @@ impl CommandDescriptor {
                 "type".to_string(),
                 Value::String(arg.kind.json_schema_type().to_string()),
             );
+            if arg.kind == ArgKind::StringList {
+                prop.insert("items".to_string(), json!({ "type": "string" }));
+            }
             prop.insert(
                 "description".to_string(),
                 Value::String(arg.help.to_string()),

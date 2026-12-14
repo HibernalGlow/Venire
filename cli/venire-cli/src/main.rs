@@ -49,6 +49,17 @@ mod tests {
         assert!(ids.contains(&"ptilo.backup.import"));
         assert!(ids.contains(&"ptilo.sync.status"));
         assert!(ids.contains(&"ptilo.sync.run"));
+        assert!(ids.contains(&"ptilo.tags.lookup"));
+        assert!(ids.contains(&"ptilo.tags.search"));
+        assert!(ids.contains(&"ptilo.tags.translate"));
+        assert!(ids.contains(&"ptilo.tags.resolve"));
+        assert!(ids.contains(&"ptilo.dictionary.status"));
+        assert!(ids.contains(&"ptilo.dictionary.import"));
+        assert!(ids.contains(&"ptilo.dictionary.rollback"));
+        assert!(ids.contains(&"ptilo.bookmarks.list"));
+        assert!(ids.contains(&"ptilo.bookmarks.inspect"));
+        assert!(ids.contains(&"ptilo.bookmarks.organize"));
+        assert!(ids.contains(&"ptilo.bookmarks.ops.rollback"));
         assert!(ids.contains(&"cross.search"));
         assert!(ids.contains(&"cross.library.scan"));
         assert!(ids.contains(&"cross.task.list"));
@@ -58,6 +69,20 @@ mod tests {
             "venire_cli_host_test_{}",
             std::process::id()
         ));
+        let dict_code = build_host()
+            .run_with_args([
+                "venire",
+                "--format",
+                "json",
+                "--freya-root",
+                tmp_freya.to_str().unwrap(),
+                "ptilo",
+                "dictionary",
+                "status",
+            ])
+            .await;
+        assert_eq!(dict_code, 0);
+
         let _ = std::fs::remove_dir_all(&tmp_freya);
 
         let code = build_host()
@@ -102,6 +127,20 @@ mod tests {
             .await;
         assert_eq!(storage_code, 0);
 
+        let dict_code = build_host()
+            .run_with_args([
+                "venire",
+                "--format",
+                "json",
+                "--freya-root",
+                tmp_freya.to_str().unwrap(),
+                "ptilo",
+                "dictionary",
+                "status",
+            ])
+            .await;
+        assert_eq!(dict_code, 0);
+
         let _ = std::fs::remove_dir_all(&tmp_freya);
     }
 
@@ -121,7 +160,7 @@ mod tests {
             },
         );
         runtime
-            .dispatch(VenireEvent::AccountSync(AccountSyncEvent::UpsertAccount {
+            .dispatch(VenireEvent::AccountSync(AccountSyncEvent::RegisterAccount {
                 profile: AccountProfile {
                     account_id: "cli:1".into(),
                     display_name: "CLI User".into(),
