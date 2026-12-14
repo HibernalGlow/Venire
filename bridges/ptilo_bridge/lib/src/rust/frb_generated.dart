@@ -71,7 +71,7 @@ class PtiloRustLib
   String get codegenVersion => '2.12.0';
 
   @override
-  int get rustContentHash => 411845267;
+  int get rustContentHash => 719081801;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -122,6 +122,11 @@ abstract class PtiloRustLibApi extends BaseApi {
     required String worksJson,
     required String filterJson,
     required bool aiTagAssist,
+  });
+
+  Future<String> crateApiPtiloFrbTelegram({
+    required String method,
+    required String paramsJson,
   });
 }
 
@@ -433,6 +438,40 @@ class PtiloRustLibApiImpl extends PtiloRustLibApiImplPlatform
         debugName: "ptilo_frb_secondary_filter_json",
         argNames: ["worksJson", "filterJson", "aiTagAssist"],
       );
+
+  @override
+  Future<String> crateApiPtiloFrbTelegram({
+    required String method,
+    required String paramsJson,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(method, serializer);
+          sse_encode_String(paramsJson, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 11,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiPtiloFrbTelegramConstMeta,
+        argValues: [method, paramsJson],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPtiloFrbTelegramConstMeta => const TaskConstMeta(
+    debugName: "ptilo_frb_telegram",
+    argNames: ["method", "paramsJson"],
+  );
 
   @protected
   String dco_decode_String(dynamic raw) {

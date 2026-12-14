@@ -68,6 +68,7 @@ final class PtiloBackendRoutingConfig {
           'saved_views',
         },
         rustOnlyCapabilityPrefixes: {
+          'telegram',
           'mirror',
           'bookmark.list',
           'bookmark_similarity',

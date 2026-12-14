@@ -228,7 +228,10 @@ final class PtiloRustFrbTransport implements PtiloCoreTransport {
               !params.containsKey('cacheDir')
           ? {...params, 'cacheDir': imageCacheDirectory}
           : params;
-      final raw = await ptiloFrbDispatchJson(
+      final dispatch = method.startsWith('telegram.')
+          ? ptiloFrbTelegram
+          : ptiloFrbDispatchJson;
+      final raw = await dispatch(
         method: method,
         paramsJson: jsonEncode(rpcParams),
       );
@@ -267,20 +270,25 @@ final class PtiloRustFrbTransport implements PtiloCoreTransport {
         backend: transportName,
       );
     } catch (e) {
+      final sensitive = method.startsWith('telegram.');
+      final code = method == 'telegram.messages.send'
+          ? 'SEND_RESULT_UNKNOWN'
+          : 'RUST_FRB_ERROR';
+      final message = sensitive ? 'Telegram transport failed' : e.toString();
       onRpcTelemetry?.call(
         method: method,
         durationMs: sw.elapsedMilliseconds,
         ok: false,
-        errorCode: 'RUST_FRB_ERROR',
-        errorMessage: e.toString(),
+        errorCode: code,
+        errorMessage: message,
       );
       return PtiloBridgeResponse(
         id: id,
         ok: false,
         backend: transportName,
         error: PtiloBridgeError(
-          code: 'RUST_FRB_ERROR',
-          message: e.toString(),
+          code: code,
+          message: message,
           retryable: false,
         ),
       );

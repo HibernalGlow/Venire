@@ -27,6 +27,15 @@ Future<String> ptiloFrbDispatchJson({
   paramsJson: paramsJson,
 );
 
+/// Telegram has a long-lived MTProto connection owned by the engine runtime.
+Future<String> ptiloFrbTelegram({
+  required String method,
+  required String paramsJson,
+}) => PtiloRustLib.instance.api.crateApiPtiloFrbTelegram(
+  method: method,
+  paramsJson: paramsJson,
+);
+
 /// Mode 2 (Direct Fast-Path): zero-JSON typed async image fetch with Rust singleflight
 /// deduplication, 12-way foreground concurrency, and HTTP/2 ECH/DirectTLS routing.
 Future<PtiloDirectImageResult> ptiloFrbFetchImageDirect({
