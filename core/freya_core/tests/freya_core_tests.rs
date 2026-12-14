@@ -479,3 +479,29 @@ fn maintenance_barrier_fails_closed_and_probe_succeeds() {
         FreyaStatus::UnderMaintenance
     );
 }
+
+#[test]
+fn ptilo_dictionary_and_agent_ops_paths_are_isolated_from_ptilo_rust_db() {
+    let tmp = tempdir().unwrap();
+    let layout = FreyaLayout::new(tmp.path().join(".freya"));
+    ensure_root_skeleton(&layout).unwrap();
+
+    assert_eq!(
+        layout.shared_ptilo_dictionaries_dir(),
+        tmp.path().join(".freya/shared/dictionaries/ptilo")
+    );
+    assert!(layout.shared_ptilo_dictionaries_dir().is_dir());
+
+    let db_dir = layout.project_database_dir(PROJECT_PTILO);
+    assert_eq!(layout.ptilo_rust_db_path(), db_dir.join("ptilo_rust.db"));
+    assert_eq!(
+        layout.ptilo_tag_user_db_path(),
+        db_dir.join("ptilo_tag_user.db")
+    );
+    assert_eq!(
+        layout.ptilo_agent_ops_db_path(),
+        db_dir.join("ptilo_agent_ops.db")
+    );
+    assert_ne!(layout.ptilo_tag_user_db_path(), layout.ptilo_rust_db_path());
+    assert_ne!(layout.ptilo_agent_ops_db_path(), layout.ptilo_rust_db_path());
+}

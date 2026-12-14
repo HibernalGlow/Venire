@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
-use crate::{DEFAULT_ANDROID_EXTERNAL_ROOT, FREYA_DIR_NAME, FreyaError};
+use crate::{DEFAULT_ANDROID_EXTERNAL_ROOT, FREYA_DIR_NAME, FreyaError, PROJECT_PTILO};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FreyaPlatform {
@@ -284,6 +284,10 @@ impl FreyaLayout {
         self.shared_dir().join("dictionaries")
     }
 
+    pub fn shared_ptilo_dictionaries_dir(&self) -> PathBuf {
+        self.shared_dictionaries_dir().join(PROJECT_PTILO)
+    }
+
     pub fn shared_resources_dir(&self) -> PathBuf {
         self.shared_dir().join("resources")
     }
@@ -335,6 +339,20 @@ impl FreyaLayout {
 
     pub fn project_database_dir(&self, project: &str) -> PathBuf {
         self.project_dir(project).join("database")
+    }
+
+    pub fn ptilo_rust_db_path(&self) -> PathBuf {
+        self.project_database_dir(PROJECT_PTILO).join("ptilo_rust.db")
+    }
+
+    pub fn ptilo_tag_user_db_path(&self) -> PathBuf {
+        self.project_database_dir(PROJECT_PTILO)
+            .join("ptilo_tag_user.db")
+    }
+
+    pub fn ptilo_agent_ops_db_path(&self) -> PathBuf {
+        self.project_database_dir(PROJECT_PTILO)
+            .join("ptilo_agent_ops.db")
     }
 
     pub fn project_library_dir(&self, project: &str) -> PathBuf {
@@ -424,6 +442,7 @@ pub fn ensure_root_skeleton(layout: &FreyaLayout) -> Result<(), FreyaError> {
         layout.shared_models_dir(),
         layout.shared_metadata_dir(),
         layout.shared_dictionaries_dir(),
+        layout.shared_ptilo_dictionaries_dir(),
         layout.shared_resources_dir(),
         layout.shared_downloads_dir(),
         layout.projects_dir(),
