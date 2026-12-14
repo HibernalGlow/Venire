@@ -117,10 +117,9 @@ void main() {
             },
         ],
       };
-      expect(await client.translateTextPlan(payload), [
-        'FIRST\n\nSECOND',
-        'THIRD',
-      ]);
+      final plan = await client.translateTextPlan(payload);
+      expect(plan.texts, ['FIRST\n\nSECOND', 'THIRD']);
+      expect(plan.providers, [0, 0]);
       expect(
         calls,
         unorderedEquals([

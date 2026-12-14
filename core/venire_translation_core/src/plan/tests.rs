@@ -63,9 +63,9 @@ async fn distributes_then_falls_back_per_segment_and_preserves_order() {
     assert_eq!(
         fields,
         [
-            Some("one\n\ntwo".into()),
-            Some(" three ".into()),
-            Some(" ".into()),
+            Some(("one\n\ntwo".into(), Some(0))),
+            Some((" three ".into(), Some(0))),
+            Some((" ".into(), None)),
             None
         ]
     );
@@ -100,6 +100,9 @@ async fn serial_plan_disables_round_robin_and_stops_using_rejected_provider() {
         })
         .await
         .unwrap();
-    assert_eq!(fields, [Some("A".into()), Some("B".into())]);
+    assert_eq!(
+        fields,
+        [Some(("A".into(), Some(1))), Some(("B".into(), Some(1)))]
+    );
     assert_eq!(calls.into_inner(), [(0, "a"), (1, "a"), (1, "b")]);
 }

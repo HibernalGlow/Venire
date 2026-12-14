@@ -29,10 +29,11 @@ pub struct TranslationPlan {
 
 impl Translator {
     /// A null slot means at least one segment of that field could not be translated.
+    /// The provider index identifies the first engine that produced a segment.
     pub async fn translate_plan(
         &self,
         plan: &TranslationPlan,
-    ) -> Result<Vec<Option<String>>, Error> {
+    ) -> Result<Vec<Option<(String, Option<usize>)>>, Error> {
         plan.run(|index, text| {
             let request = Request {
                 provider: plan.providers[index].clone(),
@@ -50,7 +51,10 @@ impl Translator {
 }
 
 impl TranslationPlan {
-    async fn run<'a, F, Fut>(&'a self, translate: F) -> Result<Vec<Option<String>>, Error>
+    async fn run<'a, F, Fut>(
+        &'a self,
+        translate: F,
+    ) -> Result<Vec<Option<(String, Option<usize>)>>, Error>
     where
         F: Fn(usize, &'a str) -> Fut,
         Fut: Future<Output = Result<String, Error>>,
@@ -79,14 +83,14 @@ impl TranslationPlan {
             .iter()
             .map(|text| segments(text, self.segment_chars))
             .collect();
-        let mut fields: Vec<_> = segmented
+        let mut fields: Vec<Vec<Option<(String, Option<usize>)>>> = segmented
             .iter()
             .map(|parts| {
                 parts
                     .iter()
                     .map(|part| {
                         if part.trim().is_empty() {
-                            Some((*part).to_owned())
+                            Some(((*part).to_owned(), None))
                         } else {
                             None
                         }
@@ -166,7 +170,7 @@ impl TranslationPlan {
                                 return (
                                     field,
                                     segment,
-                                    Ok(format!("{prefix}{}{suffix}", value.trim())),
+                                    Ok((format!("{prefix}{}{suffix}", value.trim()), Some(index))),
                                 );
                             }
                             Err(reason) => {
@@ -196,11 +200,24 @@ impl TranslationPlan {
                 }
             }
         }
-        let fields: Vec<Option<String>> = fields
+        let fields: Vec<Option<(String, Option<usize>)>> = fields
             .into_iter()
-            .map(|parts| parts.into_iter().collect())
+            .map(|parts| {
+                let mut text = String::new();
+                let mut provider = None;
+                for part in parts {
+                    let (value, used) = part?;
+                    text.push_str(&value);
+                    provider = provider.or(used);
+                }
+                Some((text, provider))
+            })
             .collect();
-        if !fields.iter().flatten().any(|text| !text.trim().is_empty()) {
+        if !fields
+            .iter()
+            .flatten()
+            .any(|(text, _)| !text.trim().is_empty())
+        {
             if let Some(error) = first_error {
                 return Err(error);
             }
