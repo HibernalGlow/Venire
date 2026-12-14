@@ -23,10 +23,11 @@ jobs:
         working-directory: .
         run: |
           set -euo pipefail
+          # Fushi 视频/控制包已改为 HibernalGlow/playback-kit 的 git 依赖，
+          # 由 flutter pub get 拉取，无需再拉 vendor/Fushi 子模块。
           git submodule update --init --depth 1 \
             vendor/rossi \
             vendor/ptilo \
-            vendor/Fushi \
             vendor/Night-Reader
 
           git -C vendor/rossi submodule init vendor/mimageviewer

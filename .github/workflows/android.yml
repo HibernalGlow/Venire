@@ -36,7 +36,6 @@ on:
       - ".gitmodules"
       - "vendor/rossi"
       - "vendor/ptilo"
-      - "vendor/Fushi"
       - "vendor/Night-Reader"
       - ".github/workflows/android.yml"
       - ".github/workflows/ptilo-persistence.yml"
@@ -90,11 +89,11 @@ jobs:
         working-directory: .
         run: |
           set -euo pipefail
-          # Fushi 视频后端和 Night-Reader 的 xpath_selector 也是 Pub 路径依赖；
-          # prism_ui 走 git 依赖（固定 commit），由 flutter pub get 解析。
-          git submodule update --init --depth 1 vendor/rossi vendor/ptilo vendor/Fushi vendor/Night-Reader
+          # Night-Reader 的 xpath_selector 是 Pub 路径依赖；prism_ui 与 Fushi
+          # 视频/控制包（HibernalGlow/playback-kit）走 git 依赖（固定 commit），
+          # 由 flutter pub get 解析，不再需要拉取 vendor/Fushi 子模块。
+          git submodule update --init --depth 1 vendor/rossi vendor/ptilo vendor/Night-Reader
 
-          test -f vendor/Fushi/packages/fushi_video_player/pubspec.yaml
           test -f vendor/Night-Reader/third_party/xpath_selector/pubspec.yaml
 
           # 判据 1：zephyr workspace 成员及 Rust 链都必须能解析。
