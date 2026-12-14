@@ -87,6 +87,38 @@ extension PtiloCoreClientTelegramExt on PtiloCoreClient {
     );
   }
 
+  Future<({String id, String url})> telegramOpenVideo(
+    int chatId,
+    int messageId,
+  ) async {
+    final data = await _telegram('messages.video', {
+      'chatId': chatId,
+      'messageId': messageId,
+    });
+    if (data case {'id': final String id, 'url': final String url}) {
+      final uri = Uri.tryParse(url);
+      if (uri != null &&
+          uri.scheme == 'http' &&
+          uri.host == '127.0.0.1' &&
+          uri.hasPort &&
+          uri.userInfo.isEmpty &&
+          !uri.hasQuery &&
+          !uri.hasFragment &&
+          RegExp(r'^[a-f0-9]{48}$').hasMatch(id) &&
+          uri.path == '/$id/media') {
+        return (id: id, url: url);
+      }
+    }
+    throw const PtiloBridgeError(
+      code: 'TELEGRAM_INVALID_RESPONSE',
+      message: 'Video unavailable',
+    );
+  }
+
+  Future<void> telegramCloseVideo(String id) async {
+    await _telegram('messages.video.close', {'id': id});
+  }
+
   Future<Map<String, Object?>> telegramSendText(int chatId, String text) =>
       _telegram('messages.send', {'chatId': chatId, 'text': text});
 }

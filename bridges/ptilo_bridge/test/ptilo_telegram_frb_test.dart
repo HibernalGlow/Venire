@@ -125,10 +125,16 @@ void main() {
       () => client.telegramHistory(-17, beforeMessageId: 10),
       () => client.telegramMessageImage(-1000000000007, 9, full: false),
       () => client.telegramMessageImage(-17, 1, full: true),
+      () => client.telegramOpenVideo(-17, 1),
       () => client.telegramSendText(-17, 'offline fixture'),
     ]) {
       await expectLater(call(), fails('AUTHENTICATION_REQUIRED'));
     }
+    await client.telegramCloseVideo('stale');
+    await expectLater(
+      client.telegramOpenVideo(-17, 0),
+      fails('INVALID_ARGUMENT'),
+    );
     expect((await client.telegramLogout())['loggedOut'], true);
     expect(Directory('${temp.path}/telegram').existsSync(), false);
     expect(kotlin.calls, isEmpty);
