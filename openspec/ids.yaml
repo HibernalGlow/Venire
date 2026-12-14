@@ -136,6 +136,22 @@ entries:
       - bridges/ptilo_bridge/test/ptilo_telegram_frb_test.dart
     note: Rust-only 异步发送入口和结果未知错误映射已实现；未向真实会话发送消息。
 
+  - id: screen.ptilo.telegram
+    capability: ptilo-telegram-ui
+    requirement: Telegram 站点入口与会话页面
+    design: patterns.retained_workspace_switch
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - openspec/changes/add-ptilo-telegram-ui/specs/ptilo-telegram-ui/spec.md
+      - vendor/ptilo/flutter/lib/shell/ptilo_workspace_switcher.dart
+      - vendor/ptilo/flutter/lib/features/telegram/ptilo_telegram_page.dart
+      - vendor/ptilo/flutter/test/ptilo_telegram_page_test.dart
+      - vendor/ptilo/flutter/test/ptilo_telegram_navigation_test.dart
+      - vendor/ptilo/flutter/lib/shell/ptilo_direct_site_catalog.dart
+      - vendor/ptilo/flutter/lib/workspace/ptilo_workspace_sites.dart
+    note: 独立消息站点，不改变主导航。真实账号及实机视觉待核。
+
   - id: contract.design.single_source
     capability: design-integration
     requirement: 视觉契约单一真源与模块覆盖规则
