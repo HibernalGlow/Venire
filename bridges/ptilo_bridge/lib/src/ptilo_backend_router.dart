@@ -64,6 +64,8 @@ final class PtiloBackendRoutingConfig {
           'dictionary',
           'agent_ops',
           'bookmarks',
+          'reactions',
+          'saved_views',
         },
         rustOnlyCapabilityPrefixes: {
           'mirror',

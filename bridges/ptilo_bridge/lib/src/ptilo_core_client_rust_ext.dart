@@ -797,6 +797,8 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
     String? sort,
     List<Map<String, Object?>> sortRules = const [],
     Map<String, double>? formulaWeights,
+    Map<String, Object?>? reactionFilter,
+    int accountId = 0,
   }) => _invokeDataMap('collection.filter', {
     'scope': scope,
     'items': items,
@@ -837,6 +839,9 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
     if (sort != null && sort.isNotEmpty && sort != 'default') 'sort': sort,
     if (sortRules.isNotEmpty) 'sortRules': sortRules,
     if (formulaWeights != null) 'formulaWeights': formulaWeights,
+    if (reactionFilter != null && reactionFilter.isNotEmpty)
+      'reactionFilter': reactionFilter,
+    if (accountId != 0) 'accountId': accountId,
   });
 
   Future<Map<String, Object?>> filterArtistWorksRust({

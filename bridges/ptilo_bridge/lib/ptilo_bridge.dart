@@ -8,6 +8,8 @@ export 'src/ptilo_core_client_rust_ext.dart';
 export 'src/ptilo_core_client_external_sites_ext.dart';
 export 'src/ptilo_core_client_artist_identity_ext.dart';
 export 'src/ptilo_core_client_dictionary_ext.dart';
+export 'src/ptilo_core_client_reactions_ext.dart';
+export 'src/ptilo_reaction_models.dart';
 export 'src/ptilo_core_client_sources_ext.dart';
 export 'src/ptilo_core_client_state_ext.dart';
 export 'src/ptilo_core_transport.dart';
