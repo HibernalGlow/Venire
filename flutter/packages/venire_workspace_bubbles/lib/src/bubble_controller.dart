@@ -58,6 +58,9 @@ final class WorkspaceBubbleController extends ChangeNotifier {
   int _estimatedRetainedBytes = 0;
   String? _selectedWorkspaceId;
   WorkspaceWindowMode _windowMode = WorkspaceWindowMode.collapsed;
+
+  /// 多气泡减少到单气泡时采用的窗口模式（默认全屏，可在设置中改回悬浮）。
+  WorkspaceWindowMode _singleBubbleWindowMode = WorkspaceWindowMode.fullscreen;
   BubbleBarVisualState _barState = BubbleBarVisualState.collapsed;
   bool _overflowOpen = false;
   String? _lastWakeupMessage;
@@ -78,6 +81,7 @@ final class WorkspaceBubbleController extends ChangeNotifier {
   List<String> get focusStack => List.unmodifiable(_focusStack);
   BubbleBarVisualState get barState => _barState;
   WorkspaceWindowMode get windowMode => _windowMode;
+  WorkspaceWindowMode get singleBubbleWindowMode => _singleBubbleWindowMode;
   bool get overflowOpen => _overflowOpen;
   String? get lastWakeupMessage => _lastWakeupMessage;
   int get lastTick => _tick;
@@ -526,6 +530,23 @@ final class WorkspaceBubbleController extends ChangeNotifier {
       return;
     }
     _setWindowModeDart(mode);
+  }
+
+  /// 配置「多气泡减少到单气泡」时采用的窗口模式；默认全屏，可在设置中改回悬浮。
+  void setSingleBubbleWindowMode(WorkspaceWindowMode mode) {
+    final normalized = mode == WorkspaceWindowMode.collapsed
+        ? WorkspaceWindowMode.fullscreen
+        : mode;
+    if (_singleBubbleWindowMode == normalized) return;
+    _singleBubbleWindowMode = normalized;
+    if (_rust != null) {
+      _dispatchRust({
+        'op': 'setSingleBubbleWindowMode',
+        'mode': normalized.name,
+      }, persist: false);
+      return;
+    }
+    notifyListeners();
   }
 
   void toggleFloatingMode() {

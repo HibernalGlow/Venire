@@ -23,6 +23,7 @@ pub struct BubbleEngine {
     pub(crate) tick: i64,
     pub(crate) selected_workspace_id: Option<String>,
     pub(crate) window_mode: WorkspaceWindowMode,
+    pub(crate) single_bubble_window_mode: WorkspaceWindowMode,
     pub(crate) bar_state: BubbleBarVisualState,
     pub(crate) overflow_open: bool,
     pub(crate) last_wakeup_message: Option<String>,
@@ -67,6 +68,7 @@ impl BubbleEngine {
             tick,
             selected_workspace_id: selected,
             window_mode,
+            single_bubble_window_mode: WorkspaceWindowMode::Fullscreen,
             bar_state: BubbleBarVisualState::Collapsed,
             overflow_open: false,
             last_wakeup_message: None,
@@ -686,6 +688,32 @@ impl BubbleEngine {
         }
     }
 
+    /// 配置「多气泡减少到单气泡」时采用的窗口模式；`Collapsed` 归一为 `Fullscreen`。
+    pub fn set_single_bubble_window_mode(&mut self, mode: WorkspaceWindowMode) {
+        self.single_bubble_window_mode = if mode == WorkspaceWindowMode::Collapsed {
+            WorkspaceWindowMode::Fullscreen
+        } else {
+            mode
+        };
+    }
+
+    fn apply_single_bubble_window_mode(&mut self, previous_len: usize) {
+        if previous_len <= 1 || self.workspaces.len() != 1 || !self.is_workspace_focused() {
+            return;
+        }
+        let mode = self.single_bubble_window_mode;
+        self.window_mode = mode;
+        if let Some(remaining_id) = self.selected_workspace_id.clone() {
+            if let Some(ws) = self
+                .workspaces
+                .iter_mut()
+                .find(|w| w.workspace_id == remaining_id)
+            {
+                ws.preferred_window_mode = mode;
+            }
+        }
+    }
+
     pub fn collapse_to_feed(&mut self) {
         self.focus_stack.clear();
         self.window_mode = WorkspaceWindowMode::Collapsed;
@@ -809,6 +837,7 @@ impl BubbleEngine {
         workspace_id: &str,
         memory_snapshot: Option<WorkspaceMemorySnapshot>,
     ) -> bool {
+        let previous_len = self.workspaces.len();
         let Some(idx) = self
             .workspaces
             .iter()
@@ -833,6 +862,7 @@ impl BubbleEngine {
             };
             if let Some(prev_id) = return_id {
                 self.select_workspace(&prev_id, true, false, memory_snapshot);
+                self.apply_single_bubble_window_mode(previous_len);
                 return true;
             } else {
                 self.selected_workspace_id = None;
@@ -848,6 +878,7 @@ impl BubbleEngine {
         }
         let protected = self.selected_workspace_id.clone();
         self.recompute_lru_dormancy(protected.as_deref(), memory_snapshot);
+        self.apply_single_bubble_window_mode(previous_len);
         true
     }
 

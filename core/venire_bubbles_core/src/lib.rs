@@ -255,4 +255,81 @@ mod tests {
         assert!(!after_clear.load_from_file(&file_path, true, true, None).unwrap());
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn multi_bubble_to_single_defaults_to_fullscreen_and_updates_preference() {
+        let mut engine = BubbleEngine::new(Vec::new(), None, WorkspaceRetentionConfig::default());
+        let first = engine.open_special_panel(
+            SpecialPanelKind::Search,
+            false,
+            true,
+            Some(WorkspaceWindowMode::Floating),
+            None,
+        );
+        engine.open_special_panel(
+            SpecialPanelKind::Settings,
+            false,
+            true,
+            Some(WorkspaceWindowMode::Floating),
+            None,
+        );
+        assert_eq!(engine.snapshot().window_mode, WorkspaceWindowMode::Floating);
+
+        assert!(engine.dismiss_workspace(&format!("ws-2"), None));
+        assert_eq!(engine.workspaces().len(), 1);
+        assert_eq!(engine.snapshot().window_mode, WorkspaceWindowMode::Fullscreen);
+        assert_eq!(
+            engine.workspaces()[0].preferred_window_mode,
+            WorkspaceWindowMode::Fullscreen
+        );
+        assert_eq!(engine.effective_selected_id(), Some(first.workspace_id.as_str()));
+
+        // 收起后重新进入仍保持全屏默认
+        engine.collapse_to_feed();
+        assert!(engine.select_workspace(&first.workspace_id, true, true, None));
+        assert_eq!(engine.snapshot().window_mode, WorkspaceWindowMode::Fullscreen);
+    }
+
+    #[test]
+    fn multi_bubble_to_single_honors_configured_floating_mode() {
+        let mut engine = BubbleEngine::new(Vec::new(), None, WorkspaceRetentionConfig::default());
+        engine.set_single_bubble_window_mode(WorkspaceWindowMode::Floating);
+        engine.open_special_panel(
+            SpecialPanelKind::Search,
+            false,
+            true,
+            Some(WorkspaceWindowMode::Floating),
+            None,
+        );
+        engine.open_special_panel(
+            SpecialPanelKind::Search,
+            false,
+            true,
+            Some(WorkspaceWindowMode::Floating),
+            None,
+        );
+
+        assert!(engine.dismiss_workspace("ws-2", None));
+        assert_eq!(engine.workspaces().len(), 1);
+        assert_eq!(engine.snapshot().window_mode, WorkspaceWindowMode::Floating);
+        assert_eq!(
+            engine.workspaces()[0].preferred_window_mode,
+            WorkspaceWindowMode::Floating
+        );
+    }
+
+    #[test]
+    fn single_bubble_dismiss_does_not_trigger_single_bubble_switch() {
+        let mut engine = BubbleEngine::new(Vec::new(), None, WorkspaceRetentionConfig::default());
+        engine.open_special_panel(
+            SpecialPanelKind::Search,
+            false,
+            true,
+            Some(WorkspaceWindowMode::Floating),
+            None,
+        );
+        assert!(engine.dismiss_workspace("ws-1", None));
+        assert!(engine.workspaces().is_empty());
+        assert_eq!(engine.snapshot().window_mode, WorkspaceWindowMode::Collapsed);
+    }
 }

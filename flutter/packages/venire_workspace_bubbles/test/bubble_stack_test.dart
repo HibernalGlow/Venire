@@ -56,6 +56,57 @@ void main() {
     expect(controller.workspaces.length, 1);
   });
 
+  test('多气泡减少到单气泡时默认全屏，并同步剩余气泡首选模式', () {
+    final controller = WorkspaceBubbleController();
+    addTearDown(controller.dispose);
+    final artist = controller.openArtist(
+      artistId: '1',
+      artistName: '画师A',
+      initialWindowMode: WorkspaceWindowMode.fullscreen,
+    );
+    controller.openSpecialPanel(
+      SpecialPanelKind.search,
+      singleInstance: false,
+      initialWindowMode: WorkspaceWindowMode.floating,
+    );
+    expect(controller.windowMode, WorkspaceWindowMode.floating);
+
+    controller.dismissWorkspace(controller.selectedWorkspaceId!);
+
+    expect(controller.workspaces.length, 1);
+    expect(controller.windowMode, WorkspaceWindowMode.fullscreen);
+    expect(
+      controller.activeWorkspace?.preferredWindowMode,
+      WorkspaceWindowMode.fullscreen,
+    );
+    expect(controller.selectedWorkspaceId, artist.workspaceId);
+  });
+
+  test('单气泡窗口模式可配置为悬浮，关闭其余气泡后保持悬浮', () {
+    final controller = WorkspaceBubbleController();
+    addTearDown(controller.dispose);
+    controller.setSingleBubbleWindowMode(WorkspaceWindowMode.floating);
+    controller.openArtist(
+      artistId: '1',
+      artistName: '画师A',
+      initialWindowMode: WorkspaceWindowMode.floating,
+    );
+    controller.openArtist(
+      artistId: '2',
+      artistName: '画师B',
+      initialWindowMode: WorkspaceWindowMode.floating,
+    );
+
+    controller.dismissWorkspace(controller.selectedWorkspaceId!);
+
+    expect(controller.workspaces.length, 1);
+    expect(controller.windowMode, WorkspaceWindowMode.floating);
+    expect(
+      controller.activeWorkspace?.preferredWindowMode,
+      WorkspaceWindowMode.floating,
+    );
+  });
+
   test('三态窗口模式、气泡栏三态、溢出与内存水位休眠回收对齐 CMP WorkspaceManager', () {
     final controller = WorkspaceBubbleController();
     addTearDown(controller.dispose);

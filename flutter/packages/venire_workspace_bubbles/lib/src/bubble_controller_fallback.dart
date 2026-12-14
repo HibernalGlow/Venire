@@ -365,6 +365,7 @@ extension _WorkspaceBubbleControllerDartFallback on WorkspaceBubbleController {
   }
 
   void _dismissWorkspaceDart(String workspaceId) {
+    final previousLen = _workspaces.length;
     final idx = _workspaces.indexWhere((w) => w.workspaceId == workspaceId);
     if (idx < 0) return;
     _workspaces.removeAt(idx);
@@ -381,6 +382,7 @@ extension _WorkspaceBubbleControllerDartFallback on WorkspaceBubbleController {
           collapseBar: true,
           recordCurrentInBackStack: false,
         );
+        _applySingleBubbleWindowModeDart(previousLen);
         return;
       } else {
         _selectedWorkspaceId = null;
@@ -392,7 +394,25 @@ extension _WorkspaceBubbleControllerDartFallback on WorkspaceBubbleController {
     }
     if (overflowWorkspaces().isEmpty) _overflowOpen = false;
     _recomputeLruDormancyDart();
+    _applySingleBubbleWindowModeDart(previousLen);
     _emitChange();
+  }
+
+  void _applySingleBubbleWindowModeDart(int previousLen) {
+    if (previousLen <= 1 ||
+        _workspaces.length != 1 ||
+        !isWorkspaceFocused ||
+        _selectedWorkspaceId == null) {
+      return;
+    }
+    final mode = _singleBubbleWindowMode;
+    _windowMode = mode;
+    final idx = _workspaces.indexWhere(
+      (w) => w.workspaceId == _selectedWorkspaceId,
+    );
+    if (idx >= 0) {
+      _workspaces[idx] = _workspaces[idx].copyWith(preferredWindowMode: mode);
+    }
   }
 
   void _restoreFromJsonDart(

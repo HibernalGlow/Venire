@@ -41,6 +41,47 @@ void main() {
     expect(restored.selectedWorkspaceId, 'manga:42');
   });
 
+  test('多气泡减少到单气泡时 Rust 核心默认全屏，设置可改回悬浮', () {
+    final controller = WorkspaceBubbleController();
+    addTearDown(controller.dispose);
+    controller.openArtist(
+      artistId: '301',
+      artistName: '画师丙',
+      initialWindowMode: WorkspaceWindowMode.floating,
+    );
+    controller.openArtist(
+      artistId: '302',
+      artistName: '画师丁',
+      initialWindowMode: WorkspaceWindowMode.floating,
+    );
+    expect(controller.windowMode, WorkspaceWindowMode.floating);
+
+    controller.dismissWorkspace(controller.selectedWorkspaceId!);
+    expect(controller.workspaces.length, 1);
+    expect(controller.windowMode, WorkspaceWindowMode.fullscreen);
+    expect(
+      controller.activeWorkspace?.preferredWindowMode,
+      WorkspaceWindowMode.fullscreen,
+    );
+
+    final floating = WorkspaceBubbleController();
+    addTearDown(floating.dispose);
+    floating.setSingleBubbleWindowMode(WorkspaceWindowMode.floating);
+    floating.openArtist(
+      artistId: '303',
+      artistName: '画师戊',
+      initialWindowMode: WorkspaceWindowMode.floating,
+    );
+    floating.openArtist(
+      artistId: '304',
+      artistName: '画师己',
+      initialWindowMode: WorkspaceWindowMode.floating,
+    );
+    floating.dismissWorkspace(floating.selectedWorkspaceId!);
+    expect(floating.workspaces.length, 1);
+    expect(floating.windowMode, WorkspaceWindowMode.floating);
+  });
+
   test('Rust 原生文件持久化往返、启动收起窗口与可开关恢复语义', () async {
     final dir = await Directory.systemTemp.createTemp('venire_bubbles_dart_');
     addTearDown(() async {

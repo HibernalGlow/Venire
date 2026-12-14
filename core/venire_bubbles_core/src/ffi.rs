@@ -21,6 +21,8 @@ struct EngineInitPayload {
     initial_selected_id: Option<String>,
     #[serde(default)]
     retention_config: WorkspaceRetentionConfig,
+    #[serde(rename = "singleBubbleWindowMode", default)]
+    single_bubble_window_mode: Option<WorkspaceWindowMode>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -118,6 +120,9 @@ enum EngineCommand {
     ToggleFloatingMode {
         #[serde(rename = "memorySnapshot", default)]
         memory_snapshot: Option<WorkspaceMemorySnapshot>,
+    },
+    SetSingleBubbleWindowMode {
+        mode: WorkspaceWindowMode,
     },
     CollapseToFeed,
     PinWorkspaceAsBubble {
@@ -274,11 +279,17 @@ unsafe fn read_c_str<'a>(ptr: *const c_char) -> Option<&'a str> {
 /// 供 FRB 与 C-ABI 共享的纯 Rust 引擎构造入口。
 pub(crate) fn create_engine_from_json(raw: &str) -> BubbleEngine {
     match serde_json::from_str::<EngineInitPayload>(raw) {
-        Ok(p) => BubbleEngine::new(
-            p.initial_workspaces,
-            p.initial_selected_id,
-            p.retention_config,
-        ),
+        Ok(p) => {
+            let mut engine = BubbleEngine::new(
+                p.initial_workspaces,
+                p.initial_selected_id,
+                p.retention_config,
+            );
+            if let Some(mode) = p.single_bubble_window_mode {
+                engine.set_single_bubble_window_mode(mode);
+            }
+            engine
+        }
         Err(_) => BubbleEngine::new(Vec::new(), None, WorkspaceRetentionConfig::default()),
     }
 }
@@ -512,6 +523,10 @@ fn execute_engine_command(
         }
         EngineCommand::ToggleFloatingMode { memory_snapshot } => {
             engine.toggle_floating_mode(memory_snapshot);
+            None
+        }
+        EngineCommand::SetSingleBubbleWindowMode { mode } => {
+            engine.set_single_bubble_window_mode(mode);
             None
         }
         EngineCommand::CollapseToFeed => {
