@@ -71,11 +71,12 @@ for platform in "$@"; do
     grep -q " $symbol\$" "$stage/$abi.symbols" || { echo "Missing $symbol in $lib" >&2; exit 1; }
   done
   mkdir -p "$stage/jniLibs/$abi"
+  bash "$repo/tools/ptilo_native/build_xsh_android.sh" "$abi" "$clang" "$stage/jniLibs/$abi"
   cp "$lib" "$stage/jniLibs/$abi/"
 done
 mkdir -p "$output"
 # Remove only files owned by this task before replacing them.
 for abi in armeabi-v7a arm64-v8a x86_64; do
-  rm -f "$output/$abi/libptilo_uniffi.so"
+  rm -f "$output/$abi/libptilo_uniffi.so" "$output/$abi/libvenire_xsh.so"
 done
 cp -R "$stage/jniLibs/." "$output/"
