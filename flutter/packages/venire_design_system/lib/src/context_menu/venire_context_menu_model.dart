@@ -237,7 +237,8 @@ class VenireContextMenuPlan {
       for (final p in collapsed) p.entry.id,
     ],
     VenireContextMenuBucket.bottom => [
-      for (final p in [...bottomStrip, ...bottomRows]) p.entry.id,
+      // 视觉顺序：底部固定行在上、底部图标条在下，与编辑面板一致。
+      for (final p in [...bottomRows, ...bottomStrip]) p.entry.id,
     ],
     VenireContextMenuBucket.hidden => hidden,
   };

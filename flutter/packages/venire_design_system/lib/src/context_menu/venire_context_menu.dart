@@ -46,6 +46,49 @@ class VenireContextMenuEntryView {
 typedef VenireContextMenuViewOf =
     VenireContextMenuEntryView Function(VenireContextMenuEntry entry);
 
+/// 「自定义此菜单…」条目的稳定 id：会写进布局 order / overrides，改 id 等于丢用户偏好。
+const String kVenireContextMenuCustomizeEntryId = 'venire_ctx.customize';
+
+/// 出厂就是底部固定行（与旧行为一致），但可被用户改到顶部 / 常规 / 图标条。
+const VenireContextMenuEntry _venireContextMenuCustomizeEntry =
+    VenireContextMenuEntry(
+      id: kVenireContextMenuCustomizeEntryId,
+      // 独立分组：落在哪一段都与相邻项用分隔线隔开。
+      group: 4,
+      defaultPin: VenireContextMenuPin.bottom,
+      capabilities: VenireContextMenuCapabilities(
+        // 唯一的菜单自定义入口，不允许隐藏或折叠进子菜单。
+        canHide: false,
+        canCollapse: false,
+      ),
+    );
+
+/// 把「自定义此菜单…」注入为普通常驻项：可置顶 / 置底 / 常规 / 进图标条 / 段内排序。
+VenireContextMenuDefinition withVenireContextMenuCustomizeEntry(
+  VenireContextMenuDefinition definition,
+) => definition.entryById(kVenireContextMenuCustomizeEntryId) != null
+    ? definition
+    : VenireContextMenuDefinition(
+        scope: definition.scope,
+        supportsIconStrip: definition.supportsIconStrip,
+        entries: [...definition.entries, _venireContextMenuCustomizeEntry],
+      );
+
+/// 给注入后的条目配图标与文案；其余条目仍走宿主原来的 [viewOf]。
+VenireContextMenuViewOf withVenireContextMenuCustomizeView(
+  VenireContextMenuViewOf viewOf, {
+  required String label,
+  required VoidCallback onPressed,
+}) => (entry) => entry.id == kVenireContextMenuCustomizeEntryId
+    ? VenireContextMenuEntryView(
+        key: const ValueKey('venire_ctx_customize'),
+        // 与详情页「自定义详情页与工具区」（dock / layoutTabs）区分开。
+        icon: Icons.dashboard_customize_rounded,
+        label: label,
+        onPressed: onPressed,
+      )
+    : viewOf(entry);
+
 /// 偏好来源：宿主（Ptilo 设置 / Rossi 全局设置）注入，读不到就按出厂画。
 class VenireContextMenuPreferences extends InheritedWidget {
   const VenireContextMenuPreferences({
@@ -195,20 +238,40 @@ Future<void> showVenireAnchoredContextMenu({
   String? customizeLabel,
 }) async {
   final prefs = VenireContextMenuPreferences.maybeOf(context);
+  // 自定义入口与普通条目同源注入：可置顶 / 置底 / 常规 / 进图标条 / 段内排序。
+  final hasCustomize = onCustomize != null || prefs?.onCustomize != null;
+  final resolvedDefinition = hasCustomize
+      ? withVenireContextMenuCustomizeEntry(definition)
+      : definition;
+  final effectiveCustomize =
+      onCustomize ??
+      (prefs?.onCustomize != null
+          ? () => prefs!.onCustomize!(context, resolvedDefinition)
+          : null);
+  final resolvedViewOf = effectiveCustomize == null
+      ? viewOf
+      : withVenireContextMenuCustomizeView(
+          viewOf,
+          label:
+              customizeLabel ??
+              prefs?.customizeLabel ??
+              'Customize this menu…',
+          onPressed: effectiveCustomize,
+        );
   final effectiveLayout = layout ?? prefs?.layoutOf(definition.scope);
-  final plan = resolveVenireContextMenu(definition, effectiveLayout);
+  final plan = resolveVenireContextMenu(resolvedDefinition, effectiveLayout);
 
   Widget? strip(List<VenireContextMenuPlannedEntry> entries, {required bool top}) {
     if (entries.isEmpty) return null;
     return _VenireContextMenuIconStrip(
       dividerAbove: !top,
-      cells: [for (final p in entries) (p.entry, viewOf(p.entry))],
+      cells: [for (final p in entries) (p.entry, resolvedViewOf(p.entry))],
     );
   }
 
   final items = buildVenireContextMenuItems(
     plan,
-    viewOf,
+    resolvedViewOf,
     moreLabel: moreLabel,
     topSectionTitle: topSectionTitle,
     listSectionTitle: listSectionTitle,
@@ -223,27 +286,11 @@ Future<void> showVenireAnchoredContextMenu({
         maxWidth: maxWidth,
         items: buildVenireContextMenuItems(
           VenireContextMenuPlan(list: plan.collapsed),
-          viewOf,
+          resolvedViewOf,
         ),
       ),
     ),
   );
-  final effectiveCustomize =
-      onCustomize ??
-      (prefs?.onCustomize != null
-          ? () => prefs!.onCustomize!(context, definition)
-          : null);
-  if (effectiveCustomize != null) {
-    items.add(
-      VenireMoreMenuItem(
-        key: const ValueKey('venire_ctx_customize'),
-        label: customizeLabel ?? prefs?.customizeLabel ?? 'Customize this menu…',
-        icon: Icons.tune_rounded,
-        dividerBefore: items.isNotEmpty,
-        onPressed: effectiveCustomize,
-      ),
-    );
-  }
   await showVenireAnchoredMenu(
     context: context,
     anchorOf: anchorOf,

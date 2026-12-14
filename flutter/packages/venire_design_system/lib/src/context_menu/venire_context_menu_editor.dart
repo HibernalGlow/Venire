@@ -16,14 +16,22 @@ Future<void> showVenireContextMenuCustomizeSheet({
   required ValueChanged<VenireContextMenuLayout> onChanged,
   String title = '自定义菜单',
   String subtitle = '支持顶部固定、常规列表、底部固定三段布局与独立排序',
+  String customizeLabel = 'Customize this menu…',
 }) {
+  // 与菜单同源：把「自定义此菜单…」也列出来，可置顶 / 置底 / 常规 / 进图标条 / 排序。
+  final effectiveDefinition = withVenireContextMenuCustomizeEntry(definition);
+  final effectiveViewOf = withVenireContextMenuCustomizeView(
+    viewOf,
+    label: customizeLabel,
+    onPressed: () {},
+  );
   return VenireAdaptiveSheet.show<void>(
     context: context,
     detents: const [0.68, 0.92],
     builder: (ctx, scrollController) => _VenireContextMenuEditorBody(
-      definition: definition,
+      definition: effectiveDefinition,
       initialLayout: initialLayout ?? const VenireContextMenuLayout(),
-      viewOf: viewOf,
+      viewOf: effectiveViewOf,
       onChanged: onChanged,
       title: title,
       subtitle: subtitle,
