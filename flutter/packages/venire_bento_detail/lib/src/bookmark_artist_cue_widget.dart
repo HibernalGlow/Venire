@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:venire_design_system/venire_design_system.dart';
@@ -64,6 +65,11 @@ class BookmarkArtistAnchor extends StatefulWidget {
     required this.onOpenArtist,
     this.placement = BookmarkArtistCuePlacement.startAttached,
     this.compact = false,
+    this.onReactionHoldStart,
+    this.onReactionDragUpdate,
+    this.onReactionDragEnd,
+    this.onReactionDragCancel,
+    this.reactionHoldTimeout,
   });
 
   final BookmarkArtistCueStore store;
@@ -79,6 +85,15 @@ class BookmarkArtistAnchor extends StatefulWidget {
   /// 窄高度预算（对齐 CMP `PtiloExpressiveBookmarkButton(size = 32.dp)`）。
   final bool compact;
 
+  /// Optional hold/drag reaction wheel callbacks on `[♥]`.
+  /// When active, the 3.2s Artist Quick-Jump cue is suppressed to prevent overlay overlap.
+  final void Function(BuildContext anchorContext, Offset globalPosition)?
+  onReactionHoldStart;
+  final void Function(Offset globalPosition)? onReactionDragUpdate;
+  final VoidCallback? onReactionDragEnd;
+  final VoidCallback? onReactionDragCancel;
+  final Duration? reactionHoldTimeout;
+
   @override
   State<BookmarkArtistAnchor> createState() => _BookmarkArtistAnchorState();
 }
@@ -93,6 +108,7 @@ class _BookmarkArtistAnchorState extends State<BookmarkArtistAnchor>
 
   bool _hovered = false;
   bool _wasHovered = false;
+  bool _reactionHoldActive = false;
 
   @override
   void initState() {
@@ -163,6 +179,7 @@ class _BookmarkArtistAnchorState extends State<BookmarkArtistAnchor>
     }
 
     final active =
+        !_reactionHoldActive &&
         widget.bookmarked &&
         widget.store.isActive(widget.sourceKey, widget.workId);
     if (active) {
@@ -343,6 +360,48 @@ class _BookmarkArtistAnchorState extends State<BookmarkArtistAnchor>
     );
   }
 
+  Widget _wrapReactionTrigger({
+    required BuildContext context,
+    required Widget child,
+  }) {
+    if (widget.onReactionHoldStart == null) return child;
+    final holdTimeout =
+        widget.reactionHoldTimeout ??
+        const Duration(milliseconds: 160);
+    return RawGestureDetector(
+      behavior: HitTestBehavior.translucent,
+      gestures: {
+        LongPressGestureRecognizer:
+            GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+              () => LongPressGestureRecognizer(duration: holdTimeout),
+              (instance) {
+                instance.onLongPressStart = (details) {
+                  _reactionHoldActive = true;
+                  widget.store.dismiss(widget.sourceKey);
+                  _syncOverlay();
+                  widget.onReactionHoldStart?.call(
+                    context,
+                    details.globalPosition,
+                  );
+                };
+                instance.onLongPressMoveUpdate = (details) {
+                  widget.onReactionDragUpdate?.call(details.globalPosition);
+                };
+                instance.onLongPressEnd = (_) {
+                  _reactionHoldActive = false;
+                  widget.onReactionDragEnd?.call();
+                };
+                instance.onLongPressCancel = () {
+                  _reactionHoldActive = false;
+                  widget.onReactionDragCancel?.call();
+                };
+              },
+            ),
+      },
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.venireTokens;
@@ -368,16 +427,19 @@ class _BookmarkArtistAnchorState extends State<BookmarkArtistAnchor>
       },
       child: ScaleTransition(
         scale: _heartScale,
-        child: IconButton(
-          icon: VenireAutoGlyphIcon.fromIconData(widget.bookmarked ? Icons.favorite : Icons.favorite_border, size: widget.compact ? 16 : 18, color: widget.bookmarked
-                ? const Color(0xFF81D4C2)
-                : Colors.white70),
-          padding: widget.compact ? EdgeInsets.zero : null,
-          constraints: widget.compact
-              ? const BoxConstraints.tightFor(width: 32, height: 32)
-              : null,
-          tooltip: '收藏（${tokens.styleId} 联体画师胶囊）',
-          onPressed: _handleTap,
+        child: _wrapReactionTrigger(
+          context: context,
+          child: IconButton(
+            icon: VenireAutoGlyphIcon.fromIconData(widget.bookmarked ? Icons.favorite : Icons.favorite_border, size: widget.compact ? 16 : 18, color: widget.bookmarked
+                  ? const Color(0xFF81D4C2)
+                  : Colors.white70),
+            padding: widget.compact ? EdgeInsets.zero : null,
+            constraints: widget.compact
+                ? const BoxConstraints.tightFor(width: 32, height: 32)
+                : null,
+            tooltip: '收藏（${tokens.styleId} 联体画师胶囊）',
+            onPressed: _handleTap,
+          ),
         ),
       ),
     );

@@ -94,6 +94,7 @@ export 'src/ui/venire_top_workspace_rule_editor.dart';
 export 'src/ui/venire_top_workspace_rule_kernel.dart';
 export 'src/ui/venire_connected_button_group.dart';
 export 'src/ui/venire_control_dial.dart';
+export 'src/ui/venire_reaction_wheel.dart';
 export 'src/ui/venire_expandable_sheet_button.dart';
 export 'src/ui/venire_dialog.dart';
 export 'src/ui/venire_feedback.dart';
