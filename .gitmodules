@@ -6,10 +6,6 @@
 	path = vendor/ptilo
 	url = https://github.com/HibernalGlow/Ptilo.git
 	branch = venire
-[submodule "vendor/Fushi"]
-	path = vendor/Fushi
-	url = https://github.com/HibernalGlow/Fushi.git
-	branch = venire
 [submodule "vendor/Night-Reader"]
 	path = vendor/Night-Reader
 	url = https://github.com/HibernalGlow/Night-Reader.git
