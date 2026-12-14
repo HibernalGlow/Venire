@@ -81,9 +81,60 @@ entries:
     status: source-inferred
     sources:
       - bridges/ptilo_bridge/lib/src/ptilo_backend_router.dart
+      - openspec/changes/add-ptilo-telegram-client/specs/backend-contracts/spec.md
       - docs/adr/0018-ptilo-rustification-and-dual-bindings.md
       - docs/adr/0030-ptilo-multi-site-tag-dictionary-and-agent-bookmarks.md
-    note: PtiloBackendRoutingConfig.singleRustFirst 前缀清单（含 dictionary/agent_ops/bookmarks Rust-only）；FRB 2.12.0 + Kotlin 过渡回退。
+      - vendor/ptilo/rust/crates/ptilo-engine/src/telegram.rs
+      - vendor/ptilo/rust/bindings/ptilo-uniffi/src/lib.rs
+    note: PtiloBackendRoutingConfig.singleRustFirst 将 telegram 设为 Rust-only；Flutter 与 CMP 通过异步生成绑定访问同一 Rust service。
+
+  - id: feature.ptilo.telegram_account_auth
+    capability: ptilo-telegram
+    requirement: Telegram 个人账号登录与状态
+    design: null
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - openspec/changes/add-ptilo-telegram-client/specs/ptilo-telegram/spec.md
+      - vendor/ptilo/rust/crates/ptilo-engine/src/telegram.rs
+      - vendor/ptilo/vendor/tgcli/crates/tgcli-embedded/src/lib.rs
+    note: 手机号验证码与两步验证状态机已接入；真实账号登录尚未验证。
+
+  - id: data.ptilo.telegram_session_isolation
+    capability: ptilo-telegram
+    requirement: Telegram 会话数据隔离
+    design: null
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - openspec/changes/add-ptilo-telegram-client/specs/ptilo-telegram/spec.md
+      - vendor/ptilo/rust/crates/ptilo-engine/src/telegram.rs
+      - vendor/ptilo/vendor/tgcli/crates/tgcli-embedded/src/session.rs
+    note: Session 位于 Ptilo 私有数据域并有离线文件安全测试；尚未用真实账号验证退出与重新登录。
+
+  - id: feature.ptilo.telegram_queries
+    capability: ptilo-telegram
+    requirement: Telegram 会话和消息查询
+    design: null
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - openspec/changes/add-ptilo-telegram-client/specs/ptilo-telegram/spec.md
+      - vendor/ptilo/rust/crates/ptilo-engine/src/telegram.rs
+      - vendor/ptilo/rust/crates/ptilo-engine/src/telegram/tests.rs
+    note: 聊天列表/搜索、消息搜索与历史分页已实现；真实 Telegram 响应与权限边界尚未验证。
+
+  - id: feature.ptilo.telegram_text_send
+    capability: ptilo-telegram
+    requirement: Telegram 文本消息发送
+    design: null
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - openspec/changes/add-ptilo-telegram-client/specs/ptilo-telegram/spec.md
+      - vendor/ptilo/rust/crates/ptilo-engine/src/telegram.rs
+      - bridges/ptilo_bridge/test/ptilo_telegram_frb_test.dart
+    note: Rust-only 异步发送入口和结果未知错误映射已实现；未向真实会话发送消息。
 
   - id: contract.design.single_source
     capability: design-integration
