@@ -3,7 +3,7 @@
 # 规则见 AGENTS.md 第 8 节。status: verified（本轮实跑命令）/ source-inferred（源码或证据路径推定）/ unknown。
 # 每个 entry 的 requirement 必须与对应 spec.md 的 "### Requirement:" 标题逐字一致。
 schema: venire-spec-ids.v1
-updated: "2026-12-13"
+updated: "2026-12-14"
 
 entries:
   # ---------- 根级共享契约 ----------
@@ -503,3 +503,213 @@ entries:
       rust: vendor/ptilo/rust/crates/ptilo-engine/src/dictionary_and_bookmarks_tests.rs
       test: vendor/ptilo/flutter/test/ptilo_tag_dictionary_and_organize_ui_test.dart
     note: 仅同步第 3 层 user_tag_overrides / user_tag_aliases / bookmark_local_tags（含墓碑），严格隔离第 1/2 层公共词典与瞬时缓存。
+
+  - id: feature.ptilo.cross_site_tag_mapping
+    capability: ptilo-cross-site-tag-mapping
+    requirement: 跨站标签映射层派生与双向解析
+    design: null
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - vendor/ptilo/rust/crates/ptilo-dictionary/src/cross_site.rs
+      - vendor/ptilo/rust/crates/ptilo-engine/src/dictionary_rpc.rs
+      - vendor/ptilo/rust/crates/ptilo-cli/src/dictionary_commands.rs
+      - bridges/ptilo_bridge/lib/src/ptilo_core_client_dictionary_ext.dart
+    evidence:
+      rust: vendor/ptilo/rust/crates/ptilo-dictionary/src/tests.rs
+      test: vendor/ptilo/flutter/test/ptilo_tag_dictionary_and_organize_ui_test.dart
+    note: 名称/别名/Wiki Other names 三级证据派生 cross_links，源词典只读，双向 tags.correspond 解析。
+
+  - id: feature.ptilo.tag_metadata_enrichment
+    capability: ptilo-cross-site-tag-mapping
+    requirement: 词典增强元数据导入与 Other names 隔离
+    design: null
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - vendor/ptilo/rust/crates/ptilo-dictionary/src/importer.rs
+      - vendor/ptilo/rust/crates/ptilo-dictionary/src/schema.rs
+    evidence:
+      rust: vendor/ptilo/rust/crates/ptilo-dictionary/src/tests.rs
+    note: tag_metadata_jsonl 合并别名与 other names；未知规范标签不生成占位行；dict_other_names 与 dict_aliases 物理隔离。
+
+  - id: feature.ptilo.cross_site_flutter_ui
+    capability: ptilo-cross-site-tag-mapping
+    requirement: 跨站映射的 CLI 与 Flutter 展示
+    design: components.dialog_shell
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - vendor/ptilo/flutter/lib/features/detail/ptilo_tag_meaning_sheet.dart
+      - vendor/ptilo/flutter/lib/features/detail/ptilo_tag_category_badges.dart
+    evidence:
+      test: vendor/ptilo/flutter/test/ptilo_tag_dictionary_and_organize_ui_test.dart
+    note: 百科卡跨站对应区块（分类/热度/置信度/证据来源），复用 venire_design_system 与 slang 双语。
+
+  # ---------- Ptilo Emoji Reaction 与肌肉记忆轮盘留存体系 ----------
+  - id: feature.ptilo.emoji_reaction_keep_vault
+    capability: ptilo-emoji-reactions
+    requirement: Emoji Reaction 与本地留存仓统一模型
+    design: null
+    owner: module:ptilo
+    status: unknown
+    sources:
+      - openspec/changes/add-ptilo-emoji-reactions/specs/ptilo-emoji-reactions/spec.md
+      - openspec/changes/add-ptilo-emoji-reactions/design.md
+    note: 提案阶段；将 Emoji Reaction 与 Keep 本地留存合并升级（autoBookmarkOnReact 默认关闭，兼容存量 ptilo_keeps / ptilo_account_keeps），待实施与验证。
+
+  - id: feature.ptilo.emoji_reaction_dual_scope
+    capability: ptilo-emoji-reactions
+    requirement: 作品与画师双作用域隔离及跨站身份聚合
+    design: null
+    owner: module:ptilo
+    status: unknown
+    sources:
+      - openspec/changes/add-ptilo-emoji-reactions/specs/ptilo-emoji-reactions/spec.md
+      - openspec/changes/add-ptilo-emoji-reactions/design.md
+    note: 提案阶段；(subjectType, subjectKey, emojiId) 双作用域隔离；关联 ArtistIdentity 后按 identity:<id> 聚合，未关联按 SourceHandle::key() 独立存储，待实施与验证。
+
+  - id: feature.ptilo.emoji_reaction_radial_wheel
+    capability: ptilo-emoji-reactions
+    requirement: 肌肉记忆 Emoji 轮盘、可选第二环与完整选择器
+    design: tokens.motion.roles.overlayPopover
+    owner: module:ptilo
+    status: unknown
+    sources:
+      - openspec/changes/add-ptilo-emoji-reactions/specs/ptilo-emoji-reactions/spec.md
+      - openspec/changes/add-ptilo-emoji-reactions/design.md
+    note: 提案阶段；固定方位内圈 4–8 扇区 + 默认关闭的可选固定第二环 + 混合手势 + 边缘向内扇形 + 完整选择器，待实施与验证。
+
+  - id: feature.ptilo.emoji_reaction_card_and_surfaces
+    capability: ptilo-emoji-reactions
+    requirement: 作品卡片右上角胶囊、双入口触发与详情及快速回顾接入
+    design: tokens.radius.full
+    owner: module:ptilo
+    status: unknown
+    sources:
+      - openspec/changes/add-ptilo-emoji-reactions/specs/ptilo-emoji-reactions/spec.md
+      - openspec/changes/add-ptilo-emoji-reactions/design.md
+    note: 提案阶段；接管卡片右上角 Keep 徽标位（最多 3 胶囊 + +N），[♥] 长按拖甩 + 桌面 hover [＋] 双入口 + 菜单兜底 + 详情常驻行 + 快速回顾轮盘动作，待实施与验证。
+
+  - id: feature.ptilo.emoji_reaction_filter_and_views
+    capability: ptilo-emoji-reactions
+    requirement: 统一筛选评价维度、动态保存视图与批量整理
+    design: components.expressive_sheet
+    owner: module:ptilo
+    status: unknown
+    sources:
+      - openspec/changes/add-ptilo-emoji-reactions/specs/ptilo-emoji-reactions/spec.md
+      - openspec/changes/add-ptilo-emoji-reactions/design.md
+    note: 提案阶段；扩展 PtiloUnifiedFilter 与 collection_filter.rs，升级 PtiloKeepView 为 Emoji 留存仓，新增动态保存视图与多选批量评价/移除，待实施与验证。
+
+  - id: feature.ptilo.artist_workspace_reactions
+    capability: ptilo-artist-workspace
+    requirement: 画师工作区独立私人评价与可撤销一键应用
+    design: components.artist_workspace
+    owner: module:ptilo
+    status: unknown
+    sources:
+      - openspec/changes/add-ptilo-emoji-reactions/specs/ptilo-artist-workspace/spec.md
+      - openspec/changes/add-ptilo-emoji-reactions/design.md
+    note: 提案阶段；画师 profile 下方独立评价行 + 网格严格隔离 + 主动确认且 5s 可撤销的一键应用到全部作品，待实施与验证。
+
+  - id: feature.ptilo.emoji_reaction_cloud_sync
+    capability: shared-data
+    requirement: Emoji Reaction、自定义词表与保存视图云同步及墓碑隔离
+    design: null
+    owner: module:ptilo
+    status: unknown
+    sources:
+      - openspec/changes/add-ptilo-emoji-reactions/specs/shared-data/spec.md
+      - openspec/changes/add-ptilo-emoji-reactions/design.md
+    note: 提案阶段；新增 emojiReactions 云同步域（syncIncludeEmojiReactions 默认 true）与墓碑 LWW 合并及 ZIP 备份，保持 PRAGMA user_version = 14，待实施与验证。
+
+  - id: contract.backend.ptilo_reactions_rust_only
+    capability: backend-contracts
+    requirement: Emoji Reaction 与保存视图能力 Rust-only 路由契约
+    design: null
+    owner: root
+    status: unknown
+    sources:
+      - openspec/changes/add-ptilo-emoji-reactions/specs/backend-contracts/spec.md
+      - openspec/changes/add-ptilo-emoji-reactions/design.md
+    note: 提案阶段；reactions 与 saved_views 纳入 PtiloBackendRoutingConfig.singleRustFirst 的 Rust-only 前缀清单，待实施与验证。
+
+  # ---------- X Social Provider ----------
+  - id: feature.social.x_capabilities
+    capability: social-provider
+    requirement: X 连接器能力声明
+    design: null
+    owner: root
+    status: unknown
+    sources:
+      - openspec/changes/add-x-social-provider/specs/social-provider/spec.md
+      - core/venire_social_core/src/models.rs
+    note: 先完成框架无关能力模型；真实 X transport 与账号验证待补。
+
+  - id: data.social.x_session_import_sync
+    capability: social-provider
+    requirement: X 会话导入与跨设备同步
+    design: null
+    owner: root
+    status: source-inferred
+    sources:
+      - openspec/changes/add-x-social-provider/specs/social-provider/spec.md
+      - core/venire_social_core/src/session.rs
+      - flutter/packages/venire_secure_store/lib/venire_secure_store.dart
+    note: Cookie Editor JSON 解析与不透明 session reference 已落在 Rust core；平台安全存储与加密同步 bridge 待补。
+
+  - id: feature.social.x_queries
+    capability: social-provider
+    requirement: X 帖子与用户查询
+    design: null
+    owner: root
+    status: unknown
+    sources:
+      - openspec/changes/add-x-social-provider/specs/social-provider/spec.md
+      - core/venire_social_core/src/models.rs
+    note: DTO 与 transport 契约待接真实请求。
+
+  - id: feature.social.x_actions
+    capability: social-provider
+    requirement: X 账号互动
+    design: null
+    owner: root
+    status: unknown
+    sources:
+      - openspec/changes/add-x-social-provider/specs/social-provider/spec.md
+      - core/venire_social_core/src/models.rs
+    note: 动作结果模型已定义；点赞与关注真实调用待补。
+
+  - id: contract.social.x_credential_isolation
+    capability: social-provider
+    requirement: 认证与凭据隔离
+    design: null
+    owner: root
+    status: source-inferred
+    sources:
+      - openspec/changes/add-x-social-provider/specs/social-provider/spec.md
+      - core/venire_social_core/src/session.rs
+      - flutter/packages/venire_source_contracts/lib/src/qjs_plugin_host.dart
+    note: core 已将 Cookie 值限制在 broker 内并向 transport 暴露不透明引用；QJS host broker 尚未接线。
+
+  - id: contract.social.x_transport_substitution
+    capability: social-provider
+    requirement: Transport 可替换且结果一致
+    design: null
+    owner: root
+    status: source-inferred
+    sources:
+      - openspec/changes/add-x-social-provider/specs/social-provider/spec.md
+      - core/venire_social_core/src/transport.rs
+    note: Rust XTransport trait 与统一错误边界已建立，具体 transport 待补。
+
+  - id: contract.social.x_scope_boundary
+    capability: social-provider
+    requirement: X 连接器范围边界
+    design: null
+    owner: root
+    status: unknown
+    sources:
+      - openspec/changes/add-x-social-provider/specs/social-provider/spec.md
+    note: 本变更限定为查询、点赞和关注；未支持动作与风控绕过拒绝语义待桥接验证。

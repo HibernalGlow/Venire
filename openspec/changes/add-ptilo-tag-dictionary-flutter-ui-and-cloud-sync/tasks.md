@@ -26,7 +26,20 @@
 - [x] 实现并接入标签词典设置分区、预设同步/回滚弹窗、人工覆盖/别名编辑器及 Pawchive 观察标签浏览。
 - [x] 在 `PtiloSyncSettingsPane` 接入 `sync_include_tag_dictionary_switch` 同步域开关。
 - [x] 实现详情页离线词典翻译合入、`PtiloTagMeaningSheet` 5 概念词卡与 `PtiloBookmarkOrganizeSheet`（本地标签 + Agent Dry-Run / 守卫阻断提示 / Confirm Apply / Rollback）。
+- [x] 在“详情翻译设置”弹窗增加标签词典入口与已导入站点/词条统计，并可直接打开完整词典管理面板。
 
 ## 6. 全量验证与完成门禁
 - [x] 编写并运行双主题 Widget 测试（覆盖 Material 3 Expressive 与 EnergyUI 亮/暗配色）及既有回归测试。
 - [x] 完成行数审计（<= 1000 行）、零硬编码中文检查、OpenSpec strict 校验与 `venire.DESIGN` VERIFY 报告。
+
+## 7. 标签分类（作品 / 角色 / 载体）展示
+- [x] `ptilo-dictionary` 新增 `normalize_category_tokens`，`ResolvedTagCard` 暴露 `categories` 稳定 token 并保留原始 `category`。
+- [x] `ptilo_bridge` 模型解析 `categories`（旧回环载荷回退按分隔符拆分），回环传输同步该契约。
+- [x] 详情标签 chip 显示分类图标、词卡显示全部分类本地化标签，i18n 补齐 `zh_CN`/`en_US`。
+- [x] Widget 测试覆盖多标签去重/优先级排序、分类 chip 与 chip 徽标渲染。
+
+## 8. 标签译名来源徽标
+- [x] Rust `TranslationPlan` 返回每个字段实际使用的 provider 索引，`translation.translate` 同步返回 `providers`。
+- [x] `ptilo_bridge` 解析 provider 索引；详情翻译状态按文本记录实际引擎并在缓存恢复时保留。
+- [x] 详情标签 chip 显示来源徽标：离线词典（含来源细分）、站点官方译名、网页/云端/本地模型引擎，悬停与无障碍语义说明来源。
+- [x] Widget 测试覆盖词典/官方/本地模型徽标区分，以及详情翻译引擎徽标。
