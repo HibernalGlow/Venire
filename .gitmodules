@@ -14,3 +14,7 @@
 	path = vendor/tgcli
 	url = https://github.com/HibernalGlow/tgcli.git
 	branch = venire
+[submodule "vendor/xsh"]
+	path = vendor/xsh
+	url = https://github.com/HibernalGlow/xsh.git
+	branch = venire
