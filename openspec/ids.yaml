@@ -124,7 +124,10 @@ entries:
       - vendor/ptilo/rust/crates/ptilo-engine/src/telegram/tests.rs
       - vendor/tgcli/crates/tgcli-embedded/src/image.rs
       - bridges/ptilo_bridge/test/ptilo_telegram_frb_test.dart
-    note: 会话与消息查询支持历史分页和按消息读取图片。真实 Telegram 响应与权限边界尚未验证。
+      - vendor/ptilo/rust/crates/ptilo-engine/src/telegram/work.rs
+      - vendor/ptilo/rust/crates/ptilo-engine/src/telegram/video.rs
+      - vendor/ptilo/rust/crates/ptilo-engine/examples/telegram_media_check.rs
+    note: 消息按会话和消息标识映射单件作品，已用授权账号只读抽查收藏、频道、图片和视频播放。受限会话行为待核。
 
   - id: feature.ptilo.telegram_text_send
     capability: ptilo-telegram
@@ -154,7 +157,11 @@ entries:
       - vendor/ptilo/flutter/test/ptilo_telegram_navigation_test.dart
       - vendor/ptilo/flutter/lib/shell/ptilo_direct_site_catalog.dart
       - vendor/ptilo/flutter/lib/workspace/ptilo_workspace_sites.dart
-    note: 独立消息站点，不改变主导航。真实账号及实机视觉待核。
+      - vendor/ptilo/flutter/lib/features/telegram/telegram_work.dart
+      - vendor/ptilo/flutter/lib/features/telegram/telegram_video.dart
+      - vendor/ptilo/flutter/test/ptilo_telegram_work_test.dart
+      - vendor/ptilo/flutter/tool/telegram_media_live_test.dart
+    note: 独立消息站点，保留 Pawchive 快捷入口。作品详情共用侧栏与播放器。已验证 macOS 媒体读取和播放，双宿主实机视觉待核。
 
   - id: contract.design.single_source
     capability: design-integration

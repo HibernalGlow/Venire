@@ -12,6 +12,7 @@
 - 在 Ptilo Rust 契约中提供聊天搜索、消息搜索、会话历史读取与文本消息发送，并将 Telegram session 独立保存在 Ptilo 数据目录。
 - Flutter 与 CMP 调用统一的 Ptilo Rust 能力，耗时网络操作经过异步生成绑定，不引入外部 CLI 运行时。
 - 明示使用 fork 公开的共享 `api_id` / `api_hash` 所带来的 Telegram 条款、账号风控与服务可用性风险。
+- 提供每条消息的作品资料、视频封面和按需播放能力，区分本人收藏与普通私聊。
 
 ## Capabilities
 

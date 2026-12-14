@@ -21,7 +21,11 @@
 
 ## 5. 图片读取
 
-- [x] 5.1 验证 tgcli 图片选择、大小限制、引擎授权与生成绑定的图片路由。tgcli-embedded 7/7，ptilo-engine telegram::tests 8/8，带原生库的 FRB 3/3。线上媒体访问与 Android 图片加载待核。
+- [x] 5.1 验证 tgcli 图片选择、大小限制、引擎授权与生成绑定的图片路由。tgcli-embedded 7/7，ptilo-engine telegram::tests 8/8，带原生库的 FRB 3/3。真实账号媒体读取见 6.1。Android 设备显示待核。
+
+## 6. 作品资料与视频
+
+- [x] 6.1 验证作品映射、视频读取、授权与隔离。tgcli-embedded 8/8、tgcli 8/8、`cargo test --offline -p ptilo-engine telegram::` 10/10、FRB 离线 3/3。使用已授权账号运行 `ptilo telegram status`、`chats`、`history` 以及 `cargo run --offline -p ptilo-engine --example telegram_media_check -- "$PTILO_TELEGRAM_CHECK_DB"`。检查收藏 100 条及三个频道各 40 条的消息作品映射，取可预览样本解码图片、封面与视频首帧，验证尾部 Range 和关闭后无法访问。只读检查不发送消息。
 
 ## Out of Scope
 
