@@ -74,13 +74,16 @@ List<Widget> buildCreatorWorkSearchSlivers(
         padding: const EdgeInsets.symmetric(horizontal: 12),
         sliver: SliverLayoutBuilder(
           builder: (context, constraints) {
-            final cols = (constraints.crossAxisExtent / 220).floor().clamp(2, 6);
+            final cols = (constraints.crossAxisExtent / 220).floor().clamp(
+              2,
+              6,
+            );
             return SliverGrid.builder(
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: cols,
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
-                childAspectRatio: 0.76,
+                childAspectRatio: 1,
               ),
               itemCount: works.length,
               itemBuilder: (context, i) => _WorkCard(
@@ -151,9 +154,8 @@ class _WorkCard extends StatelessWidget {
                   work.description.trim(),
                   maxLines: 6,
                   overflow: TextOverflow.fade,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSecondaryContainer,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: scheme.onSecondaryContainer),
                 ),
               ),
             )
@@ -171,9 +173,11 @@ class _WorkCard extends StatelessWidget {
               imageUrl: work.previewUrl,
               httpHeaders: work.mediaHeaders,
               fit: BoxFit.cover,
-              memCacheWidth:
-                  (240 * MediaQuery.devicePixelRatioOf(context)).round(),
-              fadeInDuration: context.venireMotionRole(VenireMotionRole.microEffect).duration,
+              memCacheWidth: (240 * MediaQuery.devicePixelRatioOf(context))
+                  .round(),
+              fadeInDuration: context
+                  .venireMotionRole(VenireMotionRole.microEffect)
+                  .duration,
               placeholder: (_, _) =>
                   ColoredBox(color: scheme.surfaceContainerHighest),
               errorWidget: (_, _, _) =>

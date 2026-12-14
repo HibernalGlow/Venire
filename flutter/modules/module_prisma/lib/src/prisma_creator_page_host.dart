@@ -33,6 +33,10 @@ void registerPrismaCreatorPageHosts(ContentSourceRegistry registry) {
       onBack: request.onBack,
       isFavorite: request.isFavorite,
       onToggleFavorite: request.onToggleFavorite,
+      pixivUserId: request.pixivUserId,
+      onOpenPixiv: request.onOpenPixiv,
+      onTapCreatorLink: request.onOpenLinkedCreator,
+      onProfileLoaded: request.onReportCreatorMetadata,
     );
   });
 }
@@ -48,6 +52,10 @@ class _PrismaCreatorProfileHost extends StatefulWidget {
     this.onBack,
     this.isFavorite,
     this.onToggleFavorite,
+    this.pixivUserId,
+    this.onOpenPixiv,
+    this.onTapCreatorLink,
+    this.onProfileLoaded,
   });
 
   final PawchiveSourceAdapter source;
@@ -58,6 +66,11 @@ class _PrismaCreatorProfileHost extends StatefulWidget {
   final VoidCallback? onBack;
   final bool? isFavorite;
   final VoidCallback? onToggleFavorite;
+  final String? pixivUserId;
+  final void Function(String? pixivUserId)? onOpenPixiv;
+  final void Function(String url)? onTapCreatorLink;
+  final void Function(String bio, List<String> urls, List<String> aliases)?
+  onProfileLoaded;
 
   @override
   State<_PrismaCreatorProfileHost> createState() =>
@@ -113,6 +126,10 @@ class _PrismaCreatorProfileHostState extends State<_PrismaCreatorProfileHost> {
       onBack: widget.onBack,
       isFavorite: widget.isFavorite,
       onToggleFavorite: widget.onToggleFavorite,
+      pixivUserId: widget.pixivUserId,
+      onOpenPixiv: widget.onOpenPixiv,
+      onTapCreatorLink: widget.onTapCreatorLink,
+      onProfileLoaded: widget.onProfileLoaded,
     );
   }
 }

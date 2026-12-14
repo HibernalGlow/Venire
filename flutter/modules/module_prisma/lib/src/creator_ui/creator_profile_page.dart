@@ -8,6 +8,7 @@ import 'package:venire_source_contracts/venire_source_contracts.dart';
 
 import 'creator_profile_filter.dart';
 import 'creator_profile_filter_sheet.dart';
+import 'creator_profile_identity_controls.dart';
 
 /// 创作者主页（对标 P 站画师页），支持可自定义顶部工作区与视频 / 附件 / 文字帖瀑布流。
 ///
@@ -28,12 +29,21 @@ class CreatorProfilePage extends StatefulWidget {
     this.onBack,
     this.isFavorite,
     this.onToggleFavorite,
+    this.pixivUserId,
+    this.onOpenPixiv,
+    this.onTapCreatorLink,
+    this.onProfileLoaded,
   });
 
   /// 宿主接管顶栏返回（如 Ptilo 气泡只退一级）；为空时回退到 `Navigator.maybePop`。
   final VoidCallback? onBack;
   final bool? isFavorite;
   final VoidCallback? onToggleFavorite;
+  final String? pixivUserId;
+  final void Function(String? pixivUserId)? onOpenPixiv;
+  final void Function(String url)? onTapCreatorLink;
+  final void Function(String bio, List<String> urls, List<String> aliases)?
+  onProfileLoaded;
 
   final CreatorCatalogCapability catalog;
   final CreatorRef creator;
@@ -162,7 +172,16 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
   Future<void> _loadProfile() async {
     try {
       final p = await widget.catalog.fetchCreator(widget.creator);
-      if (mounted) setState(() => _profile = p);
+      if (!mounted) return;
+      setState(() => _profile = p);
+      final report = widget.onProfileLoaded;
+      if (report != null) {
+        final meta = extractCreatorReportMetadata(
+          creator: widget.creator,
+          profile: p,
+        );
+        report(meta.bio, meta.urls, meta.aliases);
+      }
     } catch (e) {
       if (mounted) setState(() => _profileError = e);
     }
@@ -304,7 +323,8 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
         key: const ValueKey('creator_profile_filter_all'),
         value: _ProfileSection.all,
         label: CreatorWorkFilter.all.label,
-        iconBuilder: (_) => const GlyphIcon(AppGlyphs.dashboard, fill: 1.0, size: 16),
+        iconBuilder: (_) =>
+            const GlyphIcon(AppGlyphs.dashboard, fill: 1.0, size: 16),
       ),
       VenireTopWorkspaceTabOption<_ProfileSection>(
         key: const ValueKey('creator_profile_filter_images'),
@@ -361,6 +381,11 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
 
   List<VenireTopWorkspaceActionSpec> _buildActionSpecs(bool isFav) {
     final originUrl = _profile?.url ?? '';
+    final resolvedPixivUid = resolveCreatorPixivUserId(
+      creator: widget.creator,
+      profile: _profile,
+      explicitPixivUserId: widget.pixivUserId,
+    );
     return [
       if (!_showAnnouncements)
         VenireTopWorkspaceActionSpec(
@@ -413,9 +438,29 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
           isFav ? Icons.star_rounded : Icons.star_outline_rounded,
           size: 18,
         ),
-        onPressed: widget.onToggleFavorite ??
+        onPressed:
+            widget.onToggleFavorite ??
             () => widget.catalog.toggleFavorite(widget.creator),
       ),
+      if (widget.onOpenPixiv != null)
+        VenireTopWorkspaceActionSpec(
+          id: 'open_pixiv',
+          key: const ValueKey('creator_profile_action_pixiv'),
+          label: resolvedPixivUid != null ? '跳转 Pixiv' : 'Pixiv 搜作者',
+          tooltip: resolvedPixivUid != null
+              ? '跳转 Pixiv (UID: $resolvedPixivUid)'
+              : '在 Pixiv 搜索该画师',
+          selected: resolvedPixivUid != null,
+          icon: GlyphIcon(
+            resolvedPixivUid != null ? AppGlyphs.pixiv : AppGlyphs.pixivSearch,
+            size: 18,
+            color: resolvedPixivUid != null
+                ? null
+                : Theme.of(context).colorScheme.onSurfaceVariant
+                      .withValues(alpha: 0.52),
+          ),
+          onPressed: () => widget.onOpenPixiv!(resolvedPixivUid),
+        ),
       if (widget.onOpenLink != null && originUrl.isNotEmpty)
         VenireTopWorkspaceActionSpec(
           id: 'open_origin',
@@ -609,10 +654,13 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
                 : CachedNetworkImage(
                     imageUrl: p!.bannerUrl,
                     fit: BoxFit.cover,
-                    memCacheWidth: (MediaQuery.sizeOf(context).width *
-                            MediaQuery.devicePixelRatioOf(context))
-                        .round(),
-                    fadeInDuration: context.venireMotionRole(VenireMotionRole.microEffect).duration,
+                    memCacheWidth:
+                        (MediaQuery.sizeOf(context).width *
+                                MediaQuery.devicePixelRatioOf(context))
+                            .round(),
+                    fadeInDuration: context
+                        .venireMotionRole(VenireMotionRole.microEffect)
+                        .duration,
                     placeholder: (_, _) =>
                         ColoredBox(color: scheme.surfaceContainerHighest),
                     errorWidget: (_, _, _) =>
@@ -621,6 +669,22 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
             badgeLabel: _serviceLabel(widget.creator.service),
             metrics: metrics,
             actions: [
+              if (widget.onOpenPixiv != null)
+                buildCreatorPixivActionButton(
+                  context,
+                  pixivUserId: resolveCreatorPixivUserId(
+                    creator: widget.creator,
+                    profile: p,
+                    explicitPixivUserId: widget.pixivUserId,
+                  ),
+                  onPressed: () => widget.onOpenPixiv!(
+                    resolveCreatorPixivUserId(
+                      creator: widget.creator,
+                      profile: p,
+                      explicitPixivUserId: widget.pixivUserId,
+                    ),
+                  ),
+                ),
               if (widget.onOpenLink != null && (p?.url ?? '').isNotEmpty)
                 IconButton.filledTonal(
                   tooltip: '打开原站',
@@ -630,17 +694,13 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
             ],
             footer: links.isEmpty
                 ? null
-                : Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final l in links)
-                        VenireBadge(
-                          label: '${_serviceLabel(l.service)} · ${l.name}',
-                          icon: Icons.link_rounded,
-                          tone: VenireTone.secondary,
-                        ),
-                    ],
+                : buildCreatorLinksFooter(
+                    context,
+                    creator: widget.creator,
+                    profile: p,
+                    serviceLabel: _serviceLabel,
+                    onTapUrl: widget.onTapCreatorLink ?? widget.onOpenLink,
+                    onOpenPixiv: widget.onOpenPixiv,
                   ),
           ),
         ],
@@ -688,9 +748,11 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
               httpHeaders: w.mediaHeaders,
               fit: BoxFit.cover,
               // 瀑布流卡片约 240 逻辑像素宽，按 DPR 限制解码尺寸。
-              memCacheWidth:
-                  (240 * MediaQuery.devicePixelRatioOf(context)).round(),
-              fadeInDuration: context.venireMotionRole(VenireMotionRole.microEffect).duration,
+              memCacheWidth: (240 * MediaQuery.devicePixelRatioOf(context))
+                  .round(),
+              fadeInDuration: context
+                  .venireMotionRole(VenireMotionRole.microEffect)
+                  .duration,
               placeholder: (_, _) =>
                   ColoredBox(color: scheme.surfaceContainerHighest),
               errorWidget: (_, _, _) =>
@@ -761,15 +823,16 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
               ),
             CreatorLayoutMode.grid => SliverLayoutBuilder(
               builder: (context, constraints) {
-                final cols = (constraints.crossAxisExtent / 220)
-                    .floor()
-                    .clamp(2, 6);
+                final cols = (constraints.crossAxisExtent / 220).floor().clamp(
+                  2,
+                  6,
+                );
                 return SliverGrid.builder(
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: cols,
                     mainAxisSpacing: 10,
                     crossAxisSpacing: 10,
-                    childAspectRatio: 0.76,
+                    childAspectRatio: 1,
                   ),
                   itemCount: visibleWorks.length,
                   itemBuilder: (context, index) => _buildWorkCard(
@@ -791,7 +854,6 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
                     context,
                     visibleWorks[index],
                     visibleWorks,
-                    forcedAspectRatio: 1.35,
                   ),
                 ),
               ),
@@ -850,37 +912,36 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
       fitsContent: false,
       builder: (context, controller) => ListView(
         controller: controller,
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-          children: [
-            Text(
-              w.title,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+        children: [
+          Text(
+            w.title,
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 12),
+          SelectionArea(child: Text(w.description)),
+          if (links.isNotEmpty && widget.onOpenLink != null) ...[
             const SizedBox(height: 12),
-            SelectionArea(child: Text(w.description)),
-            if (links.isNotEmpty && widget.onOpenLink != null) ...[
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final url in links)
-                    ActionChip(
-                      avatar: const GlyphIcon(AppGlyphs.link, size: 16),
-                      label: Text(
-                        Uri.tryParse(url)?.host ?? url,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      onPressed: () => widget.onOpenLink!(url),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final url in links)
+                  ActionChip(
+                    avatar: const GlyphIcon(AppGlyphs.link, size: 16),
+                    label: Text(
+                      Uri.tryParse(url)?.host ?? url,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                ],
-              ),
-            ],
+                    onPressed: () => widget.onOpenLink!(url),
+                  ),
+              ],
+            ),
           ],
-        ),
+        ],
+      ),
     );
   }
 
@@ -918,9 +979,8 @@ class _TextPreview extends StatelessWidget {
           text.trim(),
           maxLines: 6,
           overflow: TextOverflow.fade,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: scheme.onSecondaryContainer,
-          ),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: scheme.onSecondaryContainer),
         ),
       ),
     );
