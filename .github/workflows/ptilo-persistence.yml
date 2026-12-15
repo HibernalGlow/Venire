@@ -17,6 +17,9 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+          submodules: false
       - name: 拉取锁定版本的 Pub 工作区子模块
         run: |
           set -euo pipefail

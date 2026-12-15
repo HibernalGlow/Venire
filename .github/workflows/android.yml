@@ -72,7 +72,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 0
+          fetch-depth: 1
           # 不用 submodules: recursive。checkout 的子模块步骤不区分公开/私有，
           # 一旦有拉不到的就会整个 checkout 红。下面按路径逐个拉，判据各自独立。
           submodules: false

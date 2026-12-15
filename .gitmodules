@@ -2,19 +2,24 @@
 	path = vendor/rossi
 	url = https://github.com/HibernalGlow/rossi.git
 	branch = venire
+	shallow = true
 [submodule "vendor/ptilo"]
 	path = vendor/ptilo
 	url = https://github.com/HibernalGlow/Ptilo.git
 	branch = venire
+	shallow = true
 [submodule "vendor/Night-Reader"]
 	path = vendor/Night-Reader
 	url = https://github.com/HibernalGlow/Night-Reader.git
 	branch = venire
+	shallow = true
 [submodule "vendor/tgcli"]
 	path = vendor/tgcli
 	url = https://github.com/HibernalGlow/tgcli.git
 	branch = venire
+	shallow = true
 [submodule "vendor/xsh"]
 	path = vendor/xsh
 	url = https://github.com/HibernalGlow/xsh.git
 	branch = venire
+	shallow = true
