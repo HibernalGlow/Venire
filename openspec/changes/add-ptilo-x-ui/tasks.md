@@ -12,8 +12,8 @@
 
 ## 3. 测试与校验
 
-- [x] 3.1 新增 `vendor/ptilo/flutter/test/ptilo_x_page_test.dart`（覆盖停编降级态、会话导入/同步/撤销、输入清理、凭据不回显、在线可用模拟查询与 `X_RESULT_UNKNOWN` 不自动重放）。
-- [x] 3.2 新增 `vendor/ptilo/flutter/test/ptilo_x_navigation_test.dart`（覆盖 360dp / 400dp / 1280dp 桌面与移动端切站、选中态、原图库保活、离开销毁与冷启动恢复），并回归 `ptilo_telegram_navigation_test.dart` 与 `ptilo_x_client_test.dart`。
+- [x] 3.1 新增 `vendor/ptilo/flutter/test/sites-platforms/ptilo_x_page_test.dart`（覆盖停编降级态、会话导入/同步/撤销、输入清理、凭据不回显、在线可用模拟查询与 `X_RESULT_UNKNOWN` 不自动重放）。
+- [x] 3.2 新增 `vendor/ptilo/flutter/test/sites-platforms/ptilo_x_navigation_test.dart`（覆盖 360dp / 400dp / 1280dp 桌面与移动端切站、选中态、原图库保活、离开销毁与冷启动恢复），并回归 `ptilo_telegram_navigation_test.dart` 与 `ptilo_x_client_test.dart`。
 - [x] 3.3 核对 `openspec validate --specs --strict`、`venire.DESIGN` VERIFY 与 Go/xsh 停编边界保持不变。Needs Verification 为 Android 真机及恢复生产 X transport 后的真实账号验收。
 
 ## Out of Scope

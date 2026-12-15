@@ -11,7 +11,7 @@
 - [x] 2.4 补齐中英翻译键：`recommend_artists_follow`、`recommend_artists_collapse_followed`、`recommend_artists_expand_followed`、`recommend_artists_all_followed`。
 
 ## 3. 测试与验证门禁
-- [x] 3.1 新增 `vendor/ptilo/flutter/test/ptilo_recommended_artists_follow_test.dart`，覆盖默认折叠、快捷关注、关闭折叠恢复完整卡片、再次折叠、设置持久化与 ambient 标题栏开关。
+- [x] 3.1 新增 `vendor/ptilo/flutter/test/artwork-detail/ptilo_recommended_artists_follow_test.dart`，覆盖默认折叠、快捷关注、关闭折叠恢复完整卡片、再次折叠、设置持久化与 ambient 标题栏开关。
 - [x] 3.2 `flutter analyze lib/features/library/ptilo_recommended_artists_widget.dart test/ptilo_recommended_artists_follow_test.dart` 无问题；`flutter analyze flutter/packages/venire_design_system/lib/src/ui/venire_chips_and_badges.dart` 仅保留文件既有的 `material.dart` 弃用提示。
 - [x] 3.3 `flutter test test/ptilo_recommended_artists_follow_test.dart` 通过（920×216 小组件尺寸）。
 - [x] 3.4 `openspec validate add-ptilo-recommended-artist-follow-collapse --strict` 通过；`ptilo_creator_dialogs_golden_test.dart` 的 `ptilo_recommended_artists_desktop_dark_energy` 存在与本变更无关的 174px 本地字体/字形漂移，已记录为既有环境差异。

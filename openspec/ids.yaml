@@ -73,6 +73,18 @@ entries:
       - vendor/ptilo/flutter/lib/shell/ptilo_navigation_shell.dart
     note: PtiloTab 枚举共 13 项，1:1 对齐原版 PtiloNavigationDock.kt。
 
+  - id: feature.navigation.sidebar_material
+    capability: navigation
+    requirement: 桌面侧栏系统材质设置
+    design: null
+    owner: root
+    status: unknown
+    sources:
+      - openspec/changes/add-sidebar-material-setting/specs/navigation/spec.md
+      - flutter/packages/venire_window_chrome
+      - flutter/packages/venire_design_system/lib/src/navigation/venire_sidebar.dart
+    note: 已接入窗口材质专用 Rust/FRB、Ptilo 持久化开关与共享侧栏半透明面；macOS arm64 crate/native asset 与定向测试通过，Windows 原生目标编译和真实桌面截图未执行，因此保持 unknown。
+
   - id: contract.backend.ptilo_rust_first
     capability: backend-contracts
     requirement: Ptilo 后端 Rust 优先路由与 Kotlin 回退
@@ -1005,4 +1017,4 @@ entries:
       - vendor/rossi/lib/page/setting/common/rossi_settings_ui_controller.dart
     evidence:
       test: vendor/rossi/test/setting/rossi_modern_settings_ui_test.dart
-    note: Rossi 复用公共设置工作区交互，并保留可持久化的经典 UI 回退；具体视觉仍需真实截图对账。
+    note: Rossi 定向设置 Widget 测试已通过，覆盖经典/现代切换、Bento、搜索、窄屏、设置表单及 22 个可嵌入分区锚点；DESIGN 运行时截图对账仍待完成，故保持 source-inferred。

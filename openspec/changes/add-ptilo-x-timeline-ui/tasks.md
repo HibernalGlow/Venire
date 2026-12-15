@@ -12,14 +12,15 @@
 
 ## 3. Ptilo X Flutter UI
 
-- [ ] 3.1 扩展 `PtiloXClient` 与 fixture 以调用两种动态流并保留各自 cursor 和服务端动作状态；运行 `cd vendor/ptilo/flutter && flutter test --no-pub test/ptilo_x_client_test.dart`，状态：Needs Verification。
-- [ ] 3.2 让已验证账号默认进入 Home，增加 Following、刷新与分页，并在主栏显示帖子文字、图片/视频及真实点赞/关注状态；为成功、空、失败、未知动作结果补 widget tests，运行 `cd vendor/ptilo/flutter && flutter test --no-pub test/ptilo_x_page_test.dart`，状态：Needs Verification。
-- [ ] 3.3 桌面保留 VenireSidebar 并新增 X 内部侧栏与主栏，搜索留在主栏且不挂载右侧栏；测试窄屏和桌面结构并运行 `cd vendor/ptilo/flutter && dart analyze lib/core/ptilo_x_client.dart lib/features/x test/ptilo_x_client_test.dart test/ptilo_x_page_test.dart`，状态：Needs Verification。
+- [x] 3.1 扩展 `PtiloXClient` 与 fixture 以调用两种动态流并保留各自 cursor 和服务端动作状态；client 定向测试 2 项通过，生成 FRB 用例因未设置 `PTILO_RUST_LIB` 跳过。
+- [x] 3.2 已验证账号默认进入 Home，支持 Following、刷新与分页，帖子卡片显示正文、作者和媒体并执行点赞/关注；page widget tests 覆盖成功、空、错误及未知动作结果并通过。
+- [x] 3.3 桌面保留 VenireSidebar 并采用 X 站内侧栏加主栏，搜索在主栏；360、400、1280 宽度与桌面切换测试此前通过，定向 Dart analyze 无问题。后续复验被并行修改的 `venire_window_chrome` 编译错误阻断（`nativeapi 0.6.3` 缺少 `Window.getId`）。
+- [x] 3.4 视频入口已接入共享 `VideoPageSurface`，X 播放进度与历史使用空操作存储；widget 测试确认来源 URL 与隔离存储。Flutter test runner 缺少 media_kit 原生依赖，真实解码播放仍待桌面实机验证。
 
 ## 4. 集成与验收
 
-- [ ] 4.1 用现有已登录账号通过 CLI 仅读取 account、Home 与 Following，记录返回数、媒体种类、游标和错误类别，不输出私人正文或凭据、不执行点赞/关注；状态：Needs Verification，须在用户账号实际会话可用时完成。
-- [ ] 4.2 运行变更与主规格校验，并记录 `venire.DESIGN` 的 VERIFY 漂移、桌面截图对照及尚未验证的设备/响应形状；运行 `openspec validate add-ptilo-x-timeline-ui --strict` 与 `openspec validate --specs --strict`，状态：Needs Verification。
+- [ ] 4.1 CLI 只读验收未完成：`x capabilities` 显示 Twikit 可用、CLI 未认证；自动浏览器会话导入、`x account`、Home 与 Following 均返回 `BACKEND_ERROR`，无帖子或媒体可统计。CLI 发现 3 个浏览器 profile，但计算机控制浏览器服务不可用。未执行点赞/关注。
+- [ ] 4.2 变更与主规格严格校验均通过（8/8 主规格，X change valid）；设计沿用既有 `VenireSidebar`、主题组件与共享视频面板，未修改 `venire.DESIGN`。原版 X Web 与 Ptilo 并排截图、真实解码播放及设备验收尚未完成。
 
 ## Workflow follow-up
 

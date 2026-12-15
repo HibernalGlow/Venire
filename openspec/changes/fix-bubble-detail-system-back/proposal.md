@@ -26,4 +26,4 @@
 - `vendor/ptilo/flutter/lib/features/search/ptilo_search_view.dart`
 - `vendor/ptilo/flutter/lib/features/library/ptilo_library_and_following_views.dart`
 - `vendor/ptilo/flutter/lib/features/settings/ptilo_settings_view.dart`
-- `vendor/ptilo/flutter/test/ptilo_surface_retention_test.dart`
+- `vendor/ptilo/flutter/test/core-behavior/ptilo_surface_retention_test.dart`

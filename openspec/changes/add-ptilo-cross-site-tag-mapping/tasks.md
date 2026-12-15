@@ -26,6 +26,6 @@
 
 - [x] `cargo test -p ptilo-dictionary`：10/10（新增跨站映射用例通过）。
 - [x] `flutter test bridges/ptilo_bridge/test/ptilo_dictionary_client_test.dart`：4/4（含 wiki 预设落入 `danbooru_wiki`、别名预设落入 `danbooru` 的断言）。
-- [x] `flutter test vendor/ptilo/flutter/test/ptilo_tag_dictionary_and_organize_ui_test.dart`：13/13（新增导入格式下拉、预设按钮、分类分组与默认换行断言）。
+- [x] `flutter test vendor/ptilo/flutter/test/ui-platform-quality/ptilo_tag_dictionary_and_organize_ui_test.dart`：13/13（新增导入格式下拉、预设按钮、分类分组与默认换行断言）。
 - [x] 真实数据（ffdkj Pixiv 169,441 行 + Danbooru 342,361 行 + `danbooru_wiki` 157,255 条 other_names + 22,395 条 active 别名）：派生 **70,276 条映射**（名称 10,722 / 别名 2,167 / other names 57,387），派生耗时 4s；`黒タイツ` 返回一对多 `black_pantyhose` + `pantyhose`；别名独占示例 `しかのこのこのここしたんたん → shikanoko_nokonoko_koshitantan`（copyright，0.85）。
 
