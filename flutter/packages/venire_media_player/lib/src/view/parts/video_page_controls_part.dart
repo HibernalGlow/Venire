@@ -177,6 +177,24 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
     ];
   }
 
+  Widget _withBottomActions(Widget child) {
+    final actions = _videoOverlayActions();
+    if (!widget.active || actions.isEmpty) return child;
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        child,
+        PositionedDirectional(
+          end: 12,
+          bottom: 12,
+          child: VenireExpressiveThemeBridge(
+            child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildVideoPage(BuildContext context) {
     final controller = _controller;
     final transport = _transport;
@@ -188,16 +206,20 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
     final colors = theme.colorScheme;
 
     if (_error != null) {
-      return _buildPlaybackErrorView(context, message: _error!);
+      return _withBottomActions(
+        _buildPlaybackErrorView(context, message: _error!),
+      );
     }
     if (controller == null || transport == null) {
-      return ColoredBox(
-        color: colors.surface,
-        child: Center(
-          child: VenireExpressiveThemeBridge(
-            child: M3ELoadingIndicator(
-              color: colors.primary,
-              semanticLabel: widget.labels.play,
+      return _withBottomActions(
+        ColoredBox(
+          color: colors.surface,
+          child: Center(
+            child: VenireExpressiveThemeBridge(
+              child: M3ELoadingIndicator(
+                color: colors.primary,
+                semanticLabel: widget.labels.play,
+              ),
             ),
           ),
         ),

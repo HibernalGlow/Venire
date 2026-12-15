@@ -165,6 +165,51 @@ class _UiTransport implements VideoTransport {
 }
 
 void main() {
+  testWidgets('Embedded video actions remain in the lower control region', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.binding.setSurfaceSize(const Size(360, 720));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    const source = 'https://example.invalid/embedded.mp4';
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(splashFactory: NoSplash.splashFactory),
+        home: Scaffold(
+          body: VideoPageSurface(
+            target: VideoPageTarget(
+              sourcePath: source,
+              entryName: 'embedded.mp4',
+              pageIndex: 0,
+              progressKey: 'embedded-actions',
+              resolveDirectPath: () async => source,
+              readBytes: () async => null,
+            ),
+            settings: const VideoPageSettings(controlsPinned: true),
+            backend: _TestBackend('rossi.test', () => _UiTransport()),
+            onBackendChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    final switchAction = find.byKey(const ValueKey('switch-video-backend'));
+    expect(switchAction, findsOneWidget);
+    expect(find.text('Rossi'), findsOneWidget);
+    expect(tester.getTopLeft(switchAction).dy, greaterThan(300));
+    expect(
+      tester.getRect(switchAction).right,
+      lessThanOrEqualTo(tester.view.physicalSize.width),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Fushi Desktop handoff pauses only after a successful open', (
     tester,
   ) async {

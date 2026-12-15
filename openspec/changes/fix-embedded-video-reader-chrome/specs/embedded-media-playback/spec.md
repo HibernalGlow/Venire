@@ -2,7 +2,7 @@
 
 ## Purpose
 
-定义 Rossi 阅读器被其他 Venire 模块嵌入时，视频播放 chrome 对窗口拖动、播放器操作与活动后端信息的跨模块可见行为。
+定义 Rossi 阅读器被其他 Venire 模块嵌入时，视频播放 chrome 对窗口拖动、播放器操作与活动后端信息的跨模块可见行为。本 capability 不规定各播放后端的解码、网络访问或控制能力差异。
 
 ## ADDED Requirements
 
@@ -26,7 +26,3 @@
 #### Scenario: 播放后端切换完成
 - **WHEN** Rossi Reader 中的视频后端切换并创建新 transport
 - **THEN** 底部控制区显示新 transport 对应的 Rossi、Fushi 或 WebView 名称
-
-## Out of scope
-
-- 本 capability 不规定各播放后端的解码、网络访问或控制能力差异。
