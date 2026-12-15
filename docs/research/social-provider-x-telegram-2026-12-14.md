@@ -230,9 +230,10 @@ Ptilo Rust engine 通过 Ptilo 子模块内的 `vendor/tgcli` Cargo path 依赖�
 
 **2026-12-15 复测**
 
-- 已有 Ptilo 个人账号通过授权检查。Ptilo CLI 和 Flutter 生成的 FRB 绑定分别执行相同的只读操作。两条路径各返回 3 条会话搜索结果、3 条全局消息搜索结果和 2 条本人收藏历史。核对了历史记录的会话归属。未重新登录、退出或发送消息。
+- 已有 Ptilo 个人账号通过授权检查。Ptilo CLI 和 Flutter 生成的 FRB 绑定分别执行相同的只读操作。两条路径各返回 3 条会话搜索结果、3 条全局消息搜索结果和 2 条本人收藏历史。核对了历史记录的会话归属。未重新登录或退出。
+- 经用户单次授权，通过 Flutter → FRB → Rust 仅向本人收藏夹发送一条唯一测试文本。发送前在该会话搜索无匹配，发送后搜索精确命中 1 条，消息 ID、会话 ID 与正文均和回执一致。未向其他会话发送。此次验证使用临时用例，常规测试保留只读行为。
 - 只读复测文件为 `bridges/ptilo_bridge/test/ptilo_telegram_live_test.dart`。在该包下，显式设置 `PTILO_TELEGRAM_LIVE_DB` 为已授权的 Ptilo 数据库、`PTILO_RUST_LIB` 为本机构建的动态库，再运行 `flutter test --no-pub test/ptilo_telegram_live_test.dart`。默认跳过，测试只报告计数。该用例要求最近 100 个对话中存在收藏夹。
-- 离线测试通过 tgcli-embedded 8 项、Rust engine Telegram 10 项、FRB 与路由 11 项、Flutter 22 项。发送覆盖未授权拒绝、结果未知和禁止回退重放。没有真实送达证据。
+- 离线测试通过 tgcli-embedded 8 项、Rust engine Telegram 10 项、FRB 与路由 11 项、Flutter 22 项。发送覆盖未授权拒绝、结果未知和禁止回退重放。
 - Gradle 已移除 PiPixiv 模块。Android 与 JVM 编译生成绑定通过，`:core:rust-bindings:telegramSmoke` 使用本机动态库与临时数据库通过。原 `:shared:compileKotlinJvm :shared:compileAndroidMain --continue` 仍有 11 个任务需要已移除的 `upstream/pixiv-shaft`。网络调度 4 项测试在本地既有依赖产物上单独编译通过，完整 CMP 构建仍待验证。
 
 ### 1.7 当前接入边界
@@ -502,7 +503,7 @@ X 连接器由另一项工作单独维护。Venire 的 `core/venire_social_core`
 1. `tweetctl` 的 `--json` 实际输出结构。`SCHEMA.md` 给了 envelope 和字段语义，但没有完整样本。**接入前必须实跑一次抓真实 JSON**。
 2. `tweetctl` 的 web session 在 X 侧的实际存活时长。README 提到会过期、需要重新粘贴，但没说典型寿命。
 3. **fork 后 `Operation::Search` 能否真的用 web cookie 打通**。placeholder.json 里有 `SearchTimeline` 的 queryId 和 variables 结构，但没实测过 X 是否对 web session 放行搜索端点。**这是路线 C 的核心假设，必须先验证。**
-4. Telegram 从未登录状态完成验证码与可选两步验证、真实文本发送、flood wait、账号限制和服务端权限行为。已有授权的读取验证见第 1.6 节。
+4. Telegram 从未登录状态完成验证码与可选两步验证、其他会话的发送权限、flood wait 和账号限制。已有授权的读取与本人收藏夹发送验证见第 1.6 节。
 5. Windows 目标构建、Android 实机与完整 CMP 运行。当前构建阻塞见第 1.6 节。
 6. `gallery-dl-rs` 的 X 登录态提取。README 自己说未验证。如果 tweetctl 能覆盖媒体下载，这个依赖可以整个跳过。
 7. 公开共享 api_id 的可用性与账号风险。官方文档警告公开示例凭据不适合发布给终端用户，实际对 tgcli 所用凭据的影响范围没有公开数据。
