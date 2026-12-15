@@ -39,11 +39,12 @@ class VenireWindowChromeHost extends StatefulWidget {
 
 class _VenireWindowChromeHostState extends State<VenireWindowChromeHost> {
   late VenireTitleBarStyle _style = widget.style;
+  bool _applyScheduled = false;
 
   @override
   void initState() {
     super.initState();
-    _apply();
+    _scheduleApply();
   }
 
   @override
@@ -51,9 +52,9 @@ class _VenireWindowChromeHostState extends State<VenireWindowChromeHost> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.style != widget.style) {
       _style = widget.style;
-      _apply();
+      _scheduleApply();
     } else if (oldWidget.applyToWindow != widget.applyToWindow) {
-      _apply();
+      _scheduleApply();
     }
   }
 
@@ -64,8 +65,18 @@ class _VenireWindowChromeHostState extends State<VenireWindowChromeHost> {
     await _applyAsync(style);
   }
 
-  void _apply() {
-    _applyAsync(_style);
+  /// macOS 的 `native_window_set_title_bar_style` 会同步触发 AppKit 窗口布局与
+  /// `PlatformDispatcher._updateWindowMetrics`，若在 `initState`/`didUpdateWidget`
+  /// 构建阶段同步调用，会导致 `_MediaQueryFromView` 触发 `setState() called during build`。
+  /// 统一延后至当前帧结束后再落到原生窗口，并合并同帧内的多次变更。
+  void _scheduleApply() {
+    if (!widget.applyToWindow || _applyScheduled) return;
+    _applyScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _applyScheduled = false;
+      if (!mounted || !widget.applyToWindow) return;
+      _applyAsync(_style);
+    });
   }
 
   Future<void> _applyAsync(VenireTitleBarStyle style) async {
