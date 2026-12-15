@@ -906,32 +906,29 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          locale: const Locale('zh', 'CN'),
-          supportedLocales: const <Locale>[Locale('zh', 'CN'), Locale('en')],
-          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-            DefaultMaterialLocalizations.delegate,
-            DefaultWidgetsLocalizations.delegate,
-          ],
-          home: Scaffold(
-            body: Center(
-              child: SizedBox(
-                width: 960,
-                child: VideoControlOverlay(
-                  snapshot: controller.snapshot,
-                  controller: controller,
-                  labels: const VideoLabels(
-                    more: '更多',
-                    subtitles: '字幕',
+          home: Builder(
+            builder: (context) => Localizations.override(
+              context: context,
+              locale: const Locale('zh', 'CN'),
+              child: Scaffold(
+                body: Center(
+                  child: SizedBox(
+                    width: 960,
+                    child: VideoControlOverlay(
+                      snapshot: controller.snapshot,
+                      controller: controller,
+                      labels: const VideoLabels(more: '更多', subtitles: '字幕'),
+                      pinned: true,
+                      panelsOpen: panels,
+                      filter: VideoFilterState.neutral,
+                      onFilterChanged: (_) {},
+                      onTogglePin: () {},
+                      onScreenshot: () async {},
+                      onTogglePip: () {},
+                      onOpenHistory: () {},
+                      onOpenInfo: () {},
+                    ),
                   ),
-                  pinned: true,
-                  panelsOpen: panels,
-                  filter: VideoFilterState.neutral,
-                  onFilterChanged: (_) {},
-                  onTogglePin: () {},
-                  onScreenshot: () async {},
-                  onTogglePip: () {},
-                  onOpenHistory: () {},
-                  onOpenInfo: () {},
                 ),
               ),
             ),
@@ -1001,28 +998,28 @@ void main() {
       const source = 'https://example.invalid/x-clip.mp4';
       await tester.pumpWidget(
         MaterialApp(
-          locale: const Locale('zh', 'CN'),
-          supportedLocales: const <Locale>[Locale('zh', 'CN'), Locale('en')],
-          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-            DefaultMaterialLocalizations.delegate,
-            DefaultWidgetsLocalizations.delegate,
-          ],
-          home: Scaffold(
-            body: VideoPageSurface(
-              target: VideoPageTarget(
-                sourcePath: 'X',
-                entryName: 'x-clip',
-                pageIndex: 0,
-                progressKey: 'x-local-switch',
-                resolveDirectPath: () async => source,
-                readBytes: () async => null,
+          home: Builder(
+            builder: (context) => Localizations.override(
+              context: context,
+              locale: const Locale('zh', 'CN'),
+              child: Scaffold(
+                body: VideoPageSurface(
+                  target: VideoPageTarget(
+                    sourcePath: 'X',
+                    entryName: 'x-clip',
+                    pageIndex: 0,
+                    progressKey: 'x-local-switch',
+                    resolveDirectPath: () async => source,
+                    readBytes: () async => null,
+                  ),
+                  settings: const VideoPageSettings(
+                    controlsPinned: true,
+                    autoplay: false,
+                    playerBackend: MediaPlayerBackendKind.fushi,
+                  ),
+                  participatesInReaderBindings: false,
+                ),
               ),
-              settings: const VideoPageSettings(
-                controlsPinned: true,
-                autoplay: false,
-                playerBackend: MediaPlayerBackendKind.webview,
-              ),
-              participatesInReaderBindings: false,
             ),
           ),
         ),
@@ -1033,28 +1030,21 @@ void main() {
       );
       await tester.pump();
 
+      expect(fushiOpens, 1);
       expect(find.byKey(const ValueKey('switch-video-backend')), findsOneWidget);
+      expect(find.text('Fushi'), findsOneWidget);
+      expect(find.byTooltip('切换到 WebView'), findsOneWidget);
+
+      // Switch locally from Fushi -> WebView without onBackendChanged.
+      await tester.tap(find.byKey(const ValueKey('switch-video-backend')));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 40)),
+      );
+      await tester.pump();
+      expect(find.byType(WebViewVideoSurface), findsOneWidget);
       expect(find.text('WebView'), findsOneWidget);
       expect(find.byTooltip('切换到 Rossi'), findsOneWidget);
-
-      // Switch locally from WebView -> Rossi -> Fushi -> WebView without onBackendChanged.
-      await tester.tap(find.byKey(const ValueKey('switch-video-backend')));
-      await tester.pump();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 40)),
-      );
-      await tester.pump();
-      expect(find.text('Rossi'), findsOneWidget);
-      expect(find.byTooltip('切换到 Fushi'), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey('switch-video-backend')));
-      await tester.pump();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 40)),
-      );
-      await tester.pump();
-      expect(find.text('Fushi'), findsOneWidget);
-      expect(fushiOpens, greaterThanOrEqualTo(1));
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.runAsync(
