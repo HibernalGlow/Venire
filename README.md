@@ -69,7 +69,7 @@ flutter run -d macos \
 <details>
 <summary>使用 Task 切换启动入口或运行独立版</summary>
 
-在仓库根目录执行 `task pub`，再选择下表中的命令。[聚合版启动任务](./Taskfile.yml) 会检查 `/Volumes/VenireBuild/unified`，缺少该目录时会尝试挂载 `/Volumes/BOX/venire-build.sparsebundle`。
+在仓库根目录执行 `task pub`，再选择下表中的命令。[启动与构建任务](./Taskfile.yml) 会检查 `/Volumes/VenireBuild/{unified,ptilo,rossi}`，缺少目录或卷掉线时会尝试挂载 `/Volumes/BOX/venire-build.sparsebundle`。
 
 | 打开方式 | 命令 |
 | --- | --- |

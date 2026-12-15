@@ -27,7 +27,7 @@ jobs:
           # 由 flutter pub get 拉取，无需再拉 vendor/Fushi 子模块。
           git submodule update --init --depth 1 \
             vendor/rossi \
-            vendor/ptilo vendor/tgcli vendor/xsh \
+            vendor/ptilo vendor/tgcli \
             vendor/Night-Reader
 
           git -C vendor/rossi submodule init vendor/mimageviewer
@@ -37,10 +37,7 @@ jobs:
           # venire 分支已切到 Flutter + Rust fat 核心，不再拉取
           # upstream/pixiv-shaft 与 upstream/pipixiv 嵌套子模块。
 
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: vendor/xsh/go.mod
-          cache-dependency-path: vendor/xsh/go.sum
+      # xsh and Go Hub builds are suspended (ADR-0031).
       - name: 安装 Rust 1.96.1
         uses: dtolnay/rust-toolchain@master
         with:

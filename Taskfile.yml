@@ -194,6 +194,7 @@ tasks:
     desc: 从 vendor/ptilo/flutter 以 debug + --hot 启动独立版 Flutter Ptilo（macOS；Compose 版请用 dev:ptilo）
     dir: vendor/ptilo/flutter
     deps:
+      - task: _ensure:buildvol
       - task: _reap:stale
         vars: { APP: Ptilo }
     cmds:
@@ -248,12 +249,22 @@ tasks:
     desc: 确保 Flutter 构建卷（BOX 上的 APFS sparsebundle）已挂载；BOX 是 NTFS，直接写会生成 ._ 文件弄坏 Xcode 构建
     status:
       - test -d /Volumes/VenireBuild/unified
+      - test -d /Volumes/VenireBuild/ptilo
+      - test -d /Volumes/VenireBuild/rossi
     cmds:
       - |
         set -euo pipefail
         IMG=/Volumes/BOX/venire-build.sparsebundle
         [ -d "$IMG" ] || { echo "BOX 未挂载或缺少 $IMG" >&2; exit 1; }
-        hdiutil attach -nobrowse -mountpoint /Volumes/VenireBuild "$IMG" >/dev/null
+        if ! mount | grep -q ' on /Volumes/VenireBuild '; then
+          # 卷被系统卸下但镜像仍 attach 时，直接再 attach 会得到第二个 helper 同时写同一 sparsebundle；
+          # 先 detach 残留的未挂载 attach，再挂载。
+          hdiutil info | awk -v img="$IMG" '
+            $1 == "image-path" { ours = ($3 == img); next }
+            ours && /^\/dev\/disk[0-9]+[[:space:]]/ { print $1; ours = 0 }
+          ' | while read -r dev; do hdiutil detach "$dev" >/dev/null; done
+          hdiutil attach -nobrowse -mountpoint /Volumes/VenireBuild "$IMG" >/dev/null
+        fi
         mkdir -p /Volumes/VenireBuild/unified /Volumes/VenireBuild/ptilo /Volumes/VenireBuild/rossi
         echo "[buildvol] 已挂载 /Volumes/VenireBuild"
 
@@ -345,6 +356,7 @@ tasks:
   dev:ptilo:flutter:
     desc: 从 vendor/ptilo/flutter 运行独立版 Flutter Ptilo（macOS；完整内置 Rossi/Fushi/Prisma/Venire 组件）
     dir: vendor/ptilo/flutter
+    deps: [_ensure:buildvol]
     cmds:
       - '{{.FLUTTER}} run --{{.MODE}} -d macos'
 
@@ -357,6 +369,7 @@ tasks:
   build:ptilo:macos:
     desc: 从 vendor/ptilo/flutter 编译独立版 Ptilo macOS release 应用（含 Ptilo FRB 与 Rossi GPU Presenter）
     dir: vendor/ptilo/flutter
+    deps: [_ensure:buildvol]
     cmds:
       - |
         set -euo pipefail

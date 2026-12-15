@@ -93,7 +93,7 @@ jobs:
           # Night-Reader 的 xpath_selector 是 Pub 路径依赖；prism_ui 与 Fushi
           # 视频/控制包（HibernalGlow/playback-kit）走 git 依赖（固定 commit），
           # 由 flutter pub get 解析，不再需要拉取 vendor/Fushi 子模块。
-          git submodule update --init --depth 1 vendor/rossi vendor/ptilo vendor/tgcli vendor/xsh vendor/Night-Reader
+          git submodule update --init --depth 1 vendor/rossi vendor/ptilo vendor/tgcli vendor/Night-Reader
 
           test -f vendor/Night-Reader/third_party/xpath_selector/pubspec.yaml
 
@@ -125,10 +125,7 @@ jobs:
           # venire 分支已切到 Flutter + Rust fat 核心，不再需要 ptilo 的
           # upstream/pixiv-shaft 与 upstream/pipixiv 嵌套子模块，故不拉取。
 
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: vendor/xsh/go.mod
-          cache-dependency-path: vendor/xsh/go.sum
+      # xsh and Go Hub builds are suspended (ADR-0031).
       - name: 释放磁盘空间
         working-directory: .
         run: |

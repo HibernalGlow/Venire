@@ -8,8 +8,9 @@ output=$3
 shift 3
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-/Volumes/BOX/rossi-target}
 export PATH="$HOME/.cargo/bin:$PATH"
-export RUSTC=$(rustup which rustc)
-export PATH="$(dirname "$RUSTC"):$PATH"
+RUSTC=$(rustup which rustc)
+export RUSTC
+PATH="$(dirname "$RUSTC"):$PATH"
 export RUSTC_WRAPPER=
 
 # 本机 macOS 27 的 dyld 要求 LINKEDIT 8 字节对齐，而 cargo release 默认的
@@ -71,12 +72,14 @@ for platform in "$@"; do
     grep -q " $symbol\$" "$stage/$abi.symbols" || { echo "Missing $symbol in $lib" >&2; exit 1; }
   done
   mkdir -p "$stage/jniLibs/$abi"
-  bash "$repo/tools/ptilo_native/build_xsh_android.sh" "$abi" "$clang" "$stage/jniLibs/$abi"
+  # xsh and the Go Hub are suspended (ADR-0031). Only stage the Rust library.
+  # bash "$repo/tools/ptilo_native/build_xsh_android.sh" "$abi" "$clang" "$stage/jniLibs/$abi"
   cp "$lib" "$stage/jniLibs/$abi/"
 done
 mkdir -p "$output"
 # Remove only files owned by this task before replacing them.
 for abi in armeabi-v7a arm64-v8a x86_64; do
-  rm -f "$output/$abi/libptilo_uniffi.so" "$output/$abi/libvenire_xsh.so"
+  rm -f "$output/$abi/libptilo_uniffi.so" "$output/$abi/libvenire_xsh.so" \
+    "$output/$abi/libvenire_go_hub.so"
 done
 cp -R "$stage/jniLibs/." "$output/"

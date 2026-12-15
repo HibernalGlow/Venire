@@ -166,6 +166,8 @@ android {
 
     packaging {
         jniLibs {
+            // ADR-0031: keep stale Go libraries out of incremental APKs as well.
+            excludes += setOf("**/libvenire_xsh.so", "**/libvenire_go_hub.so")
             pickFirsts += "**/libc++_shared.so"
             // venire_media_ai：Shaft ncnn CLI 以 lib*_ncnn.so 形式随包分发，需解压到 nativeLibraryDir 才能 exec。
             useLegacyPackaging = true
@@ -288,10 +290,7 @@ val ptiloMinSdk = checkNotNull(androidApp.defaultConfig.minSdk)
 val buildPtiloRust = tasks.register<Exec>("buildPtiloRust") {
     val script = ptiloRepo.file("tools/ptilo_native/build_android.sh").asFile
     inputs.file(script)
-    inputs.file(ptiloRepo.file("tools/ptilo_native/build_xsh_android.sh"))
-    inputs.files(fileTree(ptiloRepo.dir("vendor/xsh")) {
-        include("**/*.go", "go.mod", "go.sum")
-    })
+    // xsh is suspended. The Rust build has no Go inputs (ADR-0031).
     inputs.files(fileTree(ptiloRepo.dir("core/venire_social_core")) {
         include("**/*.rs", "Cargo.toml")
     })
