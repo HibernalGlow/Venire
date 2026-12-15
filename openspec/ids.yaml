@@ -930,6 +930,28 @@ entries:
       - vendor/ptilo/flutter/lib/workspace/ptilo_workspace_sites.dart
     note: 登录后的双侧栏与主动态栏、Home/Following 读取和远端互动待实现并进行真实账号只读验证。
 
+  - id: screen.ptilo.x_profile
+    capability: ptilo-x-profile
+    requirement: Ptilo X 本人资料与动态
+    design: patterns.retained_workspace_switch
+    owner: module:ptilo
+    status: unknown
+    sources:
+      - openspec/changes/add-ptilo-x-profile-search-content/specs/ptilo-x-profile/spec.md
+      - vendor/ptilo/flutter/lib/features/x/ptilo_x_page.dart
+    note: 已验证账号资料摘要与本人动态复用现有 userTimeline；实现及真实账号显示待验。
+
+  - id: screen.ptilo.x_search
+    capability: ptilo-x-search
+    requirement: Ptilo X 搜索与结果状态
+    design: patterns.retained_workspace_switch
+    owner: module:ptilo
+    status: unknown
+    sources:
+      - openspec/changes/add-ptilo-x-profile-search-content/specs/ptilo-x-search/spec.md
+      - vendor/ptilo/flutter/lib/features/x/ptilo_x_page.dart
+    note: 搜索页区分初始、加载、空、成功和失败状态；实现及真实账号查询待验。
+
   # ---------- Unified Native Plugin Host ----------
   - id: contract.plugin_host.generated_bridge
     capability: backend-contracts
