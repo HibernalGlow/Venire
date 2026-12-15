@@ -1,0 +1,6 @@
+rust_input: crate::api
+rust_root: rust/
+dart_output: lib/src/rust
+dart_entrypoint_class_name: VenireWindowMaterialRustLib
+full_dep: false
+stop_on_error: true

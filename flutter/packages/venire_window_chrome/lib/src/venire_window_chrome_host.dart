@@ -23,6 +23,9 @@ class VenireWindowChromeHost extends StatefulWidget {
     required this.style,
     required this.child,
     this.applyToWindow = true,
+    this.sidebarMaterialEnabled = false,
+    this.sidebarMaterialTint = const Color(0x00000000),
+    this.brightness = Brightness.light,
   });
 
   /// 目标标题栏档位。
@@ -33,6 +36,10 @@ class VenireWindowChromeHost extends StatefulWidget {
 
   final Widget child;
 
+  final bool sidebarMaterialEnabled;
+  final Color sidebarMaterialTint;
+  final Brightness brightness;
+
   @override
   State<VenireWindowChromeHost> createState() => _VenireWindowChromeHostState();
 }
@@ -40,11 +47,13 @@ class VenireWindowChromeHost extends StatefulWidget {
 class _VenireWindowChromeHostState extends State<VenireWindowChromeHost> {
   late VenireTitleBarStyle _style = widget.style;
   bool _applyScheduled = false;
+  bool _materialApplyScheduled = false;
 
   @override
   void initState() {
     super.initState();
     _scheduleApply();
+    _scheduleMaterialApply();
   }
 
   @override
@@ -55,6 +64,11 @@ class _VenireWindowChromeHostState extends State<VenireWindowChromeHost> {
       _scheduleApply();
     } else if (oldWidget.applyToWindow != widget.applyToWindow) {
       _scheduleApply();
+    }
+    if (oldWidget.sidebarMaterialEnabled != widget.sidebarMaterialEnabled ||
+        oldWidget.sidebarMaterialTint != widget.sidebarMaterialTint ||
+        oldWidget.brightness != widget.brightness) {
+      _scheduleMaterialApply();
     }
   }
 
@@ -76,6 +90,20 @@ class _VenireWindowChromeHostState extends State<VenireWindowChromeHost> {
       _applyScheduled = false;
       if (!mounted || !widget.applyToWindow) return;
       _applyAsync(_style);
+    });
+  }
+
+  void _scheduleMaterialApply() {
+    if (!widget.applyToWindow || _materialApplyScheduled) return;
+    _materialApplyScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _materialApplyScheduled = false;
+      if (!mounted || !widget.applyToWindow) return;
+      VenireWindowChrome.applySidebarMaterial(
+        enabled: widget.sidebarMaterialEnabled,
+        tint: widget.sidebarMaterialTint,
+        brightness: widget.brightness,
+      );
     });
   }
 

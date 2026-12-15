@@ -1,7 +1,12 @@
 import 'dart:ui' show Color;
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:window_manager/window_manager.dart' as wm;
 
+import 'rust/api.dart' as material_api;
+import 'rust/frb_generated.dart';
+import 'window_material_platform.dart' as platform_io;
 import 'venire_title_bar_style.dart';
 
 /// 把 [VenireTitleBarStyle] 落到真实窗口上。
@@ -20,6 +25,96 @@ import 'venire_title_bar_style.dart';
 /// 因此这里不需要在 Runner 里手写 Swift，也不需要新增原生通道。
 class VenireWindowChrome {
   const VenireWindowChrome._();
+
+  static Future<bool>? _materialInit;
+
+  /// 初始化仅包含窗口材质 API 的 FRB 动态库。移动端和其他平台直接跳过。
+  static Future<bool> ensureMaterialInitialized() {
+    if (!venireWindowMaterialSupported) return Future.value(false);
+    if (VenireWindowMaterialRustLib.instance.initialized)
+      return Future.value(true);
+    return _materialInit ??= () async {
+      final fileName = platform_io.operatingSystem == 'macos'
+          ? 'libvenire_window_material.dylib'
+          : 'venire_window_material.dll';
+      final executablePath = platform_io.resolvedExecutable.replaceAll(
+        '\\',
+        '/',
+      );
+      final separator = executablePath.lastIndexOf('/');
+      final executableDir = separator < 0
+          ? ''
+          : executablePath.substring(0, separator);
+      final candidates = <String>[
+        if (executableDir.isNotEmpty) '$executableDir/$fileName',
+        if (platform_io.operatingSystem == 'macos' && executableDir.isNotEmpty)
+          '$executableDir/../Frameworks/$fileName',
+        if (platform_io.environment('VENIRE_WINDOW_MATERIAL_LIB')
+            case final path?)
+          path,
+        if (platform_io.environment('CARGO_TARGET_DIR') case final path?)
+          '$path/release/$fileName',
+      ];
+      for (final path in candidates) {
+        if (!platform_io.fileExists(path)) continue;
+        try {
+          await VenireWindowMaterialRustLib.init(
+            externalLibrary: ExternalLibrary.open(path),
+          );
+          return true;
+        } catch (error) {
+          debugPrint('Window material library load failed at $path: $error');
+        }
+      }
+      _materialInit = null;
+      return false;
+    }();
+  }
+
+  /// 对当前窗口应用 FlClash 风格的系统材质。失败时安全返回 false。
+  static Future<bool> applySidebarMaterial({
+    required bool enabled,
+    required Color tint,
+    required Brightness brightness,
+    wm.Window? window,
+  }) async {
+    if (!venireWindowMaterialSupported) return false;
+    final target = window ?? _currentWindow();
+    if (target == null || !await ensureMaterialInitialized()) return false;
+    try {
+      // The nativeapi Window identity matches FlClash's window_manager ID
+      // convention: NSWindow number on macOS and HWND on Windows.
+      final id = platform_io.operatingSystem == 'macos'
+          ? target.nativeNumber
+          : target.nativeObject.address;
+      final supported = await material_api.supportedWindowMaterials(
+        windowId: BigInt.from(id),
+      );
+      final preferred = platform_io.operatingSystem == 'macos'
+          ? [
+              material_api.WindowMaterial.glass,
+              material_api.WindowMaterial.blur,
+            ]
+          : [
+              material_api.WindowMaterial.mica,
+              material_api.WindowMaterial.blur,
+            ];
+      final material = enabled
+          ? preferred.where(supported.contains).firstOrNull ??
+                material_api.WindowMaterial.none
+          : material_api.WindowMaterial.none;
+      await material_api.applyWindowMaterial(
+        windowId: BigInt.from(id),
+        effect: material,
+        tintArgb: tint.toARGB32(),
+        dark: brightness == Brightness.dark,
+      );
+      return enabled ? material != material_api.WindowMaterial.none : true;
+    } catch (error) {
+      debugPrint('Window material apply failed: $error');
+      return false;
+    }
+  }
 
   /// 应用标题栏档位。非桌面平台直接返回，不抛异常。
   ///
@@ -69,3 +164,9 @@ class VenireWindowChrome {
     }
   }
 }
+
+/// 系统材质仅由 macOS 与 Windows 原生实现支持。
+bool get venireWindowMaterialSupported =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.macOS ||
+        defaultTargetPlatform == TargetPlatform.windows);

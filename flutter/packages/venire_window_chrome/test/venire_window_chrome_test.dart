@@ -81,10 +81,7 @@ void main() {
     });
 
     test('Windows / Linux 不额外留白（自绘栏自己决定高度）', () {
-      for (final platform in [
-        TargetPlatform.windows,
-        TargetPlatform.linux,
-      ]) {
+      for (final platform in [TargetPlatform.windows, TargetPlatform.linux]) {
         expect(
           VenireWindowChromeMetrics.topInsetFor(
             platform,
@@ -101,9 +98,7 @@ void main() {
   });
 
   group('VenireWindowChromeScope 下发', () {
-    testWidgets('transparent 档在 macOS 上也会把 32pt topInset 传给子树', (
-      tester,
-    ) async {
+    testWidgets('transparent 档在 macOS 上也会把 32pt topInset 传给子树', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
 
@@ -129,7 +124,10 @@ void main() {
 
       expect(observedStyle, VenireTitleBarStyle.transparent);
       expect(observedInset, VenireWindowChromeMetrics.titleBarHeight);
-      expect(observedTrafficLights, VenireWindowChromeMetrics.trafficLightsArea);
+      expect(
+        observedTrafficLights,
+        VenireWindowChromeMetrics.trafficLightsArea,
+      );
     });
 
     testWidgets('fused 档在 macOS 上把 topInset 传给子树', (tester) async {
@@ -244,7 +242,7 @@ void main() {
   group('VenireTrafficLightsSpacer', () {
     testWidgets('高度为 0 时不占空间', (tester) async {
       await tester.pumpWidget(
-        const Directionality(
+        Directionality(
           textDirection: TextDirection.ltr,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -252,15 +250,12 @@ void main() {
           ),
         ),
       );
-      expect(
-        tester.getSize(find.byType(VenireTrafficLightsSpacer)).height,
-        0,
-      );
+      expect(tester.getSize(find.byType(VenireTrafficLightsSpacer)).height, 0);
     });
 
     testWidgets('有高度时占满宽度并成为拖拽区', (tester) async {
       await tester.pumpWidget(
-        const Directionality(
+        Directionality(
           textDirection: TextDirection.ltr,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
