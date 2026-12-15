@@ -130,6 +130,7 @@ Future<void> showVenireNavigationCustomizationDialog(
   )?
   onSave,
   VenireNavigationCustomizationLabels? labels,
+  Widget? footer,
 }) {
   return showDialog<void>(
     context: context,
@@ -146,6 +147,7 @@ Future<void> showVenireNavigationCustomizationDialog(
         onChanged: onChanged,
         onSave: onSave,
         labels: labels,
+        footer: footer,
       );
       final bridged = VenirePrismThemeBridge(child: dialog);
       if (MediaQuery.disableAnimationsOf(dialogContext)) {
@@ -175,6 +177,7 @@ class VenireNavigationCustomizationDialog extends StatefulWidget {
     this.onChanged,
     this.onSave,
     this.labels,
+    this.footer,
   });
 
   final List<VenireNavigationEntrySpec> availableEntries;
@@ -195,6 +198,7 @@ class VenireNavigationCustomizationDialog extends StatefulWidget {
   )?
   onSave;
   final VenireNavigationCustomizationLabels? labels;
+  final Widget? footer;
 
   @override
   State<VenireNavigationCustomizationDialog> createState() =>
@@ -457,6 +461,7 @@ class _VenireNavigationCustomizationDialogState
             Expanded(
               child: IgnorePointer(ignoring: _saving, child: body),
             ),
+            if (widget.footer != null) widget.footer!,
             if (_saveFailed)
               Semantics(
                 liveRegion: true,

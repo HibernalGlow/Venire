@@ -18,7 +18,9 @@ import '../energy/widgets/energy_decorators.dart';
 import '../expressive_motion.dart';
 import '../venire_prism_bridge.dart';
 import '../venire_prism_motion_wrappers.dart';
+
 import 'package:venire_design_system/icons.dart';
+
 import 'venire_action_group.dart';
 import 'venire_navigation_layers.dart';
 import 'venire_workspace_emblem.dart';
@@ -63,6 +65,7 @@ class VenireSidebarDestination {
   final String? group;
   final String? badgeText;
   final String? tooltip;
+
   /// 跟随栏目而非位置。未指定时沿用按顺序分配的颜色。
   final VenireEnergyAccentFamily? energyFamily;
   final VenireNavigationLayers? layers;
@@ -129,6 +132,7 @@ class VenireSidebar extends StatefulWidget {
     this.topSpacerBuilder,
     this.autoCompactDestinations = false,
     this.footerEstimatedHeight = 0.0,
+    this.materialTranslucent = false,
   });
 
   final List<VenireSidebarDestination> destinations;
@@ -166,6 +170,10 @@ class VenireSidebar extends StatefulWidget {
 
   /// 底部 `footerBuilder` 期望占用的纵向高度估算值，用于判断是否触发紧凑横排导航。
   final double footerEstimatedHeight;
+
+  /// Makes only the normal rail surface translucent so the host window material
+  /// can show through. Overlay rails remain opaque.
+  final bool materialTranslucent;
 
   @override
   State<VenireSidebar> createState() => _VenireSidebarState();

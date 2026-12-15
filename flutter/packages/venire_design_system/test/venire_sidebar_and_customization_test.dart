@@ -82,11 +82,56 @@ Finder _shownText(String label) => find.descendant(
 );
 
 void main() {
+  testWidgets('VenireSidebar 默认使用不透明表面，开启材质时使用半透明主题表面', (tester) async {
+    final theme = VenireTheme.build(
+      brightness: Brightness.dark,
+      preset: VenirePalettePreset.ptiloSage,
+    );
+    VenireSidebar buildSidebar({required bool translucent}) => VenireSidebar(
+      destinations: const [
+        VenireSidebarDestination(
+          id: 'discover',
+          label: 'Discover',
+          icon: Icon(Icons.explore),
+        ),
+      ],
+      selectedIndex: 0,
+      expanded: false,
+      materialTranslucent: translucent,
+      onSelected: (_) {},
+    );
+
+    await tester.pumpWidget(_host(buildSidebar(translucent: false)));
+    final opaqueColor = theme.colorScheme.surfaceContainer;
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is ColoredBox && widget.color == opaqueColor,
+      ),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(_host(buildSidebar(translucent: true)));
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is ColoredBox &&
+            widget.color == opaqueColor.withValues(alpha: 0.5),
+      ),
+      findsOneWidget,
+    );
+  });
+
   group('VenireNavigationEntries & Layout 纯函数层', () {
     test('resolveVenireMainEntryIds 保留合法顺序、去重并在空或纯动作时退回默认', () {
       expect(
         resolveVenireMainEntryIds(
-          stored: const ['ranking', 'unknown', 'discover', 'ranking', 'quick_hub'],
+          stored: const [
+            'ranking',
+            'unknown',
+            'discover',
+            'ranking',
+            'quick_hub',
+          ],
           allowed: _sampleSpecs,
           fallback: const ['discover', 'ranking', 'library'],
         ),
@@ -177,10 +222,11 @@ void main() {
         toggleVenireActionEntry(const ['quick_hub'], 'quick_hub'),
         isEmpty,
       );
-      expect(
-        reorderVenireEntries(const ['a', 'b', 'c'], 0, 2),
-        const ['b', 'c', 'a'],
-      );
+      expect(reorderVenireEntries(const ['a', 'b', 'c'], 0, 2), const [
+        'b',
+        'c',
+        'a',
+      ]);
 
       final movedDown = moveVenireActionBetweenSections(
         draft: deduped,
@@ -269,15 +315,17 @@ void main() {
       );
 
       await tester.pumpWidget(buildSidebar(0));
-      final scheme = Theme.of(
-        tester.element(find.byType(VenireSidebar)),
-      ).colorScheme;
+      final scheme = Theme.of(tester.element(find.byType(VenireSidebar)))
+          .colorScheme;
       final start = tester.getRect(_indicatorFinder(scheme));
       expect(start.width, 3);
       expect(start.height, 16);
       expect(
         start.center.dy,
-        moreOrLessEquals(tester.getCenter(find.text('Dashboard')).dy, epsilon: 1.5),
+        moreOrLessEquals(
+          tester.getCenter(find.text('Dashboard')).dy,
+          epsilon: 1.5,
+        ),
       );
 
       await tester.pumpWidget(buildSidebar(2));
@@ -291,7 +339,10 @@ void main() {
       expect(end.height, 16);
       expect(
         end.center.dy,
-        moreOrLessEquals(tester.getCenter(find.text('Profiles')).dy, epsilon: 1.5),
+        moreOrLessEquals(
+          tester.getCenter(find.text('Profiles')).dy,
+          epsilon: 1.5,
+        ),
       );
       expect(
         tester.getSemantics(find.text('Profiles')),
@@ -381,9 +432,7 @@ void main() {
       expect(tester.getSize(find.byType(VenireSidebar)).width, 48);
     });
 
-    testWidgets('窄栏浮层模式(onToggle == null)打开/选择/点外/ESC/变宽自动收起', (
-      tester,
-    ) async {
+    testWidgets('窄栏浮层模式(onToggle == null)打开/选择/点外/ESC/变宽自动收起', (tester) async {
       int? selected;
       VoidCallback? toggleCb;
       late StateSetter hostSetState;
@@ -399,6 +448,7 @@ void main() {
                     destinations: glyphDestinations,
                     selectedIndex: selected ?? 0,
                     expanded: false,
+                    materialTranslucent: true,
                     toggleKey: const ValueKey('sb_toggle'),
                     onSelected: (index) => setState(() => selected = index),
                     onToggle: toggleCb,
@@ -421,6 +471,18 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('sb_toggle')));
       await tester.pumpAndSettle();
       expect(find.text('Proxies'), findsNWidgets(2));
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is ColoredBox &&
+              widget.color ==
+                  Theme.of(tester.element(find.byType(VenireSidebar)))
+                      .colorScheme
+                      .surfaceContainer
+                      .withValues(alpha: 0.5),
+        ),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey('sb_toggle')), findsOneWidget);
       expect(
         tester.getSize(find.byKey(const ValueKey('content'))).width,
@@ -514,7 +576,9 @@ void main() {
         greaterThanOrEqualTo(sidebarRect.top + 32),
       );
 
-      await tester.tap(find.byKey(const ValueKey('venire_sidebar_item_quick_hub')));
+      await tester.tap(
+        find.byKey(const ValueKey('venire_sidebar_item_quick_hub')),
+      );
       expect(lastSelected, 3);
 
       await tester.tap(find.byKey(const ValueKey('venire_sidebar_action_hub')));
@@ -557,9 +621,7 @@ void main() {
   });
 
   group('VenireNavigationCustomizationDialog (双平台双分段定制)', () {
-    testWidgets('支持双页签切换无 GlobalKey 冲突、主区下限、全隐藏动作与跨段搬运', (
-      tester,
-    ) async {
+    testWidgets('支持双页签切换无 GlobalKey 冲突、主区下限、全隐藏动作与跨段搬运', (tester) async {
       VenireNavigationLayoutDraft? lastChangedDesktop;
       VenireNavigationLayoutDraft? lastChangedMobile;
 
@@ -646,19 +708,21 @@ void main() {
       // 动作也可从快捷区移回主区
       await tester.tap(find.byTooltip(labels.moveToMain).first);
       await tester.pumpAndSettle();
-      expect(
-        lastChangedDesktop!.main,
-        const ['discover', 'ranking', 'quick_hub'],
-      );
+      expect(lastChangedDesktop!.main, const [
+        'discover',
+        'ranking',
+        'quick_hub',
+      ]);
       expect(lastChangedDesktop!.actions, isEmpty);
 
       // 重置默认并完成关闭
       await tester.tap(find.text(labels.reset));
       await tester.pumpAndSettle();
-      expect(
-        lastChangedDesktop!.main,
-        const ['discover', 'ranking', 'library'],
-      );
+      expect(lastChangedDesktop!.main, const [
+        'discover',
+        'ranking',
+        'library',
+      ]);
       expect(lastChangedMobile!.main, const ['discover', 'ranking']);
 
       await tester.tap(find.text(labels.done));

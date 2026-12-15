@@ -13,27 +13,30 @@ const double _kSidebarIndicatorHeight = 16.0;
 const Duration _kSidebarIndicatorDuration = Duration(milliseconds: 320);
 
 class _SidebarColors {
-  _SidebarColors(ColorScheme scheme, {VenireEnergyTheme? energy, required this.reduceMotion})
-    : isEnergy = energy != null,
-      isDark = scheme.brightness == Brightness.dark,
-      energyAccent = energy?.primaryAccent ?? scheme.primary,
-      energyHighlight = energy?.primaryHighlight ?? scheme.primary,
-      selectedFill = energy != null
-          ? Colors.transparent
-          : scheme.onSurface.withValues(alpha: 0.08),
-      selectedForeground = scheme.onSurface,
-      label = scheme.onSurface,
-      icon = scheme.onSurfaceVariant,
-      indicator = energy?.primaryAccent ?? scheme.primary,
-      itemShape = energy != null
-          ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))
-          : prism_shape.AppShape.all(10),
-      overlay = WidgetStateProperty.fromMap({
-        WidgetState.pressed: scheme.onSurface.withValues(alpha: 0.06),
-        WidgetState.focused: scheme.onSurface.withValues(alpha: 0.1),
-        WidgetState.hovered: scheme.onSurface.withValues(alpha: 0.04),
-        WidgetState.any: Colors.transparent,
-      });
+  _SidebarColors(
+    ColorScheme scheme, {
+    VenireEnergyTheme? energy,
+    required this.reduceMotion,
+  }) : isEnergy = energy != null,
+       isDark = scheme.brightness == Brightness.dark,
+       energyAccent = energy?.primaryAccent ?? scheme.primary,
+       energyHighlight = energy?.primaryHighlight ?? scheme.primary,
+       selectedFill = energy != null
+           ? Colors.transparent
+           : scheme.onSurface.withValues(alpha: 0.08),
+       selectedForeground = scheme.onSurface,
+       label = scheme.onSurface,
+       icon = scheme.onSurfaceVariant,
+       indicator = energy?.primaryAccent ?? scheme.primary,
+       itemShape = energy != null
+           ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))
+           : prism_shape.AppShape.all(10),
+       overlay = WidgetStateProperty.fromMap({
+         WidgetState.pressed: scheme.onSurface.withValues(alpha: 0.06),
+         WidgetState.focused: scheme.onSurface.withValues(alpha: 0.1),
+         WidgetState.hovered: scheme.onSurface.withValues(alpha: 0.04),
+         WidgetState.any: Colors.transparent,
+       });
 
   final bool isEnergy;
   final bool reduceMotion;
@@ -121,7 +124,11 @@ class _RailSidebarPane extends StatelessWidget {
       widget: widget,
       progress: progress,
     );
-    final colors = _SidebarColors(scheme, energy: energy, reduceMotion: reduceMotion);
+    final colors = _SidebarColors(
+      scheme,
+      energy: energy,
+      reduceMotion: reduceMotion,
+    );
     final indexed = [
       for (var i = 0; i < widget.destinations.length; i++)
         (index: i, dest: widget.destinations[i]),
@@ -148,7 +155,9 @@ class _RailSidebarPane extends StatelessWidget {
             ? 56.0
             : 0.0) +
         (widget.workspaceConfig != null ? 52.0 : 0.0) +
-        (widget.actions.isNotEmpty ? widget.actions.length * 44.0 + 12.0 : 0.0) +
+        (widget.actions.isNotEmpty
+            ? widget.actions.length * 44.0 + 12.0
+            : 0.0) +
         (widget.onCustomize != null ? geo.itemHeight + 4.0 : 0.0) +
         geo.itemHeight +
         _kSidebarToggleGap;
@@ -280,7 +289,9 @@ class _RailSidebarPane extends StatelessWidget {
             : const Color(0xFFF8F9FC);
         pane = DecoratedBox(
           decoration: BoxDecoration(
-            color: bg,
+            color: widget.materialTranslucent
+                ? scheme.surfaceContainer.withValues(alpha: 0.5)
+                : bg,
             border: BorderDirectional(
               end: BorderSide(color: energy.outlineVariant),
             ),
@@ -288,7 +299,12 @@ class _RailSidebarPane extends StatelessWidget {
           child: pane,
         );
       } else {
-        pane = ColoredBox(color: scheme.surfaceContainer, child: pane);
+        pane = ColoredBox(
+          color: widget.materialTranslucent
+              ? scheme.surfaceContainer.withValues(alpha: 0.5)
+              : scheme.surfaceContainer,
+          child: pane,
+        );
       }
     }
     return pane;
