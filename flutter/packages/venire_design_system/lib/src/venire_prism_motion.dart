@@ -648,3 +648,40 @@ class _VenireSnapSheetRoute<T> extends prism_snap.SnapSheetRoute<T> {
     );
   }
 }
+
+
+/// 按字符串 ID 索引的保活面板切换器（统一替代 Rossi `RetainedPanelSwitcher`），
+/// 内部委托给 [VenireRetainedTabSwitcher] 保持一致的临界阻尼弹簧与保活策略。
+class VenireRetainedPanelSwitcher extends StatelessWidget {
+  const VenireRetainedPanelSwitcher({
+    super.key,
+    required this.selectedId,
+    required this.children,
+    this.axis = Axis.horizontal,
+    this.reduceMotion = false,
+  });
+
+  final String selectedId;
+  final Map<String, Widget> children;
+  final Axis axis;
+  final bool reduceMotion;
+
+  @override
+  Widget build(BuildContext context) {
+    if (children.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final keys = children.keys.toList(growable: false);
+    final idx = keys.indexOf(selectedId);
+    final resolvedIndex = idx >= 0 ? idx : 0;
+    return VenireRetainedTabSwitcher(
+      index: resolvedIndex,
+      axis: axis,
+      reduceMotion: reduceMotion,
+      children: [
+        for (final entry in children.entries)
+          KeyedSubtree(key: ValueKey(entry.key), child: entry.value),
+      ],
+    );
+  }
+}

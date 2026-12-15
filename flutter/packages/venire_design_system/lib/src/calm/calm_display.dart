@@ -223,3 +223,51 @@ class CalmDivider extends StatelessWidget {
     );
   }
 }
+
+
+/// 可点击分组标题头（统一替代 Rossi `SectionHeader`，底层消费 [CalmSectionHeader]）。
+class VenireSectionHeader extends StatelessWidget {
+  const VenireSectionHeader({
+    super.key,
+    required this.title,
+    this.subtitle = '',
+    this.onTap,
+    this.margin = const EdgeInsets.all(5),
+  });
+
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry margin;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.calm;
+    final m = context.calmMetrics;
+    final canNavigate = onTap != null;
+    final trimmedSubtitle = subtitle.trim();
+    return Padding(
+      padding: margin,
+      child: MouseRegion(
+        cursor: canNavigate
+            ? SystemMouseCursors.click
+            : SystemMouseCursors.basic,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: CalmSectionHeader(
+            title: title,
+            countText: trimmedSubtitle.isEmpty ? null : trimmedSubtitle,
+            trailing: canNavigate
+                ? GlyphIcon(
+                    AppGlyphs.chevronForward,
+                    size: m.isMobile ? 20 : 16,
+                    color: c.text3,
+                  )
+                : null,
+          ),
+        ),
+      ),
+    );
+  }
+}

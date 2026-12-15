@@ -1,3 +1,5 @@
+import 'dart:io' show Directory, File;
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -321,5 +323,60 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('venire_reaction_slot_label_0_heart')), findsNothing);
     expect(find.text('Like'), findsNothing);
+  });
+
+  test('VenireEmojiFont fetches on demand with CDN fallback, validates PNG, and caches in Freya shared dir', () async {
+    final tempRoot = await Directory.systemTemp.createTemp('venire_twemoji_test_');
+    addTearDown(() async {
+      VenireEmojiFont.resetForTest();
+      if (await tempRoot.exists()) {
+        await tempRoot.delete(recursive: true);
+      }
+    });
+
+    VenireEmojiFont.resetForTest();
+    VenireEmojiFont.debugFreyaRootOverride = tempRoot.path;
+
+    // 1. Verify URI resolution for both root-assets and direct-72x72 bases.
+    expect(
+      VenireEmojiFont.resolveCdnPngUri(
+        VenireEmojiFont.defaultCdnBaseUrls.first,
+        '2764',
+      )?.path,
+      endsWith('/assets/72x72/2764.png'),
+    );
+    expect(
+      VenireEmojiFont.resolveCdnPngUri(
+        VenireEmojiFont.defaultCdnBaseUrls[1],
+        '2764',
+      )?.path,
+      endsWith('/72x72/2764.png'),
+    );
+
+    // 2. Primary CDN returns invalid non-PNG bytes; fallback CDN returns valid PNG.
+    const validPng = <int>[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x01];
+    final requestedHosts = <String>[];
+    VenireEmojiFont.debugHttpFetcher = (uri) async {
+      requestedHosts.add(uri.host);
+      if (uri.host.contains('jsdelivr')) {
+        return const <int>[0x3C, 0x68, 0x74, 0x6D, 0x6C, 0x3E]; // <html> rejected
+      }
+      return validPng;
+    };
+
+    final beforeRev = VenireEmojiFont.revisionListenable.value;
+    final savedPath = await VenireEmojiFont.ensureGlyphCached('❤️');
+    expect(savedPath, isNotNull);
+    expect(File(savedPath!).existsSync(), isTrue);
+    expect(savedPath, contains('/shared/resources/fonts/twemoji/2764.png'));
+    expect(requestedHosts.any((h) => h.contains('jsdelivr')), isTrue);
+    expect(requestedHosts.any((h) => h.contains('cdnjs')), isTrue);
+    expect(VenireEmojiFont.revisionListenable.value, greaterThan(beforeRev));
+
+    // 3. Subsequent resolve hits memory/disk cache without any network call.
+    final callsBefore = requestedHosts.length;
+    expect(VenireEmojiFont.resolveGlyphPngPath('❤️'), savedPath);
+    expect(await VenireEmojiFont.ensureGlyphCached('❤️'), savedPath);
+    expect(requestedHosts.length, callsBefore);
   });
 }

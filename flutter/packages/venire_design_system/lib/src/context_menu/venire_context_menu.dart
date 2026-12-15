@@ -566,3 +566,93 @@ class _VenireContextMenuRegionState extends State<VenireContextMenuRegion> {
     );
   }
 }
+
+
+/// 回调式右键/长按菜单手势宿主（统一替代 Rossi `ContextMenuRegion`）。
+class VenireGestureContextMenuRegion extends StatefulWidget {
+  const VenireGestureContextMenuRegion({
+    super.key,
+    required this.child,
+    required this.onOpen,
+    this.enabled = true,
+    this.enableLongPress = true,
+    this.behavior = HitTestBehavior.deferToChild,
+    this.robustSecondaryTap = false,
+    this.hapticOnLongPress = false,
+  });
+
+  final Widget child;
+  final void Function(BuildContext context, Offset globalPosition) onOpen;
+  final bool enabled;
+  final bool enableLongPress;
+  final HitTestBehavior behavior;
+  final bool robustSecondaryTap;
+  final bool hapticOnLongPress;
+
+  @override
+  State<VenireGestureContextMenuRegion> createState() =>
+      _VenireGestureContextMenuRegionState();
+}
+
+class _VenireGestureContextMenuRegionState
+    extends State<VenireGestureContextMenuRegion> {
+  Offset? _secondaryDownPosition;
+  DateTime? _lastOpenedAt;
+
+  void _open(Offset globalPosition) {
+    final now = DateTime.now();
+    if (_lastOpenedAt != null &&
+        now.difference(_lastOpenedAt!) < const Duration(milliseconds: 120)) {
+      return;
+    }
+    _lastOpenedAt = now;
+    widget.onOpen(context, globalPosition);
+  }
+
+  void _openFromLongPress(Offset globalPosition) {
+    if (widget.hapticOnLongPress) {
+      HapticFeedback.selectionClick();
+    }
+    _open(globalPosition);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.enabled) return widget.child;
+    final gestures = GestureDetector(
+      behavior: widget.behavior,
+      onSecondaryTapUp: (details) => _open(details.globalPosition),
+      onLongPressStart: widget.enableLongPress
+          ? (details) => _openFromLongPress(details.globalPosition)
+          : null,
+      child: widget.child,
+    );
+    if (!widget.robustSecondaryTap) return gestures;
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (event) {
+        if (event.buttons == kSecondaryMouseButton) {
+          _secondaryDownPosition = event.position;
+        } else {
+          _secondaryDownPosition = null;
+        }
+      },
+      onPointerUp: (event) {
+        final down = _secondaryDownPosition;
+        _secondaryDownPosition = null;
+        if (down != null && (event.position - down).distance <= kTouchSlop) {
+          _open(event.position);
+        }
+      },
+      onPointerCancel: (_) => _secondaryDownPosition = null,
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onSecondaryTapUp: (details) => _open(details.globalPosition),
+        onLongPressStart: widget.enableLongPress
+            ? (details) => _openFromLongPress(details.globalPosition)
+            : null,
+        child: widget.child,
+      ),
+    );
+  }
+}

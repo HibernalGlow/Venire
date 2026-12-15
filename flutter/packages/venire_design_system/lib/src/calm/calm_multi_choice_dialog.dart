@@ -108,3 +108,35 @@ Future<Set<T>?> showCalmMultiChoiceDialog<T>(
     },
   );
 }
+
+
+/// 通用多选弹窗条目（统一替代 Rossi `MultiChoiceDialogOption`）。
+class VenireMultiChoiceOption {
+  const VenireMultiChoiceOption({required this.label, required this.value});
+
+  final String label;
+  final String value;
+}
+
+/// 通用滚动多选列表弹窗（统一委托给 [showCalmMultiChoiceDialog]）。
+Future<Set<String>?> showVenireMultiChoiceDialog(
+  BuildContext context, {
+  required String title,
+  required List<VenireMultiChoiceOption> options,
+  Iterable<String> initialSelected = const <String>[],
+  String? cancelText,
+  String? confirmText,
+  bool useFilledConfirmButton = false,
+  double width = 520,
+  double height = 420,
+}) {
+  return showCalmMultiChoiceDialog<String>(
+    context,
+    title: title,
+    options: [
+      for (final o in options) (value: o.value, label: o.label, subtitle: null),
+    ],
+    initialSelected: Set<String>.from(initialSelected),
+    confirmLabel: confirmText,
+  );
+}

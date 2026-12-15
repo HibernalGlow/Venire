@@ -1,4 +1,7 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+
+import '../motion/venire_motion_role.dart';
 
 import '../expressive_motion.dart';
 import '../motion/venire_motion_theme.dart';
@@ -257,6 +260,58 @@ class VenireHoverBackPill extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// 统一的无弹跳悬停进度容器（替代 Rossi `JellyHover`）：
+/// 消费 `VenireMotionRole.microEffect` 将 0..1 悬停进度回传给 [builder]，不改变点击目标尺寸。
+class VenireHoverProgress extends StatefulWidget {
+  const VenireHoverProgress({
+    super.key,
+    required this.builder,
+    this.strength = 0.03,
+    this.enabled = true,
+  });
+
+  static const double hoverScale = 0.03;
+
+  final Widget Function(BuildContext context, double swellX, double swellY)
+  builder;
+  final double strength;
+  final bool enabled;
+
+  @override
+  State<VenireHoverProgress> createState() => _VenireHoverProgressState();
+}
+
+class _VenireHoverProgressState extends State<VenireHoverProgress> {
+  bool _hovered = false;
+
+  void _setHovered(bool hovered) {
+    if (!widget.enabled || _hovered == hovered) return;
+    setState(() => _hovered = hovered);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final spec = VenireMotionRegistry.resolve(
+      context,
+      VenireMotionRole.microEffect,
+    );
+    final active = widget.enabled && !spec.isInstant;
+    final target = active && _hovered ? 1.0 : 0.0;
+    return MouseRegion(
+      opaque: false,
+      onEnter: active ? (e) { if (e.kind != PointerDeviceKind.touch) _setHovered(true); } : null,
+      onExit: active ? (e) { if (e.kind != PointerDeviceKind.touch) _setHovered(false); } : null,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: target),
+        duration: spec.duration,
+        curve: spec.curve,
+        builder: (context, progress, _) => widget.builder(context, progress, progress),
       ),
     );
   }

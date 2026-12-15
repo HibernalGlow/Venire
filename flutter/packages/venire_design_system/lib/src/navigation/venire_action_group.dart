@@ -24,11 +24,13 @@ class VenireActionGroup extends StatelessWidget {
     required this.children,
     this.fill,
     this.axis = Axis.horizontal,
+    this.bubbleTargets = true,
   });
 
   final List<Widget> children;
   final Color? fill;
   final Axis axis;
+  final bool bubbleTargets;
 
   @override
   Widget build(BuildContext context) {
@@ -64,6 +66,7 @@ class VenireActionIconButton extends StatelessWidget {
     required this.onPressed,
     this.onLongPress,
     this.enabled = true,
+    this.muted = false,
     this.selected = false,
   }) : assert(
          (icon != null) != (glyph != null),
@@ -76,6 +79,7 @@ class VenireActionIconButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final VoidCallback? onLongPress;
   final bool enabled;
+  final bool muted;
   final bool selected;
 
   static ButtonStyle style(BuildContext context, {bool selected = false}) {
@@ -121,7 +125,8 @@ class VenireActionIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isInteractive = enabled && onPressed != null;
+    final scheme = Theme.of(context).colorScheme;
+    final isInteractive = enabled && !muted && onPressed != null;
     final Widget iconWidget;
     if (glyph != null) {
       iconWidget = prism_icons.GlyphIcon(glyph!);
@@ -135,7 +140,57 @@ class VenireActionIconButton extends StatelessWidget {
           tooltip: tooltip,
           onPressed: enabled ? onPressed : null,
           onLongPress: enabled ? onLongPress : null,
-          style: style(context, selected: selected),
+          style: muted
+              ? style(context, selected: selected).copyWith(
+                  foregroundColor: WidgetStatePropertyAll(
+                    scheme.onSurfaceVariant.withValues(alpha: 0.38),
+                  ),
+                )
+              : style(context, selected: selected),
+          icon: iconWidget,
+        ),
+      ),
+    );
+  }
+}
+
+
+/// 动作槽内的单颗开关按钮（`on` 态使用 tonal 容器底 + [prism_icons.AnimatedGlyph] 填充动画）。
+class VenireActionToggleButton extends StatelessWidget {
+  const VenireActionToggleButton({
+    super.key,
+    this.icon,
+    this.glyph,
+    required this.tooltip,
+    required this.on,
+    required this.onPressed,
+    this.enabled = true,
+  }) : assert(
+         (icon != null) != (glyph != null),
+         'Provide exactly one of icon or glyph.',
+       );
+
+  final Widget? icon;
+  final prism_icons.Glyph? glyph;
+  final String tooltip;
+  final bool on;
+  final bool enabled;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final isInteractive = enabled && onPressed != null;
+    final Widget iconWidget = glyph != null
+        ? prism_icons.AnimatedGlyph(glyph: glyph!, filled: on)
+        : icon!;
+    return VenirePrismThemeBridge(
+      child: VenireElasticPress(
+        enabled: isInteractive,
+        child: IconButton(
+          isSelected: on,
+          tooltip: tooltip,
+          onPressed: enabled ? onPressed : null,
+          style: VenireActionIconButton.style(context, selected: on),
           icon: iconWidget,
         ),
       ),

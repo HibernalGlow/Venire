@@ -7,6 +7,12 @@ Glyph _glyphForWorkspaceCategory(String category) {
     return AppGlyphs.archive;
   }
   if (lower.contains('booru')) return AppGlyphs.photos;
+  if (lower.contains('社交') ||
+      lower.contains('social') ||
+      lower == 'tg' ||
+      lower == 'x') {
+    return AppGlyphs.send;
+  }
   if (lower.contains('多源') || lower.contains('源')) return AppGlyphs.layers;
   return AppGlyphs.compass;
 }

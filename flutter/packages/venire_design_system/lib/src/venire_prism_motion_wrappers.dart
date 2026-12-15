@@ -23,6 +23,15 @@ import 'venire_prism_bridge.dart';
 /// passes [child] straight through on lower tiers so zero spring controllers
 /// are allocated.
 class VenireElasticPress extends StatelessWidget {
+  static const ButtonStyle buttonStyle = ButtonStyle(
+    splashFactory: NoSplash.splashFactory,
+    overlayColor: WidgetStateProperty<Color?>.fromMap(
+      <WidgetStatesConstraint, Color?>{
+        WidgetState.pressed: Colors.transparent,
+      },
+    ),
+  );
+
   const VenireElasticPress({
     super.key,
     this.enabled = true,

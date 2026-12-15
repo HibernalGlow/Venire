@@ -8,18 +8,21 @@ class VenireSpringCurve extends Curve {
   VenireSpringCurve(
     this.spring, {
     this.initialVelocity = 0.0,
+    this.seconds = 0.55,
   }) : _simulation = SpringSimulation(spring, 0.0, 1.0, initialVelocity);
 
   final SpringDescription spring;
   final double initialVelocity;
+  final double seconds;
   final SpringSimulation _simulation;
+
+  late final double _residual = 1.0 - _simulation.x(seconds);
 
   @override
   double transformInternal(double t) {
     if (t <= 0.0) return 0.0;
     if (t >= 1.0) return 1.0;
-    // 将 [0, 1] 映射到物理弹簧时间轴（约 0.55s 收敛窗口）
-    return _simulation.x(t * 0.55);
+    return _simulation.x(t * seconds) + _residual * t;
   }
 }
 
