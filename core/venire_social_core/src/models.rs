@@ -2,11 +2,15 @@ use serde::{Deserialize, Serialize};
 
 /// Capabilities are computed from the current session and transport.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct XCapabilities {
     pub platform: &'static str,
     pub authenticated: bool,
+    #[serde(alias = "search_posts")]
     pub search_posts: bool,
+    #[serde(alias = "search_users")]
     pub search_users: bool,
+    #[serde(alias = "user_timeline")]
     pub user_timeline: bool,
     pub like: bool,
     pub follow: bool,
@@ -27,12 +31,15 @@ impl XCapabilities {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct XPost {
     pub id: String,
+    #[serde(alias = "author_id")]
     pub author_id: String,
     pub text: String,
+    #[serde(alias = "created_at")]
     pub created_at: Option<String>,
-    #[serde(default)]
+    #[serde(default, alias = "media_urls")]
     pub media_urls: Vec<String>,
 }
 
@@ -46,14 +53,18 @@ pub struct XUser {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct XPage<T> {
     pub items: Vec<T>,
+    #[serde(alias = "next_cursor")]
     pub next_cursor: Option<String>,
     pub source: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct XUserTimelineRequest {
+    #[serde(alias = "user_id")]
     pub user_id: String,
     pub cursor: Option<String>,
     pub limit: u16,

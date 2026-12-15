@@ -92,14 +92,17 @@ async fn default_build_keeps_local_state_without_advertising_a_transport() {
         assert_eq!(data["authenticated"], authenticated);
         for key in [
             "available",
-            "search_posts",
-            "search_users",
-            "user_timeline",
+            "searchPosts",
+            "searchUsers",
+            "userTimeline",
             "like",
             "follow",
         ] {
             assert_eq!(data[key], false, "{key}");
         }
+        assert!(data.get("search_posts").is_none());
+        assert!(data.get("search_users").is_none());
+        assert!(data.get("user_timeline").is_none());
     }
     for method in ["x.account", "x.searchPosts", "x.like", "x.follow"] {
         let response = service.dispatch(method, &params).await;
@@ -157,7 +160,7 @@ impl XTransport for Fixture<'_> {
             "account" => user,
             "searchUsers" => json!({"users":[user],"cursor_bottom":"after"}),
             "searchPosts" | "userTimeline" => {
-                json!({"tweets":[{"id":"2","author_id":"1","text":"example","media":[{"url":"https://example.invalid/image"}]}],"cursor_bottom":"after"})
+                json!({"tweets":[{"id":"2","author_id":"1","text":"example","created_at":"2026-12-15T00:00:00Z","media":[{"url":"https://example.invalid/image"}]}],"cursor_bottom":"after"})
             }
             "like" | "unlike" | "follow" | "unfollow" => json!(true),
             _ => unreachable!(),
@@ -173,6 +176,16 @@ async fn operations_and_pagination() {
         svc.dispatch("x.capabilities", &json!({})).await["data"]["transport"],
         "custom"
     );
+    let caps = svc
+        .dispatch(
+            "x.capabilities",
+            &json!({"sessionRef":import(&svc).await["sessionRef"]}),
+        )
+        .await;
+    assert_eq!(caps["data"]["searchPosts"], true);
+    assert_eq!(caps["data"]["searchUsers"], true);
+    assert_eq!(caps["data"]["userTimeline"], true);
+    assert!(caps["data"].get("search_posts").is_none());
     let mut p = json!({"query":"test","limit":10,"cursor":"before","userId":"1","targetId":"2"});
     assert_eq!(
         svc.dispatch("x.searchPosts", &p).await["error"]["code"],
@@ -199,14 +212,21 @@ async fn operations_and_pagination() {
     );
     for method in ["x.searchPosts", "x.userTimeline", "x.searchUsers"] {
         let page = svc.dispatch(method, &p).await;
-        assert_eq!(page["data"]["next_cursor"], "after");
+        assert_eq!(page["data"]["nextCursor"], "after");
         assert_eq!(page["data"]["source"], "x");
         assert!(!page.to_string().contains("not-for-dto"));
         if method != "x.searchUsers" {
+            assert_eq!(page["data"]["items"][0]["authorId"], "1");
+            assert!(page["data"]["items"][0].get("author_id").is_none());
             assert_eq!(
-                page["data"]["items"][0]["media_urls"][0],
+                page["data"]["items"][0]["createdAt"],
+                "2026-12-15T00:00:00Z"
+            );
+            assert_eq!(
+                page["data"]["items"][0]["mediaUrls"][0],
                 "https://example.invalid/image"
-            )
+            );
+            assert!(page["data"]["items"][0].get("media_urls").is_none());
         }
     }
     for method in ["x.like", "x.unlike", "x.follow", "x.unfollow"] {
