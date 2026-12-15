@@ -151,15 +151,15 @@ entries:
       - openspec/changes/add-ptilo-telegram-ui/specs/ptilo-telegram-ui/spec.md
       - vendor/ptilo/flutter/lib/shell/ptilo_workspace_switcher.dart
       - vendor/ptilo/flutter/lib/features/telegram/ptilo_telegram_page.dart
-      - vendor/ptilo/flutter/test/ptilo_telegram_page_test.dart
+      - vendor/ptilo/flutter/test/sites-platforms/ptilo_telegram_page_test.dart
       - vendor/ptilo/flutter/lib/features/telegram/telegram_image.dart
-      - vendor/ptilo/flutter/test/ptilo_telegram_image_test.dart
-      - vendor/ptilo/flutter/test/ptilo_telegram_navigation_test.dart
+      - vendor/ptilo/flutter/test/sites-platforms/ptilo_telegram_image_test.dart
+      - vendor/ptilo/flutter/test/sites-platforms/ptilo_telegram_navigation_test.dart
       - vendor/ptilo/flutter/lib/shell/ptilo_direct_site_catalog.dart
       - vendor/ptilo/flutter/lib/workspace/ptilo_workspace_sites.dart
       - vendor/ptilo/flutter/lib/features/telegram/telegram_work.dart
       - vendor/ptilo/flutter/lib/features/telegram/telegram_video.dart
-      - vendor/ptilo/flutter/test/ptilo_telegram_work_test.dart
+      - vendor/ptilo/flutter/test/sites-platforms/ptilo_telegram_work_test.dart
       - vendor/ptilo/flutter/tool/telegram_media_live_test.dart
     note: 独立消息站点，保留 Pawchive 快捷入口。作品详情共用侧栏与播放器。已验证 macOS 媒体读取和播放，双宿主实机视觉待核。
 
@@ -245,7 +245,7 @@ entries:
       baseline_mobile: docs/parity/screenshots/detail_readers_slice/baseline_mobile_49_workspace_artist.png
       venire_mobile: docs/parity/screenshots/detail_readers_slice/venire_mobile_49_workspace_artist.png
       golden: vendor/ptilo/flutter/test/goldens/ptilo_desktop_artist_bubble_dark.png
-      test: vendor/ptilo/flutter/test/ptilo_artist_workspace_test.dart
+      test: vendor/ptilo/flutter/test/artwork-detail/ptilo_artist_workspace_test.dart
     note: 49 号画师工作区截图 desktop/mobile 成对存在；本轮未复跑 golden，状态不升 verified。
 
   - id: component.ptilo.workspace_bubble
@@ -299,7 +299,7 @@ entries:
     sources:
       - vendor/ptilo/rust/crates/ptilo-engine/src/local_store/bookmark_similarity.rs
     evidence:
-      test: vendor/ptilo/flutter/test/ptilo_bookmark_similarity_frb_test.dart
+      test: vendor/ptilo/flutter/test/library-reactions/ptilo_bookmark_similarity_frb_test.dart
       rust: vendor/ptilo/rust/crates/ptilo-engine/src/local_store/bookmark_similarity/tests.rs
     note: 真实 FRB 与隔离旧库验证。仅标记候选行为，未对桌面界面做视觉验收。
 
@@ -314,7 +314,7 @@ entries:
       - bridges/ptilo_bridge/lib/src/ptilo_content_models.dart
       - vendor/ptilo/flutter/lib/workspace/ptilo_bookmark_similarity.dart
     evidence:
-      test: vendor/ptilo/flutter/test/ptilo_bookmark_similarity_test.dart
+      test: vendor/ptilo/flutter/test/library-reactions/ptilo_bookmark_similarity_test.dart
       rust: vendor/ptilo/rust/crates/ptilo-engine/src/local_store/bookmark_similarity/tests.rs
     note: 已测中间缺页、封面错位和补齐。缺路径摘要的历史图片无法仅凭指纹确认来源。
 
@@ -345,7 +345,7 @@ entries:
       - vendor/ptilo/flutter/lib/features/detail/ptilo_detail_bento_cards.dart
       - docs/PTILO_NATIVE_CAPABILITIES.md
     evidence:
-      test: vendor/ptilo/flutter/test/native_drag_source_test.dart
+      test: vendor/ptilo/flutter/test/sites-platforms/native_drag_source_test.dart
     note: 已测原图虚拟文件、仅链接回退、标签文本和下载完成态；详情页动作区入口不覆盖主图且默认关闭。Finder/Explorer 实际格式选择待双平台实测。
 
   - id: contract.native.virtual_file
@@ -373,7 +373,7 @@ entries:
       - vendor/ptilo/flutter/lib/features/detail/ptilo_detail_live_settings_sheet.dart
       - vendor/ptilo/flutter/lib/features/detail/ptilo_detail_illust_layout.dart
     evidence:
-      test: vendor/ptilo/flutter/test/ptilo_detail_tab_positions_test.dart
+      test: vendor/ptilo/flutter/test/artwork-detail/ptilo_detail_tab_positions_test.dart
 
   - id: feature.ptilo.bookmark_state_sync
     capability: ptilo-cloud-sync
@@ -403,7 +403,7 @@ entries:
       - vendor/ptilo/flutter/lib/workspace/ptilo_workspace_sync_actions.dart
       - vendor/ptilo/rust/crates/ptilo-engine/src/local_extended/sync_pending.rs
     evidence:
-      test: vendor/ptilo/flutter/test/ptilo_sync_action_test.dart
+      test: vendor/ptilo/flutter/test/state-bridges/ptilo_sync_action_test.dart
       rust: vendor/ptilo/rust/crates/ptilo-engine/src/local_extended/sync_pending.rs
     note: 相位停留/角标为 UI 行为；待上传数由 sync.status.pendingChanges 与 __sync_base_snapshot__ 对比得到。
 
@@ -488,7 +488,7 @@ entries:
       - vendor/ptilo/flutter/lib/core/ptilo_async_image.dart
       - flutter/packages/venire_design_system/lib/src/ui/venire_masonry_grid.dart
     evidence:
-      test: vendor/ptilo/flutter/test/ptilo_feed_aspect_test.dart
+      test: vendor/ptilo/flutter/test/feed-experience/ptilo_feed_aspect_test.dart
     note: 未知画幅返回 null 并由首帧 intrinsic size 回填；显式画框模式仍保持固定比例。
 
   - id: feature.ptilo.feed_layout_semantics
@@ -537,9 +537,9 @@ entries:
     owner: module:ptilo
     status: source-inferred
     sources:
-      - vendor/ptilo/flutter/test/ptilo_feed_aspect_test.dart
+      - vendor/ptilo/flutter/test/feed-experience/ptilo_feed_aspect_test.dart
     evidence:
-      test: vendor/ptilo/flutter/test/ptilo_feed_aspect_test.dart
+      test: vendor/ptilo/flutter/test/feed-experience/ptilo_feed_aspect_test.dart
     note: 比例测试已存在；真实成对截图尚未采集，状态不升 verified。
 
   # ---------- 多站点标签词典与 Agent 收藏管理 ----------
@@ -638,7 +638,7 @@ entries:
       - vendor/ptilo/flutter/lib/features/settings/ptilo_tag_dictionary_dialogs.dart
       - vendor/ptilo/flutter/lib/features/detail/ptilo_tag_meaning_sheet.dart
     evidence:
-      test: vendor/ptilo/flutter/test/ptilo_tag_dictionary_and_organize_ui_test.dart
+      test: vendor/ptilo/flutter/test/ui-platform-quality/ptilo_tag_dictionary_and_organize_ui_test.dart
     note: 复用 venire_design_system（Expressive + EnergyUI）与 slang 双语，交付词典设置面板、预设同步/回滚与 5 概念释义覆盖卡。
 
   - id: feature.ptilo.agent_bookmark_flutter_ui
@@ -652,7 +652,7 @@ entries:
       - vendor/ptilo/flutter/lib/features/detail/ptilo_detail_more_menu.dart
       - vendor/ptilo/flutter/lib/features/library/ptilo_library_and_following_views.dart
     evidence:
-      test: vendor/ptilo/flutter/test/ptilo_tag_dictionary_and_organize_ui_test.dart
+      test: vendor/ptilo/flutter/test/ui-platform-quality/ptilo_tag_dictionary_and_organize_ui_test.dart
     note: 交付本地标签 CRUD、Agent Plan Diff 预览、守卫阻断提示、显式确认 Apply 与审计历史 Rollback。
 
   - id: feature.ptilo.tag_dictionary_cloud_sync
@@ -667,7 +667,7 @@ entries:
       - vendor/ptilo/flutter/lib/features/settings/ptilo_sync_settings_pane.dart
     evidence:
       rust: vendor/ptilo/rust/crates/ptilo-engine/src/dictionary_and_bookmarks_tests.rs
-      test: vendor/ptilo/flutter/test/ptilo_tag_dictionary_and_organize_ui_test.dart
+      test: vendor/ptilo/flutter/test/ui-platform-quality/ptilo_tag_dictionary_and_organize_ui_test.dart
     note: 仅同步第 3 层 user_tag_overrides / user_tag_aliases / bookmark_local_tags（含墓碑），严格隔离第 1/2 层公共词典与瞬时缓存。
 
   - id: feature.ptilo.cross_site_tag_mapping
@@ -683,7 +683,7 @@ entries:
       - bridges/ptilo_bridge/lib/src/ptilo_core_client_dictionary_ext.dart
     evidence:
       rust: vendor/ptilo/rust/crates/ptilo-dictionary/src/tests.rs
-      test: vendor/ptilo/flutter/test/ptilo_tag_dictionary_and_organize_ui_test.dart
+      test: vendor/ptilo/flutter/test/ui-platform-quality/ptilo_tag_dictionary_and_organize_ui_test.dart
     note: 名称/别名/Wiki Other names 三级证据派生 cross_links，源词典只读，双向 tags.correspond 解析。
 
   - id: feature.ptilo.tag_metadata_enrichment
@@ -709,7 +709,7 @@ entries:
       - vendor/ptilo/flutter/lib/features/detail/ptilo_tag_meaning_sheet.dart
       - vendor/ptilo/flutter/lib/features/detail/ptilo_tag_category_badges.dart
     evidence:
-      test: vendor/ptilo/flutter/test/ptilo_tag_dictionary_and_organize_ui_test.dart
+      test: vendor/ptilo/flutter/test/ui-platform-quality/ptilo_tag_dictionary_and_organize_ui_test.dart
     note: 百科卡跨站对应区块（分类/热度/置信度/证据来源），复用 venire_design_system 与 slang 双语。
 
   # ---------- Ptilo Emoji Reaction 与肌肉记忆轮盘留存体系 ----------

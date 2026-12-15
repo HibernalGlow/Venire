@@ -31,7 +31,7 @@
         "importSettingsJson"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "me_compact_account_header",
@@ -56,7 +56,7 @@
         "MeLibraryWidget"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "PtiloMeWidgetIds.all"
@@ -81,7 +81,7 @@
         "MeDownloadsWidget"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "PtiloMeWidgetIds.all"
@@ -106,7 +106,7 @@
         "MeCardStyleWidget"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "PtiloMeWidgetIds.all"
@@ -131,7 +131,7 @@
         "MeAppearanceWidget"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "PtiloMeWidgetIds.all"
@@ -156,7 +156,7 @@
         "MeDockNavWidget"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "PtiloMeWidgetIds.all"
@@ -181,7 +181,7 @@
         "MeSystemQuickWidget"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "PtiloMeWidgetIds.all"
@@ -206,7 +206,7 @@
         "MeQuickReviewWidget"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "PtiloMeWidgetIds.all"
@@ -231,7 +231,7 @@
         "MeStatisticsWidget"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "PtiloMeWidgetIds.all"
@@ -256,7 +256,7 @@
         "MeFollowingArtistsWidget"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "PtiloMeWidgetIds.all"
@@ -283,7 +283,7 @@
         "showPtiloFollowingUsersDialog"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "ptilo_auth_manage_dialog"
@@ -320,7 +320,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "ptilo_settings_bento_home",
@@ -348,7 +348,7 @@
         "PtiloSettingsStore"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_network_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_network_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "net_mode_APP_API_ENHANCED",
@@ -386,7 +386,7 @@
         "PtiloSystemSettingsDetailPane"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
@@ -411,7 +411,7 @@
         "PtiloVisualSettingsDetailPane"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
@@ -444,7 +444,7 @@
         "PtiloVisualSettingsDetailPane"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
@@ -477,7 +477,7 @@
         "PtiloVisualSettingsDetailPane"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
@@ -509,7 +509,7 @@
         "PtiloVisualSettingsDetailPane"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
@@ -542,7 +542,7 @@
         "PtiloVisualSettingsDetailPane"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
@@ -575,7 +575,7 @@
         "PtiloVisualSettingsDetailPane"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
@@ -607,7 +607,7 @@
         "PtiloVisualSettingsDetailPane"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
@@ -639,7 +639,7 @@
         "PtiloVisualSettingsDetailPane"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
@@ -671,7 +671,7 @@
         "PtiloVisualSettingsDetailPane"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
@@ -696,7 +696,7 @@
         "PtiloSystemSettingsDetailPane"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
@@ -722,7 +722,7 @@
         "PtiloSystemSettingsDetailPane"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
@@ -755,7 +755,7 @@
         "PtiloSystemSettingsDetailPane"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
@@ -788,7 +788,7 @@
         "PtiloSystemSettingsDetailPane"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
@@ -821,7 +821,7 @@
         "PtiloSystemSettingsDetailPane"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
@@ -853,7 +853,7 @@
         "PtiloSystemSettingsDetailPane"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_me_and_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_me_and_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "PtiloSettingSection.values.length"
@@ -894,8 +894,8 @@
         "loadRankingFeed"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_discover_search_golden_test.dart",
-        "vendor/ptilo/flutter/test/ptilo_ui_parity_test.dart"
+        "vendor/ptilo/flutter/test/golden/ptilo_discover_search_golden_test.dart",
+        "vendor/ptilo/flutter/test/ui-platform-quality/ptilo_ui_parity_test.dart"
       ],
       "required_test_anchors": [
         "ptilo_discover_subchannel_page",
@@ -938,8 +938,8 @@
         "createLocalPool"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_discover_search_golden_test.dart",
-        "vendor/ptilo/flutter/test/ptilo_prisma_inheritance_test.dart"
+        "vendor/ptilo/flutter/test/golden/ptilo_discover_search_golden_test.dart",
+        "vendor/ptilo/flutter/test/ui-platform-quality/ptilo_prisma_inheritance_test.dart"
       ],
       "required_test_anchors": [
         "ptilo_search_save_preset_chip",
@@ -981,7 +981,7 @@
         "translation.translate"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_detail_translation_test.dart",
+        "vendor/ptilo/flutter/test/artwork-detail/ptilo_detail_translation_test.dart",
         "bridges/ptilo_bridge/test/ptilo_translation_frb_test.dart"
       ],
       "required_test_anchors": [
@@ -1181,7 +1181,7 @@
         "hydrateFromBackend"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_discover_search_golden_test.dart"
+        "vendor/ptilo/flutter/test/golden/ptilo_discover_search_golden_test.dart"
       ],
       "required_test_anchors": [
         "ptilo_discover_subchannel_page"
@@ -1217,7 +1217,7 @@
         "hydrateFromBackend"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_discover_search_golden_test.dart"
+        "vendor/ptilo/flutter/test/golden/ptilo_discover_search_golden_test.dart"
       ],
       "required_test_anchors": [
         "venire_desktop_01_shell_discover_light.png"
@@ -1440,7 +1440,7 @@
         "downloadNovels"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_novel_download_studio_test.dart",
+        "vendor/ptilo/flutter/test/media-reader/ptilo_novel_download_studio_test.dart",
         "bridges/ptilo_bridge/test/ptilo_novel_download_studio_frb_test.dart"
       ],
       "required_test_anchors": [
@@ -1540,7 +1540,7 @@
         "loadRankingFeed"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_discover_search_golden_test.dart"
+        "vendor/ptilo/flutter/test/golden/ptilo_discover_search_golden_test.dart"
       ],
       "required_test_anchors": [
         "venire_desktop_06_ranking_with_date.png"
@@ -1576,7 +1576,7 @@
         "loadRecommendFeed"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_discover_search_golden_test.dart"
+        "vendor/ptilo/flutter/test/golden/ptilo_discover_search_golden_test.dart"
       ],
       "required_test_anchors": [
         "venire_desktop_05_recommend_works.png"
@@ -1864,7 +1864,7 @@
         "loadRecommendFeed"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_discover_search_golden_test.dart"
+        "vendor/ptilo/flutter/test/golden/ptilo_discover_search_golden_test.dart"
       ],
       "required_test_anchors": [
         "venire_desktop_11_novel_recommendation.png"
@@ -1945,7 +1945,7 @@
         "ptiloLicenseParagraphs"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_dialogs_golden_test.dart"
+        "vendor/ptilo/flutter/test/golden/ptilo_settings_dialogs_golden_test.dart"
       ],
       "required_test_anchors": [
         "ptilo_license_bottom_sheet"
@@ -2374,7 +2374,7 @@
         "executeRemoteSearch"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_discover_search_golden_test.dart"
+        "vendor/ptilo/flutter/test/golden/ptilo_discover_search_golden_test.dart"
       ],
       "required_test_anchors": [
         "venire_desktop_09_search_dashboard.png"
@@ -2594,7 +2594,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -2623,7 +2623,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -2652,7 +2652,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -2681,7 +2681,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -2710,7 +2710,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -2739,7 +2739,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -2768,7 +2768,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -2797,7 +2797,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -2826,7 +2826,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -2855,7 +2855,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -2884,7 +2884,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -2913,7 +2913,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -2942,7 +2942,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -2971,7 +2971,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3000,7 +3000,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3029,7 +3029,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3058,7 +3058,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3087,7 +3087,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3116,7 +3116,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3145,7 +3145,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3174,7 +3174,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3203,7 +3203,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3232,7 +3232,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3261,7 +3261,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3290,7 +3290,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3319,7 +3319,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3348,7 +3348,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3377,7 +3377,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3406,7 +3406,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3435,7 +3435,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3464,7 +3464,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3493,7 +3493,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3522,7 +3522,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3551,7 +3551,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3580,7 +3580,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3609,7 +3609,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3638,7 +3638,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3667,7 +3667,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3696,7 +3696,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3725,7 +3725,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3754,7 +3754,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3783,7 +3783,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3812,7 +3812,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3841,7 +3841,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3870,7 +3870,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3899,7 +3899,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3928,7 +3928,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3957,7 +3957,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -3986,7 +3986,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4015,7 +4015,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4044,7 +4044,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4073,7 +4073,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4102,7 +4102,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4131,7 +4131,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4160,7 +4160,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4189,7 +4189,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4218,7 +4218,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4247,7 +4247,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4276,7 +4276,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4305,7 +4305,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4334,7 +4334,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4363,7 +4363,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4392,7 +4392,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4421,7 +4421,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4450,7 +4450,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4479,7 +4479,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4508,7 +4508,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4537,7 +4537,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4566,7 +4566,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4595,7 +4595,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4624,7 +4624,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4653,7 +4653,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4682,7 +4682,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4711,7 +4711,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4740,7 +4740,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4769,7 +4769,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4798,7 +4798,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4827,7 +4827,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4856,7 +4856,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4885,7 +4885,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4914,7 +4914,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4943,7 +4943,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -4972,7 +4972,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5001,7 +5001,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5030,7 +5030,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5059,7 +5059,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5088,7 +5088,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5117,7 +5117,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5146,7 +5146,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5175,7 +5175,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5204,7 +5204,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5233,7 +5233,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5262,7 +5262,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5291,7 +5291,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5320,7 +5320,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5349,7 +5349,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5378,7 +5378,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5407,7 +5407,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5436,7 +5436,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5465,7 +5465,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5494,7 +5494,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5523,7 +5523,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5552,7 +5552,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5581,7 +5581,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5610,7 +5610,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5639,7 +5639,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5668,7 +5668,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5697,7 +5697,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5726,7 +5726,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5755,7 +5755,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5784,7 +5784,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5813,7 +5813,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5842,7 +5842,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5871,7 +5871,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5900,7 +5900,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5929,7 +5929,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5958,7 +5958,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -5987,7 +5987,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6016,7 +6016,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6045,7 +6045,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6074,7 +6074,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6103,7 +6103,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6132,7 +6132,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6161,7 +6161,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6190,7 +6190,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6219,7 +6219,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6248,7 +6248,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6277,7 +6277,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6306,7 +6306,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6335,7 +6335,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6364,7 +6364,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6393,7 +6393,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6422,7 +6422,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6451,7 +6451,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6480,7 +6480,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6509,7 +6509,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6538,7 +6538,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6567,7 +6567,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6596,7 +6596,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6625,7 +6625,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6654,7 +6654,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6683,7 +6683,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6712,7 +6712,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6741,7 +6741,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6770,7 +6770,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6799,7 +6799,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6828,7 +6828,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6857,7 +6857,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6886,7 +6886,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6915,7 +6915,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6944,7 +6944,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -6973,7 +6973,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7002,7 +7002,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7031,7 +7031,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7060,7 +7060,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7089,7 +7089,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7118,7 +7118,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7147,7 +7147,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7176,7 +7176,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7205,7 +7205,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7234,7 +7234,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7263,7 +7263,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7292,7 +7292,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7321,7 +7321,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7350,7 +7350,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7379,7 +7379,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7408,7 +7408,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7437,7 +7437,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7466,7 +7466,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7495,7 +7495,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7524,7 +7524,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7553,7 +7553,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7582,7 +7582,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7611,7 +7611,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7640,7 +7640,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7669,7 +7669,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7698,7 +7698,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7727,7 +7727,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7756,7 +7756,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7785,7 +7785,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7814,7 +7814,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7843,7 +7843,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7872,7 +7872,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7901,7 +7901,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7930,7 +7930,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7959,7 +7959,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -7988,7 +7988,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8017,7 +8017,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8046,7 +8046,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8075,7 +8075,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8104,7 +8104,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8133,7 +8133,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8162,7 +8162,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8191,7 +8191,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8220,7 +8220,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8249,7 +8249,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8278,7 +8278,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8307,7 +8307,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8336,7 +8336,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8365,7 +8365,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8394,7 +8394,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8423,7 +8423,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8452,7 +8452,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8481,7 +8481,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8510,7 +8510,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8539,7 +8539,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8568,7 +8568,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8597,7 +8597,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8626,7 +8626,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8655,7 +8655,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8684,7 +8684,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8713,7 +8713,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8742,7 +8742,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8771,7 +8771,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8800,7 +8800,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8829,7 +8829,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8858,7 +8858,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8887,7 +8887,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8916,7 +8916,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8945,7 +8945,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -8974,7 +8974,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9003,7 +9003,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9032,7 +9032,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9061,7 +9061,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9090,7 +9090,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9119,7 +9119,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9148,7 +9148,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9177,7 +9177,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9206,7 +9206,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9235,7 +9235,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9264,7 +9264,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9293,7 +9293,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9322,7 +9322,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9351,7 +9351,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9380,7 +9380,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9409,7 +9409,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9438,7 +9438,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9467,7 +9467,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9496,7 +9496,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9525,7 +9525,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9554,7 +9554,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9583,7 +9583,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9612,7 +9612,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9641,7 +9641,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9670,7 +9670,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9699,7 +9699,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9728,7 +9728,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9757,7 +9757,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9786,7 +9786,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9815,7 +9815,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9844,7 +9844,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9873,7 +9873,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9902,7 +9902,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9931,7 +9931,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9960,7 +9960,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -9989,7 +9989,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10018,7 +10018,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10047,7 +10047,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10076,7 +10076,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10105,7 +10105,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10134,7 +10134,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10163,7 +10163,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10192,7 +10192,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10221,7 +10221,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10250,7 +10250,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10279,7 +10279,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10308,7 +10308,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10337,7 +10337,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10366,7 +10366,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10395,7 +10395,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10424,7 +10424,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10453,7 +10453,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10482,7 +10482,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10511,7 +10511,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10540,7 +10540,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10569,7 +10569,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10598,7 +10598,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10627,7 +10627,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10656,7 +10656,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10685,7 +10685,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10714,7 +10714,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10743,7 +10743,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10772,7 +10772,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10801,7 +10801,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10830,7 +10830,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10859,7 +10859,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10888,7 +10888,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10917,7 +10917,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10946,7 +10946,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -10975,7 +10975,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11004,7 +11004,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11033,7 +11033,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11062,7 +11062,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11091,7 +11091,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11120,7 +11120,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11149,7 +11149,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11178,7 +11178,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11207,7 +11207,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11236,7 +11236,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11265,7 +11265,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11294,7 +11294,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11323,7 +11323,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11352,7 +11352,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11381,7 +11381,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11410,7 +11410,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11439,7 +11439,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11468,7 +11468,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11497,7 +11497,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11526,7 +11526,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11555,7 +11555,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11584,7 +11584,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11613,7 +11613,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11642,7 +11642,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11671,7 +11671,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11700,7 +11700,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11729,7 +11729,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11758,7 +11758,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11787,7 +11787,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11816,7 +11816,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11845,7 +11845,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11874,7 +11874,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11903,7 +11903,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11932,7 +11932,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11961,7 +11961,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -11990,7 +11990,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -12019,7 +12019,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -12048,7 +12048,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -12077,7 +12077,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -12106,7 +12106,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -12135,7 +12135,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -12164,7 +12164,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -12191,7 +12191,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_network_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_network_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "net_direct_connect"
@@ -12218,7 +12218,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_network_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_network_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "net_secure_dns"
@@ -12245,7 +12245,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_network_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_network_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "net_host_CUSTOM"
@@ -12272,7 +12272,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_network_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_network_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "net_custom_image_host"
@@ -12299,7 +12299,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_network_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_network_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "net_app_api_proxy"
@@ -12326,7 +12326,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_network_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_network_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "net_github_proxy"
@@ -12353,7 +12353,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_network_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_network_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "expect(store.intValue('network.imageReadTimeout', 0), 20)"
@@ -12380,7 +12380,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_network_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_network_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "expect(store.intValue('network.imageReadTimeoutSeconds', 0), 20)"
@@ -12407,7 +12407,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_network_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_network_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "net_image_retry_on_stall"
@@ -12434,7 +12434,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_network_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_network_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "net_proxy_type_SOCKS5"
@@ -12461,7 +12461,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_network_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_network_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "net_proxy_host"
@@ -12488,7 +12488,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_network_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_network_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "net_proxy_port"
@@ -12515,7 +12515,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_network_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_network_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "net_allow_insecure_no_sni"
@@ -12542,7 +12542,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_network_settings_parity_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_network_settings_parity_test.dart"
       ],
       "required_test_anchors": [
         "net_mode_APP_API_ENHANCED"
@@ -12571,7 +12571,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -12600,7 +12600,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -12629,7 +12629,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -12658,7 +12658,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -12687,7 +12687,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -12716,7 +12716,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -12745,7 +12745,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -12774,7 +12774,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -12803,7 +12803,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -12832,7 +12832,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -12861,7 +12861,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -12890,7 +12890,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -12919,7 +12919,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -12948,7 +12948,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -12977,7 +12977,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -13006,7 +13006,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -13035,7 +13035,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -13064,7 +13064,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -13093,7 +13093,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -13122,7 +13122,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -13151,7 +13151,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -13180,7 +13180,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -13209,7 +13209,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -13238,7 +13238,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -13267,7 +13267,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -13296,7 +13296,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -13325,7 +13325,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -13354,7 +13354,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -13383,7 +13383,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -13412,7 +13412,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -13441,7 +13441,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -13470,7 +13470,7 @@
         "setSetting"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_settings_schema_and_readers_test.dart"
+        "vendor/ptilo/flutter/test/settings/ptilo_settings_schema_and_readers_test.dart"
       ],
       "required_test_anchors": [
         "kAllPtiloSettingFieldSpecs"
@@ -13500,7 +13500,7 @@
         "PtiloImageCacheCoordinator"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_ui_parity_test.dart"
+        "vendor/ptilo/flutter/test/ui-platform-quality/ptilo_ui_parity_test.dart"
       ],
       "required_test_anchors": [
         "有原图 URL 时移交带全媒体载荷"
@@ -13535,7 +13535,7 @@
         "loadNovelContent"
       ],
       "test_files": [
-        "vendor/ptilo/flutter/test/ptilo_ui_parity_test.dart"
+        "vendor/ptilo/flutter/test/ui-platform-quality/ptilo_ui_parity_test.dart"
       ],
       "required_test_anchors": [
         "小说工作区经 OpenNovelRequest 移交 Fushi 小说阅读器"
