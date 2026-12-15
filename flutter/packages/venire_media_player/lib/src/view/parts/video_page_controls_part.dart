@@ -73,6 +73,8 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
       reduceMotion: widget.reduceMotion || widget.settings.reduceMotion,
       animateWave: widget.animateWave,
       icons: widget.icons,
+      activeBackendId: snapshot.backendId,
+      actionItems: widget.active ? _videoOverlayActions() : const <Widget>[],
       onFilterChanged: (next) {
         _updateState(() => _filter = next);
         transport.setFilter(next);
@@ -131,15 +133,15 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
     }
   }
 
-  Widget _withBackendSwitch(Widget child, {required bool visible}) {
-    if (widget.compactControls) return child;
+  List<Widget> _videoOverlayActions() {
+    if (widget.compactControls) return const <Widget>[];
     final onChanged = widget.onBackendChanged;
     final desktopPlayer = widget.fushiDesktopPlayer;
     final showDesktop = desktopPlayer?.isSupported ?? false;
     final showTools = _controller?.hasFushiTools == true && _error == null;
     final onDownload = widget.onDownload;
     if (onChanged == null && onDownload == null && !showDesktop && !showTools) {
-      return child;
+      return const <Widget>[];
     }
     final next = widget.settings.playerBackend == MediaPlayerBackendKind.rossi
         ? MediaPlayerBackendKind.fushi
@@ -147,48 +149,32 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
     final label = next == MediaPlayerBackendKind.rossi
         ? widget.labels.switchToRossi
         : widget.labels.switchToFushi;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        child,
-        if (widget.active && visible)
-          PositionedDirectional(
-            top: 8,
-            end: 8,
-            child: VenireExpressiveThemeBridge(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 6,
-                children: [
-                  if (onDownload != null)
-                    M3EIconButton(
-                      key: const ValueKey('download-current-video'),
-                      tooltip: _desktopStrings.downloadVideo,
-                      semanticLabel: _desktopStrings.downloadVideo,
-                      variant: M3EIconButtonVariant.tonal,
-                      size: M3EIconButtonSize.xs,
-                      icon: VenireAutoGlyphIcon.fromIconData(Icons.download),
-                      onPressed: _downloadingVideo
-                          ? null
-                          : () => _downloadVideo(onDownload),
-                    ),
-                  if (showTools) _fushiToolsButton(_controller!),
-                  if (showDesktop) _fushiDesktopButton(desktopPlayer!),
-                  if (onChanged != null)
-                    M3EIconButton(
-                      tooltip: label,
-                      semanticLabel: label,
-                      variant: M3EIconButtonVariant.tonal,
-                      size: M3EIconButtonSize.xs,
-                      icon: VenireAutoGlyphIcon.fromIconData(Icons.swap_horiz),
-                      onPressed: () => onChanged(next),
-                    ),
-                ],
-              ),
-            ),
-          ),
-      ],
-    );
+    return <Widget>[
+      if (onDownload != null)
+        M3EIconButton(
+          key: const ValueKey('download-current-video'),
+          tooltip: _desktopStrings.downloadVideo,
+          semanticLabel: _desktopStrings.downloadVideo,
+          variant: M3EIconButtonVariant.tonal,
+          size: M3EIconButtonSize.xs,
+          icon: VenireAutoGlyphIcon.fromIconData(Icons.download),
+          onPressed: _downloadingVideo
+              ? null
+              : () => _downloadVideo(onDownload),
+        ),
+      if (showTools) _fushiToolsButton(_controller!),
+      if (showDesktop) _fushiDesktopButton(desktopPlayer!),
+      if (onChanged != null)
+        M3EIconButton(
+          key: const ValueKey('switch-video-backend'),
+          tooltip: label,
+          semanticLabel: label,
+          variant: M3EIconButtonVariant.tonal,
+          size: M3EIconButtonSize.xs,
+          icon: VenireAutoGlyphIcon.fromIconData(Icons.swap_horiz),
+          onPressed: () => onChanged(next),
+        ),
+    ];
   }
 
   Widget _buildVideoPage(BuildContext context) {
@@ -202,25 +188,19 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
     final colors = theme.colorScheme;
 
     if (_error != null) {
-      return _withBackendSwitch(
-        _buildPlaybackErrorView(context, message: _error!),
-        visible: true,
-      );
+      return _buildPlaybackErrorView(context, message: _error!);
     }
     if (controller == null || transport == null) {
-      return _withBackendSwitch(
-        ColoredBox(
-          color: colors.surface,
-          child: Center(
-            child: VenireExpressiveThemeBridge(
-              child: M3ELoadingIndicator(
-                color: colors.primary,
-                semanticLabel: widget.labels.play,
-              ),
+      return ColoredBox(
+        color: colors.surface,
+        child: Center(
+          child: VenireExpressiveThemeBridge(
+            child: M3ELoadingIndicator(
+              color: colors.primary,
+              semanticLabel: widget.labels.play,
             ),
           ),
         ),
-        visible: true,
       );
     }
 
@@ -241,68 +221,65 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
                   _pinned ||
                   _panelsOpen.value;
               _publishBottomControls(showControls);
-              return _withBackendSwitch(
-                Stack(
-                  fit: StackFit.expand,
-                  children: <Widget>[
-                    if (!_pip) videoBody!,
-                    if (snapshot.phase != VideoEnginePhase.failed &&
-                        (snapshot.buffering ||
-                            (snapshot.phase == VideoEnginePhase.prerolling &&
-                                snapshot.duration <= Duration.zero)))
-                      IgnorePointer(
-                        child: Center(
-                          child: VenireExpressiveThemeBridge(
-                            child: M3ELoadingIndicator(
-                              key: const ValueKey('video-buffering-indicator'),
-                              color: colors.primary,
-                              semanticLabel: widget.labels.buffering,
-                            ),
+              return Stack(
+                fit: StackFit.expand,
+                children: <Widget>[
+                  if (!_pip) videoBody!,
+                  if (snapshot.phase != VideoEnginePhase.failed &&
+                      (snapshot.buffering ||
+                          (snapshot.phase == VideoEnginePhase.prerolling &&
+                              snapshot.duration <= Duration.zero)))
+                    IgnorePointer(
+                      child: Center(
+                        child: VenireExpressiveThemeBridge(
+                          child: M3ELoadingIndicator(
+                            key: const ValueKey('video-buffering-indicator'),
+                            color: colors.primary,
+                            semanticLabel: widget.labels.buffering,
                           ),
                         ),
                       ),
-                    if (snapshot.phase == VideoEnginePhase.failed)
-                      _buildPlaybackErrorView(
-                        context,
-                        message: widget.labels.cannotPlay,
-                        detail: snapshot.failureReason,
-                      ),
-                    if (_bottomControlsScope?.enabled != true)
-                      Positioned(
-                        left: widget.compactControls ? 8 : 12,
-                        right: widget.compactControls ? 8 : 12,
-                        bottom: widget.compactControls ? 8 : 12,
-                        child: IgnorePointer(
-                          ignoring: !showControls,
-                          child: ExcludeFocus(
-                            excluding: !showControls,
-                            child: AnimatedOpacity(
-                              key: const ValueKey('video-controls-visibility'),
-                              opacity: showControls ? 1 : 0,
-                              duration: reduceMotion
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 200),
-                              curve: Curves.easeOutCubic,
-                              child: Align(
-                                alignment: Alignment.bottomCenter,
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    maxWidth: 1080,
-                                  ),
-                                  child: _buildVideoControls(
-                                    embedded: false,
-                                    visible: showControls,
-                                  ),
+                    ),
+                  if (snapshot.phase == VideoEnginePhase.failed)
+                    _buildPlaybackErrorView(
+                      context,
+                      message: widget.labels.cannotPlay,
+                      detail: snapshot.failureReason,
+                    ),
+                  if (_bottomControlsScope?.enabled != true)
+                    Positioned(
+                      left: widget.compactControls ? 8 : 12,
+                      right: widget.compactControls ? 8 : 12,
+                      bottom: widget.compactControls ? 8 : 12,
+                      child: IgnorePointer(
+                        ignoring: !showControls,
+                        child: ExcludeFocus(
+                          excluding: !showControls,
+                          child: AnimatedOpacity(
+                            key: const ValueKey('video-controls-visibility'),
+                            opacity: showControls ? 1 : 0,
+                            duration: reduceMotion
+                                ? Duration.zero
+                                : const Duration(milliseconds: 200),
+                            curve: Curves.easeOutCubic,
+                            child: Align(
+                              alignment: Alignment.bottomCenter,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 1080,
+                                ),
+                                child: _buildVideoControls(
+                                  embedded: false,
+                                  visible: showControls,
                                 ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    if (_pip) videoBody!,
-                  ],
-                ),
-                visible: showControls,
+                    ),
+                  if (_pip) videoBody!,
+                ],
               );
             },
           ),

@@ -197,6 +197,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(transport.playing, isTrue);
+    expect(find.text('Rossi'), findsOneWidget);
     Finder action(String label) => find.byWidgetPredicate(
       (widget) => widget is M3EIconButton && widget.semanticLabel == label,
     );
@@ -680,6 +681,7 @@ void main() {
         ActiveVideoScope.instance.controller?.snapshot.backendId,
         'fushi.host_port',
       );
+      expect(find.text('Fushi'), findsOneWidget);
       await tester.pump();
       expect(fushiOpens, 1);
       expect(fushiResumeAt, const Duration(seconds: 21));
@@ -706,6 +708,7 @@ void main() {
         ActiveVideoScope.instance.controller?.snapshot.backendId,
         'rossi.test',
       );
+      expect(find.text('Rossi'), findsOneWidget);
       expect(rossiTransports, hasLength(2));
       expect(fushiCloses, 1);
       expect(rossiTransports.last.isClosed, isFalse);
@@ -768,6 +771,7 @@ void main() {
       await tester.pump();
       expect(find.byType(WebViewVideoSurface), findsOneWidget);
       expect(find.byType(VideoControlOverlay), findsOneWidget);
+      expect(find.text('WebView'), findsOneWidget);
       expect(transports, hasLength(1));
       expect(transports.single.isClosed, isTrue);
       expect(
@@ -786,6 +790,7 @@ void main() {
         ActiveVideoScope.instance.controller?.snapshot.backendId,
         'rossi.test',
       );
+      expect(find.text('Rossi'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)),
@@ -835,7 +840,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.byKey(const ValueKey('video-compact-controls')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('video-compact-controls')),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey('video-progress-bar')), findsOneWidget);
       expect(find.byKey(const ValueKey('video-progress-time')), findsOneWidget);
       expect(
@@ -843,13 +851,17 @@ void main() {
         findsOneWidget,
       );
       // Full reader controls and top-right external player buttons must be hidden.
-      expect(find.byKey(const ValueKey('video-controls-surface')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('video-controls-surface')),
+        findsNothing,
+      );
       expect(find.byKey(const ValueKey('video-pin-controls')), findsNothing);
       expect(find.text('1×'), findsNothing);
       expect(find.text('Subtitles'), findsNothing);
       expect(
         find.byWidgetPredicate(
-          (w) => w is M3EIconButton && w.semanticLabel == 'Open in Fushi Desktop',
+          (w) =>
+              w is M3EIconButton && w.semanticLabel == 'Open in Fushi Desktop',
         ),
         findsNothing,
       );

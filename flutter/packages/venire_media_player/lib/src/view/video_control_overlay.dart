@@ -68,9 +68,11 @@ class _TrackPanel extends StatelessWidget {
               headline: track?.title ?? offLabel,
               supportingText: track?.language,
               selected: isSelected,
-              leading: VenireAutoGlyphIcon.fromIconData(isSelected
+              leading: VenireAutoGlyphIcon.fromIconData(
+                isSelected
                     ? Icons.radio_button_checked
-                    : Icons.radio_button_unchecked),
+                    : Icons.radio_button_unchecked,
+              ),
             );
           },
         ),
@@ -137,6 +139,8 @@ class VideoControlOverlay extends StatelessWidget {
     this.reduceMotion = false,
     this.animateWave = true,
     this.icons,
+    this.activeBackendId,
+    this.actionItems = const <Widget>[],
   });
 
   final ReaderVideoSnapshot snapshot;
@@ -168,6 +172,8 @@ class VideoControlOverlay extends StatelessWidget {
   final bool reduceMotion;
   final bool animateWave;
   final VideoControlIcons? icons;
+  final String? activeBackendId;
+  final List<Widget> actionItems;
 
   @override
   Widget build(BuildContext context) {
@@ -344,6 +350,23 @@ class VideoControlOverlay extends StatelessWidget {
         : '${(snapshot.volume * 100).round()}%';
 
     final settingItems = <_ToolbarItem>[
+      if (activeBackendId != null)
+        _ToolbarItem(
+          textLabel: _backendLabel(activeBackendId!),
+          child: Semantics(
+            key: const ValueKey('video-active-backend'),
+            readOnly: true,
+            label: _backendLabel(activeBackendId!),
+            child: M3EChip(
+              label: _backendLabel(activeBackendId!),
+              elevated: true,
+              leading: VenireAutoGlyphIcon.fromIconData(
+                Icons.play_circle_outline,
+              ),
+            ),
+          ),
+        ),
+      for (final action in actionItems) _ToolbarItem(child: action),
       _ToolbarItem(
         textLabel: speedLabel,
         child: _PopoverMenuButton(
@@ -441,9 +464,11 @@ class VideoControlOverlay extends StatelessWidget {
             isSelected: snapshot.isFullscreen ? true : null,
             icon:
                 icons?.fullscreen ??
-                VenireAutoGlyphIcon.fromIconData(snapshot.isFullscreen
+                VenireAutoGlyphIcon.fromIconData(
+                  snapshot.isFullscreen
                       ? Icons.fullscreen_exit
-                      : Icons.fullscreen),
+                      : Icons.fullscreen,
+                ),
             onPressed: onFullscreen,
           ),
         ),
@@ -461,7 +486,8 @@ class VideoControlOverlay extends StatelessWidget {
                 icons?.pinBuilder?.call(false) ??
                 const GlyphIcon(AppGlyphs.pin),
             selectedIcon:
-                icons?.pinBuilder?.call(true) ?? const GlyphIcon(AppGlyphs.pin, fill: 1.0),
+                icons?.pinBuilder?.call(true) ??
+                const GlyphIcon(AppGlyphs.pin, fill: 1.0),
             onPressed: onTogglePin,
           ),
         ),
@@ -475,129 +501,146 @@ class VideoControlOverlay extends StatelessWidget {
         icon: icons?.more ?? const GlyphIcon(AppGlyphs.moreCircle),
         panelsOpen: panelsOpen,
         builder: (context, close) {
-          final entries = <({IconData icon, String title, VoidCallback? onTap, bool selected})?>[
-            if (snapshot.playlist.length > 1 && onOpenPlaylist != null)
-              (
-                icon: Icons.queue_music,
-                title: labels.playlist,
-                onTap: () {
-                  close();
-                  onOpenPlaylist!();
-                },
-                selected: false,
-              ),
-            if (onOpenHistory != null)
-              (
-                icon: Icons.history,
-                title: labels.history,
-                onTap: () {
-                  close();
-                  onOpenHistory!();
-                },
-                selected: false,
-              ),
-            (
-              icon: Icons.skip_previous,
-              title: labels.frameStepBackward,
-              onTap: () {
-                close();
-                controller.stepFrame(-1);
-              },
-              selected: false,
-            ),
-            (
-              icon: Icons.skip_next,
-              title: labels.frameStepForward,
-              onTap: () {
-                close();
-                controller.stepFrame(1);
-              },
-              selected: false,
-            ),
-            (
-              icon: loop.$1,
-              title: loop.$2,
-              onTap: () {
-                close();
-                controller.cycleLoopMode();
-              },
-              selected: snapshot.loopMode != ReaderVideoLoopMode.none,
-            ),
-            (
-              icon: Icons.repeat_on,
-              title: labels.abLoop,
-              onTap: () {
-                close();
-                controller.tapAbLoop();
-              },
-              selected: snapshot.abLoop != null || controller.markedPointA != null,
-            ),
-            if (snapshot.abLoop != null || controller.markedPointA != null)
-              (
-                icon: Icons.clear,
-                title: labels.abClear,
-                onTap: () {
-                  close();
-                  controller.clearAbLoop();
-                },
-                selected: false,
-              ),
-            null,
-            (
-              icon: Icons.photo_camera_outlined,
-              title: labels.screenshot,
-              onTap: onScreenshot == null
-                  ? null
-                  : () {
+          final entries =
+              <
+                ({
+                  IconData icon,
+                  String title,
+                  VoidCallback? onTap,
+                  bool selected,
+                })?
+              >[
+                if (snapshot.playlist.length > 1 && onOpenPlaylist != null)
+                  (
+                    icon: Icons.queue_music,
+                    title: labels.playlist,
+                    onTap: () {
                       close();
-                      onScreenshot!();
+                      onOpenPlaylist!();
                     },
-              selected: false,
-            ),
-            (
-              icon: Icons.fast_forward,
-              title: labels.seekMode,
-              onTap: () {
-                close();
-                controller.toggleSeekMode();
-              },
-              selected: snapshot.seekMode,
-            ),
-            if (audioOnlyAvailable)
-              (
-                icon: Icons.headphones_outlined,
-                title: labels.audioOnly,
-                onTap: () {
-                  close();
-                  controller.setAudioOnly(!snapshot.audioOnly);
-                },
-                selected: snapshot.audioOnly,
-              ),
-            (
-              icon: Icons.picture_in_picture_alt,
-              title: labels.pip,
-              onTap: onTogglePip == null
-                  ? null
-                  : () {
+                    selected: false,
+                  ),
+                if (onOpenHistory != null)
+                  (
+                    icon: Icons.history,
+                    title: labels.history,
+                    onTap: () {
                       close();
-                      onTogglePip!();
+                      onOpenHistory!();
                     },
-              selected: false,
-            ),
-            (
-              icon: Icons.info_outline,
-              title: labels.info,
-              onTap: onOpenInfo == null
-                  ? null
-                  : () {
+                    selected: false,
+                  ),
+                (
+                  icon: Icons.skip_previous,
+                  title: labels.frameStepBackward,
+                  onTap: () {
+                    close();
+                    controller.stepFrame(-1);
+                  },
+                  selected: false,
+                ),
+                (
+                  icon: Icons.skip_next,
+                  title: labels.frameStepForward,
+                  onTap: () {
+                    close();
+                    controller.stepFrame(1);
+                  },
+                  selected: false,
+                ),
+                (
+                  icon: loop.$1,
+                  title: loop.$2,
+                  onTap: () {
+                    close();
+                    controller.cycleLoopMode();
+                  },
+                  selected: snapshot.loopMode != ReaderVideoLoopMode.none,
+                ),
+                (
+                  icon: Icons.repeat_on,
+                  title: labels.abLoop,
+                  onTap: () {
+                    close();
+                    controller.tapAbLoop();
+                  },
+                  selected:
+                      snapshot.abLoop != null ||
+                      controller.markedPointA != null,
+                ),
+                if (snapshot.abLoop != null || controller.markedPointA != null)
+                  (
+                    icon: Icons.clear,
+                    title: labels.abClear,
+                    onTap: () {
                       close();
-                      onOpenInfo!();
+                      controller.clearAbLoop();
                     },
-              selected: false,
-            ),
-          ];
+                    selected: false,
+                  ),
+                null,
+                (
+                  icon: Icons.photo_camera_outlined,
+                  title: labels.screenshot,
+                  onTap: onScreenshot == null
+                      ? null
+                      : () {
+                          close();
+                          onScreenshot!();
+                        },
+                  selected: false,
+                ),
+                (
+                  icon: Icons.fast_forward,
+                  title: labels.seekMode,
+                  onTap: () {
+                    close();
+                    controller.toggleSeekMode();
+                  },
+                  selected: snapshot.seekMode,
+                ),
+                if (audioOnlyAvailable)
+                  (
+                    icon: Icons.headphones_outlined,
+                    title: labels.audioOnly,
+                    onTap: () {
+                      close();
+                      controller.setAudioOnly(!snapshot.audioOnly);
+                    },
+                    selected: snapshot.audioOnly,
+                  ),
+                (
+                  icon: Icons.picture_in_picture_alt,
+                  title: labels.pip,
+                  onTap: onTogglePip == null
+                      ? null
+                      : () {
+                          close();
+                          onTogglePip!();
+                        },
+                  selected: false,
+                ),
+                (
+                  icon: Icons.info_outline,
+                  title: labels.info,
+                  onTap: onOpenInfo == null
+                      ? null
+                      : () {
+                          close();
+                          onOpenInfo!();
+                        },
+                  selected: false,
+                ),
+              ];
           final actionRows = entries
-              .whereType<({IconData icon, String title, VoidCallback? onTap, bool selected})>()
+              .whereType<
+                ({
+                  IconData icon,
+                  String title,
+                  VoidCallback? onTap,
+                  bool selected,
+                })
+              >()
               .toList(growable: false);
           return SizedBox(
             width: 240,
@@ -660,8 +703,16 @@ class VideoControlOverlay extends StatelessWidget {
   }
 }
 
-String _rateText(double rate) =>
-    rate == rate.roundToDouble() ? rate.toStringAsFixed(0) : rate.toStringAsFixed(2);
+String _rateText(double rate) => rate == rate.roundToDouble()
+    ? rate.toStringAsFixed(0)
+    : rate.toStringAsFixed(2);
+
+String _backendLabel(String backendId) {
+  if (backendId.startsWith('rossi.')) return 'Rossi';
+  if (backendId.startsWith('fushi.')) return 'Fushi';
+  if (backendId.startsWith('webview.')) return 'WebView';
+  return backendId;
+}
 
 class _PopoverMenuButton extends StatefulWidget {
   const _PopoverMenuButton({
@@ -771,6 +822,7 @@ class _PopoverMenuButtonState extends State<_PopoverMenuButton> {
             menu.open();
           }
         }
+
         final isActive = widget.active || menu.isOpen;
         if (widget.icon != null) {
           return Tooltip(
