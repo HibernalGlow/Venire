@@ -1,20 +1,20 @@
 //! Shared by the generated Ptilo bindings. All errors are fixed codes and are non-retryable.
 use crate::{
     XAction, XConnector, XSessionBroker, XSessionReference, XTransport, XTransportError as Error,
-    Xsh,
+    transport::DisabledTransport,
 };
 use serde_json::{Value, json};
 use std::{collections::HashMap, sync::Mutex};
 use tokio::sync::oneshot;
 
-pub struct XService<T = Xsh> {
+pub struct XService<T = DisabledTransport> {
     connector: XConnector<T>,
     pending: Pending,
 }
 
 impl Default for XService {
     fn default() -> Self {
-        Self::new(Xsh)
+        Self::new(DisabledTransport)
     }
 }
 impl<T: XTransport> XService<T> {
@@ -40,7 +40,7 @@ impl<T: XTransport> XService<T> {
             "x.capabilities" => {
                 let mut v = json!(self.connector.capabilities(session.as_ref()));
                 v["os"] = json!(std::env::consts::OS);
-                v["transport"] = json!("xsh");
+                v["transport"] = json!(self.connector.transport_name());
                 v["available"] = json!(self.connector.transport_available());
                 v["abi"] = json!(1);
                 return Ok(v);

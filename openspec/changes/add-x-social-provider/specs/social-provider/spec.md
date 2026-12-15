@@ -18,11 +18,15 @@
 - **THEN** 能力描述 SHALL 保留平台信息，并将需要账号的读取和写入能力标为不可用或需认证
 
 ### Requirement: X 会话导入与跨设备同步
-系统 SHALL 只支持一种 X 会话导入路径：浏览器 Cookie Editor JSON 导出。导入后的会话 SHALL 进入安全存储，并通过加密同步 envelope 提供给其他已授权设备。
+系统 SHALL 支持浏览器 Cookie Editor JSON 导出，并在桌面端支持受控的系统浏览器登录与本机 Chromium 浏览器（Chrome / Arc / Brave / Edge / Vivaldi / Dia / Chromium）Cookie 自动获取。导入或自动获取后的会话 SHALL 严格在 Rust 进程内封装为加密 envelope 并进入安全存储，仅向上层返回不透明 session reference。
 
 #### Scenario: 导入浏览器 Cookie JSON
 - **WHEN** 用户提交浏览器 Cookie Editor JSON 导出
 - **THEN** 系统 SHALL 校验 X 会话所需字段，生成不透明 session reference，并且不得把原始 JSON 或 Cookie 值写入普通设置、帖子、用户、日志或 QuickJS 参数
+
+#### Scenario: 桌面端从本机浏览器自动获取会话
+- **WHEN** 用户在桌面端显式触发系统浏览器登录或自动获取本机浏览器 X 会话
+- **THEN** 系统 SHALL 仅在 Rust session broker 边界内读取已登录 Chromium 浏览器的 `auth_token` 与 `ct0` 并在内存中封包为加密 envelope，返回不透明 session reference；移动端 SHALL 返回不支持并引导使用加密同步或 Cookie JSON 导入
 
 #### Scenario: 导入数据缺少会话字段
 - **WHEN** Cookie Editor JSON 缺少 `auth_token` 或 `ct0`
@@ -101,7 +105,7 @@ X 连接器 SHALL 将会话凭据限制在 Rust session broker、进程内的受
 - **THEN** 系统 SHALL 返回明确的不可用状态，并不得静默调用不具备同等认证或写入语义的备用实现
 
 ### Requirement: X 连接器范围边界
-本阶段 SHALL 只提供帖子和用户读取、点赞及关注，不得把 X Developer API 计费、私信、发帖、回复、书签、媒体上传、内置 WebView 登录、系统浏览器 Cookie 回读、桌面浏览器数据库解析、手动粘贴 Cookie 或 Telegram 接入伪装成已支持能力。
+本阶段 SHALL 只提供帖子和用户读取、点赞及关注，并由纯 Rust `TwikitTransport` 提供生产传输层（保持 xsh 与 Go Hub 停编、零 Go 编译）；不得把 X Developer API 计费、私信、发帖、回复、书签、媒体上传、内置 WebView 登录、移动端系统浏览器 Cookie 回读、手动粘贴零散 Cookie 或 Telegram 接入伪装成已支持能力。
 
 #### Scenario: 请求未支持动作
 - **WHEN** 调用方请求本阶段未声明的 X 动作

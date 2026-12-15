@@ -2,8 +2,13 @@
 name = "venire_social_core"
 version = "0.1.0"
 edition = "2024"
+# xsh is parked. Disable Cargo's automatic build.rs discovery on every target.
+build = false
 license = "GPL-3.0-or-later"
 description = "Framework-agnostic X social provider contracts and browser-cookie session broker for Venire."
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(xsh_archive)"] }
 
 [dependencies]
 async-trait = "0.1"
@@ -17,5 +22,6 @@ ring = "0.17"
 base64 = "0.22"
 zeroize = "1"
 
-[target.'cfg(target_os = "android")'.dependencies]
-libloading = "0.8"
+# The parked xsh Android loader was the only user of this dependency.
+# [target.'cfg(target_os = "android")'.dependencies]
+# libloading = "0.8"

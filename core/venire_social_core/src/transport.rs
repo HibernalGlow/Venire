@@ -1,3 +1,4 @@
+#[cfg(xsh_archive)]
 use crate::native;
 use crate::{
     XAction, XActionResult, XCapabilities, XPage, XPost, XRequestSession, XSessionBroker,
@@ -6,6 +7,7 @@ use crate::{
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+#[cfg(xsh_archive)]
 use zeroize::Zeroizing;
 
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -40,14 +42,39 @@ pub struct Request<'a> {
     cursor: &'a str,
     limit: u16,
 }
-impl Request<'_> {
-    fn write(&self) -> bool {
+
+impl<'a> Request<'a> {
+    pub fn op(&self) -> &'static str {
+        self.op
+    }
+
+    pub fn value(&self) -> &'a str {
+        self.value
+    }
+
+    pub fn cursor(&self) -> &'a str {
+        self.cursor
+    }
+
+    pub fn limit(&self) -> u16 {
+        self.limit
+    }
+
+    pub fn is_write(&self) -> bool {
         matches!(self.op, "like" | "unlike" | "follow" | "unfollow")
+    }
+
+    #[cfg(xsh_archive)]
+    fn write(&self) -> bool {
+        self.is_write()
     }
 }
 
 #[async_trait]
 pub trait XTransport: Send + Sync {
+    fn name(&self) -> &'static str {
+        "custom"
+    }
     fn available(&self) -> bool;
     async fn execute(
         &self,
@@ -56,9 +83,33 @@ pub trait XTransport: Send + Sync {
     ) -> Result<serde_json::Value, Error>;
 }
 
+/// Preserve local session operations while no production X transport is linked.
+pub struct DisabledTransport;
+#[async_trait]
+impl XTransport for DisabledTransport {
+    fn name(&self) -> &'static str {
+        "none"
+    }
+    fn available(&self) -> bool {
+        false
+    }
+    async fn execute(
+        &self,
+        _: &XRequestSession,
+        _: Request<'_>,
+    ) -> Result<serde_json::Value, Error> {
+        Err(Error::Unavailable)
+    }
+}
+
+#[cfg(xsh_archive)]
 pub struct Xsh;
+#[cfg(xsh_archive)]
 #[async_trait]
 impl XTransport for Xsh {
+    fn name(&self) -> &'static str {
+        "xsh"
+    }
     fn available(&self) -> bool {
         native::available()
     }
@@ -85,6 +136,7 @@ impl XTransport for Xsh {
         }
     }
 }
+#[cfg(xsh_archive)]
 fn decode(raw: &[u8]) -> Result<serde_json::Value, Error> {
     let mut v: serde_json::Value = serde_json::from_slice(raw).map_err(|_| Error::Request)?;
     Err(match v["error"].as_str() {
@@ -114,6 +166,9 @@ impl<T: XTransport> XConnector<T> {
     }
     pub fn transport_available(&self) -> bool {
         self.transport.available()
+    }
+    pub fn transport_name(&self) -> &'static str {
+        self.transport.name()
     }
     pub fn capabilities(&self, reference: Option<&XSessionReference>) -> XCapabilities {
         let authenticated = reference.is_some_and(|r| self.broker.contains(r));

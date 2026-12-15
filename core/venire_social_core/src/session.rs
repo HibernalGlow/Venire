@@ -231,6 +231,16 @@ impl XRequestSession {
     pub fn reference(&self) -> &XSessionReference {
         &self.reference
     }
+
+    /// Controlled credential accessor strictly for in-process `XTransport` implementations.
+    pub fn auth_token(&self) -> &str {
+        &self.credentials.auth_token
+    }
+
+    /// Controlled CSRF token accessor strictly for in-process `XTransport` implementations.
+    pub fn ct0(&self) -> &str {
+        &self.credentials.ct0
+    }
 }
 fn now() -> f64 {
     std::time::SystemTime::now()

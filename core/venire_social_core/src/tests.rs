@@ -80,6 +80,34 @@ async fn two_devices_restore_and_revoke() {
     );
 }
 
+#[tokio::test]
+async fn default_build_keeps_local_state_without_advertising_a_transport() {
+    let service = XService::default();
+    let session = import(&service).await;
+    let params = json!({"sessionRef":session["sessionRef"],"query":"test","targetId":"42"});
+    for (input, authenticated) in [(json!({}), false), (params.clone(), true)] {
+        let response = service.dispatch("x.capabilities", &input).await;
+        let data = &response["data"];
+        assert_eq!(data["transport"], "none");
+        assert_eq!(data["authenticated"], authenticated);
+        for key in [
+            "available",
+            "search_posts",
+            "search_users",
+            "user_timeline",
+            "like",
+            "follow",
+        ] {
+            assert_eq!(data[key], false, "{key}");
+        }
+    }
+    for method in ["x.account", "x.searchPosts", "x.like", "x.follow"] {
+        let response = service.dispatch(method, &params).await;
+        assert_eq!(response["error"]["code"], "X_UNAVAILABLE");
+        assert_eq!(response["error"]["retryable"], false);
+    }
+}
+
 #[cfg(xsh_archive)]
 #[tokio::test]
 async fn actual_go_abi_no_network() {
@@ -141,6 +169,10 @@ impl XTransport for Fixture<'_> {
 async fn operations_and_pagination() {
     let calls = AtomicU32::new(0);
     let svc = XService::new(Fixture(&calls));
+    assert_eq!(
+        svc.dispatch("x.capabilities", &json!({})).await["data"]["transport"],
+        "custom"
+    );
     let mut p = json!({"query":"test","limit":10,"cursor":"before","userId":"1","targetId":"2"});
     assert_eq!(
         svc.dispatch("x.searchPosts", &p).await["error"]["code"],

@@ -18,7 +18,10 @@ pub use session::{
 };
 pub use transport::{XConnector, XTransport, XTransportError};
 mod envelope;
+// The parked Android loader must never open an old .so left by a previous build.
+#[cfg(xsh_archive)]
 mod native;
+#[cfg(xsh_archive)]
 pub use transport::Xsh;
 pub mod rpc;
 #[cfg(test)]
