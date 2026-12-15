@@ -132,6 +132,7 @@ class VideoControlOverlay extends StatelessWidget {
     this.progressUpdates = true,
     this.controlUpdates,
     this.embedded = false,
+    this.compact = false,
     this.onScrubChanged,
     this.reduceMotion = false,
     this.animateWave = true,
@@ -162,6 +163,7 @@ class VideoControlOverlay extends StatelessWidget {
   final bool progressUpdates;
   final Listenable? controlUpdates;
   final bool embedded;
+  final bool compact;
   final ValueChanged<bool>? onScrubChanged;
   final bool reduceMotion;
   final bool animateWave;
@@ -203,6 +205,85 @@ class VideoControlOverlay extends StatelessWidget {
         ),
       ),
     );
+
+    if (compact) {
+      final compactPlayButton = Tooltip(
+        message: snapshot.playing ? labels.pause : labels.play,
+        child: M3EIconButton(
+          semanticLabel: snapshot.playing ? labels.pause : labels.play,
+          variant: M3EIconButtonVariant.filled,
+          size: M3EIconButtonSize.xs,
+          shape: M3EIconButtonShapeVariant.round,
+          isSelected: snapshot.playing,
+          icon:
+              icons?.playPauseBuilder?.call(false) ??
+              const GlyphIcon(AppGlyphs.play, fill: 1.0),
+          selectedIcon:
+              icons?.playPauseBuilder?.call(true) ??
+              const GlyphIcon(AppGlyphs.pause),
+          onPressed: () => controller.togglePlay(),
+        ),
+      );
+      final compactClock = _PositionBuilder(
+        controller: controller,
+        initialSnapshot: snapshot,
+        enabled: progressUpdates,
+        interval: const Duration(seconds: 1),
+        builder: (context, current) => RepaintBoundary(
+          child: Text(
+            '${formatVideoTime(current.currentTime)} / ${formatVideoTime(current.duration)}',
+            key: const ValueKey('video-progress-time'),
+            maxLines: 1,
+            softWrap: false,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: colors.onSurfaceVariant,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      );
+      final compactFullscreenButton = onFullscreen == null
+          ? null
+          : Tooltip(
+              message: labels.fullscreen,
+              child: M3EIconButton(
+                key: const ValueKey('video-compact-fullscreen'),
+                semanticLabel: labels.fullscreen,
+                variant: M3EIconButtonVariant.tonal,
+                size: M3EIconButtonSize.xs,
+                icon:
+                    icons?.fullscreen ??
+                    VenireAutoGlyphIcon.fromIconData(Icons.fullscreen),
+                onPressed: onFullscreen,
+              ),
+            );
+      return VenireExpressiveThemeBridge(
+        child: Material(
+          key: const ValueKey('video-compact-controls'),
+          color: colors.surfaceContainerHigh.withValues(alpha: 0.92),
+          surfaceTintColor: Colors.transparent,
+          elevation: 2,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(
+              color: colors.outlineVariant.withValues(alpha: 0.65),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Row(
+              spacing: 6,
+              children: <Widget>[
+                compactPlayButton,
+                Expanded(child: buildScrubBar()),
+                compactClock,
+                ?compactFullscreenButton,
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     final playButton = Tooltip(
       message: snapshot.playing ? labels.pause : labels.play,

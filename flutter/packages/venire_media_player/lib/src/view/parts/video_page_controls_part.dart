@@ -59,6 +59,7 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
       snapshot: snapshot,
       progressUpdates: visible,
       embedded: embedded,
+      compact: widget.compactControls,
       onScrubChanged: (scrubbing) =>
           _panelsOpen.setOpen(_scrubPanel, scrubbing),
       controlUpdates: _controlsState,
@@ -131,6 +132,7 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
   }
 
   Widget _withBackendSwitch(Widget child, {required bool visible}) {
+    if (widget.compactControls) return child;
     final onChanged = widget.onBackendChanged;
     final desktopPlayer = widget.fushiDesktopPlayer;
     final showDesktop = desktopPlayer?.isSupported ?? false;
@@ -267,9 +269,9 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
                       ),
                     if (_bottomControlsScope?.enabled != true)
                       Positioned(
-                        left: 12,
-                        right: 12,
-                        bottom: 12,
+                        left: widget.compactControls ? 8 : 12,
+                        right: widget.compactControls ? 8 : 12,
+                        bottom: widget.compactControls ? 8 : 12,
                         child: IgnorePointer(
                           ignoring: !showControls,
                           child: ExcludeFocus(

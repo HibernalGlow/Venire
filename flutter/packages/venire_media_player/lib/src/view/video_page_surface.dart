@@ -75,6 +75,7 @@ class VideoPageSurface extends StatefulWidget {
     this.fushiDesktopPlayer = const FushiDesktopPlayer(),
     this.onControlsPinnedChanged,
     this.participatesInReaderBindings = true,
+    this.compactControls = false,
   });
 
   final VideoPageTarget target;
@@ -112,6 +113,10 @@ class VideoPageSurface extends StatefulWidget {
 
   /// Whether this surface owns global host bindings while it is active.
   final bool participatesInReaderBindings;
+
+  /// Renders a slim single-row control bar (play/pause, scrub, clock, and
+  /// fullscreen/reader handoff) instead of the full reader control sheet.
+  final bool compactControls;
 
   @override
   State<VideoPageSurface> createState() => _VideoPageSurfaceState();

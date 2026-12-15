@@ -795,6 +795,77 @@ void main() {
     // Avoid instantiating a real native platform view in the widget test.
     variant: const TargetPlatformVariant({TargetPlatform.linux}),
   );
+
+  testWidgets(
+    'Compact controls mode shows slim single-row bar without full reader controls or top-right buttons',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final transport = _UiTransport(playing: false);
+      final desktop = _DesktopPlayerProbe();
+      var fullscreenCalls = 0;
+      const source = 'https://example.invalid/compact.mp4';
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(splashFactory: NoSplash.splashFactory),
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 360,
+                height: 220,
+                child: VideoPageSurface(
+                  target: VideoPageTarget(
+                    sourcePath: source,
+                    entryName: 'compact.mp4',
+                    pageIndex: 0,
+                    progressKey: 'compact-fixture',
+                    resolveDirectPath: () async => source,
+                    readBytes: () async => null,
+                  ),
+                  compactControls: true,
+                  backend: _TestBackend('rossi.test', () => transport),
+                  onBackendChanged: (_) {},
+                  fushiDesktopPlayer: desktop,
+                  onFullscreen: () => fullscreenCalls++,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.byKey(const ValueKey('video-compact-controls')), findsOneWidget);
+      expect(find.byKey(const ValueKey('video-progress-bar')), findsOneWidget);
+      expect(find.byKey(const ValueKey('video-progress-time')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('video-compact-fullscreen')),
+        findsOneWidget,
+      );
+      // Full reader controls and top-right external player buttons must be hidden.
+      expect(find.byKey(const ValueKey('video-controls-surface')), findsNothing);
+      expect(find.byKey(const ValueKey('video-pin-controls')), findsNothing);
+      expect(find.text('1×'), findsNothing);
+      expect(find.text('Subtitles'), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is M3EIconButton && w.semanticLabel == 'Open in Fushi Desktop',
+        ),
+        findsNothing,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('video-compact-fullscreen')));
+      await tester.pump();
+      expect(fullscreenCalls, 1);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(seconds: 3));
+    },
+  );
 }
 
 class _TestBackend implements MediaPlayerBackend {
