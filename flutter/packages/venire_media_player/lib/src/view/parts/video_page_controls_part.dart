@@ -51,10 +51,39 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
     );
   }
 
+  bool get _canSwitchBackend =>
+      widget.onBackendChanged != null || widget.backend == null;
+
+  MediaPlayerBackendKind get _nextBackendKind {
+    final current = _activeBackendKind;
+    if (current == MediaPlayerBackendKind.rossi) {
+      return MediaPlayerBackendKind.fushi;
+    }
+    if (current == MediaPlayerBackendKind.fushi &&
+        _materializedPath != null &&
+        _isNetworkPath(_materializedPath!)) {
+      return MediaPlayerBackendKind.webview;
+    }
+    return MediaPlayerBackendKind.rossi;
+  }
+
+  String _switchBackendLabelFor(MediaPlayerBackendKind next) {
+    final labels = _effectiveLabels;
+    return switch (next) {
+      MediaPlayerBackendKind.rossi => labels.switchToRossi,
+      MediaPlayerBackendKind.fushi => labels.switchToFushi,
+      MediaPlayerBackendKind.webview => labels.switchToWebView,
+    };
+  }
+
   Widget _buildVideoControls({required bool embedded, required bool visible}) {
     final controller = _controller!;
     final transport = _transport!;
     final snapshot = controller.snapshot;
+    final labels = _effectiveLabels;
+    final canSwitch = _canSwitchBackend;
+    final nextBackend = _nextBackendKind;
+    final switchBackendLabel = _switchBackendLabelFor(nextBackend);
     return VideoControlOverlay(
       snapshot: snapshot,
       progressUpdates: visible,
@@ -64,7 +93,7 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
           _panelsOpen.setOpen(_scrubPanel, scrubbing),
       controlUpdates: _controlsState,
       controller: controller,
-      labels: widget.labels,
+      labels: labels,
       pinned: _pinned,
       panelsOpen: _panelsOpen,
       framePreview: _preview,
@@ -74,7 +103,11 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
       animateWave: widget.animateWave,
       icons: widget.icons,
       activeBackendId: snapshot.backendId,
-      actionItems: widget.active ? _videoOverlayActions() : const <Widget>[],
+      onSwitchBackend: canSwitch ? () => _switchBackend(nextBackend) : null,
+      switchBackendTooltip: canSwitch ? switchBackendLabel : null,
+      actionItems: widget.active
+          ? _videoOverlayActions(includeBackendSwitch: false)
+          : const <Widget>[],
       onFilterChanged: (next) {
         _updateState(() => _filter = next);
         transport.setFilter(next);
@@ -98,13 +131,25 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
             items: snapshot.playlist,
             currentIndex: snapshot.currentPlaylistIndex,
             onSelected: (index) => controller.selectPlaylistIndex(index),
-            labels: widget.labels,
+            labels: labels,
           ),
       onOpenHistory: widget.onOpenHistory ?? _showHistorySheet,
       extraSubtitleTracks: _subtitleOptions,
       onSubtitleSelected: _chooseSubtitle,
       waveform: _waveform,
     );
+  }
+
+  Translations get _desktopStrings {
+    final locale = Localizations.localeOf(context);
+    return (locale.languageCode == 'zh' ? AppLocale.zhCn : AppLocale.enUs)
+        .translations;
+  }
+
+  void _showFeedback(String message) {
+    ScaffoldMessenger.maybeOf(
+      context,
+    )?.showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _downloadVideo(Future<String?> Function() download) async {
@@ -127,28 +172,22 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
         ),
       );
     } on Exception {
-      if (mounted) _fushiDesktopFeedback(strings.videoDownloadFailed);
+      if (mounted) _showFeedback(strings.videoDownloadFailed);
     } finally {
       _updateState(() => _downloadingVideo = false);
     }
   }
 
-  List<Widget> _videoOverlayActions() {
+  List<Widget> _videoOverlayActions({bool includeBackendSwitch = true}) {
     if (widget.compactControls) return const <Widget>[];
-    final onChanged = widget.onBackendChanged;
-    final desktopPlayer = widget.fushiDesktopPlayer;
-    final showDesktop = desktopPlayer?.isSupported ?? false;
+    final showBackendSwitch = includeBackendSwitch && _canSwitchBackend;
     final showTools = _controller?.hasFushiTools == true && _error == null;
     final onDownload = widget.onDownload;
-    if (onChanged == null && onDownload == null && !showDesktop && !showTools) {
+    if (!showBackendSwitch && onDownload == null && !showTools) {
       return const <Widget>[];
     }
-    final next = widget.settings.playerBackend == MediaPlayerBackendKind.rossi
-        ? MediaPlayerBackendKind.fushi
-        : MediaPlayerBackendKind.rossi;
-    final label = next == MediaPlayerBackendKind.rossi
-        ? widget.labels.switchToRossi
-        : widget.labels.switchToFushi;
+    final next = _nextBackendKind;
+    final label = _switchBackendLabelFor(next);
     return <Widget>[
       if (onDownload != null)
         M3EIconButton(
@@ -163,8 +202,7 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
               : () => _downloadVideo(onDownload),
         ),
       if (showTools) _fushiToolsButton(_controller!),
-      if (showDesktop) _fushiDesktopButton(desktopPlayer!),
-      if (onChanged != null)
+      if (showBackendSwitch)
         M3EIconButton(
           key: const ValueKey('switch-video-backend'),
           tooltip: label,
@@ -172,7 +210,7 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
           variant: M3EIconButtonVariant.tonal,
           size: M3EIconButtonSize.xs,
           icon: VenireAutoGlyphIcon.fromIconData(Icons.swap_horiz),
-          onPressed: () => onChanged(next),
+          onPressed: () => _switchBackend(next),
         ),
     ];
   }
@@ -218,7 +256,7 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
             child: VenireExpressiveThemeBridge(
               child: M3ELoadingIndicator(
                 color: colors.primary,
-                semanticLabel: widget.labels.play,
+                semanticLabel: _effectiveLabels.play,
               ),
             ),
           ),
@@ -257,7 +295,7 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
                           child: M3ELoadingIndicator(
                             key: const ValueKey('video-buffering-indicator'),
                             color: colors.primary,
-                            semanticLabel: widget.labels.buffering,
+                            semanticLabel: _effectiveLabels.buffering,
                           ),
                         ),
                       ),
@@ -265,7 +303,7 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
                   if (snapshot.phase == VideoEnginePhase.failed)
                     _buildPlaybackErrorView(
                       context,
-                      message: widget.labels.cannotPlay,
+                      message: _effectiveLabels.cannotPlay,
                       detail: snapshot.failureReason,
                     ),
                   if (_bottomControlsScope?.enabled != true)

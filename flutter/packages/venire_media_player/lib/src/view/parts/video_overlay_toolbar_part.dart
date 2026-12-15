@@ -1,114 +1,297 @@
 part of '../video_control_overlay.dart';
 
-class _ToolbarItem {
-  const _ToolbarItem({required this.child, this.textLabel});
+Widget _buildVideoFloatingIsland(
+  BuildContext context, {
+  required Widget child,
+  EdgeInsetsGeometry padding = const EdgeInsets.all(4),
+}) {
+  final colors = Theme.of(context).colorScheme;
+  return Material(
+    color: colors.surfaceContainerLow,
+    surfaceTintColor: Colors.transparent,
+    elevation: 3,
+    borderRadius: BorderRadius.circular(28),
+    clipBehavior: Clip.antiAlias,
+    child: Padding(padding: padding, child: child),
+  );
+}
 
-  final Widget child;
+class _ToolbarItem {
+  const _ToolbarItem({
+    this.child,
+    this.connectedBuilder,
+    this.connectedItem,
+    this.textLabel,
+    this.extraWidth = 24.0,
+  }) : assert(
+         child != null || connectedBuilder != null || connectedItem != null,
+       );
+
+  final Widget? child;
+  final Widget Function(ConnectedButtonPosition position)? connectedBuilder;
+  final ConnectedButtonItem? connectedItem;
   final String? textLabel;
+  final double extraWidth;
+
+  Widget buildStandalone() {
+    if (child != null) return child!;
+    if (connectedBuilder != null) {
+      return connectedBuilder!(ConnectedButtonPosition.single);
+    }
+    return ConnectedButtonGroup(
+      height: 36,
+      size: ConnectedButtonSize.s,
+      style: ConnectedButtonStyle.tonal,
+      spacing: 2,
+      items: <ConnectedButtonItem>[connectedItem!],
+    );
+  }
 }
 
 class _AdaptiveVideoToolbar extends StatelessWidget {
   const _AdaptiveVideoToolbar({
-    required this.transportItems,
-    required this.clockItem,
-    required this.settingItems,
-    required this.moreItem,
+    required this.transportGroup,
+    required this.clockWidget,
+    required this.backendItems,
+    required this.tuningItems,
+    required this.windowItems,
+    required this.moreButton,
     required this.clockText,
   });
 
-  final List<_ToolbarItem> transportItems;
-  final _ToolbarItem clockItem;
-  final List<_ToolbarItem> settingItems;
-  final _ToolbarItem moreItem;
+  final Widget transportGroup;
+  final Widget clockWidget;
+  final List<_ToolbarItem> backendItems;
+  final List<_ToolbarItem> tuningItems;
+  final List<_ToolbarItem> windowItems;
+  final Widget moreButton;
   final String clockText;
+
+  static const double _islandGap = 8.0;
+  static const double _islandPad = 8.0;
 
   double _itemWidth(BuildContext context, _ToolbarItem item) {
     final label = item.textLabel;
-    if (label == null) return 48;
+    if (label == null) return 44.0;
     final painter = TextPainter(
       text: TextSpan(
         text: label,
-        style: Theme.of(context).textTheme.labelLarge,
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
       ),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
     )..layout();
-    final width = math.max(64.0, painter.width + 32);
+    final width = painter.width + item.extraWidth + 6.0;
     painter.dispose();
     return width;
   }
 
-  Widget _group(BuildContext context, List<Widget> buttons) => M3ECard(
-    variant: M3ECardVariant.filled,
-    color: Theme.of(
-      context,
-    ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
-    borderRadius: const BorderRadius.all(Radius.circular(28)),
-    elevation: 0,
-    padding: EdgeInsets.zero,
-    child: Row(
+  double _groupIslandWidth(BuildContext context, List<_ToolbarItem> items) {
+    if (items.isEmpty) return 0;
+    var total = _islandPad;
+    for (var i = 0; i < items.length; i++) {
+      if (i > 0) total += 4.0;
+      total += _itemWidth(context, items[i]);
+    }
+    return total;
+  }
+
+  Widget _buildConnectedRow(List<_ToolbarItem> items) {
+    final allConnectedItems = items.every((e) => e.connectedItem != null);
+    if (allConnectedItems) {
+      return ConnectedButtonGroup(
+        height: 36,
+        size: ConnectedButtonSize.s,
+        style: ConnectedButtonStyle.tonal,
+        spacing: 2,
+        items: <ConnectedButtonItem>[
+          for (final item in items) item.connectedItem!,
+        ],
+      );
+    }
+    final count = items.length;
+    return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        for (var index = 0; index < buttons.length; index++) ...<Widget>[
-          if (index > 0) const SizedBox(width: 2),
-          buttons[index],
+        for (var i = 0; i < count; i++) ...<Widget>[
+          if (i > 0) const SizedBox(width: 2),
+          if (items[i].connectedBuilder != null)
+            items[i].connectedBuilder!(ConnectedButtonGroup.positionFor(i, count))
+          else
+            items[i].buildStandalone(),
         ],
       ],
-    ),
-  );
+    );
+  }
+
+  Widget _buildMixedRowIsland(BuildContext context, List<_ToolbarItem> row) {
+    final children = <Widget>[];
+    var i = 0;
+    while (i < row.length) {
+      if (row[i].connectedItem != null) {
+        final batch = <ConnectedButtonItem>[];
+        while (i < row.length && row[i].connectedItem != null) {
+          batch.add(row[i].connectedItem!);
+          i++;
+        }
+        if (children.isNotEmpty) children.add(const SizedBox(width: 4));
+        children.add(
+          ConnectedButtonGroup(
+            height: 36,
+            size: ConnectedButtonSize.s,
+            style: ConnectedButtonStyle.tonal,
+            spacing: 2,
+            items: batch,
+          ),
+        );
+      } else if (row[i].connectedBuilder != null) {
+        final batch = <_ToolbarItem>[];
+        while (i < row.length && row[i].connectedBuilder != null) {
+          batch.add(row[i]);
+          i++;
+        }
+        if (children.isNotEmpty) children.add(const SizedBox(width: 4));
+        children.add(_buildConnectedRow(batch));
+      } else {
+        if (children.isNotEmpty) children.add(const SizedBox(width: 4));
+        children.add(row[i].buildStandalone());
+        i++;
+      }
+    }
+    return _buildVideoFloatingIsland(
+      context,
+      child: Row(mainAxisSize: MainAxisSize.min, children: children),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final transport = <Widget>[
-        for (final item in transportItems) SizedBox(width: 48, child: item.child),
-      ];
-      const transportWidth = 148.0;
+      final maxWidth = constraints.maxWidth;
       final clockPainter = TextPainter(
         text: TextSpan(
           text: clockText,
-          style: Theme.of(context).textTheme.labelLarge,
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+          ),
         ),
         textDirection: Directionality.of(context),
         textScaler: MediaQuery.textScalerOf(context),
       )..layout();
-      final clockWidth = clockPainter.width + 16;
+      final clockIslandWidth = clockPainter.width + 26.0;
       clockPainter.dispose();
 
-      final split = (settingItems.length / 2).ceil();
-      final leftSettings = settingItems.take(split).toList();
-      final rightSettings = <_ToolbarItem>[...settingItems.skip(split), moreItem];
-      double groupWidth(List<_ToolbarItem> items) => items.fold<double>(
-        0,
-        (width, item) => width + _itemWidth(context, item) + 2,
+      const transportIslandWidth = 136.0;
+      const moreIslandWidth = 48.0;
+
+      final backendIsland = backendItems.isEmpty
+          ? null
+          : _buildMixedRowIsland(context, backendItems);
+      final tuningIsland = tuningItems.isEmpty
+          ? null
+          : _buildVideoFloatingIsland(
+              context,
+              child: _buildConnectedRow(tuningItems),
+            );
+      final windowIsland = windowItems.isEmpty
+          ? null
+          : _buildVideoFloatingIsland(
+              context,
+              child: _buildConnectedRow(windowItems),
+            );
+
+      final transportIsland = _buildVideoFloatingIsland(
+        context,
+        child: transportGroup,
       );
-      final sideWidth = math.max(
-        groupWidth(leftSettings),
-        groupWidth(rightSettings) + clockWidth + 8,
+      final moreIsland = _buildVideoFloatingIsland(
+        context,
+        child: moreButton,
       );
-      Widget sizedGroup(List<_ToolbarItem> items) => _group(context, <Widget>[
-        for (final item in items)
-          SizedBox(width: _itemWidth(context, item), child: item.child),
-      ]);
-      if (constraints.maxWidth >= sideWidth * 2 + transportWidth + 16) {
-        return Row(
+      final clockIsland = _buildVideoFloatingIsland(
+        context,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: SizedBox(
+          height: 36,
+          child: Center(widthFactor: 1.0, child: clockWidget),
+        ),
+      );
+
+      final backendWidth = _groupIslandWidth(context, backendItems);
+      final tuningWidth = _groupIslandWidth(context, tuningItems);
+      final windowWidth = _groupIslandWidth(context, windowItems);
+
+      final wideIslands = <Widget>[
+        ?backendIsland,
+        transportIsland,
+        ?tuningIsland,
+        ?windowIsland,
+        moreIsland,
+        clockIsland,
+      ];
+      final wideTotalWidth =
+          backendWidth +
+          transportIslandWidth +
+          tuningWidth +
+          windowWidth +
+          moreIslandWidth +
+          clockIslandWidth +
+          (wideIslands.length - 1) * _islandGap;
+
+      if (maxWidth >= wideTotalWidth) {
+        return Center(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              for (var i = 0; i < wideIslands.length; i++) ...<Widget>[
+                if (i > 0) const SizedBox(width: _islandGap),
+                wideIslands[i],
+              ],
+            ],
+          ),
+        );
+      }
+
+      final primaryRow = Center(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: sizedGroup(leftSettings),
-              ),
-            ),
-            const SizedBox(width: 8),
-            _group(context, transport),
-            const SizedBox(width: 8),
-            Expanded(
+            moreIsland,
+            const SizedBox(width: _islandGap),
+            transportIsland,
+            const SizedBox(width: _islandGap),
+            Flexible(child: clockIsland),
+          ],
+        ),
+      );
+
+      final secondaryIslands = <Widget>[
+        ?backendIsland,
+        ?tuningIsland,
+        ?windowIsland,
+      ];
+      final secondaryTotalWidth =
+          backendWidth +
+          tuningWidth +
+          windowWidth +
+          (secondaryIslands.length > 1
+              ? (secondaryIslands.length - 1) * _islandGap
+              : 0.0);
+
+      if (secondaryIslands.isNotEmpty && maxWidth >= secondaryTotalWidth) {
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            primaryRow,
+            const SizedBox(height: 6),
+            Center(
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  sizedGroup(rightSettings),
-                  const SizedBox(width: 8),
-                  SizedBox(width: clockWidth, child: clockItem.child),
+                  for (var i = 0; i < secondaryIslands.length; i++) ...<Widget>[
+                    if (i > 0) const SizedBox(width: _islandGap),
+                    secondaryIslands[i],
+                  ],
                 ],
               ),
             ),
@@ -116,52 +299,38 @@ class _AdaptiveVideoToolbar extends StatelessWidget {
         );
       }
 
-      final groups = <List<Widget>>[<Widget>[]];
-      var usedWidth = 0.0;
-      for (final setting in settingItems) {
-        final width = math.min(
-          constraints.maxWidth,
-          _itemWidth(context, setting),
-        );
-        if (groups.last.isNotEmpty &&
-            usedWidth + width + 2 > constraints.maxWidth) {
-          groups.add(<Widget>[]);
-          usedWidth = 0;
+      // 窄屏或大字号折行：按内容紧凑分组并保持每行至少 2 颗（防孤儿项）。
+      final allSettings = <_ToolbarItem>[
+        ...backendItems,
+        ...tuningItems,
+        ...windowItems,
+      ];
+      final rows = <List<_ToolbarItem>>[<_ToolbarItem>[]];
+      var usedWidth = _islandPad;
+      for (final item in allSettings) {
+        final w = math.min(maxWidth - _islandPad, _itemWidth(context, item));
+        final add = rows.last.isEmpty ? w : w + 4.0;
+        if (rows.last.isNotEmpty && usedWidth + add > maxWidth) {
+          rows.add(<_ToolbarItem>[]);
+          usedWidth = _islandPad;
         }
-        groups.last.add(SizedBox(width: width, child: setting.child));
-        usedWidth += width + 2;
+        rows.last.add(item);
+        usedWidth += add;
       }
-      if (groups.length > 1 &&
-          groups.last.length == 1 &&
-          groups[groups.length - 2].length > 2) {
-        groups.last.insert(0, groups[groups.length - 2].removeLast());
+      if (rows.length > 1 &&
+          rows.last.length == 1 &&
+          rows[rows.length - 2].length > 2) {
+        rows.last.insert(0, rows[rows.length - 2].removeLast());
       }
+
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: moreItem.child,
-                ),
-              ),
-              const SizedBox(width: 8),
-              _group(context, transport),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: clockItem.child,
-                ),
-              ),
-            ],
-          ),
-          for (final group in groups)
-            if (group.isNotEmpty) ...<Widget>[
+          primaryRow,
+          for (final row in rows)
+            if (row.isNotEmpty) ...<Widget>[
               const SizedBox(height: 6),
-              Center(child: _group(context, group)),
+              Center(child: _buildMixedRowIsland(context, row)),
             ],
         ],
       );
@@ -176,36 +345,29 @@ class _VideoClock extends StatelessWidget {
   final Duration duration;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final style = Theme.of(context).textTheme.labelLarge?.copyWith(
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-        fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-      );
-      final currentText = formatVideoTime(current);
-      final durationText = formatVideoTime(duration);
-      final fullText = '$currentText / $durationText';
-      final painter = TextPainter(
-        text: TextSpan(text: fullText, style: style),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-      )..layout();
-      final stacked = painter.width > constraints.maxWidth;
-      painter.dispose();
-      return Semantics(
-        readOnly: true,
-        label: fullText,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerRight,
-          child: Text(
-            stacked ? '$currentText\n/ $durationText' : fullText,
-            key: const ValueKey('video-progress-time'),
-            textAlign: TextAlign.right,
-            style: style,
-          ),
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.labelMedium?.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+      fontWeight: FontWeight.w600,
+      fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+    );
+    final currentText = formatVideoTime(current);
+    final durationText = formatVideoTime(duration);
+    final fullText = '$currentText / $durationText';
+    return Semantics(
+      readOnly: true,
+      label: fullText,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.center,
+        child: Text(
+          fullText,
+          key: const ValueKey('video-progress-time'),
+          maxLines: 1,
+          softWrap: false,
+          style: style,
         ),
-      );
-    },
-  );
+      ),
+    );
+  }
 }

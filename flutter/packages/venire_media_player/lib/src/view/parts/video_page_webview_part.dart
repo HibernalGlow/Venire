@@ -53,19 +53,17 @@ extension _VideoPageWebView on _VideoPageSurfaceState {
                         style: M3EButtonStyle.tonal,
                         size: M3EButtonSize.sm,
                         onPressed: _resetForNewTarget,
-                        child: Text(widget.labels.retry),
+                        child: Text(_effectiveLabels.retry),
                       ),
-                      if (widget.onBackendChanged != null &&
-                          widget.settings.playerBackend !=
-                              MediaPlayerBackendKind.webview)
+                      if (_canSwitchBackend &&
+                          _activeBackendKind != MediaPlayerBackendKind.webview)
                         M3EButton(
                           key: const ValueKey('video-fallback-webview-button'),
                           style: M3EButtonStyle.outlined,
                           size: M3EButtonSize.sm,
-                          onPressed: () => widget.onBackendChanged!(
-                            MediaPlayerBackendKind.webview,
-                          ),
-                          child: Text(widget.labels.switchToWebView),
+                          onPressed: () =>
+                              _switchBackend(MediaPlayerBackendKind.webview),
+                          child: Text(_effectiveLabels.switchToWebView),
                         ),
                     ],
                   ),

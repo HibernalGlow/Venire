@@ -36,7 +36,6 @@ import 'package:venire_media_player/src/view/webview_video_surface.dart';
 
 part 'parts/video_page_configuration_part.dart';
 part 'parts/video_page_controls_part.dart';
-part 'parts/video_page_fushi_desktop_part.dart';
 part 'parts/video_page_fushi_tools_part.dart';
 part 'parts/video_page_webview_part.dart';
 
@@ -72,7 +71,7 @@ class VideoPageSurface extends StatefulWidget {
     this.enableFramePreview = true,
     this.backend,
     this.onBackendChanged,
-    this.fushiDesktopPlayer = const FushiDesktopPlayer(),
+    this.fushiDesktopPlayer,
     this.onControlsPinnedChanged,
     this.participatesInReaderBindings = true,
     this.compactControls = false,
@@ -150,11 +149,33 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
   List<SubtitleCandidate> _sidecarSubtitles = const <SubtitleCandidate>[];
   String? _materializedPath;
   ReaderVideoSnapshot? _switchSnapshot;
+  MediaPlayerBackendKind? _localBackendOverride;
   bool _claimed = false;
-  bool _openingFushiDesktop = false;
   bool _downloadingVideo = false;
   ReaderVideoControlsScope? _bottomControlsScope;
   final Object _scrubPanel = Object();
+
+  MediaPlayerBackendKind get _activeBackendKind =>
+      _localBackendOverride ?? widget.settings.playerBackend;
+
+  VideoLabels get _effectiveLabels =>
+      widget.labels.localizedFor(Localizations.maybeLocaleOf(context));
+
+  void _switchBackend(MediaPlayerBackendKind next) {
+    if (widget.onBackendChanged case final callback?) {
+      callback(next);
+      return;
+    }
+    if (widget.backend != null || next == _activeBackendKind) return;
+    final snapshot = _controller?.backendHandoffSnapshot;
+    if (snapshot != null &&
+        snapshot.duration > Duration.zero &&
+        snapshot.phase != VideoEnginePhase.failed) {
+      _switchSnapshot = snapshot;
+    }
+    _localBackendOverride = next;
+    _resetForNewTarget();
+  }
 
   static final SharedPreferencesVideoProgressStore _sharedProgressStore =
       SharedPreferencesVideoProgressStore();
@@ -229,6 +250,9 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     final backendChanged =
         oldWidget.settings.playerBackend != widget.settings.playerBackend ||
         oldWidget.backend?.backendId != widget.backend?.backendId;
+    if (oldWidget.settings.playerBackend != widget.settings.playerBackend) {
+      _localBackendOverride = null;
+    }
     if (targetChanged) {
       _switchSnapshot = null;
     } else if (backendChanged) {
@@ -281,13 +305,14 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     final switchSnapshot = _switchSnapshot;
     try {
       resetVideoSubtitleActionState();
+      final activeBackendKind = _activeBackendKind;
       final backend =
-          settings.playerBackend == MediaPlayerBackendKind.webview &&
+          activeBackendKind == MediaPlayerBackendKind.webview &&
                   widget.backend is! WebViewMediaPlayerBackend
               ? const WebViewMediaPlayerBackend()
               : widget.backend ??
                     resolveMediaPlayerBackend(
-                      kind: settings.playerBackend,
+                      kind: activeBackendKind,
                       hardwareDecode: settings.hardwareDecode,
                       deinterlace: settings.deinterlace,
                     );
@@ -327,7 +352,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
       final resolved = await _resolvePlayablePath(target);
       if (!_isCurrent(generation)) return;
       if (resolved == null) {
-        if (mounted) setState(() => _error = widget.labels.noBytes);
+        if (mounted) setState(() => _error = _effectiveLabels.noBytes);
         return;
       }
       _materializedPath = resolved;
@@ -352,7 +377,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
       final Duration? resumeAt;
       if (switchSnapshot != null) {
         resumeAt = switchSnapshot.currentTime;
-      } else if (settings.playerBackend == MediaPlayerBackendKind.fushi &&
+      } else if (activeBackendKind == MediaPlayerBackendKind.fushi &&
           saved != null) {
         final resumeMs = resolveEpisodeStart(
           EpisodeStartIntent.initialOpen,
@@ -405,7 +430,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
       _armHideTimer();
     } catch (_) {
       if (_isCurrent(generation)) {
-        setState(() => _error = widget.labels.cannotPlay);
+        setState(() => _error = _effectiveLabels.cannotPlay);
       }
     }
   }
@@ -751,7 +776,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
       await showVideoInfoSheet(
         context,
         controller: controller,
-        labels: widget.labels,
+        labels: _effectiveLabels,
         sidecars: _sidecarSubtitles,
       );
     } finally {
@@ -768,7 +793,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
       await showMediaHistorySheet(
         context,
         entries: entries,
-        labels: widget.labels,
+        labels: _effectiveLabels,
         onResume: (entry) {
           if (entry.key == widget.target.progressKey) {
             _controller?.seek(entry.resumeAt ?? Duration.zero);
@@ -910,7 +935,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
         key: ObjectKey(transport),
         transport: transport,
         autoplay: widget.settings.autoplay,
-        playbackError: widget.labels.cannotPlay,
+        playbackError: _effectiveLabels.cannotPlay,
         fit: widget.fit,
       );
       return _buildVideoCanvas(baseVideo);

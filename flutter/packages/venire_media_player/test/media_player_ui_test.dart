@@ -210,12 +210,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Fushi Desktop handoff pauses only after a successful open', (
+  testWidgets('Fushi Desktop handoff button is omitted and backend pill switches cleanly', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
     final transport = _UiTransport(playing: true);
     final desktop = _DesktopPlayerProbe();
+    MediaPlayerBackendKind? requestedBackend;
     const source = 'https://example.invalid/fixture.mp4';
     await tester.pumpWidget(
       MaterialApp(
@@ -233,7 +234,7 @@ void main() {
             ),
             settings: const VideoPageSettings(controlsPinned: true),
             backend: _TestBackend('rossi.test', () => transport),
-            onBackendChanged: (_) {},
+            onBackendChanged: (next) => requestedBackend = next,
             fushiDesktopPlayer: desktop,
           ),
         ),
@@ -243,47 +244,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(transport.playing, isTrue);
     expect(find.text('Rossi'), findsOneWidget);
-    Finder action(String label) => find.byWidgetPredicate(
-      (widget) => widget is M3EIconButton && widget.semanticLabel == label,
-    );
-    expect(action('Switch to Fushi'), findsOneWidget);
+    expect(find.byType(M3EChip), findsNothing);
+    expect(find.byTooltip('Open in Fushi Desktop'), findsNothing);
+    expect(find.byTooltip('Switch to Fushi'), findsOneWidget);
 
-    final button = action('Open in Fushi Desktop');
-    final confirm = find.text('Import and play');
-    Future<void> showConfirmation() async {
-      await tester.tap(button);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 650));
-      expect(confirm, findsOneWidget);
-    }
-
-    await showConfirmation();
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.byKey(const ValueKey('switch-video-backend')));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 650));
+    expect(requestedBackend, MediaPlayerBackendKind.fushi);
     expect(desktop.openCount, 0);
-    expect(transport.playing, isTrue);
-
-    await showConfirmation();
-    await tester.tap(confirm);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 650));
-    expect(desktop.openCount, 1);
-    expect(transport.playing, isTrue);
-    expect(find.textContaining('Could not open the video'), findsOneWidget);
-
-    desktop.fail = false;
-    await transport.seek(const Duration(seconds: 37));
-    await tester.pump();
-    await showConfirmation();
-    await tester.tap(confirm);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 650));
-    expect(desktop.openCount, 2);
-    expect(desktop.source, source);
-    expect(desktop.position, const Duration(seconds: 37));
-    expect(desktop.headers, const {'Referer': 'https://example.invalid/'});
-    expect(transport.playing, isFalse);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -348,7 +316,7 @@ void main() {
 
         expect(find.byType(M3ESlider), findsOneWidget);
         expect(find.byType(M3EIconButton), findsWidgets);
-        expect(find.byType(M3EButton), findsWidgets);
+        expect(find.byType(ConnectedButtonGroup), findsWidgets);
 
         await tester.tap(find.byTooltip(labels.speed));
         await tester.pumpAndSettle();
@@ -922,6 +890,179 @@ void main() {
       );
       await tester.pump(const Duration(seconds: 3));
     },
+  );
+
+  testWidgets(
+    'Partial VideoLabels fills all remaining controls and menu entries in zh locale',
+    (tester) async {
+      final transport = _UiTransport(playing: false);
+      final controller = ReaderVideoController(
+        host: _UiHost(),
+        progressKey: 'zh-partial-labels',
+        transport: transport,
+      );
+      await controller.attach(transport);
+      final panels = VideoPanelController();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: const <Locale>[Locale('zh', 'CN'), Locale('en')],
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+            DefaultMaterialLocalizations.delegate,
+            DefaultWidgetsLocalizations.delegate,
+          ],
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 960,
+                child: VideoControlOverlay(
+                  snapshot: controller.snapshot,
+                  controller: controller,
+                  labels: const VideoLabels(
+                    more: '更多',
+                    subtitles: '字幕',
+                  ),
+                  pinned: true,
+                  panelsOpen: panels,
+                  filter: VideoFilterState.neutral,
+                  onFilterChanged: (_) {},
+                  onTogglePin: () {},
+                  onScreenshot: () async {},
+                  onTogglePip: () {},
+                  onOpenHistory: () {},
+                  onOpenInfo: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('字幕'), findsOneWidget);
+      expect(find.text('画面滤镜'), findsOneWidget);
+      expect(find.text('Color filters'), findsNothing);
+
+      await tester.tap(find.byTooltip('更多'));
+      await tester.pumpAndSettle();
+      expect(find.text('播放历史'), findsOneWidget);
+      expect(find.text('上一帧'), findsOneWidget);
+      expect(find.text('下一帧'), findsOneWidget);
+      expect(find.text('截图'), findsOneWidget);
+      expect(find.text('精细定位'), findsOneWidget);
+      expect(find.text('仅音频'), findsOneWidget);
+      expect(find.text('画中画'), findsOneWidget);
+      expect(find.text('History'), findsNothing);
+      expect(find.text('Screenshot'), findsNothing);
+
+      panels.dispose();
+      controller.dispose();
+      await transport.close();
+    },
+  );
+
+  testWidgets(
+    'VideoPageSurface switches backend locally when onBackendChanged is omitted',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final portState = ChangeNotifier();
+      var fushiOpens = 0;
+      FushiMediaHostRegistry.instance.liveHostAdapter = FushiHostMediaAdapter(
+        portFactory: () => FushiVideoControllerPort(
+          listenable: portState,
+          readIsPlaying: () => false,
+          readPositionMs: () => 0,
+          readDurationMs: () => 11000,
+          readSpeed: () => 1.0,
+          readSubtitleDelayMs: () => 0,
+          onOpen:
+              (
+                _, {
+                resumeAt,
+                autoplay = true,
+                hardwareDecode = true,
+                deinterlace = false,
+                headers = const {},
+              }) async {
+                fushiOpens++;
+              },
+          onClose: () async {},
+          onPlay: () async {},
+          onPause: () async {},
+          onSeekMs: (_) async {},
+        ),
+      );
+      addTearDown(() {
+        FushiMediaHostRegistry.instance.liveHostAdapter = null;
+        portState.dispose();
+      });
+
+      const source = 'https://example.invalid/x-clip.mp4';
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: const <Locale>[Locale('zh', 'CN'), Locale('en')],
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+            DefaultMaterialLocalizations.delegate,
+            DefaultWidgetsLocalizations.delegate,
+          ],
+          home: Scaffold(
+            body: VideoPageSurface(
+              target: VideoPageTarget(
+                sourcePath: 'X',
+                entryName: 'x-clip',
+                pageIndex: 0,
+                progressKey: 'x-local-switch',
+                resolveDirectPath: () async => source,
+                readBytes: () async => null,
+              ),
+              settings: const VideoPageSettings(
+                controlsPinned: true,
+                autoplay: false,
+                playerBackend: MediaPlayerBackendKind.webview,
+              ),
+              participatesInReaderBindings: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 40)),
+      );
+      await tester.pump();
+
+      expect(find.byKey(const ValueKey('switch-video-backend')), findsOneWidget);
+      expect(find.text('WebView'), findsOneWidget);
+      expect(find.byTooltip('切换到 Rossi'), findsOneWidget);
+
+      // Switch locally from WebView -> Rossi -> Fushi -> WebView without onBackendChanged.
+      await tester.tap(find.byKey(const ValueKey('switch-video-backend')));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 40)),
+      );
+      await tester.pump();
+      expect(find.text('Rossi'), findsOneWidget);
+      expect(find.byTooltip('切换到 Fushi'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('switch-video-backend')));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 40)),
+      );
+      await tester.pump();
+      expect(find.text('Fushi'), findsOneWidget);
+      expect(fushiOpens, greaterThanOrEqualTo(1));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(seconds: 3));
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.linux}),
   );
 }
 
