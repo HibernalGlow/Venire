@@ -86,7 +86,7 @@ void main() {
       addTearDown(mouse.removePointer);
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pumpAndSettle();
-      expect(find.text('heart', findRichText: true), findsOneWidget);
+      expect(find.text('heart', findRichText: true), findsNWidgets(2));
       await tester.pumpWidget(_app(actions, show: false));
       await mouse.moveTo(Offset.zero);
       await tester.pumpAndSettle();

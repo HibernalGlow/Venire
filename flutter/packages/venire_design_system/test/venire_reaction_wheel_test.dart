@@ -240,4 +240,86 @@ void main() {
     await tester.pumpAndSettle();
     expect(tapped, 'heart');
   });
+
+  testWidgets('wheel shows slot meaning labels below icons by default and respects showSlotLabels toggle', (tester) async {
+    expect(VenireReactionWheelConfig.defaults.showSlotLabels, isTrue);
+    expect(VenireReactionWheelConfig.defaults.useTwitterEmojiFont, isTrue);
+
+    final serialized = VenireReactionWheelConfig.defaults.toJson();
+    final roundTripped = VenireReactionWheelConfig.fromJson(serialized);
+    expect(roundTripped.showSlotLabels, isTrue);
+    expect(roundTripped.useTwitterEmojiFont, isTrue);
+
+    const disabledConfig = VenireReactionWheelConfig(
+      showSlotLabels: false,
+      useTwitterEmojiFont: false,
+    );
+    expect(
+      VenireReactionWheelConfig.fromJson(disabledConfig.toJson()).showSlotLabels,
+      isFalse,
+    );
+    expect(
+      VenireReactionWheelConfig.fromJson(disabledConfig.toJson()).useTwitterEmojiFont,
+      isFalse,
+    );
+
+    final resolvedPath = VenireEmojiFont.resolveSharedFontPath(
+      freyaRootOverride: '/tmp/test_freya',
+    );
+    expect(resolvedPath, '/tmp/test_freya/shared/resources/fonts/Twemoji.Mozilla.ttf');
+
+    // 1. Default config shows label pills under slots.
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: const ExpressiveThemePack().buildTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: Center(
+            child: VenireReactionWheelTrigger(
+              innerItems: _items(VenireReactionWheelConfig.defaultInnerSlotIds),
+              config: VenireReactionWheelConfig.defaults,
+              onToggleSlot: (_) {},
+              child: const SizedBox(
+                key: ValueKey('label_trigger_on'),
+                width: 44,
+                height: 44,
+                child: Icon(Icons.add),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('label_trigger_on')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('venire_reaction_slot_label_0_heart')), findsOneWidget);
+    expect(find.text('Like'), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+
+    // 2. Disabling showSlotLabels hides label pills.
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: const ExpressiveThemePack().buildTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: Center(
+            child: VenireReactionWheelTrigger(
+              innerItems: _items(VenireReactionWheelConfig.defaultInnerSlotIds),
+              config: disabledConfig,
+              onToggleSlot: (_) {},
+              child: const SizedBox(
+                key: ValueKey('label_trigger_off'),
+                width: 44,
+                height: 44,
+                child: Icon(Icons.add),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('label_trigger_off')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('venire_reaction_slot_label_0_heart')), findsNothing);
+    expect(find.text('Like'), findsNothing);
+  });
 }

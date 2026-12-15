@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../expressive_shapes.dart';
 import '../motion/venire_motion_role.dart';
 import '../venire_more_menu.dart';
+import 'venire_emoji_font.dart';
 import 'venire_reaction_wheel_models.dart';
 
 export 'venire_reaction_wheel_models.dart';
@@ -48,6 +49,7 @@ class VenireReactionWheelController extends ChangeNotifier {
         innerItems: innerItems,
         outerItems: outerItems,
         secondRingEnabled: config.secondRingEnabled,
+        useTwitterEmojiFont: config.useTwitterEmojiFont,
         onToggleSlot: onToggleSlot,
         onOpenMore: onOpenMore,
         onDismissed: onDismissed,
@@ -172,6 +174,7 @@ class VenireReactionWheelController extends ChangeNotifier {
     required List<VenireReactionSlotItem> innerItems,
     required List<VenireReactionSlotItem> outerItems,
     required bool secondRingEnabled,
+    required bool useTwitterEmojiFont,
     required ValueChanged<String> onToggleSlot,
     VoidCallback? onOpenMore,
     VoidCallback? onDismissed,
@@ -186,8 +189,13 @@ class VenireReactionWheelController extends ChangeNotifier {
           for (final item in all)
             VenireMoreMenuItem(
               key: ValueKey('reaction_a11y_item_${item.id}'),
-              leading: item.imageWidget ??
-                  Text(item.glyph, style: const TextStyle(fontSize: 18)),
+              leading:
+                  item.imageWidget ??
+                  VenireEmojiGlyph(
+                    item.glyph,
+                    size: 18,
+                    useTwitterEmojiFont: useTwitterEmojiFont,
+                  ),
               label: item.label,
               checked: item.selected,
               onPressed: () => onToggleSlot(item.id),
@@ -338,7 +346,7 @@ class _VenireReactionWheelOverlayViewState
                 ),
               ),
               for (var i = 0; i < layout.innerSlots.length; i++)
-                _buildSlot(
+                ..._buildSlotWidgets(
                   context: context,
                   slotLayout: layout.innerSlots[i],
                   item: widget.innerItems[i],
@@ -348,7 +356,7 @@ class _VenireReactionWheelOverlayViewState
                   curve: curve,
                 ),
               for (var i = 0; i < layout.outerSlots.length; i++)
-                _buildSlot(
+                ..._buildSlotWidgets(
                   context: context,
                   slotLayout: layout.outerSlots[i],
                   item: widget.outerItems[i],
@@ -391,7 +399,7 @@ class _VenireReactionWheelOverlayViewState
     );
   }
 
-  Widget _buildSlot({
+  List<Widget> _buildSlotWidgets({
     required BuildContext context,
     required VenireReactionWheelSlotLayout slotLayout,
     required VenireReactionSlotItem item,
@@ -401,11 +409,10 @@ class _VenireReactionWheelOverlayViewState
     required Curve curve,
   }) {
     final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final slotSize = widget.config.slotSize;
     final selected = _isSelected(item);
-    final scale = !_entered
-        ? 0.85
-        : (isHovered ? 1.16 : 1.0);
+    final scale = !_entered ? 0.85 : (isHovered ? 1.16 : 1.0);
     final bg = isHovered
         ? scheme.primaryContainer
         : (selected ? scheme.secondaryContainer : scheme.surfaceContainerHigh);
@@ -414,58 +421,129 @@ class _VenireReactionWheelOverlayViewState
         : (selected
               ? scheme.secondary.withValues(alpha: 0.7)
               : scheme.outlineVariant.withValues(alpha: 0.7));
+    final labelFg = isHovered
+        ? scheme.onPrimaryContainer
+        : (selected ? scheme.onSecondaryContainer : scheme.onSurface);
 
     final pos = _entered ? slotLayout.center : widget.anchorGlobal;
+    final labelText = item.label.trim();
+    const double labelBoxWidth = 76.0;
 
-    return AnimatedPositioned(
-      duration: duration,
-      curve: curve,
-      left: pos.dx - slotSize / 2,
-      top: pos.dy - slotSize / 2,
-      width: slotSize,
-      height: slotSize,
-      child: AnimatedScale(
+    return [
+      AnimatedPositioned(
         duration: duration,
         curve: curve,
-        scale: scale,
-        child: Tooltip(
-          message: item.label,
-          child: Material(
-            key: ValueKey('venire_reaction_slot_${slotLayout.ring}_${item.id}'),
-            color: bg,
-            elevation: isHovered ? 6 : 3,
-            shape: RoundedSuperellipseBorder(
-              borderRadius: BorderRadius.circular(VenireShapes.full),
-              side: BorderSide(color: borderColor, width: isHovered ? 1.8 : 1.0),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: sticky
-                  ? () {
-                      if (widget.config.hapticsEnabled) {
-                        HapticFeedback.selectionClick();
-                      }
-                      setState(() {
-                        if (!_stickyToggled.add(item.id)) {
-                          _stickyToggled.remove(item.id);
+        left: pos.dx - slotSize / 2,
+        top: pos.dy - slotSize / 2,
+        width: slotSize,
+        height: slotSize,
+        child: AnimatedScale(
+          duration: duration,
+          curve: curve,
+          scale: scale,
+          child: Tooltip(
+            message: item.label,
+            child: Material(
+              key: ValueKey('venire_reaction_slot_${slotLayout.ring}_${item.id}'),
+              color: bg,
+              elevation: isHovered ? 6 : 3,
+              shape: RoundedSuperellipseBorder(
+                borderRadius: BorderRadius.circular(VenireShapes.full),
+                side: BorderSide(
+                  color: borderColor,
+                  width: isHovered ? 1.8 : 1.0,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: sticky
+                    ? () {
+                        if (widget.config.hapticsEnabled) {
+                          HapticFeedback.selectionClick();
                         }
-                      });
-                      widget.onToggleSlot(item.id);
-                    }
-                  : null,
-              child: Center(
-                child:
-                    item.imageWidget ??
-                    Text(
-                      item.glyph,
-                      style: TextStyle(fontSize: slotSize * 0.45),
-                    ),
+                        setState(() {
+                          if (!_stickyToggled.add(item.id)) {
+                            _stickyToggled.remove(item.id);
+                          }
+                        });
+                        widget.onToggleSlot(item.id);
+                      }
+                    : null,
+                child: Center(
+                  child:
+                      item.imageWidget ??
+                      VenireEmojiGlyph(
+                        item.glyph,
+                        size: slotSize * 0.45,
+                        height: 1.0,
+                        useTwitterEmojiFont: widget.config.useTwitterEmojiFont,
+                      ),
+                ),
               ),
             ),
           ),
         ),
       ),
-    );
+      if (widget.config.showSlotLabels && labelText.isNotEmpty)
+        AnimatedPositioned(
+          duration: duration,
+          curve: curve,
+          left: pos.dx - labelBoxWidth / 2,
+          top: pos.dy + slotSize / 2 + 2,
+          width: labelBoxWidth,
+          child: IgnorePointer(
+            child: AnimatedOpacity(
+              duration: duration,
+              curve: curve,
+              opacity: _entered ? 1.0 : 0.0,
+              child: Center(
+                child: DecoratedBox(
+                  key: ValueKey(
+                    'venire_reaction_slot_label_${slotLayout.ring}_${item.id}',
+                  ),
+                  decoration: ShapeDecoration(
+                    color: bg.withValues(alpha: 0.94),
+                    shape: RoundedSuperellipseBorder(
+                      borderRadius: BorderRadius.circular(VenireShapes.full),
+                      side: BorderSide(
+                        color: borderColor.withValues(alpha: 0.7),
+                        width: 0.8,
+                      ),
+                    ),
+                    shadows: [
+                      BoxShadow(
+                        color: scheme.shadow.withValues(alpha: 0.12),
+                        blurRadius: 4,
+                        offset: const Offset(0, 1),
+                      ),
+                    ],
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 1.5,
+                    ),
+                    child: Text(
+                      labelText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: textTheme.labelSmall?.copyWith(
+                        fontSize: 10,
+                        height: 1.15,
+                        fontWeight: isHovered || selected
+                            ? FontWeight.w700
+                            : FontWeight.w600,
+                        color: labelFg,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+    ];
   }
 }
 
@@ -646,6 +724,7 @@ class VenireReactionPillStrip extends StatelessWidget {
     this.showPlainKeepWhenEmpty = false,
     this.plainKeepBadge,
     this.maxVisible = 3,
+    this.useTwitterEmojiFont = true,
     this.onTapItem,
     this.onTapOverflow,
     this.onTapPlainKeep,
@@ -655,6 +734,7 @@ class VenireReactionPillStrip extends StatelessWidget {
   final bool showPlainKeepWhenEmpty;
   final Widget? plainKeepBadge;
   final int maxVisible;
+  final bool useTwitterEmojiFont;
   final ValueChanged<String>? onTapItem;
   final VoidCallback? onTapOverflow;
   final VoidCallback? onTapPlainKeep;
@@ -704,9 +784,11 @@ class VenireReactionPillStrip extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           first.imageWidget ??
-                              Text(
+                              VenireEmojiGlyph(
                                 first.glyph,
-                                style: const TextStyle(fontSize: 12, height: 1),
+                                size: 12,
+                                height: 1,
+                                useTwitterEmojiFont: useTwitterEmojiFont,
                               ),
                           if (extra > 0) ...[
                             const SizedBox(width: 3),
@@ -759,12 +841,11 @@ class VenireReactionPillStrip extends StatelessWidget {
                           child: Center(
                             child:
                                 visible[i].imageWidget ??
-                                Text(
+                                VenireEmojiGlyph(
                                   visible[i].glyph,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    height: 1,
-                                  ),
+                                  size: 12,
+                                  height: 1,
+                                  useTwitterEmojiFont: useTwitterEmojiFont,
                                 ),
                           ),
                         ),

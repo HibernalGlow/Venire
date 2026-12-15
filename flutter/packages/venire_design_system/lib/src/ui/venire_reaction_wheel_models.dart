@@ -35,6 +35,8 @@ class VenireReactionWheelConfig {
     this.deadzoneRadius = 26.0,
     this.longPressDelayMs = 160,
     this.hapticsEnabled = true,
+    this.showSlotLabels = true,
+    this.useTwitterEmojiFont = true,
   });
 
   static const int minSlotsPerRing = 4;
@@ -70,6 +72,12 @@ class VenireReactionWheelConfig {
   final int longPressDelayMs;
   final bool hapticsEnabled;
 
+  /// Whether each radial wheel slot renders its label/meaning below the icon (default ON).
+  final bool showSlotLabels;
+
+  /// Whether reaction emoji glyphs default to Freya's shared Twitter Emoji (Twemoji) font (default ON).
+  final bool useTwitterEmojiFont;
+
   double get outerRadius => innerRadius + outerRingOffset;
   double get outerThresholdRadius => innerRadius + outerRingOffset * 0.45;
   Duration get longPressDelay => Duration(milliseconds: longPressDelayMs);
@@ -84,6 +92,8 @@ class VenireReactionWheelConfig {
     double? deadzoneRadius,
     int? longPressDelayMs,
     bool? hapticsEnabled,
+    bool? showSlotLabels,
+    bool? useTwitterEmojiFont,
   }) => VenireReactionWheelConfig(
     innerSlotIds: _normalizeSlots(
       innerSlotIds ?? this.innerSlotIds,
@@ -106,6 +116,8 @@ class VenireReactionWheelConfig {
       400,
     ),
     hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
+    showSlotLabels: showSlotLabels ?? this.showSlotLabels,
+    useTwitterEmojiFont: useTwitterEmojiFont ?? this.useTwitterEmojiFont,
   );
 
   Map<String, Object?> toJson() => {
@@ -118,6 +130,8 @@ class VenireReactionWheelConfig {
     'deadzoneRadius': deadzoneRadius,
     'longPressDelayMs': longPressDelayMs,
     'hapticsEnabled': hapticsEnabled,
+    'showSlotLabels': showSlotLabels,
+    'useTwitterEmojiFont': useTwitterEmojiFont,
   };
 
   factory VenireReactionWheelConfig.fromJson(Map<String, dynamic> map) {
@@ -154,6 +168,8 @@ class VenireReactionWheelConfig {
       longPressDelayMs: ((map['longPressDelayMs'] as num?)?.toInt() ?? 160)
           .clamp(80, 400),
       hapticsEnabled: (map['hapticsEnabled'] as bool?) ?? true,
+      showSlotLabels: (map['showSlotLabels'] as bool?) ?? true,
+      useTwitterEmojiFont: (map['useTwitterEmojiFont'] as bool?) ?? true,
     );
   }
 
@@ -192,7 +208,9 @@ class VenireReactionWheelConfig {
       slotSize == other.slotSize &&
       deadzoneRadius == other.deadzoneRadius &&
       longPressDelayMs == other.longPressDelayMs &&
-      hapticsEnabled == other.hapticsEnabled;
+      hapticsEnabled == other.hapticsEnabled &&
+      showSlotLabels == other.showSlotLabels &&
+      useTwitterEmojiFont == other.useTwitterEmojiFont;
 
   @override
   int get hashCode => Object.hash(
@@ -205,6 +223,8 @@ class VenireReactionWheelConfig {
     deadzoneRadius,
     longPressDelayMs,
     hapticsEnabled,
+    showSlotLabels,
+    useTwitterEmojiFont,
   );
 }
 
