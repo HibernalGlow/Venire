@@ -96,11 +96,13 @@ class VenireAdaptiveSliverGridDelegate extends SliverGridDelegate {
     this.densityOffset = 0,
     this.mainAxisSpacing = 8,
     this.crossAxisSpacing = 8,
+    this.childAspectRatio = 1,
   });
 
   final int densityOffset;
   final double mainAxisSpacing;
   final double crossAxisSpacing;
+  final double childAspectRatio;
 
   @override
   SliverGridLayout getLayout(SliverConstraints constraints) {
@@ -112,6 +114,7 @@ class VenireAdaptiveSliverGridDelegate extends SliverGridDelegate {
       ),
       mainAxisSpacing: mainAxisSpacing,
       crossAxisSpacing: crossAxisSpacing,
+      childAspectRatio: childAspectRatio,
     ).getLayout(constraints);
   }
 
@@ -119,7 +122,8 @@ class VenireAdaptiveSliverGridDelegate extends SliverGridDelegate {
   bool shouldRelayout(VenireAdaptiveSliverGridDelegate oldDelegate) =>
       oldDelegate.densityOffset != densityOffset ||
       oldDelegate.mainAxisSpacing != mainAxisSpacing ||
-      oldDelegate.crossAxisSpacing != crossAxisSpacing;
+      oldDelegate.crossAxisSpacing != crossAxisSpacing ||
+      oldDelegate.childAspectRatio != childAspectRatio;
 }
 
 /// Sliver 瀑布流适配器（直接用于 `CustomScrollView` 增量回收构建）。
