@@ -6,3 +6,5 @@ export 'src/danmaku_overlay.dart';
 export 'src/detail_edge_drag_scroll_controller.dart';
 export 'src/detail_responsive_layout.dart';
 export 'src/spatial_adaptive_engine.dart';
+export 'src/venire_bento_detail_surface.dart';
+export 'src/venire_detail_tag_chip.dart';
