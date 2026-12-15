@@ -15,6 +15,7 @@ import 'package:zephyr/page/comic_read/view/comic_read.dart';
 import 'package:zephyr/page/setting/embedded_reader_settings_panel.dart';
 import 'package:zephyr/service/open_intent/open_intents.dart';
 import 'package:zephyr/service/download/external_comic_download.dart';
+import 'package:zephyr/service/download/rossi_shared_download_site_bridge.dart';
 import 'package:zephyr/service/reader/external_reader_chapters.dart';
 import 'package:zephyr/service/reader/external_reader_media.dart';
 import 'package:zephyr/service/venire_workspace_scope.dart';
@@ -88,6 +89,7 @@ final class RossiModule
     if (host != null) {
       VenireQjsPluginHostRegistry.instance.registerHost(host);
     }
+    RossiSharedDownloadSiteBridge.instance.attach();
   }
 
   @override
@@ -97,6 +99,7 @@ final class RossiModule
       VenireQjsPluginHostRegistry.instance.unregisterHost(host);
       _qjsHost = null;
     }
+    RossiSharedDownloadSiteBridge.instance.detach();
     _pendingReaderTarget = null;
     if (_ptiloPanelRegistered) {
       WorkspacePanelRegistry.I.unregisterExternalPanel(WorkspacePanelId.ptilo);
