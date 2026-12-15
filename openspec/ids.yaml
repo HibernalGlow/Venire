@@ -836,6 +836,18 @@ entries:
       - core/venire_social_core/src/models.rs
     note: DTO 与 transport 契约待接真实请求。
 
+  - id: feature.social.x_timelines
+    capability: social-provider
+    requirement: X Home 与 Following 动态读取
+    design: null
+    owner: root
+    status: unknown
+    sources:
+      - openspec/changes/add-ptilo-x-timeline-ui/specs/social-provider/spec.md
+      - core/venire_social_core/src/models.rs
+      - core/venire_twikit_adapter/src/transport.rs
+    note: 待实现双动态流、分页游标、帖子媒体引用与初始互动状态。
+
   - id: feature.social.x_actions
     capability: social-provider
     requirement: X 账号互动
@@ -893,6 +905,18 @@ entries:
       - vendor/ptilo/flutter/lib/workspace/ptilo_workspace_sites.dart
       - bridges/ptilo_bridge/lib/src/ptilo_rust_frb_transport.dart
     note: 独立 X 站点入口（桌面侧栏 + 移动端 PtiloMobileWorkspacePill），xsh/Go Hub 停编期间准确展示降级态并保留本地会话导入与加密同步；真实账号与真机视觉待核。
+
+  - id: screen.ptilo.x_timeline
+    capability: ptilo-x-ui
+    requirement: Ptilo X 动态工作区
+    design: components.floating_navigation
+    owner: module:ptilo
+    status: unknown
+    sources:
+      - openspec/changes/add-ptilo-x-timeline-ui/specs/ptilo-x-ui/spec.md
+      - vendor/ptilo/flutter/lib/features/x/ptilo_x_page.dart
+      - vendor/ptilo/flutter/lib/workspace/ptilo_workspace_sites.dart
+    note: 登录后的双侧栏与主动态栏、Home/Following 读取和远端互动待实现并进行真实账号只读验证。
 
   # ---------- Unified Native Plugin Host ----------
   - id: contract.plugin_host.generated_bridge
