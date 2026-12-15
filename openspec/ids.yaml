@@ -792,6 +792,20 @@ entries:
       - openspec/changes/add-x-social-provider/specs/social-provider/spec.md
     note: 本变更限定为查询、点赞和关注；未支持动作与风控绕过拒绝语义待桥接验证。
 
+  - id: screen.ptilo.x
+    capability: ptilo-x-ui
+    requirement: X 站点入口与能力降级页面
+    design: patterns.retained_workspace_switch
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - openspec/changes/add-ptilo-x-ui/specs/ptilo-x-ui/spec.md
+      - vendor/ptilo/flutter/lib/features/x/ptilo_x_page.dart
+      - vendor/ptilo/flutter/lib/shell/ptilo_direct_site_catalog.dart
+      - vendor/ptilo/flutter/lib/workspace/ptilo_workspace_sites.dart
+      - bridges/ptilo_bridge/lib/src/ptilo_rust_frb_transport.dart
+    note: 独立 X 站点入口（桌面侧栏 + 移动端 PtiloMobileWorkspacePill），xsh/Go Hub 停编期间准确展示降级态并保留本地会话导入与加密同步；真实账号与真机视觉待核。
+
   # ---------- Unified Native Plugin Host ----------
   - id: contract.plugin_host.generated_bridge
     capability: backend-contracts
@@ -802,41 +816,54 @@ entries:
     sources:
       - openspec/changes/unified-plugin-host/specs/backend-contracts/spec.md
       - docs/adr/0031-unified-rust-go-native-plugin-host.md
-    note: 提案阶段；FRB 宿主接线、错误映射及非阻塞调用待实现验证。
+    note: 独立宿主已支持异步调用。生成的 FRB 接线、错误映射和 UI isolate 非阻塞性待验证。
 
   - id: contract.plugin_host.driver_lifecycle
     capability: backend-contracts
     requirement: 插件驱动遵循统一调用与生命周期契约
     design: null
     owner: root
-    status: unknown
+    status: verified
     sources:
       - openspec/changes/unified-plugin-host/specs/backend-contracts/spec.md
       - docs/adr/0031-unified-rust-go-native-plugin-host.md
-    note: 提案阶段；Rust 与 Go 驱动帧兼容、取消和逆序清理待测试。
+      - core/venire_plugin_host/src/contract.rs
+      - core/venire_plugin_host/src/driver.rs
+      - core/venire_plugin_host/src/host.rs
+      - core_go/venire_go_hub/hub.go
+    evidence:
+      rust: core/venire_plugin_host/src/tests.rs
+      go: core_go/venire_go_hub/hub_test.go
+    note: macOS arm64 独立宿主实测帧关联、取消、依赖恢复、失败回滚和逆序清理。移动端仅验证链接。
 
   - id: feature.plugin_host.registration_dispatch
     capability: module-integration
     requirement: 插件能力由根级宿主注册与分发
     design: null
     owner: root
-    status: unknown
+    status: source-inferred
     sources:
       - openspec/changes/unified-plugin-host/specs/module-integration/spec.md
       - docs/adr/0031-unified-rust-go-native-plugin-host.md
-    note: 提案阶段；统一 App 插件装配、依赖门控与失败隔离待实现验证。
+      - core/venire_plugin_host/src/host.rs
+      - core/venire_plugin_host/src/tests.rs
+    note: 独立宿主注册、依赖门控和失败隔离通过。统一 App 装配与消费方授权待验证。
 
   - id: contract.plugin_host.legacy_coexistence
     capability: module-integration
     requirement: 现有脚本与原生源接入保持边界
     design: null
     owner: root
-    status: unknown
+    status: source-inferred
     sources:
       - openspec/changes/unified-plugin-host/specs/module-integration/spec.md
       - flutter/packages/venire_source_contracts/lib/src/qjs_plugin_host.dart
       - core/venire_source_core/src/source_driver.rs
-    note: 提案阶段；QuickJS 凭据隔离和 NativeSource 路由回归待跑。
+    evidence:
+      test: flutter/packages/venire_source_contracts/test/qjs_plugin_host_test.dart
+      breeze: vendor/rossi/rust/rquickjs_playground/src/tests/task_runtime.rs
+      rust: core/venire_source_core/src/lib.rs
+    note: 旧 QuickJS、Breeze 和 NativeSource 定向回归通过。统一 App 共存和凭据隔离待验证。
 
   - id: contract.distribution.native_plugin_packaging
     capability: distribution
@@ -847,4 +874,6 @@ entries:
     sources:
       - openspec/changes/unified-plugin-host/specs/distribution/spec.md
       - docs/adr/0031-unified-rust-go-native-plugin-host.md
-    note: 提案阶段；Android ABI、iOS 签名和移动端无运行时下载路径待构建验证。
+      - core/venire_plugin_host/build.rs
+      - tools/verify_plugin_host_mobile.py
+    note: Android arm64 单份共享库、iOS arm64 真机与模拟器静态归档已独立链接。实际 APK ABI 裁剪、签名、设备运行及拒绝未打包插件待验证。
