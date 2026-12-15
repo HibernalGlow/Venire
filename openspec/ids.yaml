@@ -837,6 +837,28 @@ entries:
       - flutter/packages/venire_secure_store/lib/venire_secure_store.dart
     note: Cookie Editor JSON 解析与不透明 session reference 已落在 Rust core；平台安全存储与加密同步 bridge 待补。
 
+  - id: data.social.x_session_persistence
+    capability: x-session-persistence
+    requirement: X 会话本机持久化
+    design: null
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - openspec/changes/fix-ptilo-x-session-and-action-stalls/specs/x-session-persistence/spec.md
+      - vendor/ptilo/rust/crates/ptilo-engine/src/x_session_storage.rs
+    note: Freya Ptilo 配置目录持久化与旧安全存储一次性迁移。
+
+  - id: contract.social.x_session_file_isolation
+    capability: x-session-persistence
+    requirement: 本机 X 会话文件访问隔离
+    design: null
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - openspec/changes/fix-ptilo-x-session-and-action-stalls/specs/x-session-persistence/spec.md
+      - vendor/ptilo/rust/crates/ptilo-engine/src/x_session_storage.rs
+    note: 限定在 Freya Ptilo 私有配置目录并原子写入。
+
   - id: feature.social.x_queries
     capability: social-provider
     requirement: X 帖子与用户查询
@@ -870,6 +892,28 @@ entries:
       - openspec/changes/add-x-social-provider/specs/social-provider/spec.md
       - core/venire_social_core/src/models.rs
     note: 动作结果模型已定义；点赞与关注真实调用待补。
+
+  - id: contract.social.x_action_timeout
+    capability: x-action-resilience
+    requirement: X 请求有界完成
+    design: null
+    owner: root
+    status: source-inferred
+    sources:
+      - openspec/changes/fix-ptilo-x-session-and-action-stalls/specs/x-action-resilience/spec.md
+      - core/venire_social_core/src/rpc.rs
+    note: 读取与写入分别有界等待并映射为统一错误。
+
+  - id: feature.social.x_unknown_write_no_replay
+    capability: x-action-resilience
+    requirement: 未知写入结果不自动重放
+    design: null
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - openspec/changes/fix-ptilo-x-session-and-action-stalls/specs/x-action-resilience/spec.md
+      - vendor/ptilo/flutter/lib/features/x/ptilo_x_page.dart
+    note: 未知写入结果提示后恢复交互，不自动再次发送动作。
 
   - id: contract.social.x_credential_isolation
     capability: social-provider
