@@ -324,3 +324,19 @@ async fn cancel_read_vs_write() {
         assert_eq!(result["error"]["code"], code);
     }
 }
+
+#[tokio::test]
+async fn unbounded_requests_finish_with_read_or_unknown_write_timeout() {
+    let calls = AtomicU32::new(0);
+    let svc = XService::new(Fixture(&calls));
+    let reference = import(&svc).await["sessionRef"].clone();
+    let p = json!({"sessionRef":reference,"query":"77","targetId":"77"});
+    assert_eq!(
+        svc.dispatch("x.searchPosts", &p).await["error"]["code"],
+        "X_REQUEST_FAILED"
+    );
+    assert_eq!(
+        svc.dispatch("x.like", &p).await["error"]["code"],
+        "X_RESULT_UNKNOWN"
+    );
+}

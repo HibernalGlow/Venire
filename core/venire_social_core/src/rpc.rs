@@ -4,8 +4,18 @@ use crate::{
     transport::DisabledTransport,
 };
 use serde_json::{Value, json};
+use std::time::Duration;
 use std::{collections::HashMap, sync::Mutex};
 use tokio::sync::oneshot;
+
+#[cfg(test)]
+const READ_TIMEOUT: Duration = Duration::from_millis(30);
+#[cfg(not(test))]
+const READ_TIMEOUT: Duration = Duration::from_secs(20);
+#[cfg(test)]
+const WRITE_TIMEOUT: Duration = Duration::from_millis(30);
+#[cfg(not(test))]
+const WRITE_TIMEOUT: Duration = Duration::from_secs(15);
 
 pub struct XService<T = DisabledTransport> {
     connector: XConnector<T>,
@@ -97,9 +107,18 @@ impl<T: XTransport> XService<T> {
             _ => return Err(Error::Unsupported),
         }
         let session = session.ok_or(Error::AuthenticationRequired)?;
+        let is_write = is_write_method(method);
+        let timeout = if is_write {
+            WRITE_TIMEOUT
+        } else {
+            READ_TIMEOUT
+        };
         let task = self.query(method, p, &session);
         if p.get("requestId").is_none() {
-            return task.await;
+            return match tokio::time::timeout(timeout, task).await {
+                Ok(result) => result,
+                Err(_) => Err(timeout_error(is_write)),
+            };
         }
         let id = request_id(p)?;
         let (tx, rx) = oneshot::channel();
@@ -115,6 +134,7 @@ impl<T: XTransport> XService<T> {
             biased;
             result=task=>result,
             _=rx=>Err(if matches!(method,"x.like"|"x.unlike"|"x.follow"|"x.unfollow"){Error::ResultUnknown}else{Error::Cancelled}),
+            _=tokio::time::sleep(timeout)=>Err(timeout_error(is_write)),
         }
     }
 
@@ -159,6 +179,18 @@ impl<T: XTransport> XService<T> {
         })
     }
 }
+fn is_write_method(method: &str) -> bool {
+    matches!(method, "x.like" | "x.unlike" | "x.follow" | "x.unfollow")
+}
+
+fn timeout_error(is_write: bool) -> Error {
+    if is_write {
+        Error::ResultUnknown
+    } else {
+        Error::Request
+    }
+}
+
 type Pending = Mutex<HashMap<String, Option<oneshot::Sender<()>>>>;
 struct Cleanup<'a>(&'a Pending, &'a str);
 impl Drop for Cleanup<'_> {
