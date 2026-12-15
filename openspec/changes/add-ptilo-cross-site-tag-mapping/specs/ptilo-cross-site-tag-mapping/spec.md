@@ -45,6 +45,10 @@
 - **WHEN** 用户在详情页「⋮ → 实时设置」打开「标签展示」查看「标签默认按分类分组」（默认开启）
 - **THEN** 该偏好 SHALL 持久化到设置库并即时作用于已打开的详情标签卡；关闭后标签卡 SHALL 恢复原始标签流，卡内「按分类」按钮仍可临时覆盖当前卡片的选择
 
+#### Scenario: 设置面板派生跨站映射
+- **WHEN** 用户在标签词典设置面板点击「重建映射表」
+- **THEN** 系统 SHALL 调用 `dictionary.crosslink.build`（默认 `source=pixiv`、`target=danbooru`）重建 `cross_links` 发布版，并在面板回显总映射数与名称/别名/Other names 三类证据计数，同时把 `cross_links` 作为独立发布版展示当前条数
+
 #### Scenario: 百科卡展示跨站对应
 - **WHEN** 用户打开某个已建立映射的标签百科卡
 - **THEN** 卡片 SHALL 展示跨站对应区块（含对方分类/热度/置信度/证据来源），无映射时 SHALL 不显示该区块，且 SHALL NOT 因映射层缺失而报错

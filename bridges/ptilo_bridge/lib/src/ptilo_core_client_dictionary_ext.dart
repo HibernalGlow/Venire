@@ -145,6 +145,19 @@ extension PtiloCoreClientDictionaryExt on PtiloCoreClient {
     return PtiloDictionarySiteEntry.fromJson(data);
   }
 
+  /// Rebuilds the derived `cross_links` release for one `(source, target)`
+  /// dictionary pair from the currently active releases.
+  Future<PtiloCrossSiteBuildReport> dictionaryBuildCrossLinks({
+    String sourceSite = 'pixiv',
+    String targetSite = 'danbooru',
+  }) async {
+    final data = await _invokeDictData('dictionary.crosslink.build', {
+      'source': sourceSite.trim(),
+      'target': targetSite.trim(),
+    });
+    return PtiloCrossSiteBuildReport.fromJson(data);
+  }
+
   Future<List<PtiloUserTagOverride>> dictionaryListOverrides({
     String? site,
     String? service,
@@ -457,7 +470,9 @@ extension PtiloCoreClientDictionaryExt on PtiloCoreClient {
         .toList(growable: false);
   }
 
-  Future<PtiloAgentPlanDetail> inspectBookmarkOrganizePlan(String planId) async {
+  Future<PtiloAgentPlanDetail> inspectBookmarkOrganizePlan(
+    String planId,
+  ) async {
     final data = await _invokeDictData('agent_ops.bookmarks.inspect', {
       'planId': planId,
     });

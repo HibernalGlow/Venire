@@ -609,3 +609,40 @@ final class PtiloCrossSiteResolution {
     );
   }
 }
+
+/// Result of rebuilding the derived `cross_links` release for one
+/// `(source, target)` dictionary pair.
+@immutable
+final class PtiloCrossSiteBuildReport {
+  const PtiloCrossSiteBuildReport({
+    required this.sourceSite,
+    required this.targetSite,
+    required this.sourceRows,
+    required this.linkCount,
+    required this.byName,
+    required this.byAlias,
+    required this.byOtherName,
+    required this.revision,
+  });
+
+  final String sourceSite;
+  final String targetSite;
+  final int sourceRows;
+  final int linkCount;
+  final int byName;
+  final int byAlias;
+  final int byOtherName;
+  final String revision;
+
+  factory PtiloCrossSiteBuildReport.fromJson(Map<String, Object?> json) =>
+      PtiloCrossSiteBuildReport(
+        sourceSite: _s(json['sourceSite']),
+        targetSite: _s(json['targetSite']),
+        sourceRows: _i(json['sourceRows']),
+        linkCount: _i(json['linkCount']),
+        byName: _i(json['byName']),
+        byAlias: _i(json['byAlias']),
+        byOtherName: _i(json['byOtherName']),
+        revision: _s(json['revision']),
+      );
+}

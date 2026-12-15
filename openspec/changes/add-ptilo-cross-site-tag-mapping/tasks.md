@@ -20,6 +20,7 @@
 - [x] 详情标签卡默认按词典分类分组（按角色/作品/动画/游戏…，未分类单列），卡内「按分类」可临时关闭；标签文案默认换行完整展示译文，分组时 chip 不重复分类图标。
 - [x] 详情页实时设置新增「标签默认按分类分组」开关（`appearance.detailTagsGroupByCategory`，默认开启），标签卡初始化与运行时跟随该偏好，手动切换优先。
 - [x] 设置面板预设列表由 `dictionary.presets` 驱动，`deepghs_danbooru_wiki` / `deepghs_danbooru_alias` 自动出现并可一键同步；本地导入对话框补齐 `danbooru_wiki_pages_csv` / `danbooru_tag_aliases_csv` / `tag_metadata_jsonl` 格式选项。
+- [x] 设置面板接入跨站映射派生：按钮调用 `dictionary.crosslink.build`（bridge `dictionaryBuildCrossLinks`），展示当前 `cross_links` 条数并回显派生报告（名称/别名/Other names 计数）。
 
 # 4. 验证
 

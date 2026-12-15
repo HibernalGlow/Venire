@@ -378,6 +378,68 @@ PtiloBridgeResponse? _maybeInvokeDictionaryAndAgentLoopback(
       entry['updatedAt'] = now;
       entry['versions'] = versions;
       return okData(Map<String, Object?>.from(entry));
+    case 'dictionary.crosslink.build':
+      final source = str('source', 'pixiv').toLowerCase();
+      final target = str('target', 'danbooru').toLowerCase();
+      if (source == target) {
+        return errMsg(
+          'INVALID_ARGUMENT',
+          'cross-site mapping requires two distinct sites',
+        );
+      }
+      if (st.sites[source] == null) {
+        return errMsg(
+          'INVALID_ARGUMENT',
+          "source dictionary '$source' is not imported",
+        );
+      }
+      if (st.sites[target] == null) {
+        return errMsg(
+          'INVALID_ARGUMENT',
+          "target dictionary '$target' is not imported",
+        );
+      }
+      const linkCount = 62140;
+      const byName = 10722;
+      const byAlias = 2912;
+      const byOtherName = 48506;
+      final rev = 'cross-$source-$target-${++st.seq}';
+      final existing = st.sites['cross_links'];
+      final prev = existing?['activeRev'] as String?;
+      final versions =
+          List<Map<String, Object?>>.from(
+            (existing?['versions'] as List?) ?? const [],
+          )..insert(0, {
+            'revision': rev,
+            'fileRelPath': 'cross_links/$rev/dict.sqlite',
+            'sha256': 'sha_$rev',
+            'rowCount': linkCount,
+            'aliasCount': byAlias,
+            'translationCount': linkCount,
+            'sourceId': 'cross_${source}_$target',
+            'format': 'cross_links_jsonl',
+            'createdAt': now,
+          });
+      st.sites['cross_links'] = {
+        'siteNamespace': 'cross_links',
+        'activeRev': rev,
+        'prevRev': prev,
+        'fileRelPath': 'cross_links/$rev/dict.sqlite',
+        'sha256': 'sha_$rev',
+        'rowCount': linkCount,
+        'updatedAt': now,
+        'versions': versions,
+      };
+      return okData({
+        'sourceSite': source,
+        'targetSite': target,
+        'sourceRows': st.sites[source]!['rowCount'] ?? 0,
+        'linkCount': linkCount,
+        'byName': byName,
+        'byAlias': byAlias,
+        'byOtherName': byOtherName,
+        'revision': rev,
+      });
     case 'dictionary.override.list':
       final site = str('site').toLowerCase();
       final items = st.overrides.values
