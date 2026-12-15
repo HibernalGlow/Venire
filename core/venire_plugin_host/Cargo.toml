@@ -1,0 +1,23 @@
+[package]
+name = "venire_plugin_host"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+# Go Hub is suspended. Do not auto-discover build.rs, even with --all-features.
+# build = "build.rs"
+build = false
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(go_hub_available)"] }
+
+[features]
+# Retained for compatibility with the suspended mobile probe. Currently inert.
+mobile-go-hub = []
+
+[dependencies]
+rutis = "=0.25.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "macros", "time"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+

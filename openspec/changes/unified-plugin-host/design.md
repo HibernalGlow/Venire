@@ -62,11 +62,13 @@ Initial target plan, subject to build gates:
 
 | Platform | Candidate Go artifact | Host integration | State |
 | --- | --- | --- | --- |
-| macOS | one `c-archive` | link into Rust host | proposed, unverified |
+| macOS | 单份 `c-archive` | 静态链接到 Rust 宿主 | arm64 宿主测试通过，Flutter 装配待验证 |
 | Linux | one `c-archive` | link into Rust host | proposed, unverified |
-| Android arm64 | one NDK-built `c-archive` | link into the packaged Rust library | unknown until build and device run |
-| iOS device and simulator | one target-specific `c-archive` | link into the signed app's Rust library | unknown until build and device/simulator run |
+| Android arm64 | NDK 构建单份 `c-shared`，文件名为 `libvenire_go_hub.so` | Rust 原生库按库名链接，APK 按请求 ABI 随包分发 | arm64 独立测试程序已链接，APK 裁剪、FRB、实机与发布门禁待验证 |
+| iOS device and simulator | 每个目标各一份 `c-archive` | 静态链接到随 App 签名的 Rust 原生库 | arm64 真机及模拟器目标的独立测试程序已链接，App 签名与运行待验证 |
 | Windows MSVC | one `c-shared` Hub DLL | load the packaged DLL through an explicit host boundary | proposed, unverified |
+
+Go 1.27.5 在 `android/arm64` 上拒绝 `c-archive`。Android 使用同一 Hub 的 `c-shared` 入口，安装后不下载、解压或从可写目录执行原生代码。正式装配前须排除与现有独立 xsh 产物同进程加载两份 Go runtime 的情况。构建证据与适用边界见 ADR-0031。
 
 ### 6. Preserve QuickJS and NativeSource contracts
 
@@ -86,7 +88,7 @@ The new host does not change `VenireQjsPluginHost`, the Breeze JavaScript ABI, o
 
 1. Prove the Rust-only Rutis host and one Rust plugin on macOS through a minimal test crate.
 2. Prove one Go Hub request/response and cancellation through the selected bridge on macOS. Keep the Hub to a single Go archive/runtime.
-3. Prove Android arm64 and iOS device/simulator archive builds, final application linkage, FRB calls, shutdown, and stress behavior before declaring either mobile target supported.
+3. 验证 Android arm64 单份 `c-shared` 随包分发和 APK ABI 裁剪，验证 iOS 真机及模拟器的 `c-archive` 链接。各目标均须完成最终应用链接、签名、设备或模拟器 FRB 调用、关闭及压力测试后才能声明支持。
 4. Prove Linux and Windows packaging, including the Windows Hub DLL loading and error path.
 5. Register a first real Go module only after generic host and target gates pass. Keep xsh integration and QuickJS migration as separate changes.
 
