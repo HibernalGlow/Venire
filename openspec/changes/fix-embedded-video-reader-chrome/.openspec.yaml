@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-15
+goal: Keep title controls and top actions usable in embedded fullscreen, and
+  expose the active Rossi, Fushi, or WebView backend in the expressive bottom
+  bar.

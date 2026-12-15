@@ -174,6 +174,39 @@ entries:
       - docs/adr/0008-pluggable-design-system-themes.md
     note: 模块 .design 必须与代码同仓、只做增量覆盖，不跨 submodule 边界依赖。
 
+  - id: feature.media.embedded_titlebar_drag
+    capability: embedded-media-playback
+    requirement: 嵌入式阅读器保留标题栏拖动
+    design: components.media_progress_bar
+    owner: root
+    status: source-inferred
+    sources:
+      - flutter/packages/venire_window_chrome/lib/src/venire_title_bar_drag_area.dart
+      - vendor/rossi/lib/parts/main_app_part.dart
+    note: 嵌入式透明标题栏拖动由宿主 chrome scope 提供；需针对视频覆盖层完成命中验证。
+
+  - id: feature.media.embedded_video_controls
+    capability: embedded-media-playback
+    requirement: 播放器操作在阅读器 chrome 下可达
+    design: components.media_progress_bar
+    owner: root
+    status: source-inferred
+    sources:
+      - flutter/packages/venire_media_player/lib/src/view/parts/video_page_controls_part.dart
+      - vendor/rossi/lib/page/comic_read/widgets/chrome/bottom_controls_layout_part.dart
+    note: 视频控件通过共享包与 Rossi 阅读器底栏宿主共同渲染。
+
+  - id: feature.media.active_backend_indicator
+    capability: embedded-media-playback
+    requirement: 底部控制区标识活动后端
+    design: components.media_progress_bar
+    owner: root
+    status: source-inferred
+    sources:
+      - flutter/packages/venire_media_player/lib/src/contracts/media_player_contracts.dart
+      - flutter/packages/venire_media_player/lib/src/view/parts/video_page_controls_part.dart
+    note: 可选实际后端指示使用活动 transport 的 backendId 判别。
+
   - id: contract.migration.checklist
     capability: design-integration
     requirement: 跨框架迁移完整性检查标准
@@ -386,6 +419,61 @@ entries:
     evidence:
       rust: vendor/ptilo/rust/crates/ptilo-engine/src/local_extended/tests.rs
     note: 无基线返回 0；时间戳与内部 __ 键不参与计数。
+
+  # ---------- 可定制工作区动作表面 ----------
+  - id: component.workspace.action_surface
+    capability: workspace-action-surfaces
+    requirement: 动作与复合内容共用可定制规则
+    design: null
+    owner: root
+    status: source-inferred
+    sources:
+      - flutter/packages/venire_design_system/lib/src/ui/venire_top_workspace.dart
+      - flutter/packages/venire_design_system/lib/src/ui/venire_top_workspace_customization.part.dart
+      - openspec/changes/customize-rossi-file-manager-command-surface/specs/workspace-action-surfaces/spec.md
+    evidence:
+      test: flutter/packages/venire_design_system/test/venire_customizable_action_surface_test.dart
+    note: 按钮与面包屑等复合槽位共享顺序及显示/更多/隐藏规则；当前仅有组件测试证据。
+
+  - id: component.workspace.action_surface.persistence
+    capability: workspace-action-surfaces
+    requirement: 共用动作规则可序列化
+    design: null
+    owner: root
+    status: source-inferred
+    sources:
+      - flutter/packages/venire_design_system/lib/src/ui/venire_top_workspace.dart
+      - openspec/changes/customize-rossi-file-manager-command-surface/specs/workspace-action-surfaces/spec.md
+    evidence:
+      test: flutter/packages/venire_design_system/test/venire_customizable_action_surface_test.dart
+    note: 共享配置保存排序与分流规则；实际持久化由宿主负责。
+
+  - id: component.workspace.content_layout
+    capability: adaptive-content-layouts
+    requirement: 共享内容布局模式
+    design: null
+    owner: root
+    status: source-inferred
+    sources:
+      - flutter/packages/venire_design_system/lib/src/ui/venire_adaptive_content_sliver.dart
+      - flutter/packages/venire_design_system/lib/src/ui/venire_masonry_grid.dart
+      - openspec/changes/customize-rossi-file-manager-command-surface/specs/adaptive-content-layouts/spec.md
+    evidence:
+      test: flutter/packages/venire_design_system/test/venire_masonry_grid_test.dart
+    note: 网格、瀑布流与信息流共用预排序条目；Widget 测试已运行，桌面/移动端真实滚动性能待验证。
+
+  - id: component.workspace.content_layout.ordering
+    capability: adaptive-content-layouts
+    requirement: 视图变化不重写内容排序
+    design: null
+    owner: root
+    status: source-inferred
+    sources:
+      - flutter/packages/venire_design_system/lib/src/ui/venire_adaptive_content_sliver.dart
+      - openspec/changes/customize-rossi-file-manager-command-surface/specs/adaptive-content-layouts/spec.md
+    evidence:
+      test: flutter/packages/venire_design_system/test/venire_masonry_grid_test.dart
+    note: 公共布局只消费宿主序列，不排序或筛选；真实滚动与窗口尺寸性能待验证。
 
   # ---------- 作品流布局 ----------
   - id: feature.ptilo.feed_real_aspect
@@ -877,3 +965,20 @@ entries:
       - core/venire_plugin_host/build.rs
       - tools/verify_plugin_host_mobile.py
     note: Android arm64 单份共享库、iOS arm64 真机与模拟器静态归档已独立链接。实际 APK ABI 裁剪、签名、设备运行及拒绝未打包插件待验证。
+
+  # ---------- Rossi 设置现代工作区与经典界面共存 ----------
+  - id: feature.rossi.settings_modern_workspace
+    capability: design-integration
+    requirement: Rossi 与 Ptilo 共用现代设置工作区，Rossi 保留经典 UI 回退
+    design: null
+    owner: root
+    status: source-inferred
+    sources:
+      - openspec/changes/rossify-modern-settings-experience/specs/design-integration/spec.md
+      - vendor/rossi/lib/page/setting/common/rossi_settings_modern_browser.dart
+      - vendor/rossi/lib/page/setting/common/rossi_settings_control_stage.dart
+      - vendor/rossi/lib/page/setting/common/rossi_settings_bento_home.dart
+      - vendor/rossi/lib/page/setting/common/rossi_settings_ui_controller.dart
+    evidence:
+      test: vendor/rossi/test/setting/rossi_modern_settings_ui_test.dart
+    note: Rossi 复用公共设置工作区交互，并保留可持久化的经典 UI 回退；具体视觉仍需真实截图对账。

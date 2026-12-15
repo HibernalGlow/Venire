@@ -18,9 +18,13 @@
   - 为 `vendor/rossi` 添加 `venire_widget_grid` 依赖；为 `CardLayout` 增加 `customHeightDp` 及 `resizeCardFree`（含 JSON 持久化）；将 `PanelCardList` 迁移至 `package:venire_widget_grid/venire_widget_grid.dart` 并接入 `onResizeCardFree`。
 - **Embedded Titlebar Drag Fix**:
   - 为 `vendor/rossi` 添加 `venire_window_chrome` 依赖；在 `NavigationBar`、`BreezeWorkspacePage`、`WorkspaceTopChrome` 与 `MainApp` 适配 `VenireWindowChromeScope`，在 `fused` / `transparent` 模式下正确提供 `VenireTrafficLightsSpacer` 与 `VenireTitleBarDragArea`。
+- **Unified Download Center (Rossi as a Special Site)**:
+  - 在 `venire_shared_download` 中新增进程内响应式站点下载注册表 `SharedDownloadSiteRegistry`（`SharedDownloadSiteTask` / `SharedDownloadSiteController`），将 Rossi 漫画下载队列与离线下载统一抽象为一个特殊站点（`siteId: 'rossi'`）。
+  - Rossi 侧通过 `RossiSharedDownloadSiteBridge` 将 `DownloadQueueManager` 实时任务桥接注册到 `SharedDownloadSiteRegistry`；Ptilo 统一 `PtiloDownloadsView` 与 `PtiloActiveSiteScope` 支持按「当前站点 / 全部站点 / Rossi 漫画」切换筛选并直接暂停、继续、重试、取消 Rossi 下载任务。
 
 ## Impact
-- `flutter/packages/venire_design_system`（如需微小扩展）
-- `vendor/ptilo/flutter`（分支 `venire`，仅统一 `ptilo_top_bar.dart`）
-- `vendor/rossi`（分支 `venire`，依赖 `venire_window_chrome` 与 `venire_widget_grid`，升级导航/顶栏/小组件/标题栏适配）
+- `flutter/packages/venire_shared_download`（新增 `SharedDownloadSiteRegistry`）
+- `flutter/modules/module_rossi`（初始化时挂载 `RossiSharedDownloadSiteBridge`）
+- `vendor/ptilo/flutter`（分支 `venire`，统一 `ptilo_top_bar.dart` 与 `PtiloDownloadsView` / `PtiloActiveSiteScope` 站点下载汇聚）
+- `vendor/rossi`（分支 `venire`，依赖 `venire_window_chrome` 与 `venire_widget_grid`，升级导航/顶栏/小组件/标题栏适配及下载站点桥接）
 - 不修改 `venire.DESIGN`（所有改动严格遵循既有设计契约）。

@@ -63,6 +63,14 @@
 - **WHEN** 用户点击或拖选轮盘中心 `⋯` 按钮（或详情页更多按钮）
 - **THEN** 系统 SHALL 打开完整选择器面板，包含按名称/等价标签搜索框、当前作用域独立维护的「最近使用」（最多 12 项，不影响轮盘固定方位）、7 个 Ptilo 语义分组（喜爱/画风/构图/色彩/情绪/用途/其他）以及低频自定义 Emoji 创建入口
 
+#### Scenario: 轮盘槽位下方默认显示含义与推特 Emoji 字体开关
+- **WHEN** 用户打开 Emoji 轮盘或在详情页/卡片查看 Emoji 评价标记
+- **THEN** Emoji 文本 SHALL 默认使用存放在 Freya 共享资源目录（`~/.freya/shared/resources/fonts/Twemoji.Mozilla.ttf`）的推特 Emoji（Twemoji）字体渲染（缺失或关闭开关时平滑回退系统 Emoji）；轮盘各槽位图标下方 SHALL 默认显示紧凑含义胶囊（`showSlotLabels` 默认开启，可在设置中一键关闭）
+
+#### Scenario: Emoji 评价与轮盘设置并入「画框与卡片」连线舞台
+- **WHEN** 用户打开「画框与卡片」设置页（引线 / 画布 / 列表模式）
+- **THEN** 「Emoji 评价与轮盘」SHALL 作为 Expressive 节点卡片（`cards.reactions`）直接纳入主舞台连线系统，连接至主舞台实时评价与试滑轮盘锚点（`reactions`），使用紧凑切换胶囊（无传统 `SwitchListTile`）控制推特字体、下方含义、同步收藏、第二环与触感反馈，并通过按钮打开槽位与自定义 Emoji 详情管理弹窗
+
 ### Requirement: 作品卡片右上角胶囊、双入口触发与详情及快速回顾接入
 系统 SHALL 在作品卡片接管右上角 Keep 徽标位展示 Emoji 胶囊（全样式统一零增高），提供 `[♥]` 长按拖甩与桌面 hover `[＋]` 双入口及菜单兜底，并在作品详情页与快速回顾操控轮盘中接入评价能力。
 
