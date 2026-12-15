@@ -5,7 +5,7 @@ use crate::{
     XSessionReference, XUser,
 };
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use thiserror::Error;
 #[cfg(xsh_archive)]
 use zeroize::Zeroizing;
@@ -179,6 +179,8 @@ impl<T: XTransport> XConnector<T> {
             search_posts: ready,
             search_users: ready,
             user_timeline: ready,
+            home_timeline: ready,
+            following_timeline: ready,
             like: ready,
             follow: ready,
         }
@@ -202,11 +204,13 @@ impl<T: XTransport> XConnector<T> {
             || cursor.len() > 4096
             || cursor.chars().any(char::is_control)
             || value.len() > 2048
-            || (op != "account" && value.is_empty())
-            || (!matches!(op, "account" | "searchPosts" | "searchUsers")
-                && !value
-                    .parse::<u64>()
-                    .is_ok_and(|n| n > 0 && n.to_string() == value))
+            || (!matches!(op, "account" | "homeTimeline" | "followingTimeline") && value.is_empty())
+            || (!matches!(
+                op,
+                "account" | "searchPosts" | "searchUsers" | "homeTimeline" | "followingTimeline"
+            ) && !value
+                .parse::<u64>()
+                .is_ok_and(|n| n > 0 && n.to_string() == value))
         {
             return Err(Error::InvalidArgument);
         }
@@ -253,6 +257,22 @@ impl<T: XTransport> XConnector<T> {
     ) -> Result<XPage<XPost>, Error> {
         posts(self.run(r, "userTimeline", user_id, cursor, limit).await?)
     }
+    pub async fn home_timeline(
+        &self,
+        r: &XSessionReference,
+        cursor: Option<&str>,
+        limit: u16,
+    ) -> Result<XPage<XPost>, Error> {
+        posts(self.run(r, "homeTimeline", "", cursor, limit).await?)
+    }
+    pub async fn following_timeline(
+        &self,
+        r: &XSessionReference,
+        cursor: Option<&str>,
+        limit: u16,
+    ) -> Result<XPage<XPost>, Error> {
+        posts(self.run(r, "followingTimeline", "", cursor, limit).await?)
+    }
     pub async fn search_users(
         &self,
         r: &XSessionReference,
@@ -298,29 +318,6 @@ fn page<T>(items: Vec<T>, value: &serde_json::Value) -> XPage<T> {
     }
 }
 fn posts(mut value: serde_json::Value) -> Result<XPage<XPost>, Error> {
-    #[derive(Deserialize)]
-    struct Tweet {
-        #[serde(flatten)]
-        post: XPost,
-        media: Option<Vec<Media>>,
-    }
-    #[derive(Deserialize)]
-    struct Media {
-        url: String,
-    }
-    let tweets: Vec<Tweet> =
-        serde_json::from_value(value["tweets"].take()).map_err(|_| Error::Request)?;
-    let posts = tweets
-        .into_iter()
-        .map(|mut tweet| {
-            tweet.post.media_urls = tweet
-                .media
-                .unwrap_or_default()
-                .into_iter()
-                .map(|m| m.url)
-                .collect();
-            tweet.post
-        })
-        .collect();
+    let posts = serde_json::from_value(value["tweets"].take()).map_err(|_| Error::Request)?;
     Ok(page(posts, &value))
 }

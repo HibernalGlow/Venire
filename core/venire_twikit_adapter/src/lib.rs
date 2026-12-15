@@ -2,7 +2,7 @@
 //! Only explicit entries in `Timeline.raw` determine membership and pagination.
 #![forbid(unsafe_code)]
 
-pub use venire_social_core::{XPage, XPost, XUser};
+pub use venire_social_core::{XMedia, XMediaKind, XPage, XPost, XUser};
 
 mod timeline;
 pub mod transport;
@@ -11,7 +11,7 @@ pub use transport::TwikitTransport;
 
 use serde::Serialize;
 use serde_json::Value;
-use twikit::{Timeline, Tweet, User};
+use twikit::{Media, MediaKind, Timeline, Tweet, User};
 
 use ParseError::Invalid;
 
@@ -103,6 +103,17 @@ pub fn to_user(user: &User) -> Result<XUser> {
         description: field(&user.raw, "/core/description")
             .map(str::to_owned)
             .or_else(|| user.description.clone()),
+        profile_image_url: field(&user.raw, "/avatar/image_url")
+            .or_else(|| field(&user.raw, "/legacy/profile_image_url_https"))
+            .or_else(|| user.profile_image_url.as_deref())
+            .map(str::to_owned),
+        following: [
+            "/relationship_perspectives/following",
+            "/legacy/following",
+            "/following",
+        ]
+        .into_iter()
+        .find_map(|path| user.raw.pointer(path).and_then(Value::as_bool)),
     })
 }
 
@@ -132,7 +143,7 @@ fn to_related(parent: &Tweet, path: &'static str, target: Option<&Tweet>) -> Res
     to_post(target.ok_or(Invalid(path))?).map(Some)
 }
 
-fn media_urls(raw: &Value) -> Result<Vec<String>> {
+fn media(raw: &Value) -> Result<Vec<XMedia>> {
     // Twikit 0.1.0 only exposes the preview list through Tweet::media().
     for path in ["/legacy/extended_entities/media", "/legacy/entities/media"] {
         let Some(value) = raw.pointer(path) else {
@@ -143,10 +154,30 @@ fn media_urls(raw: &Value) -> Result<Vec<String>> {
             return media
                 .iter()
                 .map(|item| {
-                    field(item, "/media_url_https")
+                    let preview_url = field(item, "/media_url_https")
                         .or_else(|| field(item, "/media_url"))
                         .map(str::to_owned)
-                        .ok_or(Invalid("media URL"))
+                        .ok_or(Invalid("media URL"))?;
+                    let parsed = Media::from_value(item.clone());
+                    let kind = match parsed.kind {
+                        MediaKind::Photo => XMediaKind::Photo,
+                        MediaKind::Video => XMediaKind::Video,
+                        MediaKind::AnimatedGif => XMediaKind::AnimatedGif,
+                        MediaKind::Unknown => XMediaKind::Unknown,
+                    };
+                    let playback_url = matches!(kind, XMediaKind::Video | XMediaKind::AnimatedGif)
+                        .then(|| parsed.best_url().map(str::to_owned))
+                        .flatten();
+                    Ok(XMedia {
+                        kind,
+                        preview_url: Some(preview_url),
+                        playback_url,
+                        width: parsed.width,
+                        height: parsed.height,
+                        duration_ms: item
+                            .pointer("/video_info/duration_millis")
+                            .and_then(Value::as_i64),
+                    })
                 })
                 .collect();
         }
@@ -169,12 +200,46 @@ pub fn to_post(tweet: &Tweet) -> Result<XPost> {
         .full_text()
         .or_else(|| field(&tweet.raw, "/legacy/text"))
         .ok_or(Invalid("tweet text"))?;
+    let media = media(&tweet.raw)?;
+    let author = tweet.user.as_ref();
 
     Ok(XPost {
         id: tweet.id.clone(),
         author_id: author_id.to_owned(),
+        author_handle: author.and_then(handle).map(str::to_owned),
+        author_name: author
+            .and_then(|user| {
+                field(&user.raw, "/core/name")
+                    .or(user.name.as_deref())
+                    .filter(|name| nonblank(name))
+            })
+            .map(str::to_owned),
+        author_avatar_url: author
+            .and_then(|user| {
+                field(&user.raw, "/avatar/image_url")
+                    .or_else(|| field(&user.raw, "/legacy/profile_image_url_https"))
+                    .or(user.profile_image_url.as_deref())
+            })
+            .map(str::to_owned),
+        author_following: author.and_then(|user| {
+            [
+                "/relationship_perspectives/following",
+                "/legacy/following",
+                "/following",
+            ]
+            .into_iter()
+            .find_map(|path| user.raw.pointer(path).and_then(Value::as_bool))
+        }),
         text: text.to_owned(),
         created_at: tweet.created_at.clone(),
-        media_urls: media_urls(&tweet.raw)?,
+        media_urls: media
+            .iter()
+            .filter_map(|media| media.preview_url.clone())
+            .collect(),
+        media,
+        favorited: tweet.favorited(),
+        favorite_count: tweet.favorite_count(),
+        reply_count: tweet.reply_count(),
+        retweet_count: tweet.retweet_count(),
     })
 }

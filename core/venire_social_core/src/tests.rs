@@ -29,6 +29,64 @@ fn invalid_input_is_rejected() {
     }
 }
 
+#[test]
+fn social_media_and_interaction_state_round_trip_in_camel_case() {
+    let post = XPost {
+        id: "post-1".into(),
+        author_id: "user-1".into(),
+        author_handle: Some("artist".into()),
+        author_name: Some("Artist".into()),
+        author_avatar_url: Some("https://example.invalid/avatar.jpg".into()),
+        author_following: Some(true),
+        text: "hello".into(),
+        created_at: None,
+        media_urls: vec!["https://example.invalid/post.jpg".into()],
+        media: vec![XMedia {
+            kind: XMediaKind::Video,
+            preview_url: Some("https://example.invalid/post-thumb.jpg".into()),
+            playback_url: Some("https://example.invalid/post.mp4".into()),
+            width: Some(1280),
+            height: Some(720),
+            duration_ms: Some(4_000),
+        }],
+        favorited: Some(true),
+        favorite_count: Some(12),
+        reply_count: Some(3),
+        retweet_count: Some(4),
+    };
+    let value = serde_json::to_value(&post).unwrap();
+    assert_eq!(value["authorHandle"], "artist");
+    assert_eq!(value["authorFollowing"], true);
+    assert_eq!(value["favorited"], true);
+    assert_eq!(value["favoriteCount"], 12);
+    assert_eq!(value["media"][0]["kind"], "video");
+    assert_eq!(
+        value["media"][0]["previewUrl"],
+        "https://example.invalid/post-thumb.jpg"
+    );
+    assert_eq!(
+        value["media"][0]["playbackUrl"],
+        "https://example.invalid/post.mp4"
+    );
+    assert_eq!(serde_json::from_value::<XPost>(value).unwrap(), post);
+
+    let user = XUser {
+        id: "user-1".into(),
+        handle: "artist".into(),
+        name: Some("Artist".into()),
+        description: None,
+        profile_image_url: Some("https://example.invalid/avatar.jpg".into()),
+        following: Some(true),
+    };
+    let value = serde_json::to_value(&user).unwrap();
+    assert_eq!(
+        value["profileImageUrl"],
+        "https://example.invalid/avatar.jpg"
+    );
+    assert_eq!(value["following"], true);
+    assert_eq!(serde_json::from_value::<XUser>(value).unwrap(), user);
+}
+
 async fn import<T: XTransport>(svc: &XService<T>) -> Value {
     let result = svc
         .dispatch(
@@ -159,8 +217,8 @@ impl XTransport for Fixture<'_> {
         Ok(match v["op"].as_str().unwrap() {
             "account" => user,
             "searchUsers" => json!({"users":[user],"cursor_bottom":"after"}),
-            "searchPosts" | "userTimeline" => {
-                json!({"tweets":[{"id":"2","author_id":"1","text":"example","created_at":"2026-12-15T00:00:00Z","media":[{"url":"https://example.invalid/image"}]}],"cursor_bottom":"after"})
+            "searchPosts" | "userTimeline" | "homeTimeline" | "followingTimeline" => {
+                json!({"tweets":[{"id":"2","authorId":"1","text":"example","createdAt":"2026-12-15T00:00:00Z","mediaUrls":["https://example.invalid/image"],"media":[{"kind":"photo","previewUrl":"https://example.invalid/image","playbackUrl":null,"width":640,"height":480,"durationMs":null}]}],"cursor_bottom":"after"})
             }
             "like" | "unlike" | "follow" | "unfollow" => json!(true),
             _ => unreachable!(),
@@ -210,8 +268,19 @@ async fn operations_and_pagination() {
         svc.dispatch("x.account", &p).await["data"]["description"],
         "profile"
     );
-    for method in ["x.searchPosts", "x.userTimeline", "x.searchUsers"] {
-        let page = svc.dispatch(method, &p).await;
+    for method in [
+        "x.searchPosts",
+        "x.userTimeline",
+        "x.homeTimeline",
+        "x.followingTimeline",
+        "x.searchUsers",
+    ] {
+        let mut timeline_params = p.clone();
+        if matches!(method, "x.homeTimeline" | "x.followingTimeline") {
+            timeline_params.as_object_mut().unwrap().remove("query");
+            timeline_params.as_object_mut().unwrap().remove("userId");
+        }
+        let page = svc.dispatch(method, &timeline_params).await;
         assert_eq!(page["data"]["nextCursor"], "after");
         assert_eq!(page["data"]["source"], "x");
         assert!(!page.to_string().contains("not-for-dto"));
@@ -226,6 +295,8 @@ async fn operations_and_pagination() {
                 page["data"]["items"][0]["mediaUrls"][0],
                 "https://example.invalid/image"
             );
+            assert_eq!(page["data"]["items"][0]["media"][0]["kind"], "photo");
+            assert_eq!(page["data"]["items"][0]["media"][0]["width"], 640);
             assert!(page["data"]["items"][0].get("media_urls").is_none());
         }
     }
@@ -236,7 +307,7 @@ async fn operations_and_pagination() {
     let failed = svc.dispatch("x.like", &p).await;
     assert_eq!(failed["error"]["code"], "X_RESULT_UNKNOWN");
     assert_eq!(failed["error"]["retryable"], false);
-    assert_eq!(calls.load(Ordering::Relaxed), 9);
+    assert_eq!(calls.load(Ordering::Relaxed), 11);
 }
 
 #[tokio::test]

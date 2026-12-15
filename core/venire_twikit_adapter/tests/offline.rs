@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 use twikit::{Timeline, Tweet, User};
-use venire_social_core::{XPage, XPost, XUser};
+use venire_social_core::{XMedia, XMediaKind, XPage, XPost, XUser};
 use venire_twikit_adapter::{ParseError, parse_post_entries, parse_posts, parse_users};
 
 fn single() -> Value {
@@ -11,6 +11,10 @@ fn search(instructions: Value) -> Value {
     json!({"data":{"search_by_raw_query":{"search_timeline":{"timeline":{
         "instructions": instructions
     }}}}})
+}
+
+fn home(instructions: Value) -> Value {
+    json!({"data":{"home":{"home_timeline_urt":{"instructions":instructions}}}})
 }
 
 fn entries(rows: Value) -> Value {
@@ -57,9 +61,25 @@ fn one_slot_is_one_post_even_with_author_quote_and_untrusted_items() {
             items: vec![XPost {
                 id: "p1".into(),
                 author_id: "u1".into(),
+                author_handle: Some("synthetic_one".into()),
+                author_name: Some("Author One".into()),
+                author_avatar_url: None,
+                author_following: None,
                 text: "Outer post".into(),
                 created_at: Some("2026-01-01T00:00:00Z".into()),
                 media_urls: vec!["https://example.invalid/outer.png".into()],
+                media: vec![XMedia {
+                    kind: XMediaKind::Photo,
+                    preview_url: Some("https://example.invalid/outer.png".into()),
+                    playback_url: None,
+                    width: None,
+                    height: None,
+                    duration_ms: None,
+                }],
+                favorited: None,
+                favorite_count: None,
+                reply_count: None,
+                retweet_count: None,
             }],
             next_cursor: Some("next+/==".into()),
             source: "x".into(),
@@ -78,6 +98,8 @@ fn one_slot_is_one_post_even_with_author_quote_and_untrusted_items() {
             handle: "synthetic_one".into(),
             name: Some("Author One".into()),
             description: Some("Synthetic biography".into()),
+            profile_image_url: None,
+            following: None,
         })
     );
     let quoted = row.quoted.as_ref().unwrap();
@@ -87,6 +109,73 @@ fn one_slot_is_one_post_even_with_author_quote_and_untrusted_items() {
     );
     assert_eq!(quoted.media_urls, ["https://example.invalid/quoted.png"]);
     assert!(row.retweeted.is_none());
+}
+
+#[test]
+fn home_following_slots_keep_cursor_media_author_and_liked_state() {
+    let mut item = tweet("home-post");
+    item["core"] = json!({"user_results":{"result":{
+        "rest_id":"author-1",
+        "core":{"screen_name":"followed_artist","name":"Followed Artist"},
+        "avatar":{"image_url":"https://example.invalid/avatar.jpg"},
+        "relationship_perspectives":{"following":true}
+    }}});
+    item["legacy"]["favorited"] = json!(true);
+    item["legacy"]["favorite_count"] = json!(41);
+    item["legacy"]["reply_count"] = json!(5);
+    item["legacy"]["retweet_count"] = json!(8);
+    item["legacy"]["extended_entities"] = json!({"media":[
+        {
+            "id_str":"photo-1",
+            "type":"photo",
+            "media_url_https":"https://example.invalid/photo.jpg",
+            "original_info":{"width":640,"height":480}
+        },
+        {
+            "id_str":"video-1",
+            "type":"video",
+            "media_url_https":"https://example.invalid/video-thumb.jpg",
+            "original_info":{"width":1280,"height":720},
+            "video_info":{"duration_millis":5000,"variants":[
+                {"url":"https://example.invalid/video.mp4","bitrate":900000,"content_type":"video/mp4"}
+            ]}
+        }
+    ]});
+    let raw = home(json!([{"type":"TimelineAddEntries","entries":[
+        post_entry(item),
+        {"entryId":"cursor-bottom-1","content":{"itemContent":{"cursorType":"Bottom","value":"following-next"}}}
+    ]}]));
+    let page = posts(raw).unwrap();
+    assert_eq!(page.next_cursor.as_deref(), Some("following-next"));
+    let post = &page.items[0];
+    assert_eq!(post.author_handle.as_deref(), Some("followed_artist"));
+    assert_eq!(post.author_name.as_deref(), Some("Followed Artist"));
+    assert_eq!(
+        post.author_avatar_url.as_deref(),
+        Some("https://example.invalid/avatar.jpg")
+    );
+    assert_eq!(post.author_following, Some(true));
+    assert_eq!(post.favorited, Some(true));
+    assert_eq!(post.favorite_count, Some(41));
+    assert_eq!(post.reply_count, Some(5));
+    assert_eq!(post.retweet_count, Some(8));
+    assert_eq!(post.media.len(), 2);
+    assert_eq!(post.media[0].kind, XMediaKind::Photo);
+    assert_eq!(post.media[0].width, Some(640));
+    assert_eq!(post.media[1].kind, XMediaKind::Video);
+    assert_eq!(post.media[1].duration_ms, Some(5000));
+    assert_eq!(
+        post.media[1].playback_url.as_deref(),
+        Some("https://example.invalid/video.mp4")
+    );
+
+    let following = posts(home(json!([{"type":"TimelineAddEntries","entries":[
+        post_entry(tweet("following-post")),
+        {"entryId":"cursor-bottom-2","content":{"itemContent":{"cursorType":"Bottom","value":"home-next"}}}
+    ]}])))
+    .unwrap();
+    assert_eq!(following.items[0].id, "following-post");
+    assert_eq!(following.next_cursor.as_deref(), Some("home-next"));
 }
 
 #[test]

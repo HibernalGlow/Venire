@@ -16,11 +16,18 @@ pub struct TwikitTransport {
 
 impl TwikitTransport {
     pub fn new() -> Self {
-        let proxy = ["HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy", "HTTP_PROXY", "http_proxy"]
-            .into_iter()
-            .find_map(|key| std::env::var(key).ok())
-            .map(|value| value.trim().to_owned())
-            .filter(|value| !value.is_empty());
+        let proxy = [
+            "HTTPS_PROXY",
+            "https_proxy",
+            "ALL_PROXY",
+            "all_proxy",
+            "HTTP_PROXY",
+            "http_proxy",
+        ]
+        .into_iter()
+        .find_map(|key| std::env::var(key).ok())
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty());
         Self { proxy }
     }
 
@@ -88,29 +95,40 @@ pub(crate) fn map_twikit_error(err: TwikitError, is_write: bool) -> XTransportEr
     }
 }
 
-fn encode_posts_page(page: XPage<XPost>) -> Value {
+fn encode_posts_page(page: XPage<XPost>) -> Result<Value, XTransportError> {
     let tweets: Vec<Value> = page
         .items
         .into_iter()
         .map(|post| {
-            let media: Vec<Value> = post
-                .media_urls
-                .iter()
-                .map(|url| json!({ "url": url }))
-                .collect();
-            json!({
-                "id": post.id,
-                "author_id": post.author_id,
-                "text": post.text,
-                "created_at": post.created_at,
-                "media": media,
-            })
+            let mut value = serde_json::to_value(post).map_err(|_| XTransportError::Request)?;
+            if let Some(media) = value["media"].as_array_mut() {
+                for item in media {
+                    if let Some(url) = item.get("previewUrl").cloned() {
+                        item["url"] = url;
+                    }
+                }
+            }
+            Ok(value)
         })
-        .collect();
-    json!({
+        .collect::<Result<_, XTransportError>>()?;
+    Ok(json!({
         "tweets": tweets,
         "cursor_bottom": page.next_cursor.unwrap_or_default(),
-    })
+    }))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TimelineFeed {
+    Home,
+    Following,
+}
+
+fn timeline_feed(op: &str) -> Option<TimelineFeed> {
+    match op {
+        "homeTimeline" => Some(TimelineFeed::Home),
+        "followingTimeline" => Some(TimelineFeed::Following),
+        _ => None,
+    }
 }
 
 fn encode_users_page(page: XPage<XUser>) -> Value {
@@ -140,6 +158,18 @@ impl XTransport for TwikitTransport {
         let cursor = (!request.cursor().is_empty()).then(|| request.cursor().to_owned());
         let limit = i64::from(request.limit());
 
+        if let Some(feed) = timeline_feed(request.op()) {
+            let page = match feed {
+                TimelineFeed::Home => client.get_timeline(limit, Vec::new(), cursor).await,
+                TimelineFeed::Following => {
+                    client.get_latest_timeline(limit, Vec::new(), cursor).await
+                }
+            }
+            .map_err(|e| map_twikit_error(e, false))?;
+            let parsed = parse_posts(&page).map_err(|_| XTransportError::Request)?;
+            return encode_posts_page(parsed);
+        }
+
         match request.op() {
             "account" => {
                 let user = client
@@ -155,7 +185,7 @@ impl XTransport for TwikitTransport {
                     .await
                     .map_err(|e| map_twikit_error(e, false))?;
                 let parsed = parse_posts(&page).map_err(|_| XTransportError::Request)?;
-                Ok(encode_posts_page(parsed))
+                encode_posts_page(parsed)
             }
             "userTimeline" => {
                 let page = client
@@ -163,7 +193,7 @@ impl XTransport for TwikitTransport {
                     .await
                     .map_err(|e| map_twikit_error(e, false))?;
                 let parsed = parse_posts(&page).map_err(|_| XTransportError::Request)?;
-                Ok(encode_posts_page(parsed))
+                encode_posts_page(parsed)
             }
             "searchUsers" => {
                 let page = client
@@ -221,6 +251,16 @@ mod tests {
         let caps = connector.capabilities(None);
         assert!(!caps.authenticated);
         assert!(!caps.search_posts);
+    }
+
+    #[test]
+    fn home_and_following_are_distinct_transport_operations() {
+        assert_eq!(timeline_feed("homeTimeline"), Some(TimelineFeed::Home));
+        assert_eq!(
+            timeline_feed("followingTimeline"),
+            Some(TimelineFeed::Following)
+        );
+        assert_eq!(timeline_feed("userTimeline"), None);
     }
 
     #[test]

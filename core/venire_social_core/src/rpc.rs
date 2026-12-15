@@ -84,8 +84,16 @@ impl<T: XTransport> XService<T> {
                     .is_some_and(|tx| tx.send(()).is_ok());
                 return Ok(json!({"cancelled":cancelled}));
             }
-            "x.account" | "x.searchPosts" | "x.searchUsers" | "x.userTimeline" | "x.like"
-            | "x.unlike" | "x.follow" | "x.unfollow" => {}
+            "x.account"
+            | "x.searchPosts"
+            | "x.searchUsers"
+            | "x.userTimeline"
+            | "x.homeTimeline"
+            | "x.followingTimeline"
+            | "x.like"
+            | "x.unlike"
+            | "x.follow"
+            | "x.unfollow" => {}
             _ => return Err(Error::Unsupported),
         }
         let session = session.ok_or(Error::AuthenticationRequired)?;
@@ -133,6 +141,8 @@ impl<T: XTransport> XService<T> {
                 c.user_timeline(r, p["userId"].as_str().unwrap_or_default(), cursor, limit)
                     .await?
             ),
+            "x.homeTimeline" => json!(c.home_timeline(r, cursor, limit).await?),
+            "x.followingTimeline" => json!(c.following_timeline(r, cursor, limit).await?),
             _ => {
                 let action = match method {
                     "x.like" => XAction::Like,
