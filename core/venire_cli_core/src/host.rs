@@ -493,10 +493,7 @@ mod tests {
         let mut host = CliHost::new("venire", "Venire CLI", "0.1.0");
         host.mount_module(Box::new(MultiModule), MountMode::Namespaced);
         let catalog = host.export_schema_catalog();
-        assert_eq!(
-            catalog["commands"][0]["permissions"],
-            json!("remote_write")
-        );
+        assert_eq!(catalog["commands"][0]["permissions"], json!("remote_write"));
         let code = host
             .run_with_args([
                 "venire",

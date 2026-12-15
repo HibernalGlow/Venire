@@ -259,8 +259,7 @@ impl TimelineBucketer {
         }
 
         if !trailing_items.is_empty() {
-            let trailing_sections =
-                Self::build(&trailing_items, config, now_ms, tz_offset_seconds);
+            let trailing_sections = Self::build(&trailing_items, config, now_ms, tz_offset_seconds);
             result.extend(trailing_sections);
         }
 
@@ -694,13 +693,21 @@ fn describe_sub_group(
             item.artist_label.as_deref(),
             item.artist_avatar_url.as_deref(),
         ),
-        TimelineSubGroup::Source => (item.source_key.as_deref(), item.source_label.as_deref(), None),
+        TimelineSubGroup::Source => (
+            item.source_key.as_deref(),
+            item.source_label.as_deref(),
+            None,
+        ),
         TimelineSubGroup::MediaKind => (
             item.media_kind_key.as_deref(),
             item.media_kind_label.as_deref(),
             None,
         ),
-        TimelineSubGroup::Series => (item.series_key.as_deref(), item.series_label.as_deref(), None),
+        TimelineSubGroup::Series => (
+            item.series_key.as_deref(),
+            item.series_label.as_deref(),
+            None,
+        ),
     };
 
     let key = raw_key
@@ -712,7 +719,13 @@ fn describe_sub_group(
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(ToString::to_string)
-        .unwrap_or_else(|| if key == "_unknown" { String::new() } else { key.clone() });
+        .unwrap_or_else(|| {
+            if key == "_unknown" {
+                String::new()
+            } else {
+                key.clone()
+            }
+        });
     let avatar = raw_avatar
         .map(str::trim)
         .filter(|s| !s.is_empty())

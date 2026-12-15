@@ -342,7 +342,8 @@ impl FreyaLayout {
     }
 
     pub fn ptilo_rust_db_path(&self) -> PathBuf {
-        self.project_database_dir(PROJECT_PTILO).join("ptilo_rust.db")
+        self.project_database_dir(PROJECT_PTILO)
+            .join("ptilo_rust.db")
     }
 
     pub fn ptilo_tag_user_db_path(&self) -> PathBuf {

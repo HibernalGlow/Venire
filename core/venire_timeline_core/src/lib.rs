@@ -58,7 +58,10 @@ mod tests {
         follow.sub_group_layout = TimelineSubGroupLayout::HorizontalSwimlane;
         let clamped = follow.normalize_for(&TimelineScopeCapabilities::artist_profile());
         assert_eq!(clamped.sub_group, TimelineSubGroup::None);
-        assert_eq!(clamped.sub_group_layout, TimelineSubGroupLayout::InheritFeed);
+        assert_eq!(
+            clamped.sub_group_layout,
+            TimelineSubGroupLayout::InheritFeed
+        );
         assert_eq!(clamped.collapse_after, None);
     }
 
@@ -68,8 +71,22 @@ mod tests {
         let ts = parse_iso8601_to_epoch_ms("2026-12-12T00:30:00+09:00").unwrap();
         let utc_date = CivilDate::from_epoch_ms(ts, 0);
         let jst_date = CivilDate::from_epoch_ms(ts, 9 * 3600);
-        assert_eq!(utc_date, CivilDate { year: 2026, month: 12, day: 11 });
-        assert_eq!(jst_date, CivilDate { year: 2026, month: 12, day: 12 });
+        assert_eq!(
+            utc_date,
+            CivilDate {
+                year: 2026,
+                month: 12,
+                day: 11
+            }
+        );
+        assert_eq!(
+            jst_date,
+            CivilDate {
+                year: 2026,
+                month: 12,
+                day: 12
+            }
+        );
     }
 
     #[test]
@@ -169,11 +186,23 @@ mod tests {
     #[test]
     fn scope_configs_persist_and_clamp_per_destination() {
         let mut store = TimelineScopeConfigs::default();
-        store.set_for("following", TimelineConfig::from_preset(TimelinePreset::DailyFollow));
-        store.set_for("artist", TimelineConfig::from_preset(TimelinePreset::DailyFollow));
+        store.set_for(
+            "following",
+            TimelineConfig::from_preset(TimelinePreset::DailyFollow),
+        );
+        store.set_for(
+            "artist",
+            TimelineConfig::from_preset(TimelinePreset::DailyFollow),
+        );
 
         let round_trip = TimelineScopeConfigs::decode_json_or_default(&store.encode_json());
-        assert_eq!(round_trip.get_for("following").sub_group, TimelineSubGroup::Artist);
-        assert_eq!(round_trip.get_for("artist").sub_group, TimelineSubGroup::None);
+        assert_eq!(
+            round_trip.get_for("following").sub_group,
+            TimelineSubGroup::Artist
+        );
+        assert_eq!(
+            round_trip.get_for("artist").sub_group,
+            TimelineSubGroup::None
+        );
     }
 }

@@ -3,7 +3,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 /// Timestamp field used to bucket and order timeline sections.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default,
+)]
 #[serde(rename_all = "camelCase")]
 pub enum TimelineAxis {
     #[default]
@@ -36,7 +38,9 @@ pub enum TimelineGranularity {
 }
 
 /// Optional secondary grouping inside each time section.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default,
+)]
 #[serde(rename_all = "camelCase")]
 pub enum TimelineSubGroup {
     #[default]
@@ -117,10 +121,7 @@ impl TimelineScopeCapabilities {
 
     pub fn bookmarks() -> Self {
         Self {
-            allowed_axes: BTreeSet::from([
-                TimelineAxis::PublishedAt,
-                TimelineAxis::BookmarkedAt,
-            ]),
+            allowed_axes: BTreeSet::from([TimelineAxis::PublishedAt, TimelineAxis::BookmarkedAt]),
             allowed_sub_groups: BTreeSet::from([
                 TimelineSubGroup::None,
                 TimelineSubGroup::Artist,
@@ -355,7 +356,11 @@ impl TimelineScopeConfigs {
             .normalize_for(&caps)
     }
 
-    pub fn set_for(&mut self, destination: impl Into<String>, config: TimelineConfig) -> TimelineConfig {
+    pub fn set_for(
+        &mut self,
+        destination: impl Into<String>,
+        config: TimelineConfig,
+    ) -> TimelineConfig {
         let dest = destination.into();
         let caps = TimelineScopeCapabilities::for_destination(&dest);
         let normalized = config.normalize_for(&caps);

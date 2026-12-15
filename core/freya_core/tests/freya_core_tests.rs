@@ -503,5 +503,8 @@ fn ptilo_dictionary_and_agent_ops_paths_are_isolated_from_ptilo_rust_db() {
         db_dir.join("ptilo_agent_ops.db")
     );
     assert_ne!(layout.ptilo_tag_user_db_path(), layout.ptilo_rust_db_path());
-    assert_ne!(layout.ptilo_agent_ops_db_path(), layout.ptilo_rust_db_path());
+    assert_ne!(
+        layout.ptilo_agent_ops_db_path(),
+        layout.ptilo_rust_db_path()
+    );
 }
