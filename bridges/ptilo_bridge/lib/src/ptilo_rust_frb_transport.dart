@@ -273,11 +273,9 @@ final class PtiloRustFrbTransport implements PtiloCoreTransport {
         backend: transportName,
       );
     } catch (e) {
-      final sensitive = method.startsWith('telegram.');
-      final code = method == 'telegram.messages.send'
-          ? 'SEND_RESULT_UNKNOWN'
-          : 'RUST_FRB_ERROR';
-      final message = sensitive ? 'Telegram transport failed' : e.toString();
+      final mapped = mapPtiloRustFrbTransportException(method, e);
+      final code = mapped.code;
+      final message = mapped.message;
       onRpcTelemetry?.call(
         method: method,
         durationMs: sw.elapsedMilliseconds,
@@ -297,6 +295,33 @@ final class PtiloRustFrbTransport implements PtiloCoreTransport {
       );
     }
   }
+}
+
+/// Maps transport-level exceptions to fixed non-retryable bridge error codes,
+/// redacting sensitive Telegram and X payloads from messages and telemetry.
+@visibleForTesting
+({String code, String message}) mapPtiloRustFrbTransportException(
+  String method,
+  Object error,
+) {
+  if (method.startsWith('telegram.')) {
+    return (
+      code: method == 'telegram.messages.send'
+          ? 'SEND_RESULT_UNKNOWN'
+          : 'RUST_FRB_ERROR',
+      message: 'Telegram transport failed',
+    );
+  }
+  if (method.startsWith('x.')) {
+    const xWriteMethods = {'x.like', 'x.unlike', 'x.follow', 'x.unfollow'};
+    return (
+      code: xWriteMethods.contains(method)
+          ? 'X_RESULT_UNKNOWN'
+          : 'X_UNAVAILABLE',
+      message: 'X transport failed',
+    );
+  }
+  return (code: 'RUST_FRB_ERROR', message: error.toString());
 }
 
 /// Decode private image data outside the UI isolate. No URL or disk cache.
