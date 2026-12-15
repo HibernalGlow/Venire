@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide WidgetSpan;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_widget_board/venire_widget_board.dart';
@@ -328,5 +328,62 @@ void main() {
       reorderedKeys,
       equals(const [ValueKey('second'), ValueKey('first')]),
     );
+  });
+
+  testWidgets('2列窄屏下纵向缩放 4 列满宽小组件时保留 cols=4 不缩水为 2', (
+    tester,
+  ) async {
+    List<VenireWidgetPlacement>? updated;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: VenireTheme.build(brightness: Brightness.light),
+        home: Scaffold(
+          body: SizedBox(
+            width: 520,
+            child: VenireWidgetBoard(
+              slotKeyPrefix: 'slot_',
+              placements: const [
+                VenireWidgetPlacement(
+                  id: 'following_recommended_artists',
+                  span: WidgetSpan.full4x1,
+                  surfaceStyle: WidgetSurfaceStyle.transparent,
+                  chromeMode: WidgetChromeMode.ambient,
+                ),
+              ],
+              isEditing: true,
+              columns: 4,
+              cellHeight: 216,
+              spacing: 12,
+              onUpdatePlacements: (next) => updated = next,
+              onToggleEditing: () {},
+              itemBuilder: (context, scope, editControls) =>
+                  VenireWidgetCardShell(
+                    icon: Icons.people_outline_rounded,
+                    title: '推荐画师',
+                    accentRole: WidgetAccentRole.secondary,
+                    isEditing: scope.isEditing,
+                    useCardLayoutScope: true,
+                    editControls: editControls,
+                    child: const SizedBox.expand(),
+                  ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final handle = find.byType(CardResizeHandle);
+    expect(handle, findsOneWidget);
+
+    final gesture = await tester.startGesture(tester.getCenter(handle));
+    await gesture.moveBy(const Offset(0, 48));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(updated, isNotNull);
+    expect(updated!.single.span.cols, 4);
+    expect(updated!.single.customHeightDp, isNotNull);
   });
 }

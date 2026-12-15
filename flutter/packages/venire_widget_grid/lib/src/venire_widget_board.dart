@@ -744,7 +744,7 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
               (widget.fitContentHeight?.call(leader) ?? false)
           ? null
           : fractionalMainAxisCells,
-      logicalWidthSpan: rect.colSpan.clamp(1, metrics.columns),
+      logicalWidthSpan: leader.span.cols.clamp(1, 4),
       child: KeyedSubtree(
         key: ValueKey('${widget.slotKeyPrefix}${rect.id}'),
         child: Builder(

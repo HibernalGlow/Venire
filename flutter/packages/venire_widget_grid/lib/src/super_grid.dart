@@ -250,6 +250,7 @@ class SuperGridState extends State<SuperGrid> {
         preview != null &&
         item != null &&
         _resizeDelta.distance > 1) {
+      final originalLogicalSpan = item.logicalWidthSpan;
       var span = _widthSpan(item);
       if (_resizeDelta.dx.abs() > 1) {
         var distance = (preview.width - _widthForSpan(span, key)).abs();
@@ -270,6 +271,14 @@ class SuperGridState extends State<SuperGrid> {
             span = candidate;
           }
         }
+        if (originalLogicalSpan != null &&
+            originalLogicalSpan > widget.crossAxisCount &&
+            span == widget.crossAxisCount) {
+          span = originalLogicalSpan;
+        }
+      } else if (originalLogicalSpan != null &&
+          originalLogicalSpan > widget.crossAxisCount) {
+        span = originalLogicalSpan;
       }
       final maxSpan = widget.maxHeightSpan?.call(key) ?? 6;
       final height = _resizeDelta.dy.abs() > 1
