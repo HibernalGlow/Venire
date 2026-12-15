@@ -1,0 +1,21 @@
+name: venire_telegram_ui
+description: Standalone Material 3 Expressive Telegram UI package (Pingogram-inspired, backend-agnostic, reusing Venire shared packages).
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  venire_design_system: any
+  venire_shapes: any
+  venire_side_detail: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
