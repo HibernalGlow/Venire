@@ -60,6 +60,17 @@ mod tests {
         assert!(ids.contains(&"ptilo.bookmarks.inspect"));
         assert!(ids.contains(&"ptilo.bookmarks.organize"));
         assert!(ids.contains(&"ptilo.bookmarks.ops.rollback"));
+        assert!(ids.contains(&"ptilo.telegram.status"));
+        assert!(ids.contains(&"ptilo.telegram.login"));
+        assert!(ids.contains(&"ptilo.telegram.chats"));
+        assert!(ids.contains(&"ptilo.telegram.search"));
+        assert!(ids.contains(&"ptilo.telegram.history"));
+        assert!(ids.contains(&"ptilo.telegram.send"));
+        assert!(ids.contains(&"ptilo.x.capabilities"));
+        assert!(ids.contains(&"ptilo.x.session.import"));
+        assert!(ids.contains(&"ptilo.x.account"));
+        assert!(ids.contains(&"ptilo.x.search_posts"));
+        assert!(ids.contains(&"ptilo.x.action"));
         assert!(ids.contains(&"cross.search"));
         assert!(ids.contains(&"cross.library.scan"));
         assert!(ids.contains(&"cross.task.list"));
