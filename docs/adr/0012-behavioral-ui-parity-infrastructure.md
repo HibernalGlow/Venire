@@ -7,7 +7,7 @@
 
 静态截图（Visual Parity）只能验证单一时刻的渲染帧，无法覆盖 CMP → Flutter 迁移中最容易失真的动态维度：状态转换、手势响应、拖动阈值与中途反向、动画连续性与阻尼特性（如原版 Ptilo CMP 强制 `DampingRatioNoBouncy = 1.0f` 防负圆角过冲）以及组件生命周期。
 
-同时，Prisma 不再作为 `unified` 的独立顶级入口存在，其全 13 个站点适配器、创作者归档筛选、方言转译、MD5 去重与一键入池能力全部直接融入 Ptilo 工作区。
+同时，Prisma 不再作为 `unified` 的独立顶级入口存在。外站能力继续融入 Ptilo 工作区，后端运行时统一由 Ptilo Rust/FRB 提供，见 [ADR-0032](./0032-prisma-external-sites-through-ptilo-rust.md)。本 ADR 保留该产品入口决策，不作为 13 个站点运行时或视觉对等已验证的证据。
 
 ## 架构决策
 

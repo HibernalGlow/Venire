@@ -3,6 +3,8 @@
 > 所属合集：[Venire 架构决策记录（ADR）索引](README.md) · v1.0 定稿  
 > 适用仓库：`/Users/glow/Base/Code/Freya/Venire`
 
+> 历史决策：其中“Prisma 原生 Dart/Flutter 承担外站运行时”的条款已由 [ADR-0032](./0032-prisma-external-sites-through-ptilo-rust.md) 修订。`venire_source_contracts` 的共享契约及阅读器边界继续有效。
+
 - **状态**：已采纳（Q5-A、Q6-A、Q12）
 - **决策**：
   1. **统一内容源抽象**：在 `packages/venire_source_contracts` 定义统一的 `ContentSource`、`MediaWork`（区分 `singleImage`、`imageGallery`、`chapteredManga`、`novel`、`audioVideo`）与 `ProviderCapabilities`（`native` / `emulated` / `unsupported`）。

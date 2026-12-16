@@ -52,7 +52,7 @@ Flutter 新增 `PtiloSourceCapabilityRegistry`（启动时拉取并缓存），�
 - 气泡：`WorkspaceBubbleItem` 增加 `sourceId` 字段与来源角标；打开外部画师/标签池复用 `loadArtistWorkspace` 与 `artist.resolve`。
 
 ### D5 module_prisma 收敛
-`module_prisma` 降级为薄 UI：保留账号页、创作者列表/资料页（已迁至 venire_design_system 组件）；删除 `DartIoPrismaHttpTransport`、`PrismaQueryDialectTranslator`、`prisma_site_catalog` 演示数据，改经 `PtiloBackendRouter` 调 Rust RPC。ADR-0003 第 2 点（Prisma 走原生 Dart）由本设计与 ADR-0026 取代，需新增 ADR-0028 记录。
+`module_prisma` 收敛为薄 UI：保留账号页、创作者列表/资料页并复用 `venire_design_system` 组件；删除重复的 `DartIoPrismaHttpTransport`、`PrismaQueryDialectTranslator` 与 `prisma_site_catalog` 演示数据，Ptilo 运行时改经 `PtiloBackendRouter` 调 Rust RPC。只有在 app、Ptilo 源码和测试中的全部 live reference 均有可测替代后，才能从 app 与 Pub workspace 依赖图移除 `module_prisma`。不得删去 Pawchive cookie/password 登录、创作者管理或收藏同步行为。ADR-0003 第 2 点（Prisma 走原生 Dart）与相关历史条款由 [ADR-0032](../adr/0032-prisma-external-sites-through-ptilo-rust.md) 修订。
 
 ### D6 站点族差异
 | 族 | 特有处理 |

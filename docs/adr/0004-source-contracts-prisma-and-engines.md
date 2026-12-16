@@ -1,5 +1,7 @@
 # ADR-0004：统一图源协议、Prisma 与 Fushi 模块接入及权威引擎收敛
 
+> 历史决策：其中“Prisma 模块承担外站运行时”的条款已由 [ADR-0032](./0032-prisma-external-sites-through-ptilo-rust.md) 修订。共享来源契约及阅读器边界继续有效。
+
 - **状态**：已采纳（2026-12-03）
 
 ## 决策
