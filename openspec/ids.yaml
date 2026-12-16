@@ -7,6 +7,18 @@ updated: "2026-12-16"
 
 entries:
   # ---------- 根级共享契约 ----------
+  - id: screen.shared.creator_profile_workspace
+    capability: creator-profile-workspace
+    requirement: 创作者资料完整工作区
+    design: components.artist_workspace
+    owner: root
+    status: unknown
+    sources:
+      - flutter/packages/venire_design_system/lib/src/ui/venire_creator_profile_workspace.dart
+      - vendor/ptilo/flutter/lib/features/detail/ptilo_artist_workspace.dart
+      - vendor/ptilo/flutter/lib/features/x/ui/x_user_profile_view.dart
+    note: 公共完整资料页布局已规格化，组件接入与双页面行为仍待实现和验证。
+
   - id: contract.module.isolation
     capability: module-integration
     requirement: 四层隔离与模块禁横向依赖
@@ -192,6 +204,34 @@ entries:
       - bridges/ptilo_bridge/test/ptilo_telegram_frb_test.dart
     note: Rust-only 异步发送入口和结果未知错误映射已实现；未向真实会话发送消息。
 
+  - id: feature.ptilo.telegram_search_bubbles
+    capability: ptilo-telegram-search-bubbles
+    requirement: Telegram 搜索可保存为气泡
+    design: components.workspace_bubble
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - openspec/changes/add-ptilo-telegram-search-bubbles/specs/ptilo-telegram-search-bubbles/spec.md
+      - flutter/packages/venire_telegram_ui/lib/src/ui/telegram_chat_list_search_part.dart
+      - flutter/packages/venire_telegram_ui/lib/src/ui/telegram_conversation_pane.dart
+      - vendor/ptilo/flutter/lib/workspace/ptilo_workspace_search_bubbles.dart
+      - vendor/ptilo/flutter/test/sites-platforms/ptilo_telegram_search_bubbles_test.dart
+    note: Telegram 全局、频道及论坛会话搜索提供气泡保存入口；真实账号登录后的截图证据待核。
+
+  - id: behavior.ptilo.telegram_search_bubble_restore
+    capability: ptilo-telegram-search-bubbles
+    requirement: Telegram 搜索气泡恢复
+    design: components.workspace_bubble
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - openspec/changes/add-ptilo-telegram-search-bubbles/specs/ptilo-telegram-search-bubbles/spec.md
+      - vendor/ptilo/flutter/lib/features/detail/ptilo_bubble_workspace_host.dart
+      - vendor/ptilo/flutter/lib/features/telegram/ptilo_telegram_page.dart
+      - vendor/ptilo/flutter/lib/features/telegram/telegram_thread.dart
+      - vendor/ptilo/flutter/test/sites-platforms/ptilo_telegram_search_bubbles_test.dart
+    note: 气泡只存查询条件并按范围重新查询；真实账号授权恢复仍待验证。
+
   - id: screen.ptilo.telegram
     capability: ptilo-telegram-ui
     requirement: Telegram 站点入口与会话页面
@@ -270,6 +310,20 @@ entries:
       - flutter/modules/module_rossi/lib/module_rossi.dart
       - vendor/rossi/lib/page/comic_read/widgets/image/read_image_widget.dart
     note: 详情页的活动共享播放器会话通过单次领取信封交给 Reader。
+
+  - id: feature.media.external_reader_resource_lifecycle
+    capability: module-integration
+    requirement: 外部阅读器媒体会话维持来源资源有效
+    design: null
+    owner: root
+    status: source-inferred
+    sources:
+      - openspec/changes/fix-telegram-reader-image-handoff/specs/module-integration/spec.md
+      - flutter/packages/venire_contracts/lib/src/capability_request.dart
+      - flutter/modules/module_rossi/lib/module_rossi.dart
+      - vendor/rossi/lib/service/reader/external_reader_media.dart
+      - vendor/rossi/lib/page/comic_read/view/comic_read.dart
+    note: 外部媒体 Reader 会话关闭时通知来源释放临时资源；Telegram 真实账号运行仍待验证。
 
   - id: feature.media.detail_video_in_reader
     capability: module-integration

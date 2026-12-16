@@ -68,9 +68,3 @@ Ptilo 顶栏的云同步动作 SHALL 反映当前同步阶段。同步中 SHALL 
 #### Scenario: 尚无同步基线
 - **WHEN** 设备从未完成过云同步且不存在同步基线
 - **THEN** `pendingChanges` 返回 0，不把本地全部记录当作待上传
-
-## Out of Scope
-
-- WebDAV / GitHub 的网络传输、凭据和冲突策略。
-- 远端快照的清理或用户数据的批量修改。
-- 其他 Ptilo capability 的规格迁移。
