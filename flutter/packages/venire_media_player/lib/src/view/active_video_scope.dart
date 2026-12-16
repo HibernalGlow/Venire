@@ -361,6 +361,7 @@ class ActiveVideoScope {
   ValueListenable<ReaderVideoController?> get listenable => _controller;
 
   ReaderVideoController? get controller => _controller.value;
+  String? get mediaIdentity => _mediaIdentity;
 
   bool get hasTarget => _controller.value != null;
 

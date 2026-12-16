@@ -548,8 +548,13 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
           FilledButton.icon(
             key: const ValueKey('prisma_handoff_rossi_btn'),
             onPressed: () async {
-              final playbackHandoff = ActiveVideoScope.instance.export();
               final pageUrls = work.resolvedPageUrls.toList();
+              final activeIdentity = ActiveVideoScope.instance.mediaIdentity;
+              final belongsToWork = activeIdentity != null &&
+                  pageUrls.contains(activeIdentity);
+              final playbackHandoff = belongsToWork
+                  ? ActiveVideoScope.instance.export()
+                  : null;
               var initialPage = 0;
               if (playbackHandoff != null) {
                 initialPage = pageUrls.indexOf(playbackHandoff.mediaIdentity);
