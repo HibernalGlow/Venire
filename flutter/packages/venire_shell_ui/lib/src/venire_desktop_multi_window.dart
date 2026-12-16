@@ -59,6 +59,7 @@ void runVenireApp({
   Iterable<LocalizationsDelegate<dynamic>>? localizationsDelegates,
   GlobalKey<NavigatorState>? navigatorKey,
   Widget Function(Widget child)? primaryWindowWrapper,
+  Widget Function(String moduleId, Widget child)? moduleWindowWrapper,
   bool openAllDesktopWindowsOnStart = false,
 }) {
   WidgetsFlutterBinding.ensureInitialized();
@@ -97,6 +98,7 @@ void runVenireApp({
         localizationsDelegates: localizationsDelegates,
         navigatorKey: navigatorKey,
         primaryWindowWrapper: primaryWindowWrapper,
+        moduleWindowWrapper: moduleWindowWrapper,
         openAllModulesOnStart: openAllDesktopWindowsOnStart,
       ),
     );
@@ -226,6 +228,7 @@ class VenireDesktopMultiWindowApp extends StatefulWidget {
     this.localizationsDelegates,
     this.navigatorKey,
     this.primaryWindowWrapper,
+    this.moduleWindowWrapper,
     this.openAllModulesOnStart = false,
   });
 
@@ -253,6 +256,7 @@ class VenireDesktopMultiWindowApp extends StatefulWidget {
   final Iterable<LocalizationsDelegate<dynamic>>? localizationsDelegates;
   final GlobalKey<NavigatorState>? navigatorKey;
   final Widget Function(Widget child)? primaryWindowWrapper;
+  final Widget Function(String moduleId, Widget child)? moduleWindowWrapper;
   final bool openAllModulesOnStart;
 
   @override
@@ -659,6 +663,9 @@ class _VenireDesktopMultiWindowAppState
     );
     if (isPrimary && widget.primaryWindowWrapper != null) {
       windowContent = widget.primaryWindowWrapper!(windowContent);
+    }
+    if (widget.moduleWindowWrapper case final wrap?) {
+      windowContent = wrap(moduleId, windowContent);
     }
 
     return Window(
