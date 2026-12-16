@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart' as mui;
 import 'package:prism_ui/card_surface.dart' as prism_card_surface;
 import 'package:prism_ui/color.dart';
 import 'package:prism_ui/dialog.dart' as prism_dialog;
@@ -25,6 +26,15 @@ import 'venire_prism_bridge.dart';
 class VenireElasticPress extends StatelessWidget {
   static const ButtonStyle buttonStyle = ButtonStyle(
     splashFactory: NoSplash.splashFactory,
+    overlayColor: WidgetStateProperty<Color?>.fromMap(
+      <WidgetStatesConstraint, Color?>{
+        WidgetState.pressed: Colors.transparent,
+      },
+    ),
+  );
+
+  static const mui.ButtonStyle materialUiButtonStyle = mui.ButtonStyle(
+    splashFactory: mui.NoSplash.splashFactory,
     overlayColor: WidgetStateProperty<Color?>.fromMap(
       <WidgetStatesConstraint, Color?>{
         WidgetState.pressed: Colors.transparent,
