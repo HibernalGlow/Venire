@@ -48,11 +48,13 @@ fn social_media_and_interaction_state_round_trip_in_camel_case() {
             width: Some(1280),
             height: Some(720),
             duration_ms: Some(4_000),
+            ..Default::default()
         }],
         favorited: Some(true),
         favorite_count: Some(12),
         reply_count: Some(3),
         retweet_count: Some(4),
+        ..Default::default()
     };
     let value = serde_json::to_value(&post).unwrap();
     assert_eq!(value["authorHandle"], "artist");
@@ -77,6 +79,7 @@ fn social_media_and_interaction_state_round_trip_in_camel_case() {
         description: None,
         profile_image_url: Some("https://example.invalid/avatar.jpg".into()),
         following: Some(true),
+        ..Default::default()
     };
     let value = serde_json::to_value(&user).unwrap();
     assert_eq!(

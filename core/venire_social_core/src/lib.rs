@@ -10,8 +10,9 @@ pub mod session;
 pub mod transport;
 
 pub use models::{
-    XAction, XActionResult, XCapabilities, XMedia, XMediaKind, XPage, XPost, XUser,
-    XUserTimelineRequest,
+    XAction, XActionResult, XArticle, XAudioSpace, XBadgeCount, XBirdwatchNote, XCapabilities,
+    XDmMessage, XDmRoom, XList, XMedia, XMediaKind, XNotification, XPage, XPinnableTab, XPoll,
+    XPollChoice, XPost, XPostDetail, XTrend, XUser, XUserTimelineRequest,
 };
 pub use session::{
     EncryptedXSessionEnvelope, XCookieExportError, XRequestSession, XSessionBroker, XSessionError,

@@ -25,6 +25,30 @@ extension PtiloCoreClientExternalSitesExtensions on PtiloCoreClient {
     return const {};
   }
 
+  Future<Map<String, Object?>> loginPawchiveAccountRust({
+    required String username,
+    required String password,
+    String? baseUrl,
+  }) => _invokeExternalDataMap('pawchive.account_login', {
+    'engine': 'pawchive',
+    'sourceId': 'pawchive',
+    if (baseUrl != null && baseUrl.isNotEmpty) 'baseUrl': baseUrl,
+    'username': username,
+    'password': password,
+  });
+
+  Future<Map<String, Object?>> validatePawchiveAccountCookieRust({
+    required String cookie,
+    String username = '',
+    String? baseUrl,
+  }) => _invokeExternalDataMap('pawchive.account_validate', {
+    'engine': 'pawchive',
+    'sourceId': 'pawchive',
+    if (baseUrl != null && baseUrl.isNotEmpty) 'baseUrl': baseUrl,
+    'username': username,
+    'cookie': cookie,
+  });
+
   Future<Map<String, Object?>> searchExternalSiteRust({
     required String engine,
     String? sourceId,
@@ -66,6 +90,16 @@ extension PtiloCoreClientExternalSitesExtensions on PtiloCoreClient {
     if (proxyUrl != null && proxyUrl.isNotEmpty) 'proxyUrl': proxyUrl,
     if (imgHost != null && imgHost.isNotEmpty) 'imgHost': imgHost,
     if (fileHost != null && fileHost.isNotEmpty) 'fileHost': fileHost,
+  });
+
+  Future<Map<String, Object?>> benchmarkExternalSiteNetworkRust({
+    required String engine,
+    required String sourceId,
+    String? baseUrl,
+  }) => _invokeExternalDataMap('booru.network_benchmark', {
+    'engine': engine,
+    'sourceId': sourceId,
+    if (baseUrl != null && baseUrl.isNotEmpty) 'baseUrl': baseUrl,
   });
 
   Future<Map<String, Object?>> fetchExternalPostDetailRust({

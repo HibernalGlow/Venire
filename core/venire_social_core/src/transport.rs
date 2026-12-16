@@ -6,6 +6,7 @@ use crate::{
 };
 use async_trait::async_trait;
 use serde::Serialize;
+use serde_json::Value;
 use thiserror::Error;
 #[cfg(xsh_archive)]
 use zeroize::Zeroizing;
@@ -41,6 +42,8 @@ pub struct Request<'a> {
     value: &'a str,
     cursor: &'a str,
     limit: u16,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    extra: Option<&'a Value>,
 }
 
 impl<'a> Request<'a> {
@@ -60,8 +63,41 @@ impl<'a> Request<'a> {
         self.limit
     }
 
+    pub fn extra(&self) -> Option<&'a Value> {
+        self.extra
+    }
+
     pub fn is_write(&self) -> bool {
-        matches!(self.op, "like" | "unlike" | "follow" | "unfollow")
+        matches!(
+            self.op,
+            "like"
+                | "unlike"
+                | "retweet"
+                | "unretweet"
+                | "bookmark"
+                | "unbookmark"
+                | "deletePost"
+                | "notInterested"
+                | "publishPost"
+                | "uploadMedia"
+                | "createPoll"
+                | "follow"
+                | "unfollow"
+                | "block"
+                | "unblock"
+                | "mute"
+                | "unmute"
+                | "createList"
+                | "updateList"
+                | "deleteList"
+                | "listAddMember"
+                | "listRemoveMember"
+                | "dmSend"
+                | "dmDeleteMessage"
+                | "dmLeaveRoom"
+                | "dmCreateRoom"
+                | "dmMarkRead"
+        )
     }
 
     #[cfg(xsh_archive)]
@@ -76,11 +112,15 @@ pub trait XTransport: Send + Sync {
         "custom"
     }
     fn available(&self) -> bool;
+    /// True when the transport implements the full Flare XQT capability surface.
+    fn supports_extended(&self) -> bool {
+        false
+    }
     async fn execute(
         &self,
         session: &XRequestSession,
         request: Request<'_>,
-    ) -> Result<serde_json::Value, Error>;
+    ) -> Result<Value, Error>;
 }
 
 /// Preserve local session operations while no production X transport is linked.
@@ -93,11 +133,7 @@ impl XTransport for DisabledTransport {
     fn available(&self) -> bool {
         false
     }
-    async fn execute(
-        &self,
-        _: &XRequestSession,
-        _: Request<'_>,
-    ) -> Result<serde_json::Value, Error> {
+    async fn execute(&self, _: &XRequestSession, _: Request<'_>) -> Result<Value, Error> {
         Err(Error::Unavailable)
     }
 }
@@ -113,11 +149,7 @@ impl XTransport for Xsh {
     fn available(&self) -> bool {
         native::available()
     }
-    async fn execute(
-        &self,
-        session: &XRequestSession,
-        request: Request<'_>,
-    ) -> Result<serde_json::Value, Error> {
+    async fn execute(&self, session: &XRequestSession, request: Request<'_>) -> Result<Value, Error> {
         #[derive(Serialize)]
         struct Input<'a> {
             #[serde(flatten)]
@@ -137,8 +169,8 @@ impl XTransport for Xsh {
     }
 }
 #[cfg(xsh_archive)]
-fn decode(raw: &[u8]) -> Result<serde_json::Value, Error> {
-    let mut v: serde_json::Value = serde_json::from_slice(raw).map_err(|_| Error::Request)?;
+fn decode(raw: &[u8]) -> Result<Value, Error> {
+    let mut v: Value = serde_json::from_slice(raw).map_err(|_| Error::Request)?;
     Err(match v["error"].as_str() {
         None if !v["data"].is_null() => return Ok(v["data"].take()),
         Some("authentication_required") => Error::AuthenticationRequired,
@@ -173,6 +205,7 @@ impl<T: XTransport> XConnector<T> {
     pub fn capabilities(&self, reference: Option<&XSessionReference>) -> XCapabilities {
         let authenticated = reference.is_some_and(|r| self.broker.contains(r));
         let ready = authenticated && self.transport.available();
+        let ext = ready && self.transport.supports_extended();
         XCapabilities {
             platform: "x",
             authenticated,
@@ -183,17 +216,38 @@ impl<T: XTransport> XConnector<T> {
             following_timeline: ready,
             like: ready,
             follow: ready,
+            popular_timeline: ext,
+            bookmarks: ext,
+            liked_timeline: ext,
+            device_follow: ext,
+            tag_timeline: ext,
+            post_detail: ext,
+            compose: ext,
+            retweet: ext,
+            bookmark: ext,
+            delete_post: ext,
+            not_interested: ext,
+            block: ext,
+            mute: ext,
+            notifications: ext,
+            lists: ext,
+            direct_messages: ext,
+            discover: ext,
+            articles: ext,
+            polls: ext,
+            audio_spaces: ext,
         }
     }
 
-    async fn run(
+    async fn run_with_extra(
         &self,
         reference: &XSessionReference,
         op: &'static str,
         value: &str,
         cursor: Option<&str>,
         limit: u16,
-    ) -> Result<serde_json::Value, Error> {
+        extra: Option<&Value>,
+    ) -> Result<Value, Error> {
         let session = self
             .broker
             .resolve(reference)
@@ -204,13 +258,77 @@ impl<T: XTransport> XConnector<T> {
             || cursor.len() > 4096
             || cursor.chars().any(char::is_control)
             || value.len() > 2048
-            || (!matches!(op, "account" | "homeTimeline" | "followingTimeline") && value.is_empty())
-            || (!matches!(
-                op,
-                "account" | "searchPosts" | "searchUsers" | "homeTimeline" | "followingTimeline"
-            ) && !value
+        {
+            return Err(Error::InvalidArgument);
+        }
+        let allows_empty = matches!(
+            op,
+            "account"
+                | "homeTimeline"
+                | "followingTimeline"
+                | "popularTimeline"
+                | "bookmarkTimeline"
+                | "likedTimeline"
+                | "deviceFollowTimeline"
+                | "pinnableTabs"
+                | "discoverHashtags"
+                | "discoverUsers"
+                | "notifications"
+                | "badgeCount"
+                | "lists"
+                | "dmRooms"
+                | "fleets"
+                | "publishPost"
+                | "uploadMedia"
+                | "createPoll"
+                | "createList"
+                | "updateList"
+                | "notInterested"
+                | "dmSend"
+                | "dmMarkRead"
+                | "listAddMember"
+                | "listRemoveMember"
+        );
+        if !allows_empty && value.is_empty() {
+            return Err(Error::InvalidArgument);
+        }
+        let requires_numeric_id = matches!(
+            op,
+            "userTimeline"
+                | "userById"
+                | "userProfileTabs"
+                | "following"
+                | "followers"
+                | "postDetail"
+                | "postQuotes"
+                | "postRepostedBy"
+                | "article"
+                | "articleComments"
+                | "like"
+                | "unlike"
+                | "retweet"
+                | "unretweet"
+                | "bookmark"
+                | "unbookmark"
+                | "deletePost"
+                | "follow"
+                | "unfollow"
+                | "block"
+                | "unblock"
+                | "mute"
+                | "unmute"
+                | "listInfo"
+                | "listTimeline"
+                | "listMembers"
+                | "deleteList"
+                | "dmCreateRoom"
+                | "dmCanSend"
+                | "dmDeleteMessage"
+        );
+        if requires_numeric_id
+            && !value
                 .parse::<u64>()
-                .is_ok_and(|n| n > 0 && n.to_string() == value))
+                .is_ok_and(|n| n > 0 && n.to_string() == value)
         {
             return Err(Error::InvalidArgument);
         }
@@ -226,6 +344,7 @@ impl<T: XTransport> XConnector<T> {
                     value,
                     cursor,
                     limit,
+                    extra,
                 },
             )
             .await;
@@ -235,10 +354,23 @@ impl<T: XTransport> XConnector<T> {
         result
     }
 
+    async fn run(
+        &self,
+        reference: &XSessionReference,
+        op: &'static str,
+        value: &str,
+        cursor: Option<&str>,
+        limit: u16,
+    ) -> Result<Value, Error> {
+        self.run_with_extra(reference, op, value, cursor, limit, None)
+            .await
+    }
+
     pub async fn account(&self, r: &XSessionReference) -> Result<XUser, Error> {
         serde_json::from_value(self.run(r, "account", "", None, 1).await?)
             .map_err(|_| Error::Request)
     }
+
     pub async fn search_posts(
         &self,
         r: &XSessionReference,
@@ -248,6 +380,21 @@ impl<T: XTransport> XConnector<T> {
     ) -> Result<XPage<XPost>, Error> {
         posts(self.run(r, "searchPosts", query, cursor, limit).await?)
     }
+
+    pub async fn search_posts_with_extra(
+        &self,
+        r: &XSessionReference,
+        query: &str,
+        cursor: Option<&str>,
+        limit: u16,
+        extra: &Value,
+    ) -> Result<XPage<XPost>, Error> {
+        posts(
+            self.run_with_extra(r, "searchPosts", query, cursor, limit, Some(extra))
+                .await?,
+        )
+    }
+
     pub async fn user_timeline(
         &self,
         r: &XSessionReference,
@@ -257,6 +404,21 @@ impl<T: XTransport> XConnector<T> {
     ) -> Result<XPage<XPost>, Error> {
         posts(self.run(r, "userTimeline", user_id, cursor, limit).await?)
     }
+
+    pub async fn user_timeline_with_extra(
+        &self,
+        r: &XSessionReference,
+        user_id: &str,
+        cursor: Option<&str>,
+        limit: u16,
+        extra: &Value,
+    ) -> Result<XPage<XPost>, Error> {
+        posts(
+            self.run_with_extra(r, "userTimeline", user_id, cursor, limit, Some(extra))
+                .await?,
+        )
+    }
+
     pub async fn home_timeline(
         &self,
         r: &XSessionReference,
@@ -265,6 +427,7 @@ impl<T: XTransport> XConnector<T> {
     ) -> Result<XPage<XPost>, Error> {
         posts(self.run(r, "homeTimeline", "", cursor, limit).await?)
     }
+
     pub async fn following_timeline(
         &self,
         r: &XSessionReference,
@@ -273,6 +436,7 @@ impl<T: XTransport> XConnector<T> {
     ) -> Result<XPage<XPost>, Error> {
         posts(self.run(r, "followingTimeline", "", cursor, limit).await?)
     }
+
     pub async fn search_users(
         &self,
         r: &XSessionReference,
@@ -284,6 +448,21 @@ impl<T: XTransport> XConnector<T> {
         let users = serde_json::from_value(value["users"].take()).map_err(|_| Error::Request)?;
         Ok(page(users, &value))
     }
+
+    /// Execute any Flare-extended operation that returns structured JSON directly.
+    pub async fn call_extended(
+        &self,
+        r: &XSessionReference,
+        op: &'static str,
+        value: &str,
+        cursor: Option<&str>,
+        limit: u16,
+        extra: Option<&Value>,
+    ) -> Result<Value, Error> {
+        self.run_with_extra(r, op, value, cursor, limit, extra)
+            .await
+    }
+
     pub async fn action(
         &self,
         r: &XSessionReference,
@@ -293,8 +472,17 @@ impl<T: XTransport> XConnector<T> {
         let op = match action {
             XAction::Like => "like",
             XAction::Unlike => "unlike",
+            XAction::Retweet => "retweet",
+            XAction::Unretweet => "unretweet",
+            XAction::Bookmark => "bookmark",
+            XAction::Unbookmark => "unbookmark",
+            XAction::DeletePost => "deletePost",
             XAction::Follow => "follow",
             XAction::Unfollow => "unfollow",
+            XAction::Block => "block",
+            XAction::Unblock => "unblock",
+            XAction::Mute => "mute",
+            XAction::Unmute => "unmute",
         };
         let result = self.run(r, op, target_id, None, 1).await?;
         if result != true {
@@ -307,7 +495,7 @@ impl<T: XTransport> XConnector<T> {
     }
 }
 
-fn page<T>(items: Vec<T>, value: &serde_json::Value) -> XPage<T> {
+fn page<T>(items: Vec<T>, value: &Value) -> XPage<T> {
     XPage {
         items,
         next_cursor: value["cursor_bottom"]
@@ -317,7 +505,8 @@ fn page<T>(items: Vec<T>, value: &serde_json::Value) -> XPage<T> {
         source: "x".into(),
     }
 }
-fn posts(mut value: serde_json::Value) -> Result<XPage<XPost>, Error> {
+
+fn posts(mut value: Value) -> Result<XPage<XPost>, Error> {
     let posts = serde_json::from_value(value["tweets"].take()).map_err(|_| Error::Request)?;
     Ok(page(posts, &value))
 }

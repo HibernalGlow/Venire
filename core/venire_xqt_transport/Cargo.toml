@@ -1,0 +1,21 @@
+[package]
+name = "venire_xqt_transport"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "GPL-3.0-or-later"
+description = "Pure-Rust X (Twitter) transport mirroring Flare's social/xqt architecture 1:1 for Venire."
+
+[dependencies]
+async-trait = "0.1"
+base64 = "0.22"
+rand = "0.9"
+reqwest = { version = "0.13", default-features = false, features = ["json", "form", "http2", "rustls", "socks", "stream", "query"] }
+ring = "0.17"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+tokio = { version = "1.44", features = ["macros", "rt", "sync", "time"] }
+url = "2"
+uuid = { version = "1.11", features = ["v4"] }
+venire_social_core = { path = "../venire_social_core", default-features = false }

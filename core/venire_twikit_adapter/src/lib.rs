@@ -114,6 +114,7 @@ pub fn to_user(user: &User) -> Result<XUser> {
         ]
         .into_iter()
         .find_map(|path| user.raw.pointer(path).and_then(Value::as_bool)),
+        ..Default::default()
     })
 }
 
@@ -177,6 +178,7 @@ fn media(raw: &Value) -> Result<Vec<XMedia>> {
                         duration_ms: item
                             .pointer("/video_info/duration_millis")
                             .and_then(Value::as_i64),
+                        ..Default::default()
                     })
                 })
                 .collect();
@@ -241,5 +243,6 @@ pub fn to_post(tweet: &Tweet) -> Result<XPost> {
         favorite_count: tweet.favorite_count(),
         reply_count: tweet.reply_count(),
         retweet_count: tweet.retweet_count(),
+        ..Default::default()
     })
 }

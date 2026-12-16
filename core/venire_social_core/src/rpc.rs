@@ -27,6 +27,7 @@ impl Default for XService {
         Self::new(DisabledTransport)
     }
 }
+
 impl<T: XTransport> XService<T> {
     pub fn new(transport: T) -> Self {
         Self {
@@ -34,12 +35,14 @@ impl<T: XTransport> XService<T> {
             pending: Mutex::default(),
         }
     }
+
     pub async fn dispatch(&self, method: &str, p: &Value) -> Value {
         match self.handle(method, p).await {
             Ok(data) => json!({"ok":true,"data":data}),
             Err(err) => error_payload(err),
         }
     }
+
     async fn handle(&self, method: &str, p: &Value) -> Result<Value, Error> {
         let session = p["sessionRef"]
             .as_str()
@@ -52,7 +55,7 @@ impl<T: XTransport> XService<T> {
                 v["os"] = json!(std::env::consts::OS);
                 v["transport"] = json!(self.connector.transport_name());
                 v["available"] = json!(self.connector.transport_available());
-                v["abi"] = json!(1);
+                v["abi"] = json!(2);
                 return Ok(v);
             }
             "x.session.importBrowserJson" => {
@@ -94,16 +97,7 @@ impl<T: XTransport> XService<T> {
                     .is_some_and(|tx| tx.send(()).is_ok());
                 return Ok(json!({"cancelled":cancelled}));
             }
-            "x.account"
-            | "x.searchPosts"
-            | "x.searchUsers"
-            | "x.userTimeline"
-            | "x.homeTimeline"
-            | "x.followingTimeline"
-            | "x.like"
-            | "x.unlike"
-            | "x.follow"
-            | "x.unfollow" => {}
+            m if is_supported_query_method(m) => {}
             _ => return Err(Error::Unsupported),
         }
         let session = session.ok_or(Error::AuthenticationRequired)?;
@@ -132,9 +126,9 @@ impl<T: XTransport> XService<T> {
         let _cleanup = Cleanup(&self.pending, id);
         tokio::select! {
             biased;
-            result=task=>result,
-            _=rx=>Err(if matches!(method,"x.like"|"x.unlike"|"x.follow"|"x.unfollow"){Error::ResultUnknown}else{Error::Cancelled}),
-            _=tokio::time::sleep(timeout)=>Err(timeout_error(is_write)),
+            result = task => result,
+            _ = rx => Err(if is_write { Error::ResultUnknown } else { Error::Cancelled }),
+            _ = tokio::time::sleep(timeout) => Err(timeout_error(is_write)),
         }
     }
 
@@ -155,20 +149,148 @@ impl<T: XTransport> XService<T> {
         };
         Ok(match method {
             "x.account" => json!(c.account(r).await?),
-            "x.searchPosts" => json!(c.search_posts(r, query, cursor, limit).await?),
+            "x.searchPosts" => {
+                if p.get("product").is_some() {
+                    json!(c.search_posts_with_extra(r, query, cursor, limit, p).await?)
+                } else {
+                    json!(c.search_posts(r, query, cursor, limit).await?)
+                }
+            }
             "x.searchUsers" => json!(c.search_users(r, query, cursor, limit).await?),
-            "x.userTimeline" => json!(
-                c.user_timeline(r, p["userId"].as_str().unwrap_or_default(), cursor, limit)
-                    .await?
-            ),
+            "x.userTimeline" => {
+                let uid = p["userId"].as_str().unwrap_or_default();
+                if p.get("tab").is_some() {
+                    json!(c.user_timeline_with_extra(r, uid, cursor, limit, p).await?)
+                } else {
+                    json!(c.user_timeline(r, uid, cursor, limit).await?)
+                }
+            }
             "x.homeTimeline" => json!(c.home_timeline(r, cursor, limit).await?),
             "x.followingTimeline" => json!(c.following_timeline(r, cursor, limit).await?),
+            "x.popularTimeline" => c.call_extended(r, "popularTimeline", "", cursor, limit, Some(p)).await?,
+            "x.bookmarkTimeline" => c.call_extended(r, "bookmarkTimeline", "", cursor, limit, Some(p)).await?,
+            "x.likedTimeline" => {
+                let uid = p["userId"].as_str().unwrap_or_default();
+                c.call_extended(r, "likedTimeline", uid, cursor, limit, Some(p)).await?
+            }
+            "x.deviceFollowTimeline" => c.call_extended(r, "deviceFollowTimeline", "", cursor, limit, Some(p)).await?,
+            "x.pinnableTabs" => c.call_extended(r, "pinnableTabs", "", None, limit, Some(p)).await?,
+            "x.tagTimeline" => {
+                let tag = p["tag"].as_str().unwrap_or_default();
+                c.call_extended(r, "tagTimeline", tag, cursor, limit, Some(p)).await?
+            }
+            "x.listTimeline" => {
+                let list_id = p["listId"].as_str().unwrap_or_default();
+                c.call_extended(r, "listTimeline", list_id, cursor, limit, Some(p)).await?
+            }
+            "x.postDetail" => {
+                let post_id = p["postId"].as_str().unwrap_or_default();
+                c.call_extended(r, "postDetail", post_id, cursor, limit, Some(p)).await?
+            }
+            "x.postQuotes" => {
+                let post_id = p["postId"].as_str().unwrap_or_default();
+                c.call_extended(r, "postQuotes", post_id, cursor, limit, Some(p)).await?
+            }
+            "x.postRepostedBy" => {
+                let post_id = p["postId"].as_str().unwrap_or_default();
+                c.call_extended(r, "postRepostedBy", post_id, cursor, limit, Some(p)).await?
+            }
+            "x.article" => {
+                let post_id = p["postId"].as_str().unwrap_or_default();
+                c.call_extended(r, "article", post_id, None, 1, Some(p)).await?
+            }
+            "x.articleComments" => {
+                let post_id = p["postId"].as_str().unwrap_or_default();
+                c.call_extended(r, "articleComments", post_id, cursor, limit, Some(p)).await?
+            }
+            "x.audioSpace" => {
+                let space_id = p["spaceId"].as_str().unwrap_or_default();
+                c.call_extended(r, "audioSpace", space_id, None, 1, Some(p)).await?
+            }
+            "x.fleets" => c.call_extended(r, "fleets", "", None, limit, Some(p)).await?,
+            "x.userById" => {
+                let uid = p["userId"].as_str().unwrap_or_default();
+                c.call_extended(r, "userById", uid, None, 1, Some(p)).await?
+            }
+            "x.userByHandle" => {
+                let handle = p["handle"].as_str().unwrap_or_default();
+                c.call_extended(r, "userByHandle", handle, None, 1, Some(p)).await?
+            }
+            "x.userProfileTabs" => {
+                let uid = p["userId"].as_str().unwrap_or_default();
+                c.call_extended(r, "userProfileTabs", uid, None, 1, Some(p)).await?
+            }
+            "x.following" => {
+                let uid = p["userId"].as_str().unwrap_or_default();
+                c.call_extended(r, "following", uid, cursor, limit, Some(p)).await?
+            }
+            "x.followers" => {
+                let uid = p["userId"].as_str().unwrap_or_default();
+                c.call_extended(r, "followers", uid, cursor, limit, Some(p)).await?
+            }
+            "x.discoverHashtags" => c.call_extended(r, "discoverHashtags", "", None, limit, Some(p)).await?,
+            "x.discoverUsers" => c.call_extended(r, "discoverUsers", "", None, limit, Some(p)).await?,
+            "x.notifications" => c.call_extended(r, "notifications", "", cursor, limit, Some(p)).await?,
+            "x.badgeCount" => c.call_extended(r, "badgeCount", "", None, 1, Some(p)).await?,
+            "x.lists" => c.call_extended(r, "lists", "", cursor, limit, Some(p)).await?,
+            "x.listInfo" => {
+                let list_id = p["listId"].as_str().unwrap_or_default();
+                c.call_extended(r, "listInfo", list_id, None, 1, Some(p)).await?
+            }
+            "x.createList" => c.call_extended(r, "createList", "", None, 1, Some(p)).await?,
+            "x.updateList" => c.call_extended(r, "updateList", "", None, 1, Some(p)).await?,
+            "x.deleteList" => {
+                let list_id = p["listId"].as_str().unwrap_or_default();
+                c.call_extended(r, "deleteList", list_id, None, 1, Some(p)).await?
+            }
+            "x.listMembers" => {
+                let list_id = p["listId"].as_str().unwrap_or_default();
+                c.call_extended(r, "listMembers", list_id, cursor, limit, Some(p)).await?
+            }
+            "x.listAddMember" => c.call_extended(r, "listAddMember", "", None, 1, Some(p)).await?,
+            "x.listRemoveMember" => c.call_extended(r, "listRemoveMember", "", None, 1, Some(p)).await?,
+            "x.dmRooms" => c.call_extended(r, "dmRooms", "", cursor, limit, Some(p)).await?,
+            "x.dmMessages" => {
+                let room_id = p["roomId"].as_str().unwrap_or_default();
+                c.call_extended(r, "dmMessages", room_id, cursor, limit, Some(p)).await?
+            }
+            "x.dmSend" => c.call_extended(r, "dmSend", "", None, 1, Some(p)).await?,
+            "x.dmDeleteMessage" => {
+                let msg_id = p["messageId"].as_str().unwrap_or_default();
+                c.call_extended(r, "dmDeleteMessage", msg_id, None, 1, Some(p)).await?
+            }
+            "x.dmLeaveRoom" => {
+                let room_id = p["roomId"].as_str().unwrap_or_default();
+                c.call_extended(r, "dmLeaveRoom", room_id, None, 1, Some(p)).await?
+            }
+            "x.dmCreateRoom" => {
+                let uid = p["userId"].as_str().unwrap_or_default();
+                c.call_extended(r, "dmCreateRoom", uid, None, 1, Some(p)).await?
+            }
+            "x.dmCanSend" => {
+                let uid = p["userId"].as_str().unwrap_or_default();
+                c.call_extended(r, "dmCanSend", uid, None, 1, Some(p)).await?
+            }
+            "x.dmMarkRead" => c.call_extended(r, "dmMarkRead", "", None, 1, Some(p)).await?,
+            "x.publishPost" => c.call_extended(r, "publishPost", "", None, 1, Some(p)).await?,
+            "x.uploadMedia" => c.call_extended(r, "uploadMedia", "", None, 1, Some(p)).await?,
+            "x.createPoll" => c.call_extended(r, "createPoll", "", None, 1, Some(p)).await?,
+            "x.notInterested" => c.call_extended(r, "notInterested", "", None, 1, Some(p)).await?,
             _ => {
                 let action = match method {
                     "x.like" => XAction::Like,
                     "x.unlike" => XAction::Unlike,
+                    "x.retweet" => XAction::Retweet,
+                    "x.unretweet" => XAction::Unretweet,
+                    "x.bookmark" => XAction::Bookmark,
+                    "x.unbookmark" => XAction::Unbookmark,
+                    "x.deletePost" => XAction::DeletePost,
                     "x.follow" => XAction::Follow,
                     "x.unfollow" => XAction::Unfollow,
+                    "x.block" => XAction::Block,
+                    "x.unblock" => XAction::Unblock,
+                    "x.mute" => XAction::Mute,
+                    "x.unmute" => XAction::Unmute,
                     _ => return Err(Error::Unsupported),
                 };
                 let target = p["targetId"].as_str().ok_or(Error::InvalidArgument)?;
@@ -179,8 +301,106 @@ impl<T: XTransport> XService<T> {
         })
     }
 }
+
+fn is_supported_query_method(method: &str) -> bool {
+    matches!(
+        method,
+        "x.account"
+            | "x.searchPosts"
+            | "x.searchUsers"
+            | "x.userTimeline"
+            | "x.homeTimeline"
+            | "x.followingTimeline"
+            | "x.popularTimeline"
+            | "x.bookmarkTimeline"
+            | "x.likedTimeline"
+            | "x.deviceFollowTimeline"
+            | "x.pinnableTabs"
+            | "x.tagTimeline"
+            | "x.listTimeline"
+            | "x.postDetail"
+            | "x.postQuotes"
+            | "x.postRepostedBy"
+            | "x.article"
+            | "x.articleComments"
+            | "x.audioSpace"
+            | "x.fleets"
+            | "x.userById"
+            | "x.userByHandle"
+            | "x.userProfileTabs"
+            | "x.following"
+            | "x.followers"
+            | "x.discoverHashtags"
+            | "x.discoverUsers"
+            | "x.notifications"
+            | "x.badgeCount"
+            | "x.lists"
+            | "x.listInfo"
+            | "x.createList"
+            | "x.updateList"
+            | "x.deleteList"
+            | "x.listMembers"
+            | "x.listAddMember"
+            | "x.listRemoveMember"
+            | "x.dmRooms"
+            | "x.dmMessages"
+            | "x.dmSend"
+            | "x.dmDeleteMessage"
+            | "x.dmLeaveRoom"
+            | "x.dmCreateRoom"
+            | "x.dmCanSend"
+            | "x.dmMarkRead"
+            | "x.publishPost"
+            | "x.uploadMedia"
+            | "x.createPoll"
+            | "x.notInterested"
+            | "x.like"
+            | "x.unlike"
+            | "x.retweet"
+            | "x.unretweet"
+            | "x.bookmark"
+            | "x.unbookmark"
+            | "x.deletePost"
+            | "x.follow"
+            | "x.unfollow"
+            | "x.block"
+            | "x.unblock"
+            | "x.mute"
+            | "x.unmute"
+    )
+}
+
 fn is_write_method(method: &str) -> bool {
-    matches!(method, "x.like" | "x.unlike" | "x.follow" | "x.unfollow")
+    matches!(
+        method,
+        "x.like"
+            | "x.unlike"
+            | "x.retweet"
+            | "x.unretweet"
+            | "x.bookmark"
+            | "x.unbookmark"
+            | "x.deletePost"
+            | "x.notInterested"
+            | "x.publishPost"
+            | "x.uploadMedia"
+            | "x.createPoll"
+            | "x.follow"
+            | "x.unfollow"
+            | "x.block"
+            | "x.unblock"
+            | "x.mute"
+            | "x.unmute"
+            | "x.createList"
+            | "x.updateList"
+            | "x.deleteList"
+            | "x.listAddMember"
+            | "x.listRemoveMember"
+            | "x.dmSend"
+            | "x.dmDeleteMessage"
+            | "x.dmLeaveRoom"
+            | "x.dmCreateRoom"
+            | "x.dmMarkRead"
+    )
 }
 
 fn timeout_error(is_write: bool) -> Error {
@@ -198,12 +418,14 @@ impl Drop for Cleanup<'_> {
         self.0.lock().unwrap().remove(self.1);
     }
 }
+
 fn request_id(p: &Value) -> Result<&str, Error> {
     p["requestId"]
         .as_str()
         .filter(|s| !s.trim().is_empty() && s.len() <= 128)
         .ok_or(Error::InvalidArgument)
 }
+
 pub fn error_payload(err: Error) -> Value {
     let code = match err {
         Error::AuthenticationRequired => "X_AUTHENTICATION_REQUIRED",
