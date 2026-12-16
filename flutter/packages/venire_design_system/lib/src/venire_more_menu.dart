@@ -38,6 +38,7 @@ class VenireMoreMenuItem {
     this.key,
     required this.label,
     this.icon,
+    this.glyph,
     this.leading,
     this.subtitle,
     this.detail,
@@ -52,6 +53,7 @@ class VenireMoreMenuItem {
   final Key? key;
   final String label;
   final IconData? icon;
+  final Glyph? glyph;
   final Widget? leading;
   final String? subtitle;
   final String? detail;
@@ -124,7 +126,9 @@ prism_popup.PopupMenuItem _prismMenuItem(VenireMoreMenuItem item) =>
       label: item.label,
       detail: item.detail,
       subtitle: item.subtitle,
-      glyph: item.icon == null ? null : VenireGlyphs.resolve(item.icon!)?.glyph,
+      glyph:
+          item.glyph ??
+          (item.icon == null ? null : VenireGlyphs.resolve(item.icon!)?.glyph),
       onPressed: item.onPressed,
       danger: item.danger,
       checked: item.checked,
@@ -444,6 +448,9 @@ class _VenireMoreMenuRow extends StatelessWidget {
                   data: IconThemeData(size: _kItemIconSize, color: fg),
                   child: item.leading!,
                 ),
+                const SizedBox(width: 12),
+              ] else if (item.glyph != null) ...[
+                GlyphIcon(item.glyph!, size: _kItemIconSize, color: fg),
                 const SizedBox(width: 12),
               ] else if (item.icon != null) ...[
                 VenireAutoGlyphIcon.fromIconData(item.icon, size: _kItemIconSize, color: fg),
