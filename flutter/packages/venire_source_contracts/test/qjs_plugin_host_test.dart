@@ -13,7 +13,7 @@ final class _FakeQjsHost implements VenireQjsPluginHost {
   bool available = true;
   int ensureBundleCalls = 0;
   final List<String> installedBundles = [];
-  final List<({String runtimeName, String sourceId, String fnPath, Map<String, Object?> args})> calls = [];
+  final List<({String runtimeName, String sourceId, String fnPath, Map<String, Object?> args, Map<String, Object?>? siteNetworkProfile})> calls = [];
 
   @override
   Future<VenireQjsBundleInstallResult> ensureBundle({
@@ -35,6 +35,7 @@ final class _FakeQjsHost implements VenireQjsPluginHost {
     required String fnPath,
     required Map<String, Object?> args,
     Map<String, Object?> extern = const {},
+    Map<String, Object?>? siteNetworkProfile,
     String taskGroupKey = '',
   }) async {
     calls.add((
@@ -42,6 +43,7 @@ final class _FakeQjsHost implements VenireQjsPluginHost {
       sourceId: sourceId,
       fnPath: fnPath,
       args: args,
+      siteNetworkProfile: siteNetworkProfile,
     ));
     return <String, Object?>{
       'items': [
@@ -103,6 +105,10 @@ void main() {
         sourceId: 'booru.danbooru',
         fnPath: 'search',
         args: const {'query': 'cat', 'page': 1},
+        siteNetworkProfile: const {
+          'sourceId': 'danbooru',
+          'mode': 'rust_rhttp_direct',
+        },
       ),
       siteRegistry.invokeSite(
         sourceId: 'danbooru',
@@ -114,6 +120,7 @@ void main() {
     expect(host.ensureBundleCalls, 1);
     expect(host.installedBundles, ['test_site_danbooru::test.danbooru@1.0.0']);
     expect(host.calls.length, 2);
+    expect(host.calls.first.siteNetworkProfile?['mode'], 'rust_rhttp_direct');
     expect(results[0]?['hasNextPage'], isTrue);
     expect(results[1]?['hasNextPage'], isTrue);
 

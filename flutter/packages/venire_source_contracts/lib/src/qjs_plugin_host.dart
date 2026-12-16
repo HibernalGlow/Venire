@@ -39,6 +39,7 @@ abstract interface class VenireQjsPluginHost {
     required String fnPath,
     required Map<String, Object?> args,
     Map<String, Object?> extern = const {},
+    Map<String, Object?>? siteNetworkProfile,
     String taskGroupKey = '',
   });
 
@@ -235,6 +236,7 @@ final class VenireQjsSitePluginRegistry {
     required String fnPath,
     required Map<String, Object?> args,
     Map<String, Object?> extern = const {},
+    Map<String, Object?>? siteNetworkProfile,
     String taskGroupKey = '',
   }) async {
     final plugin = bySourceId(sourceId);
@@ -247,6 +249,7 @@ final class VenireQjsSitePluginRegistry {
       fnPath: fnPath,
       args: args,
       extern: extern,
+      siteNetworkProfile: siteNetworkProfile,
       taskGroupKey: taskGroupKey,
     );
   }

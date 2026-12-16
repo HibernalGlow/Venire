@@ -155,12 +155,30 @@ android {
     }
 
     val libcppJniLibsDir = layout.buildDirectory.dir("generated/libcppJniLibs")
+    val ptiloAndroidBindingsDir = layout.buildDirectory.dir("generated/ptiloAndroidBindings")
+    val preparePtiloAndroidBindings = tasks.register("preparePtiloAndroidBindings") {
+        val source = project.file("../../../../../vendor/ptilo/rust/bindings/ptilo-uniffi/generated/jvmMain/kotlin")
+        inputs.dir(source)
+        outputs.dir(ptiloAndroidBindingsDir)
+        doLast {
+            val destination = ptiloAndroidBindingsDir.get().asFile
+            destination.deleteRecursively()
+            source.copyRecursively(destination, overwrite = true)
+            destination.walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { file ->
+                file.writeText(file.readText().replace("public actual ", "public "))
+            }
+        }
+    }
 
     sourceSets {
         getByName("main") {
             // UniFFI 生成的 Rust 绑定（非 CMP 业务代码）：供平台薄壳 PtiloAndroidTls 初始化 TLS/SQLite。
-            kotlin.srcDir("../../../../../vendor/ptilo/rust/bindings/ptilo-uniffi/generated/commonMain/kotlin")
-            kotlin.srcDir("../../../../../vendor/ptilo/rust/bindings/ptilo-uniffi/generated/androidMain/kotlin")
+            kotlin.srcDir(ptiloAndroidBindingsDir.get().asFile)
+            tasks.configureEach {
+                if (name == "compileReleaseKotlin" || name == "compileDebugKotlin") {
+                    dependsOn(preparePtiloAndroidBindings)
+                }
+            }
             jniLibs.srcDir(libcppJniLibsDir.get().asFile)
             jniLibs.srcDir(ptiloRustJniLibsDir.get().asFile)
         }
@@ -229,6 +247,7 @@ dependencies {
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    implementation("org.jetbrains.kotlinx:atomicfu:0.26.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.0")
     // Android 离线翻译（ML Kit）：语言包按需下载，不随 APK 打包
     implementation("com.google.mlkit:translate:17.0.3")

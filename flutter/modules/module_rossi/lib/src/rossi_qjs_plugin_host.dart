@@ -64,10 +64,16 @@ final class RossiQjsPluginHost implements VenireQjsPluginHost {
     required String fnPath,
     required Map<String, Object?> args,
     Map<String, Object?> extern = const {},
+    Map<String, Object?>? siteNetworkProfile,
     String taskGroupKey = '',
   }) async {
     await ensureRuntimeReady?.call();
-    final payload = <String, Object?>{...args, 'extern': extern};
+    final payload = <String, Object?>{
+      ...args,
+      'extern': extern,
+      if (siteNetworkProfile != null)
+        '__ptiloSiteNetworkProfile': siteNetworkProfile,
+    };
     final QjsCallResult result;
     try {
       result = await qjsTaskCall(

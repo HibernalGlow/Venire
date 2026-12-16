@@ -181,45 +181,54 @@ Widget buildUnifiedApp({
   // 后台通知（如云端覆盖本地设置）没有调用点上下文，回落到根导航。
   VenireNotifyGateway.instance.rootContext =
       () => _unifiedNavigatorKey.currentState?.overlay?.context;
-  final app = VenireWindowChromeHost(
-    style: titleBarStyle,
-    child: VenireScreenshotHost(
-      child: PtiloLocaleHost(
-        builder: (_, locale) => _FreyaAndroidPermissionPrompt(
+  final screenshotApp = VenireScreenshotHost(
+    child: PtiloLocaleHost(
+      builder: (_, locale) => _FreyaAndroidPermissionPrompt(
+        navigatorKey: _unifiedNavigatorKey,
+        child: VenireApp(
           navigatorKey: _unifiedNavigatorKey,
-          child: VenireApp(
-            navigatorKey: _unifiedNavigatorKey,
-            title: 'Venire',
-            preferredEntryModuleId: entry,
-            androidTaskModuleId: taskModuleId,
-            modules: modules,
-            embeddedModules: embeddedModules,
-            initialPreset: savedAppearance.preset,
-            initialThemePackId: savedAppearance.themePackId,
-            initialThemeMode: savedAppearance.themeMode,
-            amoledBlack: savedAppearance.amoledBlack,
-            initialUseDynamicColor: savedAppearance.useDynamicColor,
-            initialMotionTier: savedAppearance.motionTier,
-            initialRefreshStyle: savedAppearance.refreshStyle,
-            onPresetChanged: ptiloModule.settingsStore.persistShellPreset,
-            onThemePackIdChanged:
-                ptiloModule.settingsStore.persistShellThemePackId,
-            onThemeModeChanged: ptiloModule.settingsStore.persistShellThemeMode,
-            onAmoledBlackChanged:
-                ptiloModule.settingsStore.persistShellAmoledBlack,
-            onUseDynamicColorChanged:
-                ptiloModule.settingsStore.persistShellUseDynamicColor,
-            onMotionTierChanged: ptiloModule.settingsStore.persistShellMotionTier,
-            onRefreshStyleChanged:
-                ptiloModule.settingsStore.persistShellRefreshStyle,
-            locale: locale,
-            supportedLocales: PtiloLocaleHost.supportedLocales,
-            // 保留 SDK 委托，兼容现有 Flutter 分发工具链。
-            // ignore: deprecated_member_use
-            localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          ),
+          title: 'Venire',
+          preferredEntryModuleId: entry,
+          androidTaskModuleId: taskModuleId,
+          modules: modules,
+          embeddedModules: embeddedModules,
+          initialPreset: savedAppearance.preset,
+          initialThemePackId: savedAppearance.themePackId,
+          initialThemeMode: savedAppearance.themeMode,
+          amoledBlack: savedAppearance.amoledBlack,
+          initialUseDynamicColor: savedAppearance.useDynamicColor,
+          initialMotionTier: savedAppearance.motionTier,
+          initialRefreshStyle: savedAppearance.refreshStyle,
+          onPresetChanged: ptiloModule.settingsStore.persistShellPreset,
+          onThemePackIdChanged:
+              ptiloModule.settingsStore.persistShellThemePackId,
+          onThemeModeChanged: ptiloModule.settingsStore.persistShellThemeMode,
+          onAmoledBlackChanged:
+              ptiloModule.settingsStore.persistShellAmoledBlack,
+          onUseDynamicColorChanged:
+              ptiloModule.settingsStore.persistShellUseDynamicColor,
+          onMotionTierChanged: ptiloModule.settingsStore.persistShellMotionTier,
+          onRefreshStyleChanged:
+              ptiloModule.settingsStore.persistShellRefreshStyle,
+          locale: locale,
+          supportedLocales: PtiloLocaleHost.supportedLocales,
+          // 保留 SDK 委托，兼容现有 Flutter 分发工具链。
+          // ignore: deprecated_member_use
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
         ),
       ),
+    ),
+  );
+  final app = ListenableBuilder(
+    listenable: ptiloModule.settingsStore,
+    child: screenshotApp,
+    builder: (_, child) => VenireWindowChromeHost(
+      style: titleBarStyle,
+      sidebarMaterialEnabled: ptiloModule.settingsStore.boolValue(
+        'appearance.sidebarMaterial',
+        false,
+      ),
+      child: child!,
     ),
   );
   if (preferences == null) return app;
@@ -256,10 +265,8 @@ Widget buildUnifiedMultiWindowApp({
   );
   VenireNotifyGateway.instance.rootContext =
       () => _unifiedNavigatorKey.currentState?.overlay?.context;
-  final app = VenireWindowChromeHost(
-    style: titleBarStyle,
-    child: PtiloLocaleHost(
-      builder: (_, locale) => VenireDesktopMultiWindowApp(
+  final app = PtiloLocaleHost(
+    builder: (_, locale) => VenireDesktopMultiWindowApp(
         navigatorKey: _unifiedNavigatorKey,
         title: 'Venire',
         preferredEntryModuleId: entry,
@@ -287,8 +294,21 @@ Widget buildUnifiedMultiWindowApp({
         // ignore: deprecated_member_use
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         primaryWindowWrapper: (child) => VenireScreenshotHost(child: child),
+        moduleWindowWrapper: (moduleId, child) => ListenableBuilder(
+          listenable: ptiloModule.settingsStore,
+          child: child,
+          builder: (_, child) => VenireWindowChromeHost(
+            style: titleBarStyle,
+            sidebarMaterialEnabled:
+                moduleId == 'ptilo' &&
+                ptiloModule.settingsStore.boolValue(
+                  'appearance.sidebarMaterial',
+                  false,
+                ),
+            child: child!,
+          ),
+        ),
       ),
-    ),
   );
   if (preferences == null) return app;
   return VenireHostSettings(
