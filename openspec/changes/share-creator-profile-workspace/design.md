@@ -19,6 +19,7 @@
 
 - 新增 `VenireCreatorProfileWorkspace`，将页面框架作为完整组件管理 Scaffold/安全区、返回与标题行、资料头部、标签条和滚动主体。接口接收资料展示字段、头部动作、标签选项以及当前标签内容构建器。
 - 页面保留各自的数据状态和副作用。Ptilo 画师页由既有 artist controller 生成头像、数据、标签和 sliver 内容；X 页面由 `XUserPresenter` 生成用户头部、标签及帖子列表。
+- Ptilo 画师 controller 保存插画页的 `nextCursor` 并追加去重后的下一页；滚动加载沿用 `PtiloRecommendationPaging`，首屏内容不足以滚动时仍显示显式加载按钮。
 - `VenireCreatorPageHost` 继续仅承担创作者页路由注册，不将它扩展成布局组件，避免混淆调度和 UI 所有权。
 - 选择完整框架组件作为复用边界；只共享头部/标签等零件会继续让页面各自维护外层结构。另一个备选是把整个业务画师页搬入公共包，这会让公共层依赖 Ptilo 数据及状态，违反包边界。
 

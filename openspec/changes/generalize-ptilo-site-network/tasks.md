@@ -15,7 +15,7 @@
 ## 3. Flutter 设置与验证
 
 - [x] 3.1 在网络设置中保留跨站点编辑器，并从站点管理列表为每个支持站点提供直达其策略编辑器的入口；展示连接模式、DoH、代理与主动测速结果，并按站点保存。使用 slang 中英双语文案和既有设置组件，添加 Widget 测试并运行 `cd vendor/ptilo/flutter && flutter test test/settings/ptilo_site_network_settings_test.dart`。
-- [x] 3.2 在站点切换卡片的选择箭头旁为支持通用网络策略的站点提供编辑按钮；Pixiv 不显示该按钮，点击编辑不得切换站点。覆盖桌面与移动切换面板 Widget 测试。
+- [x] 3.2 在站点切换卡片的选择箭头旁为支持通用网络策略的站点提供编辑按钮；Pixiv 不显示该按钮，点击编辑不得切换站点。覆盖桌面与移动切换面板 Widget 测试，并验证 `booru.` 前缀站点 ID 打开编辑弹窗后控件可见且保存到原站点 ID。
 - [ ] 3.3 运行 `openspec validate --specs --strict`、定向 Rust / Flutter / Bridge 测试及源码单文件行数检查；保留网络设置迁移账本的现有状态，未取得 CMP 与 Flutter 实机截图前标记截图对账为 Unknown/Needs Verification。
 
 ## Out of Scope

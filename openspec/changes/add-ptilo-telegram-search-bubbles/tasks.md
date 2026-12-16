@@ -11,8 +11,14 @@
 
 ## 3. 集成验证与规格
 
-- [ ] 3.1 运行 `flutter analyze`（工作目录 `flutter/packages/venire_telegram_ui`）和 `flutter analyze`（工作目录 `vendor/ptilo/flutter`），再运行 `openspec validate add-ptilo-telegram-search-bubbles --strict`。
+- [x] 3.1 运行 `flutter analyze`（工作目录 `flutter/packages/venire_telegram_ui`）和 `flutter analyze`（工作目录 `vendor/ptilo/flutter`），再运行 `openspec validate add-ptilo-telegram-search-bubbles --strict`。
 - [x] 3.2 将新 Requirement 与实现、widget 测试及 `openspec/ids.yaml` 对账；记录未执行真实 Telegram 登录后的手工视觉验证为 Needs Verification，不更新 Ptilo 迁移账本状态。
+
+## Verification notes
+
+- 搜索气泡定向测试通过 8 项，通用 Telegram UI 测试通过 3 项；两处定向分析未发现错误。
+- `flutter analyze`（`venire_telegram_ui`）报告 8 项 info，无错误；Ptilo 全量 analyze 仍有无关测试文件错误，包括 `tmp_stage_preview_test.dart`、`ptilo_gap_ranking_catalog_test_part.dart`、`ptilo_qjs_all_sites_test.dart` 和 `ptilo_notifications_bridge_test.dart`。
+- 未进行真实 Telegram 登录与登录后视觉验证，保持 Needs Verification。
 
 ## Out of Scope
 

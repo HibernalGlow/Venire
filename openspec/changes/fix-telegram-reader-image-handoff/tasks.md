@@ -7,7 +7,7 @@
 
 ## 2. Telegram 图片 Reader 移交
 
-- [ ] 2.1 Telegram 详情大图轻点触发既有 Reader 移交回调，同时保留 InteractiveViewer 缩放；运行 `flutter test --no-pub test/sites-platforms/ptilo_telegram_work_test.dart` 验证点击行为。
+- [x] 2.1 Telegram 详情大图轻点触发既有 Reader 移交回调，同时保留 InteractiveViewer 缩放；针对性 Widget 测试验证点击回调只触发一次，双指缩放矩阵发生变化。
 - [ ] 2.2 将 Telegram 临时图片清理绑定 Reader 关闭回调，handoff 失败时立即清理；在 Ptilo 测试中验证成功会话期间解析器返回有效文件，关闭后文件删除，失败路径无残留。
 
 ## 3. 集成验证

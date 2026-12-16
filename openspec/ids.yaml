@@ -6,6 +6,44 @@ schema: venire-spec-ids.v1
 updated: "2026-12-16"
 
 entries:
+  - id: preference.ptilo.telegram.message_link_appearance
+    capability: ptilo-telegram-message-links
+    requirement: Telegram 消息内链样式与预览偏好可自定义
+    design: null
+    owner: ptilo
+    status: unknown
+    sources:
+      - flutter/packages/venire_telegram_ui/lib/src/telegram_ui_models.dart
+      - vendor/ptilo/flutter/lib/features/telegram/telegram_chats.dart
+      - vendor/ptilo/flutter/lib/features/telegram/telegram_account.dart
+    note: 四种内链样式、三种预览模式及外链确认偏好已接入设置控件，完整存储验证待完成。
+
+  - id: behavior.ptilo.telegram.message_links
+    capability: ptilo-telegram-message-links
+    requirement: Telegram 消息深链打开目标消息气泡
+    design: null
+    owner: ptilo
+    status: unknown
+    sources:
+      - flutter/packages/venire_telegram_ui/lib/src/telegram_link_utils.dart
+      - vendor/ptilo/flutter/lib/features/telegram/telegram_chats.dart
+      - vendor/ptilo/flutter/lib/features/telegram/telegram_account.dart
+      - vendor/ptilo/flutter/lib/workspace/ptilo_workspace_search_bubbles.dart
+    note: 消息深链以独立浮动气泡打开目标消息，UI 与目标滚动待完整 widget 验证。
+
+  - id: behavior.ptilo.telegram.search_result_bubbles
+    capability: ptilo-telegram-message-links
+    requirement: Telegram 消息搜索命中后自动打开搜索气泡
+    design: components.workspace_bubble
+    owner: ptilo
+    status: unknown
+    sources:
+      - vendor/ptilo/flutter/lib/features/telegram/telegram_chats.dart
+      - vendor/ptilo/flutter/lib/features/telegram/telegram_thread.dart
+      - vendor/ptilo/flutter/lib/workspace/ptilo_workspace_search_bubbles.dart
+      - vendor/ptilo/flutter/lib/features/detail/ptilo_bubble_workspace_host.dart
+    note: 非空查询命中后自动创建或聚焦同范围查询气泡，真实 Telegram 登录视觉验收待执行。
+
   # ---------- 根级共享契约 ----------
   - id: screen.shared.creator_profile_workspace
     capability: creator-profile-workspace
@@ -17,7 +55,20 @@ entries:
       - flutter/packages/venire_design_system/lib/src/ui/venire_creator_profile_workspace.dart
       - vendor/ptilo/flutter/lib/features/detail/ptilo_artist_workspace.dart
       - vendor/ptilo/flutter/lib/features/x/ui/x_user_profile_view.dart
-    note: 公共完整资料页布局已规格化，组件接入与双页面行为仍待实现和验证。
+    note: 公共资料页组件已接入 Ptilo 与 X，组件及画师页定向测试通过；X 整组测试仍有既有 WebDAV 屏幕外失败，真实运行截图未核。
+  - id: behavior.module_integration.creator_media_reader_handoff
+    capability: module-integration
+    requirement: 来源媒体集合移交 Rossi Reader
+    design: components.artist_workspace
+    owner: root
+    status: unknown
+    sources:
+      - flutter/packages/venire_design_system/lib/src/ui/venire_creator_profile_workspace.dart
+      - vendor/ptilo/flutter/lib/features/telegram/telegram_account.dart
+      - vendor/ptilo/flutter/lib/features/telegram/telegram_chats.dart
+      - vendor/ptilo/flutter/lib/features/telegram/telegram_thread.dart
+      - vendor/ptilo/flutter/lib/features/x/ui/x_user_profile_view.dart
+    note: 创作者及 Telegram/X 媒体集合移交能力已接线，端到端验证待完成。
 
   - id: contract.module.isolation
     capability: module-integration
