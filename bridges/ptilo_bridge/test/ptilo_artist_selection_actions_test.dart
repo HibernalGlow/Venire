@@ -153,7 +153,7 @@ void main() {
         'download.novel',
       ]) {
         final result = await transport.invoke(method);
-        expect(result.backend, 'rust-frb-2.12.0');
+        expect(result.backend, 'rust-frb-2.13.0');
         expect(result.ok, isFalse);
         expect(result.error?.message, contains('novelId'));
       }

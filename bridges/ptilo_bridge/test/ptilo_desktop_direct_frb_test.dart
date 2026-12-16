@@ -38,7 +38,7 @@ void main() {
           'cacheDir': dir.path,
         });
         expect(result.ok, isTrue, reason: result.error?.message);
-        expect(result.backend, 'rust-frb-2.12.0:direct');
+        expect(result.backend, 'rust-frb-2.13.0:direct');
         final data = result.result as Map;
         expect(data['cached'], false);
         final file = File(data['path'] as String);

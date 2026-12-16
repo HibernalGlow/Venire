@@ -19,7 +19,7 @@ void main() {
           ...args,
         });
         expect(result.ok, isTrue, reason: result.error?.message);
-        expect(result.backend, 'rust-frb-2.12.0');
+        expect(result.backend, 'rust-frb-2.13.0');
         return (result.result as Map)['data'] as Map;
       }
 

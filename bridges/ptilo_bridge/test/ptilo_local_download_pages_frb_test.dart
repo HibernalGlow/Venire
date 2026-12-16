@@ -32,7 +32,7 @@ void main() {
         'pageUrls': urls,
       });
       expect(response.ok, isTrue, reason: response.error?.message);
-      expect(response.backend, 'rust-frb-2.12.0');
+      expect(response.backend, 'rust-frb-2.13.0');
       final client = PtiloCoreClient(transport: transport);
       expect(await client.findDownloadedIllustrationPages(id, urls), [
         original.path,
@@ -58,7 +58,7 @@ void main() {
       final params = {'illustId': id, 'pageUrls': urls};
       final plan = await transport.invoke('download.shared_paths', params);
       expect(plan.ok, isTrue, reason: plan.error?.message);
-      expect(plan.backend, 'rust-frb-2.12.0');
+      expect(plan.backend, 'rust-frb-2.13.0');
       final originals = [
         for (final name in ['42_p0.jpg', '42_p1.png']) '$root/$name',
       ];

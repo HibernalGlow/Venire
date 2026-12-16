@@ -6,7 +6,7 @@ import 'rust/frb_generated.dart';
 
 Future<bool>? _initFuture;
 
-/// FRB 2.12.0 小说核心是否已初始化。
+/// FRB 2.13.0 小说核心是否已初始化。
 bool get isVenireNovelRustAvailable => VenireNovelRustLib.instance.initialized;
 
 /// 幂等初始化 `VenireNovelRustLib`（ADR-0025 §2.3）。

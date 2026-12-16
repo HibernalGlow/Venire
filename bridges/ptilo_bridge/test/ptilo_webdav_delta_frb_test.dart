@@ -21,11 +21,11 @@ void main() {
       });
       expect(saved['webDavRemotePath'], '/Ptilo/ptilo-sync.json.delta');
       final connection = await transport.invoke('sync.test');
-      expect(connection.backend, 'rust-frb-2.12.0');
+      expect(connection.backend, 'rust-frb-2.13.0');
       expect(connection.ok, isFalse);
       expect(connection.error?.message, contains('requires an HTTPS URL'));
       final result = await transport.invoke('sync.now');
-      expect(result.backend, 'rust-frb-2.12.0');
+      expect(result.backend, 'rust-frb-2.13.0');
       expect(result.ok, isFalse);
       expect(result.error?.message, contains('requires an HTTPS URL'));
     },

@@ -87,7 +87,7 @@ void main() {
         'userId': 'fake id',
         'cookie': 'session=fixture',
       });
-      expect(page.backend, 'rust-frb-2.12.0');
+      expect(page.backend, 'rust-frb-2.13.0');
       expect(page.ok, isTrue, reason: page.error?.message);
       final pageData = (page.result as Map)['data'] as Map;
       expect(pageData['items'], isEmpty);

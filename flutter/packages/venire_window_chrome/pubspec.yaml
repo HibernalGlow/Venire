@@ -13,7 +13,7 @@ dependencies:
   # （titleVisibility = .hidden + titlebarAppearsTransparent + fullSizeContentView），
   # 与 Rossi / FlClash 同一套口径，不需要在 Runner 里手写 Swift。
   window_manager: ^0.7.0
-  flutter_rust_bridge: 2.12.0
+  flutter_rust_bridge: 2.13.0
 
 dev_dependencies:
   flutter_test:

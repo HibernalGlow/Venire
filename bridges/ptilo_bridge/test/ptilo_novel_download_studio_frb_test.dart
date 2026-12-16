@@ -18,7 +18,7 @@ void main() {
       final client = PtiloCoreClient(transport: transport);
       await client.setSetting('download.desktopDownloadDir', bookDir.path);
       final validation = await transport.invoke('novel.series');
-      expect(validation.backend, 'rust-frb-2.12.0');
+      expect(validation.backend, 'rust-frb-2.13.0');
       expect(validation.error?.message, contains('seriesId'));
       final sort = await client.sortNovelsForMerge(
         items: [

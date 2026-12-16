@@ -22,7 +22,7 @@ void main() {
         'snapshot': {'pixels': 358.5},
       });
       expect(response.ok, isTrue, reason: response.error?.message);
-      expect(response.backend, 'rust-frb-2.12.0');
+      expect(response.backend, 'rust-frb-2.13.0');
       await transport.disconnect();
       expect(await client.getWorkspaceSession(key), {'pixels': 358.5});
       expect(

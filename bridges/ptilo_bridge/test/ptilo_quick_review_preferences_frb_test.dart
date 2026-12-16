@@ -21,7 +21,7 @@ void main() {
           'accountId': accountId,
         });
         expect(response.ok, isTrue, reason: response.error?.message);
-        expect(response.backend, 'rust-frb-2.12.0');
+        expect(response.backend, 'rust-frb-2.13.0');
         final result = response.result! as Map;
         return (result['data']['state']['preferences'] as Map)
             .cast<String, Object?>();

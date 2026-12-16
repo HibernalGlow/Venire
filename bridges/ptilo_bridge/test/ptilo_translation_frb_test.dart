@@ -60,7 +60,7 @@ void main() {
         ...request,
         'baseUrl': 'https://example.org/v1',
       });
-      expect(denied.backend, 'rust-frb-2.12.0');
+      expect(denied.backend, 'rust-frb-2.13.0');
       expect(denied.error?.code, 'INVALID_ARGUMENT');
       expect(kotlin.invocations, 0);
     },
@@ -137,7 +137,7 @@ void main() {
         ...payload,
         'concurrency': 9,
       });
-      expect(invalid.backend, 'rust-frb-2.12.0');
+      expect(invalid.backend, 'rust-frb-2.13.0');
       expect(invalid.error?.code, 'INVALID_ARGUMENT');
       expect(kotlin.invocations, 0);
     },
@@ -208,7 +208,7 @@ void main() {
           'texts': ['test'],
           ...params,
         });
-        expect(result.backend, 'rust-frb-2.12.0');
+        expect(result.backend, 'rust-frb-2.13.0');
         expect(result.error?.code, code);
         expect(result.error?.retryable, false);
       }

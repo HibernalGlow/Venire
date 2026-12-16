@@ -9,7 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter_rust_bridge: 2.12.0
+  flutter_rust_bridge: 2.13.0
   night_reader:
     path: ../../../vendor/Night-Reader
   night_reader_kernel:

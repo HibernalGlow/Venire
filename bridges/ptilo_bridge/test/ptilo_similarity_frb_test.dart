@@ -29,7 +29,7 @@ void main() {
         'page': 0,
         'image': sample,
       });
-      expect(first.backend, 'rust-frb-2.12.0');
+      expect(first.backend, 'rust-frb-2.13.0');
       expect(first.ok, isTrue);
       final second = await client.bookmarkSimilarity(
         'index',

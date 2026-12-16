@@ -7,7 +7,7 @@ Future<void> main(List<String> args) async {
   final transport = PtiloRustFrbTransport(libraryPath: args.first);
   final client = PtiloCoreClient(transport: transport);
   final ping = await transport.invoke('system.ping');
-  if (!ping.ok || ping.backend != 'rust-frb-2.12.0') {
+  if (!ping.ok || ping.backend != 'rust-frb-2.13.0') {
     throw StateError('Expected generated FRB: ${ping.error}');
   }
   if (args[1] == 'write-navigation') {

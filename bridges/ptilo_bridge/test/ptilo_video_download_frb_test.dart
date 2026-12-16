@@ -67,7 +67,7 @@ void main() {
         'source': 'pawchive',
         'workId': workId,
       });
-      expect(indexed.backend, 'rust-frb-2.12.0');
+      expect(indexed.backend, 'rust-frb-2.13.0');
     },
     skip: library == null || database == null
         ? 'Set PTILO_RUST_LIB and PTILO_RUST_DB_PATH'

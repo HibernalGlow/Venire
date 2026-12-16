@@ -45,7 +45,7 @@ void main() {
         'baseUrl': origin,
         'postId': 'patreon:34:12',
       });
-      expect(response.backend, 'rust-frb-2.12.0');
+      expect(response.backend, 'rust-frb-2.13.0');
       expect(response.ok, isTrue, reason: response.error?.message);
       final detail = (response.result as Map)['data'] as Map;
       expect(detail['nativeId'], 'patreon:34:12');

@@ -40,7 +40,7 @@ void main() {
       expect(result.path, cached.path);
       expect(result.sizeBytes, 4);
       expect(await File(result.path).readAsBytes(), [1, 2, 3, 4]);
-      expect(transport.transportName, 'rust-frb-2.12.0');
+      expect(transport.transportName, 'rust-frb-2.13.0');
     },
     skip: library == null || db == null
         ? 'Set PTILO_RUST_LIB and an isolated PTILO_RUST_DB_PATH'

@@ -24,7 +24,7 @@ void main() {
         Map<String, Object?> params = const {},
       ]) async {
         final response = await transport.invoke('mirror.$op', params);
-        expect(response.backend, 'rust-frb-2.12.0');
+        expect(response.backend, 'rust-frb-2.13.0');
         expect(response.ok, isTrue);
       }
 

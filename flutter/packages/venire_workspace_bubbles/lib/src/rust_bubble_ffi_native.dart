@@ -6,7 +6,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'rust/frb_api.dart';
 import 'rust/frb_generated.dart';
 
-/// FRB 2.12.0 气泡核心运行时初始化协调器：
+/// FRB 2.13.0 气泡核心运行时初始化协调器：
 /// - 彻底取代手写 `dart:ffi` / `DynamicLibrary.lookupFunction` / `alloc` / `dealloc`；
 /// - 应用启动或测试 `setUpAll` 调用 [ensureVenireBubblesRustInitialized] 后，
 ///   所有 `#[frb(sync)]` 气泡状态机操作均在同步热路径中零拷贝、零 `unsafe` 执行。
@@ -14,7 +14,7 @@ Future<bool> ensureVenireBubblesRustInitialized({String? libraryPath}) =>
     RustBubbleEngineHandle.ensureInitialized(libraryPath: libraryPath);
 
 /// 薄型 Rust 气泡状态机 FRB 句柄：所有状态迁移、LRU 休眠、摆位裁决与序列化均在
-/// `core/venire_bubbles_core` 通过 FRB 2.12.0 `#[frb(sync)]` 执行。
+/// `core/venire_bubbles_core` 通过 FRB 2.13.0 `#[frb(sync)]` 执行。
 final class RustBubbleEngineHandle {
   RustBubbleEngineHandle._(this._handle);
 
@@ -23,10 +23,10 @@ final class RustBubbleEngineHandle {
 
   static Future<bool>? _initFuture;
 
-  /// 当前 FRB 2.12.0 Rust 气泡核心是否已初始化就绪。
+  /// 当前 FRB 2.13.0 Rust 气泡核心是否已初始化就绪。
   static bool get isLibraryAvailable => VenireBubblesRustLib.instance.initialized;
 
-  /// 幂等初始化 FRB 2.12.0 `VenireBubblesRustLib`。
+  /// 幂等初始化 FRB 2.13.0 `VenireBubblesRustLib`。
   /// 优先使用显式 [libraryPath]，否则按平台依次探测应用包 Frameworks、
   /// `VENIRE_BUBBLES_LIB_PATH`、`CARGO_TARGET_DIR`、`/Volumes/BOX/rossi-target`
   /// 及仓库内 `core/venire_bubbles_core/target`。

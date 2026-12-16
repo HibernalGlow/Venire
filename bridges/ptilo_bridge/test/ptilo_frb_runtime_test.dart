@@ -33,7 +33,7 @@ void main() {
             'input': 'https://www.pixiv.net/artworks/42',
           });
           expect(response.ok, isTrue, reason: response.error?.message);
-          expect(response.backend, 'rust-frb-2.12.0');
+          expect(response.backend, 'rust-frb-2.13.0');
           expect(fallback.invocations, 0);
         },
       );
@@ -50,7 +50,7 @@ void main() {
           final response = await selected.invoke('quick_review.load', {
             'accountId': 900719925474,
           });
-          expect(response.backend, 'rust-frb-2.12.0');
+          expect(response.backend, 'rust-frb-2.13.0');
           expect(response.ok, isTrue, reason: response.error?.message);
           final loaded = (response.result as Map)['data'] as Map;
           expect(loaded['accountId'], 900719925474);
@@ -80,7 +80,7 @@ void main() {
               'title': 'Quick Review fixture $id',
             });
             expect(history.ok, isTrue, reason: history.error?.message);
-            expect(history.backend, 'rust-frb-2.12.0');
+            expect(history.backend, 'rust-frb-2.13.0');
           }
           await client.saveQuickReviewStateRust(
             accountId: 0,
@@ -209,7 +209,7 @@ void main() {
             {'accountId': account + 1, 'batchId': batch['id']},
           );
           expect(blocked.ok, isFalse);
-          expect(blocked.backend, 'rust-frb-2.12.0');
+          expect(blocked.backend, 'rust-frb-2.13.0');
           expect(fallback.invocations, 0);
         },
       );
@@ -226,7 +226,7 @@ void main() {
           ]);
           expect(responses.map((r) => r.id), ['frb_1', 'frb_2', 'frb_3']);
           expect(responses.map((r) => r.ok), [true, false, true]);
-          expect(responses.map((r) => r.backend).toSet(), {'rust-frb-2.12.0'});
+          expect(responses.map((r) => r.backend).toSet(), {'rust-frb-2.13.0'});
           expect(responses[1].error?.code, 'VENDOR_PIXIV_ERROR');
 
           await transport.disconnect();

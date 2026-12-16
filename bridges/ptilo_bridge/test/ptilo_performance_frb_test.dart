@@ -19,7 +19,7 @@ void main() {
           'value': '$hz',
         });
         expect(write.ok, isTrue, reason: write.error?.message);
-        expect(write.backend, 'rust-frb-2.12.0');
+        expect(write.backend, 'rust-frb-2.13.0');
         final reopenedClient = PtiloCoreClient(transport: transport);
         final snapshot =
             jsonDecode(await reopenedClient.exportSettingsJson()) as Map;

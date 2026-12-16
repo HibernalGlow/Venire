@@ -16,7 +16,7 @@ void main() {
       final initial = await transport.invoke('local_ranking.list', {
         'presetId': preset,
       });
-      expect(initial.backend, 'rust-frb-2.12.0');
+      expect(initial.backend, 'rust-frb-2.13.0');
       expect(initial.ok, isTrue);
       final seed = await Process.run('sqlite3', [
         database!,
