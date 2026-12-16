@@ -315,6 +315,7 @@ mixin _PtiloCoreClientDownloads {
     bool fileAttachment = false,
     Map<String, String> headers = const {},
     Map<String, String> mediaHeaders = const {},
+    String? existingCachePath,
   }) async {
     String? publicReferer;
     for (final entry in mediaHeaders.entries) {
@@ -401,6 +402,8 @@ mixin _PtiloCoreClientDownloads {
       if (requestHeaders['referer'] case final referer?) 'referer': referer,
       if (requestHeaders['cookie'] case final cookie?) 'cookieHeader': cookie,
       if (requestHeaders['user-agent'] case final ua?) 'userAgent': ua,
+      if (existingCachePath != null && existingCachePath.trim().isNotEmpty)
+        'existingCachePath': existingCachePath.trim(),
     });
     _ensureOk(exec);
     _ensureEnvelopeOk(exec);
