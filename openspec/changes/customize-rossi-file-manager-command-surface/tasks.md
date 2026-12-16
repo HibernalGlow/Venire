@@ -18,7 +18,7 @@
 
 ## 4. Rossi 文件管理器接入
 
-- [ ] 4.1 将导航、面包屑、视图、排序与浏览偏好接入共享动作表面；面包屑收入更多时保留路径操作入口。移除重复的二级显隐开关，保留真实动作能力门控。验证 `flutter test test/workspace/file_manager_card_test.dart test/workspace/file_manager_toolbar_customization_test.dart`。
+- [ ] 4.1 将导航、面包屑、视图、排序与浏览偏好接入共享动作表面；面包屑独立占行且默认换行，收入更多时保留路径操作入口。移除重复的二级显隐开关，保留真实动作能力门控。验证 `flutter test test/workspace/file_manager_card_test.dart test/workspace/file_manager_toolbar_customization_test.dart`。
 - [ ] 4.2 把原展墙、瀑布流与信息流接入共享布局组件，并为每种视图验证使用同一份 Rust 排序结果及现有条目构建器。验证 `flutter test test/workspace/file_manager_content_layout_test.dart test/workspace/file_manager_card_test.dart`。
 - [ ] 4.3 更新 Rossi 文件管理器范围/验收文档，记录新增布局、定制入口、回退行为和未完成的移动端/真实窗口验证。验证文档中的测试命令均可运行，并确认本任务未改写其他并行子模块文件。
 
