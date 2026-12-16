@@ -36,7 +36,6 @@ on:
       - ".gitmodules"
       - "vendor/rossi"
       - "vendor/ptilo"
-      - "vendor/tgcli"
       - "vendor/Night-Reader"
       - ".github/workflows/android.yml"
       - ".github/workflows/ptilo-persistence.yml"
@@ -93,7 +92,8 @@ jobs:
           # Night-Reader 的 xpath_selector 是 Pub 路径依赖；prism_ui 与 Fushi
           # 视频/控制包（HibernalGlow/playback-kit）走 git 依赖（固定 commit），
           # 由 flutter pub get 解析，不再需要拉取 vendor/Fushi 子模块。
-          git submodule update --init --depth 1 vendor/rossi vendor/ptilo vendor/tgcli vendor/Night-Reader
+          git submodule update --init --depth 1 vendor/rossi vendor/ptilo vendor/Night-Reader
+          git -C vendor/ptilo submodule update --init --depth 1 vendor/tgcli
 
           test -f vendor/Night-Reader/third_party/xpath_selector/pubspec.yaml
 

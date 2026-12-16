@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-16
+goal: Improve repeated small-media downloads and large archive attachments while
+  preserving the Rust downloader as the source-aware transport.

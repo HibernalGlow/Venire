@@ -67,6 +67,8 @@ fun flutterPlatformToAbi(platform: String): String = when (platform) {
 // 全量 ABI，导致 --target-platform=android-arm64 仍打进 armeabi-v7a/x86_64 的
 // 第三方 .so。这里按同一个 target-platform 参数重建 abiFilters（本文件在插件
 // apply 之后执行，能覆盖默认值），APK 只含被请求的 ABI。
+// cargokit 无法解析 AGP 9 的 minor API level 编译 SDK，见该文件注释。
+apply(from = "cargokit_compile_sdk_compat.gradle")
 val ptiloRequestedAbis: List<String> = (project.findProperty("target-platform") as String?)
     ?.split(',')
     ?.map { it.trim() }

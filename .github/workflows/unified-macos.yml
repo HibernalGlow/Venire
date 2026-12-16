@@ -27,8 +27,9 @@ jobs:
           # 由 flutter pub get 拉取，无需再拉 vendor/Fushi 子模块。
           git submodule update --init --depth 1 \
             vendor/rossi \
-            vendor/ptilo vendor/tgcli \
+            vendor/ptilo \
             vendor/Night-Reader
+          git -C vendor/ptilo submodule update --init --depth 1 vendor/tgcli
 
           git -C vendor/rossi submodule init vendor/mimageviewer
           git -C vendor/rossi submodule update --depth 1 vendor/mimageviewer

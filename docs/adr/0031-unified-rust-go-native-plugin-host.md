@@ -1,6 +1,6 @@
 # ADR-0031：Rutis Rust 宿主与单 Go Hub 的跨平台原生插件架构
 
-- **状态**：2026-12-15 暂停 xsh 和 Go Hub 构建。保留源码、历史证据及所有实机和发布门禁
+- **状态**：2026-12-16 移除根级 xsh 子模块，Go Hub 构建继续暂停。保留历史设计、验证证据及实机和发布门禁
 - **日期**：2026-12-14，2026-12-15 补充基础验证
 - **关联决策**：[ADR-0002](./0002-core-flutter-separation-and-rust-first.md)、[ADR-0004](./0004-source-contracts-prisma-and-engines.md)、[ADR-0017](./0017-composable-rust-cli-architecture.md)、[ADR-0018](./0018-ptilo-rustification-and-dual-bindings.md)、[ADR-0020](./0020-ptilo-native-source-and-rust-download-transport.md)
 - **关联规格**：[unified-plugin-host](../../openspec/changes/unified-plugin-host/proposal.md)、[add-x-social-provider](../../openspec/changes/add-x-social-provider/specs/social-provider/spec.md)、`backend-contracts`、`module-integration`、`distribution`

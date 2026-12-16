@@ -34,4 +34,4 @@
 | [ADR-0028](./0028-crux-framework-agnostic-rust-state-core.md) | 基于 Crux 的框架无关 Rust 状态管理核心（`venire_state_core`） | 新建零 UI/零 FRB/零 UniFFI 的纯 Rust `core/venire_state_core`（`crux_core 0.20+`）；Rust 侧 `EffectMiddleware` 消费重副作用；单调 `revision` 快照与 50–100ms 进度节流；Flutter/CMP/CLI 薄壳渐进切流 | 已采纳 |
 | [ADR-0029](./0029-composable-settings-widgets-and-activity.md) | 可拼装设置条目、真实组件锚点与本机设置活动统计 | `VenireSettingEntry` 单一真源 + `VenireSettingAnchor` 零开销真实组件锚点 + 实时预览三档宽度 + `setting:<id>` / `settings:{recent,frequent}` 小组件化 + Rust 本机修改次数统计（不同步） | 已采纳 |
 | [ADR-0030](./0030-ptilo-multi-site-tag-dictionary-and-agent-bookmarks.md) | Ptilo 多站点标签词典三层架构与 Agent 收藏管理 Core | `ptilo-dictionary` 三层隔离存储、五概念模型、零信任导入回滚、在线沉淀边界、跨站收藏单一真源与 `Plan -> Apply` 安全执行引擎（MCP 暂不维护） | 已采纳 |
-| [ADR-0031](./0031-unified-rust-go-native-plugin-host.md) | Rutis Rust 宿主与单 Go Hub 的跨平台原生插件架构 | 保留独立 Rust 宿主和 FRB 边界。Go Hub 与 xsh 源码保留，退出应用构建和打包。 | 2026-12-15 暂停 Go 构建，保留实机和发布门禁 |
+| [ADR-0031](./0031-unified-rust-go-native-plugin-host.md) | Rutis Rust 宿主与单 Go Hub 的跨平台原生插件架构 | 保留独立 Rust 宿主和 FRB 边界。Go Hub 暂停构建，根级 xsh 子模块已移除。 | 2026-12-16 移除 xsh 子模块，保留实机和发布门禁 |
