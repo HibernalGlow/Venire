@@ -233,7 +233,7 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
                 if (item.text.isNotEmpty) const SizedBox(height: 8),
               ],
               if (item.text.isNotEmpty)
-                _MessageRichText(
+                TelegramRichText(
                   text: item.text,
                   style: (textTheme.bodyLarge ?? const TextStyle(fontSize: 15))
                       .copyWith(color: bubbleColors.onContainer, height: 1.35),
@@ -244,6 +244,7 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
                     widget.onSubmitSearch();
                   },
                   onTapLink: widget.onOpenLink,
+                  onTapMention: widget.onTapMention,
                 )
               else if (!item.isMediaWork && item.document == null)
                 SelectableText(
@@ -803,7 +804,18 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (item.text.isNotEmpty)
-                    SelectableText(item.text, style: textTheme.bodyMedium),
+                    TelegramRichText(
+                      text: item.text,
+                      style:
+                          textTheme.bodyMedium ?? const TextStyle(fontSize: 14),
+                      accentColor: scheme.primary,
+                      mentionBackground: scheme.secondaryContainer.withValues(
+                        alpha: 0.65,
+                      ),
+                      onTapTag: searchTag,
+                      onTapLink: widget.onOpenLink,
+                      onTapMention: widget.onTapMention,
+                    ),
                   if (item.tags.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Wrap(

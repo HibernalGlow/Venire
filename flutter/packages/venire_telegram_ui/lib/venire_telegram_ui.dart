@@ -1,3 +1,4 @@
+export 'src/telegram_link_utils.dart';
 export 'src/telegram_ui_client.dart';
 export 'src/telegram_ui_models.dart';
 export 'src/telegram_ui_strings.dart';

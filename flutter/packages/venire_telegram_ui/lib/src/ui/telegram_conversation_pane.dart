@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shapes/venire_shapes.dart';
 
+import '../telegram_link_utils.dart';
 import '../telegram_ui_models.dart';
 import '../telegram_ui_strings.dart';
 
@@ -62,6 +63,7 @@ class TelegramConversationPane extends StatefulWidget {
     this.onVoiceAction,
     this.onAttachAction,
     this.onOpenLink,
+    this.onTapMention,
     this.typingIndicatorLabel,
     this.typingIndicatorAvatarLabel,
     this.showJumpToBottomOverride,
@@ -105,6 +107,7 @@ class TelegramConversationPane extends StatefulWidget {
   final VoidCallback? onVoiceAction;
   final VoidCallback? onAttachAction;
   final ValueChanged<String>? onOpenLink;
+  final ValueChanged<String>? onTapMention;
   final String? typingIndicatorLabel;
   final String? typingIndicatorAvatarLabel;
   final bool? showJumpToBottomOverride;

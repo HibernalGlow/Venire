@@ -197,6 +197,158 @@ class _TelegramChatListPaneState extends State<TelegramChatListPane> {
     final actionBg = scheme.secondaryContainer.withValues(alpha: 0.72);
     final actionFg = scheme.onSecondaryContainer;
 
+    final actionButtons = <Widget>[
+      if (mentionCount > 0 || _mentionsOnly) ...[
+        Badge(
+          isLabelVisible: mentionCount > 0,
+          backgroundColor: scheme.primary,
+          textColor: scheme.onPrimary,
+          label: Text(
+            mentionCount > 99 ? '99+' : '$mentionCount',
+            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+          ),
+          child: IconButton.filledTonal(
+            key: const ValueKey('telegram-mentions-filter'),
+            tooltip: s.mentionsAndReplies,
+            onPressed: () => setState(() => _mentionsOnly = !_mentionsOnly),
+            style: IconButton.styleFrom(
+              backgroundColor: _mentionsOnly ? scheme.primary : actionBg,
+              foregroundColor: _mentionsOnly ? scheme.onPrimary : actionFg,
+              shape: const CircleBorder(),
+            ),
+            icon: const Icon(Icons.alternate_email_rounded, size: 20),
+          ),
+        ),
+        const SizedBox(width: 6),
+      ],
+      IconButton.filledTonal(
+        key: const ValueKey('telegram-open-search'),
+        tooltip: s.search,
+        onPressed: _openSearch,
+        style: IconButton.styleFrom(
+          backgroundColor: actionBg,
+          foregroundColor: actionFg,
+          shape: const CircleBorder(),
+        ),
+        icon: const Icon(Icons.search_rounded, size: 20),
+      ),
+      const SizedBox(width: 6),
+      IconButton.filledTonal(
+        key: const ValueKey('telegram-chats-refresh'),
+        tooltip: s.refresh,
+        onPressed: widget.onRefresh,
+        style: IconButton.styleFrom(
+          backgroundColor: actionBg,
+          foregroundColor: actionFg,
+          shape: const CircleBorder(),
+        ),
+        icon: const Icon(Icons.refresh_rounded, size: 20),
+      ),
+      if (widget.onLogout != null) ...[
+        const SizedBox(width: 6),
+        Tooltip(
+          message: s.logout,
+          child: Material(
+            color: scheme.primary,
+            shape: VenireShapeTokens.all(VenireShapeTokens.medium),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: const ValueKey('telegram-logout-button'),
+              onTap: widget.sending ? null : widget.onLogout,
+              child: SizedBox(
+                width: 40,
+                height: 40,
+                child: Center(
+                  child: Icon(
+                    Icons.logout_rounded,
+                    size: 19,
+                    color: scheme.onPrimary,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ];
+
+    final summaryLine = widget.chats.isEmpty
+        ? null
+        : (unreadCount > 0 || mentionCount > 0)
+        ? Text.rich(
+            TextSpan(
+              children: [
+                if (unreadCount > 0)
+                  TextSpan(
+                    text: '$unreadCount unread',
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: scheme.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                if (unreadCount > 0 && mentionCount > 0)
+                  TextSpan(
+                    text: ' · ',
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                if (mentionCount > 0)
+                  TextSpan(
+                    text: s.formatMentions(mentionCount),
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          )
+        : Text(
+            s.unreadSummary(widget.chats.length, 0),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          );
+
+    if (widget.siteTitle == null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _mentionsOnly ? s.mentionsAndReplies : s.chats,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.5,
+                      height: 1.1,
+                    ),
+                  ),
+                  if (summaryLine != null) ...[
+                    const SizedBox(height: 3),
+                    summaryLine,
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Row(mainAxisSize: MainAxisSize.min, children: actionButtons),
+          ],
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 12, 10),
       child: Column(
@@ -205,97 +357,15 @@ class _TelegramChatListPaneState extends State<TelegramChatListPane> {
         children: [
           Row(
             children: [
-              if (widget.siteTitle != null)
-                Expanded(
-                  child: DefaultTextStyle.merge(
-                    style: textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                    child: widget.siteTitle!,
+              Expanded(
+                child: DefaultTextStyle.merge(
+                  style: textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
                   ),
-                )
-              else
-                const Spacer(),
-              if (mentionCount > 0 || _mentionsOnly) ...[
-                Badge(
-                  isLabelVisible: mentionCount > 0,
-                  backgroundColor: scheme.primary,
-                  textColor: scheme.onPrimary,
-                  label: Text(
-                    mentionCount > 99 ? '99+' : '$mentionCount',
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  child: IconButton.filledTonal(
-                    key: const ValueKey('telegram-mentions-filter'),
-                    tooltip: s.mentionsAndReplies,
-                    onPressed: () =>
-                        setState(() => _mentionsOnly = !_mentionsOnly),
-                    style: IconButton.styleFrom(
-                      backgroundColor: _mentionsOnly
-                          ? scheme.primary
-                          : actionBg,
-                      foregroundColor: _mentionsOnly
-                          ? scheme.onPrimary
-                          : actionFg,
-                      shape: const CircleBorder(),
-                    ),
-                    icon: const Icon(Icons.alternate_email_rounded, size: 20),
-                  ),
+                  child: widget.siteTitle!,
                 ),
-                const SizedBox(width: 6),
-              ],
-              IconButton.filledTonal(
-                key: const ValueKey('telegram-open-search'),
-                tooltip: s.search,
-                onPressed: _openSearch,
-                style: IconButton.styleFrom(
-                  backgroundColor: actionBg,
-                  foregroundColor: actionFg,
-                  shape: const CircleBorder(),
-                ),
-                icon: const Icon(Icons.search_rounded, size: 20),
               ),
-              const SizedBox(width: 6),
-              IconButton.filledTonal(
-                key: const ValueKey('telegram-chats-refresh'),
-                tooltip: s.refresh,
-                onPressed: widget.onRefresh,
-                style: IconButton.styleFrom(
-                  backgroundColor: actionBg,
-                  foregroundColor: actionFg,
-                  shape: const CircleBorder(),
-                ),
-                icon: const Icon(Icons.refresh_rounded, size: 20),
-              ),
-              if (widget.onLogout != null) ...[
-                const SizedBox(width: 6),
-                Tooltip(
-                  message: s.logout,
-                  child: Material(
-                    color: scheme.primary,
-                    shape: VenireShapeTokens.all(VenireShapeTokens.medium),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      key: const ValueKey('telegram-logout-button'),
-                      onTap: widget.sending ? null : widget.onLogout,
-                      child: SizedBox(
-                        width: 40,
-                        height: 40,
-                        child: Center(
-                          child: Icon(
-                            Icons.logout_rounded,
-                            size: 19,
-                            color: scheme.onPrimary,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+              ...actionButtons,
             ],
           ),
           const SizedBox(height: 6),
@@ -309,48 +379,9 @@ class _TelegramChatListPaneState extends State<TelegramChatListPane> {
               height: 1.08,
             ),
           ),
-          if (widget.chats.isNotEmpty) ...[
+          if (summaryLine != null) ...[
             const SizedBox(height: 4),
-            if (unreadCount > 0 || mentionCount > 0)
-              Text.rich(
-                TextSpan(
-                  children: [
-                    if (unreadCount > 0)
-                      TextSpan(
-                        text: '$unreadCount unread',
-                        style: textTheme.bodyMedium?.copyWith(
-                          color: scheme.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    if (unreadCount > 0 && mentionCount > 0)
-                      TextSpan(
-                        text: ' · ',
-                        style: textTheme.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    if (mentionCount > 0)
-                      TextSpan(
-                        text: s.formatMentions(mentionCount),
-                        style: textTheme.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                  ],
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              )
-            else
-              Text(
-                s.unreadSummary(widget.chats.length, 0),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
+            summaryLine,
           ],
         ],
       ),

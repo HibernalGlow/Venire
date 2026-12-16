@@ -166,16 +166,18 @@ class _UnreadPostsDivider extends StatelessWidget {
   }
 }
 
-/// Renders Pingogram inline rich text: `@mention` tonal pills, clickable
-/// `#hashtags`, and underlined URLs.
-class _MessageRichText extends StatelessWidget {
-  const _MessageRichText({
+/// Renders Pingogram inline rich text: clickable `@mention` tonal pills,
+/// `#hashtags`, and underlined URLs (`http(s)://`, `tg://`, `t.me/`, `www.`).
+class TelegramRichText extends StatelessWidget {
+  const TelegramRichText({
+    super.key,
     required this.text,
     required this.style,
     required this.accentColor,
     required this.mentionBackground,
     this.onTapTag,
     this.onTapLink,
+    this.onTapMention,
   });
 
   final String text;
@@ -184,9 +186,11 @@ class _MessageRichText extends StatelessWidget {
   final Color mentionBackground;
   final ValueChanged<String>? onTapTag;
   final ValueChanged<String>? onTapLink;
+  final ValueChanged<String>? onTapMention;
 
   static final _tokenPattern = RegExp(
-    r'(https?:\/\/[^\s]+|@[A-Za-z0-9_]{2,}|#[A-Za-z0-9_\u4e00-\u9fff]+)',
+    r'(https?:\/\/[^\s]+|tg:\/\/[^\s]+|(?<![A-Za-z0-9_@.\/-])(?:www\.|t\.me\/|telegram\.me\/)[^\s]+|(?<![A-Za-z0-9_])@[A-Za-z0-9_]{2,}|(?<![A-Za-z0-9_])#[A-Za-z0-9_\u4e00-\u9fff]+)',
+    caseSensitive: false,
   );
 
   @override
@@ -204,63 +208,93 @@ class _MessageRichText extends StatelessWidget {
       }
       final token = m.group(0)!;
       if (token.startsWith('@')) {
+        final username = token.substring(1);
+        final VoidCallback? mentionTap = onTapMention != null
+            ? () => onTapMention!(username)
+            : (onTapLink != null
+                  ? () => onTapLink!(TelegramLinkParser.buildUsernameUrl(username))
+                  : null);
+        final pill = Container(
+          margin: const EdgeInsets.symmetric(horizontal: 1),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+          decoration: BoxDecoration(
+            color: mentionBackground,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            token,
+            style: style.copyWith(
+              color: accentColor,
+              fontWeight: FontWeight.w600,
+              height: 1.25,
+            ),
+          ),
+        );
         spans.add(
           WidgetSpan(
             alignment: PlaceholderAlignment.middle,
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 1),
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-              decoration: BoxDecoration(
-                color: mentionBackground,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                token,
-                style: style.copyWith(
-                  color: accentColor,
-                  fontWeight: FontWeight.w600,
-                  height: 1.25,
-                ),
-              ),
-            ),
+            child: mentionTap == null
+                ? pill
+                : MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(onTap: mentionTap, child: pill),
+                  ),
           ),
         );
       } else if (token.startsWith('#')) {
         final tag = token.substring(1);
+        final tagText = Text(
+          token,
+          style: style.copyWith(
+            color: accentColor,
+            fontWeight: FontWeight.w600,
+          ),
+        );
         spans.add(
           WidgetSpan(
             alignment: PlaceholderAlignment.baseline,
             baseline: TextBaseline.alphabetic,
-            child: GestureDetector(
-              onTap: onTapTag == null ? null : () => onTapTag!(tag),
-              child: Text(
-                token,
-                style: style.copyWith(
-                  color: accentColor,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
+            child: onTapTag == null
+                ? tagText
+                : MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
+                      onTap: () => onTapTag!(tag),
+                      child: tagText,
+                    ),
+                  ),
           ),
         );
       } else {
+        final cleanUrl = TelegramLinkParser.stripTrailingPunctuation(token);
+        final trailing = token.substring(cleanUrl.length);
+        final normalized = TelegramLinkParser.normalizeUrl(cleanUrl);
+        final linkText = Text(
+          cleanUrl,
+          style: style.copyWith(
+            color: accentColor,
+            decoration: TextDecoration.underline,
+            decorationColor: accentColor.withValues(alpha: 0.7),
+          ),
+        );
         spans.add(
           WidgetSpan(
             alignment: PlaceholderAlignment.baseline,
             baseline: TextBaseline.alphabetic,
-            child: GestureDetector(
-              onTap: onTapLink == null ? null : () => onTapLink!(token),
-              child: Text(
-                token,
-                style: style.copyWith(
-                  color: accentColor,
-                  decoration: TextDecoration.underline,
-                  decorationColor: accentColor.withValues(alpha: 0.7),
-                ),
-              ),
-            ),
+            child: onTapLink == null
+                ? linkText
+                : MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
+                      onTap: () => onTapLink!(normalized),
+                      child: linkText,
+                    ),
+                  ),
           ),
         );
+        if (trailing.isNotEmpty) {
+          spans.add(TextSpan(text: trailing));
+        }
       }
       cursor = m.end;
     }

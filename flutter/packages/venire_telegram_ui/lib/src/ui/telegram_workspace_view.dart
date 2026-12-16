@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
+import '../telegram_link_utils.dart';
 import '../telegram_ui_client.dart';
 import '../telegram_ui_models.dart';
 import '../telegram_ui_strings.dart';
@@ -24,6 +25,7 @@ class VenireTelegramView extends StatefulWidget {
     this.onMessagesModeChanged,
     this.mediaBuilder,
     this.onOpenWork,
+    this.onOpenLink,
     this.onSessionCleared,
     this.initialSearchOpen = false,
     this.initialSearchQuery,
@@ -39,6 +41,7 @@ class VenireTelegramView extends StatefulWidget {
   final TelegramMessageMediaBuilder? mediaBuilder;
   final void Function(TelegramMessageItem item, ValueChanged<String> onSearchTag)?
       onOpenWork;
+  final ValueChanged<String>? onOpenLink;
   final VoidCallback? onSessionCleared;
   final bool initialSearchOpen;
   final String? initialSearchQuery;
@@ -83,6 +86,9 @@ class _VenireTelegramViewState extends State<VenireTelegramView> {
   String _threadQuery = '';
   int _threadReq = 0;
   TelegramConversationViewMode _viewMode = TelegramConversationViewMode.chat;
+  double? _listPaneWidth;
+  bool _hoveringDivider = false;
+  bool _draggingDivider = false;
 
   bool get _messagesMode => widget.messagesMode ?? _internalMessagesMode;
 
@@ -425,6 +431,53 @@ class _VenireTelegramViewState extends State<VenireTelegramView> {
     }
   }
 
+  Future<void> _handleOpenLink(String rawUrl) async {
+    final target = TelegramLinkParser.parse(rawUrl);
+    if (target.isTelegramInternal) {
+      TelegramChatItem? matched;
+      if (target.telegramChatId != null) {
+        for (final c in _chats) {
+          if (c.id == target.telegramChatId) {
+            matched = c;
+            break;
+          }
+        }
+      }
+      final username = target.telegramUsername;
+      if (matched == null && username != null) {
+        final lower = username.toLowerCase();
+        for (final c in _chats) {
+          if (c.username?.toLowerCase() == lower) {
+            matched = c;
+            break;
+          }
+        }
+        if (matched == null) {
+          try {
+            final found = await widget.client.searchChats(username);
+            if (!mounted) return;
+            for (final c in found) {
+              if (c.username?.toLowerCase() == lower) {
+                matched = c;
+                break;
+              }
+            }
+          } catch (_) {
+            // Fall through to external link handler.
+          }
+        }
+      }
+      if (matched != null && mounted) {
+        _selectChat(matched);
+        return;
+      }
+    }
+    final url = target.externalUrl ?? rawUrl;
+    if (url.isNotEmpty) {
+      widget.onOpenLink?.call(url);
+    }
+  }
+
   String _errorCode(Object e) =>
       e is TelegramUiException ? e.code : e.toString();
 
@@ -543,31 +596,65 @@ class _VenireTelegramViewState extends State<VenireTelegramView> {
                     _loadThread();
                   });
                 },
+                onOpenLink: _handleOpenLink,
                 mediaBuilder: widget.mediaBuilder,
                 strings: s,
               );
+
+        final minListWidth = 260.0;
+        final maxListWidth =
+            (constraints.maxWidth - 340.0).clamp(minListWidth, 560.0);
+        final effectiveListWidth = wide
+            ? (_listPaneWidth ?? (constraints.maxWidth * 0.36))
+                  .clamp(minListWidth, maxListWidth)
+            : constraints.maxWidth;
 
         return ColoredBox(
           color: scheme.surfaceContainer,
           child: Row(
             children: [
               if (!detailOnly)
-                SizedBox(
-                  width: wide
-                      ? (constraints.maxWidth * 0.38).clamp(300.0, 420.0)
-                      : constraints.maxWidth,
-                  child: listPane,
-                ),
+                SizedBox(width: effectiveListWidth, child: listPane),
               if (wide)
-                SizedBox(
-                  width: 12,
-                  child: Center(
-                    child: Container(
-                      width: 4,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: scheme.outlineVariant.withValues(alpha: 0.7),
-                        borderRadius: BorderRadius.circular(999),
+                MouseRegion(
+                  cursor: SystemMouseCursors.resizeColumn,
+                  onEnter: (_) => setState(() => _hoveringDivider = true),
+                  onExit: (_) => setState(() => _hoveringDivider = false),
+                  child: GestureDetector(
+                    key: const ValueKey('telegram-split-divider'),
+                    behavior: HitTestBehavior.opaque,
+                    onHorizontalDragStart: (_) =>
+                        setState(() => _draggingDivider = true),
+                    onHorizontalDragUpdate: (details) => setState(() {
+                      _listPaneWidth = (effectiveListWidth + details.delta.dx)
+                          .clamp(minListWidth, maxListWidth);
+                    }),
+                    onHorizontalDragEnd: (_) =>
+                        setState(() => _draggingDivider = false),
+                    onHorizontalDragCancel: () =>
+                        setState(() => _draggingDivider = false),
+                    onDoubleTap: () => setState(() => _listPaneWidth = null),
+                    child: SizedBox(
+                      width: 12,
+                      height: double.infinity,
+                      child: Center(
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 140),
+                          width: _draggingDivider || _hoveringDivider ? 5 : 4,
+                          height: _draggingDivider
+                              ? 64
+                              : (_hoveringDivider ? 54 : 44),
+                          decoration: BoxDecoration(
+                            color: _draggingDivider
+                                ? scheme.primary
+                                : (_hoveringDivider
+                                      ? scheme.primary.withValues(alpha: 0.72)
+                                      : scheme.outlineVariant.withValues(
+                                          alpha: 0.7,
+                                        )),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
                       ),
                     ),
                   ),
