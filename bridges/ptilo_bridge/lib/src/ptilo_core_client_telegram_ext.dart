@@ -49,6 +49,17 @@ extension PtiloCoreClientTelegramExt on PtiloCoreClient {
     if (limit != null) 'limit': limit,
   });
 
+  Future<Uint8List?> telegramChatPhoto(int chatId) async {
+    final data = await _telegram('chats.photo', {'chatId': chatId});
+    final bytes = data['bytes'];
+    if (bytes == null) return null;
+    if (bytes is Uint8List && bytes.isNotEmpty) return bytes;
+    throw const PtiloBridgeError(
+      code: 'TELEGRAM_INVALID_RESPONSE',
+      message: 'Chat photo unavailable',
+    );
+  }
+
   Future<Map<String, Object?>> telegramSearchMessages(
     String query, {
     int? chatId,

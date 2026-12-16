@@ -41,7 +41,7 @@ class VenireMessageBubbleColors {
         container: scheme.primaryContainer,
         onContainer: scheme.onPrimaryContainer,
         secondaryContent: scheme.onPrimaryContainer.withValues(alpha: 0.72),
-        blockContainer: scheme.surface.withValues(alpha: 0.55),
+        blockContainer: scheme.surface.withValues(alpha: 0.58),
         accent: scheme.primary,
       );
     }
@@ -62,27 +62,28 @@ class VenireMessageBubbleColors {
       );
     }
 
-    // Harmonized per-sender pastel/deep tonal surfaces (Pingogram group chat).
-    const hues = <double>[342, 38, 152, 210, 274, 184, 16, 108];
+    // Harmonized per-sender pastel/deep tonal surfaces (Pingogram group chat):
+    // rose-pink, warm honey-gold, soft mint, sky-blue, lavender, coral, teal, sage.
+    const hues = <double>[344, 42, 152, 208, 274, 16, 184, 108];
     final hue = hues[senderHueSeed.abs() % hues.length];
     final base = HSLColor.fromAHSL(
       1.0,
       hue,
-      isDark ? 0.32 : 0.62,
-      isDark ? 0.22 : 0.90,
+      isDark ? 0.36 : 0.80,
+      isDark ? 0.24 : 0.88,
     ).toColor();
     final container = Color.alphaBlend(
-      base.withValues(alpha: isDark ? 0.86 : 0.82),
+      base.withValues(alpha: isDark ? 0.88 : 0.86),
       scheme.surface,
     );
     final accent = HSLColor.fromAHSL(
       1.0,
       hue,
-      isDark ? 0.68 : 0.65,
-      isDark ? 0.76 : 0.34,
+      isDark ? 0.72 : 0.74,
+      isDark ? 0.76 : 0.32,
     ).toColor();
     final block = Color.alphaBlend(
-      accent.withValues(alpha: isDark ? 0.16 : 0.11),
+      accent.withValues(alpha: isDark ? 0.18 : 0.13),
       container,
     );
     return VenireMessageBubbleColors(
@@ -106,6 +107,7 @@ class VenireMessageBubble extends StatelessWidget {
     this.colors,
     this.senderHueSeed,
     this.selected = false,
+    this.highlightBorderColor,
     this.maxWidth = 520,
     this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
     this.onTap,
@@ -118,6 +120,7 @@ class VenireMessageBubble extends StatelessWidget {
   final VenireMessageBubbleColors? colors;
   final int? senderHueSeed;
   final bool selected;
+  final Color? highlightBorderColor;
   final double maxWidth;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
@@ -163,6 +166,9 @@ class VenireMessageBubble extends StatelessWidget {
     final fg = selected ? scheme.onSecondaryContainer : resolved.onContainer;
     final shape = RoundedSuperellipseBorder(
       borderRadius: borderRadiusFor(outgoing: outgoing, position: position),
+      side: highlightBorderColor != null
+          ? BorderSide(color: highlightBorderColor!, width: 1.6)
+          : BorderSide.none,
     );
 
     Widget content = DefaultTextStyle.merge(
@@ -192,7 +198,7 @@ class VenireMessageBubble extends StatelessWidget {
 }
 
 /// Tonal rounded reply quote or link preview card inside a [VenireMessageBubble]
-/// (Pingogram `medium` 12dp corners, zero leading accent bar).
+/// (Pingogram `medium` 12dp corners).
 class VenireMessageQuoteBlock extends StatelessWidget {
   const VenireMessageQuoteBlock({
     super.key,
@@ -202,6 +208,8 @@ class VenireMessageQuoteBlock extends StatelessWidget {
     this.titleColor,
     this.subtitleColor,
     this.icon,
+    this.accentBarColor,
+    this.onTap,
   });
 
   final String title;
@@ -210,55 +218,78 @@ class VenireMessageQuoteBlock extends StatelessWidget {
   final Color? titleColor;
   final Color? subtitleColor;
   final IconData? icon;
+  final Color? accentBarColor;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    return Container(
-      width: double.infinity,
+    final shape = VenireShapeTokens.all(VenireShapeTokens.medium);
+    final inner = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: ShapeDecoration(
-        color: backgroundColor,
-        shape: VenireShapeTokens.all(VenireShapeTokens.medium),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 14, color: titleColor ?? scheme.primary),
-                const SizedBox(width: 4),
-              ],
-              Flexible(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.labelMedium?.copyWith(
-                    color: titleColor ?? scheme.primary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (subtitle != null && subtitle!.isNotEmpty) ...[
-            const SizedBox(height: 2),
-            Text(
-              subtitle!,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: textTheme.bodySmall?.copyWith(
-                color: subtitleColor ?? scheme.onSurfaceVariant,
+          if (accentBarColor != null) ...[
+            Container(
+              width: 2.5,
+              height: subtitle != null && subtitle!.isNotEmpty ? 32 : 16,
+              margin: const EdgeInsets.only(top: 1, right: 8),
+              decoration: BoxDecoration(
+                color: accentBarColor,
+                borderRadius: BorderRadius.circular(999),
               ),
             ),
           ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (icon != null) ...[
+                      Icon(icon, size: 14, color: titleColor ?? scheme.primary),
+                      const SizedBox(width: 4),
+                    ],
+                    Flexible(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.labelMedium?.copyWith(
+                          color: titleColor ?? scheme.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (subtitle != null && subtitle!.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: subtitleColor ?? scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ],
       ),
+    );
+    return Material(
+      color: backgroundColor,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: onTap != null ? InkWell(onTap: onTap, child: inner) : inner,
     );
   }
 }
@@ -343,6 +374,10 @@ class VenireFloatingComposer extends StatelessWidget {
     this.onChanged,
     this.leading,
     this.trailing,
+    this.topBanner,
+    this.emptyActionIcon,
+    this.emptyActionTooltip,
+    this.onEmptyAction,
     this.maxWidth = 640,
   });
 
@@ -356,6 +391,10 @@ class VenireFloatingComposer extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final Widget? leading;
   final Widget? trailing;
+  final Widget? topBanner;
+  final IconData? emptyActionIcon;
+  final String? emptyActionTooltip;
+  final VoidCallback? onEmptyAction;
   final double maxWidth;
 
   @override
@@ -371,97 +410,123 @@ class VenireFloatingComposer extends StatelessWidget {
         constraints: BoxConstraints(maxWidth: maxWidth),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: Material(
-                  color: pillColor,
-                  shape: VenireShapeTokens.all(
-                    VenireShapeTokens.extraLargeIncreased,
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 52),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        if (leading != null)
-                          Padding(
-                            padding: const EdgeInsets.only(left: 4, bottom: 2),
-                            child: leading!,
-                          ),
-                        Expanded(
-                          child: TextField(
-                            key: fieldKey,
-                            controller: controller,
-                            enabled: enabled,
-                            enableIMEPersonalizedLearning: false,
-                            minLines: 1,
-                            maxLines: 4,
-                            onChanged: onChanged,
-                            decoration: InputDecoration(
-                              hintText: hintText,
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              disabledBorder: InputBorder.none,
-                              isDense: true,
-                              contentPadding: EdgeInsets.fromLTRB(
-                                leading == null ? 18 : 6,
-                                15,
-                                trailing == null ? 16 : 6,
-                                15,
+              if (topBanner != null) ...[
+                topBanner!,
+                const SizedBox(height: 6),
+              ],
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Material(
+                      color: pillColor,
+                      shape: VenireShapeTokens.all(
+                        VenireShapeTokens.extraLargeIncreased,
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 54),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            if (leading != null)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  left: 4,
+                                  bottom: 3,
+                                ),
+                                child: leading!,
+                              ),
+                            Expanded(
+                              child: TextField(
+                                key: fieldKey,
+                                controller: controller,
+                                enabled: enabled,
+                                enableIMEPersonalizedLearning: false,
+                                minLines: 1,
+                                maxLines: 4,
+                                onChanged: onChanged,
+                                decoration: InputDecoration(
+                                  hintText: hintText,
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  disabledBorder: InputBorder.none,
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.fromLTRB(
+                                    leading == null ? 18 : 4,
+                                    16,
+                                    trailing == null ? 16 : 4,
+                                    16,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
+                            if (trailing != null)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  right: 4,
+                                  bottom: 3,
+                                ),
+                                child: trailing!,
+                              ),
+                          ],
                         ),
-                        if (trailing != null)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 4, bottom: 2),
-                            child: trailing!,
-                          ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              ValueListenableBuilder<TextEditingValue>(
-                valueListenable: controller,
-                builder: (context, value, _) {
-                  final canSend =
-                      enabled &&
-                      !busy &&
-                      onSend != null &&
-                      value.text.trim().isNotEmpty;
-                  return SizedBox(
-                    width: 52,
-                    height: 52,
-                    child: IconButton.filledTonal(
-                      tooltip: sendTooltip,
-                      onPressed: canSend ? onSend : null,
-                      style: IconButton.styleFrom(
-                        backgroundColor: scheme.primaryContainer,
-                        foregroundColor: scheme.onPrimaryContainer,
-                        disabledBackgroundColor: scheme.surfaceContainerHighest,
-                        disabledForegroundColor: scheme.onSurfaceVariant
-                            .withValues(alpha: 0.38),
-                        shape: const CircleBorder(),
-                      ),
-                      icon: busy
-                          ? SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.2,
-                                color: scheme.onPrimaryContainer,
-                              ),
-                            )
-                          : const Icon(Icons.send_rounded),
-                    ),
-                  );
-                },
+                  const SizedBox(width: 8),
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: controller,
+                    builder: (context, value, _) {
+                      final hasText = value.text.trim().isNotEmpty;
+                      final canSend =
+                          enabled && !busy && onSend != null && hasText;
+                      final showEmptyAction =
+                          !hasText && emptyActionIcon != null && !busy;
+                      return SizedBox(
+                        width: 54,
+                        height: 54,
+                        child: IconButton.filledTonal(
+                          tooltip: showEmptyAction
+                              ? (emptyActionTooltip ?? sendTooltip)
+                              : sendTooltip,
+                          onPressed: showEmptyAction
+                              ? (enabled ? onEmptyAction : null)
+                              : (canSend ? onSend : null),
+                          style: IconButton.styleFrom(
+                            backgroundColor: scheme.primaryContainer,
+                            foregroundColor: scheme.onPrimaryContainer,
+                            disabledBackgroundColor:
+                                scheme.surfaceContainerHighest,
+                            disabledForegroundColor: scheme.onSurfaceVariant
+                                .withValues(alpha: 0.38),
+                            shape: const CircleBorder(),
+                          ),
+                          icon: busy
+                              ? SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                    color: scheme.onPrimaryContainer,
+                                  ),
+                                )
+                              : Icon(
+                                  showEmptyAction
+                                      ? emptyActionIcon
+                                      : Icons.send_rounded,
+                                  size: 22,
+                                ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
               ),
             ],
           ),

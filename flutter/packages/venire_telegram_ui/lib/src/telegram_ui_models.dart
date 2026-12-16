@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+
+
 import 'package:venire_design_system/venire_design_system.dart';
 
 /// Semantic kind of a Telegram chat, mapped 1:1 to [VenireAvatarKind].
@@ -26,13 +28,11 @@ enum TelegramChatKind {
   };
 }
 
-/// Filter category for the Pingogram-style folder tab bar in the chat list.
-enum TelegramChatFilter {
-  all,
-  direct,
-  groups,
-  channels,
-}
+/// Preview media indicator shown inline on a chat list row (Pingogram §6).
+enum TelegramPreviewMediaKind { photo, video, file, link, voice }
+
+/// Filter category for the Pingogram-style floating folder tab bar.
+enum TelegramChatFilter { all, direct, groups, channels }
 
 /// Visual browsing mode for a Telegram conversation pane.
 enum TelegramConversationViewMode {
@@ -62,6 +62,23 @@ class TelegramChatItem {
     this.pinned = false,
     this.muted = false,
     this.online = false,
+    this.verified = false,
+    this.scam = false,
+    this.secret = false,
+    this.typing = false,
+    this.typingLabel,
+    this.draftText,
+    this.lastMessageOutgoing = false,
+    this.lastMessageRead = false,
+    this.lastMessageFailed = false,
+    this.lastMessageMediaKind,
+    this.pinnedMessagePreview,
+    this.pinnedMessageCount = 0,
+    this.pinnedMessageIndex = 0,
+    this.archived = false,
+    this.onlineCount,
+    this.memberCount,
+    this.avatarBytes,
     this.raw = const <String, Object?>{},
   });
 
@@ -77,6 +94,23 @@ class TelegramChatItem {
   final bool pinned;
   final bool muted;
   final bool online;
+  final bool verified;
+  final bool scam;
+  final bool secret;
+  final bool typing;
+  final String? typingLabel;
+  final String? draftText;
+  final bool lastMessageOutgoing;
+  final bool lastMessageRead;
+  final bool lastMessageFailed;
+  final TelegramPreviewMediaKind? lastMessageMediaKind;
+  final String? pinnedMessagePreview;
+  final int pinnedMessageCount;
+  final int pinnedMessageIndex;
+  final bool archived;
+  final int? onlineCount;
+  final int? memberCount;
+  final Uint8List? avatarBytes;
 
   /// Optional host-supplied raw map for zero-loss adapter round-trips.
   final Map<String, Object?> raw;
@@ -111,6 +145,57 @@ class TelegramMediaAttachment {
   }
 }
 
+/// Typed document / file attachment rendered in Pingogram channel/chat file rows.
+@immutable
+class TelegramDocumentAttachment {
+  const TelegramDocumentAttachment({
+    required this.fileName,
+    this.sizeLabel,
+    this.mimeType,
+  });
+
+  final String fileName;
+  final String? sizeLabel;
+  final String? mimeType;
+}
+
+/// Typed link preview card inside a message bubble.
+@immutable
+class TelegramLinkPreview {
+  const TelegramLinkPreview({
+    required this.siteName,
+    required this.title,
+    this.description,
+    this.url,
+  });
+
+  final String siteName;
+  final String title;
+  final String? description;
+  final String? url;
+}
+
+/// Reaction badge attached to a message bubble.
+@immutable
+class TelegramMessageReaction {
+  const TelegramMessageReaction({
+    required this.emoji,
+    required this.count,
+    this.chosen = false,
+  });
+
+  final String emoji;
+  final int count;
+  final bool chosen;
+
+  TelegramMessageReaction copyWith({int? count, bool? chosen}) =>
+      TelegramMessageReaction(
+        emoji: emoji,
+        count: count ?? this.count,
+        chosen: chosen ?? this.chosen,
+      );
+}
+
 /// Typed Telegram message item for conversation threads and global search.
 @immutable
 class TelegramMessageItem {
@@ -120,13 +205,24 @@ class TelegramMessageItem {
     required this.sentAtMs,
     this.senderId,
     this.senderName,
+    this.senderRole,
     this.outgoing = false,
     this.text = '',
     this.replyToId,
+    this.replyToSenderName,
+    this.replyToPreview,
     this.forwardedFromName,
     this.views,
     this.image,
     this.video,
+    this.document,
+    this.linkPreview,
+    this.reactions = const <TelegramMessageReaction>[],
+    this.edited = false,
+    this.read = true,
+    this.pinned = false,
+    this.mentionsMe = false,
+    this.unreadDividerCount,
     this.tags = const <String>[],
     this.raw = const <String, Object?>{},
   });
@@ -136,13 +232,24 @@ class TelegramMessageItem {
   final int sentAtMs;
   final int? senderId;
   final String? senderName;
+  final String? senderRole;
   final bool outgoing;
   final String text;
   final int? replyToId;
+  final String? replyToSenderName;
+  final String? replyToPreview;
   final String? forwardedFromName;
   final int? views;
   final TelegramMediaAttachment? image;
   final TelegramMediaAttachment? video;
+  final TelegramDocumentAttachment? document;
+  final TelegramLinkPreview? linkPreview;
+  final List<TelegramMessageReaction> reactions;
+  final bool edited;
+  final bool read;
+  final bool pinned;
+  final bool mentionsMe;
+  final int? unreadDividerCount;
   final List<String> tags;
   final Map<String, Object?> raw;
 
@@ -155,10 +262,7 @@ class TelegramMessageItem {
 /// Paged message history result returned by [TelegramUiClient].
 @immutable
 class TelegramMessagePage {
-  const TelegramMessagePage({
-    required this.items,
-    this.nextBeforeMessageId,
-  });
+  const TelegramMessagePage({required this.items, this.nextBeforeMessageId});
 
   final List<TelegramMessageItem> items;
   final int? nextBeforeMessageId;
@@ -189,6 +293,7 @@ class TelegramUiException implements Exception {
   final String? message;
 
   @override
-  String toString() =>
-      message == null ? 'TelegramUiException($code)' : 'TelegramUiException($code: $message)';
+  String toString() => message == null
+      ? 'TelegramUiException($code)'
+      : 'TelegramUiException($code: $message)';
 }

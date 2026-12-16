@@ -60,6 +60,34 @@ class TelegramUiStrings {
     this.feedMode = 'Feed',
     this.noMediaWorks = 'No photos or videos in this chat yet',
     this.layoutDensity = 'Layout & density',
+    this.mentionsAndReplies = 'Mentions & replies',
+    this.mentionsCountLabel,
+    this.typingLabel = 'typing...',
+    this.draftPrefix = 'Draft:',
+    this.youPrefix = 'You:',
+    this.scamBadge = 'Scam',
+    this.deletedMessage = 'Deleted message',
+    this.pinnedBarTitle = 'Pinned',
+    this.replyAction = 'Reply',
+    this.copyTextAction = 'Copy text',
+    this.copiedNotice = 'Copied to clipboard',
+    this.bookmarkAction = 'Bookmark',
+    this.bookmarkedNotice = 'Bookmarked',
+    this.moreOptions = 'More options',
+    this.emojiTooltip = 'Emoji',
+    this.attachTooltip = 'Attach',
+    this.voiceTooltip = 'Voice message',
+    this.jumpToBottom = 'Jump to latest',
+    this.unreadPostsLabel,
+    this.replyingToLabel,
+    this.searchAllFilter = 'All',
+    this.searchMediaFilter = 'Media',
+    this.selectedCountLabel,
+    this.pinAction = 'Pin',
+    this.unpinAction = 'Unpin',
+    this.muteAction = 'Mute',
+    this.unmuteAction = 'Unmute',
+    this.markReadAction = 'Mark as read',
   });
 
   final String title;
@@ -116,6 +144,46 @@ class TelegramUiStrings {
   final String feedMode;
   final String noMediaWorks;
   final String layoutDensity;
+  final String mentionsAndReplies;
+  final String Function(int mentions)? mentionsCountLabel;
+  final String typingLabel;
+  final String draftPrefix;
+  final String youPrefix;
+  final String scamBadge;
+  final String deletedMessage;
+  final String pinnedBarTitle;
+  final String replyAction;
+  final String copyTextAction;
+  final String copiedNotice;
+  final String bookmarkAction;
+  final String bookmarkedNotice;
+  final String moreOptions;
+  final String emojiTooltip;
+  final String attachTooltip;
+  final String voiceTooltip;
+  final String jumpToBottom;
+  final String Function(int count)? unreadPostsLabel;
+  final String Function(String sender)? replyingToLabel;
+  final String searchAllFilter;
+  final String searchMediaFilter;
+  final String Function(int count)? selectedCountLabel;
+  final String pinAction;
+  final String unpinAction;
+  final String muteAction;
+  final String unmuteAction;
+  final String markReadAction;
+
+  String formatMentions(int mentions) =>
+      mentionsCountLabel?.call(mentions) ?? '$mentions mentions';
+
+  String formatUnreadPosts(int count) =>
+      unreadPostsLabel?.call(count) ?? '$count unread posts';
+
+  String formatReplyingTo(String sender) =>
+      replyingToLabel?.call(sender) ?? 'Reply to $sender';
+
+  String formatSelectedCount(int count) =>
+      selectedCountLabel?.call(count) ?? '$count selected';
 
   static TelegramUiStrings of(BuildContext context) {
     final locale = Localizations.maybeLocaleOf(context);
@@ -160,7 +228,8 @@ class TelegramUiStrings {
     media: 'Media',
     playVideo: 'Play video',
     spoilerReveal: 'Hidden media · Tap to view',
-    welcomeSubtitle: 'Sign in with your Telegram account in Material 3 Expressive.',
+    welcomeSubtitle:
+        'Sign in with your Telegram account in Material 3 Expressive.',
     phoneLabel: 'Phone number',
     requestCode: 'Send code',
     codeLabel: 'Verification code',
@@ -179,6 +248,34 @@ class TelegramUiStrings {
     feedMode: 'Feed',
     noMediaWorks: 'No photos or videos in this chat yet',
     layoutDensity: 'Layout & density',
+    mentionsAndReplies: 'Mentions & replies',
+    mentionsCountLabel: (m) => '$m mentions',
+    typingLabel: 'typing...',
+    draftPrefix: 'Draft:',
+    youPrefix: 'You:',
+    scamBadge: 'Scam',
+    deletedMessage: 'Deleted message',
+    pinnedBarTitle: 'Pinned',
+    replyAction: 'Reply',
+    copyTextAction: 'Copy text',
+    copiedNotice: 'Copied to clipboard',
+    bookmarkAction: 'Bookmark',
+    bookmarkedNotice: 'Bookmarked',
+    moreOptions: 'More options',
+    emojiTooltip: 'Emoji',
+    attachTooltip: 'Attach',
+    voiceTooltip: 'Voice message',
+    jumpToBottom: 'Jump to latest',
+    unreadPostsLabel: (c) => '$c unread posts',
+    replyingToLabel: (sender) => 'Reply to $sender',
+    searchAllFilter: 'All',
+    searchMediaFilter: 'Media',
+    selectedCountLabel: (c) => '$c selected',
+    pinAction: 'Pin',
+    unpinAction: 'Unpin',
+    muteAction: 'Mute',
+    unmuteAction: 'Unmute',
+    markReadAction: 'Mark as read',
   );
 
   static final TelegramUiStrings zh = TelegramUiStrings(
@@ -237,5 +334,33 @@ class TelegramUiStrings {
     feedMode: '信息流',
     noMediaWorks: '当前会话暂无图片或视频作品',
     layoutDensity: '排版与密度',
+    mentionsAndReplies: '提及与回复',
+    mentionsCountLabel: (m) => '$m 条提及',
+    typingLabel: '正在输入...',
+    draftPrefix: '草稿：',
+    youPrefix: '我：',
+    scamBadge: '诈骗',
+    deletedMessage: '已删除的消息',
+    pinnedBarTitle: '置顶消息',
+    replyAction: '回复',
+    copyTextAction: '复制文本',
+    copiedNotice: '已复制到剪贴板',
+    bookmarkAction: '收藏',
+    bookmarkedNotice: '已收藏到本机书签',
+    moreOptions: '更多选项',
+    emojiTooltip: '表情',
+    attachTooltip: '添加附件',
+    voiceTooltip: '语音消息',
+    jumpToBottom: '跳至最新消息',
+    unreadPostsLabel: (c) => '$c 条未读动态',
+    replyingToLabel: (sender) => '回复 $sender',
+    searchAllFilter: '全部',
+    searchMediaFilter: '媒体',
+    selectedCountLabel: (c) => '已选择 $c 项',
+    pinAction: '置顶',
+    unpinAction: '取消置顶',
+    muteAction: '静音',
+    unmuteAction: '取消静音',
+    markReadAction: '标为已读',
   );
 }

@@ -25,6 +25,9 @@ class VenireTelegramView extends StatefulWidget {
     this.mediaBuilder,
     this.onOpenWork,
     this.onSessionCleared,
+    this.initialSearchOpen = false,
+    this.initialSearchQuery,
+    this.initialSelectedChatId,
     this.strings,
   });
 
@@ -37,6 +40,9 @@ class VenireTelegramView extends StatefulWidget {
   final void Function(TelegramMessageItem item, ValueChanged<String> onSearchTag)?
       onOpenWork;
   final VoidCallback? onSessionCleared;
+  final bool initialSearchOpen;
+  final String? initialSearchQuery;
+  final int? initialSelectedChatId;
   final TelegramUiStrings? strings;
 
   @override
@@ -83,6 +89,10 @@ class _VenireTelegramViewState extends State<VenireTelegramView> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialSearchQuery != null &&
+        widget.initialSearchQuery!.isNotEmpty) {
+      _listSearchCtrl.text = widget.initialSearchQuery!;
+    }
     _checkAuth();
   }
 
@@ -259,8 +269,22 @@ class _VenireTelegramViewState extends State<VenireTelegramView> {
         final items = query.isEmpty
             ? await widget.client.listChats()
             : await widget.client.searchChats(query);
+        final msgItems = query.isNotEmpty
+            ? await widget.client.searchMessages(query)
+            : const <TelegramMessageItem>[];
         if (!mounted || req != _listReq) return;
-        setState(() => _chats = items);
+        setState(() {
+          _chats = items;
+          if (query.isNotEmpty) _globalMessages = msgItems;
+        });
+        if (_selectedChat == null && widget.initialSelectedChatId != null) {
+          for (final c in items) {
+            if (c.id == widget.initialSelectedChatId) {
+              _selectChat(c);
+              break;
+            }
+          }
+        }
       }
     } catch (e) {
       if (!mounted || req != _listReq) return;
@@ -456,6 +480,7 @@ class _VenireTelegramViewState extends State<VenireTelegramView> {
           onSelectChat: _selectChat,
           onOpenMessageWork: (item, onSearchTag) =>
               widget.onOpenWork?.call(item, onSearchTag),
+          initialSearchOpen: widget.initialSearchOpen,
           siteTitle: widget.siteTitle,
           onLogout: _logout,
           strings: s,

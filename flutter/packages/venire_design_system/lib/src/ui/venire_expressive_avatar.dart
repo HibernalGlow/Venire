@@ -20,8 +20,8 @@ enum VenireAvatarKind {
 }
 
 /// Material 3 Expressive avatar with semantic chat-kind silhouettes,
-/// deterministic tonal placeholder colors, selected-row contrast inversion,
-/// and optional online indicator dot.
+/// deterministic vibrant harmonized placeholder colors (Pingogram palette),
+/// selected-row contrast inversion, and optional harmonized-green online dot.
 class VenireExpressiveAvatar extends StatelessWidget {
   const VenireExpressiveAvatar({
     super.key,
@@ -31,6 +31,7 @@ class VenireExpressiveAvatar extends StatelessWidget {
     this.seed = 0,
     this.selected = false,
     this.online = false,
+    this.checked = false,
     this.icon,
     this.image,
     this.overrideShape,
@@ -44,6 +45,7 @@ class VenireExpressiveAvatar extends StatelessWidget {
   final int seed;
   final bool selected;
   final bool online;
+  final bool checked;
   final IconData? icon;
   final Widget? image;
 
@@ -59,6 +61,9 @@ class VenireExpressiveAvatar extends StatelessWidget {
   /// system instead of staying circular by default.
   final bool applyGlobalShapeToPerson;
 
+  /// Pingogram-inspired vibrant harmonized category palette for avatar
+  /// placeholders (coral, mint-teal, sky-blue, lavender, sunny-gold, indigo,
+  /// peach, sage).
   static (Color bg, Color fg) resolvePlaceholderColors(
     ColorScheme scheme, {
     required int seed,
@@ -66,23 +71,49 @@ class VenireExpressiveAvatar extends StatelessWidget {
     required VenireAvatarKind kind,
   }) {
     if (selected) return (scheme.primary, scheme.onPrimary);
+    final isDark = scheme.brightness == Brightness.dark;
     if (kind == VenireAvatarKind.savedMessages) {
-      return (scheme.tertiaryContainer, scheme.onTertiaryContainer);
+      final bg = HSLColor.fromAHSL(
+        1.0,
+        8,
+        isDark ? 0.56 : 0.84,
+        isDark ? 0.68 : 0.72,
+      ).toColor();
+      final fg = HSLColor.fromAHSL(
+        1.0,
+        8,
+        0.72,
+        isDark ? 0.12 : 0.16,
+      ).toColor();
+      return (bg, fg);
     }
-    return switch (seed.abs() % 4) {
-      0 => (scheme.primaryContainer, scheme.onPrimaryContainer),
-      1 => (scheme.secondaryContainer, scheme.onSecondaryContainer),
-      2 => (scheme.tertiaryContainer, scheme.onTertiaryContainer),
-      _ => (scheme.surfaceContainerHighest, scheme.onSurfaceVariant),
-    };
+    const hues = <double>[164, 206, 266, 44, 224, 26, 8, 134];
+    final hue = hues[seed.abs() % hues.length];
+    final bg = HSLColor.fromAHSL(
+      1.0,
+      hue,
+      isDark ? 0.48 : 0.76,
+      isDark ? 0.68 : 0.78,
+    ).toColor();
+    final fg = HSLColor.fromAHSL(
+      1.0,
+      hue,
+      0.55,
+      isDark ? 0.12 : 0.16,
+    ).toColor();
+    return (bg, fg);
   }
 
   static String initialsFor(String label) {
     final trimmed = label.trim();
     if (trimmed.isEmpty) return '?';
-    final parts = trimmed.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final parts = trimmed
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
     if (parts.length >= 2) {
-      return '${parts[0].characters.first}${parts[1].characters.first}'.toUpperCase();
+      return '${parts[0].characters.first}${parts[1].characters.first}'
+          .toUpperCase();
     }
     final chars = trimmed.characters.take(2).toString();
     return chars.toUpperCase();
@@ -99,6 +130,7 @@ class VenireExpressiveAvatar extends StatelessWidget {
 
   M3EShapeKind? _resolveShapeKind(BuildContext context) {
     if (overrideShape != null) return overrideShape;
+    if (checked) return M3EShapeKind.softBurst;
     if (kind == VenireAvatarKind.person && !applyGlobalShapeToPerson) {
       return null;
     }
@@ -125,30 +157,36 @@ class VenireExpressiveAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final (bg, fg) = resolvePlaceholderColors(
-      scheme,
-      seed: seed,
-      selected: selected,
-      kind: kind,
-    );
+    final (bg, fg) = checked
+        ? (scheme.primary, scheme.onPrimary)
+        : resolvePlaceholderColors(
+            scheme,
+            seed: seed,
+            selected: selected,
+            kind: kind,
+          );
 
-    final inner = image ??
-        Center(
-          child: icon != null
-              ? Icon(icon, size: size * 0.46, color: fg)
-              : Text(
-                  initialsFor(label),
-                  maxLines: 1,
-                  style: (size >= 44
-                          ? textTheme.titleSmall
-                          : textTheme.labelMedium)
-                      ?.copyWith(
-                        color: fg,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.2,
-                      ),
-                ),
-        );
+    final inner = checked
+        ? Center(
+            child: Icon(Icons.check_rounded, size: size * 0.5, color: fg),
+          )
+        : (image ??
+            Center(
+              child: icon != null
+                  ? Icon(icon, size: size * 0.46, color: fg)
+                  : Text(
+                      initialsFor(label),
+                      maxLines: 1,
+                      style: (size >= 44
+                              ? textTheme.titleSmall
+                              : textTheme.labelMedium)
+                          ?.copyWith(
+                            color: fg,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.2,
+                          ),
+                    ),
+            ));
 
     final expressiveKind = _resolveShapeKind(context);
     Widget avatar;
@@ -181,9 +219,13 @@ class VenireExpressiveAvatar extends StatelessWidget {
       );
     }
 
-    if (!online) return avatar;
+    if (!online || checked) return avatar;
 
-    final dotSize = (size * 0.28).clamp(10.0, 15.0);
+    final dotSize = (size * 0.28).clamp(11.0, 15.0);
+    final isDark = scheme.brightness == Brightness.dark;
+    final onlineColor = isDark
+        ? const Color(0xFF4ADE80)
+        : const Color(0xFF15803D);
     return SizedBox(
       width: size,
       height: size,
@@ -198,11 +240,11 @@ class VenireExpressiveAvatar extends StatelessWidget {
               width: dotSize,
               height: dotSize,
               decoration: BoxDecoration(
-                color: scheme.primary,
+                color: onlineColor,
                 shape: BoxShape.circle,
                 border: Border.all(
                   color: selected ? scheme.secondaryContainer : scheme.surface,
-                  width: 2,
+                  width: 2.2,
                 ),
               ),
             ),
