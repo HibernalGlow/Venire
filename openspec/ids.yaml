@@ -305,6 +305,32 @@ entries:
       - vendor/ptilo/flutter/tool/telegram_media_live_test.dart
     note: 独立消息站点，保留 Pawchive 快捷入口。作品详情共用侧栏与播放器。已验证 macOS 媒体读取和播放，双宿主实机视觉待核。
 
+  - id: behavior.ptilo.telegram.media_group_carousels
+    capability: ptilo-telegram-ui
+    requirement: Telegram 媒体组按图片和视频分别轮播
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - openspec/changes/fix-telegram-media-group-carousel/specs/ptilo-telegram-ui/spec.md
+      - flutter/packages/venire_telegram_ui/lib/src/ui/telegram_conversation_history_part.dart
+      - flutter/packages/venire_telegram_ui/lib/src/ui/telegram_conversation_media_group_part.dart
+      - flutter/packages/venire_telegram_ui/test/telegram_media_group_test.dart
+    note: 代码与合成数据组件测试待本变更验证，真实 Telegram 账号视觉待核。
+
+  - id: behavior.ptilo.telegram.mixed_media_reader_playback
+    capability: ptilo-telegram-ui
+    requirement: Telegram Reader 保留混合媒体视频分类且详情视频初始暂停
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - openspec/changes/fix-telegram-mixed-media-reader/specs/ptilo-telegram-ui/spec.md
+      - vendor/ptilo/flutter/lib/features/telegram/telegram_work.dart
+      - vendor/ptilo/flutter/lib/features/telegram/telegram_video.dart
+      - vendor/ptilo/flutter/lib/features/reader/ptilo_reader_handoff.dart
+      - vendor/ptilo/flutter/test/sites-platforms/ptilo_telegram_work_test.dart
+      - vendor/ptilo/flutter/test/media-reader/ptilo_external_video_test.dart
+    note: 修复代码与请求构造测试已验证，Telegram 实际媒体运行待核。
+
   - id: contract.design.single_source
     capability: design-integration
     requirement: 视觉契约单一真源与模块覆盖规则
@@ -1339,3 +1365,14 @@ entries:
       - vendor/ptilo/rust/crates/ptilo-engine/src/external_sites/site_network.rs
       - vendor/ptilo/flutter/lib/features/settings/ptilo_site_network_editor.dart
     note: 主动测速、按延迟直连优先与持久化闭环待实现和验证。
+  - id: feature.ptilo.reader_auto_save
+    capability: ptilo-reader-auto-save
+    requirement: Reader 成功接管后按站点设置自动保存
+    design: null
+    owner: module:ptilo
+    status: unknown
+    sources:
+      - vendor/ptilo/flutter/lib/features/downloads/ptilo_save_while_reading.dart
+      - vendor/ptilo/flutter/lib/workspace/ptilo_workspace_reader_presentation.dart
+      - vendor/ptilo/flutter/lib/workspace/ptilo_workspace_download_enqueue.dart
+    note: 按站点开关、下载队列复用与 Reader 成功移交触发已实现；测试覆盖和运行时闭环仍在验证。
