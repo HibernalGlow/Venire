@@ -55,6 +55,7 @@ final class ReaderSessionDelegate {
     this.initialKept = false,
     this.initialWatchLater = false,
     this.onProgressChanged,
+    this.onReaderClosed,
     this.onToggleBookmark,
     this.onToggleKeep,
     this.onToggleWatchLater,
@@ -73,6 +74,9 @@ final class ReaderSessionDelegate {
 
   /// 页码变化或退出阅读器时回调内容源（0-based [pageIndex] 与总页数 [totalPages]）。
   final void Function(int pageIndex, int totalPages)? onProgressChanged;
+
+  /// Reader 会话关闭或被替换时通知内容源释放会话级临时资源。
+  final FutureOr<void> Function()? onReaderClosed;
 
   /// 切换源侧收藏状态，返回切换后的最新收藏态。
   final Future<bool> Function()? onToggleBookmark;

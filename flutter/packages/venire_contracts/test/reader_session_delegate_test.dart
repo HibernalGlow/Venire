@@ -9,6 +9,7 @@ void main() {
       var bookmarked = false;
       var kept = false;
       var authorOpened = false;
+      var readerClosed = false;
 
       final delegate = ReaderSessionDelegate(
         onProgressChanged: (page, total) {
@@ -24,6 +25,7 @@ void main() {
           return kept;
         },
         onOpenAuthor: () => authorOpened = true,
+        onReaderClosed: () async => readerClosed = true,
       );
 
       expect(delegate.persistInHostHistory, isFalse);
@@ -38,6 +40,8 @@ void main() {
       expect(await delegate.onToggleKeep?.call(), isTrue);
       delegate.onOpenAuthor?.call();
       expect(authorOpened, isTrue);
+      await delegate.onReaderClosed?.call();
+      expect(readerClosed, isTrue);
 
       final mediaReq = OpenMediaRequest(
         sourceId: 'pixiv',
