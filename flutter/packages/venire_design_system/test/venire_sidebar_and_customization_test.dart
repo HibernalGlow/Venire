@@ -87,7 +87,10 @@ void main() {
       brightness: Brightness.dark,
       preset: VenirePalettePreset.ptiloSage,
     );
-    VenireSidebar buildSidebar({required bool translucent}) => VenireSidebar(
+    VenireSidebar buildSidebar({
+      required bool translucent,
+      double opacity = 0.5,
+    }) => VenireSidebar(
       destinations: const [
         VenireSidebarDestination(
           id: 'discover',
@@ -98,6 +101,7 @@ void main() {
       selectedIndex: 0,
       expanded: false,
       materialTranslucent: translucent,
+      materialOpacity: opacity,
       onSelected: (_) {},
     );
 
@@ -116,6 +120,18 @@ void main() {
         (widget) =>
             widget is ColoredBox &&
             widget.color == opaqueColor.withValues(alpha: 0.5),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(
+      _host(buildSidebar(translucent: true, opacity: 0.3)),
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is ColoredBox &&
+            widget.color == opaqueColor.withValues(alpha: 0.3),
       ),
       findsOneWidget,
     );

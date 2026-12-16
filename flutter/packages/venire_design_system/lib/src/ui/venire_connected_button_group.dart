@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:material_3_expressive/material_3_expressive.dart'
+    show M3EShapeClipper, M3EShapeKind;
 
 import '../expressive_motion.dart';
 import '../venire_more_menu.dart';
@@ -312,10 +314,14 @@ class ConnectedButtonGroup extends StatelessWidget {
           text: TextSpan(
             text: text,
             style: DefaultTextStyle.of(context).style
-                .merge(TextStyle(
-                  fontSize: size.fontSize,
-                  fontWeight: item.selected ? FontWeight.w700 : FontWeight.w600,
-                ))
+                .merge(
+                  TextStyle(
+                    fontSize: size.fontSize,
+                    fontWeight: item.selected
+                        ? FontWeight.w700
+                        : FontWeight.w600,
+                  ),
+                )
                 .merge(label.style),
           ),
           maxLines: 1,
@@ -653,44 +659,58 @@ class _ConnectedButtonSegmentState extends State<_ConnectedButtonSegment> {
         );
     final radius = corners.toBorderRadius();
 
-    final (Color bg, Color fg, BorderSide side) = switch (widget.style) {
-      ConnectedButtonStyle.filled =>
-        selected
-            ? (scheme.primary, scheme.onPrimary, BorderSide.none)
-            : (
-                scheme.surfaceContainerHigh,
-                scheme.onSurfaceVariant,
-                BorderSide.none,
-              ),
-      ConnectedButtonStyle.tonal =>
-        selected
-            ? (
-                scheme.secondaryContainer,
-                scheme.onSecondaryContainer,
-                BorderSide.none,
-              )
-            : (
-                scheme.surfaceContainerHigh,
-                scheme.onSurfaceVariant,
-                BorderSide.none,
-              ),
-      ConnectedButtonStyle.outlined =>
-        selected
-            ? (
-                scheme.secondaryContainer,
-                scheme.onSecondaryContainer,
-                BorderSide(color: scheme.outline.withValues(alpha: 0.45)),
-              )
-            : (
-                Colors.transparent,
-                scheme.onSurfaceVariant,
-                BorderSide(color: scheme.outlineVariant),
-              ),
-    };
+    final (Color bg, Color fg, BorderSide side) = item.expressiveShape != null
+        ? selected || (enabled && _pressed)
+              ? (scheme.primary, scheme.onPrimary, BorderSide.none)
+              : _hovered
+              ? (
+                  scheme.secondaryContainer,
+                  scheme.onSecondaryContainer,
+                  BorderSide.none,
+                )
+              : (
+                  scheme.primaryContainer,
+                  scheme.onPrimaryContainer,
+                  BorderSide.none,
+                )
+        : switch (widget.style) {
+            ConnectedButtonStyle.filled =>
+              selected
+                  ? (scheme.primary, scheme.onPrimary, BorderSide.none)
+                  : (
+                      scheme.surfaceContainerHigh,
+                      scheme.onSurfaceVariant,
+                      BorderSide.none,
+                    ),
+            ConnectedButtonStyle.tonal =>
+              selected
+                  ? (
+                      scheme.secondaryContainer,
+                      scheme.onSecondaryContainer,
+                      BorderSide.none,
+                    )
+                  : (
+                      scheme.surfaceContainerHigh,
+                      scheme.onSurfaceVariant,
+                      BorderSide.none,
+                    ),
+            ConnectedButtonStyle.outlined =>
+              selected
+                  ? (
+                      scheme.secondaryContainer,
+                      scheme.onSecondaryContainer,
+                      BorderSide(color: scheme.outline.withValues(alpha: 0.45)),
+                    )
+                  : (
+                      Colors.transparent,
+                      scheme.onSurfaceVariant,
+                      BorderSide(color: scheme.outlineVariant),
+                    ),
+          };
 
     final effectiveBg = !enabled
         ? scheme.onSurface.withValues(alpha: 0.08)
-        : _hovered
+        : (item.expressiveShape == null && _hovered)
         ? Color.alphaBlend(fg.withValues(alpha: 0.08), bg)
         : bg;
     final effectiveFg = enabled ? fg : scheme.onSurface.withValues(alpha: 0.38);
@@ -704,19 +724,28 @@ class _ConnectedButtonSegmentState extends State<_ConnectedButtonSegment> {
         : item.icon;
     final effectiveShowLabel = widget.showLabel && item.label != null;
     final isIconOnly = !effectiveShowLabel && leadingIcon != null;
-    final horizontalPad = isIconOnly
+    final useExpressivePolygon = item.expressiveShape != null && isIconOnly;
+    final horizontalPad = useExpressivePolygon
+        ? 0.0
+        : isIconOnly
         ? ((widget.height - widget.size.iconSize) / 2).clamp(8.0, 14.0)
         : widget.size.horizontalPadding;
+    final ShapeBorder segmentShape = useExpressivePolygon
+        ? _M3EButtonShapeBorder(kind: item.expressiveShape!, side: side)
+        : item.expressiveShape != null
+        ? RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(widget.height * 0.42),
+            side: side,
+          )
+        : RoundedRectangleBorder(borderRadius: radius, side: side);
 
     Widget content = AnimatedContainer(
       duration: duration,
       curve: VenireMotion.fastSpatialCurve,
+      width: useExpressivePolygon ? widget.height : null,
       height: widget.height,
       padding: EdgeInsets.symmetric(horizontal: horizontalPad),
-      decoration: ShapeDecoration(
-        color: effectiveBg,
-        shape: RoundedRectangleBorder(borderRadius: radius, side: side),
-      ),
+      decoration: ShapeDecoration(color: effectiveBg, shape: segmentShape),
       child: IconTheme.merge(
         data: IconThemeData(size: widget.size.iconSize, color: effectiveFg),
         child: DefaultTextStyle.merge(
@@ -775,4 +804,59 @@ class _ConnectedButtonSegmentState extends State<_ConnectedButtonSegment> {
 
     return content;
   }
+}
+
+/// 将 [M3EShapeKind] 归一化单位路径封装为 [OutlinedBorder]，供连接按钮组单颗按钮按需开启表达性形状。
+class _M3EButtonShapeBorder extends OutlinedBorder {
+  const _M3EButtonShapeBorder({required this.kind, super.side});
+
+  final M3EShapeKind kind;
+
+  static final Map<M3EShapeKind, Path> _unitPaths = <M3EShapeKind, Path>{};
+
+  static Path _unitPath(M3EShapeKind kind) => _unitPaths.putIfAbsent(
+    kind,
+    () => M3EShapeClipper(kind).getClip(const Size.square(1)),
+  );
+
+  Path _resolvePath(Rect rect) {
+    final unit = _unitPath(kind);
+    return unit
+        .transform(
+          Matrix4.diagonal3Values(rect.width, rect.height, 1.0).storage,
+        )
+        .shift(rect.topLeft);
+  }
+
+  @override
+  OutlinedBorder copyWith({BorderSide? side}) =>
+      _M3EButtonShapeBorder(kind: kind, side: side ?? this.side);
+
+  @override
+  ShapeBorder scale(double t) =>
+      _M3EButtonShapeBorder(kind: kind, side: side.scale(t));
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      _resolvePath(rect.deflate(side.strokeInset));
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      _resolvePath(rect);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    if (side.style == BorderStyle.none || side.width <= 0) return;
+    final path = _resolvePath(rect.deflate(side.strokeInset));
+    canvas.drawPath(path, side.toPaint());
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is _M3EButtonShapeBorder &&
+      other.kind == kind &&
+      other.side == side;
+
+  @override
+  int get hashCode => Object.hash(kind, side);
 }

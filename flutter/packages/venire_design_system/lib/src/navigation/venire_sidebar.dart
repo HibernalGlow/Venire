@@ -133,6 +133,7 @@ class VenireSidebar extends StatefulWidget {
     this.autoCompactDestinations = false,
     this.footerEstimatedHeight = 0.0,
     this.materialTranslucent = false,
+    this.materialOpacity = 0.5,
   });
 
   final List<VenireSidebarDestination> destinations;
@@ -174,6 +175,9 @@ class VenireSidebar extends StatefulWidget {
   /// Makes only the normal rail surface translucent so the host window material
   /// can show through. Overlay rails remain opaque.
   final bool materialTranslucent;
+
+  /// Opacity of the theme surface layered over the host window material.
+  final double materialOpacity;
 
   @override
   State<VenireSidebar> createState() => _VenireSidebarState();

@@ -124,6 +124,9 @@ class VenireRuleEditorChipsView extends StatelessWidget {
                 ),
               );
             },
+            onToggleShaped: (id) => onRulesChanged(
+              VenireTopWorkspaceRuleKernel.toggleShaped(rules: rules, id: id),
+            ),
             onQuickPromote: placement == VenireTopWorkspaceItemPlacement.hidden
                 ? (id) => onRulesChanged(
                     VenireTopWorkspaceRuleKernel.moveToZone(
@@ -146,6 +149,7 @@ class VenireRuleChipsZoneContainer extends StatelessWidget {
     required this.items,
     required this.specById,
     required this.onDropToZone,
+    this.onToggleShaped,
     this.onQuickPromote,
   });
 
@@ -153,6 +157,7 @@ class VenireRuleChipsZoneContainer extends StatelessWidget {
   final List<VenireTopWorkspaceItemRule> items;
   final Map<String, VenireTopWorkspaceActionSpec> specById;
   final void Function(String draggedId, String? anchorId) onDropToZone;
+  final ValueChanged<String>? onToggleShaped;
   final ValueChanged<String>? onQuickPromote;
 
   @override
@@ -234,6 +239,13 @@ class VenireRuleChipsZoneContainer extends StatelessWidget {
                           muted: isMuted,
                           onDropBefore: (draggedId) =>
                               onDropToZone(draggedId, rule.id),
+                          onToggleShaped:
+                              !isMuted &&
+                                  onToggleShaped != null &&
+                                  !specById[rule.id]!.isSlotPlaceholder &&
+                                  specById[rule.id]!.contentBuilder == null
+                              ? () => onToggleShaped!(rule.id)
+                              : null,
                           onQuickPromote: onQuickPromote == null
                               ? null
                               : () => onQuickPromote!(rule.id),
@@ -255,6 +267,7 @@ class _DraggableRuleChip extends StatelessWidget {
     required this.specById,
     required this.muted,
     required this.onDropBefore,
+    this.onToggleShaped,
     this.onQuickPromote,
   });
 
@@ -263,6 +276,7 @@ class _DraggableRuleChip extends StatelessWidget {
   final Map<String, VenireTopWorkspaceActionSpec> specById;
   final bool muted;
   final ValueChanged<String> onDropBefore;
+  final VoidCallback? onToggleShaped;
   final VoidCallback? onQuickPromote;
 
   @override
@@ -317,6 +331,13 @@ class _DraggableRuleChip extends StatelessWidget {
                       : scheme.onSurface,
                 ),
               ),
+              if (onToggleShaped != null) ...[
+                const SizedBox(width: 6),
+                _RuleShapeToggleButton(
+                  shaped: rule.shaped,
+                  onTap: onToggleShaped!,
+                ),
+              ],
               if (onQuickPromote != null) ...[
                 const SizedBox(width: 4),
                 InkWell(
@@ -408,6 +429,12 @@ class VenireRuleEditorKanbanView extends StatelessWidget {
                         ),
                       );
                     },
+                    onToggleShaped: (id) => onRulesChanged(
+                      VenireTopWorkspaceRuleKernel.toggleShaped(
+                        rules: rules,
+                        id: id,
+                      ),
+                    ),
                   ),
                 ),
             ],
@@ -425,6 +452,7 @@ class _KanbanColumn extends StatelessWidget {
     required this.specById,
     required this.compact,
     required this.onDrop,
+    this.onToggleShaped,
   });
 
   final VenireTopWorkspaceItemPlacement placement;
@@ -432,6 +460,7 @@ class _KanbanColumn extends StatelessWidget {
   final Map<String, VenireTopWorkspaceActionSpec> specById;
   final bool compact;
   final void Function(String draggedId, String? anchorId) onDrop;
+  final ValueChanged<String>? onToggleShaped;
 
   @override
   Widget build(BuildContext context) {
@@ -516,6 +545,13 @@ class _KanbanColumn extends StatelessWidget {
                       compact: compact,
                       muted: isMuted,
                       onDropBefore: (draggedId) => onDrop(draggedId, rule.id),
+                      onToggleShaped:
+                          !isMuted &&
+                              onToggleShaped != null &&
+                              !specById[rule.id]!.isSlotPlaceholder &&
+                              specById[rule.id]!.contentBuilder == null
+                          ? () => onToggleShaped!(rule.id)
+                          : null,
                     ),
             ],
           ),
@@ -533,6 +569,7 @@ class _KanbanCard extends StatelessWidget {
     required this.compact,
     required this.muted,
     required this.onDropBefore,
+    this.onToggleShaped,
   });
 
   final VenireTopWorkspaceItemRule rule;
@@ -541,6 +578,7 @@ class _KanbanCard extends StatelessWidget {
   final bool compact;
   final bool muted;
   final ValueChanged<String> onDropBefore;
+  final VoidCallback? onToggleShaped;
 
   @override
   Widget build(BuildContext context) {
@@ -595,6 +633,13 @@ class _KanbanCard extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (onToggleShaped != null) ...[
+                  const SizedBox(width: 4),
+                  _RuleShapeToggleButton(
+                    shaped: rule.shaped,
+                    onTap: onToggleShaped!,
+                  ),
+                ],
               ],
             ),
           ),
@@ -740,6 +785,19 @@ class VenireRuleEditorListView extends StatelessWidget {
                             ),
                           ),
                         ),
+                        if (!spec.isSlotPlaceholder &&
+                            spec.contentBuilder == null) ...[
+                          const SizedBox(width: 6),
+                          _RuleShapeToggleButton(
+                            shaped: rule.shaped,
+                            onTap: () => onRulesChanged(
+                              VenireTopWorkspaceRuleKernel.toggleShaped(
+                                rules: rules,
+                                id: rule.id,
+                              ),
+                            ),
+                          ),
+                        ],
                         const SizedBox(width: 8),
                         ConnectedButtonGroup.singleSelect<
                           VenireTopWorkspaceItemPlacement
@@ -782,6 +840,41 @@ class VenireRuleEditorListView extends StatelessWidget {
               );
             }(),
         ],
+      ),
+    );
+  }
+}
+
+class _RuleShapeToggleButton extends StatelessWidget {
+  const _RuleShapeToggleButton({required this.shaped, required this.onTap});
+
+  final bool shaped;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: shaped ? '带形状按钮：已开启（点击关闭）' : '带形状按钮：已关闭（点击开启）',
+      child: Material(
+        color: shaped
+            ? scheme.primaryContainer
+            : scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: GlyphIcon(
+              AppGlyphs.sparkle,
+              size: 13,
+              color: shaped
+                  ? scheme.onPrimaryContainer
+                  : scheme.onSurfaceVariant.withValues(alpha: 0.72),
+            ),
+          ),
+        ),
       ),
     );
   }

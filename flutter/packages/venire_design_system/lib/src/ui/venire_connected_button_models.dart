@@ -202,7 +202,7 @@ class ConnectedButtonCorners {
   }
 }
 
-/// 单个连接按钮项数据模型（支持稳定 Key、图标、文案、选中态、禁用态、长按、锚定菜单与独立自定义四角覆盖）。
+/// 单个连接按钮项数据模型（支持稳定 Key、图标、文案、选中态、禁用态、长按、锚定菜单、独立圆角覆盖与可选 M3E 表达性形状）。
 class ConnectedButtonItem {
   const ConnectedButtonItem({
     this.key,
@@ -217,6 +217,7 @@ class ConnectedButtonItem {
     this.onLongPressAnchored,
     this.menuItemsBuilder,
     this.cornersOverride,
+    this.expressiveShape,
   }) : assert(label != null || icon != null),
        assert(
          onLongPress == null || onLongPressAnchored == null,
@@ -245,6 +246,9 @@ class ConnectedButtonItem {
   menuItemsBuilder;
 
   final ConnectedButtonCorners? cornersOverride;
+
+  /// 可选 Material 3 Expressive 表达性几何轮廓（开启「带形状按钮」开关时生效）。
+  final M3EShapeKind? expressiveShape;
 }
 
 /// 用于强类型单选 / 多选工厂构造器的选项描述。

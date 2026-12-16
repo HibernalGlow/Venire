@@ -106,6 +106,15 @@ abstract final class VenireTopWorkspaceRuleKernel {
     ];
   }
 
+  /// 切换单个按钮是否启用 Material 3 Expressive 表达性形状外观。
+  static List<VenireTopWorkspaceItemRule> toggleShaped({
+    required List<VenireTopWorkspaceItemRule> rules,
+    required String id,
+  }) => [
+    for (final r in rules)
+      if (r.id == id) r.copyWith(shaped: !r.shaped) else r,
+  ];
+
   /// 在完整规则列表中按步长上下微调位置（供经典列表模式使用）。
   static List<VenireTopWorkspaceItemRule> moveDelta({
     required List<VenireTopWorkspaceItemRule> rules,
@@ -170,12 +179,9 @@ abstract final class VenireTopWorkspaceRuleKernel {
         ? -1
         : targetBucket.indexWhere((r) => r.id == anchorId);
 
-    bucketOf(sourcePlacement).removeAt(oldIndex);
+    final existing = bucketOf(sourcePlacement).removeAt(oldIndex);
 
-    final moved = VenireTopWorkspaceItemRule(
-      id: id,
-      placement: targetPlacement,
-    );
+    final moved = existing.copyWith(placement: targetPlacement);
 
     if (anchorId != null && anchorIndexBefore != -1) {
       final anchorIndexAfter = targetBucket.indexWhere((r) => r.id == anchorId);

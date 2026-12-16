@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:material_3_expressive/material_3_expressive.dart'
+    show M3EShapeKind;
 
 import '../expressive_settings_list.dart';
 import '../expressive_shapes.dart';
@@ -266,7 +268,122 @@ class VenireTopWorkspaceConfig {
   );
 }
 
-/// 顶部工作区可自定义动作项描述（支持长按锚定浮层与动态虚位槽）。
+/// 支持「虚拟全局默认 + 按上下文独立覆盖」的顶部工作区配置模型（对齐 Ptilo 作用域覆盖体系）。
+@immutable
+class VenireTopWorkspaceScopedConfig {
+  const VenireTopWorkspaceScopedConfig({
+    this.defaultConfig = VenireTopWorkspaceConfig.defaults,
+    this.overrides = const <String, VenireTopWorkspaceConfig>{},
+  });
+
+  final VenireTopWorkspaceConfig defaultConfig;
+  final Map<String, VenireTopWorkspaceConfig> overrides;
+
+  bool hasOverride(String contextId) => overrides.containsKey(contextId);
+
+  VenireTopWorkspaceConfig resolve(String contextId) =>
+      overrides[contextId] ?? defaultConfig;
+
+  VenireTopWorkspaceScopedConfig withDefault(VenireTopWorkspaceConfig next) =>
+      VenireTopWorkspaceScopedConfig(defaultConfig: next, overrides: overrides);
+
+  VenireTopWorkspaceScopedConfig withOverride(
+    String contextId,
+    VenireTopWorkspaceConfig next,
+  ) => VenireTopWorkspaceScopedConfig(
+    defaultConfig: defaultConfig,
+    overrides: <String, VenireTopWorkspaceConfig>{
+      ...overrides,
+      contextId: next,
+    },
+  );
+
+  VenireTopWorkspaceScopedConfig clearOverride(String contextId) {
+    if (!overrides.containsKey(contextId)) return this;
+    final next = Map<String, VenireTopWorkspaceConfig>.of(overrides)
+      ..remove(contextId);
+    return VenireTopWorkspaceScopedConfig(
+      defaultConfig: defaultConfig,
+      overrides: next,
+    );
+  }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'version': 1,
+    'default': defaultConfig.toJson(),
+    'overrides': <String, Object?>{
+      for (final entry in overrides.entries) entry.key: entry.value.toJson(),
+    },
+  };
+
+  String toJsonString() => jsonEncode(toJson());
+
+  factory VenireTopWorkspaceScopedConfig.fromJson(
+    Map<String, Object?> json, {
+    VenireTopWorkspaceConfig fallbackDefault =
+        VenireTopWorkspaceConfig.defaults,
+  }) {
+    final rawDefault = json['default'];
+    final defaultConfig = rawDefault is Map
+        ? VenireTopWorkspaceConfig.fromJson(rawDefault.cast<String, Object?>())
+        : (json.containsKey('actions') || json.containsKey('actionDisplayMode')
+              ? VenireTopWorkspaceConfig.fromJson(json)
+              : fallbackDefault);
+    final rawOverrides = json['overrides'];
+    final parsedOverrides = <String, VenireTopWorkspaceConfig>{};
+    if (rawOverrides is Map) {
+      for (final entry in rawOverrides.entries) {
+        final key = entry.key.toString();
+        final value = entry.value;
+        if (key.isNotEmpty && value is Map) {
+          parsedOverrides[key] = VenireTopWorkspaceConfig.fromJson(
+            value.cast<String, Object?>(),
+          );
+        }
+      }
+    }
+    return VenireTopWorkspaceScopedConfig(
+      defaultConfig: defaultConfig,
+      overrides: parsedOverrides,
+    );
+  }
+
+  static VenireTopWorkspaceScopedConfig tryParseJsonString(
+    String? raw, {
+    VenireTopWorkspaceConfig fallbackDefault =
+        VenireTopWorkspaceConfig.defaults,
+  }) {
+    if (raw == null || raw.trim().isEmpty) {
+      return VenireTopWorkspaceScopedConfig(defaultConfig: fallbackDefault);
+    }
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        return VenireTopWorkspaceScopedConfig.fromJson(
+          decoded.cast<String, Object?>(),
+          fallbackDefault: fallbackDefault,
+        );
+      }
+    } catch (_) {}
+    return VenireTopWorkspaceScopedConfig(defaultConfig: fallbackDefault);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is VenireTopWorkspaceScopedConfig &&
+      other.defaultConfig == defaultConfig &&
+      mapEquals(other.overrides, overrides);
+
+  @override
+  int get hashCode => Object.hash(
+    defaultConfig,
+    Object.hashAllUnordered(
+      overrides.entries.map((e) => Object.hash(e.key, e.value)),
+    ),
+  );
+}
+
+/// 顶部工作区可自定义动作项描述（支持锚定下拉菜单、长按锚定浮层、可选 M3E 表达性形状与动态虚位槽）。
 class VenireTopWorkspaceActionSpec {
   const VenireTopWorkspaceActionSpec({
     required this.id,
@@ -278,6 +395,8 @@ class VenireTopWorkspaceActionSpec {
     this.enabled = true,
     this.onPressed,
     this.onLongPressAnchored,
+    this.menuItemsBuilder,
+    this.expressiveShape,
     this.contentBuilder,
     this.overflowItemBuilder,
     this.defaultPlacement = VenireTopWorkspaceItemPlacement.visible,
@@ -294,6 +413,13 @@ class VenireTopWorkspaceActionSpec {
   final bool enabled;
   final VoidCallback? onPressed;
   final void Function(Rect? Function() anchorOf)? onLongPressAnchored;
+
+  /// 指定后点击该连接按钮直接弹出锚定菜单（并在收入「更多」时自动展开为子菜单）。
+  final List<VenireMoreMenuItem> Function(BuildContext context)?
+  menuItemsBuilder;
+
+  /// 当用户为该按钮开启「带形状按钮」开关时使用的 M3E 表达性几何轮廓（未指定时按 id 确定性选取）。
+  final M3EShapeKind? expressiveShape;
 
   /// 可在动作表面直接显示的复合内容，例如面包屑。
   ///
@@ -512,26 +638,41 @@ class VenireCustomizableActionGroup extends StatelessWidget {
                 onLongPressAnchored: previewOnly
                     ? null
                     : spec.onLongPressAnchored,
-                cornersOverride: rule.shaped
-                    ? null
-                    : const ConnectedButtonCorners.all(VenireShapes.full),
+                menuItemsBuilder: previewOnly ? null : spec.menuItemsBuilder,
+                expressiveShape: rule.shaped
+                    ? (spec.expressiveShape ??
+                          VenireExpressiveShapes.pickRandom(seedKey: spec.id))
+                    : null,
               ),
             );
           }
         case VenireTopWorkspaceItemPlacement.overflow:
           overflowItems.add(
             spec.overflowItemBuilder?.call(context, previewOnly) ??
-                VenireMoreMenuItem(
-                  key: spec.key,
-                  leading: spec.icon,
-                  label: spec.label,
-                  checked: spec.selected ? true : null,
-                  dividerBefore:
-                      rule.id == customizeActionId && overflowItems.isNotEmpty,
-                  onPressed: spec.enabled
-                      ? (previewOnly ? () {} : spec.onPressed)
-                      : null,
-                ),
+                (spec.menuItemsBuilder != null
+                    ? VenireMoreMenuItem(
+                        key: spec.key,
+                        leading: spec.icon,
+                        label: spec.label,
+                        dividerBefore:
+                            rule.id == customizeActionId &&
+                            overflowItems.isNotEmpty,
+                        subItems: previewOnly
+                            ? const []
+                            : spec.menuItemsBuilder!(context),
+                      )
+                    : VenireMoreMenuItem(
+                        key: spec.key,
+                        leading: spec.icon,
+                        label: spec.label,
+                        checked: spec.selected ? true : null,
+                        dividerBefore:
+                            rule.id == customizeActionId &&
+                            overflowItems.isNotEmpty,
+                        onPressed: spec.enabled
+                            ? (previewOnly ? () {} : spec.onPressed)
+                            : null,
+                      )),
           );
         case VenireTopWorkspaceItemPlacement.hidden:
           break;
@@ -555,6 +696,7 @@ class VenireCustomizableActionGroup extends StatelessWidget {
                   checked: extra.checked,
                   dividerBefore: true,
                   sectionTitle: extra.sectionTitle,
+                  subItems: extra.subItems,
                 )
               : extra,
         );

@@ -290,7 +290,9 @@ class _RailSidebarPane extends StatelessWidget {
         pane = DecoratedBox(
           decoration: BoxDecoration(
             color: widget.materialTranslucent
-                ? scheme.surfaceContainer.withValues(alpha: 0.5)
+                ? scheme.surfaceContainer.withValues(
+                    alpha: widget.materialOpacity.clamp(0.0, 1.0).toDouble(),
+                  )
                 : bg,
             border: BorderDirectional(
               end: BorderSide(color: energy.outlineVariant),
@@ -301,7 +303,9 @@ class _RailSidebarPane extends StatelessWidget {
       } else {
         pane = ColoredBox(
           color: widget.materialTranslucent
-              ? scheme.surfaceContainer.withValues(alpha: 0.5)
+              ? scheme.surfaceContainer.withValues(
+                  alpha: widget.materialOpacity.clamp(0.0, 1.0).toDouble(),
+                )
               : scheme.surfaceContainer,
           child: pane,
         );
