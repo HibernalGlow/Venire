@@ -5,6 +5,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 
 void main() {
+  test('action shape rules round-trip and default off for legacy data', () {
+    const shaped = VenireTopWorkspaceItemRule(
+      id: 'search',
+      placement: VenireTopWorkspaceItemPlacement.visible,
+      shaped: true,
+    );
+    expect(VenireTopWorkspaceItemRule.fromJson(shaped.toJson()), shaped);
+    expect(
+      VenireTopWorkspaceItemRule.fromJson(const {
+        'id': 'search',
+        'placement': 'visible',
+      }).shaped,
+      isFalse,
+    );
+  });
+
   testWidgets('renders a composite slot in its configured position', (
     tester,
   ) async {

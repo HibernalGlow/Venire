@@ -67,35 +67,50 @@ enum VenireTopWorkspaceItemPlacement {
 /// 顶部工作区单个按钮的排序与显隐规则。
 @immutable
 class VenireTopWorkspaceItemRule {
-  const VenireTopWorkspaceItemRule({required this.id, required this.placement});
+  const VenireTopWorkspaceItemRule({
+    required this.id,
+    required this.placement,
+    this.shaped = false,
+  });
 
   final String id;
   final VenireTopWorkspaceItemPlacement placement;
 
+  /// Whether this action uses the connected-button shape treatment.
+  final bool shaped;
+
   VenireTopWorkspaceItemRule copyWith({
     String? id,
     VenireTopWorkspaceItemPlacement? placement,
+    bool? shaped,
   }) => VenireTopWorkspaceItemRule(
     id: id ?? this.id,
     placement: placement ?? this.placement,
+    shaped: shaped ?? this.shaped,
   );
 
-  Map<String, Object?> toJson() => {'id': id, 'placement': placement.name};
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'placement': placement.name,
+    'shaped': shaped,
+  };
 
   factory VenireTopWorkspaceItemRule.fromJson(Map<String, Object?> json) =>
       VenireTopWorkspaceItemRule(
         id: (json['id'] as String?) ?? '',
         placement: VenireTopWorkspaceItemPlacement.fromWire(json['placement']),
+        shaped: json['shaped'] as bool? ?? false,
       );
 
   @override
   bool operator ==(Object other) =>
       other is VenireTopWorkspaceItemRule &&
       other.id == id &&
-      other.placement == placement;
+      other.placement == placement &&
+      other.shaped == shaped;
 
   @override
-  int get hashCode => Object.hash(id, placement);
+  int get hashCode => Object.hash(id, placement, shaped);
 }
 
 /// 将已配置规则与当前可用动作列表对齐：保留用户顺序、补充新动作、剔除无效动作。
@@ -497,6 +512,9 @@ class VenireCustomizableActionGroup extends StatelessWidget {
                 onLongPressAnchored: previewOnly
                     ? null
                     : spec.onLongPressAnchored,
+                cornersOverride: rule.shaped
+                    ? null
+                    : const ConnectedButtonCorners.all(VenireShapes.full),
               ),
             );
           }
