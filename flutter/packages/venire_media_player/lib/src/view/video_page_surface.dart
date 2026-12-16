@@ -618,12 +618,14 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     final generation = ++_generation;
     final previousStartup = _startup;
     final previousTransport = _transport;
+    final previousWasHandedOff = _handedOff;
+    _handedOff = false;
     _detachTracksListener(previousTransport);
     final previewClosed = _preview?.dispose();
     _hideTimer?.cancel();
     _releaseInactive();
     _controller?.removeListener(_onPlaybackChanged);
-    _controller?.dispose();
+    if (!previousWasHandedOff) _controller?.dispose();
     _controller = null;
     _controlsVisible = true;
     _transport = null;
@@ -640,7 +642,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
           try {
             await previewClosed;
           } finally {
-            await previousTransport?.close();
+            if (!previousWasHandedOff) await previousTransport?.close();
           }
         }().onError((_, _) {}).then((_) async {
           if (_isCurrent(generation)) await _start(generation);

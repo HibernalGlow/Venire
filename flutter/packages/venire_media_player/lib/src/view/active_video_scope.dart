@@ -398,7 +398,8 @@ class ActiveVideoScope {
     final identity = _mediaIdentity;
     if (controller == null ||
         identity == null ||
-        controller.transport == null) {
+        controller.transport == null ||
+        controller.snapshot.phase == VideoEnginePhase.idle) {
       return null;
     }
     _onExport?.call();

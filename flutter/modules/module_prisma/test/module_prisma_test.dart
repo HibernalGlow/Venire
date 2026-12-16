@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:module_prisma/module_prisma.dart';
 import 'package:venire_contracts/venire_contracts.dart';
+import 'package:venire_media_player/venire_media_player.dart';
 import 'package:venire_source_contracts/venire_source_contracts.dart';
 
 final class _FakeDispatcher implements CapabilityDispatcher {
@@ -14,6 +15,14 @@ final class _FakeDispatcher implements CapabilityDispatcher {
     requests.add(request);
     return const CapabilityResult.ok(handledByModuleId: 'rossi');
   }
+}
+
+final class _TestReaderVideoHost implements ReaderVideoHost {
+  @override
+  void onVideoListEnded() {}
+
+  @override
+  void onVideoProgress(VideoPlaybackProgress progress) {}
 }
 
 final class _FakeWorkspaceTransport implements PrismaHttpTransport {
@@ -51,6 +60,12 @@ final class _FakeWorkspaceTransport implements PrismaHttpTransport {
                 'server': 'https://file.pawchive.pw',
                 'size': 42800000,
               },
+              {
+                'name': 'winter-motion.mp4',
+                'path': '/ab/cd/winter-motion.mp4',
+                'server': 'https://file.pawchive.pw',
+                'size': 12800000,
+              },
             ],
           },
         ]),
@@ -79,6 +94,12 @@ final class _FakeWorkspaceTransport implements PrismaHttpTransport {
               'path': '/ab/cd/ptilopsis_winter_4k_pack.zip',
               'server': 'https://file.pawchive.pw',
               'size': 42800000,
+            },
+            {
+              'name': 'winter-motion.mp4',
+              'path': '/ab/cd/winter-motion.mp4',
+              'server': 'https://file.pawchive.pw',
+              'size': 12800000,
             },
           ],
         }),
@@ -127,21 +148,25 @@ void main() {
       final registry = ContentSourceRegistry();
       PrismaSourceRegistrar.registerAll(registry);
 
-      final dbQuery = registry.byId('danbooru')!.translateQuery(
-        const SourceSearchQuery(
-          sourceId: 'danbooru',
-          query: 'ptilopsis',
-          minScore: 100,
-          hideAi: true,
-        ),
-      );
+      final dbQuery = registry
+          .byId('danbooru')!
+          .translateQuery(
+            const SourceSearchQuery(
+              sourceId: 'danbooru',
+              query: 'ptilopsis',
+              minScore: 100,
+              hideAi: true,
+            ),
+          );
       expect(dbQuery.wireQuery, contains('rating:general'));
       expect(dbQuery.wireQuery, contains('score:>=100'));
       expect(dbQuery.wireQuery, contains('-ai-generated'));
 
-      final e6Query = registry.byId('e621')!.translateQuery(
-        const SourceSearchQuery(sourceId: 'e621', query: 'owl'),
-      );
+      final e6Query = registry
+          .byId('e621')!
+          .translateQuery(
+            const SourceSearchQuery(sourceId: 'e621', query: 'owl'),
+          );
       expect(e6Query.wireQuery, contains('rating:s'));
       expect(e6Query.wireQuery, contains('order:favcount'));
 
@@ -185,13 +210,22 @@ void main() {
       final transport = _FakeWorkspaceTransport();
       PrismaSourceRegistrar.registerAll(registry, transport);
       final dispatcher = _FakeDispatcher();
+      final activeVideo = ReaderVideoController(
+        host: _TestReaderVideoHost(),
+        progressKey: 'prisma-handoff-test',
+      );
+      ActiveVideoScope.instance.claim(
+        activeVideo,
+        mediaIdentity: 'https://file.pawchive.pw/data/ab/cd/winter-motion.mp4?f=winter-motion.mp4',
+      );
+      addTearDown(() {
+        ActiveVideoScope.instance.release(activeVideo);
+        activeVideo.dispose();
+      });
 
       await tester.pumpWidget(
         MaterialApp(
-          home: PrismaWorkspaceView(
-            registry: registry,
-            dispatcher: dispatcher,
-          ),
+          home: PrismaWorkspaceView(registry: registry, dispatcher: dispatcher),
         ),
       );
       await tester.pumpAndSettle();
@@ -217,12 +251,12 @@ void main() {
       expect(find.text('Doctor'), findsOneWidget);
       expect(find.text('Amazing lighting!'), findsOneWidget);
 
-      await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('prisma_handoff_rossi_btn')),
-        200,
-        scrollable: find.byType(Scrollable).first,
+      final handoffButton = find.byKey(
+        const ValueKey('prisma_handoff_rossi_btn'),
       );
-      await tester.tap(find.byKey(const ValueKey('prisma_handoff_rossi_btn')));
+      await tester.ensureVisible(handoffButton);
+      await tester.pumpAndSettle();
+      await tester.tap(handoffButton);
       await tester.pumpAndSettle();
       expect(dispatcher.requests.length, 1);
       final req = dispatcher.requests.first as OpenMediaRequest;
@@ -230,6 +264,15 @@ void main() {
         req.uri,
         'https://file.pawchive.pw/data/c3/06/c3060ab6fa.png?f=cover.png',
       );
+      expect(
+        req.pageUrls,
+        contains(
+          'https://file.pawchive.pw/data/ab/cd/winter-motion.mp4?f=winter-motion.mp4',
+        ),
+      );
+      expect(req.initialPage, 1);
+      expect(req.playbackHandoff, isNull);
+      expect(req.headers['Referer'], contains('pawchive.pw'));
     });
   });
 }
