@@ -57,7 +57,13 @@ export 'src/energy/energy.dart';
 export 'src/expressive_settings_list.dart';
 export 'src/expressive_control_tokens.dart';
 export 'src/expressive_theme_bridge.dart';
-export 'src/venire_color_scheme_adapter.dart' show toMaterialUiColorScheme;
+export 'src/venire_color_scheme_adapter.dart'
+    show
+        fromMaterialUiColorScheme,
+        fromMaterialUiTextTheme,
+        toMaterialUiColorScheme,
+        toMaterialUiTextTheme,
+        toMaterialUiThemeData;
 export 'src/venire_system_colors.dart';
 export 'src/venire_floating_navigation.dart';
 export 'src/venire_prism_bridge.dart';

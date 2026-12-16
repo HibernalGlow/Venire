@@ -110,3 +110,74 @@ flutter.ColorScheme fromMaterialUiColorScheme(material.ColorScheme colors) =>
       scrim: colors.scrim,
       surfaceTint: colors.surfaceTint,
     );
+
+material.TextTheme toMaterialUiTextTheme(flutter.TextTheme textTheme) =>
+    material.TextTheme(
+      displayLarge: textTheme.displayLarge,
+      displayMedium: textTheme.displayMedium,
+      displaySmall: textTheme.displaySmall,
+      headlineLarge: textTheme.headlineLarge,
+      headlineMedium: textTheme.headlineMedium,
+      headlineSmall: textTheme.headlineSmall,
+      titleLarge: textTheme.titleLarge,
+      titleMedium: textTheme.titleMedium,
+      titleSmall: textTheme.titleSmall,
+      bodyLarge: textTheme.bodyLarge,
+      bodyMedium: textTheme.bodyMedium,
+      bodySmall: textTheme.bodySmall,
+      labelLarge: textTheme.labelLarge,
+      labelMedium: textTheme.labelMedium,
+      labelSmall: textTheme.labelSmall,
+    );
+
+flutter.TextTheme fromMaterialUiTextTheme(material.TextTheme textTheme) =>
+    flutter.TextTheme(
+      displayLarge: textTheme.displayLarge,
+      displayMedium: textTheme.displayMedium,
+      displaySmall: textTheme.displaySmall,
+      headlineLarge: textTheme.headlineLarge,
+      headlineMedium: textTheme.headlineMedium,
+      headlineSmall: textTheme.headlineSmall,
+      titleLarge: textTheme.titleLarge,
+      titleMedium: textTheme.titleMedium,
+      titleSmall: textTheme.titleSmall,
+      bodyLarge: textTheme.bodyLarge,
+      bodyMedium: textTheme.bodyMedium,
+      bodySmall: textTheme.bodySmall,
+      labelLarge: textTheme.labelLarge,
+      labelMedium: textTheme.labelMedium,
+      labelSmall: textTheme.labelSmall,
+    );
+
+material.ThemeData toMaterialUiThemeData(flutter.ThemeData theme) {
+  final scheme = toMaterialUiColorScheme(theme.colorScheme);
+  return material.ThemeData(
+    useMaterial3: true,
+    brightness: theme.brightness,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: theme.scaffoldBackgroundColor,
+    cardColor: theme.cardColor,
+    canvasColor: theme.canvasColor,
+    dividerColor: theme.dividerColor,
+    textTheme: toMaterialUiTextTheme(theme.textTheme),
+    primaryTextTheme: toMaterialUiTextTheme(theme.primaryTextTheme),
+    dialogTheme: material.DialogThemeData(
+      backgroundColor: theme.dialogTheme.backgroundColor,
+      shape: theme.dialogTheme.shape,
+    ),
+    chipTheme: material.ChipThemeData(
+      backgroundColor: theme.chipTheme.backgroundColor,
+    ),
+    appBarTheme: material.AppBarTheme(
+      backgroundColor: theme.appBarTheme.backgroundColor,
+      foregroundColor: theme.appBarTheme.foregroundColor,
+      surfaceTintColor: theme.appBarTheme.surfaceTintColor,
+      elevation: theme.appBarTheme.elevation,
+      scrolledUnderElevation: theme.appBarTheme.scrolledUnderElevation,
+    ),
+    tabBarTheme: const material.TabBarThemeData(
+      dividerColor: flutter.Colors.transparent,
+    ),
+    highlightColor: theme.highlightColor,
+  );
+}

@@ -238,6 +238,8 @@ class VenireSectionHeader extends StatelessWidget {
     this.icon,
     this.badge,
     this.trailing,
+    this.onTap,
+    this.margin,
     this.padding = const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
   });
 
@@ -246,13 +248,24 @@ class VenireSectionHeader extends StatelessWidget {
   final IconData? icon;
   final Widget? badge;
   final Widget? trailing;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry? margin;
   final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    return Padding(
+    final effectiveTrailing =
+        trailing ??
+        (onTap != null
+            ? GlyphIcon(
+                AppGlyphs.chevronForward,
+                size: 16,
+                color: scheme.onSurfaceVariant,
+              )
+            : null);
+    Widget content = Padding(
       padding: padding,
       child: Row(
         children: [
@@ -297,13 +310,27 @@ class VenireSectionHeader extends StatelessWidget {
               ],
             ),
           ),
-          if (trailing != null) ...[
+          if (effectiveTrailing != null) ...[
             const SizedBox(width: 8),
-            trailing!,
+            effectiveTrailing,
           ],
         ],
       ),
     );
+    if (onTap != null) {
+      content = MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: content,
+        ),
+      );
+    }
+    if (margin != null) {
+      content = Padding(padding: margin!, child: content);
+    }
+    return content;
   }
 }
 

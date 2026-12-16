@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart' as mui;
 import 'package:prism_ui/icons/icons.dart' as prism_icons;
 import 'package:prism_ui/shape.dart' as prism_shape;
 
@@ -98,6 +99,50 @@ class VenireActionIconButton extends StatelessWidget {
       ),
       padding: const WidgetStatePropertyAll(EdgeInsets.zero),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      shape: WidgetStatePropertyAll(prism_shape.AppShape.all(10)),
+      backgroundColor: WidgetStatePropertyAll(
+        selected ? scheme.secondaryContainer : Colors.transparent,
+      ),
+      foregroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) {
+          return scheme.onSurfaceVariant.withValues(alpha: 0.38);
+        }
+        return fg;
+      }),
+      overlayColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.pressed)) {
+          return Colors.transparent;
+        }
+        if (states.contains(WidgetState.hovered)) {
+          return fg.withValues(alpha: 0.08);
+        }
+        if (states.contains(WidgetState.focused)) {
+          return fg.withValues(alpha: 0.12);
+        }
+        return Colors.transparent;
+      }),
+    );
+  }
+
+  static mui.ButtonStyle materialUiStyle(
+    BuildContext context, {
+    bool selected = false,
+  }) {
+    final scheme = mui.Theme.of(context).colorScheme;
+    final fg = selected ? scheme.onSecondaryContainer : scheme.onSurfaceVariant;
+    return mui.ButtonStyle(
+      iconSize: const WidgetStatePropertyAll(VenireActionGroupMetrics.iconSize),
+      fixedSize: const WidgetStatePropertyAll(
+        Size.square(VenireActionGroupMetrics.buttonSize),
+      ),
+      minimumSize: const WidgetStatePropertyAll(
+        Size.square(VenireActionGroupMetrics.buttonSize),
+      ),
+      maximumSize: const WidgetStatePropertyAll(
+        Size.square(VenireActionGroupMetrics.buttonSize),
+      ),
+      padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+      tapTargetSize: mui.MaterialTapTargetSize.shrinkWrap,
       shape: WidgetStatePropertyAll(prism_shape.AppShape.all(10)),
       backgroundColor: WidgetStatePropertyAll(
         selected ? scheme.secondaryContainer : Colors.transparent,
