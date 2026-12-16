@@ -47,6 +47,18 @@ class VenireWindowChromeScope extends InheritedWidget {
   static Size trafficLightsAreaOf(BuildContext context) =>
       maybeOf(context)?.trafficLightsArea ?? Size.zero;
 
+  /// 当前窗口是否将红绿灯融合进左侧边栏顶部（内嵌标题栏 + 非零顶部安全区）。
+  static bool fusesIntoSidebarOf(BuildContext context) {
+    final scope = maybeOf(context);
+    return (scope?.topInset ?? 0) > 0 && (scope?.contentUnderTitleBar ?? false);
+  }
+
+  /// 供 `VenireSidebar.windowControls` 使用的红绿灯占位尺寸；未融合进侧边栏时为 [Size.zero]。
+  static Size sidebarTrafficLightsAreaOf(BuildContext context) =>
+      fusesIntoSidebarOf(context)
+          ? (maybeOf(context)?.trafficLightsArea ?? Size.zero)
+          : Size.zero;
+
   /// 取当前档位；未包 scope 时回退到原生标题栏。
   static VenireTitleBarStyle styleOf(BuildContext context) =>
       maybeOf(context)?.style ?? VenireTitleBarStyle.native;

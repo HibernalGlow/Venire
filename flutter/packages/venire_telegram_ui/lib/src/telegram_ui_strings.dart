@@ -61,6 +61,7 @@ class TelegramUiStrings {
     this.noMediaWorks = 'No photos or videos in this chat yet',
     this.layoutDensity = 'Layout & density',
     this.mentionsAndReplies = 'Mentions & replies',
+    this.saveSearchAsBubble = 'Save search as bubble',
     this.mentionsCountLabel,
     this.typingLabel = 'typing...',
     this.draftPrefix = 'Draft:',
@@ -88,6 +89,24 @@ class TelegramUiStrings {
     this.muteAction = 'Mute',
     this.unmuteAction = 'Unmute',
     this.markReadAction = 'Mark as read',
+    this.editAction = 'Edit',
+    this.editingLabel = 'Edit message',
+    this.deleteAction = 'Delete',
+    this.deleteConfirmTitle = 'Delete message?',
+    this.deleteConfirmBody = 'This message will be permanently removed.',
+    this.forwardAction = 'Forward',
+    this.forwardToTitle = 'Forward to...',
+    this.forwardedNotice = 'Message forwarded',
+    this.archivedChats = 'Archived chats',
+    this.chatInfoTitle = 'Chat info',
+    this.membersLabel,
+    this.usernameLabel = 'Username',
+    this.chatTypeLabel = 'Type',
+    this.editedBadge = 'edited',
+    this.openLinkTitle = 'Open this link?',
+    this.openLinkAction = 'Open link',
+    this.copyLinkAction = 'Copy link',
+    this.closeAction = 'Close',
   });
 
   final String title;
@@ -145,6 +164,7 @@ class TelegramUiStrings {
   final String noMediaWorks;
   final String layoutDensity;
   final String mentionsAndReplies;
+  final String saveSearchAsBubble;
   final String Function(int mentions)? mentionsCountLabel;
   final String typingLabel;
   final String draftPrefix;
@@ -172,6 +192,24 @@ class TelegramUiStrings {
   final String muteAction;
   final String unmuteAction;
   final String markReadAction;
+  final String editAction;
+  final String editingLabel;
+  final String deleteAction;
+  final String deleteConfirmTitle;
+  final String deleteConfirmBody;
+  final String forwardAction;
+  final String forwardToTitle;
+  final String forwardedNotice;
+  final String archivedChats;
+  final String chatInfoTitle;
+  final String Function(int count)? membersLabel;
+  final String usernameLabel;
+  final String chatTypeLabel;
+  final String editedBadge;
+  final String openLinkTitle;
+  final String openLinkAction;
+  final String copyLinkAction;
+  final String closeAction;
 
   String formatMentions(int mentions) =>
       mentionsCountLabel?.call(mentions) ?? '$mentions mentions';
@@ -184,6 +222,9 @@ class TelegramUiStrings {
 
   String formatSelectedCount(int count) =>
       selectedCountLabel?.call(count) ?? '$count selected';
+
+  String formatMembers(int count) =>
+      membersLabel?.call(count) ?? '$count members';
 
   static TelegramUiStrings of(BuildContext context) {
     final locale = Localizations.maybeLocaleOf(context);
@@ -249,6 +290,7 @@ class TelegramUiStrings {
     noMediaWorks: 'No photos or videos in this chat yet',
     layoutDensity: 'Layout & density',
     mentionsAndReplies: 'Mentions & replies',
+    saveSearchAsBubble: 'Save search as bubble',
     mentionsCountLabel: (m) => '$m mentions',
     typingLabel: 'typing...',
     draftPrefix: 'Draft:',
@@ -276,6 +318,24 @@ class TelegramUiStrings {
     muteAction: 'Mute',
     unmuteAction: 'Unmute',
     markReadAction: 'Mark as read',
+    editAction: 'Edit',
+    editingLabel: 'Edit message',
+    deleteAction: 'Delete',
+    deleteConfirmTitle: 'Delete message?',
+    deleteConfirmBody: 'This message will be permanently removed.',
+    forwardAction: 'Forward',
+    forwardToTitle: 'Forward to...',
+    forwardedNotice: 'Message forwarded',
+    archivedChats: 'Archived chats',
+    chatInfoTitle: 'Chat info',
+    membersLabel: (c) => '$c members',
+    usernameLabel: 'Username',
+    chatTypeLabel: 'Type',
+    editedBadge: 'edited',
+    openLinkTitle: 'Open this link?',
+    openLinkAction: 'Open link',
+    copyLinkAction: 'Copy link',
+    closeAction: 'Close',
   );
 
   static final TelegramUiStrings zh = TelegramUiStrings(
@@ -335,6 +395,7 @@ class TelegramUiStrings {
     noMediaWorks: '当前会话暂无图片或视频作品',
     layoutDensity: '排版与密度',
     mentionsAndReplies: '提及与回复',
+    saveSearchAsBubble: '保存为气泡',
     mentionsCountLabel: (m) => '$m 条提及',
     typingLabel: '正在输入...',
     draftPrefix: '草稿：',
@@ -362,5 +423,23 @@ class TelegramUiStrings {
     muteAction: '静音',
     unmuteAction: '取消静音',
     markReadAction: '标为已读',
+    editAction: '编辑',
+    editingLabel: '编辑消息',
+    deleteAction: '删除',
+    deleteConfirmTitle: '删除消息？',
+    deleteConfirmBody: '此消息将被永久删除。',
+    forwardAction: '转发',
+    forwardToTitle: '转发到...',
+    forwardedNotice: '已转发消息',
+    archivedChats: '已归档会话',
+    chatInfoTitle: '会话信息',
+    membersLabel: (c) => '$c 位成员',
+    usernameLabel: '用户名',
+    chatTypeLabel: '类型',
+    editedBadge: '已编辑',
+    openLinkTitle: '打开此链接？',
+    openLinkAction: '打开链接',
+    copyLinkAction: '复制链接',
+    closeAction: '关闭',
   );
 }

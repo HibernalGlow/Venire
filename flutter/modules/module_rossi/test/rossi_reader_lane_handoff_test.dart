@@ -115,4 +115,37 @@ void main() {
     expect(entry?.pageUrls.last, 'https://example.invalid/clip.mp4');
     expect(released, 0);
   });
+
+  test(
+    'external reader entry retains the source session close callback',
+    () async {
+      final rossi = RossiModule();
+      final workspace = WorkspaceCubit()..activateLane(LaneId.right);
+      final open = workspace.openReader;
+      WorkspaceNavigationBridge.instance.attachReader(open);
+      var closed = 0;
+      addTearDown(() async {
+        WorkspaceNavigationBridge.instance.detachReader(open);
+        await workspace.close();
+        await rossi.dispose();
+      });
+
+      final request = OpenMediaRequest(
+        sourceId: 'telegram',
+        uri: 'ptilo://illust/reader-close-fixture',
+        pageUrls: const ['telegram-image://42/12.jpg'],
+        sessionDelegate: ReaderSessionDelegate(
+          onReaderClosed: () async => closed++,
+        ),
+      );
+      expect((await rossi.handleCapability(request)).success, isTrue);
+      final entry = ExternalReaderMediaRegistry.instance.lookup(
+        'telegram',
+        'reader-close-fixture',
+      );
+      expect(entry?.onReaderClosed, isNotNull);
+      await entry!.onReaderClosed!.call();
+      expect(closed, 1);
+    },
+  );
 }

@@ -6,6 +6,7 @@ import '../telegram_ui_models.dart';
 import '../telegram_ui_strings.dart';
 
 part 'telegram_chat_list_search_part.dart';
+part 'telegram_chat_list_actions_part.dart';
 
 enum _SearchTab { all, chats, messages, media }
 
@@ -13,9 +14,9 @@ enum _SearchTab { all, chats, messages, media }
 ///
 /// Replicates Pingogram's two-row expressive header on `surfaceContainer`,
 /// floating folder-tab pill bar inside `VenireContentSheet`, segmented pinned
-/// group, vibrant harmonized avatars, rich preview cues (typing, drafts, media
-/// icons, verified/scam/secret badges, read ticks, mention & unread badges),
-/// and expandable Pingogram global search view.
+/// group, Archived Chats section, vibrant harmonized avatars, rich preview cues
+/// (typing, drafts, media icons, verified/scam/secret badges, read ticks,
+/// mention & unread badges), and expandable Pingogram global search view.
 class TelegramChatListPane extends StatefulWidget {
   const TelegramChatListPane({
     super.key,
@@ -36,6 +37,10 @@ class TelegramChatListPane extends StatefulWidget {
     required this.onRefresh,
     required this.onSelectChat,
     required this.onOpenMessageWork,
+    this.onSaveSearchAsBubble,
+    this.onMarkChatRead,
+    this.onPinChat,
+    this.onMuteChat,
     this.initialSearchOpen = false,
     this.siteTitle,
     this.onLogout,
@@ -63,6 +68,10 @@ class TelegramChatListPane extends StatefulWidget {
     ValueChanged<String> onSearchTag,
   )
   onOpenMessageWork;
+  final TelegramSaveSearchAsBubble? onSaveSearchAsBubble;
+  final Future<void> Function(TelegramChatItem chat)? onMarkChatRead;
+  final Future<void> Function(TelegramChatItem chat, bool pinned)? onPinChat;
+  final Future<void> Function(TelegramChatItem chat, bool muted)? onMuteChat;
   final bool initialSearchOpen;
   final Widget? siteTitle;
   final VoidCallback? onLogout;
@@ -76,9 +85,10 @@ class _TelegramChatListPaneState extends State<TelegramChatListPane> {
   late bool _searchOpen =
       widget.initialSearchOpen || widget.searchQuery.isNotEmpty;
   bool _mentionsOnly = false;
+  bool _showArchived = false;
   _SearchTab _searchTab = _SearchTab.all;
-  final Set<int> _localPinnedIds = <int>{};
-  final Set<int> _localMutedIds = <int>{};
+  final Map<int, bool> _pinnedOverrides = <int, bool>{};
+  final Map<int, bool> _mutedOverrides = <int, bool>{};
   final Set<int> _localReadIds = <int>{};
 
   void _updateState(VoidCallback fn) => setState(fn);
@@ -91,15 +101,37 @@ class _TelegramChatListPaneState extends State<TelegramChatListPane> {
     }
   }
 
-  bool _isPinned(TelegramChatItem c) =>
-      c.pinned ||
-      c.kind == TelegramChatKind.saved ||
-      _localPinnedIds.contains(c.id);
+  bool _isPinned(TelegramChatItem c) {
+    final override = _pinnedOverrides[c.id];
+    if (override != null) return override;
+    return c.pinned || c.kind == TelegramChatKind.saved;
+  }
 
-  bool _isMuted(TelegramChatItem c) => c.muted || _localMutedIds.contains(c.id);
+  bool _isMuted(TelegramChatItem c) => _mutedOverrides[c.id] ?? c.muted;
 
   int _effectiveUnread(TelegramChatItem c) =>
       _localReadIds.contains(c.id) ? 0 : c.unreadCount;
+
+  String? _formatTimeLabel(TelegramChatItem chat) {
+    if (chat.lastMessageTimeLabel != null) return chat.lastMessageTimeLabel;
+    final ms = chat.lastMessageAtMs;
+    if (ms == null || ms <= 0) return null;
+    final dt = DateTime.fromMillisecondsSinceEpoch(ms);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final msgDay = DateTime(dt.year, dt.month, dt.day);
+    final diff = today.difference(msgDay).inDays;
+    if (diff == 0) {
+      final h = dt.hour.toString().padLeft(2, '0');
+      final m = dt.minute.toString().padLeft(2, '0');
+      return '$h:$m';
+    }
+    if (diff > 0 && diff < 7) {
+      const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      return days[dt.weekday - 1];
+    }
+    return '${dt.month.toString().padLeft(2, '0')}/${dt.day.toString().padLeft(2, '0')}';
+  }
 
   void _openSearch() {
     setState(() {
@@ -131,19 +163,25 @@ class _TelegramChatListPaneState extends State<TelegramChatListPane> {
       return _buildSearchView(context, s, scheme, textTheme);
     }
 
+    final archivedChats = widget.chats.where((c) => c.archived).toList();
+    final activePool = _showArchived
+        ? archivedChats
+        : widget.chats.where((c) => !c.archived).toList();
     final baseChats = _mentionsOnly
-        ? widget.chats.where((c) => c.unreadMentionCount > 0).toList()
-        : widget.chats;
-    final filteredChats = baseChats
-        .where((c) => _matchesFilter(c, widget.activeFilter))
-        .toList();
+        ? activePool.where((c) => c.unreadMentionCount > 0).toList()
+        : activePool;
+    final filteredChats = _showArchived
+        ? baseChats
+        : baseChats
+            .where((c) => _matchesFilter(c, widget.activeFilter))
+            .toList();
     final pinnedChats = filteredChats.where(_isPinned).toList();
     final regularChats = filteredChats.where((c) => !_isPinned(c)).toList();
 
-    final unreadChatCount = widget.chats
+    final unreadChatCount = activePool
         .where((c) => _effectiveUnread(c) > 0 && !_isMuted(c))
         .fold<int>(0, (sum, c) => sum + _effectiveUnread(c));
-    final mentionChatCount = widget.chats
+    final mentionChatCount = activePool
         .where((c) => c.unreadMentionCount > 0)
         .fold<int>(0, (sum, c) => sum + c.unreadMentionCount);
 
@@ -165,8 +203,14 @@ class _TelegramChatListPaneState extends State<TelegramChatListPane> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (widget.chats.length > 2)
-                    _buildFloatingFolderBar(context, s, scheme, textTheme),
+                  if (!_showArchived && activePool.length > 2)
+                    _buildFloatingFolderBar(
+                      context,
+                      s,
+                      scheme,
+                      textTheme,
+                      activePool,
+                    ),
                   Expanded(
                     child: _buildChatList(
                       context,
@@ -175,6 +219,9 @@ class _TelegramChatListPaneState extends State<TelegramChatListPane> {
                       textTheme,
                       pinnedChats,
                       regularChats,
+                      archivedChats: _showArchived || _mentionsOnly
+                          ? const []
+                          : archivedChats,
                     ),
                   ),
                 ],
@@ -221,55 +268,32 @@ class _TelegramChatListPaneState extends State<TelegramChatListPane> {
         ),
         const SizedBox(width: 6),
       ],
-      IconButton.filledTonal(
-        key: const ValueKey('telegram-open-search'),
-        tooltip: s.search,
-        onPressed: _openSearch,
-        style: IconButton.styleFrom(
-          backgroundColor: actionBg,
-          foregroundColor: actionFg,
-          shape: const CircleBorder(),
-        ),
-        icon: const Icon(Icons.search_rounded, size: 20),
-      ),
-      const SizedBox(width: 6),
-      IconButton.filledTonal(
-        key: const ValueKey('telegram-chats-refresh'),
-        tooltip: s.refresh,
-        onPressed: widget.onRefresh,
-        style: IconButton.styleFrom(
-          backgroundColor: actionBg,
-          foregroundColor: actionFg,
-          shape: const CircleBorder(),
-        ),
-        icon: const Icon(Icons.refresh_rounded, size: 20),
-      ),
-      if (widget.onLogout != null) ...[
-        const SizedBox(width: 6),
-        Tooltip(
-          message: s.logout,
-          child: Material(
-            color: scheme.primary,
-            shape: VenireShapeTokens.all(VenireShapeTokens.medium),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              key: const ValueKey('telegram-logout-button'),
-              onTap: widget.sending ? null : widget.onLogout,
-              child: SizedBox(
-                width: 40,
-                height: 40,
-                child: Center(
-                  child: Icon(
-                    Icons.logout_rounded,
-                    size: 19,
-                    color: scheme.onPrimary,
-                  ),
-                ),
-              ),
-            ),
+      ConnectedButtonGroup(
+        size: ConnectedButtonSize.s,
+        style: ConnectedButtonStyle.tonal,
+        items: [
+          ConnectedButtonItem(
+            key: const ValueKey('telegram-open-search'),
+            tooltip: s.search,
+            onPressed: _openSearch,
+            icon: const GlyphIcon(AppGlyphs.search, size: 18),
           ),
-        ),
-      ],
+          ConnectedButtonItem(
+            key: const ValueKey('telegram-chats-refresh'),
+            tooltip: s.refresh,
+            onPressed: widget.onRefresh,
+            icon: const GlyphIcon(AppGlyphs.refresh, size: 18),
+          ),
+          if (widget.onLogout != null)
+            ConnectedButtonItem(
+              key: const ValueKey('telegram-logout-button'),
+              tooltip: s.logout,
+              enabled: !widget.sending,
+              onPressed: widget.sending ? null : widget.onLogout,
+              icon: const GlyphIcon(AppGlyphs.power, size: 18),
+            ),
+        ],
+      ),
     ];
 
     final summaryLine = widget.chats.isEmpty
@@ -314,19 +338,40 @@ class _TelegramChatListPaneState extends State<TelegramChatListPane> {
             ),
           );
 
+    final headerTitle = _showArchived
+        ? s.archivedChats
+        : (_mentionsOnly ? s.mentionsAndReplies : s.chats);
+    final archiveBack = _showArchived
+        ? Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: IconButton.filledTonal(
+              key: const ValueKey('telegram-archive-back'),
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+              onPressed: () => setState(() => _showArchived = false),
+              style: IconButton.styleFrom(
+                backgroundColor: actionBg,
+                foregroundColor: actionFg,
+                shape: const CircleBorder(),
+              ),
+              icon: const BackButtonIcon(),
+            ),
+          )
+        : null;
+
     if (widget.siteTitle == null) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 12, 10),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
+            ?archiveBack,
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    _mentionsOnly ? s.mentionsAndReplies : s.chats,
+                    headerTitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: textTheme.headlineMedium?.copyWith(
@@ -357,6 +402,7 @@ class _TelegramChatListPaneState extends State<TelegramChatListPane> {
         children: [
           Row(
             children: [
+              ?archiveBack,
               Expanded(
                 child: DefaultTextStyle.merge(
                   style: textTheme.titleLarge?.copyWith(
@@ -370,7 +416,7 @@ class _TelegramChatListPaneState extends State<TelegramChatListPane> {
           ),
           const SizedBox(height: 6),
           Text(
-            _mentionsOnly ? s.mentionsAndReplies : s.chats,
+            headerTitle,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: textTheme.displaySmall?.copyWith(
@@ -379,10 +425,7 @@ class _TelegramChatListPaneState extends State<TelegramChatListPane> {
               height: 1.08,
             ),
           ),
-          if (summaryLine != null) ...[
-            const SizedBox(height: 4),
-            summaryLine,
-          ],
+          if (summaryLine != null) ...[const SizedBox(height: 4), summaryLine],
         ],
       ),
     );
@@ -393,8 +436,9 @@ class _TelegramChatListPaneState extends State<TelegramChatListPane> {
     TelegramUiStrings s,
     ColorScheme scheme,
     TextTheme textTheme,
+    List<TelegramChatItem> activePool,
   ) {
-    int countUnreadFor(TelegramChatFilter filter) => widget.chats
+    int countUnreadFor(TelegramChatFilter filter) => activePool
         .where((c) => _matchesFilter(c, filter) && _effectiveUnread(c) > 0)
         .length;
 
@@ -418,6 +462,7 @@ class _TelegramChatListPaneState extends State<TelegramChatListPane> {
               Expanded(
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.only(right: 6),
                   child: Row(
                     children: [
                       for (final (filter, label) in entries) ...[
@@ -434,7 +479,7 @@ class _TelegramChatListPaneState extends State<TelegramChatListPane> {
                 ),
               ),
               if (widget.showModeSwitcher) ...[
-                const SizedBox(width: 4),
+                const SizedBox(width: 2),
                 Tooltip(
                   message: s.messages,
                   child: Material(
@@ -447,8 +492,8 @@ class _TelegramChatListPaneState extends State<TelegramChatListPane> {
                     child: InkWell(
                       onTap: () => widget.onSelectMode(true),
                       child: SizedBox(
-                        width: 36,
-                        height: 36,
+                        width: 34,
+                        height: 34,
                         child: Icon(
                           Icons.tune_rounded,
                           size: 18,
@@ -472,9 +517,10 @@ class _TelegramChatListPaneState extends State<TelegramChatListPane> {
     ColorScheme scheme,
     TextTheme textTheme,
     List<TelegramChatItem> pinned,
-    List<TelegramChatItem> regular,
-  ) {
-    if (pinned.isEmpty && regular.isEmpty) {
+    List<TelegramChatItem> regular, {
+    List<TelegramChatItem> archivedChats = const [],
+  }) {
+    if (pinned.isEmpty && regular.isEmpty && archivedChats.isEmpty) {
       return _buildEmptyOrError(
         context,
         s,
@@ -485,6 +531,16 @@ class _TelegramChatListPaneState extends State<TelegramChatListPane> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(8, 2, 8, 16),
       children: [
+        if (archivedChats.isNotEmpty) ...[
+          _buildArchivedBannerRow(
+            context,
+            s,
+            scheme,
+            textTheme,
+            archivedChats,
+          ),
+          const SizedBox(height: 4),
+        ],
         if (pinned.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
@@ -553,380 +609,224 @@ class _TelegramChatListPaneState extends State<TelegramChatListPane> {
         ? scheme.onSecondaryContainer.withValues(alpha: 0.78)
         : scheme.onSurfaceVariant;
     final accentColor = selected ? scheme.onSecondaryContainer : scheme.primary;
+    final timeLabel = _formatTimeLabel(chat);
 
-    return VenireSegmentedListTile(
-      position: position,
-      selected: selected,
-      backgroundColor: isPinnedGroup ? scheme.surfaceContainer : scheme.surface,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      margin: isPinnedGroup ? null : const EdgeInsets.only(bottom: 2),
-      onTap: widget.sending ? null : () => widget.onSelectChat(chat),
-      onLongPress: () => _showChatRowMenu(context, s, chat),
-      child: Row(
-        children: [
-          VenireExpressiveAvatar(
-            label: displayTitle,
-            kind: chat.kind.toAvatarKind(),
-            seed: chat.id,
-            selected: selected,
-            online: chat.online,
-            image: chat.avatarBytes == null
-                ? null
-                : Image.memory(chat.avatarBytes!, fit: BoxFit.cover),
-            icon: chat.kind == TelegramChatKind.saved
-                ? Icons.bookmark_rounded
-                : null,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          if (chat.secret) ...[
-                            Icon(
-                              Icons.lock_outline_rounded,
-                              size: 15,
-                              color: accentColor,
-                            ),
-                            const SizedBox(width: 4),
-                          ] else if (chat.kind == TelegramChatKind.channel) ...[
-                            Icon(
-                              Icons.campaign_outlined,
-                              size: 16,
-                              color: subColor,
-                            ),
-                            const SizedBox(width: 4),
-                          ] else if (chat.kind == TelegramChatKind.group ||
-                              chat.kind == TelegramChatKind.forum) ...[
-                            Icon(
-                              Icons.groups_outlined,
-                              size: 16,
-                              color: subColor,
-                            ),
-                            const SizedBox(width: 4),
-                          ],
-                          Flexible(
-                            child: Text(
-                              displayTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: textTheme.titleMedium?.copyWith(
-                                color: titleColor,
-                                fontWeight: hasUnread || selected
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
+    return GestureDetector(
+      onSecondaryTapUp: (_) => _showChatRowMenu(context, s, chat),
+      child: VenireSegmentedListTile(
+        position: position,
+        selected: selected,
+        backgroundColor: isPinnedGroup
+            ? scheme.surfaceContainer
+            : scheme.surface,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        margin: isPinnedGroup ? null : const EdgeInsets.only(bottom: 2),
+        onTap: widget.sending ? null : () => widget.onSelectChat(chat),
+        onLongPress: () => _showChatRowMenu(context, s, chat),
+        child: Row(
+          children: [
+            VenireExpressiveAvatar(
+              label: displayTitle,
+              kind: chat.kind.toAvatarKind(),
+              seed: chat.id,
+              selected: selected,
+              online: chat.online,
+              image: chat.avatarBytes == null
+                  ? null
+                  : Image.memory(chat.avatarBytes!, fit: BoxFit.cover),
+              icon: chat.kind == TelegramChatKind.saved
+                  ? Icons.bookmark_rounded
+                  : null,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Row(
+                          children: [
+                            if (chat.secret) ...[
+                              Icon(
+                                Icons.lock_outline_rounded,
+                                size: 15,
+                                color: accentColor,
+                              ),
+                              const SizedBox(width: 4),
+                            ] else if (chat.kind ==
+                                TelegramChatKind.channel) ...[
+                              Icon(
+                                Icons.campaign_outlined,
+                                size: 16,
+                                color: subColor,
+                              ),
+                              const SizedBox(width: 4),
+                            ] else if (chat.kind == TelegramChatKind.group ||
+                                chat.kind == TelegramChatKind.forum) ...[
+                              Icon(
+                                Icons.groups_outlined,
+                                size: 16,
+                                color: subColor,
+                              ),
+                              const SizedBox(width: 4),
+                            ],
+                            Flexible(
+                              child: Text(
+                                displayTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.titleMedium?.copyWith(
+                                  color: titleColor,
+                                  fontWeight: hasUnread || selected
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
+                                ),
                               ),
                             ),
-                          ),
-                          if (chat.verified) ...[
-                            const SizedBox(width: 4),
-                            Icon(
-                              Icons.verified_rounded,
-                              size: 16,
-                              color: accentColor,
-                            ),
-                          ],
-                          if (chat.scam) ...[
-                            const SizedBox(width: 6),
-                            Text(
-                              s.scamBadge,
-                              style: textTheme.labelSmall?.copyWith(
-                                color: scheme.error,
-                                fontWeight: FontWeight.w700,
+                            if (chat.verified) ...[
+                              const SizedBox(width: 4),
+                              Icon(
+                                Icons.verified_rounded,
+                                size: 16,
+                                color: accentColor,
                               ),
-                            ),
+                            ],
+                            if (chat.scam) ...[
+                              const SizedBox(width: 6),
+                              Text(
+                                s.scamBadge,
+                                style: textTheme.labelSmall?.copyWith(
+                                  color: scheme.error,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
                           ],
-                        ],
-                      ),
-                    ),
-                    if (chat.lastMessageFailed) ...[
-                      const SizedBox(width: 6),
-                      Icon(
-                        Icons.error_outline_rounded,
-                        size: 16,
-                        color: scheme.error,
-                      ),
-                    ] else if (chat.lastMessageOutgoing) ...[
-                      const SizedBox(width: 6),
-                      Icon(
-                        chat.lastMessageRead
-                            ? Icons.done_all_rounded
-                            : Icons.done_rounded,
-                        size: 15,
-                        color: accentColor,
-                      ),
-                    ],
-                    if (chat.lastMessageTimeLabel != null) ...[
-                      const SizedBox(width: 4),
-                      Text(
-                        chat.lastMessageTimeLabel!,
-                        style: textTheme.labelSmall?.copyWith(
-                          color: hasUnread && !muted && !selected
-                              ? scheme.primary
-                              : subColor,
-                          fontWeight: hasUnread ? FontWeight.w600 : null,
-                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 3),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildPreviewLine(
-                        s,
-                        scheme,
-                        textTheme,
-                        chat,
-                        kindLabel: kindLabel,
-                        subColor: subColor,
-                        accentColor: accentColor,
-                      ),
-                    ),
-                    if (chat.unreadMentionCount > 0) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        width: 22,
-                        height: 22,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? scheme.onSecondaryContainer
-                              : scheme.primary,
-                          shape: BoxShape.circle,
+                      if (chat.lastMessageFailed) ...[
+                        const SizedBox(width: 6),
+                        Icon(
+                          Icons.error_outline_rounded,
+                          size: 16,
+                          color: scheme.error,
                         ),
-                        child: Text(
-                          '@',
+                      ] else if (chat.lastMessageOutgoing) ...[
+                        const SizedBox(width: 6),
+                        Icon(
+                          chat.lastMessageRead
+                              ? Icons.done_all_rounded
+                              : Icons.done_rounded,
+                          size: 15,
+                          color: accentColor,
+                        ),
+                      ],
+                      if (timeLabel != null) ...[
+                        const SizedBox(width: 4),
+                        Text(
+                          timeLabel,
                           style: textTheme.labelSmall?.copyWith(
-                            color: selected
-                                ? scheme.secondaryContainer
-                                : scheme.onPrimary,
-                            fontWeight: FontWeight.w700,
-                            height: 1,
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (hasUnread) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        constraints: const BoxConstraints(minWidth: 22),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2.5,
-                        ),
-                        alignment: Alignment.center,
-                        decoration: ShapeDecoration(
-                          color: muted
-                              ? (selected
-                                    ? scheme.onSecondaryContainer
-                                    : scheme.surfaceContainerHighest)
-                              : (selected
-                                    ? scheme.onSecondaryContainer
-                                    : scheme.primary),
-                          shape: VenireShapeTokens.pillShape,
-                        ),
-                        child: Text(
-                          unread > 999 ? '999+' : '$unread',
-                          style: textTheme.labelSmall?.copyWith(
-                            color: muted
-                                ? (selected
-                                      ? scheme.secondaryContainer
-                                      : scheme.onSurfaceVariant)
-                                : (selected
-                                      ? scheme.secondaryContainer
-                                      : scheme.onPrimary),
-                            fontWeight: FontWeight.w700,
+                            color: hasUnread && !muted && !selected
+                                ? scheme.primary
+                                : subColor,
+                            fontWeight: hasUnread ? FontWeight.w600 : null,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
-                      ),
-                    ] else if (_isPinned(chat)) ...[
-                      const SizedBox(width: 6),
-                      Icon(Icons.push_pin_outlined, size: 15, color: subColor),
+                      ],
                     ],
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPreviewLine(
-    TelegramUiStrings s,
-    ColorScheme scheme,
-    TextTheme textTheme,
-    TelegramChatItem chat, {
-    required String kindLabel,
-    required Color subColor,
-    required Color accentColor,
-  }) {
-    if (chat.typing) {
-      return Text(
-        chat.typingLabel ?? s.typingLabel,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: textTheme.bodyMedium?.copyWith(
-          color: accentColor,
-          fontWeight: FontWeight.w500,
-        ),
-      );
-    }
-    if (chat.draftText != null && chat.draftText!.isNotEmpty) {
-      return Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: '${s.draftPrefix} ',
-              style: textTheme.bodyMedium?.copyWith(
-                color: scheme.error,
-                fontWeight: FontWeight.w600,
+                  ),
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildPreviewLine(
+                          s,
+                          scheme,
+                          textTheme,
+                          chat,
+                          kindLabel: kindLabel,
+                          subColor: subColor,
+                          accentColor: accentColor,
+                        ),
+                      ),
+                      if (chat.unreadMentionCount > 0) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          width: 22,
+                          height: 22,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? scheme.onSecondaryContainer
+                                : scheme.primary,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            '@',
+                            style: textTheme.labelSmall?.copyWith(
+                              color: selected
+                                  ? scheme.secondaryContainer
+                                  : scheme.onPrimary,
+                              fontWeight: FontWeight.w700,
+                              height: 1,
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (hasUnread) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          constraints: const BoxConstraints(minWidth: 22),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2.5,
+                          ),
+                          alignment: Alignment.center,
+                          decoration: ShapeDecoration(
+                            color: muted
+                                ? (selected
+                                      ? scheme.onSecondaryContainer
+                                      : scheme.surfaceContainerHighest)
+                                : (selected
+                                      ? scheme.onSecondaryContainer
+                                      : scheme.primary),
+                            shape: VenireShapeTokens.pillShape,
+                          ),
+                          child: Text(
+                            unread > 999 ? '999+' : '$unread',
+                            style: textTheme.labelSmall?.copyWith(
+                              color: muted
+                                  ? (selected
+                                        ? scheme.secondaryContainer
+                                        : scheme.onSurfaceVariant)
+                                  : (selected
+                                        ? scheme.secondaryContainer
+                                        : scheme.onPrimary),
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ] else if (_isPinned(chat)) ...[
+                        const SizedBox(width: 6),
+                        Icon(
+                          Icons.push_pin_outlined,
+                          size: 15,
+                          color: subColor,
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
               ),
-            ),
-            TextSpan(
-              text: chat.draftText!,
-              style: textTheme.bodyMedium?.copyWith(color: subColor),
             ),
           ],
-        ),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      );
-    }
-
-    final previewText = chat.lastMessagePreview?.isNotEmpty == true
-        ? chat.lastMessagePreview!
-        : chat.kind == TelegramChatKind.saved
-        ? kindLabel
-        : (chat.username != null && chat.username!.isNotEmpty
-              ? '$kindLabel · @${chat.username}'
-              : kindLabel);
-
-    final mediaIcon = switch (chat.lastMessageMediaKind) {
-      TelegramPreviewMediaKind.photo => Icons.image_outlined,
-      TelegramPreviewMediaKind.video => Icons.videocam_outlined,
-      TelegramPreviewMediaKind.file => Icons.description_outlined,
-      TelegramPreviewMediaKind.link => Icons.link_rounded,
-      TelegramPreviewMediaKind.voice => Icons.mic_none_rounded,
-      null => null,
-    };
-
-    return Row(
-      children: [
-        if (mediaIcon != null) ...[
-          Icon(mediaIcon, size: 15, color: subColor),
-          const SizedBox(width: 4),
-        ],
-        Expanded(
-          child: chat.lastMessageOutgoing
-              ? Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: '${s.youPrefix} ',
-                        style: textTheme.bodyMedium?.copyWith(
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                      TextSpan(
-                        text: previewText,
-                        style: textTheme.bodyMedium?.copyWith(
-                          color: chat.lastMessageFailed
-                              ? scheme.error
-                              : subColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                )
-              : Text(
-                  previewText,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: chat.lastMessageFailed ? scheme.error : subColor,
-                  ),
-                ),
-        ),
-      ],
-    );
-  }
-
-  Future<void> _showChatRowMenu(
-    BuildContext context,
-    TelegramUiStrings s,
-    TelegramChatItem chat,
-  ) async {
-    final pinned = _isPinned(chat);
-    final muted = _isMuted(chat);
-    final unread = _effectiveUnread(chat);
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (unread > 0)
-                ListTile(
-                  leading: const Icon(Icons.done_all_rounded),
-                  title: Text(s.markReadAction),
-                  onTap: () {
-                    setState(() => _localReadIds.add(chat.id));
-                    Navigator.of(ctx).pop();
-                  },
-                ),
-              ListTile(
-                leading: Icon(
-                  pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-                ),
-                title: Text(pinned ? s.unpinAction : s.pinAction),
-                onTap: () {
-                  setState(() {
-                    if (_localPinnedIds.contains(chat.id)) {
-                      _localPinnedIds.remove(chat.id);
-                    } else {
-                      _localPinnedIds.add(chat.id);
-                    }
-                  });
-                  Navigator.of(ctx).pop();
-                },
-              ),
-              ListTile(
-                leading: Icon(
-                  muted
-                      ? Icons.notifications_active_outlined
-                      : Icons.notifications_off_outlined,
-                ),
-                title: Text(muted ? s.unmuteAction : s.muteAction),
-                onTap: () {
-                  setState(() {
-                    if (_localMutedIds.contains(chat.id)) {
-                      _localMutedIds.remove(chat.id);
-                    } else {
-                      _localMutedIds.add(chat.id);
-                    }
-                  });
-                  Navigator.of(ctx).pop();
-                },
-              ),
-            ],
-          ),
         ),
       ),
     );

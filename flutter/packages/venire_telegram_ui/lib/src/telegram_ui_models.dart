@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-
+import 'package:flutter/painting.dart';
 
 import 'package:venire_design_system/venire_design_system.dart';
 
@@ -57,6 +57,7 @@ class TelegramChatItem {
     this.subtitle,
     this.lastMessagePreview,
     this.lastMessageTimeLabel,
+    this.lastMessageAtMs,
     this.unreadCount = 0,
     this.unreadMentionCount = 0,
     this.pinned = false,
@@ -89,6 +90,7 @@ class TelegramChatItem {
   final String? subtitle;
   final String? lastMessagePreview;
   final String? lastMessageTimeLabel;
+  final int? lastMessageAtMs;
   final int unreadCount;
   final int unreadMentionCount;
   final bool pinned;
@@ -114,7 +116,58 @@ class TelegramChatItem {
 
   /// Optional host-supplied raw map for zero-loss adapter round-trips.
   final Map<String, Object?> raw;
+
+  TelegramChatItem copyWith({
+    int? unreadCount,
+    int? unreadMentionCount,
+    bool? pinned,
+    bool? muted,
+    bool? archived,
+    String? lastMessagePreview,
+    String? lastMessageTimeLabel,
+    int? lastMessageAtMs,
+    Uint8List? avatarBytes,
+  }) => TelegramChatItem(
+    id: id,
+    title: title,
+    kind: kind,
+    username: username,
+    subtitle: subtitle,
+    lastMessagePreview: lastMessagePreview ?? this.lastMessagePreview,
+    lastMessageTimeLabel: lastMessageTimeLabel ?? this.lastMessageTimeLabel,
+    lastMessageAtMs: lastMessageAtMs ?? this.lastMessageAtMs,
+    unreadCount: unreadCount ?? this.unreadCount,
+    unreadMentionCount: unreadMentionCount ?? this.unreadMentionCount,
+    pinned: pinned ?? this.pinned,
+    muted: muted ?? this.muted,
+    online: online,
+    verified: verified,
+    scam: scam,
+    secret: secret,
+    typing: typing,
+    typingLabel: typingLabel,
+    draftText: draftText,
+    lastMessageOutgoing: lastMessageOutgoing,
+    lastMessageRead: lastMessageRead,
+    lastMessageFailed: lastMessageFailed,
+    lastMessageMediaKind: lastMessageMediaKind,
+    pinnedMessagePreview: pinnedMessagePreview,
+    pinnedMessageCount: pinnedMessageCount,
+    pinnedMessageIndex: pinnedMessageIndex,
+    archived: archived ?? this.archived,
+    onlineCount: onlineCount,
+    memberCount: memberCount,
+    avatarBytes: avatarBytes ?? this.avatarBytes,
+    raw: raw,
+  );
 }
+
+/// Host callback for saving a Telegram message query as a workspace bubble.
+/// A null [chat] identifies a global search. Channel searches include the chat.
+typedef TelegramSaveSearchAsBubble = void Function(
+  String query,
+  TelegramChatItem? chat,
+);
 
 /// Typed media metadata attached to a Telegram message.
 @immutable
@@ -175,6 +228,125 @@ class TelegramLinkPreview {
   final String? url;
 }
 
+/// Server-provided Telegram message text entity kind (UTF-16 offsets).
+enum TelegramTextEntityKind {
+  url,
+  textUrl,
+  mention,
+  mentionName,
+  hashtag,
+  cashtag,
+  botCommand,
+  email,
+  phone,
+  bold,
+  italic,
+  underline,
+  strike,
+  code,
+  pre,
+  spoiler,
+  blockquote;
+
+  static TelegramTextEntityKind? fromWire(Object? raw) => switch (raw) {
+    'url' => TelegramTextEntityKind.url,
+    'text_url' => TelegramTextEntityKind.textUrl,
+    'mention' => TelegramTextEntityKind.mention,
+    'mention_name' => TelegramTextEntityKind.mentionName,
+    'hashtag' => TelegramTextEntityKind.hashtag,
+    'cashtag' => TelegramTextEntityKind.cashtag,
+    'bot_command' => TelegramTextEntityKind.botCommand,
+    'email' => TelegramTextEntityKind.email,
+    'phone' => TelegramTextEntityKind.phone,
+    'bold' => TelegramTextEntityKind.bold,
+    'italic' => TelegramTextEntityKind.italic,
+    'underline' => TelegramTextEntityKind.underline,
+    'strike' => TelegramTextEntityKind.strike,
+    'code' => TelegramTextEntityKind.code,
+    'pre' => TelegramTextEntityKind.pre,
+    'spoiler' => TelegramTextEntityKind.spoiler,
+    'blockquote' => TelegramTextEntityKind.blockquote,
+    _ => null,
+  };
+}
+
+/// Formatted text entity carried by a Telegram message (UTF-16 code units).
+@immutable
+class TelegramTextEntity {
+  const TelegramTextEntity({
+    required this.kind,
+    required this.offset,
+    required this.length,
+    this.url,
+    this.userId,
+  });
+
+  final TelegramTextEntityKind kind;
+  final int offset;
+  final int length;
+  final String? url;
+  final int? userId;
+}
+
+/// Visual style for inline links inside message bubbles (Pingogram-inspired).
+enum TelegramLinkDisplayStyle {
+  /// Colored text with underline (Pingogram default for a11y).
+  underline,
+
+  /// Expressive M3 tonal pill chip.
+  pill,
+
+  /// Semi-bold accent color without underline.
+  bold,
+
+  /// Dotted subtle underline.
+  subtle,
+}
+
+/// Presentation style for link preview cards attached to messages.
+enum TelegramLinkPreviewStyle {
+  /// Full Pingogram accent-bar card with site, title, and description.
+  card,
+
+  /// Compact single-row link preview banner.
+  compact,
+
+  /// Hide link preview cards inside message bubbles.
+  hidden,
+}
+
+/// Customizable styling and safety behavior for links in Telegram messages.
+@immutable
+class TelegramLinkAppearance {
+  const TelegramLinkAppearance({
+    this.linkStyle = TelegramLinkDisplayStyle.underline,
+    this.previewStyle = TelegramLinkPreviewStyle.card,
+    this.confirmExternalLinks = false,
+    this.linkColor,
+    this.accentBarWidth = 3.5,
+  });
+
+  final TelegramLinkDisplayStyle linkStyle;
+  final TelegramLinkPreviewStyle previewStyle;
+  final bool confirmExternalLinks;
+  final Color? linkColor;
+  final double accentBarWidth;
+
+  TelegramLinkAppearance copyWith({
+    TelegramLinkDisplayStyle? linkStyle,
+    TelegramLinkPreviewStyle? previewStyle,
+    bool? confirmExternalLinks,
+    Color? linkColor,
+    double? accentBarWidth,
+  }) => TelegramLinkAppearance(
+    linkStyle: linkStyle ?? this.linkStyle,
+    previewStyle: previewStyle ?? this.previewStyle,
+    confirmExternalLinks: confirmExternalLinks ?? this.confirmExternalLinks,
+    linkColor: linkColor ?? this.linkColor,
+    accentBarWidth: accentBarWidth ?? this.accentBarWidth,
+  );
+}
+
 /// Reaction badge attached to a message bubble.
 @immutable
 class TelegramMessageReaction {
@@ -217,6 +389,7 @@ class TelegramMessageItem {
     this.video,
     this.document,
     this.linkPreview,
+    this.entities = const <TelegramTextEntity>[],
     this.reactions = const <TelegramMessageReaction>[],
     this.edited = false,
     this.read = true,
@@ -244,6 +417,7 @@ class TelegramMessageItem {
   final TelegramMediaAttachment? video;
   final TelegramDocumentAttachment? document;
   final TelegramLinkPreview? linkPreview;
+  final List<TelegramTextEntity> entities;
   final List<TelegramMessageReaction> reactions;
   final bool edited;
   final bool read;

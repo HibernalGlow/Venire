@@ -25,6 +25,7 @@ class VenireTelegramView extends StatefulWidget {
     this.onMessagesModeChanged,
     this.mediaBuilder,
     this.onOpenWork,
+    this.onSaveSearchAsBubble,
     this.onOpenLink,
     this.onSessionCleared,
     this.initialSearchOpen = false,
@@ -39,8 +40,12 @@ class VenireTelegramView extends StatefulWidget {
   final bool? messagesMode;
   final ValueChanged<bool>? onMessagesModeChanged;
   final TelegramMessageMediaBuilder? mediaBuilder;
-  final void Function(TelegramMessageItem item, ValueChanged<String> onSearchTag)?
-      onOpenWork;
+  final void Function(
+    TelegramMessageItem item,
+    ValueChanged<String> onSearchTag,
+  )?
+  onOpenWork;
+  final TelegramSaveSearchAsBubble? onSaveSearchAsBubble;
   final ValueChanged<String>? onOpenLink;
   final VoidCallback? onSessionCleared;
   final bool initialSearchOpen;
@@ -356,7 +361,9 @@ class _VenireTelegramViewState extends State<VenireTelegramView> {
           beforeMessageId: older ? _nextBeforeId : null,
         );
         if (!mounted || req != _threadReq) return;
-        final existing = older ? _threadMessages : const <TelegramMessageItem>[];
+        final existing = older
+            ? _threadMessages
+            : const <TelegramMessageItem>[];
         final seen = {for (final m in existing) m.id};
         final merged = [
           ...existing,
@@ -533,6 +540,7 @@ class _VenireTelegramViewState extends State<VenireTelegramView> {
           onSelectChat: _selectChat,
           onOpenMessageWork: (item, onSearchTag) =>
               widget.onOpenWork?.call(item, onSearchTag),
+          onSaveSearchAsBubble: widget.onSaveSearchAsBubble,
           initialSearchOpen: widget.initialSearchOpen,
           siteTitle: widget.siteTitle,
           onLogout: _logout,
@@ -548,9 +556,8 @@ class _VenireTelegramViewState extends State<VenireTelegramView> {
                   child: Center(
                     child: Text(
                       s.chooseChat,
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+                      style: Theme.of(context).textTheme.bodyLarge
+                          ?.copyWith(color: scheme.onSurfaceVariant),
                     ),
                   ),
                 ),
@@ -597,16 +604,23 @@ class _VenireTelegramViewState extends State<VenireTelegramView> {
                   });
                 },
                 onOpenLink: _handleOpenLink,
+                onSaveSearchAsBubble: chat.kind == TelegramChatKind.channel
+                    ? widget.onSaveSearchAsBubble
+                    : null,
                 mediaBuilder: widget.mediaBuilder,
                 strings: s,
               );
 
         final minListWidth = 260.0;
-        final maxListWidth =
-            (constraints.maxWidth - 340.0).clamp(minListWidth, 560.0);
+        final maxListWidth = (constraints.maxWidth - 340.0).clamp(
+          minListWidth,
+          560.0,
+        );
         final effectiveListWidth = wide
-            ? (_listPaneWidth ?? (constraints.maxWidth * 0.36))
-                  .clamp(minListWidth, maxListWidth)
+            ? (_listPaneWidth ?? (constraints.maxWidth * 0.36)).clamp(
+                minListWidth,
+                maxListWidth,
+              )
             : constraints.maxWidth;
 
         return ColoredBox(

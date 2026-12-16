@@ -87,6 +87,16 @@ extension _TelegramChatListSearchExt on _TelegramChatListPaneState {
                         onPressed: widget.onSubmitSearch,
                         icon: const Icon(Icons.search_rounded, size: 20),
                       ),
+                    if (widget.messagesMode &&
+                        query.isNotEmpty &&
+                        widget.onSaveSearchAsBubble != null)
+                      IconButton.filledTonal(
+                        key: const ValueKey('telegram-save-search-bubble'),
+                        tooltip: s.saveSearchAsBubble,
+                        onPressed: () =>
+                            widget.onSaveSearchAsBubble!(query, null),
+                        icon: const Icon(Icons.bookmark_add_outlined, size: 20),
+                      ),
                   ],
                 ),
               ),

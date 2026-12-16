@@ -49,6 +49,9 @@ extension PtiloCoreClientTelegramExt on PtiloCoreClient {
     if (limit != null) 'limit': limit,
   });
 
+  Future<Map<String, Object?>> telegramResolveUsername(String username) =>
+      _telegram('chats.resolve', {'username': username});
+
   Future<Uint8List?> telegramChatPhoto(int chatId) async {
     final data = await _telegram('chats.photo', {'chatId': chatId});
     final bytes = data['bytes'];
@@ -59,6 +62,19 @@ extension PtiloCoreClientTelegramExt on PtiloCoreClient {
       message: 'Chat photo unavailable',
     );
   }
+
+  Future<Map<String, Object?>> telegramMarkChatRead(int chatId) =>
+      _telegram('chats.mark_read', {'chatId': chatId});
+
+  Future<Map<String, Object?>> telegramPinChat(
+    int chatId, {
+    required bool pinned,
+  }) => _telegram('chats.pin', {'chatId': chatId, 'pinned': pinned});
+
+  Future<Map<String, Object?>> telegramMuteChat(
+    int chatId, {
+    required bool muted,
+  }) => _telegram('chats.mute', {'chatId': chatId, 'muted': muted});
 
   Future<Map<String, Object?>> telegramSearchMessages(
     String query, {
@@ -73,10 +89,12 @@ extension PtiloCoreClientTelegramExt on PtiloCoreClient {
   Future<Map<String, Object?>> telegramHistory(
     int chatId, {
     int? beforeMessageId,
+    int? aroundMessageId,
     int? limit,
   }) => _telegram('messages.history', {
     'chatId': chatId,
     if (beforeMessageId != null) 'beforeMessageId': beforeMessageId,
+    if (aroundMessageId != null) 'aroundMessageId': aroundMessageId,
     if (limit != null) 'limit': limit,
   });
 
@@ -97,6 +115,19 @@ extension PtiloCoreClientTelegramExt on PtiloCoreClient {
       message: 'Image unavailable',
     );
   }
+
+  Future<Map<String, Object?>> telegramDownloadMedia(
+    int chatId,
+    int messageId, {
+    String? title,
+    String? rootDir,
+  }) =>
+      _telegram('messages.download', {
+        'chatId': chatId,
+        'messageId': messageId,
+        if (title != null && title.trim().isNotEmpty) 'title': title,
+        if (rootDir != null && rootDir.trim().isNotEmpty) 'rootDir': rootDir,
+      });
 
   Future<({String id, String url})> telegramOpenVideo(
     int chatId,
@@ -130,6 +161,51 @@ extension PtiloCoreClientTelegramExt on PtiloCoreClient {
     await _telegram('messages.video.close', {'id': id});
   }
 
-  Future<Map<String, Object?>> telegramSendText(int chatId, String text) =>
-      _telegram('messages.send', {'chatId': chatId, 'text': text});
+  Future<Map<String, Object?>> telegramSendText(
+    int chatId,
+    String text, {
+    int? replyToId,
+  }) => _telegram('messages.send', {
+    'chatId': chatId,
+    'text': text,
+    if (replyToId != null) 'replyToId': replyToId,
+  });
+
+  Future<Map<String, Object?>> telegramEditMessage(
+    int chatId,
+    int messageId,
+    String text,
+  ) => _telegram('messages.edit', {
+    'chatId': chatId,
+    'messageId': messageId,
+    'text': text,
+  });
+
+  Future<Map<String, Object?>> telegramDeleteMessage(
+    int chatId,
+    int messageId,
+  ) => _telegram('messages.delete', {
+    'chatId': chatId,
+    'messageId': messageId,
+  });
+
+  Future<Map<String, Object?>> telegramReactMessage(
+    int chatId,
+    int messageId, {
+    String? emoji,
+  }) => _telegram('messages.react', {
+    'chatId': chatId,
+    'messageId': messageId,
+    if (emoji != null) 'emoji': emoji,
+  });
+
+  Future<Map<String, Object?>> telegramForwardMessage(
+    int fromChatId,
+    int toChatId,
+    int messageId,
+  ) => _telegram('messages.forward', {
+    'fromChatId': fromChatId,
+    'toChatId': toChatId,
+    'messageId': messageId,
+  });
 }

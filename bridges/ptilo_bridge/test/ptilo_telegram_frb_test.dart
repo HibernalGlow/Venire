@@ -31,6 +31,30 @@ final class _Recorder implements PtiloCoreTransport {
 }
 
 void main() {
+  test('Telegram media download routes exclusively to Rust', () async {
+    final rust = _Recorder();
+    final kotlin = _Recorder();
+    const config = PtiloBackendRoutingConfig.singleRustFirst;
+    expect(config.isRustOnly('telegram.messages.download'), isTrue);
+    final client = PtiloCoreClient(
+      transport: PtiloBackendRouter(
+        kotlinTransport: kotlin,
+        rustTransport: rust,
+        config: PtiloBackendRoutingConfig(
+          rustOnlyCapabilityPrefixes: config.rustOnlyCapabilityPrefixes,
+          rustCapabilityPrefixes: config.rustCapabilityPrefixes,
+          fallbackToKotlinOnRustError: true,
+        ),
+      ),
+    );
+    await expectLater(
+      client.telegramDownloadMedia(-100123456, 42, title: 'clip'),
+      throwsA(isA<PtiloBridgeError>()),
+    );
+    expect(rust.calls, ['telegram.messages.download']);
+    expect(kotlin.calls, isEmpty);
+  });
+
   test(
     'a failed Telegram send is never replayed, even if fallback is enabled',
     () async {
@@ -132,6 +156,7 @@ void main() {
       () => client.telegramMessageImage(-1000000000007, 9, full: false),
       () => client.telegramMessageImage(-17, 1, full: true),
       () => client.telegramOpenVideo(-17, 1),
+      () => client.telegramDownloadMedia(-17, 1, title: 'clip'),
       () => client.telegramSendText(-17, 'offline fixture'),
     ]) {
       await expectLater(call(), fails('AUTHENTICATION_REQUIRED'));

@@ -174,7 +174,10 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
             : (replyTarget?.text.isNotEmpty == true ? replyTarget!.text : null);
         final reactions = _reactionsFor(item);
 
-        final bubble = VenireMessageBubble(
+        final bubble = GestureDetector(
+          onSecondaryTapUp: (_) =>
+              _showMessageActions(context, s, item, openWork),
+          child: VenireMessageBubble(
           outgoing: item.outgoing,
           position: position,
           colors: bubbleColors,
@@ -284,7 +287,7 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
                   ],
                   if (item.edited) ...[
                     Text(
-                      'edited',
+                      s.editedBadge,
                       style: textTheme.labelSmall?.copyWith(
                         color: bubbleColors.secondaryContent,
                         fontStyle: FontStyle.italic,
@@ -337,6 +340,7 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
               ),
             ],
           ),
+        ),
         );
 
         final rowBody = Column(

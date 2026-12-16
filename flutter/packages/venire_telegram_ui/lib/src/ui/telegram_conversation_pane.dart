@@ -9,6 +9,7 @@ import '../telegram_ui_strings.dart';
 
 part 'telegram_conversation_widgets_part.dart';
 part 'telegram_conversation_history_part.dart';
+part 'telegram_conversation_actions_part.dart';
 
 /// Builder for custom inline media preview inside a message bubble (e.g. host
 /// image cache / spoiler / video poster renderer).
@@ -57,13 +58,20 @@ class TelegramConversationPane extends StatefulWidget {
     this.feedBuilder,
     this.onBack,
     this.mediaBuilder,
+    this.onSendReply,
+    this.onEditMessage,
+    this.onDeleteMessage,
+    this.onForwardMessage,
+    this.availableChats = const <TelegramChatItem>[],
     this.onToggleReaction,
     this.onBookmarkMessage,
     this.onDownloadDocument,
     this.onVoiceAction,
     this.onAttachAction,
     this.onOpenLink,
+    this.onOpenProfile,
     this.onTapMention,
+    this.onSaveSearchAsBubble,
     this.typingIndicatorLabel,
     this.typingIndicatorAvatarLabel,
     this.showJumpToBottomOverride,
@@ -101,13 +109,25 @@ class TelegramConversationPane extends StatefulWidget {
   final TelegramMediaGalleryBuilder? feedBuilder;
   final VoidCallback? onBack;
   final TelegramMessageMediaBuilder? mediaBuilder;
+  final void Function(int? replyToId)? onSendReply;
+  final Future<void> Function(TelegramMessageItem item, String newText)?
+  onEditMessage;
+  final Future<void> Function(TelegramMessageItem item)? onDeleteMessage;
+  final Future<void> Function(
+    TelegramMessageItem item,
+    TelegramChatItem targetChat,
+  )?
+  onForwardMessage;
+  final List<TelegramChatItem> availableChats;
   final void Function(TelegramMessageItem item, String emoji)? onToggleReaction;
   final ValueChanged<TelegramMessageItem>? onBookmarkMessage;
   final ValueChanged<TelegramMessageItem>? onDownloadDocument;
   final VoidCallback? onVoiceAction;
   final VoidCallback? onAttachAction;
   final ValueChanged<String>? onOpenLink;
+  final VoidCallback? onOpenProfile;
   final ValueChanged<String>? onTapMention;
+  final TelegramSaveSearchAsBubble? onSaveSearchAsBubble;
   final String? typingIndicatorLabel;
   final String? typingIndicatorAvatarLabel;
   final bool? showJumpToBottomOverride;
@@ -124,6 +144,7 @@ class _TelegramConversationPaneState extends State<TelegramConversationPane> {
   bool _showEmojiBar = false;
   bool _showJumpToBottom = false;
   TelegramMessageItem? _replyingTo;
+  TelegramMessageItem? _editingMessage;
   final Map<int, List<TelegramMessageReaction>> _localReactions = {};
   final Set<int> _bookmarkedIds = {};
 
@@ -145,6 +166,7 @@ class _TelegramConversationPaneState extends State<TelegramConversationPane> {
       _pinnedCursor = 0;
       _showEmojiBar = false;
       _replyingTo = null;
+      _editingMessage = null;
       _localReactions.clear();
     }
   }
@@ -167,10 +189,6 @@ class _TelegramConversationPaneState extends State<TelegramConversationPane> {
       _localReactions[item.id] ?? item.reactions;
 
   void _toggleReaction(TelegramMessageItem item, String emoji) {
-    if (widget.onToggleReaction != null) {
-      widget.onToggleReaction!(item, emoji);
-      return;
-    }
     final current = List<TelegramMessageReaction>.from(_reactionsFor(item));
     final idx = current.indexWhere((r) => r.emoji == emoji);
     if (idx >= 0) {
@@ -191,6 +209,7 @@ class _TelegramConversationPaneState extends State<TelegramConversationPane> {
       );
     }
     setState(() => _localReactions[item.id] = current);
+    widget.onToggleReaction?.call(item, emoji);
   }
 
   void _insertEmoji(String emoji) {
@@ -208,114 +227,31 @@ class _TelegramConversationPaneState extends State<TelegramConversationPane> {
 
   void _handleSend() {
     if (widget.busy || widget.sending) return;
+    final editing = _editingMessage;
+    if (editing != null && widget.onEditMessage != null) {
+      final nextText = widget.draftController.text.trim();
+      if (nextText.isEmpty) return;
+      setState(() {
+        _editingMessage = null;
+        _showEmojiBar = false;
+      });
+      widget.draftController.clear();
+      widget.onEditMessage!(editing, nextText);
+      return;
+    }
+    final replyToId = _replyingTo?.id;
     setState(() {
       _replyingTo = null;
       _showEmojiBar = false;
     });
-    widget.onSend();
+    if (widget.onSendReply != null) {
+      widget.onSendReply!(replyToId);
+    } else {
+      widget.onSend();
+    }
   }
 
-  Future<void> _showMessageActions(
-    BuildContext context,
-    TelegramUiStrings s,
-    TelegramMessageItem item,
-    VoidCallback openWork,
-  ) async {
-    final scheme = Theme.of(context).colorScheme;
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      backgroundColor: scheme.surfaceContainerLow,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  for (final emoji in const ['👍', '❤️', '🔥', '😂', '🎉'])
-                    InkWell(
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: () {
-                        Navigator.of(ctx).pop();
-                        _toggleReaction(item, emoji);
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainerHigh,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Text(
-                          emoji,
-                          style: const TextStyle(fontSize: 22),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              ListTile(
-                leading: const Icon(Icons.reply_rounded),
-                title: Text(s.replyAction),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  setState(() => _replyingTo = item);
-                },
-              ),
-              if (item.text.isNotEmpty)
-                ListTile(
-                  leading: const Icon(Icons.copy_rounded),
-                  title: Text(s.copyTextAction),
-                  onTap: () {
-                    Navigator.of(ctx).pop();
-                    Clipboard.setData(ClipboardData(text: item.text));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(s.copiedNotice),
-                        duration: const Duration(seconds: 2),
-                      ),
-                    );
-                  },
-                ),
-              ListTile(
-                leading: Icon(
-                  _bookmarkedIds.contains(item.id)
-                      ? Icons.bookmark_rounded
-                      : Icons.bookmark_border_rounded,
-                ),
-                title: Text(s.bookmarkAction),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  if (widget.onBookmarkMessage != null) {
-                    widget.onBookmarkMessage!(item);
-                  } else {
-                    setState(() {
-                      if (!_bookmarkedIds.add(item.id)) {
-                        _bookmarkedIds.remove(item.id);
-                      }
-                    });
-                  }
-                },
-              ),
-              if (item.isMediaWork)
-                ListTile(
-                  leading: const Icon(Icons.info_outline_rounded),
-                  title: Text(s.details),
-                  onTap: () {
-                    Navigator.of(ctx).pop();
-                    openWork();
-                  },
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  void _updatePaneState(VoidCallback fn) => setState(fn);
 
   @override
   Widget build(BuildContext context) {
@@ -351,6 +287,12 @@ class _TelegramConversationPaneState extends State<TelegramConversationPane> {
         widget.viewMode == TelegramConversationViewMode.chat &&
         !widget.searching;
 
+    final Widget? composerBanner = _editingMessage != null
+        ? _buildEditBanner(context, s, scheme, textTheme, _editingMessage!)
+        : (_replyingTo != null
+              ? _buildReplyBanner(context, s, scheme, textTheme, _replyingTo!)
+              : null);
+
     return ColoredBox(
       color: scheme.surfaceContainer,
       child: Column(
@@ -367,11 +309,45 @@ class _TelegramConversationPaneState extends State<TelegramConversationPane> {
                       if (widget.searching)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-                          child: VenireSearchField(
-                            controller: widget.searchController,
-                            onSubmit: widget.onSubmitSearch,
-                            hintText: s.findInChat,
-                            submitLabel: s.search,
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: VenireSearchField(
+                                  controller: widget.searchController,
+                                  onSubmit: widget.onSubmitSearch,
+                                  hintText: s.findInChat,
+                                  submitLabel: s.search,
+                                ),
+                              ),
+                              if (widget.onSaveSearchAsBubble != null)
+                                ValueListenableBuilder<TextEditingValue>(
+                                  valueListenable: widget.searchController,
+                                  builder: (context, value, _) {
+                                    final searchQuery = value.text.trim();
+                                    if (searchQuery.isEmpty) {
+                                      return const SizedBox.shrink();
+                                    }
+                                    return Padding(
+                                      padding: const EdgeInsets.only(left: 4),
+                                      child: IconButton.filledTonal(
+                                        key: const ValueKey(
+                                          'telegram-save-search-bubble',
+                                        ),
+                                        tooltip: s.saveSearchAsBubble,
+                                        onPressed: () =>
+                                            widget.onSaveSearchAsBubble!(
+                                              searchQuery,
+                                              widget.chat,
+                                            ),
+                                        icon: const Icon(
+                                          Icons.bookmark_add_outlined,
+                                          size: 20,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                            ],
                           ),
                         ),
                       if (hasPinnedBar)
@@ -543,15 +519,7 @@ class _TelegramConversationPaneState extends State<TelegramConversationPane> {
                             emptyActionIcon: Icons.mic_none_rounded,
                             emptyActionTooltip: s.voiceTooltip,
                             onEmptyAction: widget.onVoiceAction ?? () {},
-                            topBanner: _replyingTo == null
-                                ? null
-                                : _buildReplyBanner(
-                                    context,
-                                    s,
-                                    scheme,
-                                    textTheme,
-                                    _replyingTo!,
-                                  ),
+                            topBanner: composerBanner,
                           ),
                         ],
                       ),
@@ -561,61 +529,6 @@ class _TelegramConversationPaneState extends State<TelegramConversationPane> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildReplyBanner(
-    BuildContext context,
-    TelegramUiStrings s,
-    ColorScheme scheme,
-    TextTheme textTheme,
-    TelegramMessageItem target,
-  ) {
-    final sender = _senderLabel(s, target);
-    return Material(
-      color: scheme.surfaceContainerHigh,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-        child: Row(
-          children: [
-            Icon(Icons.reply_rounded, size: 18, color: scheme.primary),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    s.formatReplyingTo(sender),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.labelMedium?.copyWith(
-                      color: scheme.primary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(
-                    target.text.isNotEmpty ? target.text : s.media,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            IconButton(
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-              iconSize: 18,
-              onPressed: () => setState(() => _replyingTo = null),
-              icon: const Icon(Icons.close_rounded),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -637,9 +550,18 @@ class _TelegramConversationPaneState extends State<TelegramConversationPane> {
               chat.title.isNotEmpty ? chat.title : s.savedMessages,
             TelegramChatKind.user =>
               chat.username != null ? '@${chat.username}' : s.userKind,
-            TelegramChatKind.group => s.groupKind,
-            TelegramChatKind.channel => s.channelKind,
-            TelegramChatKind.forum => s.forumKind,
+            TelegramChatKind.group =>
+              chat.memberCount != null && chat.memberCount! > 0
+                  ? s.formatMembers(chat.memberCount!)
+                  : s.groupKind,
+            TelegramChatKind.channel =>
+              chat.memberCount != null && chat.memberCount! > 0
+                  ? s.formatMembers(chat.memberCount!)
+                  : s.channelKind,
+            TelegramChatKind.forum =>
+              chat.memberCount != null && chat.memberCount! > 0
+                  ? s.formatMembers(chat.memberCount!)
+                  : s.forumKind,
           };
 
     return Padding(
@@ -661,57 +583,72 @@ class _TelegramConversationPaneState extends State<TelegramConversationPane> {
             ),
             const SizedBox(width: 8),
           ],
-          VenireExpressiveAvatar(
-            label: displayTitle,
-            kind: chat.kind.toAvatarKind(),
-            size: 40,
-            seed: chat.id,
-            online: chat.online,
-            image: chat.avatarBytes == null
-                ? null
-                : Image.memory(chat.avatarBytes!, fit: BoxFit.cover),
-            icon: chat.kind == TelegramChatKind.saved
-                ? Icons.bookmark_rounded
-                : null,
-          ),
-          const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
+            child: InkWell(
+              key: const ValueKey('telegram-chat-header-info'),
+              borderRadius: BorderRadius.circular(14),
+              onTap:
+                  widget.onOpenProfile ?? () => _showChatInfoSheet(context, s),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
+                child: Row(
                   children: [
-                    if (chat.secret) ...[
-                      Icon(
-                        Icons.lock_rounded,
-                        size: 15,
-                        color: _pingogramOnlineGreen(scheme),
-                      ),
-                      const SizedBox(width: 4),
-                    ],
-                    Flexible(
-                      child: Text(
-                        displayTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                    VenireExpressiveAvatar(
+                      label: displayTitle,
+                      kind: chat.kind.toAvatarKind(),
+                      size: 40,
+                      seed: chat.id,
+                      online: chat.online,
+                      image: chat.avatarBytes == null
+                          ? null
+                          : Image.memory(chat.avatarBytes!, fit: BoxFit.cover),
+                      icon: chat.kind == TelegramChatKind.saved
+                          ? Icons.bookmark_rounded
+                          : null,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            children: [
+                              if (chat.secret) ...[
+                                Icon(
+                                  Icons.lock_rounded,
+                                  size: 15,
+                                  color: _pingogramOnlineGreen(scheme),
+                                ),
+                                const SizedBox(width: 4),
+                              ],
+                              Flexible(
+                                child: Text(
+                                  displayTitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              if (chat.verified) ...[
+                                const SizedBox(width: 4),
+                                Icon(
+                                  Icons.verified_rounded,
+                                  size: 16,
+                                  color: scheme.primary,
+                                ),
+                              ],
+                            ],
+                          ),
+                          _buildSubtitleLine(rawSubtitle, scheme, textTheme),
+                        ],
                       ),
                     ),
-                    if (chat.verified) ...[
-                      const SizedBox(width: 4),
-                      Icon(
-                        Icons.verified_rounded,
-                        size: 16,
-                        color: scheme.primary,
-                      ),
-                    ],
                   ],
                 ),
-                _buildSubtitleLine(rawSubtitle, scheme, textTheme),
-              ],
+              ),
             ),
           ),
           if (widget.wide) ...[
@@ -719,36 +656,30 @@ class _TelegramConversationPaneState extends State<TelegramConversationPane> {
               _buildModeCycleButton(context, s, scheme),
               const SizedBox(width: 6),
             ],
-            IconButton.filledTonal(
-              tooltip: widget.searching
-                  ? MaterialLocalizations.of(context).closeButtonTooltip
-                  : s.findInChat,
-              onPressed: widget.sending ? null : widget.onToggleSearch,
-              style: IconButton.styleFrom(
-                backgroundColor: scheme.secondaryContainer.withValues(
-                  alpha: 0.72,
+            ConnectedButtonGroup(
+              size: ConnectedButtonSize.s,
+              style: ConnectedButtonStyle.tonal,
+              items: [
+                ConnectedButtonItem(
+                  tooltip: widget.searching
+                      ? MaterialLocalizations.of(context).closeButtonTooltip
+                      : s.findInChat,
+                  selected: widget.searching,
+                  enabled: !widget.sending,
+                  onPressed: widget.sending ? null : widget.onToggleSearch,
+                  icon: GlyphIcon(
+                    widget.searching ? AppGlyphs.close : AppGlyphs.search,
+                    size: 18,
+                  ),
                 ),
-                foregroundColor: scheme.onSecondaryContainer,
-                shape: const CircleBorder(),
-              ),
-              icon: Icon(
-                widget.searching ? Icons.close_rounded : Icons.search_rounded,
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 6),
-            IconButton.filledTonal(
-              key: const ValueKey('telegram-thread-refresh'),
-              tooltip: s.refresh,
-              onPressed: widget.sending ? null : widget.onRefresh,
-              style: IconButton.styleFrom(
-                backgroundColor: scheme.secondaryContainer.withValues(
-                  alpha: 0.72,
+                ConnectedButtonItem(
+                  key: const ValueKey('telegram-thread-refresh'),
+                  tooltip: s.refresh,
+                  enabled: !widget.sending,
+                  onPressed: widget.sending ? null : widget.onRefresh,
+                  icon: const GlyphIcon(AppGlyphs.refresh, size: 18),
                 ),
-                foregroundColor: scheme.onSecondaryContainer,
-                shape: const CircleBorder(),
-              ),
-              icon: const Icon(Icons.refresh_rounded, size: 20),
+              ],
             ),
           ] else if (widget.searching) ...[
             IconButton.filledTonal(

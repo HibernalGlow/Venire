@@ -130,6 +130,7 @@ final class RossiModule
       initialKept: delegate?.initialKept ?? false,
       initialWatchLater: delegate?.initialWatchLater ?? false,
       onProgressChanged: delegate?.onProgressChanged,
+      onReaderClosed: delegate?.onReaderClosed,
       onToggleBookmark: delegate?.onToggleBookmark,
       onToggleKeep: delegate?.onToggleKeep,
       onToggleWatchLater: delegate?.onToggleWatchLater,
