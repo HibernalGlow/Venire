@@ -13,13 +13,3 @@
 	url = https://github.com/HibernalGlow/Night-Reader.git
 	branch = venire
 	shallow = true
-[submodule "vendor/tgcli"]
-	path = vendor/tgcli
-	url = https://github.com/HibernalGlow/tgcli.git
-	branch = venire
-	shallow = true
-[submodule "vendor/xsh"]
-	path = vendor/xsh
-	url = https://github.com/HibernalGlow/xsh.git
-	branch = venire
-	shallow = true
