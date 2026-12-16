@@ -27,7 +27,7 @@ entries:
     sources:
       - flutter/packages/venire_contracts/lib/src/app_module.dart
       - flutter/packages/venire_runtime/lib/src/module_registry.dart
-    note: 顶层工作区仅 Rossi 与 Ptilo；Novel/Fushi 为嵌入式能力，Prisma 为站点适配器。
+    note: 顶层工作区仅 Rossi 与 Ptilo；Novel/Fushi 为嵌入式能力；Prisma 外站运行时由 ADR-0032 收敛至 Ptilo Rust 与共享来源契约。
 
   - id: data.freya.shared_root
     capability: shared-data
@@ -85,6 +85,18 @@ entries:
       - flutter/packages/venire_design_system/lib/src/navigation/venire_sidebar.dart
     note: 已接入窗口材质专用 Rust/FRB、Ptilo 持久化开关与共享侧栏半透明面；macOS arm64 crate/native asset 与定向测试通过，Windows 原生目标编译和真实桌面截图未执行，因此保持 unknown。
 
+  - id: feature.navigation.sidebar_material_opacity
+    capability: navigation
+    requirement: 桌面侧栏材质即时应用与透明度定制
+    design: null
+    owner: root
+    status: unknown
+    sources:
+      - openspec/changes/connect-sidebar-material-customization/specs/navigation/spec.md
+      - flutter/packages/venire_design_system/lib/src/navigation/venire_sidebar.dart
+      - flutter/packages/venire_shell_ui/lib/src/venire_desktop_multi_window.dart
+    note: 本变更新增聚合多窗口材质接线和透明度定制；需完成定向测试及真实桌面验证后再更新状态。
+
   - id: contract.backend.ptilo_rust_first
     capability: backend-contracts
     requirement: Ptilo 后端 Rust 优先路由与 Kotlin 回退
@@ -140,6 +152,22 @@ entries:
       - vendor/ptilo/rust/crates/ptilo-engine/src/telegram/video.rs
       - vendor/ptilo/rust/crates/ptilo-engine/examples/telegram_media_check.rs
     note: 消息按会话和消息标识映射单件作品，已用授权账号只读抽查收藏、频道、图片和视频播放。受限会话行为待核。
+
+  - id: feature.ptilo.telegram_chat_avatars
+    capability: ptilo-telegram-channel-avatars
+    requirement: Telegram 会话头像
+    design: null
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - openspec/changes/fix-ptilo-telegram-channel-avatars/specs/ptilo-telegram-channel-avatars/spec.md
+      - vendor/ptilo/rust/crates/ptilo-engine/src/telegram.rs
+      - vendor/ptilo/vendor/tgcli/crates/tgcli-embedded/src/image.rs
+      - bridges/ptilo_bridge/lib/src/ptilo_core_client_telegram_ext.dart
+      - vendor/ptilo/flutter/lib/features/telegram/telegram_chats.dart
+      - flutter/packages/venire_telegram_ui/lib/src/ui/telegram_chat_list_pane.dart
+      - vendor/ptilo/flutter/test/sites-platforms/ptilo_telegram_page_test.dart
+    note: 已授权读取的会话头像经 Rust 与 bridge 传入现有 Expressive Avatar；真实 Telegram 账号和跨端截图尚未验证。
 
   - id: feature.ptilo.telegram_text_send
     capability: ptilo-telegram
@@ -1121,3 +1149,77 @@ entries:
       - vendor/ptilo/flutter/lib/shell/ptilo_top_bar_config.dart
       - vendor/ptilo/flutter/lib/shell/ptilo_top_bar_customizer.dart
     note: 配置序列化与渲染映射已静态检查，Widget 测试和真实截图待验证。
+
+  - id: feature.ptilo.external_site_credential_verification
+    capability: external-site-search-auth
+    requirement: External Site Credential Verification Routing
+    design: null
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - openspec/changes/fix-danbooru-auth-verification-routing/specs/external-site-search-auth/spec.md
+      - vendor/ptilo/flutter/lib/features/settings/ptilo_site_login_dialog.dart
+      - vendor/ptilo/flutter/test/external_sites_search_auth_test.dart
+    note: Rust engine routing no longer depends on unrelated backend liveness; focused regression and live app verification remain pending.
+
+  - id: feature.ptilo.external_download_transport
+    capability: ptilo-download-transport
+    requirement: 外部媒体下载连接复用、主机并发控制、缓存复用与大文件分段
+    design: null
+    owner: module:ptilo
+    status: unknown
+    sources:
+      - openspec/changes/accelerate-ptilo-download-transport/specs/ptilo-download-transport/spec.md
+      - vendor/ptilo/rust/crates/ptilo-engine/src/booru_download_and_diag/transfer.rs
+      - vendor/ptilo/rust/crates/ptilo-engine/src/service/external_cache.rs
+      - vendor/ptilo/flutter/lib/workspace/ptilo_workspace_download_enqueue.dart
+    note: 源码和本地服务测试待完成；真实站点限流行为、代理环境与跨平台运行仍待验证。
+
+  - id: feature.ptilo.site_network_profiles
+    capability: ptilo-site-network
+    requirement: 站点网络配置隔离与持久化
+    design: null
+    owner: module:ptilo
+    status: unknown
+    sources:
+      - openspec/changes/generalize-ptilo-site-network/specs/ptilo-site-network/spec.md
+      - vendor/ptilo/rust/crates/ptilo-network/src/policy.rs
+      - vendor/ptilo/rust/crates/ptilo-engine/src/direct_config/site_network.rs
+    note: 按 sourceId 的网络策略模型与有效设置加载仍待接线和行为测试。
+
+  - id: feature.ptilo.site_network_direct_routing
+    capability: ptilo-site-network
+    requirement: 站点直连与代理路由
+    design: null
+    owner: module:ptilo
+    status: unknown
+    sources:
+      - openspec/changes/generalize-ptilo-site-network/specs/ptilo-site-network/spec.md
+      - vendor/ptilo/rust/crates/ptilo-engine/src/external_sites/mod.rs
+      - vendor/ptilo/rust/crates/ptilo-engine/src/external_sites/site_network.rs
+    note: 外站 HTTP 客户端策略路由与 TLS/DNS 验证待完成。
+
+  - id: feature.ptilo.site_network_settings_ui
+    capability: ptilo-site-network
+    requirement: 站点网络设置编辑
+    design: null
+    owner: module:ptilo
+    status: unknown
+    sources:
+      - openspec/changes/generalize-ptilo-site-network/specs/ptilo-site-network/spec.md
+      - vendor/ptilo/flutter/lib/features/settings/ptilo_site_network_editor.dart
+      - vendor/ptilo/flutter/test/settings/ptilo_site_network_settings_test.dart
+    note: 设置界面及真实 settings.set 持久化闭环待实现与验证。
+
+  - id: feature.ptilo.site_network_benchmark
+    capability: ptilo-site-network
+    requirement: 站点网络主动测速与优选
+    design: null
+    owner: module:ptilo
+    status: unknown
+    sources:
+      - openspec/changes/generalize-ptilo-site-network/specs/ptilo-site-network/spec.md
+      - vendor/ptilo/rust/crates/ptilo-network/src/benchmark.rs
+      - vendor/ptilo/rust/crates/ptilo-engine/src/external_sites/site_network.rs
+      - vendor/ptilo/flutter/lib/features/settings/ptilo_site_network_editor.dart
+    note: 主动测速、按延迟直连优先与持久化闭环待实现和验证。

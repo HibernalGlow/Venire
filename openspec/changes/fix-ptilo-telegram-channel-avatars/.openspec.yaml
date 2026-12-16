@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-16
+goal: Show Telegram channel and chat profile photos in Ptilo while retaining
+  semantic placeholders when no photo is available.

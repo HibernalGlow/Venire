@@ -43,12 +43,14 @@ workspace:
   - flutter/modules/module_novel
   - flutter/modules/module_prisma
   - flutter/apps/unified
-  - vendor/rossi
   - vendor/ptilo/flutter
   - flutter/apps/venire_studio
   - tools/demos/ptilo_search_demo
 
 dependency_overrides:
+  flutter_riverpod: ^3.5.0
+  zephyr:
+    path: vendor/rossi
   # super_native_extensions 0.9.1 caps device_info_plus below Zephyr's 13.x.
   device_info_plus: ^13.0.0
   meta: ^1.19.0
