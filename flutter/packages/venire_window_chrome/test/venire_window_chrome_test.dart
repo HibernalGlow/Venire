@@ -2,8 +2,36 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venire_window_chrome/venire_window_chrome.dart';
+import 'package:venire_window_chrome/src/window_material_library_locator.dart';
 
 void main() {
+  group('窗口材质原生库定位', () {
+    test('macOS app bundle 从 Frameworks 目录加载 Native Asset', () {
+      final candidates = windowMaterialLibraryCandidates(
+        operatingSystem: 'macos',
+        executablePath: '/Applications/Ptilo.app/Contents/MacOS/Ptilo',
+      );
+
+      expect(
+        candidates,
+        contains(
+          '/Applications/Ptilo.app/Contents/MacOS/../Frameworks/'
+          'venire_window_material.framework/venire_window_material',
+        ),
+      );
+    });
+
+    test('显式动态库覆盖优先查找', () {
+      final candidates = windowMaterialLibraryCandidates(
+        operatingSystem: 'macos',
+        executablePath: '/Applications/Ptilo.app/Contents/MacOS/Ptilo',
+        explicitLibraryPath: '/tmp/libvenire_window_material.dylib',
+      );
+
+      expect(candidates.first, '/tmp/libvenire_window_material.dylib');
+    });
+  });
+
   group('VenireTitleBarStyle 档位语义', () {
     test('native 不收起原生栏、不占顶部安全区', () {
       const style = VenireTitleBarStyle.native;

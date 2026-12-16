@@ -235,7 +235,8 @@ impl EffectHost {
 
     fn show_glass(&self, tint: &NSColor, mtm: MainThreadMarker) {
         let Some(class) = glass_class() else { return };
-        let glass = self.glass.borrow().clone().unwrap_or_else(|| {
+        let existing_glass = { self.glass.borrow().clone() };
+        let glass = existing_glass.unwrap_or_else(|| {
             let glass: Retained<NSView> = unsafe { msg_send![class, new] };
             for (key, value) in self.glass_config.iter().flatten() {
                 let setter = format!("set{}:", key);

@@ -6,6 +6,7 @@ import 'package:window_manager/window_manager.dart' as wm;
 
 import 'rust/api.dart' as material_api;
 import 'rust/frb_generated.dart';
+import 'window_material_library_locator.dart';
 import 'window_material_platform.dart' as platform_io;
 import 'venire_title_bar_style.dart';
 
@@ -34,27 +35,18 @@ class VenireWindowChrome {
     if (VenireWindowMaterialRustLib.instance.initialized)
       return Future.value(true);
     return _materialInit ??= () async {
-      final fileName = platform_io.operatingSystem == 'macos'
-          ? 'libvenire_window_material.dylib'
-          : 'venire_window_material.dll';
       final executablePath = platform_io.resolvedExecutable.replaceAll(
         '\\',
         '/',
       );
-      final separator = executablePath.lastIndexOf('/');
-      final executableDir = separator < 0
-          ? ''
-          : executablePath.substring(0, separator);
-      final candidates = <String>[
-        if (executableDir.isNotEmpty) '$executableDir/$fileName',
-        if (platform_io.operatingSystem == 'macos' && executableDir.isNotEmpty)
-          '$executableDir/../Frameworks/$fileName',
-        if (platform_io.environment('VENIRE_WINDOW_MATERIAL_LIB')
-            case final path?)
-          path,
-        if (platform_io.environment('CARGO_TARGET_DIR') case final path?)
-          '$path/release/$fileName',
-      ];
+      final candidates = windowMaterialLibraryCandidates(
+        operatingSystem: platform_io.operatingSystem,
+        executablePath: executablePath,
+        explicitLibraryPath: platform_io.environment(
+          'VENIRE_WINDOW_MATERIAL_LIB',
+        ),
+        cargoTargetDir: platform_io.environment('CARGO_TARGET_DIR'),
+      );
       for (final path in candidates) {
         if (!platform_io.fileExists(path)) continue;
         try {
@@ -66,6 +58,9 @@ class VenireWindowChrome {
           debugPrint('Window material library load failed at $path: $error');
         }
       }
+      debugPrint(
+        'Window material library not found. Checked: ${candidates.join(', ')}',
+      );
       _materialInit = null;
       return false;
     }();

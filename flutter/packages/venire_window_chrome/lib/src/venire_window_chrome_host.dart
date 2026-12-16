@@ -96,14 +96,19 @@ class _VenireWindowChromeHostState extends State<VenireWindowChromeHost> {
   void _scheduleMaterialApply() {
     if (!widget.applyToWindow || _materialApplyScheduled) return;
     _materialApplyScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       _materialApplyScheduled = false;
       if (!mounted || !widget.applyToWindow) return;
-      VenireWindowChrome.applySidebarMaterial(
+      final applied = await VenireWindowChrome.applySidebarMaterial(
         enabled: widget.sidebarMaterialEnabled,
         tint: widget.sidebarMaterialTint,
         brightness: widget.brightness,
       );
+      if (widget.sidebarMaterialEnabled &&
+          venireWindowMaterialSupported &&
+          !applied) {
+        debugPrint('The requested native sidebar material was not applied.');
+      }
     });
   }
 
