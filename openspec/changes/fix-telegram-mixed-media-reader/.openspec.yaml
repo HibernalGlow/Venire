@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-17
+goal: Prevent video pages in mixed Telegram groups from entering image decoding
+  and avoid simultaneous detail and Reader playback.
