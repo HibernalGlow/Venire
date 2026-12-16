@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 
+import 'venire_window_target.dart';
+
 /// 带 Flutter UI 渲染能力的隔离模块契约。
 /// 各子模块在 buildWorkspace 内部自行挂载各自的 BLoC / Riverpod / 嵌套路由，
 /// 彻底避免全局状态树互相污染。
@@ -9,6 +11,20 @@ abstract interface class VenireUiModule implements VenireModule {
 
   /// 构建该模块的主工作区子树（由外壳 IndexedStack 保活，切走不重载）。
   Widget buildWorkspace(BuildContext context, CapabilityDispatcher dispatcher);
+}
+
+/// Optional contract for modules that can host multiple isolated workspace
+/// instances in separate windows.
+///
+/// Implementations continue to provide [VenireUiModule.buildWorkspace] for
+/// existing single-window hosts. Hosts call [buildWindowWorkspace] only when a
+/// [VenireWindowTarget] contains an instance ID.
+abstract interface class VenireWindowedUiModule implements VenireUiModule {
+  Widget buildWindowWorkspace(
+    BuildContext context,
+    CapabilityDispatcher dispatcher,
+    VenireWindowTarget target,
+  );
 }
 
 /// 可选契约：声明模块可作为宿主模块内的嵌入式面板运行（例如在 Rossi 泳道中挂载 Ptilo）。

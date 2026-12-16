@@ -9,5 +9,7 @@ export 'src/venire_macos_semantics.dart' show initializeVenireBinding;
 export 'src/venire_reader_host.dart';
 export 'src/venire_viewport_scope.dart';
 export 'src/venire_window_service.dart';
+export 'src/venire_window_target.dart';
+export 'src/venire_window_target_registry.dart';
 
 export 'src/venire_host_settings.dart';

@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'venire_window_target.dart';
+
 /// Venire 窗口运行形态。
 enum VenireWindowMode {
   /// 单窗口模式（iPhone / Web / 未开启 windowing 标志的桌面回退）。
@@ -22,11 +24,19 @@ class VenireWindowService extends ChangeNotifier {
     required this.mode,
     required Future<void> Function(String moduleId) onOpenModuleWindow,
     Future<void> Function(String moduleId)? onCloseModuleWindow,
+    Future<void> Function(VenireWindowTarget target)? onOpenWindow,
+    Future<void> Function(VenireWindowTarget target)? onCloseWindow,
     Future<bool> Function(String moduleId)? onPinShortcut,
     Set<String> initialOpenModuleIds = const {},
   }) : _onOpenModuleWindow = onOpenModuleWindow,
        _onCloseModuleWindow = onCloseModuleWindow,
+       _onOpenWindow = onOpenWindow,
+       _onCloseWindow = onCloseWindow,
        _onPinShortcut = onPinShortcut,
+       _openTargets = {
+         for (final id in initialOpenModuleIds)
+           VenireWindowTarget(moduleId: id),
+       },
        _openModuleIds = {...initialOpenModuleIds};
 
   /// Android 独立多任务栈与快捷方式原生通道名。
@@ -60,10 +70,9 @@ class VenireWindowService extends ChangeNotifier {
       },
       onCloseModuleWindow: (moduleId) async {
         try {
-          await _androidChannel.invokeMethod<void>(
-            'closeModuleTask',
-            {'moduleId': moduleId},
-          );
+          await _androidChannel.invokeMethod<void>('closeModuleTask', {
+            'moduleId': moduleId,
+          });
         } on PlatformException {
           // 忽略通道不可用。
         } on MissingPluginException {
@@ -135,7 +144,8 @@ class VenireWindowService extends ChangeNotifier {
   }) {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     _androidChannel.setMethodCallHandler((call) async {
-      final args = (call.arguments as Map?)?.cast<Object?, Object?>() ?? const {};
+      final args =
+          (call.arguments as Map?)?.cast<Object?, Object?>() ?? const {};
       switch (call.method) {
         case 'onAppearanceChanged':
           final mode = args['themeMode'] as String?;
@@ -162,22 +172,58 @@ class VenireWindowService extends ChangeNotifier {
   final VenireWindowMode mode;
   final Future<void> Function(String moduleId) _onOpenModuleWindow;
   final Future<void> Function(String moduleId)? _onCloseModuleWindow;
+  final Future<void> Function(VenireWindowTarget target)? _onOpenWindow;
+  final Future<void> Function(VenireWindowTarget target)? _onCloseWindow;
   final Future<bool> Function(String moduleId)? _onPinShortcut;
+  Set<VenireWindowTarget> _openTargets;
   Set<String> _openModuleIds;
 
   bool get supportsIndependentWindows => mode != VenireWindowMode.singleWindow;
+
+  /// Whether the host can represent more than one workspace window per module.
+  bool get supportsWindowInstances =>
+      mode == VenireWindowMode.desktopMultiWindow;
 
   bool get supportsPinnedShortcuts => mode == VenireWindowMode.androidMultiTask;
 
   Set<String> get openModuleIds => Set.unmodifiable(_openModuleIds);
 
+  Set<VenireWindowTarget> get openWindowTargets =>
+      Set.unmodifiable(_openTargets);
+
   bool isWindowOpen(String moduleId) => _openModuleIds.contains(moduleId);
+
+  bool isWindowTargetOpen(VenireWindowTarget target) =>
+      _openTargets.contains(target);
 
   Future<void> openModuleWindow(String moduleId) =>
       _onOpenModuleWindow(moduleId);
 
+  /// Opens or focuses one module/workspace target.
+  ///
+  /// Hosts that do not support window instances fall back to their existing
+  /// module-level route. Callers should check [supportsWindowInstances] before
+  /// offering per-instance window actions.
+  Future<void> openWindow(VenireWindowTarget target) async {
+    final openTarget = _onOpenWindow;
+    if (openTarget != null) {
+      await openTarget(target);
+      return;
+    }
+    await _onOpenModuleWindow(target.moduleId);
+  }
+
   Future<void> closeModuleWindow(String moduleId) async {
     await _onCloseModuleWindow?.call(moduleId);
+  }
+
+  Future<void> closeWindow(VenireWindowTarget target) async {
+    final closeTarget = _onCloseWindow;
+    if (closeTarget != null) {
+      await closeTarget(target);
+      return;
+    }
+    await _onCloseModuleWindow?.call(target.moduleId);
   }
 
   Future<bool> pinModuleShortcut(String moduleId) async {
@@ -187,8 +233,23 @@ class VenireWindowService extends ChangeNotifier {
   }
 
   void updateOpenModules(Set<String> ids) {
-    if (setEquals(_openModuleIds, ids)) return;
+    final targets = {for (final id in ids) VenireWindowTarget(moduleId: id)};
+    if (setEquals(_openModuleIds, ids) && setEquals(_openTargets, targets)) {
+      return;
+    }
+    _openTargets = targets;
     _openModuleIds = {...ids};
+    notifyListeners();
+  }
+
+  void updateOpenWindows(Set<VenireWindowTarget> targets) {
+    final moduleIds = targets.map((target) => target.moduleId).toSet();
+    if (setEquals(_openTargets, targets) &&
+        setEquals(_openModuleIds, moduleIds)) {
+      return;
+    }
+    _openTargets = {...targets};
+    _openModuleIds = moduleIds;
     notifyListeners();
   }
 }

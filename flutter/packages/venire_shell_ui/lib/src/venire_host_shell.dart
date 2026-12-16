@@ -12,6 +12,7 @@ import 'ui_module.dart';
 import 'venire_host_themes.dart';
 import 'venire_shell_controller.dart';
 import 'venire_window_service.dart';
+import 'venire_window_target.dart';
 
 export 'venire_shell_controller.dart';
 
@@ -795,6 +796,7 @@ class VenireWindowPane extends StatelessWidget {
     required this.dispatcher,
     required this.shellController,
     required this.onRetry,
+    required this.windowTarget,
     this.enablePlatformMenuBar = false,
   });
 
@@ -804,6 +806,7 @@ class VenireWindowPane extends StatelessWidget {
   final CapabilityDispatcher dispatcher;
   final VenireShellController shellController;
   final VoidCallback onRetry;
+  final VenireWindowTarget windowTarget;
   final bool enablePlatformMenuBar;
 
   @override
@@ -833,8 +836,18 @@ class VenireWindowPane extends StatelessWidget {
       );
     } else {
       content = Builder(
-        builder: (slotContext) =>
-            module.buildWorkspace(slotContext, dispatcher),
+        builder: (slotContext) {
+          final windowedModule = module;
+          if (windowTarget.instanceId != null &&
+              windowedModule is VenireWindowedUiModule) {
+            return windowedModule.buildWindowWorkspace(
+              slotContext,
+              dispatcher,
+              windowTarget,
+            );
+          }
+          return module.buildWorkspace(slotContext, dispatcher);
+        },
       );
     }
 

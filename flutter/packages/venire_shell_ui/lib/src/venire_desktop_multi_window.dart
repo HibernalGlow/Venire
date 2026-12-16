@@ -18,6 +18,8 @@ import 'ui_module.dart';
 import 'venire_host_shell.dart';
 import 'venire_host_themes.dart';
 import 'venire_window_service.dart';
+import 'venire_window_target.dart';
+import 'venire_window_target_registry.dart';
 
 /// 是否具备启用 Flutter 官方桌面多窗口（`flutter channel main` + `--enable-windowing`）的条件。
 bool get isVenireDesktopWindowingAvailable {
@@ -152,26 +154,32 @@ String? _moduleIdFromInitialRoute(
 /// 使用 `Timer.run` 规避 macOS 非激活窗口下 `onWindowCloseRequested` 微任务延迟问题（flutter#195963）。
 class _VenireWindowDelegate with WindowControllerDelegate {
   _VenireWindowDelegate({
-    required this.moduleId,
+    required this.target,
     required this.onCloseRequested,
     required this.onDestroyed,
   });
 
-  final String moduleId;
-  final void Function(String moduleId, WindowController controller)
+  final VenireWindowTarget target;
+  final void Function(VenireWindowTarget target, WindowController controller)
   onCloseRequested;
-  final void Function(String moduleId) onDestroyed;
+  final void Function(VenireWindowTarget target, WindowController controller)
+  onDestroyed;
 
   @override
   void onWindowCloseRequested(WindowController controller) {
-    Timer.run(() => onCloseRequested(moduleId, controller));
+    Timer.run(() => onCloseRequested(target, controller));
   }
 
   @override
   void onWindowDestroyed() {
     super.onWindowDestroyed();
-    Timer.run(() => onDestroyed(moduleId));
+    // WindowController is supplied by the host in the callback captured when
+    // the delegate is created, so a late destroy event cannot remove a newer
+    // window opened for the same target.
+    Timer.run(() => onDestroyed(target, controller));
   }
+
+  late final WindowController controller;
 }
 
 /// 包装 `VenireModuleRegistry`：当跨模块能力路由命中另一个模块时，自动打开/激活该模块的独立桌面窗口。
@@ -269,8 +277,9 @@ class _VenireDesktopMultiWindowAppState
   late final VenireModuleRegistry _registry;
   late final _MultiWindowCapabilityDispatcher _dispatcher;
   late final VenireWindowService _windowService;
-  final Map<String, WindowController> _windowControllers = {};
-  final Map<String, VenireShellController> _shellControllers = {};
+  final VenireWindowTargetRegistry<WindowController> _windowControllers =
+      VenireWindowTargetRegistry<WindowController>();
+  final Map<VenireWindowTarget, VenireShellController> _shellControllers = {};
 
   late VenirePalettePreset _preset;
   late String _themePackId;
@@ -279,8 +288,8 @@ class _VenireDesktopMultiWindowAppState
   late bool _useDynamicColor;
   late VenireMotionTier _motionTier;
   late VenireRefreshStyle _refreshStyle;
-  late String _primaryModuleId;
-  late String _focusedModuleId;
+  late VenireWindowTarget _primaryTarget;
+  late VenireWindowTarget _focusedTarget;
 
   @override
   void initState() {
@@ -300,8 +309,8 @@ class _VenireDesktopMultiWindowAppState
           ? preferredEntry
           : widget.modules.first.descriptor.id,
     );
-    _primaryModuleId = _registry.activeModuleId;
-    _focusedModuleId = _primaryModuleId;
+    _primaryTarget = VenireWindowTarget(moduleId: _registry.activeModuleId);
+    _focusedTarget = _primaryTarget;
     _dispatcher = _MultiWindowCapabilityDispatcher(
       registry: _registry,
       onModuleActivated: openOrFocusModuleWindow,
@@ -310,19 +319,30 @@ class _VenireDesktopMultiWindowAppState
       mode: VenireWindowMode.desktopMultiWindow,
       onOpenModuleWindow: openOrFocusModuleWindow,
       onCloseModuleWindow: closeModuleWindow,
+      onOpenWindow: openOrFocusWindow,
+      onCloseWindow: closeWindow,
     );
 
     if (widget.openAllModulesOnStart) {
       for (final module in widget.modules) {
-        _ensureWindowCreated(module);
+        _ensureWindowCreated(
+          module,
+          VenireWindowTarget(moduleId: module.descriptor.id),
+        );
         unawaited(_activateModule(module.descriptor.id));
       }
     } else {
       final entryModule = _findModule(_registry.activeModuleId);
       if (entryModule != null) {
-        _ensureWindowCreated(entryModule);
+        _ensureWindowCreated(
+          entryModule,
+          VenireWindowTarget(moduleId: entryModule.descriptor.id),
+        );
         unawaited(_activateModule(entryModule.descriptor.id));
       }
+    }
+    if (_windowControllers[_primaryTarget] != null) {
+      _windowControllers.focus(_primaryTarget);
     }
   }
 
@@ -341,31 +361,42 @@ class _VenireDesktopMultiWindowAppState
     };
   }
 
-  WindowController _ensureWindowCreated(VenireUiModule module) {
-    final id = module.descriptor.id;
-    final existing = _windowControllers[id];
-    if (existing != null) return existing;
-
-    final controller = WindowController(
-      title: '${module.descriptor.displayName} · ${widget.title}',
-      size: _defaultWindowSize(id),
-      delegate: _VenireWindowDelegate(
-        moduleId: id,
+  WindowController _ensureWindowCreated(
+    VenireUiModule module,
+    VenireWindowTarget requestedTarget,
+  ) {
+    final target =
+        requestedTarget.instanceId != null && module is! VenireWindowedUiModule
+        ? VenireWindowTarget(moduleId: module.descriptor.id)
+        : requestedTarget;
+    final controller = _windowControllers.getOrCreate(target, () {
+      final delegate = _VenireWindowDelegate(
+        target: target,
         onCloseRequested: _handleWindowCloseRequested,
         onDestroyed: _handleWindowDestroyed,
-      ),
-    );
-    _windowControllers[id] = controller;
-    _shellControllers[id] = _createShellControllerFor(id);
-    _windowService.updateOpenModules(_windowControllers.keys.toSet());
+      );
+      final created = WindowController(
+        title: target.instanceId == null
+            ? '${module.descriptor.displayName} · ${widget.title}'
+            : '${module.descriptor.displayName} · ${target.instanceId} · ${widget.title}',
+        size: _defaultWindowSize(module.descriptor.id),
+        delegate: delegate,
+      );
+      delegate.controller = created;
+      _shellControllers[target] = _createShellControllerFor(target);
+      return created;
+    });
+    _windowService.updateOpenWindows(_windowControllers.targets.toSet());
     return controller;
   }
 
-  VenireShellController _createShellControllerFor(String windowModuleId) {
+  VenireShellController _createShellControllerFor(
+    VenireWindowTarget windowTarget,
+  ) {
     return VenireShellController(
       modules: widget.modules,
       embeddedModules: widget.embeddedModules,
-      activeModuleId: windowModuleId,
+      activeModuleId: windowTarget.moduleId,
       statusOf: _registry.statusOf,
       switchToModule: openOrFocusModuleWindow,
       themeMode: _themeMode,
@@ -404,46 +435,60 @@ class _VenireDesktopMultiWindowAppState
   }
 
   Future<void> openOrFocusModuleWindow(String moduleId) async {
-    final module = _findModule(moduleId);
+    await openOrFocusWindow(VenireWindowTarget(moduleId: moduleId));
+  }
+
+  Future<void> openOrFocusWindow(VenireWindowTarget requestedTarget) async {
+    final module = _findModule(requestedTarget.moduleId);
     if (module == null) return;
 
-    final controller = _ensureWindowCreated(module);
-    _focusedModuleId = moduleId;
+    final target =
+        requestedTarget.instanceId != null && module is! VenireWindowedUiModule
+        ? VenireWindowTarget(moduleId: module.descriptor.id)
+        : requestedTarget;
+    final controller = _ensureWindowCreated(module, target);
+    _windowControllers.focus(target);
+    _focusedTarget = target;
     controller.activate();
     if (mounted) {
       setState(() {});
     }
-    await _activateModule(moduleId);
+    await _activateModule(module.descriptor.id);
   }
 
   Future<void> closeModuleWindow(String moduleId) async {
-    final controller = _windowControllers[moduleId];
+    await closeWindow(VenireWindowTarget(moduleId: moduleId));
+  }
+
+  Future<void> closeWindow(VenireWindowTarget target) async {
+    final controller = _windowControllers[target];
     if (controller == null) return;
-    _handleWindowCloseRequested(moduleId, controller);
+    _handleWindowCloseRequested(target, controller);
   }
 
   void _handleWindowCloseRequested(
-    String moduleId,
+    VenireWindowTarget target,
     WindowController controller,
   ) {
     controller.destroy();
   }
 
-  void _handleWindowDestroyed(String moduleId) {
-    final removedController = _windowControllers.remove(moduleId);
-    removedController?.dispose();
-    final removedShell = _shellControllers.remove(moduleId);
-    removedShell?.dispose();
+  void _handleWindowDestroyed(
+    VenireWindowTarget target,
+    WindowController controller,
+  ) {
+    final result = _windowControllers.remove(target, expected: controller);
+    if (result == VenireWindowRemovalResult.notFound) return;
+    controller.dispose();
+    _shellControllers.remove(target)?.dispose();
 
-    _windowService.updateOpenModules(_windowControllers.keys.toSet());
-    if (_windowControllers.isEmpty) {
+    _windowService.updateOpenWindows(_windowControllers.targets.toSet());
+    if (result == VenireWindowRemovalResult.lastWindow) {
       unawaited(ServicesBinding.instance.exitApplication(AppExitType.required));
       return;
     }
 
-    if (_focusedModuleId == moduleId) {
-      _focusedModuleId = _windowControllers.keys.first;
-    }
+    _focusedTarget = _windowControllers.focusedTarget!;
     if (mounted) {
       _syncAllShellControllers();
       setState(() {});
@@ -536,7 +581,7 @@ class _VenireDesktopMultiWindowAppState
     for (final entry in _shellControllers.entries) {
       entry.value.syncState(
         modules: widget.modules,
-        activeModuleId: entry.key,
+        activeModuleId: entry.key.moduleId,
         statusOf: _registry.statusOf,
         switchToModule: openOrFocusModuleWindow,
         themeMode: _themeMode,
@@ -594,7 +639,7 @@ class _VenireDesktopMultiWindowAppState
             views: [
               for (final entry in _windowControllers.entries)
                 _buildModuleWindow(
-                  moduleId: entry.key,
+                  target: entry.key,
                   controller: entry.value,
                   themes: themes,
                 ),
@@ -606,13 +651,13 @@ class _VenireDesktopMultiWindowAppState
   }
 
   Widget _buildModuleWindow({
-    required String moduleId,
+    required VenireWindowTarget target,
     required WindowController controller,
     required VenireHostThemes themes,
   }) {
-    final module = _findModule(moduleId)!;
-    final shellController = _shellControllers[moduleId]!;
-    final isPrimary = moduleId == _primaryModuleId;
+    final module = _findModule(target.moduleId)!;
+    final shellController = _shellControllers[target]!;
+    final isPrimary = target == _primaryTarget;
 
     Widget windowContent = VenireShellScope(
       controller: shellController,
@@ -653,11 +698,12 @@ class _VenireDesktopMultiWindowAppState
           registry: _registry,
           dispatcher: _dispatcher,
           shellController: shellController,
-          onRetry: () => _activateModule(moduleId),
+          onRetry: () => _activateModule(target.moduleId),
           enablePlatformMenuBar:
               !kIsWeb &&
               defaultTargetPlatform == TargetPlatform.macOS &&
-              moduleId == _focusedModuleId,
+              target == _focusedTarget,
+          windowTarget: target,
         ),
       ),
     );
@@ -665,11 +711,11 @@ class _VenireDesktopMultiWindowAppState
       windowContent = widget.primaryWindowWrapper!(windowContent);
     }
     if (widget.moduleWindowWrapper case final wrap?) {
-      windowContent = wrap(moduleId, windowContent);
+      windowContent = wrap(target.moduleId, windowContent);
     }
 
     return Window(
-      key: ValueKey('venire_desktop_window_$moduleId'),
+      key: ValueKey('venire_desktop_window_$target'),
       controller: controller,
       child: windowContent,
     );
