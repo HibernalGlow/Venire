@@ -83,13 +83,59 @@ mixin _PtiloCoreClientDownloads {
     final result = await getSharedWorkMetadata(source: source, workId: workId);
     final assets = result?['assets'];
     if (assets is! List) return null;
+    String? fallbackVideoPath;
     for (final asset in assets.whereType<Map>()) {
       final path = asset['path'];
-      if (asset['kind'] == 'video' &&
-          asset['sourceUrl'] == mediaUrl &&
-          path is String &&
-          path.isNotEmpty) {
+      if (asset['kind'] != 'video' || path is! String || path.isEmpty) {
+        continue;
+      }
+      if (asset['sourceUrl'] == mediaUrl) {
         return path;
+      }
+      fallbackVideoPath ??= path;
+    }
+    return fallbackVideoPath;
+  }
+
+  /// Resolves an already-downloaded local file for an external work's page or
+  /// attachment from Freya's shared asset index.
+  Future<String?> findDownloadedExternalAsset({
+    required String source,
+    required String workId,
+    String? mediaUrl,
+    String? slot,
+    String? kind,
+  }) async {
+    final result = await getSharedWorkMetadata(source: source, workId: workId);
+    final assets = result?['assets'];
+    if (assets is! List) return null;
+    final cleanUrl = mediaUrl?.trim() ?? '';
+    final cleanSlot = slot?.trim() ?? '';
+    final cleanKind = kind?.trim() ?? '';
+    if (cleanUrl.isNotEmpty) {
+      for (final asset in assets.whereType<Map>()) {
+        final path = asset['path'];
+        if (path is String &&
+            path.isNotEmpty &&
+            asset['sourceUrl'] == cleanUrl) {
+          return path;
+        }
+      }
+    }
+    if (cleanSlot.isNotEmpty) {
+      for (final asset in assets.whereType<Map>()) {
+        final path = asset['path'];
+        if (path is String && path.isNotEmpty && asset['slot'] == cleanSlot) {
+          return path;
+        }
+      }
+    }
+    if (cleanKind.isNotEmpty) {
+      for (final asset in assets.whereType<Map>()) {
+        final path = asset['path'];
+        if (path is String && path.isNotEmpty && asset['kind'] == cleanKind) {
+          return path;
+        }
       }
     }
     return null;
@@ -307,6 +353,8 @@ mixin _PtiloCoreClientDownloads {
     required String nativeId,
     required String title,
     required String mediaUrl,
+    String? canonicalKeyOverride,
+    String? slot,
     String? sourceDisplayName,
     String? rootDir,
     String? destFilePath,
@@ -337,7 +385,10 @@ mixin _PtiloCoreClientDownloads {
       }
       publicReferer = '${uri.origin}/';
     }
-    var canonicalKey = '$sourceId:$nativeId';
+    var canonicalKey =
+        canonicalKeyOverride != null && canonicalKeyOverride.trim().isNotEmpty
+        ? canonicalKeyOverride.trim()
+        : '$sourceId:$nativeId';
     if (videoAttachment) {
       final cached = await findDownloadedExternalVideo(
         source: sourceId,
@@ -399,6 +450,7 @@ mixin _PtiloCoreClientDownloads {
       'workId': nativeId,
       'mediaUrl': mediaUrl,
       'destFilePath': resolvedDest,
+      if (slot != null && slot.trim().isNotEmpty) 'slot': slot.trim(),
       if (requestHeaders['referer'] case final referer?) 'referer': referer,
       if (requestHeaders['cookie'] case final cookie?) 'cookieHeader': cookie,
       if (requestHeaders['user-agent'] case final ua?) 'userAgent': ua,

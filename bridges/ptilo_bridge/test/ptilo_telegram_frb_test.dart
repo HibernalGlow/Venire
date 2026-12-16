@@ -55,6 +55,29 @@ void main() {
     expect(kotlin.calls, isEmpty);
   });
 
+  test('Telegram discussion replies route exclusively to Rust', () async {
+    final rust = _Recorder();
+    final kotlin = _Recorder();
+    final client = PtiloCoreClient(
+      transport: PtiloBackendRouter(
+        kotlinTransport: kotlin,
+        rustTransport: rust,
+        config: PtiloBackendRoutingConfig.singleRustFirst,
+      ),
+    );
+    await expectLater(
+      client.telegramDiscussionReplies(
+        -100123456,
+        42,
+        beforeMessageId: 40,
+        limit: 25,
+      ),
+      throwsA(isA<PtiloBridgeError>()),
+    );
+    expect(rust.calls, ['telegram.messages.discussion']);
+    expect(kotlin.calls, isEmpty);
+  });
+
   test(
     'a failed Telegram send is never replayed, even if fallback is enabled',
     () async {
@@ -153,6 +176,7 @@ void main() {
       () => client.telegramChatPhoto(-17),
       () => client.telegramSearchMessages('fixture', chatId: -17),
       () => client.telegramHistory(-17, beforeMessageId: 10),
+      () => client.telegramDiscussionReplies(-17, 10),
       () => client.telegramMessageImage(-1000000000007, 9, full: false),
       () => client.telegramMessageImage(-17, 1, full: true),
       () => client.telegramOpenVideo(-17, 1),

@@ -112,6 +112,18 @@ extension PtiloCoreClientTelegramExt on PtiloCoreClient {
     if (limit != null) 'limit': limit,
   });
 
+  Future<Map<String, Object?>> telegramDiscussionReplies(
+    int chatId,
+    int messageId, {
+    int? beforeMessageId,
+    int? limit,
+  }) => _telegram('messages.discussion', {
+    'chatId': chatId,
+    'messageId': messageId,
+    if (beforeMessageId != null) 'beforeMessageId': beforeMessageId,
+    if (limit != null) 'limit': limit,
+  });
+
   Future<({Uint8List? bytes, String? path, bool cached})>
   telegramMessageImageMedia(
     int chatId,
