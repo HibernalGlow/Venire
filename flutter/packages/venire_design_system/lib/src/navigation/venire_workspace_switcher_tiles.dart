@@ -28,6 +28,72 @@ Widget _workspaceEditButton(VenireSidebarWorkspaceItem item) {
   );
 }
 
+Widget _workspaceToggleButton(VenireSidebarWorkspaceItem item) {
+  if (item.onToggle == null) return const SizedBox.shrink();
+  return _WorkspaceToggleButton(
+    key: ValueKey('ws_toggle_${item.id}'),
+    item: item,
+  );
+}
+
+/// Switch-style icon toggle: outline glyph when off, filled glyph when on.
+/// Holds local visual state so the switcher card updates without rebuilding
+/// the route's immutable item list.
+class _WorkspaceToggleButton extends StatefulWidget {
+  const _WorkspaceToggleButton({super.key, required this.item});
+
+  final VenireSidebarWorkspaceItem item;
+
+  @override
+  State<_WorkspaceToggleButton> createState() => _WorkspaceToggleButtonState();
+}
+
+class _WorkspaceToggleButtonState extends State<_WorkspaceToggleButton> {
+  late bool _active = widget.item.toggleActive;
+
+  @override
+  void didUpdateWidget(covariant _WorkspaceToggleButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.item.toggleActive != widget.item.toggleActive) {
+      _active = widget.item.toggleActive;
+    }
+  }
+
+  void _handleTap() {
+    setState(() => _active = !_active);
+    widget.item.onToggle?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return IconButton(
+      key: ValueKey('venire_ws_toggle_${widget.item.id}'),
+      tooltip: widget.item.toggleTooltip ?? (_active ? '关闭边看边存' : '开启边看边存'),
+      isSelected: _active,
+      onPressed: _handleTap,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+      visualDensity: VisualDensity.compact,
+      style: IconButton.styleFrom(
+        backgroundColor: _active ? scheme.primaryContainer : Colors.transparent,
+        foregroundColor: _active
+            ? scheme.onPrimaryContainer
+            : scheme.onSurfaceVariant,
+        shape: const CircleBorder(),
+      ),
+      icon: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 160),
+        child: GlyphIcon(
+          _active ? AppGlyphs.downloadDone : AppGlyphs.download,
+          key: ValueKey(_active),
+          size: 18,
+        ),
+      ),
+    );
+  }
+}
+
 Widget _workspaceOpenInNewWindowButton(VenireSidebarWorkspaceItem item) {
   final onOpen = item.onOpenInNewWindow;
   if (onOpen == null) return const SizedBox.shrink();
@@ -214,8 +280,10 @@ class _ExpressiveHeroWorkspaceCard extends StatelessWidget {
                             ),
                           ),
                           if (item.onEdit != null ||
-                              item.onOpenInNewWindow != null) ...[
+                              item.onOpenInNewWindow != null ||
+                              item.onToggle != null) ...[
                             const Spacer(),
+                            _workspaceToggleButton(item),
                             _workspaceEditButton(item),
                             _workspaceOpenInNewWindowButton(item),
                           ],
@@ -357,6 +425,7 @@ class _ExpressiveFeaturedCompanionCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 10),
+                        _workspaceToggleButton(item),
                         _workspaceEditButton(item),
                         _workspaceOpenInNewWindowButton(item),
                         Container(
@@ -405,6 +474,7 @@ class _ExpressiveFeaturedCompanionCard extends StatelessWidget {
                                 fill: tonal.badgeFill,
                                 foreground: tonal.badgeForeground,
                               ),
+                            _workspaceToggleButton(item),
                             _workspaceEditButton(item),
                             _workspaceOpenInNewWindowButton(item),
                           ],
@@ -538,6 +608,7 @@ class _ExpressiveCompactBentoCard extends StatelessWidget {
                                 foreground: tonal.badgeForeground,
                               ),
                             ],
+                            _workspaceToggleButton(item),
                             _workspaceEditButton(item),
                             _workspaceOpenInNewWindowButton(item),
                           ],
@@ -855,6 +926,7 @@ class _ExpressiveGroupedRow extends StatelessWidget {
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
+                  _workspaceToggleButton(item),
                   _workspaceEditButton(item),
                   if (!compact && item.onEdit != null && !isCurrent)
                     Container(

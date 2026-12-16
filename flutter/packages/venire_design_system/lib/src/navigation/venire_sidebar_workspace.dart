@@ -16,6 +16,9 @@ class VenireSidebarWorkspaceItem {
     this.editTooltip,
     this.onOpenInNewWindow,
     this.openInNewWindowTooltip,
+    this.onToggle,
+    this.toggleActive = false,
+    this.toggleTooltip,
   });
 
   final String id;
@@ -38,6 +41,15 @@ class VenireSidebarWorkspaceItem {
 
   /// Tooltip for [onOpenInNewWindow], supplied by the owning feature.
   final String? openInNewWindowTooltip;
+
+  /// Optional per-workspace boolean toggle rendered as a switch-style icon.
+  final VoidCallback? onToggle;
+
+  /// Initial state of the toggle icon when [onToggle] is non-null.
+  final bool toggleActive;
+
+  /// Tooltip for [onToggle], supplied by the owning feature.
+  final String? toggleTooltip;
 }
 
 /// [VenireSidebar] 原生工作空间切换与快捷条配置（融合 Arc 工作空间切换与 M3E 侧栏几何）。

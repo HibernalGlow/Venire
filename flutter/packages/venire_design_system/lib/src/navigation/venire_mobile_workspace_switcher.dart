@@ -22,6 +22,70 @@ Widget _mobileWorkspaceEditButton(VenireSidebarWorkspaceItem workspace) {
   );
 }
 
+Widget _mobileWorkspaceToggleButton(VenireSidebarWorkspaceItem workspace) {
+  if (workspace.onToggle == null) return const SizedBox.shrink();
+  return _MobileWorkspaceToggleButton(
+    key: ValueKey('mobile_ws_toggle_${workspace.id}'),
+    workspace: workspace,
+  );
+}
+
+class _MobileWorkspaceToggleButton extends StatefulWidget {
+  const _MobileWorkspaceToggleButton({super.key, required this.workspace});
+
+  final VenireSidebarWorkspaceItem workspace;
+
+  @override
+  State<_MobileWorkspaceToggleButton> createState() =>
+      _MobileWorkspaceToggleButtonState();
+}
+
+class _MobileWorkspaceToggleButtonState
+    extends State<_MobileWorkspaceToggleButton> {
+  late bool _active = widget.workspace.toggleActive;
+
+  @override
+  void didUpdateWidget(covariant _MobileWorkspaceToggleButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.workspace.toggleActive != widget.workspace.toggleActive) {
+      _active = widget.workspace.toggleActive;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return IconButton(
+      key: ValueKey('venire_ws_toggle_${widget.workspace.id}'),
+      tooltip:
+          widget.workspace.toggleTooltip ?? (_active ? '关闭边看边存' : '开启边看边存'),
+      isSelected: _active,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+      visualDensity: VisualDensity.compact,
+      style: IconButton.styleFrom(
+        backgroundColor: _active ? scheme.primaryContainer : Colors.transparent,
+        foregroundColor: _active
+            ? scheme.onPrimaryContainer
+            : scheme.onSurfaceVariant,
+        shape: const CircleBorder(),
+      ),
+      onPressed: () {
+        setState(() => _active = !_active);
+        widget.workspace.onToggle?.call();
+      },
+      icon: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 160),
+        child: GlyphIcon(
+          _active ? AppGlyphs.downloadDone : AppGlyphs.download,
+          key: ValueKey(_active),
+          size: 18,
+        ),
+      ),
+    );
+  }
+}
+
 Widget _mobileWorkspaceOpenInNewWindowButton(
   VenireSidebarWorkspaceItem workspace,
 ) {
@@ -573,6 +637,7 @@ class _MobileBentoWorkspaceCard extends StatelessWidget {
                       ],
                     ),
                   ),
+                  _mobileWorkspaceToggleButton(ws),
                   _mobileWorkspaceEditButton(ws),
                   _mobileWorkspaceOpenInNewWindowButton(ws),
                 ],
@@ -687,6 +752,7 @@ class _MobileGroupedWorkspaceRow extends StatelessWidget {
                     ),
                   ),
                 ),
+              _mobileWorkspaceToggleButton(ws),
               _mobileWorkspaceEditButton(ws),
               _mobileWorkspaceOpenInNewWindowButton(ws),
             ],
