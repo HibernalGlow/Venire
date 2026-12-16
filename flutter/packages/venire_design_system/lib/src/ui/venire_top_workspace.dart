@@ -688,6 +688,7 @@ class VenireCustomizableActionGroup extends StatelessWidget {
                   key: extra.key,
                   label: extra.label,
                   icon: extra.icon,
+                  glyph: extra.glyph,
                   leading: extra.leading,
                   subtitle: extra.subtitle,
                   detail: extra.detail,
