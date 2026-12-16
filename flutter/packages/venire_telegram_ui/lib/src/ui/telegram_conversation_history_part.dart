@@ -7,7 +7,7 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
     ColorScheme scheme,
     TextTheme textTheme,
   ) {
-    final messages = widget.messages;
+    final messages = groupTelegramMediaMessages(widget.messages);
     if (messages.isEmpty) {
       if (widget.busy) return const Center(child: CircularProgressIndicator());
       if (widget.error != null) {
@@ -45,10 +45,17 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
       );
     }
 
-    final byId = {for (final m in messages) m.id: m};
+    final byId = <int, TelegramMessageItem>{
+      for (final m in messages) ...{
+        m.id: m,
+        for (final member in m.groupItems) member.id: m,
+      },
+    };
     final typingText =
         widget.typingIndicatorLabel ??
-        (widget.chat.typing ? (widget.chat.typingLabel ?? s.typingLabel) : null);
+        (widget.chat.typing
+            ? (widget.chat.typingLabel ?? s.typingLabel)
+            : null);
     final hasTyping = typingText != null && typingText.isNotEmpty;
     final totalCount =
         messages.length + (hasTyping ? 1 : 0) + (widget.hasOlder ? 1 : 0);
@@ -56,12 +63,7 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
     return ListView.builder(
       controller: widget.scrollController,
       reverse: true,
-      padding: EdgeInsets.fromLTRB(
-        12,
-        10,
-        12,
-        widget.searching ? 16 : 86,
-      ),
+      padding: EdgeInsets.fromLTRB(12, 10, 12, widget.searching ? 16 : 86),
       itemCount: totalCount,
       itemBuilder: (context, rawIndex) {
         if (hasTyping && rawIndex == 0) {
@@ -160,215 +162,229 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
           });
         }
 
-        final mediaWidget = item.isMediaWork
-            ? widget.mediaBuilder?.call(context, item, openWork)
+        final mediaWidget = item.isMediaGroup
+            ? _buildMediaGroupCarousels(context, item, openWork)
+            : (item.isMediaWork
+                  ? widget.mediaBuilder?.call(context, item, openWork)
+                  : null);
+        final replyTarget = item.replyToId != null
+            ? byId[item.replyToId!]
             : null;
-        final replyTarget = item.replyToId != null ? byId[item.replyToId!] : null;
         final replyTitle = item.replyToSenderName?.isNotEmpty == true
             ? item.replyToSenderName!
             : (replyTarget != null
-                ? _senderLabel(s, replyTarget)
-                : (item.replyToId != null ? s.replyPrefix(item.replyToId!) : null));
+                  ? _senderLabel(s, replyTarget)
+                  : (item.replyToId != null
+                        ? s.replyPrefix(item.replyToId!)
+                        : null));
         final replySubtitle = item.replyToPreview?.isNotEmpty == true
             ? item.replyToPreview
             : (replyTarget?.text.isNotEmpty == true ? replyTarget!.text : null);
         final reactions = _reactionsFor(item);
 
-        final isHighlighted = widget.highlightedMessageId == item.id;
+        final isHighlighted =
+            widget.highlightedMessageId == item.id ||
+            item.groupItems.any((m) => m.id == widget.highlightedMessageId);
         final bubble = GestureDetector(
           onSecondaryTapUp: (_) =>
               _showMessageActions(context, s, item, openWork),
           child: VenireMessageBubble(
-          outgoing: item.outgoing,
-          position: position,
-          colors: bubbleColors,
-          maxWidth: isChannelPost
-              ? (widget.wide ? 580 : 376)
-              : (widget.wide ? 540 : 326),
-          highlightBorderColor: isHighlighted
-              ? scheme.primary
-              : (item.mentionsMe
-                    ? scheme.primary.withValues(alpha: 0.72)
-                    : null),
-          onTap: item.isMediaWork ? openWork : null,
-          onLongPress: () => _showMessageActions(context, s, item, openWork),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (item.forwardedFromName != null &&
-                  item.forwardedFromName!.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(
-                    s.forwardedPrefix(item.forwardedFromName!),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.labelMedium?.copyWith(
-                      color: bubbleColors.accent,
-                      fontWeight: FontWeight.w600,
+            outgoing: item.outgoing,
+            position: position,
+            colors: bubbleColors,
+            maxWidth: isChannelPost
+                ? (widget.wide ? 580 : 376)
+                : (widget.wide ? 540 : 326),
+            highlightBorderColor: isHighlighted
+                ? scheme.primary
+                : (item.mentionsMe
+                      ? scheme.primary.withValues(alpha: 0.72)
+                      : null),
+            onTap: item.isMediaWork ? openWork : null,
+            onLongPress: () => _showMessageActions(context, s, item, openWork),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (item.forwardedFromName != null &&
+                    item.forwardedFromName!.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      s.forwardedPrefix(item.forwardedFromName!),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.labelMedium?.copyWith(
+                        color: bubbleColors.accent,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                ),
-              if (replyTitle != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: VenireMessageQuoteBlock(
-                    title: replyTitle,
-                    subtitle: replySubtitle,
-                    backgroundColor: bubbleColors.blockContainer,
-                    titleColor: bubbleColors.accent,
-                    subtitleColor: bubbleColors.secondaryContent,
-                    accentBarColor: bubbleColors.accent,
+                if (replyTitle != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: VenireMessageQuoteBlock(
+                      title: replyTitle,
+                      subtitle: replySubtitle,
+                      backgroundColor: bubbleColors.blockContainer,
+                      titleColor: bubbleColors.accent,
+                      subtitleColor: bubbleColors.secondaryContent,
+                      accentBarColor: bubbleColors.accent,
+                    ),
                   ),
-                ),
-              if (mediaWidget != null) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(VenireShapeTokens.medium),
-                  child: mediaWidget,
-                ),
-                if (item.text.isNotEmpty || item.document != null)
+                if (mediaWidget != null) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(
+                      VenireShapeTokens.medium,
+                    ),
+                    child: mediaWidget,
+                  ),
+                  if (item.text.isNotEmpty || item.document != null)
+                    const SizedBox(height: 8),
+                ],
+                if (item.document != null) ...[
+                  _DocumentAttachmentRow(
+                    doc: item.document!,
+                    colors: bubbleColors,
+                    onDownload: () => widget.onDownloadDocument?.call(item),
+                  ),
+                  if (item.text.isNotEmpty) const SizedBox(height: 8),
+                ],
+                if (item.text.isNotEmpty)
+                  TelegramRichText(
+                    text: item.text,
+                    entities: item.entities,
+                    linkAppearance: widget.linkAppearance,
+                    style:
+                        (textTheme.bodyLarge ?? const TextStyle(fontSize: 15))
+                            .copyWith(
+                              color: bubbleColors.onContainer,
+                              height: 1.35,
+                            ),
+                    accentColor: bubbleColors.accent,
+                    mentionBackground: bubbleColors.blockContainer,
+                    onTapTag: (tag) {
+                      widget.searchController.text = '#$tag';
+                      widget.onSubmitSearch();
+                    },
+                    onTapLinkDetailed: (url, {isTextUrl = false, label}) =>
+                        _handleLinkTap(
+                          context,
+                          s,
+                          url,
+                          isTextUrl: isTextUrl,
+                          label: label,
+                        ),
+                    onSecondaryTapLink: (url) =>
+                        _showLinkActionSheet(context, s, url),
+                    onTapMention: widget.onTapMention,
+                  )
+                else if (!item.isMediaWork && item.document == null)
+                  SelectableText(
+                    s.media,
+                    style: textTheme.bodyLarge?.copyWith(
+                      color: bubbleColors.secondaryContent,
+                    ),
+                  ),
+                if (item.linkPreview != null &&
+                    widget.linkAppearance.previewStyle !=
+                        TelegramLinkPreviewStyle.hidden) ...[
                   const SizedBox(height: 8),
-              ],
-              if (item.document != null) ...[
-                _DocumentAttachmentRow(
-                  doc: item.document!,
-                  colors: bubbleColors,
-                  onDownload: () => widget.onDownloadDocument?.call(item),
-                ),
-                if (item.text.isNotEmpty) const SizedBox(height: 8),
-              ],
-              if (item.text.isNotEmpty)
-                TelegramRichText(
-                  text: item.text,
-                  entities: item.entities,
-                  linkAppearance: widget.linkAppearance,
-                  style: (textTheme.bodyLarge ?? const TextStyle(fontSize: 15))
-                      .copyWith(color: bubbleColors.onContainer, height: 1.35),
-                  accentColor: bubbleColors.accent,
-                  mentionBackground: bubbleColors.blockContainer,
-                  onTapTag: (tag) {
-                    widget.searchController.text = '#$tag';
-                    widget.onSubmitSearch();
-                  },
-                  onTapLinkDetailed: (url, {isTextUrl = false, label}) =>
-                      _handleLinkTap(
-                        context,
-                        s,
-                        url,
-                        isTextUrl: isTextUrl,
-                        label: label,
-                      ),
-                  onSecondaryTapLink: (url) =>
-                      _showLinkActionSheet(context, s, url),
-                  onTapMention: widget.onTapMention,
-                )
-              else if (!item.isMediaWork && item.document == null)
-                SelectableText(
-                  s.media,
-                  style: textTheme.bodyLarge?.copyWith(
-                    color: bubbleColors.secondaryContent,
-                  ),
-                ),
-              if (item.linkPreview != null &&
-                  widget.linkAppearance.previewStyle !=
-                      TelegramLinkPreviewStyle.hidden) ...[
-                const SizedBox(height: 8),
-                _LinkPreviewCard(
-                  preview: item.linkPreview!,
-                  colors: bubbleColors,
-                  appearance: widget.linkAppearance,
-                  onTap: item.linkPreview!.url == null
-                      ? null
-                      : () => _handleLinkTap(
+                  _LinkPreviewCard(
+                    preview: item.linkPreview!,
+                    colors: bubbleColors,
+                    appearance: widget.linkAppearance,
+                    onTap: item.linkPreview!.url == null
+                        ? null
+                        : () => _handleLinkTap(
                             context,
                             s,
                             item.linkPreview!.url!,
                           ),
-                  onSecondaryTap: item.linkPreview!.url == null
-                      ? null
-                      : () => _showLinkActionSheet(
+                    onSecondaryTap: item.linkPreview!.url == null
+                        ? null
+                        : () => _showLinkActionSheet(
                             context,
                             s,
                             item.linkPreview!.url!,
                           ),
-                ),
-              ],
-              const SizedBox(height: 4),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (item.views != null && item.views! > 0) ...[
-                    Icon(
-                      Icons.visibility_outlined,
-                      size: 13,
-                      color: bubbleColors.secondaryContent,
-                    ),
-                    const SizedBox(width: 3),
-                    Text(
-                      _formatViews(item.views!),
-                      style: textTheme.labelSmall?.copyWith(
-                        color: bubbleColors.secondaryContent,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  if (item.edited) ...[
-                    Text(
-                      s.editedBadge,
-                      style: textTheme.labelSmall?.copyWith(
-                        color: bubbleColors.secondaryContent,
-                        fontStyle: FontStyle.italic,
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                  ],
-                  Text(
-                    _formatTime(context, item.sentAtMs),
-                    style: textTheme.labelSmall?.copyWith(
-                      color: bubbleColors.secondaryContent,
-                    ),
                   ),
-                  if (item.outgoing) ...[
-                    const SizedBox(width: 4),
-                    Icon(
-                      item.read ? Icons.done_all_rounded : Icons.done_rounded,
-                      size: 14,
-                      color: bubbleColors.accent,
-                    ),
-                  ],
-                  if (_bookmarkedIds.contains(item.id)) ...[
-                    const SizedBox(width: 4),
-                    Icon(
-                      Icons.bookmark_rounded,
-                      size: 13,
-                      color: bubbleColors.accent,
-                    ),
-                  ],
-                  if (item.isMediaWork) ...[
-                    const SizedBox(width: 4),
-                    SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: IconButton(
-                        key: ValueKey('telegram-details-${item.id}'),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        tooltip: s.details,
-                        onPressed: openWork,
-                        icon: Icon(
-                          Icons.info_outline_rounded,
-                          size: 16,
-                          color: bubbleColors.accent,
+                ],
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (item.views != null && item.views! > 0) ...[
+                      Icon(
+                        Icons.visibility_outlined,
+                        size: 13,
+                        color: bubbleColors.secondaryContent,
+                      ),
+                      const SizedBox(width: 3),
+                      Text(
+                        _formatViews(item.views!),
+                        style: textTheme.labelSmall?.copyWith(
+                          color: bubbleColors.secondaryContent,
                         ),
                       ),
+                      const SizedBox(width: 8),
+                    ],
+                    if (item.edited) ...[
+                      Text(
+                        s.editedBadge,
+                        style: textTheme.labelSmall?.copyWith(
+                          color: bubbleColors.secondaryContent,
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                    ],
+                    Text(
+                      _formatTime(context, item.sentAtMs),
+                      style: textTheme.labelSmall?.copyWith(
+                        color: bubbleColors.secondaryContent,
+                      ),
                     ),
+                    if (item.outgoing) ...[
+                      const SizedBox(width: 4),
+                      Icon(
+                        item.read ? Icons.done_all_rounded : Icons.done_rounded,
+                        size: 14,
+                        color: bubbleColors.accent,
+                      ),
+                    ],
+                    if (_bookmarkedIds.contains(item.id)) ...[
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.bookmark_rounded,
+                        size: 13,
+                        color: bubbleColors.accent,
+                      ),
+                    ],
+                    if (item.isMediaWork) ...[
+                      const SizedBox(width: 4),
+                      SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: IconButton(
+                          key: ValueKey('telegram-details-${item.id}'),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          tooltip: s.details,
+                          onPressed: openWork,
+                          icon: Icon(
+                            Icons.info_outline_rounded,
+                            size: 16,
+                            color: bubbleColors.accent,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
-        ),
         );
 
         final rowBody = Column(
@@ -379,8 +395,7 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
           children: [
             if (!sameDayAsOlder)
               VenireDateDividerPill(label: _formatDay(context, item.sentAtMs)),
-            if (item.unreadDividerCount != null &&
-                item.unreadDividerCount! > 0)
+            if (item.unreadDividerCount != null && item.unreadDividerCount! > 0)
               _UnreadPostsDivider(
                 label: s.formatUnreadPosts(item.unreadDividerCount!),
               ),
@@ -471,9 +486,7 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
 
         return Padding(
           key: ValueKey(item.id),
-          padding: EdgeInsets.only(
-            bottom: sameSenderAsNewer ? 4 : 10,
-          ),
+          padding: EdgeInsets.only(bottom: sameSenderAsNewer ? 4 : 10),
           child: rowBody,
         );
       },
@@ -488,7 +501,8 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
 
   bool _sameSender(TelegramMessageItem a, TelegramMessageItem b) {
     if (a.outgoing != b.outgoing) return false;
-    if (a.senderId != null && b.senderId != null) return a.senderId == b.senderId;
+    if (a.senderId != null && b.senderId != null)
+      return a.senderId == b.senderId;
     return a.senderName == b.senderName;
   }
 
@@ -533,8 +547,8 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
         s.feedMode,
       ),
     };
-    final nextMode = TelegramConversationViewMode.values[
-        (widget.viewMode.index + 1) %
+    final nextMode =
+        TelegramConversationViewMode.values[(widget.viewMode.index + 1) %
             TelegramConversationViewMode.values.length];
     return Tooltip(
       message: label,
@@ -563,7 +577,9 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
     TextTheme textTheme, {
     required bool waterfall,
   }) {
-    final mediaItems = widget.messages.where((m) => m.isMediaWork).toList();
+    final mediaItems = groupTelegramMediaMessages(widget.messages)
+        .where((m) => m.isMediaWork)
+        .toList();
     void openWork(TelegramMessageItem item) {
       if (!item.isMediaWork) return;
       widget.onOpenWork(item, (tag) {
@@ -653,8 +669,9 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
               sliver: SliverToBoxAdapter(
                 child: Center(
                   child: FilledButton.tonal(
-                    onPressed:
-                        widget.busy || widget.sending ? null : widget.onLoadOlder,
+                    onPressed: widget.busy || widget.sending
+                        ? null
+                        : widget.onLoadOlder,
                     child: Text(s.olderMessages),
                   ),
                 ),
@@ -673,8 +690,9 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
         if (index >= mediaItems.length) {
           return Center(
             child: FilledButton.tonal(
-              onPressed:
-                  widget.busy || widget.sending ? null : widget.onLoadOlder,
+              onPressed: widget.busy || widget.sending
+                  ? null
+                  : widget.onLoadOlder,
               child: Text(s.olderMessages),
             ),
           );
@@ -705,7 +723,9 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
     TelegramMessageItem item,
     void Function(TelegramMessageItem item) openWork,
   ) {
-    final media = widget.mediaBuilder?.call(context, item, () => openWork(item));
+    final media = item.isMediaGroup
+        ? _buildMediaGroupCarousels(context, item, () => openWork(item))
+        : widget.mediaBuilder?.call(context, item, () => openWork(item));
     final caption = item.text.trim();
     return Material(
       key: ValueKey('telegram-waterfall-card-${item.id}'),
@@ -718,7 +738,10 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (media != null) media,
+            if (media != null)
+              item.isMediaGroup
+                  ? _wrapMediaCountBadge(media, item.mediaCount)
+                  : media,
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
               child: Column(
@@ -773,7 +796,9 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
     void Function(TelegramMessageItem item) openWork,
     void Function(String tag) searchTag,
   ) {
-    final media = widget.mediaBuilder?.call(context, item, () => openWork(item));
+    final media = item.isMediaGroup
+        ? _buildMediaGroupCarousels(context, item, () => openWork(item))
+        : widget.mediaBuilder?.call(context, item, () => openWork(item));
     final sender = _senderLabel(s, item);
     return Material(
       key: ValueKey('telegram-feed-card-${item.id}'),
@@ -827,7 +852,9 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
           if (media != null)
             InkWell(
               onTap: () => openWork(item),
-              child: media,
+              child: item.isMediaGroup
+                  ? _wrapMediaCountBadge(media, item.mediaCount)
+                  : media,
             ),
           if (item.text.isNotEmpty || item.tags.isNotEmpty)
             Padding(
@@ -882,10 +909,37 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
     );
   }
 
+  Widget _wrapMediaCountBadge(Widget media, int count) {
+    return Stack(
+      children: [
+        media,
+        Positioned(
+          top: 8,
+          right: 8,
+          child: Container(
+            key: const ValueKey('telegram-media-group-badge'),
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.66),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              '${count}P',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   String _formatTime(BuildContext context, int ms) {
     final dt = DateTime.fromMillisecondsSinceEpoch(ms).toLocal();
-    return MaterialLocalizations.of(context).formatTimeOfDay(
-      TimeOfDay.fromDateTime(dt),
-    );
+    return MaterialLocalizations.of(context)
+        .formatTimeOfDay(TimeOfDay.fromDateTime(dt));
   }
 }

@@ -385,6 +385,8 @@ class TelegramMessageItem {
     this.replyToPreview,
     this.forwardedFromName,
     this.views,
+    this.groupedId,
+    this.groupItems = const <TelegramMessageItem>[],
     this.image,
     this.video,
     this.document,
@@ -413,6 +415,8 @@ class TelegramMessageItem {
   final String? replyToPreview;
   final String? forwardedFromName;
   final int? views;
+  final int? groupedId;
+  final List<TelegramMessageItem> groupItems;
   final TelegramMediaAttachment? image;
   final TelegramMediaAttachment? video;
   final TelegramDocumentAttachment? document;
@@ -428,9 +432,223 @@ class TelegramMessageItem {
   final Map<String, Object?> raw;
 
   /// Only messages containing an image or video are treated as visual works.
-  bool get isMediaWork => image != null || video != null;
+  bool get isMediaWork =>
+      image != null ||
+      video != null ||
+      groupItems.any((m) => m.image != null || m.video != null);
+
+  /// Whether this message represents a merged multi-media album/work.
+  bool get isMediaGroup => groupItems.length > 1;
+
+  /// Total number of media items in this message or album.
+  int get mediaCount =>
+      groupItems.isNotEmpty ? groupItems.length : (isMediaWork ? 1 : 0);
+
+  /// Chronological list of media items contained in this work.
+  List<TelegramMessageItem> get effectiveMediaItems => groupItems.isNotEmpty
+      ? groupItems
+      : (isMediaWork ? <TelegramMessageItem>[this] : const []);
 
   String get workKey => '$chatId:$id';
+}
+
+/// Groups multi-media Telegram messages (albums with a shared [groupedId] or
+/// batch-forwarded media messages sent together from the same forward source)
+/// into single multi-media [TelegramMessageItem] works.
+///
+/// Expects [messages] in reverse-chronological order (newest first) and
+/// preserves that ordering while sorting each group's [groupItems] in
+/// chronological ascending order by message ID. Idempotent if called repeatedly.
+List<TelegramMessageItem> groupTelegramMediaMessages(
+  List<TelegramMessageItem> messages,
+) {
+  if (messages.length <= 1) return List<TelegramMessageItem>.of(messages);
+
+  // Flatten any previously grouped items so incremental pagination merges
+  // albums split across page boundaries cleanly.
+  final flat = <TelegramMessageItem>[];
+  for (final item in messages) {
+    if (item.groupItems.length > 1) {
+      flat.addAll(item.groupItems.reversed);
+    } else {
+      flat.add(item);
+    }
+  }
+
+  // Pass 1: authoritative MTProto groupedId merging within the same chat.
+  final byGroupKey = <(int, int), List<TelegramMessageItem>>{};
+  for (final item in flat) {
+    final gid = item.groupedId;
+    if (gid != null && item.isMediaWork) {
+      byGroupKey.putIfAbsent((item.chatId, gid), () => []).add(item);
+    }
+  }
+
+  final pass1 = <TelegramMessageItem>[];
+  final emittedGroupKeys = <(int, int)>{};
+  for (final item in flat) {
+    final gid = item.groupedId;
+    if (gid != null && item.isMediaWork) {
+      final key = (item.chatId, gid);
+      if (!emittedGroupKeys.add(key)) continue;
+      final members = byGroupKey[key]!;
+      pass1.add(
+        members.length > 1 ? _mergeTelegramMediaGroup(members) : members.first,
+      );
+    } else {
+      pass1.add(item);
+    }
+  }
+
+  // Pass 2: batch-forwarded media without groupedId (e.g. forwarding multiple
+  // individual videos/photos in a single forward action).
+  final result = <TelegramMessageItem>[];
+  var i = 0;
+  while (i < pass1.length) {
+    final anchor = pass1[i];
+    if (!anchor.isMediaWork ||
+        anchor.groupedId != null ||
+        anchor.isMediaGroup) {
+      result.add(anchor);
+      i++;
+      continue;
+    }
+    final anchorForward = _telegramForwardSourceKey(anchor);
+    if (anchorForward == null) {
+      result.add(anchor);
+      i++;
+      continue;
+    }
+
+    final batch = <TelegramMessageItem>[anchor];
+    var batchHasCaption = anchor.text.trim().isNotEmpty;
+    var j = i + 1;
+    while (j < pass1.length) {
+      final next = pass1[j];
+      if (!next.isMediaWork ||
+          next.groupedId != null ||
+          next.isMediaGroup ||
+          next.chatId != anchor.chatId ||
+          next.outgoing != anchor.outgoing ||
+          !_sameTelegramSender(anchor, next) ||
+          _telegramForwardSourceKey(next) != anchorForward) {
+        break;
+      }
+      final prev = batch.last;
+      if ((prev.sentAtMs - next.sentAtMs).abs() > 2000) break;
+      final nextHasCaption = next.text.trim().isNotEmpty;
+      if (batchHasCaption && nextHasCaption) break;
+      batch.add(next);
+      if (nextHasCaption) batchHasCaption = true;
+      j++;
+    }
+
+    result.add(batch.length > 1 ? _mergeTelegramMediaGroup(batch) : anchor);
+    i = j;
+  }
+
+  return result;
+}
+
+String? _telegramForwardSourceKey(TelegramMessageItem item) {
+  final rawId = item.raw['forwardedFromId'];
+  if (rawId != null) return 'id:$rawId';
+  final name = item.forwardedFromName?.trim();
+  if (name != null && name.isNotEmpty) return 'name:$name';
+  return null;
+}
+
+bool _sameTelegramSender(TelegramMessageItem a, TelegramMessageItem b) {
+  if (a.senderId != null && b.senderId != null) return a.senderId == b.senderId;
+  return a.senderName == b.senderName;
+}
+
+TelegramMessageItem _mergeTelegramMediaGroup(
+  List<TelegramMessageItem> rawMembers,
+) {
+  final members = List<TelegramMessageItem>.of(rawMembers)
+    ..sort((a, b) => a.id.compareTo(b.id));
+  final primary = members.first;
+  final captionSource = members.firstWhere(
+    (m) => m.text.trim().isNotEmpty,
+    orElse: () => primary,
+  );
+  final replySource = members.firstWhere(
+    (m) => m.replyToId != null,
+    orElse: () => primary,
+  );
+  final linkSource = members.firstWhere(
+    (m) => m.linkPreview != null,
+    orElse: () => primary,
+  );
+  final reactionsSource = members.firstWhere(
+    (m) => m.reactions.isNotEmpty,
+    orElse: () => primary,
+  );
+
+  final mergedTags = <String>[];
+  final seenTags = <String>{};
+  int? maxViews;
+  int? unreadDivider;
+  var edited = false;
+  var read = true;
+  var pinned = false;
+  var mentionsMe = false;
+  for (final m in members) {
+    for (final tag in m.tags) {
+      if (seenTags.add(tag)) mergedTags.add(tag);
+    }
+    if (m.views != null && (maxViews == null || m.views! > maxViews)) {
+      maxViews = m.views;
+    }
+    unreadDivider ??= m.unreadDividerCount;
+    if (m.edited) edited = true;
+    if (!m.read) read = false;
+    if (m.pinned) pinned = true;
+    if (m.mentionsMe) mentionsMe = true;
+  }
+
+  final mergedRaw = <String, Object?>{
+    ...primary.raw,
+    'text': captionSource.text,
+    if (captionSource.raw['work'] != null) 'work': captionSource.raw['work'],
+    if (primary.groupedId != null) 'groupedId': primary.groupedId,
+    if (maxViews != null) 'views': maxViews,
+    'groupItems': <Map<String, Object?>>[
+      for (final m in members) m.raw,
+    ],
+  };
+
+  return TelegramMessageItem(
+    id: primary.id,
+    chatId: primary.chatId,
+    sentAtMs: members.last.sentAtMs,
+    senderId: primary.senderId,
+    senderName: primary.senderName,
+    senderRole: primary.senderRole,
+    outgoing: primary.outgoing,
+    text: captionSource.text,
+    replyToId: replySource.replyToId,
+    replyToSenderName: replySource.replyToSenderName,
+    replyToPreview: replySource.replyToPreview,
+    forwardedFromName: primary.forwardedFromName,
+    views: maxViews,
+    groupedId: primary.groupedId,
+    groupItems: List<TelegramMessageItem>.unmodifiable(members),
+    image: primary.image,
+    video: primary.video,
+    document: primary.document,
+    linkPreview: linkSource.linkPreview,
+    entities: captionSource.entities,
+    reactions: reactionsSource.reactions,
+    edited: edited,
+    read: read,
+    pinned: pinned,
+    mentionsMe: mentionsMe,
+    unreadDividerCount: unreadDivider,
+    tags: List<String>.unmodifiable(mergedTags),
+    raw: mergedRaw,
+  );
 }
 
 /// Paged message history result returned by [TelegramUiClient].

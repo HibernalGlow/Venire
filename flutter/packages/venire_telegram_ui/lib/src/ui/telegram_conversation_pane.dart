@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:venire_bento_detail/venire_bento_detail.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shapes/venire_shapes.dart';
 
@@ -10,6 +11,7 @@ import '../telegram_ui_strings.dart';
 part 'telegram_conversation_widgets_part.dart';
 part 'telegram_rich_text_part.dart';
 part 'telegram_conversation_history_part.dart';
+part 'telegram_conversation_media_group_part.dart';
 part 'telegram_conversation_actions_part.dart';
 
 /// Builder for custom inline media preview inside a message bubble (e.g. host
