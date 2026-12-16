@@ -149,7 +149,9 @@ class ReaderVideoSnapshot {
     bufferedPosition: bufferedPosition ?? this.bufferedPosition,
     abLoop: clearAbLoop ? null : (abLoop ?? this.abLoop),
     audioOnly: audioOnly ?? this.audioOnly,
-    failureReason: clearFailureReason ? null : (failureReason ?? this.failureReason),
+    failureReason: clearFailureReason
+        ? null
+        : (failureReason ?? this.failureReason),
     playlist: playlist ?? this.playlist,
     currentPlaylistIndex: currentPlaylistIndex ?? this.currentPlaylistIndex,
     isFullscreen: isFullscreen ?? this.isFullscreen,
@@ -302,7 +304,7 @@ class ReaderVideoController extends ChangeNotifier {
     );
   }
 
-  final ReaderVideoHost host;
+  ReaderVideoHost host;
   final String progressKey;
   final FutureOr<void> Function(int index, MediaPlaylistItem item)?
   onPlaylistItemRequested;
@@ -329,6 +331,10 @@ class ReaderVideoController extends ChangeNotifier {
 
   ReaderVideoSnapshot get snapshot => _snapshot;
   VideoTransport? get transport => _transport;
+  void rebindHost(ReaderVideoHost nextHost) {
+    host = nextHost;
+  }
+
   Duration? get markedPointA => _pointA;
   bool get seekInFlight => seekTracker.inFlight != null;
   int? get bestKnownPositionMs => seekTracker.bestKnownPositionMs();

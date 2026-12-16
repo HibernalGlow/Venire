@@ -79,4 +79,40 @@ void main() {
     expect(workspace.state.readerTarget, same(second));
     expect(workspace.state.activeLaneId, LaneId.reader);
   });
+
+  test('external video entry carries the one-shot playback handoff', () async {
+    final rossi = RossiModule();
+    final workspace = WorkspaceCubit()..activateLane(LaneId.right);
+    final open = workspace.openReader;
+    WorkspaceNavigationBridge.instance.attachReader(open);
+    var released = 0;
+    final playbackHandoff = ReaderPlaybackHandoff(
+      mediaIdentity: 'https://example.invalid/clip.mp4',
+      payload: Object(),
+      onRelease: (_) => released++,
+    );
+    addTearDown(() async {
+      WorkspaceNavigationBridge.instance.detachReader(open);
+      await workspace.close();
+      await rossi.dispose();
+      await playbackHandoff.release();
+    });
+
+    final request = OpenMediaRequest(
+      sourceId: 'prisma',
+      uri: 'prisma://work/42',
+      pageUrls: const [
+        'https://example.invalid/cover.jpg',
+        'https://example.invalid/clip.mp4',
+      ],
+      initialPage: 1,
+      playbackHandoff: playbackHandoff,
+    );
+    expect((await rossi.handleCapability(request)).success, isTrue);
+    final entry = ExternalReaderMediaRegistry.instance.lookup('prisma', '42');
+    expect(entry?.playbackHandoff, same(playbackHandoff));
+    expect(entry?.initialPage, 1);
+    expect(entry?.pageUrls.last, 'https://example.invalid/clip.mp4');
+    expect(released, 0);
+  });
 }

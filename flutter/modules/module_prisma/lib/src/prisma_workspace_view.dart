@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 import 'package:venire_source_contracts/venire_source_contracts.dart';
+import 'package:venire_media_player/venire_media_player.dart';
 
 import '../i18n/strings.g.dart';
 import 'prisma_artists_entry.dart';
@@ -9,6 +10,7 @@ import 'prisma_http_transport.dart';
 import 'prisma_site_catalog.dart';
 
 import 'package:venire_design_system/venire_design_system.dart';
+
 /// Venire 隔离模块：Prisma 多源图站、创作者归档与漫画/轻小说客户端。
 final class PrismaModule implements VenireUiModule {
   PrismaModule({
@@ -545,16 +547,31 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
           const SizedBox(height: 12),
           FilledButton.icon(
             key: const ValueKey('prisma_handoff_rossi_btn'),
-            onPressed: () {
-              widget.dispatcher.dispatch(
+            onPressed: () async {
+              final playbackHandoff = ActiveVideoScope.instance.export();
+              final pageUrls = work.resolvedPageUrls.toList();
+              var initialPage = 0;
+              if (playbackHandoff != null) {
+                initialPage = pageUrls.indexOf(playbackHandoff.mediaIdentity);
+                if (initialPage < 0) {
+                  pageUrls.add(playbackHandoff.mediaIdentity);
+                  initialPage = pageUrls.length - 1;
+                }
+              }
+              final result = await widget.dispatcher.dispatch(
                 OpenMediaRequest(
                   sourceId: work.sourceId,
                   uri: work.originalUrl.isNotEmpty
                       ? work.originalUrl
                       : 'venire://${work.sourceId}/work/${work.id}',
                   title: work.title,
+                  pageUrls: pageUrls,
+                  initialPage: initialPage,
+                  headers: work.mediaHeaders,
+                  playbackHandoff: playbackHandoff,
                 ),
               );
+              if (!result.success) await playbackHandoff?.release();
             },
             icon: const GlyphIcon(AppGlyphs.fullscreen),
             label: Text(t.prisma.handoffRossiButton),

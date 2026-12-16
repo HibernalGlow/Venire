@@ -139,6 +139,7 @@ final class RossiModule
       onOpenAuthor: delegate?.onOpenAuthor,
       onOpenTag: delegate?.onOpenTag,
       onOpenInBubble: delegate?.onOpenInBubble,
+      playbackHandoff: request.playbackHandoff,
     );
     return entry;
   }
@@ -613,7 +614,11 @@ final class RossiModule
                           child: ListTile(
                             title: Text(req.title ?? req.uri),
                             subtitle: Text('已无损承接 · ${req.uri}'),
-                            trailing: GlyphIcon(AppGlyphs.checkCircle, fill: 1.0, color: scheme.primary),
+                            trailing: GlyphIcon(
+                              AppGlyphs.checkCircle,
+                              fill: 1.0,
+                              color: scheme.primary,
+                            ),
                           ),
                         ),
                     ],

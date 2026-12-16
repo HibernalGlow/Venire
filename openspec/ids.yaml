@@ -3,7 +3,7 @@
 # 规则见 AGENTS.md 第 8 节。status: verified（本轮实跑命令）/ source-inferred（源码或证据路径推定）/ unknown。
 # 每个 entry 的 requirement 必须与对应 spec.md 的 "### Requirement:" 标题逐字一致。
 schema: venire-spec-ids.v1
-updated: "2026-12-14"
+updated: "2026-12-16"
 
 entries:
   # ---------- 根级共享契约 ----------
@@ -218,6 +218,31 @@ entries:
       - flutter/packages/venire_media_player/lib/src/contracts/media_player_contracts.dart
       - flutter/packages/venire_media_player/lib/src/view/parts/video_page_controls_part.dart
     note: 可选实际后端指示使用活动 transport 的 backendId 判别。
+
+  - id: feature.media.reader_session_handoff
+    capability: module-integration
+    requirement: 跨模块视频会话交接
+    design: null
+    owner: root
+    status: source-inferred
+    sources:
+      - flutter/packages/venire_contracts/lib/src/capability_request.dart
+      - flutter/packages/venire_media_player/lib/src/view/active_video_scope.dart
+      - flutter/modules/module_rossi/lib/module_rossi.dart
+      - vendor/rossi/lib/page/comic_read/widgets/image/read_image_widget.dart
+    note: 详情页的活动共享播放器会话通过单次领取信封交给 Reader。
+
+  - id: feature.media.detail_video_in_reader
+    capability: module-integration
+    requirement: 详情页视频包含在 Reader 媒体请求中
+    design: null
+    owner: root
+    status: source-inferred
+    sources:
+      - flutter/modules/module_prisma/lib/src/prisma_workspace_view.dart
+      - flutter/modules/module_rossi/lib/module_rossi.dart
+      - vendor/rossi/lib/service/reader/external_reader_media.dart
+    note: Prisma 详情页把混合媒体 URL 与活动视频页交给 Rossi Reader。
 
   - id: contract.migration.checklist
     capability: design-integration
@@ -1084,3 +1109,15 @@ entries:
     evidence:
       test: vendor/rossi/test/setting/rossi_modern_settings_ui_test.dart
     note: Rossi 定向设置 Widget 测试已通过，覆盖经典/现代切换、Bento、搜索、窄屏、设置表单及 22 个可嵌入分区锚点；DESIGN 运行时截图对账仍待完成，故保持 source-inferred。
+
+  - id: feature.ptilo.toolbar_action_shapes
+    capability: ptilo-toolbar-actions
+    requirement: 顶部动作支持逐项连接形状配置
+    design: null
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - openspec/changes/customize-ptilo-toolbar-button-shapes/specs/ptilo-toolbar-actions/spec.md
+      - vendor/ptilo/flutter/lib/shell/ptilo_top_bar_config.dart
+      - vendor/ptilo/flutter/lib/shell/ptilo_top_bar_customizer.dart
+    note: 配置序列化与渲染映射已静态检查，Widget 测试和真实截图待验证。

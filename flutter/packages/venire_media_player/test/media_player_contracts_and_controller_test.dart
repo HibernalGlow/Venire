@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_media_player/venire_media_player.dart';
 
 class _FakeHost implements ReaderVideoHost {
@@ -46,6 +47,7 @@ class _FakeTransport implements VideoTransport {
   bool _muted = false;
   bool _loopFile = false;
   bool _videoEnabled = true;
+  int openCount = 0;
   final VideoEnginePhase _phase = VideoEnginePhase.ready;
   VideoAbLoop? abLoop;
   VideoFilterState filter = VideoFilterState.neutral;
@@ -61,7 +63,12 @@ class _FakeTransport implements VideoTransport {
 
   @override
   final List<VideoMediaTrack> audioTracks = const <VideoMediaTrack>[
-    VideoMediaTrack(id: 'a1', title: 'Japanese', language: 'ja', selected: true),
+    VideoMediaTrack(
+      id: 'a1',
+      title: 'Japanese',
+      language: 'ja',
+      selected: true,
+    ),
   ];
 
   @override
@@ -73,7 +80,8 @@ class _FakeTransport implements VideoTransport {
   @override
   Stream<bool> get completedStream => const Stream<bool>.empty();
   @override
-  Stream<VideoEnginePhase> get phaseStream => const Stream<VideoEnginePhase>.empty();
+  Stream<VideoEnginePhase> get phaseStream =>
+      const Stream<VideoEnginePhase>.empty();
   @override
   Stream<bool> get bufferingStream => const Stream<bool>.empty();
 
@@ -109,6 +117,7 @@ class _FakeTransport implements VideoTransport {
     String uri, {
     VideoOpenOptions options = const VideoOpenOptions(),
   }) async {
+    openCount++;
     _playing = options.autoplay;
     _rate = options.rate;
     _volume = options.volume;
@@ -227,125 +236,175 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Contracts, Controller, Playlist & History', () {
-    test('FushiMediaAdapter extension creates transport and open options', () async {
-      final transport = _FakeTransport();
-      final adapter = _FakeBackend(transport);
-      const item = MediaPlaylistItem(
-        id: 'item-1',
-        title: 'Episode 1',
-        source: '/tmp/ep1.mp4',
-        initialPosition: Duration(seconds: 42),
-      );
-      final opts = adapter.buildOpenOptions(item);
-      await adapter.createTransport().open(item.source, options: opts);
-      expect(adapter.backendId, 'fake.fushi.adapter');
-      expect(transport.position, const Duration(seconds: 42));
-    });
+    test(
+      'reader handoff reuses its live transport and rebinds callbacks',
+      () async {
+        final transport = _FakeTransport();
+        final oldHost = _FakeHost();
+        final readerHost = _FakeHost();
+        final controller = ReaderVideoController(
+          host: oldHost,
+          progressKey: 'handoff-video',
+          transport: transport,
+          backendId: 'fake.rossi',
+        );
+        await transport.open(
+          'https://example.test/video.mp4',
+          options: const VideoOpenOptions(autoplay: true),
+        );
+        await controller.attach(transport);
+        await controller.seek(const Duration(seconds: 37));
+        final handoff = ReaderPlaybackHandoff(
+          mediaIdentity: 'https://example.test/video.mp4',
+          payload: controller,
+          onRelease: (_) {},
+        );
 
-    test('Controller covers playback, rate, loop, A-B loop, playlist, fullscreen', () async {
-      final host = _FakeHost();
-      final transport = _FakeTransport();
-      final requested = <int>[];
-      final fullscreenEvents = <bool>[];
-      const items = <MediaPlaylistItem>[
-        MediaPlaylistItem(id: '1', title: 'Clip A', source: '/tmp/a.mp4'),
-        MediaPlaylistItem(id: '2', title: 'Clip B', source: '/tmp/b.mp4'),
-      ];
-      final controller = ReaderVideoController(
-        host: host,
-        progressKey: 'k1',
-        transport: transport,
-        playlist: items,
-        currentPlaylistIndex: 0,
-        onPlaylistItemRequested: (index, _) => requested.add(index),
-        onFullscreenChanged: fullscreenEvents.add,
-      );
-      await controller.attach(transport);
+        final received =
+            handoff.claim('https://example.test/video.mp4')!
+                as ReaderVideoController;
+        received.rebindHost(readerHost);
+        received.flushProgress();
 
-      expect(controller.snapshot.duration, const Duration(minutes: 2));
-      await controller.seek(const Duration(seconds: 30));
-      expect(controller.snapshot.currentTime, const Duration(seconds: 30));
+        expect(received.transport, same(transport));
+        expect(transport.openCount, 1);
+        expect(received.snapshot.currentTime, const Duration(seconds: 37));
+        expect(received.snapshot.playing, isTrue);
+        expect(readerHost.progressUpdates, isNotEmpty);
+        expect(oldHost.progressUpdates, isEmpty);
+        received.dispose();
+        await transport.close();
+      },
+    );
 
-      controller.tapAbLoop();
-      expect(controller.markedPointA, const Duration(seconds: 30));
-      await controller.seek(const Duration(seconds: 50));
-      controller.tapAbLoop();
-      expect(controller.snapshot.abLoop?.a, const Duration(seconds: 30));
-      expect(controller.snapshot.abLoop?.b, const Duration(seconds: 50));
-      controller.clearAbLoop();
-      expect(controller.snapshot.abLoop, isNull);
+    test(
+      'FushiMediaAdapter extension creates transport and open options',
+      () async {
+        final transport = _FakeTransport();
+        final adapter = _FakeBackend(transport);
+        const item = MediaPlaylistItem(
+          id: 'item-1',
+          title: 'Episode 1',
+          source: '/tmp/ep1.mp4',
+          initialPosition: Duration(seconds: 42),
+        );
+        final opts = adapter.buildOpenOptions(item);
+        await adapter.createTransport().open(item.source, options: opts);
+        expect(adapter.backendId, 'fake.fushi.adapter');
+        expect(transport.position, const Duration(seconds: 42));
+      },
+    );
 
-      await controller.setPlaybackRate(1.5);
-      expect(controller.snapshot.playbackRate, 1.5);
-      await controller.toggleSpeed();
-      expect(controller.snapshot.playbackRate, 1.0);
-      await controller.toggleSpeed();
-      expect(controller.snapshot.playbackRate, 1.5);
+    test(
+      'Controller covers playback, rate, loop, A-B loop, playlist, fullscreen',
+      () async {
+        final host = _FakeHost();
+        final transport = _FakeTransport();
+        final requested = <int>[];
+        final fullscreenEvents = <bool>[];
+        const items = <MediaPlaylistItem>[
+          MediaPlaylistItem(id: '1', title: 'Clip A', source: '/tmp/a.mp4'),
+          MediaPlaylistItem(id: '2', title: 'Clip B', source: '/tmp/b.mp4'),
+        ];
+        final controller = ReaderVideoController(
+          host: host,
+          progressKey: 'k1',
+          transport: transport,
+          playlist: items,
+          currentPlaylistIndex: 0,
+          onPlaylistItemRequested: (index, _) => requested.add(index),
+          onFullscreenChanged: fullscreenEvents.add,
+        );
+        await controller.attach(transport);
 
-      await controller.setVolume(0.4);
-      expect(transport.volume, 40);
-      expect(controller.snapshot.muted, isFalse);
-      await controller.setVolume(0.0);
-      expect(controller.snapshot.muted, isTrue);
+        expect(controller.snapshot.duration, const Duration(minutes: 2));
+        await controller.seek(const Duration(seconds: 30));
+        expect(controller.snapshot.currentTime, const Duration(seconds: 30));
 
-      await controller.stepFrame(1);
-      expect(transport.stepDeltaSum, 1);
-      await controller.nextChapter();
-      expect(transport.chapterJumpSum, 1);
+        controller.tapAbLoop();
+        expect(controller.markedPointA, const Duration(seconds: 30));
+        await controller.seek(const Duration(seconds: 50));
+        controller.tapAbLoop();
+        expect(controller.snapshot.abLoop?.a, const Duration(seconds: 30));
+        expect(controller.snapshot.abLoop?.b, const Duration(seconds: 50));
+        controller.clearAbLoop();
+        expect(controller.snapshot.abLoop, isNull);
 
-      await controller.setAudioOnly(true);
-      expect(transport.videoEnabled, isFalse);
-      await controller.cycleLoopMode();
-      expect(controller.snapshot.loopMode, ReaderVideoLoopMode.single);
-      expect(transport.loopFile, isTrue);
+        await controller.setPlaybackRate(1.5);
+        expect(controller.snapshot.playbackRate, 1.5);
+        await controller.toggleSpeed();
+        expect(controller.snapshot.playbackRate, 1.0);
+        await controller.toggleSpeed();
+        expect(controller.snapshot.playbackRate, 1.5);
 
-      controller.setFullscreen(true);
-      expect(controller.snapshot.isFullscreen, isTrue);
-      expect(fullscreenEvents, <bool>[true]);
+        await controller.setVolume(0.4);
+        expect(transport.volume, 40);
+        expect(controller.snapshot.muted, isFalse);
+        await controller.setVolume(0.0);
+        expect(controller.snapshot.muted, isTrue);
 
-      expect(await controller.nextPlaylistItem(), isTrue);
-      expect(requested, <int>[1]);
-      expect(controller.snapshot.currentPlaylistIndex, 1);
-      expect(await controller.previousPlaylistItem(), isTrue);
-      expect(requested, <int>[1, 0]);
+        await controller.stepFrame(1);
+        expect(transport.stepDeltaSum, 1);
+        await controller.nextChapter();
+        expect(transport.chapterJumpSum, 1);
 
-      controller.dispose();
-    });
+        await controller.setAudioOnly(true);
+        expect(transport.videoEnabled, isFalse);
+        await controller.cycleLoopMode();
+        expect(controller.snapshot.loopMode, ReaderVideoLoopMode.single);
+        expect(transport.loopFile, isTrue);
 
-    test('Progress store & PlaybackHistoryStore persist and restore progress', () async {
-      SharedPreferences.setMockInitialValues(<String, Object>{});
-      final progressStore = SharedPreferencesVideoProgressStore();
-      await progressStore.save(
-        VideoProgressEntry(
-          position: const Duration(seconds: 35),
-          duration: const Duration(minutes: 3),
-          completed: false,
-          updatedAt: DateTime.utc(2026, 1, 1),
-        ),
-        key: 'video-1',
-      );
-      await progressStore.flush();
-      final loaded = await progressStore.load('video-1');
-      expect(loaded?.resumeAt, const Duration(seconds: 35));
+        controller.setFullscreen(true);
+        expect(controller.snapshot.isFullscreen, isTrue);
+        expect(fullscreenEvents, <bool>[true]);
 
-      final historyStore = SharedPreferencesMediaPlaybackHistoryStore();
-      await historyStore.record(
-        MediaPlaybackHistoryEntry(
+        expect(await controller.nextPlaylistItem(), isTrue);
+        expect(requested, <int>[1]);
+        expect(controller.snapshot.currentPlaylistIndex, 1);
+        expect(await controller.previousPlaylistItem(), isTrue);
+        expect(requested, <int>[1, 0]);
+
+        controller.dispose();
+      },
+    );
+
+    test(
+      'Progress store & PlaybackHistoryStore persist and restore progress',
+      () async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final progressStore = SharedPreferencesVideoProgressStore();
+        await progressStore.save(
+          VideoProgressEntry(
+            position: const Duration(seconds: 35),
+            duration: const Duration(minutes: 3),
+            completed: false,
+            updatedAt: DateTime.utc(2026, 1, 1),
+          ),
           key: 'video-1',
-          title: 'Demo',
-          source: '/tmp/demo.mp4',
-          position: const Duration(seconds: 35),
-          duration: const Duration(minutes: 3),
-          completed: false,
-          updatedAt: DateTime.utc(2026, 1, 1),
-        ),
-      );
-      final recent = await historyStore.listRecent();
-      expect(recent.length, 1);
-      expect(recent.first.title, 'Demo');
-      await historyStore.remove('video-1');
-      expect(await historyStore.listRecent(), isEmpty);
-    });
+        );
+        await progressStore.flush();
+        final loaded = await progressStore.load('video-1');
+        expect(loaded?.resumeAt, const Duration(seconds: 35));
+
+        final historyStore = SharedPreferencesMediaPlaybackHistoryStore();
+        await historyStore.record(
+          MediaPlaybackHistoryEntry(
+            key: 'video-1',
+            title: 'Demo',
+            source: '/tmp/demo.mp4',
+            position: const Duration(seconds: 35),
+            duration: const Duration(minutes: 3),
+            completed: false,
+            updatedAt: DateTime.utc(2026, 1, 1),
+          ),
+        );
+        final recent = await historyStore.listRecent();
+        expect(recent.length, 1);
+        expect(recent.first.title, 'Demo');
+        await historyStore.remove('video-1');
+        expect(await historyStore.listRecent(), isEmpty);
+      },
+    );
 
     test('Subtitle conversion handles SRT, ASS, and MicroDVD', () {
       final vttFromSrt = convertSubtitlesToWebVtt(
@@ -367,16 +426,29 @@ void main() {
     test('Waveform service normalizes peaks and caches by file stat', () async {
       final dir = Directory.systemTemp.createTempSync('venire-wave-test');
       addTearDown(() => dir.deleteSync(recursive: true));
-      final file = File('${dir.path}/sample.mp4')..writeAsBytesSync(<int>[1, 2, 3]);
+      final file = File('${dir.path}/sample.mp4')
+        ..writeAsBytesSync(<int>[1, 2, 3]);
       var calls = 0;
       final service = VideoWaveformService(
-        decoder: ({required path, required start, required end, required binSecs}) async {
-          calls++;
-          return Float32List.fromList(<double>[0.25, 0.5, 0.1]);
-        },
+        decoder:
+            ({
+              required path,
+              required start,
+              required end,
+              required binSecs,
+            }) async {
+              calls++;
+              return Float32List.fromList(<double>[0.25, 0.5, 0.1]);
+            },
       );
-      final strip1 = await service.stripFor(file.path, const Duration(seconds: 5));
-      final strip2 = await service.stripFor(file.path, const Duration(seconds: 5));
+      final strip1 = await service.stripFor(
+        file.path,
+        const Duration(seconds: 5),
+      );
+      final strip2 = await service.stripFor(
+        file.path,
+        const Duration(seconds: 5),
+      );
       expect(calls, 1);
       expect(identical(strip1, strip2), isTrue);
       expect(strip1.samples[1], closeTo(1.0, 0.001));
@@ -384,7 +456,8 @@ void main() {
 
     test('Fushi engines handle playable-end clamping, audio recovery, seek tracker, and episode policy', () async {
       // 1. Playable-end track duration calculation
-      const trackJson = '['
+      const trackJson =
+          '['
           '{"type":"video","external":false,"metadata":{"DURATION":"00:23:39.500000000"}},'
           '{"type":"audio","external":false,"metadata":{"DURATION":"00:23:40.000000000"}},'
           '{"type":"sub","external":false,"metadata":{"DURATION":"00:24:05.000000000"}}'
@@ -426,19 +499,11 @@ void main() {
 
       // 3. Episode start policy + near-end reset + auto-advance gate
       expect(
-        resolveEpisodeStart(
-          EpisodeStartIntent.initialOpen,
-          95000,
-          100000,
-        ),
+        resolveEpisodeStart(EpisodeStartIntent.initialOpen, 95000, 100000),
         0,
       );
       expect(
-        resolveEpisodeStart(
-          EpisodeStartIntent.explicitCue,
-          95000,
-          100000,
-        ),
+        resolveEpisodeStart(EpisodeStartIntent.explicitCue, 95000, 100000),
         95000,
       );
       expect(
@@ -465,7 +530,11 @@ void main() {
       final req = controller.seekTracker.begin(SeekKind.restore, 45000);
       controller.flushProgress();
       expect(host.progressUpdates, isEmpty);
-      controller.seekTracker.complete(req, SeekOutcome.landed, positionMs: 45000);
+      controller.seekTracker.complete(
+        req,
+        SeekOutcome.landed,
+        positionMs: 45000,
+      );
       controller.flushProgress();
       expect(host.progressUpdates.length, 1);
 
@@ -487,7 +556,14 @@ void main() {
           readDurationMs: () => portDurMs,
           readSpeed: () => portSpeed,
           readSubtitleDelayMs: () => 0,
-          onOpen: (_, {resumeAt, autoplay = true, hardwareDecode = true, deinterlace = false, headers = const {}}) async {},
+          onOpen: (
+            _, {
+            resumeAt,
+            autoplay = true,
+            hardwareDecode = true,
+            deinterlace = false,
+            headers = const {},
+          }) async {},
           onClose: () async {},
           onPlay: () async {
             portPlaying = true;
@@ -535,7 +611,10 @@ void main() {
       const store = VideoSettingsStore(key: 'backend.switch.test');
       final initial = await store.load();
       expect(initial.playerBackend, MediaPlayerBackendKind.rossi);
-      expect(VideoSettingsStore.selectedBackend.value, MediaPlayerBackendKind.rossi);
+      expect(
+        VideoSettingsStore.selectedBackend.value,
+        MediaPlayerBackendKind.rossi,
+      );
 
       final rossiBackend = resolveMediaPlayerBackend(
         kind: initial.playerBackend,
@@ -548,8 +627,13 @@ void main() {
       expect(mpvBackend.profile.enableAudioRecovery, isFalse);
       expect(mpvBackend.profile.enablePlayableEndFix, isFalse);
 
-      await store.save(initial.copyWith(playerBackend: MediaPlayerBackendKind.fushi));
-      expect(VideoSettingsStore.selectedBackend.value, MediaPlayerBackendKind.fushi);
+      await store.save(
+        initial.copyWith(playerBackend: MediaPlayerBackendKind.fushi),
+      );
+      expect(
+        VideoSettingsStore.selectedBackend.value,
+        MediaPlayerBackendKind.fushi,
+      );
       final reloaded = await store.load();
       expect(reloaded.playerBackend, MediaPlayerBackendKind.fushi);
 
@@ -568,7 +652,9 @@ void main() {
       expect(identical(resolvedLive, liveAdapter), isTrue);
       expect(resolvedLive.backendId, 'fake.fushi.adapter');
 
-      await store.save(initial.copyWith(playerBackend: MediaPlayerBackendKind.rossi));
+      await store.save(
+        initial.copyWith(playerBackend: MediaPlayerBackendKind.rossi),
+      );
       final switchedBack = await store.load();
       expect(switchedBack.playerBackend, MediaPlayerBackendKind.rossi);
       final rossiAgain = resolveMediaPlayerBackend(

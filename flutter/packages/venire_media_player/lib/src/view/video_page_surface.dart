@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:venire_contracts/venire_contracts.dart';
 import 'package:flutter/services.dart';
 import 'package:fushi_video_player/fushi_video_player.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -75,6 +76,7 @@ class VideoPageSurface extends StatefulWidget {
     this.onControlsPinnedChanged,
     this.participatesInReaderBindings = true,
     this.compactControls = false,
+    this.playbackHandoff,
   });
 
   final VideoPageTarget target;
@@ -116,6 +118,7 @@ class VideoPageSurface extends StatefulWidget {
   /// Renders a slim single-row control bar (play/pause, scrub, clock, and
   /// fullscreen/reader handoff) instead of the full reader control sheet.
   final bool compactControls;
+  final ReaderPlaybackHandoff? playbackHandoff;
 
   @override
   State<VideoPageSurface> createState() => _VideoPageSurfaceState();
@@ -152,6 +155,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
   MediaPlayerBackendKind? _localBackendOverride;
   bool _claimed = false;
   bool _downloadingVideo = false;
+  bool _handedOff = false;
   ReaderVideoControlsScope? _bottomControlsScope;
   final Object _scrubPanel = Object();
 
@@ -187,7 +191,12 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     if (controller == null || _claimed) return;
     _claimed = true;
     if (widget.participatesInReaderBindings) {
-      ActiveVideoScope.instance.claim(controller, onUiAction: _onUiAction);
+      ActiveVideoScope.instance.claim(
+        controller,
+        onUiAction: _onUiAction,
+        onExport: () => _handedOff = true,
+        mediaIdentity: widget.target.sourcePath,
+      );
     }
     widget.onActiveChanged?.call(true);
   }
@@ -305,23 +314,31 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     final switchSnapshot = _switchSnapshot;
     try {
       resetVideoSubtitleActionState();
+      final handoffPayload = widget.playbackHandoff?.claim(target.sourcePath);
+      final handedController = handoffPayload is ReaderVideoController
+          ? handoffPayload
+          : null;
+      if (widget.playbackHandoff != null && handedController == null) {
+        await widget.playbackHandoff!.release();
+      }
       final activeBackendKind = _activeBackendKind;
       final backend =
           activeBackendKind == MediaPlayerBackendKind.webview &&
-                  widget.backend is! WebViewMediaPlayerBackend
-              ? const WebViewMediaPlayerBackend()
-              : widget.backend ??
-                    resolveMediaPlayerBackend(
-                      kind: activeBackendKind,
-                      hardwareDecode: settings.hardwareDecode,
-                      deinterlace: settings.deinterlace,
-                    );
+              widget.backend is! WebViewMediaPlayerBackend
+          ? const WebViewMediaPlayerBackend()
+          : widget.backend ??
+                resolveMediaPlayerBackend(
+                  kind: activeBackendKind,
+                  hardwareDecode: settings.hardwareDecode,
+                  deinterlace: settings.deinterlace,
+                );
       if (backend is MpvMediaPlayerBackend ||
           backend is FushiExtractedMediaBackend ||
           backend is FushiCompatMediaBackend) {
         initializeVenireMediaKit();
       }
-      final transport = _transport = backend.createTransport();
+      final transport = _transport =
+          handedController?.transport ?? backend.createTransport();
       if (transport is MpvVideoTransport) {
         transport.tracksRevision.addListener(_onTracksChanged);
         transport.videoController;
@@ -329,20 +346,23 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
         transport.tracksRevision.addListener(_onTracksChanged);
         transport.videoController;
       }
-      final controller = ReaderVideoController(
-        host: this,
-        progressKey: widget.target.progressKey,
-        transport: transport,
-        backendId: backend.backendId,
-        playlist: widget.playlist,
-        currentPlaylistIndex: widget.currentPlaylistIndex,
-        onPlaylistItemRequested: widget.onPlaylistItemRequested,
-        rateRuntime: (
-          min: widget.settings.minRate,
-          max: widget.settings.maxRate,
-          step: widget.settings.rateStep,
-        ),
-      );
+      final controller =
+          handedController ??
+          ReaderVideoController(
+            host: this,
+            progressKey: widget.target.progressKey,
+            transport: transport,
+            backendId: backend.backendId,
+            playlist: widget.playlist,
+            currentPlaylistIndex: widget.currentPlaylistIndex,
+            onPlaylistItemRequested: widget.onPlaylistItemRequested,
+            rateRuntime: (
+              min: widget.settings.minRate,
+              max: widget.settings.maxRate,
+              step: widget.settings.rateStep,
+            ),
+          );
+      if (handedController != null) controller.rebindHost(this);
       _controller = controller;
       _observedPlaying = controller.snapshot.playing;
       controller.addListener(_onPlaybackChanged);
@@ -367,7 +387,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
               MpvVideoTransport(hardwareDecode: settings.hardwareDecode),
         )..setSource(uri);
       }
-      await controller.attach(transport);
+      if (handedController == null) await controller.attach(transport);
       if (!_isCurrent(generation)) return;
 
       final saved = await (widget.progressStore ?? _sharedProgressStore).load(
@@ -388,27 +408,31 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
       } else {
         resumeAt = saved?.resumeAt;
       }
-      await transport.open(
-        uri,
-        options: VideoOpenOptions(
-          autoplay:
-              widget.active &&
-              (switchSnapshot?.playing ??
-                  (widget.settings.autoplay && saved?.isFinished != true)),
-          resumeAt: resumeAt,
-          hardwareDecode: widget.settings.hardwareDecode,
-          deinterlace: widget.settings.deinterlace,
-          volume: widget.settings.volumePercent,
-          headers: isNetwork ? target.headers : const {},
-        ),
-      );
+      if (handedController == null) {
+        await transport.open(
+          uri,
+          options: VideoOpenOptions(
+            autoplay:
+                widget.active &&
+                (switchSnapshot?.playing ??
+                    (widget.settings.autoplay && saved?.isFinished != true)),
+            resumeAt: resumeAt,
+            hardwareDecode: widget.settings.hardwareDecode,
+            deinterlace: widget.settings.deinterlace,
+            volume: widget.settings.volumePercent,
+            headers: isNetwork ? target.headers : const {},
+          ),
+        );
+      }
       if (!_isCurrent(generation)) return;
-      if (!widget.active) await transport.pause();
+      if (handedController == null && !widget.active) await transport.pause();
       if (!_isCurrent(generation)) return;
-      await controller.setVolume(
-        switchSnapshot?.volume ?? widget.settings.volumePercent / 100,
-      );
-      if (switchSnapshot != null) {
+      if (handedController == null) {
+        await controller.setVolume(
+          switchSnapshot?.volume ?? widget.settings.volumePercent / 100,
+        );
+      }
+      if (switchSnapshot != null && handedController == null) {
         await controller.setPlaybackRate(switchSnapshot.playbackRate);
         await controller.setLoopMode(switchSnapshot.loopMode);
         if (switchSnapshot.seekMode) controller.toggleSeekMode();
@@ -734,7 +758,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     final controller = _controller;
     _releaseInactive();
     controller?.removeListener(_onPlaybackChanged);
-    controller?.dispose();
+    if (!_handedOff) controller?.dispose();
     final progressStore = widget.progressStore ?? _sharedProgressStore;
     final historyStore = widget.historyStore ?? _sharedHistoryStore;
     if (progressStore is SharedPreferencesVideoProgressStore) {
@@ -761,7 +785,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
         try {
           await previewClosed;
         } finally {
-          await transport?.close();
+          if (!_handedOff) await transport?.close();
         }
       }().onError((_, _) {}),
     );

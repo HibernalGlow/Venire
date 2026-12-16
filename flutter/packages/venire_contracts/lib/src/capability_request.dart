@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'app_module.dart';
 
 /// 跨模块协作意图，所有模块间跳转与能力调用都必须通过此协议流转。
@@ -9,6 +11,35 @@ sealed class CapabilityRequest {
 
 /// 解析外部媒体图片 URL 为本地缓存文件路径的异步回调。
 typedef ExternalImageFileResolver = Future<String?> Function(String url);
+
+/// 单次消费的 Reader 播放会话交接信封。载荷由共享播放器解释，契约层不依赖播放器实现。
+final class ReaderPlaybackHandoff {
+  ReaderPlaybackHandoff({
+    required this.mediaIdentity,
+    required Object payload,
+    required FutureOr<void> Function(Object payload) onRelease,
+  }) : _payload = payload,
+       _onRelease = onRelease;
+
+  final String mediaIdentity;
+  Object? _payload;
+  final FutureOr<void> Function(Object payload) _onRelease;
+
+  bool get isAvailable => _payload != null;
+
+  Object? claim(String identity) {
+    if (identity != mediaIdentity) return null;
+    final payload = _payload;
+    _payload = null;
+    return payload;
+  }
+
+  Future<void> release() async {
+    final payload = _payload;
+    _payload = null;
+    if (payload != null) await _onRelease(payload);
+  }
+}
 
 /// 由内容源（如 Ptilo）注入给阅读器组件（Rossi / Fushi）的会话委托（ADR-0015）。
 ///
@@ -138,6 +169,7 @@ final class OpenMediaRequest extends CapabilityRequest {
     this.tags = const [],
     this.sessionDelegate,
     this.collection,
+    this.playbackHandoff,
   });
 
   final String sourceId;
@@ -153,6 +185,7 @@ final class OpenMediaRequest extends CapabilityRequest {
   final ReaderSessionDelegate? sessionDelegate;
 
   final MediaReaderCollection? collection;
+  final ReaderPlaybackHandoff? playbackHandoff;
 
   @override
   ModuleCapability get requiredCapability => ModuleCapability.mangaReader;

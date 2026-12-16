@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:venire_media_player/src/contracts/media_player_contracts.dart';
 import 'package:venire_media_player/src/controller/reader_video_controller.dart';
 import 'package:venire_media_player/src/model/video_media_kind.dart';
+import 'package:venire_contracts/venire_contracts.dart';
 
 typedef MediaFormatSyncCallback = void Function({
   required List<String> image,
@@ -369,6 +370,8 @@ class ActiveVideoScope {
       StreamController<String>.broadcast();
 
   ValueChanged<String>? _onUiAction;
+  VoidCallback? _onExport;
+  String? _mediaIdentity;
 
   Stream<String> get uiActions => _uiActions.stream;
 
@@ -380,14 +383,45 @@ class ActiveVideoScope {
   void claim(
     ReaderVideoController controller, {
     ValueChanged<String>? onUiAction,
+    VoidCallback? onExport,
+    String? mediaIdentity,
   }) {
     _onUiAction = onUiAction;
+    _onExport = onExport;
+    _mediaIdentity = mediaIdentity;
     _controller.value = controller;
+  }
+
+  ReaderPlaybackHandoff? export() {
+    final controller = _controller.value;
+    final identity = _mediaIdentity;
+    if (controller == null ||
+        identity == null ||
+        controller.transport == null) {
+      return null;
+    }
+    _onExport?.call();
+    _onUiAction = null;
+    _onExport = null;
+    _mediaIdentity = null;
+    _controller.value = null;
+    return ReaderPlaybackHandoff(
+      mediaIdentity: identity,
+      payload: controller,
+      onRelease: (payload) async {
+        final staleController = payload as ReaderVideoController;
+        final staleTransport = staleController.transport;
+        staleController.dispose();
+        await staleTransport?.close();
+      },
+    );
   }
 
   void release(ReaderVideoController controller) {
     if (!identical(_controller.value, controller)) return;
     _onUiAction = null;
+    _onExport = null;
+    _mediaIdentity = null;
     _controller.value = null;
   }
 }
