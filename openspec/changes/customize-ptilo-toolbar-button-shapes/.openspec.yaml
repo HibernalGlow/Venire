@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-16
+goal: Let users choose which toolbar actions use Venire connected-button shaping
+  across shared panels.

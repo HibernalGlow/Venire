@@ -1,0 +1,3 @@
+schema: spec-driven
+created: 2026-12-16
+goal: 从作品详情页打开 Reader 时接管现有视频 transport 与进度，避免重载
