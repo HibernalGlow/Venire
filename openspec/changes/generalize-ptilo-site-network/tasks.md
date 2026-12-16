@@ -14,7 +14,7 @@
 
 ## 3. Flutter 设置与验证
 
-- [ ] 3.1 在网络设置中增加站点选择、连接模式、DoH 与代理配置及主动测速按钮，展示各组合延迟与连通状态，并把最优策略保存到所选站点；使用 slang 中英双语文案和既有设置组件，添加 Widget 测试并运行 `cd vendor/ptilo/flutter && flutter test test/settings/ptilo_site_network_settings_test.dart`。
+- [x] 3.1 在网络设置中保留跨站点编辑器，并从站点管理列表为每个支持站点提供直达其策略编辑器的入口；展示连接模式、DoH、代理与主动测速结果，并按站点保存。使用 slang 中英双语文案和既有设置组件，添加 Widget 测试并运行 `cd vendor/ptilo/flutter && flutter test test/settings/ptilo_site_network_settings_test.dart`。
 - [ ] 3.2 运行 `openspec validate --specs --strict`、定向 Rust / Flutter / Bridge 测试及源码单文件行数检查；保留网络设置迁移账本的现有状态，未取得 CMP 与 Flutter 实机截图前标记截图对账为 Unknown/Needs Verification。
 
 ## Out of Scope

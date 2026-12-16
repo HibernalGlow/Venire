@@ -10,6 +10,7 @@
 - [x] 2.1 验证播放器操作已离开标题栏区域，底栏操作位置测试与 `venire_window_chrome_test.dart` 全部通过。Rossi 阅读器集成测试因子模块中既存生成文件缺失而无法编译。
 - [ ] 2.2 生成并检查嵌入式视频全屏中英基线截图，确认拖动区、右上角操作可达性和后端标识布局；报告视觉对账结果与尚未实测的平台。
 - [x] 2.3 运行播放器操作位置、Rossi/Fushi/WebView transport 切换测试与 `openspec validate --specs --strict`，并核对 `git diff --check`。
+- [x] 2.4 为独立挂载的 Rossi Reader 增加 `EmbeddedRossiRiverpodScope`，Consumer widget 回归测试通过；全量 Reader 测试仍被书架参数编译错误阻断。
 
 ## 3. 子模块指针
 

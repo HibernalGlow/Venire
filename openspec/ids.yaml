@@ -85,6 +85,17 @@ entries:
       - flutter/packages/venire_design_system/lib/src/navigation/venire_sidebar.dart
     note: 已接入窗口材质专用 Rust/FRB、Ptilo 持久化开关与共享侧栏半透明面；macOS arm64 crate/native asset 与定向测试通过，Windows 原生目标编译和真实桌面截图未执行，因此保持 unknown。
 
+  - id: feature.navigation.sidebar_material_underlay
+    capability: navigation
+    requirement: 桌面侧栏材质背景透出
+    design: null
+    owner: module:ptilo
+    status: unknown
+    sources:
+      - openspec/changes/fix-sidebar-material-underlay/specs/navigation/spec.md
+      - vendor/ptilo/flutter/lib/shell/ptilo_navigation_shell.dart
+    note: 根背景透明与 macOS Native Asset framework 加载路径均有回归测试；macOS 实机视觉与 Windows 原生验证待完成。
+
   - id: feature.navigation.sidebar_material_opacity
     capability: navigation
     requirement: 桌面侧栏材质即时应用与透明度定制
@@ -1209,7 +1220,7 @@ entries:
       - openspec/changes/generalize-ptilo-site-network/specs/ptilo-site-network/spec.md
       - vendor/ptilo/flutter/lib/features/settings/ptilo_site_network_editor.dart
       - vendor/ptilo/flutter/test/settings/ptilo_site_network_settings_test.dart
-    note: 设置界面及真实 settings.set 持久化闭环待实现与验证。
+    note: 站点管理直达入口、跨站点编辑器和测速 Widget 已通过测试；真实 Rust/FRB 闭环与 CMP/Flutter 截图对账仍待验证。
 
   - id: feature.ptilo.site_network_benchmark
     capability: ptilo-site-network

@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-16
+goal: Each Ptilo site can be opened in its own Flutter desktop window without
+  cross-window active-site conflicts or unnecessary duplicate work.

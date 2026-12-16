@@ -7,7 +7,7 @@
 ## ADDED Requirements
 
 ### Requirement: 站点网络配置隔离与持久化
-系统 SHALL 按规范化后的站点 ID 单独保存网络策略；修改一个站点的策略 SHALL NOT 改变其他站点的策略。未配置站点 SHALL 保持既有路由行为。
+系统 SHALL 按规范化后的外部站点 ID（Pixiv 除外）单独保存网络策略；修改一个站点的策略 SHALL NOT 改变其他站点的策略。未配置站点 SHALL 保持既有路由行为。Pixiv SHALL 继续使用既有目标级网络路由。
 
 #### Scenario: 分别读取两个站点的策略
 - **WHEN** 两个站点分别配置不同的传输模式、DoH 地址或代理
@@ -16,6 +16,10 @@
 #### Scenario: 站点没有单独配置
 - **WHEN** 某站点没有保存站点级网络策略
 - **THEN** 系统 SHALL 沿用该站点当前的默认网络行为，不得套用 Pixiv 的域名、DNS 覆盖或传输模式
+
+#### Scenario: Pixiv 保留既有网络路由
+- **WHEN** 外站策略被读取或应用
+- **THEN** Pixiv API、OAuth、网页与图片请求 SHALL 继续由既有目标级传输配置处理，且 SHALL NOT 读取 `network.sitePolicies.pixiv`
 
 ### Requirement: 站点直连与代理路由
 系统 SHALL 按请求所属站点选择直连、系统代理或站点自定义代理，并将 DoH 与域名 IP 覆盖限制在该站点策略内。
@@ -39,9 +43,13 @@
 - **WHEN** 用户选中一个已注册站点并修改连接模式、DoH 或代理配置
 - **THEN** 系统 SHALL 将策略保存到该站点 ID，并在重新打开设置时恢复该站点的值
 
-#### Scenario: 保留 Pixiv 目标级设置
-- **WHEN** 用户尚未为 Pixiv 显式设置站点级策略，或仍在调整 Pixiv API、OAuth、网页和图片目标设置
-- **THEN** 既有 Pixiv 目标级设置 SHALL 按原规则工作，且未配置站点策略的其他站点 SHALL 不受影响
+#### Scenario: Pixiv 不进入通用设置编辑器
+- **WHEN** 用户选择可编辑站点网络策略的站点
+- **THEN** Pixiv SHALL NOT 出现在通用站点网络策略编辑器中，既有 Pixiv API、OAuth、网页和图片目标设置 SHALL 保持有效
+
+#### Scenario: 从站点管理打开指定站点策略
+- **WHEN** 用户在站点管理列表中打开某个支持站点的网络策略
+- **THEN** 系统 SHALL 打开该站点对应的策略编辑器并隐藏跨站点选择控件，保存 SHALL 只影响该站点
 
 ### Requirement: 站点网络主动测速与优选
 系统 SHALL 为每个支持站点网络策略的站点提供主动测速操作，使用该站点的实际访问地址和统一网络策略客户端测试直连、系统代理及已配置的站点代理，并比较可用的 DoH 与 SNI 组合。探测 SHALL 使用轻量 HEAD 请求，任意 HTTP 响应状态均表示连接成功，延迟记录到收到响应头为止。
@@ -61,9 +69,3 @@
 #### Scenario: 站点测速结果真实反映运行策略
 - **WHEN** 测速选择的网络策略已保存
 - **THEN** 后续 Rust 外站 API 与该站点 QuickJS 插件 HTTP 请求 SHALL 使用该站点策略，且 SHALL NOT 改变其他站点运行时策略
-
-## Out of Scope
-
-- 不新增站点适配器、站点目录或 Dart/Kotlin 平行网络实现。
-- 不为未声明支持的站点强行启用 ECH，也不改变 Pixiv 目标级设置的默认值。
-- 不批量生成其他 capability、迁移账本或 ADR。

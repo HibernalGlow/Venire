@@ -14,6 +14,14 @@ Ptilo SHALL 在 X 站点提供 Home 与 Following 动态、搜索入口和帖子
 - **WHEN** 已验证账号首次打开 X 站点或主动刷新 Home
 - **THEN** 主内容栏 SHALL 显示 Home 动态、帖子作者与文本、可用的图片或视频媒体，并提供明确的加载、空、失败与继续加载状态
 
+#### Scenario: 桌面动态使用连续单列信息流
+- **WHEN** 用户在桌面宽度以信息流模式浏览 Home 或 Following
+- **THEN** 页面 SHALL 按时间线顺序以完整内容宽度纵向排列帖子，帖子提供媒体时 SHALL 在对应帖子内显示媒体，且相邻帖子之间 SHALL 不出现由多列瀑布流留下的大块空白；用户仍可主动切换至瀑布流模式
+
+#### Scenario: 动态页顶栏操作
+- **WHEN** 已验证账号浏览可用的 X 动态
+- **THEN** 页面顶栏 SHALL 保留发现、发帖、刷新与更多菜单入口，并将操作置于一致的顶栏区域
+
 #### Scenario: 切换 Home 和 Following
 - **WHEN** 用户在 X 站内导航选择 Home 或 Following
 - **THEN** 主内容栏 SHALL 请求所选的对应动态流，保留帖子原有点赞状态，并允许刷新与继续加载

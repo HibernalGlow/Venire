@@ -1,0 +1,20 @@
+# Tasks
+
+## 1. 搜索操作与通用 UI
+
+- [ ] 1.1 为全局消息搜索和频道搜索增加可选“保存为气泡”回调及可访问按钮；添加中英双语文案，并运行 `flutter test --no-pub test/telegram_search_bubble_test.dart`（工作目录 `flutter/packages/venire_telegram_ui`）。
+
+## 2. Ptilo 气泡创建与恢复
+
+- [ ] 2.1 保存全局查询和频道查询时调用现有 workspace bubble 接口，验证查询范围、频道 ID、重复聚焦与本地持久化 metadata，运行 `flutter test --no-pub test/sites-platforms/ptilo_telegram_search_bubbles_test.dart`（工作目录 `vendor/ptilo/flutter`）。
+- [ ] 2.2 增加 Telegram 搜索气泡路由和启动参数，使全局及频道查询重新走既有授权与搜索流程；运行同一 Ptilo 搜索气泡测试并验证频道 ID 与 query 到达搜索入口。
+
+## 3. 集成验证与规格
+
+- [ ] 3.1 运行 `flutter analyze`（工作目录 `flutter/packages/venire_telegram_ui`）和 `flutter analyze`（工作目录 `vendor/ptilo/flutter`），再运行 `openspec validate add-ptilo-telegram-search-bubbles --strict`。
+- [ ] 3.2 将新 Requirement 与实现、widget 测试及 `openspec/ids.yaml` 对账；记录未执行真实 Telegram 登录后的手工视觉验证为 Needs Verification，不更新 Ptilo 迁移账本状态。
+
+## Out of Scope
+
+- 不运行或更新无关迁移账本，不标记 `screen.ptilo.telegram` 为 `VERIFIED`。
+- 未使用真实私人账号执行授权、频道读取或登录后实机截图；该运行时证据保持 Needs Verification。

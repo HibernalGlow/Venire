@@ -16,6 +16,7 @@
 - [x] 3.2 已验证账号默认进入 Home，支持 Following、刷新与分页，帖子卡片显示正文、作者和媒体并执行点赞/关注；page widget tests 覆盖成功、空、错误及未知动作结果并通过。
 - [x] 3.3 桌面保留 VenireSidebar 并采用 X 站内侧栏加主栏，搜索在主栏；360、400、1280 宽度与桌面切换测试此前通过，定向 Dart analyze 无问题。后续复验被并行修改的 `venire_window_chrome` 编译错误阻断（`nativeapi 0.6.3` 缺少 `Window.getId`）。
 - [x] 3.4 视频入口已接入共享 `VideoPageSurface`，X 播放进度与历史使用空操作存储；widget 测试确认来源 URL 与隔离存储。Flutter test runner 缺少 media_kit 原生依赖，真实解码播放仍待桌面实机验证。
+- [x] 3.5 信息流模式使用单列纵向帖子卡片，保留可选瀑布流模式；新增宽屏布局、帖子顺序、附件媒体与顶栏操作 widget 回归覆盖。
 
 ## 4. 集成与验收
 

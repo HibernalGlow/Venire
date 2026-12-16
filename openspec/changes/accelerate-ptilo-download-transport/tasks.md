@@ -18,10 +18,14 @@
 
 - [x] 4.1 增加首响应判定、四路分段写入、独立范围重试和完整性校验；本地 Range 服务与单元测试覆盖大文件重组、范围校验、瞬断恢复与 HTML 响应拒绝。
 
-## 5. 集成验证与规格同步
+## 5. 外部下载目标路径竞态修复
 
-- [ ] 5.1 已有传输 Rust 用例 11 项、缓存 Rust 用例 1 项、FRB 命中/缺失回退用例及 Flutter 图片缓存组件 15 项通过，相关 Dart 分析通过。新增 Retry-After HTTP-date 解析后复跑被并行修改导致的 `venire_twikit_adapter`/`venire_social_core` 类型不匹配阻断；全包格式检查也仍有并行改动中的 `workspace_registry.rs` 格式差异。
-- [ ] 5.2 `openspec validate --specs --strict` 通过，新增稳定 ID 保持 `unknown`，子模块分支为 `venire`。仓库根 `openspec/ids.yaml` 基线已有 1123 行，本次工作区含并行变更为 1160 行，超过根仓单文件 1000 行约束，需后续在不破坏单一稳定 ID 注册表的前提下处理。
+- [x] 5.1 停止共享状态队列为外部媒体下载重复创建任务，保留 Pixiv 队列行为；Flutter 回归测试验证已初始化共享状态时仍由 Rust 下载队列接管外部任务。
+
+## 6. 集成验证与规格同步
+
+- [ ] 6.1 已有传输 Rust 用例 11 项、缓存 Rust 用例 1 项、FRB 命中/缺失回退用例及 Flutter 图片缓存组件 15 项通过，相关 Dart 分析通过。新增 Retry-After HTTP-date 解析后复跑被并行修改导致的 `venire_twikit_adapter`/`venire_social_core` 类型不匹配阻断；全包格式检查也仍有并行改动中的 `workspace_registry.rs` 格式差异。
+- [ ] 6.2 `openspec validate --specs --strict` 通过，新增稳定 ID 保持 `unknown`，子模块分支为 `venire`。仓库根 `openspec/ids.yaml` 基线已有 1123 行，本次工作区含并行变更为 1160 行，超过根仓单文件 1000 行约束，需后续在不破坏单一稳定 ID 注册表的前提下处理。
 
 ## Workflow follow-up
 
