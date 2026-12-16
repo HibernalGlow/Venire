@@ -14,7 +14,7 @@ import 'rust/frb_generated.dart';
 /// Host bootstrap result returned by Android/platform hosts before first FRB call.
 typedef PtiloFrbHostBootstrap = ({String cacheDir, String? storageSpec});
 
-/// Dual-mode FRB 2.12.0 transport for the unified Ptilo Rust engine:
+/// Dual-mode FRB 2.13.0 transport for the unified Ptilo Rust engine:
 /// - **Direct Mode** (`fetchImageDirect` / `prefetchImagesDirect`): zero-JSON typed async FRB
 ///   fast-path for high-concurrency Discover/Feed image loading and batch prefetch.
 /// - **Async RPC Mode** (`invoke`): true async JSON-RPC dispatched natively on FRB's Tokio
@@ -48,7 +48,8 @@ final class PtiloRustFrbTransport implements PtiloCoreTransport {
     required bool ok,
     String? errorCode,
     String? errorMessage,
-  })? onRpcTelemetry;
+  })?
+  onRpcTelemetry;
 
   String? _imageCacheDirectory;
   bool _connected = false;
@@ -62,7 +63,7 @@ final class PtiloRustFrbTransport implements PtiloCoreTransport {
   }
 
   @override
-  String get transportName => 'rust-frb-2.12.0';
+  String get transportName => 'rust-frb-2.13.0';
 
   @override
   bool get isConnected => _connected;
@@ -236,7 +237,9 @@ final class PtiloRustFrbTransport implements PtiloCoreTransport {
         method: method,
         paramsJson: jsonEncode(rpcParams),
       );
-      final decoded = method == 'telegram.messages.image'
+      final decoded =
+          method == 'telegram.messages.image' ||
+              method == 'telegram.chats.photo'
           ? await decodeTelegramImageResponse(raw)
           : jsonDecode(raw);
       if (decoded is Map<String, Object?> && decoded['ok'] == false) {
@@ -287,11 +290,7 @@ final class PtiloRustFrbTransport implements PtiloCoreTransport {
         id: id,
         ok: false,
         backend: transportName,
-        error: PtiloBridgeError(
-          code: code,
-          message: message,
-          retryable: false,
-        ),
+        error: PtiloBridgeError(code: code, message: message, retryable: false),
       );
     }
   }

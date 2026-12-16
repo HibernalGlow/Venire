@@ -52,7 +52,7 @@ void main() {
       final queried = await transport.invoke('pool.query', {
         'poolId': saved['poolId'],
       });
-      expect(queried.backend, 'rust-frb-2.12.0');
+      expect(queried.backend, 'rust-frb-2.13.0');
       expect((queried.result as Map)['nativeIds'], ['41', '12']);
       const gel = 'https://gelbooru.com/';
       const dan = 'https://danbooru.donmai.us/';
@@ -65,6 +65,46 @@ void main() {
         mediaHeaders: const {'Referer': gel},
       );
       expect(await File(single['destFilePath'] as String).readAsBytes(), [
+        1,
+        2,
+        3,
+        4,
+      ]);
+      final cacheRoot = Directory(
+        '${Directory.systemTemp.path}${Platform.pathSeparator}ptilo-image-cache',
+      );
+      await cacheRoot.create(recursive: true);
+      final cachedImage = File(
+        '${cacheRoot.path}${Platform.pathSeparator}frb-cache-${DateTime.now().microsecondsSinceEpoch}.png',
+      );
+      await cachedImage.writeAsBytes([9, 8, 7, 6]);
+      final reused = await client.enqueueAndExecuteExternalDownload(
+        sourceId: 'gelbooru',
+        nativeId: 'cached-42',
+        title: 'cached test',
+        mediaUrl: '$base/cache.jpg',
+        rootDir: root.path,
+        mediaHeaders: const {'Referer': gel},
+        existingCachePath: cachedImage.path,
+      );
+      expect(reused['cacheReused'], true);
+      expect(await File(reused['destFilePath'] as String).readAsBytes(), [
+        9,
+        8,
+        7,
+        6,
+      ]);
+      final cacheMiss = await client.enqueueAndExecuteExternalDownload(
+        sourceId: 'gelbooru',
+        nativeId: 'cache-miss-43',
+        title: 'cache miss test',
+        mediaUrl: '$base/cache-miss.jpg',
+        rootDir: root.path,
+        mediaHeaders: const {'Referer': gel},
+        existingCachePath: '${cachedImage.path}.missing',
+      );
+      expect(cacheMiss['cacheReused'], false);
+      expect(await File(cacheMiss['destFilePath'] as String).readAsBytes(), [
         1,
         2,
         3,
@@ -90,7 +130,13 @@ void main() {
       await transport.disconnect();
       final resumed = await client.executeBulkDownloadBatchRust(maxTasks: 1);
       expect(resumed['completed'], 1);
-      expect(received, {'/41.jpg': gel, '/12.jpg': gel, '/11.jpg': dan});
+      expect(received, {
+        '/41.jpg': gel,
+        '/12.jpg': gel,
+        '/11.jpg': dan,
+        '/cache-miss.jpg': gel,
+      });
+      await cachedImage.delete();
     },
     skip: library == null || database == null || File(database).existsSync()
         ? 'Set PTILO_RUST_LIB and a fresh disposable PTILO_RUST_DB_PATH'

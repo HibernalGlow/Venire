@@ -64,26 +64,31 @@ void main() {
     },
   );
 
-  test('image payload decodes to binary and preserves server errors', () async {
-    expect(
-      await decodeTelegramImageResponse('{"ok":true,"data":{"bytes":"AP8B"}}'),
-      {
-        'ok': true,
-        'data': {
-          'bytes': [0, 255, 1],
+  test(
+    'private photo payload decodes to binary and preserves server errors',
+    () async {
+      expect(
+        await decodeTelegramImageResponse(
+          '{"ok":true,"data":{"bytes":"AP8B"}}',
+        ),
+        {
+          'ok': true,
+          'data': {
+            'bytes': [0, 255, 1],
+          },
         },
-      },
-    );
-    expect(
-      await decodeTelegramImageResponse(
-        '{"ok":false,"error":{"code":"RATE_LIMITED"}}',
-      ),
-      {
-        'ok': false,
-        'error': {'code': 'RATE_LIMITED'},
-      },
-    );
-  });
+      );
+      expect(
+        await decodeTelegramImageResponse(
+          '{"ok":false,"error":{"code":"RATE_LIMITED"}}',
+        ),
+        {
+          'ok': false,
+          'error': {'code': 'RATE_LIMITED'},
+        },
+      );
+    },
+  );
 
   final library = Platform.environment['PTILO_RUST_LIB'];
   test('generated async FRB forwards all Telegram methods to isolated Rust storage', () async {
@@ -121,6 +126,7 @@ void main() {
     for (final call in [
       () => client.telegramChats(),
       () => client.telegramSearchChats('fixture'),
+      () => client.telegramChatPhoto(-17),
       () => client.telegramSearchMessages('fixture', chatId: -17),
       () => client.telegramHistory(-17, beforeMessageId: 10),
       () => client.telegramMessageImage(-1000000000007, 9, full: false),
