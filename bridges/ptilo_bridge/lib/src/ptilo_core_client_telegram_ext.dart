@@ -52,6 +52,20 @@ extension PtiloCoreClientTelegramExt on PtiloCoreClient {
   Future<Map<String, Object?>> telegramResolveUsername(String username) =>
       _telegram('chats.resolve', {'username': username});
 
+  Future<({Uint8List? bytes, String? path, bool cached})>
+  telegramChatPhotoMedia(int chatId) async {
+    final data = await _telegram('chats.photo', {'chatId': chatId});
+    final rawBytes = data['bytes'];
+    final bytes = rawBytes is Uint8List && rawBytes.isNotEmpty
+        ? rawBytes
+        : null;
+    final rawPath = data['path'];
+    final path = rawPath is String && rawPath.trim().isNotEmpty
+        ? rawPath.trim()
+        : null;
+    return (bytes: bytes, path: path, cached: data['cached'] == true);
+  }
+
   Future<Uint8List?> telegramChatPhoto(int chatId) async {
     final data = await _telegram('chats.photo', {'chatId': chatId});
     final bytes = data['bytes'];
@@ -98,6 +112,34 @@ extension PtiloCoreClientTelegramExt on PtiloCoreClient {
     if (limit != null) 'limit': limit,
   });
 
+  Future<({Uint8List? bytes, String? path, bool cached})>
+  telegramMessageImageMedia(
+    int chatId,
+    int messageId, {
+    required bool full,
+  }) async {
+    final data = await _telegram('messages.image', {
+      'chatId': chatId,
+      'messageId': messageId,
+      'full': full,
+    });
+    final rawBytes = data['bytes'];
+    final bytes = rawBytes is Uint8List && rawBytes.isNotEmpty
+        ? rawBytes
+        : null;
+    final rawPath = data['path'];
+    final path = rawPath is String && rawPath.trim().isNotEmpty
+        ? rawPath.trim()
+        : null;
+    if (bytes == null && path == null) {
+      throw const PtiloBridgeError(
+        code: 'TELEGRAM_INVALID_RESPONSE',
+        message: 'Image unavailable',
+      );
+    }
+    return (bytes: bytes, path: path, cached: data['cached'] == true);
+  }
+
   Future<Uint8List> telegramMessageImage(
     int chatId,
     int messageId, {
@@ -121,13 +163,12 @@ extension PtiloCoreClientTelegramExt on PtiloCoreClient {
     int messageId, {
     String? title,
     String? rootDir,
-  }) =>
-      _telegram('messages.download', {
-        'chatId': chatId,
-        'messageId': messageId,
-        if (title != null && title.trim().isNotEmpty) 'title': title,
-        if (rootDir != null && rootDir.trim().isNotEmpty) 'rootDir': rootDir,
-      });
+  }) => _telegram('messages.download', {
+    'chatId': chatId,
+    'messageId': messageId,
+    if (title != null && title.trim().isNotEmpty) 'title': title,
+    if (rootDir != null && rootDir.trim().isNotEmpty) 'rootDir': rootDir,
+  });
 
   Future<({String id, String url})> telegramOpenVideo(
     int chatId,
@@ -184,10 +225,7 @@ extension PtiloCoreClientTelegramExt on PtiloCoreClient {
   Future<Map<String, Object?>> telegramDeleteMessage(
     int chatId,
     int messageId,
-  ) => _telegram('messages.delete', {
-    'chatId': chatId,
-    'messageId': messageId,
-  });
+  ) => _telegram('messages.delete', {'chatId': chatId, 'messageId': messageId});
 
   Future<Map<String, Object?>> telegramReactMessage(
     int chatId,

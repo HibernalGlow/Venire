@@ -323,13 +323,17 @@ final class PtiloRustFrbTransport implements PtiloCoreTransport {
   return (code: 'RUST_FRB_ERROR', message: error.toString());
 }
 
-/// Decode private image data outside the UI isolate. No URL or disk cache.
+/// Decode private image data outside the UI isolate while preserving local
+/// disk cache path metadata (`path`, `cached`).
 @visibleForTesting
 Future<Object?> decodeTelegramImageResponse(String raw) => Isolate.run(() {
   final response = jsonDecode(raw) as Map<String, Object?>;
   if (response['ok'] == true) {
     final data = response['data'] as Map<String, Object?>;
-    data['bytes'] = base64Decode(data['bytes'] as String);
+    final rawBytes = data['bytes'];
+    if (rawBytes is String && rawBytes.isNotEmpty) {
+      data['bytes'] = base64Decode(rawBytes);
+    }
   }
   return response;
 });

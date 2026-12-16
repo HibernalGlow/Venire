@@ -8,6 +8,7 @@ import '../telegram_ui_models.dart';
 import '../telegram_ui_strings.dart';
 
 part 'telegram_conversation_widgets_part.dart';
+part 'telegram_rich_text_part.dart';
 part 'telegram_conversation_history_part.dart';
 part 'telegram_conversation_actions_part.dart';
 
@@ -75,6 +76,8 @@ class TelegramConversationPane extends StatefulWidget {
     this.typingIndicatorLabel,
     this.typingIndicatorAvatarLabel,
     this.showJumpToBottomOverride,
+    this.linkAppearance = const TelegramLinkAppearance(),
+    this.highlightedMessageId,
     this.strings,
   });
 
@@ -131,6 +134,8 @@ class TelegramConversationPane extends StatefulWidget {
   final String? typingIndicatorLabel;
   final String? typingIndicatorAvatarLabel;
   final bool? showJumpToBottomOverride;
+  final TelegramLinkAppearance linkAppearance;
+  final int? highlightedMessageId;
   final TelegramUiStrings? strings;
 
   @override
@@ -326,6 +331,33 @@ class _TelegramConversationPaneState extends State<TelegramConversationPane> {
                                     final searchQuery = value.text.trim();
                                     if (searchQuery.isEmpty) {
                                       return const SizedBox.shrink();
+                                    }
+                                    if (widget.wide) {
+                                      return Padding(
+                                        padding: const EdgeInsets.only(left: 8),
+                                        child: FilledButton.tonalIcon(
+                                          key: const ValueKey(
+                                            'telegram-save-search-bubble',
+                                          ),
+                                          onPressed: () =>
+                                              widget.onSaveSearchAsBubble!(
+                                                searchQuery,
+                                                widget.chat,
+                                              ),
+                                          style: FilledButton.styleFrom(
+                                            shape: VenireShapeTokens.pillShape,
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 14,
+                                              vertical: 10,
+                                            ),
+                                          ),
+                                          icon: const Icon(
+                                            Icons.bookmark_add_outlined,
+                                            size: 18,
+                                          ),
+                                          label: Text(s.saveSearchAsBubble),
+                                        ),
+                                      );
                                     }
                                     return Padding(
                                       padding: const EdgeInsets.only(left: 4),

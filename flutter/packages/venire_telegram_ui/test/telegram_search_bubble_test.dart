@@ -168,4 +168,63 @@ void main() {
     expect(savedChat?.id, -10071);
     expect(savedChat?.kind, TelegramChatKind.forum);
   });
+
+  testWidgets('wide group search shows labeled save-as-bubble button', (
+    tester,
+  ) async {
+    final search = TextEditingController(text: 'kisaki');
+    final draft = TextEditingController();
+    final scroll = ScrollController();
+    addTearDown(search.dispose);
+    addTearDown(draft.dispose);
+    addTearDown(scroll.dispose);
+    const group = TelegramChatItem(
+      id: -10088,
+      title: 'Discussion group',
+      kind: TelegramChatKind.group,
+    );
+    String? savedQuery;
+    TelegramChatItem? savedChat;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TelegramConversationPane(
+            chat: group,
+            messages: const [],
+            wide: true,
+            searching: true,
+            searchController: search,
+            draftController: draft,
+            scrollController: scroll,
+            busy: false,
+            sending: false,
+            hasOlder: false,
+            error: null,
+            sendError: null,
+            query: search.text,
+            onToggleSearch: () {},
+            onSubmitSearch: () {},
+            onRefresh: () {},
+            onLoadOlder: () {},
+            onSend: () {},
+            onDraftChanged: (_) {},
+            onOpenWork: (_, _) {},
+            onSaveSearchAsBubble: (query, chat) {
+              savedQuery = query;
+              savedChat = chat;
+            },
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byKey(saveBubbleKey), findsOneWidget);
+    expect(find.text('Save search as bubble'), findsOneWidget);
+    await tester.tap(find.byKey(saveBubbleKey));
+
+    expect(savedQuery, 'kisaki');
+    expect(savedChat?.id, -10088);
+    expect(savedChat?.kind, TelegramChatKind.group);
+  });
 }

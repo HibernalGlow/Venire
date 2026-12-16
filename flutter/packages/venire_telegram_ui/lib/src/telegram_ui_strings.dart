@@ -23,6 +23,8 @@ class TelegramUiStrings {
     required this.findChats,
     required this.findMessages,
     required this.findInChat,
+    this.readerHandoffSearch = 'Open search results in Rossi',
+    this.readerHandoffArtist = 'Open media in Rossi',
     required this.chooseChat,
     required this.noChats,
     required this.noMessages,
@@ -126,6 +128,8 @@ class TelegramUiStrings {
   final String findChats;
   final String findMessages;
   final String findInChat;
+  final String readerHandoffSearch;
+  final String readerHandoffArtist;
   final String chooseChat;
   final String noChats;
   final String noMessages;
@@ -250,6 +254,8 @@ class TelegramUiStrings {
     findChats: 'Search chats',
     findMessages: 'Search messages',
     findInChat: 'Search in chat',
+    readerHandoffSearch: 'Open search results in Rossi',
+    readerHandoffArtist: 'Open media in Rossi',
     chooseChat: 'Select a chat to start reading',
     noChats: 'No chats yet',
     noMessages: 'No messages yet',
@@ -356,6 +362,8 @@ class TelegramUiStrings {
     findChats: '搜索会话',
     findMessages: '搜索消息',
     findInChat: '在会话中搜索',
+    readerHandoffSearch: '将搜索结果移交给 Rossi',
+    readerHandoffArtist: '将媒体移交给 Rossi',
     chooseChat: '选择一个会话开始浏览',
     noChats: '暂无会话',
     noMessages: '暂无消息',

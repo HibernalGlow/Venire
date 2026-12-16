@@ -234,5 +234,87 @@ void main() {
         expect(openedUrls.length, 2);
       },
     );
+
+    testWidgets(
+      'disguised text_url opens Pingogram confirmation dialog & custom pill/hidden style works',
+      (tester) async {
+        final openedUrls = <String>[];
+        final chat = const TelegramChatItem(
+          id: 7,
+          title: 'Design Channel',
+          kind: TelegramChatKind.channel,
+        );
+        final msg = TelegramMessageItem(
+          id: 701,
+          chatId: 7,
+          sentAtMs: DateTime.utc(2026, 4, 15, 11, 0).millisecondsSinceEpoch,
+          text: 'Read release notes now',
+          entities: [
+            TelegramTextEntity(
+              kind: TelegramTextEntityKind.textUrl,
+              offset: 5,
+              length: 13,
+              url: sampleExternalUrl,
+            ),
+          ],
+          linkPreview: TelegramLinkPreview(
+            siteName: 'Example Docs',
+            title: 'Hidden Preview Title',
+            url: sampleWikiUrl,
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: TelegramConversationPane(
+                chat: chat,
+                messages: [msg],
+                wide: true,
+                searching: false,
+                searchController: TextEditingController(),
+                draftController: TextEditingController(),
+                scrollController: ScrollController(),
+                busy: false,
+                sending: false,
+                hasOlder: false,
+                error: null,
+                sendError: null,
+                query: '',
+                onToggleSearch: () {},
+                onSubmitSearch: () {},
+                onRefresh: () {},
+                onLoadOlder: () {},
+                onSend: () {},
+                onDraftChanged: (_) {},
+                onOpenWork: (_, _) {},
+                onOpenLink: openedUrls.add,
+                highlightedMessageId: 701,
+                linkAppearance: const TelegramLinkAppearance(
+                  linkStyle: TelegramLinkDisplayStyle.pill,
+                  previewStyle: TelegramLinkPreviewStyle.hidden,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Pill style renders inline link icon and preview card is hidden.
+        expect(find.byIcon(Icons.link_rounded), findsOneWidget);
+        expect(find.text('Hidden Preview Title'), findsNothing);
+
+        // Tapping disguised text_url opens confirmation dialog with full URL.
+        await tester.tap(find.text('release notes'));
+        await tester.pumpAndSettle();
+        expect(find.text(sampleExternalUrl), findsOneWidget);
+        expect(openedUrls, isEmpty);
+
+        // Confirming in dialog triggers onOpenLink with the real URL.
+        await tester.tap(find.text('Open link'));
+        await tester.pumpAndSettle();
+        expect(openedUrls, [sampleExternalUrl]);
+      },
+    );
   });
 }

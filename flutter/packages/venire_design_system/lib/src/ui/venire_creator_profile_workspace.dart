@@ -21,6 +21,7 @@ class VenireCreatorProfileWorkspace extends StatelessWidget {
 
   final Widget topBar;
   final Widget? profileHeader;
+
   /// Optional site-provided actions for the current creator's content.
   /// The shared workspace keeps the action's behavior and domain model opaque.
   final Widget? profileActions;

@@ -159,9 +159,7 @@ class _TelegramChatListPaneState extends State<TelegramChatListPane> {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
-    if (_searchOpen || widget.messagesMode) {
-      return _buildSearchView(context, s, scheme, textTheme);
-    }
+    final showSearch = _searchOpen || widget.messagesMode;
 
     final archivedChats = widget.chats.where((c) => c.archived).toList();
     final activePool = _showArchived
@@ -185,7 +183,7 @@ class _TelegramChatListPaneState extends State<TelegramChatListPane> {
         .where((c) => c.unreadMentionCount > 0)
         .fold<int>(0, (sum, c) => sum + c.unreadMentionCount);
 
-    return ColoredBox(
+    final chatListView = ColoredBox(
       color: scheme.surfaceContainer,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -230,6 +228,20 @@ class _TelegramChatListPaneState extends State<TelegramChatListPane> {
           ),
         ],
       ),
+    );
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Offstage(
+          offstage: showSearch,
+          child: ExcludeFocus(excluding: showSearch, child: chatListView),
+        ),
+        if (showSearch)
+          Positioned.fill(
+            child: _buildSearchView(context, s, scheme, textTheme),
+          ),
+      ],
     );
   }
 

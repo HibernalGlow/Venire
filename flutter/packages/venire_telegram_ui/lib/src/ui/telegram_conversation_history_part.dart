@@ -174,6 +174,7 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
             : (replyTarget?.text.isNotEmpty == true ? replyTarget!.text : null);
         final reactions = _reactionsFor(item);
 
+        final isHighlighted = widget.highlightedMessageId == item.id;
         final bubble = GestureDetector(
           onSecondaryTapUp: (_) =>
               _showMessageActions(context, s, item, openWork),
@@ -184,9 +185,11 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
           maxWidth: isChannelPost
               ? (widget.wide ? 580 : 376)
               : (widget.wide ? 540 : 326),
-          highlightBorderColor: item.mentionsMe
-              ? scheme.primary.withValues(alpha: 0.72)
-              : null,
+          highlightBorderColor: isHighlighted
+              ? scheme.primary
+              : (item.mentionsMe
+                    ? scheme.primary.withValues(alpha: 0.72)
+                    : null),
           onTap: item.isMediaWork ? openWork : null,
           onLongPress: () => _showMessageActions(context, s, item, openWork),
           child: Column(
@@ -238,6 +241,8 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
               if (item.text.isNotEmpty)
                 TelegramRichText(
                   text: item.text,
+                  entities: item.entities,
+                  linkAppearance: widget.linkAppearance,
                   style: (textTheme.bodyLarge ?? const TextStyle(fontSize: 15))
                       .copyWith(color: bubbleColors.onContainer, height: 1.35),
                   accentColor: bubbleColors.accent,
@@ -246,7 +251,16 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
                     widget.searchController.text = '#$tag';
                     widget.onSubmitSearch();
                   },
-                  onTapLink: widget.onOpenLink,
+                  onTapLinkDetailed: (url, {isTextUrl = false, label}) =>
+                      _handleLinkTap(
+                        context,
+                        s,
+                        url,
+                        isTextUrl: isTextUrl,
+                        label: label,
+                      ),
+                  onSecondaryTapLink: (url) =>
+                      _showLinkActionSheet(context, s, url),
                   onTapMention: widget.onTapMention,
                 )
               else if (!item.isMediaWork && item.document == null)
@@ -256,14 +270,28 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
                     color: bubbleColors.secondaryContent,
                   ),
                 ),
-              if (item.linkPreview != null) ...[
+              if (item.linkPreview != null &&
+                  widget.linkAppearance.previewStyle !=
+                      TelegramLinkPreviewStyle.hidden) ...[
                 const SizedBox(height: 8),
                 _LinkPreviewCard(
                   preview: item.linkPreview!,
                   colors: bubbleColors,
+                  appearance: widget.linkAppearance,
                   onTap: item.linkPreview!.url == null
                       ? null
-                      : () => widget.onOpenLink?.call(item.linkPreview!.url!),
+                      : () => _handleLinkTap(
+                            context,
+                            s,
+                            item.linkPreview!.url!,
+                          ),
+                  onSecondaryTap: item.linkPreview!.url == null
+                      ? null
+                      : () => _showLinkActionSheet(
+                            context,
+                            s,
+                            item.linkPreview!.url!,
+                          ),
                 ),
               ],
               const SizedBox(height: 4),
@@ -810,6 +838,8 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
                   if (item.text.isNotEmpty)
                     TelegramRichText(
                       text: item.text,
+                      entities: item.entities,
+                      linkAppearance: widget.linkAppearance,
                       style:
                           textTheme.bodyMedium ?? const TextStyle(fontSize: 14),
                       accentColor: scheme.primary,
@@ -817,7 +847,16 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
                         alpha: 0.65,
                       ),
                       onTapTag: searchTag,
-                      onTapLink: widget.onOpenLink,
+                      onTapLinkDetailed: (url, {isTextUrl = false, label}) =>
+                          _handleLinkTap(
+                            context,
+                            s,
+                            url,
+                            isTextUrl: isTextUrl,
+                            label: label,
+                          ),
+                      onSecondaryTapLink: (url) =>
+                          _showLinkActionSheet(context, s, url),
                       onTapMention: widget.onTapMention,
                     ),
                   if (item.tags.isNotEmpty) ...[
