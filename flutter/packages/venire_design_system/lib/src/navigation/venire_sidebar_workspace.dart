@@ -12,6 +12,10 @@ class VenireSidebarWorkspaceItem {
     this.accentColor,
     this.pinned = false,
     this.leading,
+    this.onEdit,
+    this.editTooltip,
+    this.onOpenInNewWindow,
+    this.openInNewWindowTooltip,
   });
 
   final String id;
@@ -22,6 +26,18 @@ class VenireSidebarWorkspaceItem {
   final Color? accentColor;
   final bool pinned;
   final Widget? leading;
+
+  /// Optional secondary action shown beside the workspace card's select affordance.
+  final VoidCallback? onEdit;
+
+  /// Tooltip for [onEdit], supplied by the owning feature for localization.
+  final String? editTooltip;
+
+  /// Optional per-workspace action for hosts that support window instances.
+  final VoidCallback? onOpenInNewWindow;
+
+  /// Tooltip for [onOpenInNewWindow], supplied by the owning feature.
+  final String? openInNewWindowTooltip;
 }
 
 /// [VenireSidebar] 原生工作空间切换与快捷条配置（融合 Arc 工作空间切换与 M3E 侧栏几何）。

@@ -68,35 +68,37 @@ Future<VenireWorkspaceSwitcherResult?> showVenireWorkspaceSwitcher(
       (MediaQuery.disableAnimationsOf(context) ||
           VenireMotionScope.isOff(context));
 
-  return Navigator.of(context, rootNavigator: true)
-      .push<VenireWorkspaceSwitcherResult>(
-        PageRouteBuilder<VenireWorkspaceSwitcherResult>(
-          opaque: false,
-          barrierDismissible: true,
-          barrierColor: Colors.transparent,
-          transitionDuration: effectiveReduceMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 300),
-          reverseTransitionDuration: effectiveReduceMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 220),
-          pageBuilder: (routeContext, animation, secondaryAnimation) {
-            return _VenireExpressiveWorkspaceStage(
-              workspaces: workspaces,
-              activeWorkspaceId: activeWorkspaceId,
-              initialMode: initialMode,
-              anchorRect: anchorRect,
-              menuTitle: menuTitle,
-              manageLabel: manageLabel,
-              currentBadgeLabel: currentBadgeLabel,
-              showManageAction: showManageAction,
-              activeLeading: activeLeading,
-              routeAnimation: animation,
-              reduceMotion: effectiveReduceMotion,
-            );
-          },
-        ),
-      );
+  return Navigator.of(
+    context,
+    rootNavigator: true,
+  ).push<VenireWorkspaceSwitcherResult>(
+    PageRouteBuilder<VenireWorkspaceSwitcherResult>(
+      opaque: false,
+      barrierDismissible: true,
+      barrierColor: Colors.transparent,
+      transitionDuration: effectiveReduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 300),
+      reverseTransitionDuration: effectiveReduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      pageBuilder: (routeContext, animation, secondaryAnimation) {
+        return _VenireExpressiveWorkspaceStage(
+          workspaces: workspaces,
+          activeWorkspaceId: activeWorkspaceId,
+          initialMode: initialMode,
+          anchorRect: anchorRect,
+          menuTitle: menuTitle,
+          manageLabel: manageLabel,
+          currentBadgeLabel: currentBadgeLabel,
+          showManageAction: showManageAction,
+          activeLeading: activeLeading,
+          routeAnimation: animation,
+          reduceMotion: effectiveReduceMotion,
+        );
+      },
+    ),
+  );
 }
 
 class _VenireExpressiveWorkspaceStage extends StatefulWidget {
@@ -290,6 +292,13 @@ class _VenireExpressiveWorkspaceStageState
       return KeyEventResult.handled;
     }
 
+    // Let focused controls such as the optional open-in-new-window action
+    // receive Enter/Space and arrow keys. The stage shortcuts apply while the
+    // stage itself or its search field owns keyboard focus.
+    if (!_focusNode.hasPrimaryFocus && !_searchFocusNode.hasFocus) {
+      return KeyEventResult.ignored;
+    }
+
     final visible = _visibleWorkspaces;
     if (visible.isEmpty) return KeyEventResult.ignored;
     final currentIdx = visible.indexWhere((w) => w.id == _focusedWorkspaceId);
@@ -418,13 +427,14 @@ class _VenireExpressiveWorkspaceStageState
                     widget.menuTitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: (isLandscape
-                            ? textTheme.headlineMedium
-                            : textTheme.headlineSmall)
-                        ?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.5,
-                        ),
+                    style:
+                        (isLandscape
+                                ? textTheme.headlineMedium
+                                : textTheme.headlineSmall)
+                            ?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.5,
+                            ),
                   ),
                 ),
                 const SizedBox(width: 10),

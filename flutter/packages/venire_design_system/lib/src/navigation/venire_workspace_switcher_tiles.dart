@@ -17,6 +17,28 @@ Glyph _glyphForWorkspaceCategory(String category) {
   return AppGlyphs.compass;
 }
 
+Widget _workspaceEditButton(VenireSidebarWorkspaceItem item) {
+  final onEdit = item.onEdit;
+  if (onEdit == null) return const SizedBox.shrink();
+  return IconButton(
+    key: ValueKey('venire_sidebar_ws_edit_${item.id}'),
+    tooltip: item.editTooltip ?? '编辑',
+    onPressed: onEdit,
+    icon: const GlyphIcon(AppGlyphs.edit, size: 18),
+  );
+}
+
+Widget _workspaceOpenInNewWindowButton(VenireSidebarWorkspaceItem item) {
+  final onOpen = item.onOpenInNewWindow;
+  if (onOpen == null) return const SizedBox.shrink();
+  return IconButton(
+    key: ValueKey('venire_sidebar_ws_open_window_${item.id}'),
+    tooltip: item.openInNewWindowTooltip ?? '在新窗口打开',
+    onPressed: onOpen,
+    icon: const Icon(Icons.open_in_new_rounded, size: 18),
+  );
+}
+
 /// Asymmetric Hero Spotlight Card for the active workspace (5/12 width).
 /// Uses an oversized tonal M3E polygon watermark and editorial typography.
 class _ExpressiveHeroWorkspaceCard extends StatelessWidget {
@@ -58,10 +80,7 @@ class _ExpressiveHeroWorkspaceCard extends StatelessWidget {
     final watermarkShape = resolveWorkspaceShapeKind(item.id, index);
 
     final shape = VenireShapes.allShape(32).copyWith(
-      side: BorderSide(
-        width: isCurrent ? 1.5 : 1.0,
-        color: tonal.outline,
-      ),
+      side: BorderSide(width: isCurrent ? 1.5 : 1.0, color: tonal.outline),
     );
 
     return MouseRegion(
@@ -194,6 +213,12 @@ class _ExpressiveHeroWorkspaceCard extends StatelessWidget {
                               ],
                             ),
                           ),
+                          if (item.onEdit != null ||
+                              item.onOpenInNewWindow != null) ...[
+                            const Spacer(),
+                            _workspaceEditButton(item),
+                            _workspaceOpenInNewWindowButton(item),
+                          ],
                         ],
                       ),
                     ],
@@ -250,10 +275,7 @@ class _ExpressiveFeaturedCompanionCard extends StatelessWidget {
 
     final radius = isCurrent || isFocused ? 28.0 : 22.0;
     final shape = VenireShapes.allShape(radius).copyWith(
-      side: BorderSide(
-        width: isCurrent ? 1.4 : 1.0,
-        color: tonal.outline,
-      ),
+      side: BorderSide(width: isCurrent ? 1.4 : 1.0, color: tonal.outline),
     );
 
     return MouseRegion(
@@ -335,6 +357,8 @@ class _ExpressiveFeaturedCompanionCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 10),
+                        _workspaceEditButton(item),
+                        _workspaceOpenInNewWindowButton(item),
                         Container(
                           width: 34,
                           height: 34,
@@ -381,6 +405,8 @@ class _ExpressiveFeaturedCompanionCard extends StatelessWidget {
                                 fill: tonal.badgeFill,
                                 foreground: tonal.badgeForeground,
                               ),
+                            _workspaceEditButton(item),
+                            _workspaceOpenInNewWindowButton(item),
                           ],
                         ),
                         const SizedBox(height: 12),
@@ -456,10 +482,7 @@ class _ExpressiveCompactBentoCard extends StatelessWidget {
 
     final shape = VenireShapes.allShape(isCurrent || isFocused ? 26 : 20)
         .copyWith(
-          side: BorderSide(
-            width: isCurrent ? 1.4 : 1.0,
-            color: tonal.outline,
-          ),
+          side: BorderSide(width: isCurrent ? 1.4 : 1.0, color: tonal.outline),
         );
 
     return MouseRegion(
@@ -515,6 +538,8 @@ class _ExpressiveCompactBentoCard extends StatelessWidget {
                                 foreground: tonal.badgeForeground,
                               ),
                             ],
+                            _workspaceEditButton(item),
+                            _workspaceOpenInNewWindowButton(item),
                           ],
                         ),
                         if (item.subtitle.isNotEmpty) ...[
@@ -648,9 +673,7 @@ class _ExpressiveCategoryFilterPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final fg = selected
-        ? scheme.onSecondaryContainer
-        : scheme.onSurfaceVariant;
+    final fg = selected ? scheme.onSecondaryContainer : scheme.onSurfaceVariant;
 
     return Material(
       key: ValueKey('venire_ws_filter_$label'),
@@ -779,15 +802,16 @@ class _ExpressiveGroupedRow extends StatelessWidget {
                           '${item.name}${item.pinned ? ' ★' : ''}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: (compact
-                                  ? textTheme.bodyLarge
-                                  : textTheme.titleMedium)
-                              ?.copyWith(
-                                fontWeight: isCurrent
-                                    ? FontWeight.w800
-                                    : FontWeight.w600,
-                                color: tonal.onContainer,
-                              ),
+                          style:
+                              (compact
+                                      ? textTheme.bodyLarge
+                                      : textTheme.titleMedium)
+                                  ?.copyWith(
+                                    fontWeight: isCurrent
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                    color: tonal.onContainer,
+                                  ),
                         ),
                         if (item.subtitle.isNotEmpty) ...[
                           const SizedBox(height: 2),
@@ -810,14 +834,13 @@ class _ExpressiveGroupedRow extends StatelessWidget {
                       fill: tonal.badgeFill,
                       foreground: tonal.badgeForeground,
                     )
-                  else if (item.badgeText != null &&
-                      item.badgeText!.isNotEmpty)
+                  else if (item.badgeText != null && item.badgeText!.isNotEmpty)
                     _ExpressivePillBadge(
                       label: item.badgeText!,
                       fill: tonal.badgeFill,
                       foreground: tonal.badgeForeground,
                     )
-                  else if (!compact)
+                  else if (!compact && item.onEdit == null)
                     Container(
                       width: 32,
                       height: 32,
@@ -832,6 +855,23 @@ class _ExpressiveGroupedRow extends StatelessWidget {
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
+                  _workspaceEditButton(item),
+                  if (!compact && item.onEdit != null && !isCurrent)
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHighest,
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: GlyphIcon(
+                        AppGlyphs.chevronForward,
+                        size: 16,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  _workspaceOpenInNewWindowButton(item),
                 ],
               ),
             ),
@@ -860,10 +900,8 @@ class _ExpressivePillBadge extends StatelessWidget {
       decoration: ShapeDecoration(color: fill, shape: VenireShapes.pillShape),
       child: Text(
         label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: foreground,
-          fontWeight: FontWeight.w800,
-        ),
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: foreground, fontWeight: FontWeight.w800),
       ),
     );
   }

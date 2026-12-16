@@ -148,6 +148,128 @@ void main() {
     },
   );
 
+  testWidgets('workspace edit action runs without selecting its card', (
+    tester,
+  ) async {
+    String? editedId;
+    String? selectedId;
+    final workspaces = [
+      sampleWorkspaces.first,
+      VenireSidebarWorkspaceItem(
+        id: 'danbooru',
+        name: 'Danbooru',
+        iconText: 'DB',
+        badgeText: 'Booru',
+        onEdit: () => editedId = 'danbooru',
+        editTooltip: '编辑网络设置',
+      ),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: VenireTheme.build(
+          brightness: Brightness.light,
+          preset: VenirePalettePreset.ptiloSage,
+        ),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: FilledButton(
+                onPressed: () async {
+                  final result = await showVenireWorkspaceSwitcher(
+                    context,
+                    workspaces: workspaces,
+                    activeWorkspaceId: 'ptilo',
+                    initialMode: VenireWorkspaceSwitcherMode.compact,
+                    reduceMotion: true,
+                  );
+                  selectedId = result?.selectedWorkspaceId;
+                },
+                child: const Text('打开站点切换'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('打开站点切换'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('venire_sidebar_ws_edit_danbooru')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(editedId, 'danbooru');
+    expect(selectedId, isNull);
+    expect(
+      find.byKey(const ValueKey('venire_ws_compact_panel')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('mobile workspace edit action leaves the sheet open', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    String? editedId;
+    String? selectedId;
+    final workspaces = [
+      sampleWorkspaces.first,
+      VenireSidebarWorkspaceItem(
+        id: 'danbooru',
+        name: 'Danbooru',
+        iconText: 'DB',
+        badgeText: 'Booru',
+        onEdit: () => editedId = 'danbooru',
+        editTooltip: '编辑网络设置',
+      ),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: VenireTheme.build(
+          brightness: Brightness.light,
+          preset: VenirePalettePreset.ptiloSage,
+        ),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: FilledButton(
+                onPressed: () async {
+                  final result = await showVenireMobileWorkspaceSheet(
+                    context,
+                    workspaces: workspaces,
+                    activeWorkspaceId: 'ptilo',
+                  );
+                  selectedId = result?.selectedWorkspaceId;
+                },
+                child: const Text('打开移动站点切换'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('打开移动站点切换'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('venire_sidebar_ws_edit_danbooru')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(editedId, 'danbooru');
+    expect(selectedId, isNull);
+    expect(
+      find.byKey(const ValueKey('venire_mobile_workspace_sheet')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets(
     'VenireWorkspaceSwitcherWidget adapts across compact/wide/medium/expanded densities and switches directly',
     (tester) async {

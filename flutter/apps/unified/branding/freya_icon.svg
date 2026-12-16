@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Freya</title>
+
+  <!-- 底形：八瓣 Cookie（MD3 Expressive） -->
+  <path fill="#FFD8E4" d="
+    M460 256
+    C460 283 429.3 302.9 420.5 324.1
+    S419.3 381.2 400.3 400.3
+    S345.4 411.7 324.1 420.5
+    S283 460 256 460
+    S209.1 429.3 187.9 420.5
+    S130.8 419.3 111.8 400.3
+    S100.4 345.4 91.6 324.1
+    S52 283 52 256
+    S82.8 209.1 91.6 187.9
+    S92.7 130.8 111.8 111.8
+    S166.6 100.4 187.9 91.6
+    S229 52 256 52
+    S302.9 82.8 324.1 91.6
+    S381.2 92.7 400.3 111.8
+    S411.7 166.6 420.5 187.9
+    S460 229 460 256 Z"/>
+
+  <!-- 猎鹰羽衣：胶囊羽翼 -->
+  <g transform="translate(256 282)">
+    <!-- 外层 -->
+    <g fill="#F07A9B">
+      <rect x="-22" y="-118" width="44" height="118" rx="22" transform="rotate(-70)"/>
+      <rect x="-22" y="-118" width="44" height="118" rx="22" transform="rotate(70)"/>
+    </g>
+    <!-- 中层 -->
+    <g fill="#D23F6C">
+      <rect x="-22" y="-150" width="44" height="150" rx="22" transform="rotate(-44)"/>
+      <rect x="-22" y="-150" width="44" height="150" rx="22" transform="rotate(44)"/>
+    </g>
+    <!-- 内层 -->
+    <g fill="#9E1B4B">
+      <rect x="-22" y="-176" width="44" height="176" rx="22" transform="rotate(-18)"/>
+      <rect x="-22" y="-176" width="44" height="176" rx="22" transform="rotate(18)"/>
+    </g>
+    <!-- 羽轴高光 -->
+    <g stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="4" stroke-linecap="round">
+      <line x1="0" y1="-40" x2="0" y2="-124" transform="rotate(-44)"/>
+      <line x1="0" y1="-40" x2="0" y2="-124" transform="rotate(44)"/>
+      <line x1="0" y1="-40" x2="0" y2="-150" transform="rotate(-18)"/>
+      <line x1="0" y1="-40" x2="0" y2="-150" transform="rotate(18)"/>
+    </g>
+  </g>
+
+  <!-- 双翼交汇的胸针 -->
+  <circle cx="256" cy="282" r="26" fill="#FFB300"/>
+  <circle cx="256" cy="282" r="12" fill="#FFE08A"/>
+
+  <!-- 布里希嘉曼项链 -->
+  <path d="M353.7 271.6 A104 104 0 0 1 158.3 271.6"
+        fill="none" stroke="#B86E00" stroke-width="7" stroke-linecap="round"/>
+  <g fill="#FFB300">
+    <circle cx="346.1" cy="288"   r="12"/>
+    <circle cx="322.9" cy="315.7" r="12"/>
+    <circle cx="291.6" cy="333.7" r="12"/>
+    <circle cx="220.4" cy="333.7" r="12"/>
+    <circle cx="189.1" cy="315.7" r="12"/>
+    <circle cx="165.9" cy="288"   r="12"/>
+  </g>
+
+  <!-- 红金之泪 -->
+  <path fill="#F26B1D" d="
+    M256 336
+    C268 352 282 370 282 388
+    A26 26 0 0 1 230 388
+    C230 370 244 352 256 336 Z"/>
+  <ellipse cx="247" cy="386" rx="6" ry="10" fill="#FFFFFF" fill-opacity="0.55"
+           transform="rotate(-18 247 386)"/>
+
+  <!-- 星芒 -->
+  <path fill="#FFC53D" d="
+    M256 86
+    C259 104 264 109 282 112
+    C264 115 259 120 256 138
+    C253 120 248 115 230 112
+    C248 109 253 104 256 86 Z"/>
+</svg>

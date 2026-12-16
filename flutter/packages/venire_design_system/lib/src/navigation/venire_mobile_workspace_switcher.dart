@@ -11,6 +11,30 @@ import 'venire_sidebar.dart';
 import 'venire_workspace_emblem.dart';
 import 'venire_workspace_switcher_stage.dart';
 
+Widget _mobileWorkspaceEditButton(VenireSidebarWorkspaceItem workspace) {
+  final onEdit = workspace.onEdit;
+  if (onEdit == null) return const SizedBox.shrink();
+  return IconButton(
+    key: ValueKey('venire_sidebar_ws_edit_${workspace.id}'),
+    tooltip: workspace.editTooltip ?? '编辑',
+    onPressed: onEdit,
+    icon: const GlyphIcon(AppGlyphs.edit, size: 18),
+  );
+}
+
+Widget _mobileWorkspaceOpenInNewWindowButton(
+  VenireSidebarWorkspaceItem workspace,
+) {
+  final onOpen = workspace.onOpenInNewWindow;
+  if (onOpen == null) return const SizedBox.shrink();
+  return IconButton(
+    key: ValueKey('venire_mobile_ws_open_window_${workspace.id}'),
+    tooltip: workspace.openInNewWindowTooltip ?? '在新窗口打开',
+    onPressed: onOpen,
+    icon: const Icon(Icons.open_in_new_rounded, size: 18),
+  );
+}
+
 /// 移动端 Arc 风格 × Material 3 Expressive 站点切换按钮：
 /// - 紧邻悬浮底栏（`VenireDockAnchor.floatingBeside`）或嵌入通栏底栏右侧，单手拇指即达；
 /// - 单击打开轻量级 M3E 站点面板（零着色器、移动端零掉帧）；
@@ -320,9 +344,9 @@ class _VenireMobileWorkspaceSheet extends StatelessWidget {
                       if (showManageAction)
                         FilledButton.tonalIcon(
                           key: const ValueKey('venire_mobile_ws_sheet_manage'),
-                          onPressed: () => Navigator.of(context).pop(
-                            const VenireWorkspaceSwitcherResult.manage(),
-                          ),
+                          onPressed: () => Navigator.of(
+                            context,
+                          ).pop(const VenireWorkspaceSwitcherResult.manage()),
                           style: FilledButton.styleFrom(
                             visualDensity: VisualDensity.compact,
                             padding: const EdgeInsets.symmetric(
@@ -376,9 +400,8 @@ class _VenireMobileWorkspaceSheet extends StatelessWidget {
                       : null,
                   onTap: () {
                     HapticFeedback.selectionClick();
-                    Navigator.of(context).pop(
-                      VenireWorkspaceSwitcherResult.select(ws.id),
-                    );
+                    Navigator.of(context)
+                        .pop(VenireWorkspaceSwitcherResult.select(ws.id));
                   },
                 ),
               ),
@@ -403,9 +426,8 @@ class _VenireMobileWorkspaceSheet extends StatelessWidget {
             activeLeading: ws.id == activeWorkspaceId ? activeLeading : null,
             onTap: () {
               HapticFeedback.selectionClick();
-              Navigator.of(context).pop(
-                VenireWorkspaceSwitcherResult.select(ws.id),
-              );
+              Navigator.of(context)
+                  .pop(VenireWorkspaceSwitcherResult.select(ws.id));
             },
           ),
         ],
@@ -520,26 +542,41 @@ class _MobileBentoWorkspaceCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 10),
-              Text(
-                '${ws.name}${ws.pinned ? ' ★' : ''}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: textTheme.titleSmall?.copyWith(
-                  color: tonal.onContainer,
-                  fontWeight: isActive ? FontWeight.w800 : FontWeight.w700,
-                ),
-              ),
-              if (ws.subtitle.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Text(
-                  ws.subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${ws.name}${ws.pinned ? ' ★' : ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.titleSmall?.copyWith(
+                            color: tonal.onContainer,
+                            fontWeight: isActive
+                                ? FontWeight.w800
+                                : FontWeight.w700,
+                          ),
+                        ),
+                        if (ws.subtitle.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            ws.subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                  _mobileWorkspaceEditButton(ws),
+                  _mobileWorkspaceOpenInNewWindowButton(ws),
+                ],
+              ),
             ],
           ),
         ),
@@ -650,6 +687,8 @@ class _MobileGroupedWorkspaceRow extends StatelessWidget {
                     ),
                   ),
                 ),
+              _mobileWorkspaceEditButton(ws),
+              _mobileWorkspaceOpenInNewWindowButton(ws),
             ],
           ),
         ),
