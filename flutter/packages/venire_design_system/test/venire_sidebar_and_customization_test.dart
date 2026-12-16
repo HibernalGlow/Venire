@@ -543,7 +543,7 @@ void main() {
                   onLongPressToggle: () => longPressed = true,
                   onSecondaryTapToggle: () => secondaryTapped = true,
                   onCustomize: () => customTapped = true,
-                  customizeLabel: '定制导航',
+                  customizeLabel: '定制',
                   destinations: const [
                     ...glyphDestinations,
                     VenireSidebarDestination(
@@ -584,7 +584,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('venire_sidebar_action_hub')));
       expect(actionTapped, isTrue);
 
-      await tester.tap(find.byTooltip('定制导航'));
+      await tester.tap(find.byTooltip('定制'));
       expect(customTapped, isTrue);
 
       await tester.longPress(find.byKey(const ValueKey('sb_toggle')));
