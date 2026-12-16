@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-16
+goal: 让侧栏材质开关可连续启用和关闭，并即时反映持久化状态
+skip_specs: true
