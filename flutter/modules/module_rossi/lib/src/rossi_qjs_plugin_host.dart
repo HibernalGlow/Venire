@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:venire_source_contracts/venire_source_contracts.dart';
 import 'package:zephyr/src/rust/api/qjs.dart';
-import 'package:zephyr/src/rust/qjs.dart';
+import 'package:zephyr/src/rust/qjs/frb_types.dart';
 
 /// 将 Rossi 唯一的 `rquickjs` 运行时暴露为 [VenireQjsPluginHost]：
 /// Ptilo 与 Rossi 共享同一份 QuickJS 引擎、全局代理/DoH/ECH/TLS 策略与调试快照。
