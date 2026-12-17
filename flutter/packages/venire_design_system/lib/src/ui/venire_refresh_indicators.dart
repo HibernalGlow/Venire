@@ -65,7 +65,6 @@ class _VenireRefreshIndicatorVisualState
       duration: VenireEnergyTokens.recedeSettle,
       value: widget.phase == VenireRefreshVisualPhase.completed ? 1.0 : 0.0,
     );
-    _syncControllers(null);
   }
 
   @override
