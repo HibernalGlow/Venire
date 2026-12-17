@@ -1,0 +1,428 @@
+name: 独立版 APK 构建（Ptilo / Rossi）
+
+# 从 Venire 根 Pub 工作区编译独立版 Ptilo 或 Rossi 的 Android arm64 release APK。
+# 两条子仓 workflow 都不能独立完成该构建：
+#   - vendor/ptilo/flutter/pubspec.yaml 声明 `resolution: workspace`，只有根工作区能解析；
+#   - vendor/rossi/pubspec.yaml 通过 `../../flutter/packages/*` 路径依赖 Venire 共享包，
+#     其 rust/rossi_cli 还依赖 ../../../../core/venire_cli_core。
+# 因此由根仓库复用本 workflow，两个调用方分别 dispatch、可并行运行；产物 APK 统一
+# 上传到根仓库中按版本号命名的草稿 Release。
+on:
+  workflow_call:
+    inputs:
+      app:
+        description: "ptilo 或 rossi"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  id-token: write
+
+env:
+  # 与 unified-macos.yml 一致：CI 上不能落到本机的 /Volumes/BOX。
+  CARGO_TARGET_DIR: ${{ github.workspace }}/.cargo-target
+  CARGO_BUILD_JOBS: "2"
+  ROSSI_NATIVE_ASSETS_TARGET_DIR: ${{ github.workspace }}/.cargo-target/native-assets-hook
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+          submodules: false
+
+      - name: 拉取构建子模块
+        working-directory: .
+        run: |
+          set -euo pipefail
+          git submodule update --init --depth 1 vendor/rossi vendor/ptilo vendor/Night-Reader
+          git -C vendor/ptilo submodule update --init --depth 1 vendor/tgcli
+
+          test -f vendor/Night-Reader/third_party/xpath_selector/pubspec.yaml
+          test -f vendor/rossi/pubspec.yaml
+          test -f vendor/ptilo/rust/Cargo.toml \
+            || { echo "::error::vendor/ptilo 没拉下来，Rust fat 核心缺失"; exit 1; }
+          test -f vendor/ptilo/flutter/pubspec.yaml
+          echo "✅ vendor/rossi 就位：$(git -C vendor/rossi rev-parse --short HEAD)"
+          echo "✅ vendor/ptilo 就位：$(git -C vendor/ptilo rev-parse --short HEAD)"
+
+      - name: 释放磁盘空间
+        working-directory: .
+        run: |
+          sudo rm -rf /opt/hostedtoolcache /usr/local/lib/android /usr/share/dotnet /opt/codeql
+          sudo mkdir -p /usr/local/lib/android/sdk
+          sudo chown -R "$USER":"$USER" /usr/local/lib/android
+          docker system prune -a -f || true
+          sudo apt-get clean
+
+      - name: 安装编译依赖 (LLVM/Clang)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq llvm-dev libclang-dev clang
+
+      # 签名链路与 rossi / unified 同源：Infisical OIDC → 4 个环境变量 →
+      # prepare_signing_from_infisical.py → android/key.properties + Breeze-key.keystore。
+      - name: 从 Infisical 拉取签名密钥 (OIDC)
+        uses: Infisical/secrets-action@v1.0.9
+        with:
+          method: "oidc"
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID || 'eecb0a28-d6c3-4daf-b135-ec38f6f30bd1' }}
+          project-slug: ${{ vars.INFISICAL_PROJECT_SLUG || 'breeze-android-signing' }}
+          env-slug: ${{ vars.INFISICAL_ENV_SLUG || 'prod' }}
+          domain: "https://app.infisical.com"
+
+      - name: 写入 Android 签名材料
+        working-directory: vendor/rossi
+        run: |
+          python3 script/android/prepare_signing_from_infisical.py
+          if [ -f android/key.properties ] && grep -q '^keyAlias=' android/key.properties; then
+            echo "[standalone-apk] key.properties 可读 ⇒ release 用发布 key 签名"
+          else
+            echo "::error::未写出 key.properties，release 会回退 debug 签名"
+            exit 1
+          fi
+
+      - name: 设置 Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: "temurin"
+          java-version: "21"
+          cache: "gradle"
+
+      - name: 设置 Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: 安装 Android SDK Platform 37
+        run: yes | sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
+
+      - name: 读取 NDK 版本配置
+        id: ndk-config
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.app }}" = "ptilo" ]; then
+            GRADLE_FILE=vendor/ptilo/flutter/android/app/build.gradle.kts
+          else
+            GRADLE_FILE=vendor/rossi/android/app/build.gradle.kts
+          fi
+          NDK_VER=$(grep 'ndkVersion' "$GRADLE_FILE" | head -1 | sed -n 's/.*"\([^"]*\)".*/\1/p')
+          [ -n "$NDK_VER" ] || { echo "::error::从 $GRADLE_FILE 读不到 ndkVersion"; exit 1; }
+          echo "ndk_version=$NDK_VER" >> "$GITHUB_OUTPUT"
+          echo "[standalone-apk] app=${{ inputs.app }} NDK=$NDK_VER"
+
+      - name: 缓存 Android NDK
+        uses: actions/cache@v5
+        with:
+          path: /usr/local/lib/android/sdk/ndk/${{ steps.ndk-config.outputs.ndk_version }}
+          key: ${{ runner.os }}-android-ndk-${{ steps.ndk-config.outputs.ndk_version }}
+
+      - name: 安装 Android NDK
+        run: yes | sdkmanager "ndk;${{ steps.ndk-config.outputs.ndk_version }}"
+
+      - name: 安装 Android CMake
+        run: yes | sdkmanager "cmake;3.22.1"
+
+      - name: 设置 NDK 环境变量
+        run: |
+          NDK_VER=${{ steps.ndk-config.outputs.ndk_version }}
+          ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          NDK_PATH="$ANDROID_HOME/ndk/$NDK_VER"
+          echo "ANDROID_NDK_HOME=$NDK_PATH" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$NDK_PATH" >> "$GITHUB_ENV"
+          echo "$NDK_PATH/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_PATH"
+
+      - name: 设置 Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.0'
+          cache: true
+
+      - name: 安装 Rust (Android 目标)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.96.1'
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - name: 缓存 Cargo 依赖（registry + git）
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            vendor/ptilo/rust
+            vendor/rossi/rust
+          cache-targets: false
+          cache-bin: false
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: 补齐 libc++_shared.so
+        working-directory: vendor/rossi
+        run: python3 script/android/prepare_android_libcpp_shared.py
+
+      - name: 缓存 dav1d 交叉静态库 (arm64)
+        uses: actions/cache@v5
+        with:
+          path: vendor/rossi/third_party/android_sysroot/aarch64-linux-android
+          key: ${{ runner.os }}-dav1d-arm64-ndk${{ steps.ndk-config.outputs.ndk_version }}-v1
+
+      - name: 下载 dav1d prebuilt (arm64)
+        working-directory: vendor/rossi
+        env:
+          PREBUILT_TAG: ${{ vars.DAV1D_PREBUILT_TAG || 'dav1d-1.5.0-ndk29.0.14206865' }}
+          PREBUILT_BASE: ${{ vars.DAV1D_PREBUILT_BASE || format('https://github.com/{0}/dav1d-prebuilt/releases/download', github.repository_owner) }}
+        run: |
+          set -uo pipefail
+          PREFIX="$PWD/third_party/android_sysroot/aarch64-linux-android"
+          if [ -f "$PREFIX/lib/libdav1d.a" ] && [ -f "$PREFIX/lib/pkgconfig/dav1d.pc" ] && [ -f "$PREFIX/lib/libpthread.so" ]; then
+            echo "♻️ 缓存已有 dav1d 产物，跳过 prebuilt 下载"
+            exit 0
+          fi
+          URL="$PREBUILT_BASE/$PREBUILT_TAG"
+          TARBALL=dav1d-android-arm64.tar.gz
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          ok=1
+          curl -fsSL --retry 3 -o "$tmp/$TARBALL" "$URL/$TARBALL" || ok=0
+          if [ "$ok" -eq 1 ]; then
+            curl -fsSL --retry 3 -o "$tmp/$TARBALL.sha256" "$URL/$TARBALL.sha256" || ok=0
+          fi
+          if [ "$ok" -eq 1 ]; then
+            (cd "$tmp" && sha256sum -c "$TARBALL.sha256") || ok=0
+          fi
+          if [ "$ok" -eq 1 ]; then
+            mkdir -p "$PWD/third_party/android_sysroot"
+            tar -xzf "$tmp/$TARBALL" -C "$PWD/third_party/android_sysroot" || ok=0
+          fi
+          if [ "$ok" -eq 1 ] && [ -f "$PREFIX/lib/libdav1d.a" ]; then
+            echo "✅ dav1d prebuilt 就位：$PREBUILT_TAG"
+          else
+            echo "⚠️ dav1d prebuilt 下载/校验失败，回退到缓存或 meson 编译"
+          fi
+
+      - name: 交叉编 dav1d 静态库（arm64）
+        working-directory: vendor/rossi
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq meson ninja-build nasm pkg-config
+          NDK_VER=$(grep "ndkVersion" android/app/build.gradle.kts | awk -F'"' '{print $2}')
+          ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BIN="$ANDROID_HOME/ndk/$NDK_VER/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          [ -d "$BIN" ] || { echo "::error::找不到 NDK 工具链目录 $BIN"; exit 1; }
+
+          T=aarch64-linux-android
+          SRC="$PWD/third_party/dav1d-src"
+          PREFIX="$PWD/third_party/android_sysroot/$T"
+          if [ -f "$PREFIX/lib/libdav1d.a" ] && [ -f "$PREFIX/lib/pkgconfig/dav1d.pc" ] && [ -f "$PREFIX/lib/libpthread.so" ]; then
+            echo "♻️ dav1d 交叉静态库命中缓存，跳过 meson/ninja：$PREFIX"
+          else
+          if [ ! -d "$SRC/.git" ]; then
+            git clone --depth 1 -b 1.5.0 https://code.videolan.org/videolan/dav1d.git "$SRC"
+          fi
+          INI="$PWD/third_party/meson-android-aarch64.ini"
+          cat > "$INI" <<EOF
+          [binaries]
+          c = '$BIN/${T}21-clang'
+          cpp = '$BIN/${T}21-clang++'
+          ar = '$BIN/llvm-ar'
+          strip = '$BIN/llvm-strip'
+          ranlib = '$BIN/llvm-ranlib'
+          pkgconfig = 'pkg-config'
+
+          [properties]
+          sys_root = '$BIN/../sysroot'
+          needs_exe_wrapper = true
+
+          [host_machine]
+          system = 'android'
+          cpu_family = 'aarch64'
+          cpu = 'aarch64'
+          endian = 'little'
+          EOF
+          rm -rf "$SRC/build-cross-aarch64" "$PREFIX"
+          meson setup "$SRC/build-cross-aarch64" "$SRC" \
+            --cross-file "$INI" --prefix "$PREFIX" --libdir lib \
+            --default-library=static \
+            -Denable_tests=false -Denable_examples=false -Denable_tools=false \
+            -Dbitdepths="['8', '16']"
+          ninja -C "$SRC/build-cross-aarch64"
+          ninja -C "$SRC/build-cross-aarch64" install
+          printf 'INPUT(-lc)\n' > "$PREFIX/lib/libpthread.so"
+          fi
+
+          [ -f "$PREFIX/lib/libdav1d.a" ] \
+            || { echo "::error::dav1d 交叉编译没产出 libdav1d.a"; exit 1; }
+          CHK=$(mktemp -d)
+          (cd "$CHK" && "$BIN/llvm-ar" x "$PREFIX/lib/libdav1d.a")
+          FIRST=$(find "$CHK" -name '*.o' | head -1)
+          MACHINE=$("$BIN/llvm-readelf" -h "$FIRST" | awk -F: '/Machine:/{gsub(/^[ \t]+/,"",$2); print $2; exit}')
+          rm -rf "$CHK"
+          MLC=$(printf '%s' "$MACHINE" | tr '[:upper:]' '[:lower:]')
+          case "$MLC" in
+            *aarch64*) ;;
+            *) echo "::error::libdav1d.a 架构是 '$MACHINE'，不是 AArch64"; exit 1 ;;
+          esac
+          PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" pkg-config --modversion --define-prefix dav1d
+          echo "✅ dav1d 交叉静态库就位：$MACHINE"
+
+      # ── Rossi：waifu2x CLI / RealSR 原生依赖 ──────────────────────────────
+      - name: 缓存 Android waifu2x CLI 依赖
+        if: inputs.app == 'rossi'
+        uses: actions/cache@v5
+        with:
+          path: vendor/rossi/third_party/android_ncnn_deps
+          key: ${{ runner.os }}-android-waifu2x-deps-${{ hashFiles('vendor/rossi/script/android/prepare_android_waifu2x_deps.py', 'vendor/rossi/script/android/build_ncnn_static_android.py', 'vendor/rossi/script/android/build_waifu2x_cli_android.py', 'vendor/rossi/android/app/src/main/cpp/waifu2x_cli/CMakeLists.txt') }}
+
+      - name: 缓存 ncnn 源码
+        if: inputs.app == 'rossi'
+        uses: actions/cache@v5
+        with:
+          path: vendor/rossi/third_party/ncnn-src
+          key: ${{ runner.os }}-android-ncnn-src-${{ hashFiles('vendor/rossi/script/android/build_ncnn_static_android.py') }}
+
+      - name: 缓存 RealSR-NCNN-Android 源码
+        if: inputs.app == 'rossi'
+        uses: actions/cache@v5
+        with:
+          path: vendor/rossi/third_party/RealSR-NCNN-Android
+          key: ${{ runner.os }}-android-realsr-src-${{ hashFiles('vendor/rossi/script/android/build_waifu2x_cli_android.py') }}
+
+      - name: 准备 Android waifu2x CLI 依赖
+        if: inputs.app == 'rossi'
+        working-directory: vendor/rossi
+        run: python3 script/android/prepare_android_waifu2x_deps.py
+
+      - name: 编译 Android 静态 ncnn
+        if: inputs.app == 'rossi'
+        working-directory: vendor/rossi
+        run: python3 script/android/build_ncnn_static_android.py
+
+      - name: 编译 Android waifu2x CLI
+        if: inputs.app == 'rossi'
+        working-directory: vendor/rossi
+        run: python3 script/android/build_waifu2x_cli_android.py
+
+      - name: 接受 Android Licenses
+        working-directory: .
+        run: yes | flutter doctor --android-licenses || true
+
+      # zephyr(vendor/rossi) 把 .env.proxy 声明为 asset，CI checkout 没有这个 gitignore 文件。
+      - name: 补一个空的 .env.proxy（CI 不读本机代理配置）
+        working-directory: .
+        run: |
+          set -euo pipefail
+          for app in vendor/rossi flutter/apps/unified; do
+            if grep -q "\.env\.proxy" "$app/pubspec.yaml" 2>/dev/null && [ ! -f "$app/.env.proxy" ]; then
+              printf '# CI: no proxy configured\n' > "$app/.env.proxy"
+            fi
+          done
+
+      - name: 拉取 Flutter 依赖
+        working-directory: .
+        run: flutter pub get
+
+      # ── 构建 ────────────────────────────────────────────────────────────
+      - name: 构建 Ptilo APK
+        id: ptilo-build
+        if: inputs.app == 'ptilo'
+        working-directory: vendor/ptilo/flutter
+        run: |
+          set -euo pipefail
+          flutter build apk \
+            --release \
+            --target-platform=android-arm64 \
+            --dart-define=sentry_dsn="${SENTRY_DSN:-}"
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          [ -f "$APK" ] || { echo "::error::构建报成功但没有 $APK"; exit 1; }
+          LISTING=$(unzip -l "$APK")
+          case "$LISTING" in
+            *" lib/armeabi-v7a/"*|*" lib/x86_64/"*) echo "::error::$APK 含非 arm64-v8a 原生库"; exit 1 ;;
+          esac
+          for req in lib/arm64-v8a/libapp.so lib/arm64-v8a/libptilo_uniffi.so lib/arm64-v8a/libwindcore.so lib/arm64-v8a/libc++_shared.so; do
+            case "$LISTING" in
+              *" $req"*) ;;
+              *) echo "::error::$APK 缺少必需原生库：$req"; exit 1 ;;
+            esac
+          done
+          VER_FULL=$(awk '/^version:/ {print $2; exit}' pubspec.yaml)
+          VER=${VER_FULL%%+*}
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          OUT="$GITHUB_WORKSPACE/dist/Ptilo-${VER}-arm64.apk"
+          cp "$APK" "$OUT"
+          echo "apk_path=$OUT" >> "$GITHUB_OUTPUT"
+
+      - name: 构建 Rossi APK
+        id: rossi-build
+        if: inputs.app == 'rossi'
+        working-directory: vendor/rossi
+        run: |
+          set -euo pipefail
+          dart ./script/build/build_apk.dart
+          APK=$(find build/app/outputs/flutter-apk -maxdepth 1 -name 'app-arm64-v8a-release.apk' -print -quit)
+          [ -n "$APK" ] && [ -f "$APK" ] || { echo "::error::构建报成功但没有 app-arm64-v8a-release.apk"; ls -l build/app/outputs/flutter-apk || true; exit 1; }
+          LISTING=$(unzip -l "$APK")
+          case "$LISTING" in
+            *" lib/armeabi-v7a/"*|*" lib/x86_64/"*) echo "::error::$APK 含非 arm64-v8a 原生库"; exit 1 ;;
+          esac
+          for req in lib/arm64-v8a/libapp.so lib/arm64-v8a/libwindcore.so lib/arm64-v8a/libc++_shared.so; do
+            case "$LISTING" in
+              *" $req"*) ;;
+              *) echo "::error::$APK 缺少必需原生库：$req"; exit 1 ;;
+            esac
+          done
+          VER_FULL=$(awk '/^version:/ {print $2; exit}' pubspec.yaml)
+          VER=${VER_FULL%%+*}
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          OUT="$GITHUB_WORKSPACE/dist/Rossi-${VER}-arm64.apk"
+          cp "$APK" "$OUT"
+          echo "apk_path=$OUT" >> "$GITHUB_OUTPUT"
+
+      - name: 校验签名
+        run: |
+          set -euo pipefail
+          APK="${{ steps.ptilo-build.outputs.apk_path || steps.rossi-build.outputs.apk_path }}"
+          [ -f "$APK" ] || { echo "::error::找不到产物 $APK"; exit 1; }
+          BT=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -maxdepth 1 -mindepth 1 -type d | sort | tail -1)
+          "$BT/apksigner" verify --print-certs "$APK" | tee /tmp/certs.txt
+          EXPECTED=d0e198f57caa454a7e9424cc7595bfb434513f96c93a035c7b5f6d21e47e6ba1
+          ACTUAL=$(grep -i 'SHA-256 digest' /tmp/certs.txt | head -1 | sed 's/.*: *//' | tr -d ' \r' | tr '[:upper:]' '[:lower:]')
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::签名指纹不符：期望 $EXPECTED，实际 '$ACTUAL' —— 这个包不是发布 key 签的"
+            exit 1
+          fi
+          echo "✅ 签名指纹与发布 key 一致：$ACTUAL"
+
+      - name: 上传 APK 产物
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ inputs.app }}-apk
+          path: dist/*.apk
+          if-no-files-found: error
+
+      # 两条 workflow 并行运行时可能同时首次创建草稿：已存在（422）就重读再传。
+      - name: 保存为草稿 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          PTILO_VER=$(awk '/^version:/ {print $2; exit}' vendor/ptilo/flutter/pubspec.yaml); PTILO_VER=${PTILO_VER%%+*}
+          ROSSI_VER=$(awk '/^version:/ {print $2; exit}' vendor/rossi/pubspec.yaml); ROSSI_VER=${ROSSI_VER%%+*}
+          TAG="ptilo-${PTILO_VER}-rossi-${ROSSI_VER}"
+          TITLE="Ptilo ${PTILO_VER} / Rossi ${ROSSI_VER} APK（草稿）"
+          APK=$(ls dist/*.apk | head -1)
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            for i in 1 2 3 4 5; do
+              if gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "$TITLE" \
+                --notes "由 GitHub Actions 构建的独立版 Ptilo / Rossi Android arm64 APK 草稿。"; then
+                break
+              fi
+              gh release view "$TAG" >/dev/null 2>&1 && break
+              sleep 3
+            done
+          fi
+          IS_DRAFT=$(gh release view "$TAG" --json isDraft --jq .isDraft)
+          [ "$IS_DRAFT" = "true" ] || { echo "::error::Release $TAG 不是草稿"; exit 1; }
+          gh release upload "$TAG" "$APK" --clobber
+          echo "✅ 已写入草稿 Release：$TAG（$APK）"
