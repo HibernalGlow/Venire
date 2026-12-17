@@ -53,7 +53,9 @@ pub fn timeline_features() -> Value {
 pub fn user_features() -> Value {
     json!({
         "hidden_profile_subscriptions_enabled": true,
+        "payments_enabled": false,
         "profile_label_improvements_pcf_label_in_post_enabled": true,
+        "responsive_web_profile_redirect_enabled": false,
         "rweb_tipjar_consumption_enabled": true,
         "responsive_web_graphql_exclude_directive_enabled": true,
         "verified_phone_label_enabled": false,
@@ -61,10 +63,38 @@ pub fn user_features() -> Value {
         "subscriptions_verification_info_verified_since_enabled": true,
         "highlights_tweets_tab_ui_enabled": true,
         "responsive_web_twitter_article_notes_tab_enabled": true,
-        "subscriptions_feature_can_gift_payments": false,
+        "subscriptions_feature_can_gift_premium": true,
         "creator_subscriptions_tweet_preview_api_enabled": true,
         "responsive_web_graphql_skip_user_profile_image_extensions_enabled": false,
         "responsive_web_graphql_timeline_navigation_enabled": true
+    })
+}
+
+/// Profile timeline features (matches Flare `TweetApi.kt` `getUserProfileTimeline`).
+pub fn user_profile_timeline_features() -> Value {
+    let mut features = timeline_features();
+    if let Some(map) = features.as_object_mut() {
+        map.insert(
+            "responsive_web_profile_redirect_enabled".to_string(),
+            json!(true),
+        );
+        map.insert("post_ctas_fetch_enabled".to_string(), json!(false));
+    }
+    features
+}
+
+/// Field toggles for `UserByScreenName` (matches Flare `UserApi.kt`).
+pub fn user_screen_name_field_toggles() -> Value {
+    json!({
+        "withPayments": false,
+        "withAuxiliaryUserLabels": true
+    })
+}
+
+/// Field toggles for user profile timelines (matches Flare `TweetApi.kt`).
+pub fn user_timeline_field_toggles() -> Value {
+    json!({
+        "withArticlePlainText": false
     })
 }
 
@@ -73,6 +103,8 @@ pub fn tweet_detail_field_toggles() -> Value {
     json!({
         "withArticleRichContentState": true,
         "withArticlePlainText": false,
+        "withArticleSummaryText": true,
+        "withArticleVoiceOver": true,
         "withGrokAnalyze": false,
         "withDisallowedReplyControls": false
     })

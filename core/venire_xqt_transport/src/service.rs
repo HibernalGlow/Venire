@@ -52,6 +52,12 @@ impl XqtService {
         headers.insert("x-twitter-client-language", HeaderValue::from_static("zh-cn"));
         headers.insert("x-twitter-active-user", HeaderValue::from_static("yes"));
         headers.insert("x-twitter-auth-type", HeaderValue::from_static("OAuth2Session"));
+        headers.insert(
+            "sec-ch-ua",
+            HeaderValue::from_static(
+                "\"Chromium\";v=\"116\", \"Not)A;Brand\";v=\"24\", \"Google Chrome\";v=\"116\"",
+            ),
+        );
         headers.insert("sec-ch-ua-mobile", HeaderValue::from_static("?0"));
         headers.insert("sec-fetch-dest", HeaderValue::from_static("empty"));
         headers.insert("sec-fetch-mode", HeaderValue::from_static("cors"));

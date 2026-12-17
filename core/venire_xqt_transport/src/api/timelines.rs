@@ -5,7 +5,9 @@
 use serde_json::{Value, json};
 use venire_social_core::{XPage, XPinnableTab, XPost, XRequestSession, XTransportError};
 
-use crate::features::timeline_features;
+use crate::features::{
+    timeline_features, user_profile_timeline_features, user_timeline_field_toggles,
+};
 use crate::helpers::SeenTweetTracker;
 use crate::parser::{parse_pinnable_tabs, parse_timeline_posts, parse_v2_tweet};
 use crate::query_ids::timeline as qid;
@@ -118,34 +120,49 @@ pub async fn user_timeline(
     cursor: Option<&str>,
     limit: u16,
 ) -> Result<XPage<XPost>, XTransportError> {
+    let is_profile_timeline = matches!(tab, "highlights" | "articles" | "reposts");
     let (query_id, op_name) = match tab {
         "replies" => (qid::USER_TWEETS_AND_REPLIES, "UserTweetsAndReplies"),
         "media" => (qid::USER_MEDIA, "UserMedia"),
         "likes" => (qid::LIKES, "Likes"),
         "highlights" => (qid::USER_HIGHLIGHTS, "UserHighlightsTweets"),
         "articles" => (qid::USER_ARTICLES, "UserArticlesTweets"),
-        "reposts" => (qid::USER_REPOSTS, "UserReposts"),
+        "reposts" => (qid::USER_REPOSTS, "UserRepostsTimeline"),
         _ => (qid::USER_TWEETS, "UserTweets"),
     };
-    let mut vars = json!({
-        "userId": user_id,
-        "count": limit,
-        "includePromotedContent": false,
-        "withQuickPromoteEligibilityTweetFields": true,
-        "withVoice": true,
-        "withV2Timeline": true,
-    });
+    let mut vars = if is_profile_timeline {
+        json!({
+            "userId": user_id,
+            "count": limit,
+            "includePromotedContent": true,
+            "withVoice": true,
+        })
+    } else {
+        json!({
+            "userId": user_id,
+            "count": limit,
+            "includePromotedContent": false,
+            "withQuickPromoteEligibilityTweetFields": true,
+            "withVoice": true,
+            "withV2Timeline": true,
+        })
+    };
     if let Some(c) = cursor.filter(|s| !s.is_empty()) {
         vars["cursor"] = json!(c);
     }
+    let features = if is_profile_timeline {
+        user_profile_timeline_features()
+    } else {
+        timeline_features()
+    };
     let raw = svc
         .graphql_get(
             session,
             query_id,
             op_name,
             &vars,
-            Some(&timeline_features()),
-            None,
+            Some(&features),
+            Some(&user_timeline_field_toggles()),
         )
         .await?;
     Ok(parse_timeline_posts(&raw))
