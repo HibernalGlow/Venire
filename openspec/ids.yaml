@@ -385,10 +385,11 @@ entries:
     status: source-inferred
     sources:
       - flutter/packages/venire_contracts/lib/src/capability_request.dart
-      - flutter/packages/venire_media_player/lib/src/view/active_video_scope.dart
+      - flutter/packages/venire_media_player/lib/src/view/video_surface_portal.dart
+      - flutter/packages/venire_media_player/test/web_media_adaptation_and_handoff_test.dart
       - flutter/modules/module_rossi/lib/module_rossi.dart
       - vendor/rossi/lib/page/comic_read/widgets/image/read_image_widget.dart
-    note: 详情页的活动共享播放器会话通过单次领取信封交给 Reader。
+    note: 支持 portal 的详情页与 Reader 移动同一个播放器 StatefulWidget；不支持 portal 的既有入口仍保留单次会话交接兼容路径。
 
   - id: feature.media.external_reader_resource_lifecycle
     capability: module-integration
@@ -412,9 +413,11 @@ entries:
     status: source-inferred
     sources:
       - flutter/modules/module_prisma/lib/src/prisma_workspace_view.dart
+      - flutter/modules/module_prisma/lib/src/creator_ui/creator_work_detail_page.dart
+      - flutter/modules/module_prisma/test/module_prisma_test.dart
       - flutter/modules/module_rossi/lib/module_rossi.dart
       - vendor/rossi/lib/service/reader/external_reader_media.dart
-    note: Prisma 详情页把混合媒体 URL 与活动视频页交给 Rossi Reader。
+    note: Prisma 创作者作品详情把混合媒体 URL、初始视频页和可用 surface 交给 Rossi Reader；端到端运行验收仍待完成。
 
   - id: feature.module_integration.shared_browser_workspaces
     capability: module-integration
