@@ -12,6 +12,15 @@ sealed class CapabilityRequest {
 /// 解析外部媒体图片 URL 为本地缓存文件路径的异步回调。
 typedef ExternalImageFileResolver = Future<String?> Function(String url);
 
+/// Resolves request headers for one media URL inside its active reader session.
+///
+/// Implementations may return `Cookie` only when it was read for this exact
+/// media URL's matching domain. The callback and returned values are transient
+/// and must not be used by download, favorite, or persistence flows.
+typedef ExternalMediaHeadersResolver = FutureOr<Map<String, String>?> Function(
+  String mediaUrl,
+);
+
 /// 单次消费的 Reader 播放会话交接信封。载荷由共享播放器解释，契约层不依赖播放器实现。
 final class ReaderPlaybackHandoff {
   ReaderPlaybackHandoff({
@@ -166,8 +175,10 @@ final class OpenMediaRequest extends CapabilityRequest {
     this.title,
     this.initialPage = 0,
     this.pageUrls = const [],
+    this.videoUrls = const {},
     this.headers = const {},
     this.imageFileResolver,
+    this.mediaHeadersResolver,
     this.artistName,
     this.coverUrl,
     this.tags = const [],
@@ -181,8 +192,12 @@ final class OpenMediaRequest extends CapabilityRequest {
   final String? title;
   final int initialPage;
   final List<String> pageUrls;
+
+  /// Explicit video pages when a URL has no recognizable video extension.
+  final Set<String> videoUrls;
   final Map<String, String> headers;
   final ExternalImageFileResolver? imageFileResolver;
+  final ExternalMediaHeadersResolver? mediaHeadersResolver;
   final String? artistName;
   final String? coverUrl;
   final List<String> tags;
