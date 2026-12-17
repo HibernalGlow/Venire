@@ -359,9 +359,23 @@ jobs:
         working-directory: vendor/rossi
         run: |
           set -euo pipefail
-          dart ./script/build/build_apk.dart
-          APK=$(find build/app/outputs/flutter-apk -maxdepth 1 -name 'app-arm64-v8a-release.apk' -print -quit)
-          [ -n "$APK" ] && [ -f "$APK" ] || { echo "::error::构建报成功但没有 app-arm64-v8a-release.apk"; ls -l build/app/outputs/flutter-apk || true; exit 1; }
+          # 与 Taskfile build:rossi:apk 一致：直接 --target-platform 出单包，
+          # 不经 build_apk.dart 的 --split-per-abi（该工程 ndk abiFilters 已设，
+          # 与 splits abi filters 同时出现会被 AGP 判冲突）。bindgen 环境照抄
+          # build_apk.dart 的注入逻辑。
+          TOOLCHAIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64"
+          SYSROOT="$TOOLCHAIN/sysroot"
+          CLANG_INC=$(ls -d "$TOOLCHAIN"/lib/clang/*/include 2>/dev/null | head -1 || true)
+          export PATH="$TOOLCHAIN/bin:$PATH"
+          export LIBCLANG_PATH="$TOOLCHAIN/lib64"
+          [ -d "$LIBCLANG_PATH" ] || export LIBCLANG_PATH="$TOOLCHAIN/lib"
+          export BINDGEN_EXTRA_CLANG_ARGS="${CLANG_INC:+-isystem$CLANG_INC} -isystem$SYSROOT/usr/include/arm-linux-androideabi -isystem$SYSROOT/usr/include --sysroot=$SYSROOT"
+          flutter build apk \
+            --release \
+            --target-platform=android-arm64 \
+            --dart-define=sentry_dsn="${SENTRY_DSN:-}"
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          [ -f "$APK" ] || { echo "::error::构建报成功但没有 $APK"; ls -l build/app/outputs/flutter-apk || true; exit 1; }
           LISTING=$(unzip -l "$APK")
           case "$LISTING" in
             *" lib/armeabi-v7a/"*|*" lib/x86_64/"*) echo "::error::$APK 含非 arm64-v8a 原生库"; exit 1 ;;
