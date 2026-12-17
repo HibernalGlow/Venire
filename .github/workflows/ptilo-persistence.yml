@@ -47,6 +47,15 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: 准备 Rossi native-assets 的宿主依赖
         uses: ./vendor/rossi/.github/actions/setup-dav1d-macos
+      - name: 拉取 Flutter 依赖
+        run: flutter pub get
+      # Ptilo 测试会直接编译 Rossi 的 zephyr 包；Rossi 的 Freezed/JSON/Slang
+      # 生成文件未全部纳入 git，干净 CI checkout 必须先执行 Dart 代码生成。
+      - name: 生成 Rossi Dart 代码
+        working-directory: vendor/rossi
+        run: |
+          flutter pub run slang
+          flutter pub run build_runner build --delete-conflicting-outputs
       - name: 运行进度持久化硬门禁
         env:
           CARGO_TARGET_DIR: ${{ runner.temp }}/rossi-target
