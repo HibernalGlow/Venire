@@ -119,8 +119,10 @@ final class RossiModule
           ? request.title!.trim()
           : request.uri,
       pageUrls: request.pageUrls,
+      videoUrls: request.videoUrls,
       headers: request.headers,
       imageFileResolver: request.imageFileResolver,
+      mediaHeadersResolver: request.mediaHeadersResolver,
       artistName: request.artistName,
       coverUrl: request.coverUrl,
       tags: request.tags,
@@ -134,7 +136,9 @@ final class RossiModule
       onToggleBookmark: delegate?.onToggleBookmark,
       onToggleKeep: delegate?.onToggleKeep,
       onToggleWatchLater: delegate?.onToggleWatchLater,
-      onDownload: request.pageUrls.isNotEmpty
+      onDownload: request.sourceId == 'webpage'
+          ? null
+          : request.pageUrls.isNotEmpty
           ? () => ExternalComicDownload.enqueue(entry)
           : delegate?.onDownload,
       onOpenAuthor: delegate?.onOpenAuthor,
@@ -318,6 +322,7 @@ final class RossiModule
         request.sourceId == WorkspacePanelId.ptilo ||
         request.pageUrls.isNotEmpty ||
         request.imageFileResolver != null ||
+        request.mediaHeadersResolver != null ||
         request.headers.isNotEmpty;
   }
 

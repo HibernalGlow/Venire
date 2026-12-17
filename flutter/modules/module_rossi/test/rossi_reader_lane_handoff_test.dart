@@ -6,6 +6,64 @@ import 'package:zephyr/service/reader/external_reader_media.dart';
 import 'package:zephyr/workspace/workspace.dart';
 
 void main() {
+  test(
+    'webpage Reader handoff preserves per-media headers and video type',
+    () async {
+      final rossi = RossiModule();
+      final workspace = WorkspaceCubit()..activateLane(LaneId.right);
+      final open = workspace.openReader;
+      WorkspaceNavigationBridge.instance.attachReader(open);
+      const imageUrl = 'https://image-cdn.example.test/page';
+      const videoUrl = 'https://video-cdn.example.test/live?id=1';
+      var resolvedUrl = '';
+      var closed = false;
+      addTearDown(() async {
+        WorkspaceNavigationBridge.instance.detachReader(open);
+        await workspace.close();
+        await rossi.dispose();
+      });
+
+      final request = OpenMediaRequest(
+        sourceId: 'webpage',
+        uri: 'ptilo://illust/web_44',
+        title: 'Browser selection',
+        pageUrls: const [imageUrl, videoUrl],
+        videoUrls: const {videoUrl},
+        mediaHeadersResolver: (url) {
+          resolvedUrl = url;
+          return const {
+            'User-Agent': 'Browser UA',
+            'Referer': 'https://example.test/article',
+            'Cookie': 'session=video-only',
+          };
+        },
+        sessionDelegate: ReaderSessionDelegate(
+          onReaderClosed: () => closed = true,
+        ),
+      );
+
+      expect((await rossi.handleCapability(request)).success, isTrue);
+      final entry = ExternalReaderMediaRegistry.instance.lookup(
+        'webpage',
+        'web_44',
+      )!;
+      expect(entry.pageUrls, [imageUrl, videoUrl]);
+      expect(entry.videoUrls, {videoUrl});
+      expect(entry.onDownload, isNull);
+      final headers = await entry.resolveHeadersFor(videoUrl);
+      expect(resolvedUrl, videoUrl);
+      expect(headers['Cookie'], 'session=video-only');
+      expect(headers['Referer'], 'https://example.test/article');
+      final launch = ExternalReaderMediaRegistry.instance.buildReadLaunch(
+        entry,
+      );
+      expect(launch.snapshot.chapter.pages[1].extern['isVideo'], isTrue);
+      expect(launch.snapshot.chapter.pages[1].name, endsWith('.mp4'));
+      await entry.onReaderClosed!.call();
+      expect(closed, isTrue);
+    },
+  );
+
   test('Ptilo media reaches the real Rossi reader lane and preserves page identity', () async {
     final rossi = RossiModule();
     final workspace = WorkspaceCubit()..activateLane(LaneId.right);
