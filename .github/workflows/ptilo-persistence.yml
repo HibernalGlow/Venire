@@ -26,7 +26,6 @@ jobs:
           # Fushi 视频/控制包走 playback-kit git 依赖，不再拉 vendor/Fushi。
           git submodule update --init --depth 1 vendor/rossi vendor/ptilo vendor/Night-Reader
           git -C vendor/ptilo submodule update --init --depth 1 vendor/tgcli
-          git -C vendor/rossi submodule update --init --depth 1 vendor/mimageviewer
           # Rossi declares this optional local file as an asset.
           touch vendor/rossi/.env.proxy
       # xsh and Go Hub builds are suspended (ADR-0031).
