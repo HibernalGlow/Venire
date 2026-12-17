@@ -20,3 +20,11 @@ Telegram videos displayed in the work detail view SHALL start paused, regardless
 #### Scenario: Open a Telegram video detail
 - **WHEN** a Telegram video work detail is opened
 - **THEN** its video player SHALL remain paused until the user starts playback
+
+### Requirement: Keep network video sources playable when local lookup is empty
+The shared Reader video surface SHALL use a known network video source directly when local-path lookup returns no path. It SHALL NOT try to materialize that network source as an archive entry.
+
+#### Scenario: Resolve a Telegram stream URL without a local file
+- **WHEN** a Reader video page has an HTTP or HTTPS source URL and local-path lookup returns no path
+- **THEN** the video player SHALL open the network URL directly
+- **AND** it SHALL not fail with a missing archive-byte error
