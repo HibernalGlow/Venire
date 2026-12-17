@@ -323,6 +323,12 @@ jobs:
         working-directory: .
         run: flutter pub get
 
+      # Ptilo 会直接编译 Rossi 的 zephyr 包；Rossi 的 Freezed/JSON/Slang
+      # 生成文件并非全部纳入 git，干净 CI checkout 必须先执行仓库代码生成流程。
+      - name: 生成 Rossi Dart 代码
+        working-directory: vendor/rossi
+        run: dart ./script/codegen/code_generate.dart
+
       # ── 构建 ────────────────────────────────────────────────────────────
       - name: 构建 Ptilo APK
         id: ptilo-build
