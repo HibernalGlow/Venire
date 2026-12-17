@@ -646,3 +646,148 @@ final class PtiloCrossSiteBuildReport {
         revision: _s(json['revision']),
       );
 }
+
+/// Real-time download/import progress for a dictionary sync preset.
+@immutable
+final class PtiloDictionarySyncProgress {
+  const PtiloDictionarySyncProgress({
+    required this.presetId,
+    required this.site,
+    required this.phase,
+    required this.downloadedBytes,
+    this.totalBytes,
+    required this.progress,
+    this.activeUrl,
+    this.message,
+    required this.updatedAtMs,
+  });
+
+  final String presetId;
+  final String site;
+
+  /// `connecting` | `downloading` | `importing` | `completed` | `failed`
+  final String phase;
+  final int downloadedBytes;
+  final int? totalBytes;
+
+  /// Normalized 0.0..1.0 progress across download + import.
+  final double progress;
+  final String? activeUrl;
+  final String? message;
+  final int updatedAtMs;
+
+  bool get isActive =>
+      phase == 'connecting' || phase == 'downloading' || phase == 'importing';
+
+  factory PtiloDictionarySyncProgress.fromJson(Map<String, Object?> json) {
+    final rawTotal = json['totalBytes'];
+    final activeUrl = _s(json['activeUrl']);
+    final msg = _s(json['message']);
+    return PtiloDictionarySyncProgress(
+      presetId: _s(json['presetId']),
+      site: _s(json['site']),
+      phase: _s(json['phase']),
+      downloadedBytes: _i(json['downloadedBytes']),
+      totalBytes: rawTotal is num ? rawTotal.toInt() : null,
+      progress: _d(json['progress']).clamp(0.0, 1.0),
+      activeUrl: activeUrl.isEmpty ? null : activeUrl,
+      message: msg.isEmpty ? null : msg,
+      updatedAtMs: _i(json['updatedAtMs']),
+    );
+  }
+}
+
+/// Upstream update probe result for a single dictionary preset.
+@immutable
+final class PtiloDictionaryUpstreamCheckItem {
+  const PtiloDictionaryUpstreamCheckItem({
+    required this.presetId,
+    required this.site,
+    required this.installed,
+    this.localRevision,
+    required this.localRowCount,
+    this.localUpdatedAtMs,
+    this.remoteEtag,
+    this.remoteLastModified,
+    this.remoteLastModifiedMs,
+    this.remoteSizeBytes,
+    this.checkedUrl,
+    required this.status,
+    this.message,
+  });
+
+  final String presetId;
+  final String site;
+  final bool installed;
+  final String? localRevision;
+  final int localRowCount;
+  final int? localUpdatedAtMs;
+  final String? remoteEtag;
+  final String? remoteLastModified;
+  final int? remoteLastModifiedMs;
+  final int? remoteSizeBytes;
+  final String? checkedUrl;
+
+  /// `up_to_date` | `update_available` | `not_installed` | `check_failed`
+  final String status;
+  final String? message;
+
+  bool get hasUpdate => status == 'update_available';
+
+  factory PtiloDictionaryUpstreamCheckItem.fromJson(Map<String, Object?> json) {
+    String? optStr(String key) {
+      final v = _s(json[key]);
+      return v.isEmpty ? null : v;
+    }
+
+    int? optInt(String key) {
+      final v = json[key];
+      return v is num ? v.toInt() : null;
+    }
+
+    return PtiloDictionaryUpstreamCheckItem(
+      presetId: _s(json['presetId']),
+      site: _s(json['site']),
+      installed: _b(json['installed']),
+      localRevision: optStr('localRevision'),
+      localRowCount: _i(json['localRowCount']),
+      localUpdatedAtMs: optInt('localUpdatedAtMs'),
+      remoteEtag: optStr('remoteEtag'),
+      remoteLastModified: optStr('remoteLastModified'),
+      remoteLastModifiedMs: optInt('remoteLastModifiedMs'),
+      remoteSizeBytes: optInt('remoteSizeBytes'),
+      checkedUrl: optStr('checkedUrl'),
+      status: _s(json['status'], 'unknown'),
+      message: optStr('message'),
+    );
+  }
+}
+
+/// Aggregate result of checking upstream updates across dictionary presets.
+@immutable
+final class PtiloDictionaryUpdateCheckResult {
+  const PtiloDictionaryUpdateCheckResult({
+    required this.checkedAtMs,
+    required this.mirror,
+    required this.updatesAvailable,
+    required this.failedCount,
+    required this.items,
+  });
+
+  final int checkedAtMs;
+  final String mirror;
+  final int updatesAvailable;
+  final int failedCount;
+  final List<PtiloDictionaryUpstreamCheckItem> items;
+
+  factory PtiloDictionaryUpdateCheckResult.fromJson(Map<String, Object?> json) =>
+      PtiloDictionaryUpdateCheckResult(
+        checkedAtMs: _i(json['checkedAtMs']),
+        mirror: _s(json['mirror'], 'DIRECT'),
+        updatesAvailable: _i(json['updatesAvailable']),
+        failedCount: _i(json['failedCount']),
+        items: _mapList(json['items'])
+            .map(PtiloDictionaryUpstreamCheckItem.fromJson)
+            .toList(growable: false),
+      );
+}

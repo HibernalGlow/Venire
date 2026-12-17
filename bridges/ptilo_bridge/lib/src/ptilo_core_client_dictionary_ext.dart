@@ -80,6 +80,31 @@ extension PtiloCoreClientDictionaryExt on PtiloCoreClient {
     return PtiloDictionaryStatus.fromJson(data);
   }
 
+  /// Queries live download/import progress for all or one dictionary preset.
+  Future<List<PtiloDictionarySyncProgress>> dictionarySyncProgress({
+    String? preset,
+  }) async {
+    final data = await _invokeDictData('dictionary.sync_progress', {
+      if (preset != null && preset.trim().isNotEmpty) 'preset': preset.trim(),
+    });
+    return _mapList(data['items'])
+        .map(PtiloDictionarySyncProgress.fromJson)
+        .toList(growable: false);
+  }
+
+  /// Probes upstream HTTP headers (`HEAD`) to detect whether newer dictionary
+  /// releases are available compared with locally imported revisions.
+  Future<PtiloDictionaryUpdateCheckResult> dictionaryCheckUpdates({
+    List<String>? presets,
+    String mirror = 'DIRECT',
+  }) async {
+    final data = await _invokeDictData('dictionary.check_updates', {
+      if (presets != null && presets.isNotEmpty) 'presets': presets,
+      'mirror': mirror,
+    });
+    return PtiloDictionaryUpdateCheckResult.fromJson(data);
+  }
+
   Future<List<PtiloDictionarySiteEntry>> dictionaryListVersions({
     String? site,
   }) async {
