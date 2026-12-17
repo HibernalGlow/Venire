@@ -469,6 +469,7 @@ class VideoOpenOptions {
     this.muted = false,
     this.rate = 1.0,
     this.headers = const <String, String>{},
+    this.mimeType,
   });
 
   final bool autoplay;
@@ -480,6 +481,7 @@ class VideoOpenOptions {
   final bool muted;
   final double rate;
   final Map<String, String> headers;
+  final String? mimeType;
 }
 
 /// Outcome of a relative seek command.

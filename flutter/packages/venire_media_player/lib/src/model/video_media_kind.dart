@@ -23,6 +23,10 @@ const Set<String> imageExtensions = <String>{
 const Set<String> animatedImageExtensions = <String>{'gif', 'apng'};
 
 /// Supported video file extensions (lowercase, without leading dot).
+///
+/// NOTE: `vendor/rossi/rust/wulfperl/src/page_order.rs` parses this exact
+/// `videoExtensions` set to enforce cross-language parity with `VIDEO_EXTENSIONS`.
+/// Streaming-only playlist suffixes live in [streamingVideoExtensions].
 const Set<String> videoExtensions = <String>{
   '3g2',
   '3gp',
@@ -41,6 +45,10 @@ const Set<String> videoExtensions = <String>{
   'wmv',
 };
 
+/// Streaming playlist extensions recognized as online video without altering
+/// local archive page-order extension tables in [videoExtensions].
+const Set<String> streamingVideoExtensions = <String>{'m3u8'};
+
 /// Guesses a MIME content type for an extension without leading dot.
 String mimeTypeForExtension(String ext) => switch (ext) {
   'mp4' || 'm4v' || 'nov' => 'video/mp4',
@@ -53,6 +61,9 @@ String mimeTypeForExtension(String ext) => switch (ext) {
   'ogv' || 'ogg' => 'video/ogg',
   'mpg' || 'mpeg' => 'video/mpeg',
   '3gp' || '3g2' => 'video/3gpp',
+  'm3u8' => 'application/vnd.apple.mpegurl',
+  'ts' => 'video/mp2t',
+  'm4s' => 'video/iso.segment',
   'gif' => 'image/gif',
   'apng' => 'image/apng',
   'webp' || 'wbp' => 'image/webp',
@@ -126,13 +137,32 @@ class MediaKindOverrides {
   static const int _maxAliasLength = 16;
 }
 
+final RegExp _opaqueMediaUriPattern = RegExp(
+  r'^(?:blob|data|mediastream|skd):',
+  caseSensitive: false,
+);
+
+final RegExp _schemeAuthorityUriPattern = RegExp(
+  r'^[a-zA-Z][a-zA-Z0-9+.-]{1,15}://',
+);
+
 /// Extracts the lowercase extension after the last path separator, or `null`.
+///
+/// Strips query strings and fragments when [name] is a URI with a scheme so
+/// URLs like `https://cdn.example/clip.mp4?poster=thumb.jpg#t=5` resolve `mp4`.
 String? extensionLower(String name) {
-  final dot = name.lastIndexOf('.');
+  final trimmed = name.trim();
+  if (_opaqueMediaUriPattern.hasMatch(trimmed)) return null;
+  var target = trimmed;
+  if (_schemeAuthorityUriPattern.hasMatch(trimmed)) {
+    final uri = Uri.tryParse(trimmed);
+    target = uri?.path ?? trimmed.split('?').first.split('#').first;
+  }
+  final dot = target.lastIndexOf('.');
   if (dot < 0) return null;
-  final lastSep = name.lastIndexOf(RegExp(r'[/\\]'));
+  final lastSep = target.lastIndexOf(RegExp(r'[/\\]'));
   if (dot < lastSep) return null;
-  final ext = name.substring(dot + 1).toLowerCase();
+  final ext = target.substring(dot + 1).toLowerCase();
   return ext.isEmpty ? null : ext;
 }
 
@@ -149,6 +179,7 @@ bool isImageName(
   if (ext == null) return false;
   final resolved = disguisedExtensions[ext] ?? ext;
   if (overrides.effective().contains(resolved)) return false;
+  if (streamingVideoExtensions.contains(resolved)) return false;
   return imageExtensions.contains(resolved);
 }
 
@@ -165,7 +196,10 @@ RossiMediaKind? mediaKindOf(
         : RossiMediaKind.image;
   }
   if (imageExtensions.contains(resolved)) return RossiMediaKind.image;
-  if (videoExtensions.contains(resolved)) return RossiMediaKind.video;
+  if (videoExtensions.contains(resolved) ||
+      streamingVideoExtensions.contains(resolved)) {
+    return RossiMediaKind.video;
+  }
   if (overrides.effective().contains(resolved)) {
     return RossiMediaKind.video;
   }
