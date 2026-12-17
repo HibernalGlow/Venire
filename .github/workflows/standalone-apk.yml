@@ -45,6 +45,18 @@ jobs:
           fetch-depth: 1
           submodules: false
 
+      - name: 读取独立产品版本
+        env:
+          APP: ${{ inputs.app }}
+          REQUESTED: ${{ inputs.release_version }}
+        run: |
+          set -euo pipefail
+          case "$APP" in rossi|ptilo) ;; *) exit 1 ;; esac
+          version=$(cat "releases/$APP/version.txt")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ -z "$REQUESTED" || "$REQUESTED" == "$version" ]]
+          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+
       - name: 拉取构建子模块
         working-directory: .
         run: |
@@ -346,8 +358,6 @@ jobs:
         id: ptilo-build
         if: inputs.app == 'ptilo'
         working-directory: vendor/ptilo/flutter
-        env:
-          RELEASE_VERSION: ${{ inputs.release_version }}
         run: |
           set -euo pipefail
           BUILD_ARGS=(
@@ -371,11 +381,7 @@ jobs:
               *) echo "::error::$APK 缺少必需原生库：$req"; exit 1 ;;
             esac
           done
-          VER="${RELEASE_VERSION:-}"
-          if [ -z "$VER" ]; then
-            VER_FULL=$(awk '/^version:/ {print $2; exit}' pubspec.yaml)
-            VER=${VER_FULL%%+*}
-          fi
+          VER="$RELEASE_VERSION"
           mkdir -p "$GITHUB_WORKSPACE/dist"
           OUT="$GITHUB_WORKSPACE/dist/Ptilo-${VER}-arm64.apk"
           cp "$APK" "$OUT"
@@ -385,8 +391,6 @@ jobs:
         id: rossi-build
         if: inputs.app == 'rossi'
         working-directory: vendor/rossi
-        env:
-          RELEASE_VERSION: ${{ inputs.release_version }}
         run: |
           set -euo pipefail
           # 与 Taskfile build:rossi:apk 一致：直接 --target-platform 出单包，
@@ -395,7 +399,9 @@ jobs:
           # build_apk.dart 的注入逻辑。
           TOOLCHAIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64"
           SYSROOT="$TOOLCHAIN/sysroot"
-          CLANG_INC=$(ls -d "$TOOLCHAIN"/lib/clang/*/include 2>/dev/null | head -1 || true)
+          shopt -s nullglob
+          includes=("$TOOLCHAIN"/lib/clang/*/include)
+          CLANG_INC=${includes[0]:-}
           export PATH="$TOOLCHAIN/bin:$PATH"
           export LIBCLANG_PATH="$TOOLCHAIN/lib64"
           [ -d "$LIBCLANG_PATH" ] || export LIBCLANG_PATH="$TOOLCHAIN/lib"
@@ -421,11 +427,7 @@ jobs:
               *) echo "::error::$APK 缺少必需原生库：$req"; exit 1 ;;
             esac
           done
-          VER="${RELEASE_VERSION:-}"
-          if [ -z "$VER" ]; then
-            VER_FULL=$(awk '/^version:/ {print $2; exit}' pubspec.yaml)
-            VER=${VER_FULL%%+*}
-          fi
+          VER="$RELEASE_VERSION"
           mkdir -p "$GITHUB_WORKSPACE/dist"
           OUT="$GITHUB_WORKSPACE/dist/Rossi-${VER}-arm64.apk"
           cp "$APK" "$OUT"
@@ -458,21 +460,23 @@ jobs:
       - name: 上传到 GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          APP_NAME: ${{ inputs.app == 'rossi' && 'Rossi' || 'Ptilo' }}
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
-          APK=$(ls dist/*.apk | head -1)
+          APK="dist/${APP_NAME}-${RELEASE_VERSION}-arm64.apk"
+          test -s "$APK"
           if [ -n "${RELEASE_TAG:-}" ]; then
             gh release upload "$RELEASE_TAG" "$APK" --clobber
             echo "✅ 已上传到 Release：$RELEASE_TAG（$APK）"
             exit 0
           fi
-          PTILO_VER=$(awk '/^version:/ {print $2; exit}' vendor/ptilo/flutter/pubspec.yaml); PTILO_VER=${PTILO_VER%%+*}
-          ROSSI_VER=$(awk '/^version:/ {print $2; exit}' vendor/rossi/pubspec.yaml); ROSSI_VER=${ROSSI_VER%%+*}
+          PTILO_VER=$(cat releases/ptilo/version.txt)
+          ROSSI_VER=$(cat releases/rossi/version.txt)
           TAG="ptilo-${PTILO_VER}-rossi-${ROSSI_VER}"
           TITLE="Ptilo ${PTILO_VER} / Rossi ${ROSSI_VER} APK（草稿）"
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            for i in 1 2 3 4 5; do
+            for _ in 1 2 3 4 5; do
               if gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "$TITLE" \
                 --notes "由 GitHub Actions 构建的独立版 Ptilo / Rossi Android arm64 APK 草稿。"; then
                 break
