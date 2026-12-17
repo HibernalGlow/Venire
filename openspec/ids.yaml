@@ -329,6 +329,8 @@ entries:
       - vendor/ptilo/flutter/lib/features/reader/ptilo_reader_handoff.dart
       - vendor/ptilo/flutter/test/sites-platforms/ptilo_telegram_work_test.dart
       - vendor/ptilo/flutter/test/media-reader/ptilo_external_video_test.dart
+      - flutter/packages/venire_media_player/lib/src/view/video_page_surface.dart
+      - flutter/packages/venire_media_player/test/media_player_ui_test.dart
     note: 修复代码与请求构造测试已验证，Telegram 实际媒体运行待核。
 
   - id: contract.design.single_source
