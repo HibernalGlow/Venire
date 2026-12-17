@@ -21,6 +21,20 @@ typedef ExternalMediaHeadersResolver = FutureOr<Map<String, String>?> Function(
   String mediaUrl,
 );
 
+/// Reader 可复用的视频显示面。实现位于共享播放器包，契约层只暴露
+/// 稳定媒体身份与可用状态，避免内容模块依赖具体播放器类型。
+abstract interface class ReaderPlaybackSurface {
+  String get mediaIdentity;
+
+  bool get isAvailable;
+
+  bool get isReaderOwned;
+
+  bool claimForReader();
+
+  Future<void> releaseFromReader();
+}
+
 /// 单次消费的 Reader 播放会话交接信封。载荷由共享播放器解释，契约层不依赖播放器实现。
 final class ReaderPlaybackHandoff {
   ReaderPlaybackHandoff({
@@ -185,6 +199,7 @@ final class OpenMediaRequest extends CapabilityRequest {
     this.sessionDelegate,
     this.collection,
     this.playbackHandoff,
+    this.playbackSurface,
   });
 
   final String sourceId;
@@ -205,6 +220,7 @@ final class OpenMediaRequest extends CapabilityRequest {
 
   final MediaReaderCollection? collection;
   final ReaderPlaybackHandoff? playbackHandoff;
+  final ReaderPlaybackSurface? playbackSurface;
 
   @override
   ModuleCapability get requiredCapability => ModuleCapability.mangaReader;

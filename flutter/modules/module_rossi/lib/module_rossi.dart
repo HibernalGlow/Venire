@@ -145,6 +145,7 @@ final class RossiModule
       onOpenTag: delegate?.onOpenTag,
       onOpenInBubble: delegate?.onOpenInBubble,
       playbackHandoff: request.playbackHandoff,
+      playbackSurface: request.playbackSurface,
     );
     return entry;
   }
@@ -328,7 +329,12 @@ final class RossiModule
 
   String _extractExternalComicId(OpenMediaRequest request) {
     final parsed = Uri.tryParse(request.uri);
-    if (parsed != null && parsed.scheme == WorkspacePanelId.ptilo) {
+    if (parsed != null &&
+        (parsed.scheme == WorkspacePanelId.ptilo ||
+            (request.sourceId == 'prisma' &&
+                parsed.scheme == 'prisma' &&
+                parsed.host == 'work' &&
+                parsed.pathSegments.length == 1))) {
       final segments = parsed.pathSegments.where((s) => s.isNotEmpty).toList();
       if (segments.isNotEmpty) {
         return segments.last;

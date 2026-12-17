@@ -27,4 +27,5 @@ export 'package:venire_media_player/src/view/venire_media_player_shell.dart';
 export 'package:venire_media_player/src/view/video_control_overlay.dart';
 export 'package:venire_media_player/src/view/video_info_sheet.dart';
 export 'package:venire_media_player/src/view/video_page_surface.dart';
+export 'package:venire_media_player/src/view/video_surface_portal.dart';
 export 'package:venire_media_player/src/view/webview_video_surface.dart';

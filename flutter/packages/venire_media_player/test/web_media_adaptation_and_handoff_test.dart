@@ -6,6 +6,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_media_player/venire_media_player.dart';
 
+class _PortalProbe extends StatefulWidget {
+  const _PortalProbe({super.key});
+
+  @override
+  State<_PortalProbe> createState() => _PortalProbeState();
+}
+
+class _PortalProbeState extends State<_PortalProbe> {
+  @override
+  Widget build(BuildContext context) => const ColoredBox(color: Colors.black);
+}
+
 class _ProbeTransport implements VideoTransport {
   _ProbeTransport();
 
@@ -218,10 +230,9 @@ void main() {
       expect(mp4.supportsWebViewFallback, isTrue);
       expect(mp4.resolvedExtension, 'mp4');
       expect(mp4.resolvedMimeType, 'video/mp4');
-      expect(
-        mp4.sanitizedHeaders,
-        const <String, String>{'Referer': 'https://site.example/post/1'},
-      );
+      expect(mp4.sanitizedHeaders, const <String, String>{
+        'Referer': 'https://site.example/post/1',
+      });
 
       final webm = assessWebMediaSource(
         'https://cdn.example/video.webm?token=abc',
@@ -525,6 +536,169 @@ void main() {
         );
 
         await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+
+    testWidgets(
+      'moves the same VideoPageSurface element between detail and Reader regions',
+      (tester) async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        const sourceUrl = 'https://cdn.example.invalid/movable.mp4';
+        final transports = <_ProbeTransport>[];
+        final backend = _ProbeBackend('rossi.probe', () {
+          final transport = _ProbeTransport();
+          transports.add(transport);
+          return transport;
+        });
+        final location = ValueNotifier<bool>(false);
+        addTearDown(location.dispose);
+        final surfaceKey = GlobalKey();
+        final target = VideoPageTarget(
+          sourcePath: sourceUrl,
+          entryName: 'movable.mp4',
+          pageIndex: 0,
+          progressKey: 'movable-video',
+          resolveDirectPath: () async => sourceUrl,
+          readBytes: () async => null,
+        );
+
+        Widget surface() => VideoPageSurface(
+          key: surfaceKey,
+          target: target,
+          backend: backend,
+          settings: const VideoPageSettings(autoplay: true),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: ValueListenableBuilder<bool>(
+                valueListenable: location,
+                builder: (context, inReader, _) => inReader
+                    ? KeyedSubtree(
+                        key: const ValueKey('reader-region'),
+                        child: Column(
+                          children: [
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.all(8),
+                                child: surface(),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : KeyedSubtree(
+                        key: const ValueKey('detail-region'),
+                        child: Center(
+                          child: SizedBox(
+                            width: 500,
+                            height: 300,
+                            child: surface(),
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 40)),
+        );
+        await tester.pump();
+
+        final originalState = surfaceKey.currentState;
+        final originalController = ActiveVideoScope.instance.controller;
+        expect(originalState, isNotNull);
+        expect(originalController, isNotNull);
+        expect(transports, hasLength(1));
+        expect(transports.single.openCount, 1);
+
+        location.value = true;
+        await tester.pump();
+
+        expect(find.byKey(const ValueKey('detail-region')), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('reader-region')),
+            matching: find.byType(VideoPageSurface),
+          ),
+          findsOneWidget,
+        );
+        expect(surfaceKey.currentState, same(originalState));
+        expect(ActiveVideoScope.instance.controller, same(originalController));
+        expect(originalController!.transport, same(transports.single));
+        expect(transports.single.openCount, 1);
+        expect(transports.single.pauseCalls, 0);
+        expect(transports.single.isClosed, isFalse);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 30)),
+        );
+        expect(transports.single.isClosed, isTrue);
+        await tester.pump(const Duration(seconds: 3));
+      },
+    );
+
+    testWidgets(
+      'portal keeps one video widget while its visible slot changes',
+      (tester) async {
+        final portal = VideoSurfacePortalController(
+          mediaIdentity: 'https://cdn.example.invalid/portal.mp4',
+        );
+        addTearDown(portal.dispose);
+        final location = ValueNotifier<bool>(false);
+        addTearDown(location.dispose);
+        final childKey = GlobalKey();
+        final child = _PortalProbe(key: childKey);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: ValueListenableBuilder<bool>(
+                valueListenable: location,
+                builder: (context, inReader, _) => Column(
+                  children: [
+                    Expanded(
+                      child: VideoSurfacePortal(
+                        controller: portal,
+                        child: child,
+                      ),
+                    ),
+                    if (inReader)
+                      Expanded(
+                        child: VideoSurfacePortalSlot(
+                          controller: portal,
+                          fallback: const SizedBox.shrink(),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        final originalState = childKey.currentState;
+        expect(originalState, isNotNull);
+        expect(portal.isAvailable, isTrue);
+
+        location.value = true;
+        await tester.pump();
+        await tester.pump();
+
+        expect(childKey.currentState, same(originalState));
+        expect(find.byType(VideoSurfacePortalSlot), findsOneWidget);
+        expect(portal.isAvailable, isTrue);
+
+        location.value = false;
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(VideoSurfacePortalSlot), findsNothing);
       },
     );
 
