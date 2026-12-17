@@ -296,4 +296,213 @@ void main() {
       expect(size.width, 800);
     });
   });
+
+  group('VenireTitleBarDragArea 被动双击与零延迟穿透', () {
+    testWidgets('双击空白标题栏区域触发一次窗口缩放，三连击不会重复触发', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      var doubleTapCount = 0;
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Stack(
+            children: [
+              const Positioned.fill(child: SizedBox.expand()),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 32,
+                child: VenireTitleBarDragArea(
+                  onDoubleTap: () => doubleTapCount++,
+                  child: const SizedBox.expand(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      await tester.tapAt(const Offset(200, 16));
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(doubleTapCount, 0);
+
+      await tester.tapAt(const Offset(200, 16));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(doubleTapCount, 1);
+
+      // 三连击第三下重新起算，不该立即触发第二次。
+      await tester.tapAt(const Offset(200, 16));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(doubleTapCount, 1);
+    });
+
+    testWidgets('单击与双击下层按钮零延迟直达，且不误触窗口缩放', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      var buttonTapCount = 0;
+      var windowDoubleTapCount = 0;
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Stack(
+            children: [
+              Positioned(
+                top: 0,
+                left: 100,
+                width: 80,
+                height: 32,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => buttonTapCount++,
+                  child: const SizedBox.expand(),
+                ),
+              ),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 32,
+                child: VenireTitleBarDragArea(
+                  onDoubleTap: () => windowDoubleTapCount++,
+                  child: const SizedBox.expand(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      // 第一次点击抬起后无需等待 kDoubleTapTimeout，按钮立刻响应。
+      await tester.tapAt(const Offset(140, 16));
+      expect(buttonTapCount, 1);
+      expect(windowDoubleTapCount, 0);
+
+      // 紧接着第二次点击按钮也不触发窗口双击缩放。
+      await tester.pump(const Duration(milliseconds: 80));
+      await tester.tapAt(const Offset(140, 16));
+      expect(buttonTapCount, 2);
+      expect(windowDoubleTapCount, 0);
+    });
+
+    testWidgets('多层 VenireTitleBarDragArea 叠放时双击仅触发一次', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      var outerDoubleTaps = 0;
+      var innerDoubleTaps = 0;
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Stack(
+            children: [
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 32,
+                child: VenireTitleBarDragArea(
+                  onDoubleTap: () => innerDoubleTaps++,
+                  child: const SizedBox.expand(),
+                ),
+              ),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 32,
+                child: VenireTitleBarDragArea(
+                  onDoubleTap: () => outerDoubleTaps++,
+                  child: const SizedBox.expand(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      await tester.tapAt(const Offset(240, 16));
+      await tester.pump(const Duration(milliseconds: 80));
+      await tester.tapAt(const Offset(240, 16));
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(outerDoubleTaps + innerDoubleTaps, 1);
+    });
+
+    testWidgets('下层自带 onDoubleTap（如泳道标题重置宽度）优先接管', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      var childDoubleTaps = 0;
+      var windowDoubleTaps = 0;
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Stack(
+            children: [
+              Positioned(
+                top: 0,
+                left: 80,
+                width: 120,
+                height: 32,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onDoubleTap: () => childDoubleTaps++,
+                  child: const SizedBox.expand(),
+                ),
+              ),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 32,
+                child: VenireTitleBarDragArea(
+                  onDoubleTap: () => windowDoubleTaps++,
+                  child: const SizedBox.expand(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      await tester.tapAt(const Offset(120, 16));
+      await tester.pump(const Duration(milliseconds: 80));
+      await tester.tapAt(const Offset(120, 16));
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(childDoubleTaps, 1);
+      expect(windowDoubleTaps, 0);
+    });
+
+    testWidgets('拖动标题栏触发 startDragging，不触发双击缩放', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      var dragStarts = 0;
+      var doubleTaps = 0;
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: VenireTitleBarDragArea(
+            onDragStart: () => dragStarts++,
+            onDoubleTap: () => doubleTaps++,
+            child: const SizedBox.expand(),
+          ),
+        ),
+      );
+
+      await tester.dragFrom(const Offset(200, 16), const Offset(60, 0));
+      await tester.pump();
+
+      expect(dragStarts, 1);
+      expect(doubleTaps, 0);
+    });
+  });
 }

@@ -10,7 +10,11 @@ void main(List<String> arguments) async {
     buildMode: BuildMode.release,
     enableDefaultFeatures: false,
     extraCargoEnvironmentVariables: Platform.isMacOS
-        ? const {'CARGO_TARGET_DIR': '/Volumes/BOX/rossi-target'}
+        ? {
+            'CARGO_TARGET_DIR':
+                Platform.environment['CARGO_TARGET_DIR'] ??
+                '/Volumes/BOX/rossi-target',
+          }
         : const {},
   );
   await build(
