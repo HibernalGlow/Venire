@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 
 /// Holds one video surface while its element moves between a detail region and
@@ -50,16 +50,23 @@ final class VideoSurfacePortalController extends ChangeNotifier
     _releaseSource = callback;
   }
 
-  Widget buildSurface() {
+  bool _isSurfaceActiveAt(_VideoSurfacePortalSlotRegistration? slot) =>
+      slot != null && slot.active && (!_readerOwned || slot.isReaderSlot);
+
+  Widget buildSurface({required bool active}) {
     final surface = _surface;
     if (_disposed || surface == null) return const SizedBox.shrink();
-    return KeyedSubtree(key: _surfaceKey, child: surface);
+    return VideoSurfacePortalActivity(
+      active: active,
+      child: KeyedSubtree(key: _surfaceKey, child: surface),
+    );
   }
 
   @override
   bool claimForReader() {
     if (!isAvailable) return false;
     _readerOwned = true;
+    _reselect();
     return true;
   }
 
@@ -98,13 +105,22 @@ final class VideoSurfacePortalController extends ChangeNotifier
     }
   }
 
+  void _setSlotActive(_VideoSurfacePortalSlotRegistration slot, bool active) {
+    if (!_slots.contains(slot) || slot.active == active) return;
+    slot.active = active;
+    _scheduleNotify();
+  }
+
   void _reselect() {
     if (_disposed) return;
     _VideoSurfacePortalSlotRegistration? next;
     for (final slot in _slots.reversed) {
       if (slot.isReaderSlot) {
-        next = slot;
-        break;
+        if (_readerOwned) {
+          next = slot;
+          break;
+        }
+        continue;
       }
       next ??= slot;
     }
@@ -125,6 +141,9 @@ final class VideoSurfacePortalController extends ChangeNotifier
   bool _isSelected(_VideoSurfacePortalSlotRegistration slot) =>
       identical(_activeSlot, slot);
 
+  bool _isActiveAt(_VideoSurfacePortalSlotRegistration slot) =>
+      _isSelected(slot) && _isSurfaceActiveAt(slot);
+
   @override
   void dispose() {
     if (_disposed) return;
@@ -141,10 +160,12 @@ class VideoSurfacePortal extends StatefulWidget {
     super.key,
     required this.controller,
     required this.child,
+    this.active = true,
   });
 
   final VideoSurfacePortalController controller;
   final Widget child;
+  final bool active;
 
   @override
   State<VideoSurfacePortal> createState() => _VideoSurfacePortalState();
@@ -157,6 +178,7 @@ class _VideoSurfacePortalState extends State<VideoSurfacePortal> {
   void initState() {
     super.initState();
     _sourceSlot = _VideoSurfacePortalSlotRegistration(isReaderSlot: false);
+    _sourceSlot.active = widget.active;
     widget.controller.setSurface(widget.child);
     widget.controller._register(_sourceSlot);
   }
@@ -171,6 +193,7 @@ class _VideoSurfacePortalState extends State<VideoSurfacePortal> {
     } else if (oldWidget.child != widget.child) {
       widget.controller.setSurface(widget.child);
     }
+    widget.controller._setSlotActive(_sourceSlot, widget.active);
   }
 
   @override
@@ -188,9 +211,16 @@ class _VideoSurfacePortalState extends State<VideoSurfacePortal> {
           constraints.hasBoundedWidth ? constraints.maxWidth : 0,
           constraints.hasBoundedHeight ? constraints.maxHeight : 0,
         );
-        return widget.controller._isSelected(_sourceSlot)
-            ? widget.controller.buildSurface()
-            : const SizedBox.expand();
+        if (widget.controller.isReaderOwned &&
+            widget.controller._activeSlot?.isReaderSlot != true) {
+          return Offstage(child: widget.controller.buildSurface(active: false));
+        }
+        if (widget.controller._isSelected(_sourceSlot)) {
+          return widget.controller.buildSurface(
+            active: widget.controller._isActiveAt(_sourceSlot),
+          );
+        }
+        return const SizedBox.expand();
       },
     ),
   );
@@ -202,10 +232,12 @@ class VideoSurfacePortalSlot extends StatefulWidget {
     super.key,
     required this.controller,
     required this.fallback,
+    this.active = true,
   });
 
   final ReaderPlaybackSurface controller;
   final Widget fallback;
+  final bool active;
 
   @override
   State<VideoSurfacePortalSlot> createState() =>
@@ -228,6 +260,8 @@ class _VideoSurfacePortalSlotWidgetState extends State<VideoSurfacePortalSlot> {
     if (!identical(oldWidget.controller, widget.controller)) {
       _unbind();
       _bind(widget.controller);
+    } else {
+      _controller?._setSlotActive(_slot, widget.active);
     }
   }
 
@@ -235,6 +269,7 @@ class _VideoSurfacePortalSlotWidgetState extends State<VideoSurfacePortalSlot> {
     final controller = surface is VideoSurfacePortalController ? surface : null;
     _controller = controller;
     _slot = _VideoSurfacePortalSlotRegistration(isReaderSlot: true);
+    _slot.active = widget.active;
     if (controller?.claimForReader() == true) controller?._register(_slot);
   }
 
@@ -256,7 +291,7 @@ class _VideoSurfacePortalSlotWidgetState extends State<VideoSurfacePortalSlot> {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) => controller._isSelected(_slot)
-          ? controller.buildSurface()
+          ? controller.buildSurface(active: controller._isActiveAt(_slot))
           : widget.fallback,
     );
   }
@@ -266,5 +301,25 @@ class _VideoSurfacePortalSlotRegistration {
   _VideoSurfacePortalSlotRegistration({required this.isReaderSlot});
 
   final bool isReaderSlot;
+  bool active = true;
   Size size = Size.zero;
+}
+
+/// Carries the active playback state with the reparented video widget.
+class VideoSurfacePortalActivity extends InheritedWidget {
+  const VideoSurfacePortalActivity({
+    super.key,
+    required this.active,
+    required super.child,
+  });
+
+  final bool active;
+
+  static bool? maybeActiveOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<VideoSurfacePortalActivity>()
+      ?.active;
+
+  @override
+  bool updateShouldNotify(VideoSurfacePortalActivity oldWidget) =>
+      active != oldWidget.active;
 }

@@ -202,7 +202,7 @@ extension _VideoPageLifecycle on _VideoPageSurfaceState {
       _observedPlaying = controller.snapshot.playing;
       controller.addListener(_onPlaybackChanged);
       _syncControlsState(controller);
-      if (widget.active) _claimActive();
+      if (_isPlaybackActive) _claimActive();
       _updateState(() {});
 
       final resolved = await _resolvePlayablePath(
