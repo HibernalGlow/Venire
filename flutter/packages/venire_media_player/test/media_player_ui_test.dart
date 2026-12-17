@@ -27,6 +27,7 @@ class _UiTransport implements VideoTransport {
   bool _muted = false;
   bool isClosed = false;
   int screenshotCalls = 0;
+  String? openedUri;
 
   final _playingCtrl = StreamController<bool>.broadcast();
   final _posCtrl = StreamController<Duration>.broadcast();
@@ -81,7 +82,7 @@ class _UiTransport implements VideoTransport {
   Future<void> open(
     String uri, {
     VideoOpenOptions options = const VideoOpenOptions(),
-  }) async {}
+  }) async => openedUri = uri;
 
   @override
   Future<void> close() async {
@@ -165,6 +166,42 @@ class _UiTransport implements VideoTransport {
 }
 
 void main() {
+  testWidgets('uses the network source when direct path lookup is empty', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    const source =
+        'http://127.0.0.1:62859/telegram-media/media?venire_media=video';
+    final transport = _UiTransport();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: VideoPageSurface(
+            target: VideoPageTarget(
+              sourcePath: source,
+              entryName: 'telegram.mp4',
+              pageIndex: 0,
+              progressKey: 'telegram-network-source-fallback',
+              resolveDirectPath: () async => null,
+              readBytes: () async => null,
+            ),
+            settings: const VideoPageSettings(autoplay: false),
+            backend: _TestBackend('rossi.test', () => transport),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 40)),
+    );
+    await tester.pump();
+
+    expect(transport.openedUri, source);
+    expect(find.byKey(const ValueKey('video-error-detail')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('Embedded video actions remain in the lower control region', (
     tester,
   ) async {
