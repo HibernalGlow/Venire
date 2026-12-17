@@ -11,6 +11,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import 'package:venire_media_player/src/contracts/media_player_contracts.dart';
+import 'package:venire_media_player/src/model/web_media_source.dart';
 
 class MpvKeys {
   static const hwdec = 'hwdec';
@@ -103,10 +104,8 @@ class MpvMediaPlayerBackend implements MediaPlayerBackend {
   String get backendId => 'rossi.mpv';
 
   @override
-  MediaBackendCapabilities get capabilities => const MediaBackendCapabilities(
-    supportsPiP: true,
-    supportsChapters: true,
-  );
+  MediaBackendCapabilities get capabilities =>
+      const MediaBackendCapabilities(supportsPiP: true, supportsChapters: true);
 
   @override
   MpvVideoTransport createTransport() =>
@@ -116,26 +115,41 @@ class MpvMediaPlayerBackend implements MediaPlayerBackend {
 class MpvVideoTransport implements VideoTransport {
   MpvVideoTransport({
     Player? player,
+    @visibleForTesting this._playerFactory,
     bool hardwareDecode = true,
     this.profile = const FushiMpvProfile.rossiDefaults(),
     this.prerollTimeout = const Duration(seconds: 20),
   }) : _ownsPlayer = player == null,
-       _player = player ?? Player(),
-       _hwdec = hardwareDecode ? _defaultHwdec : 'no' {
-    _native = _player.platform is NativePlayer
-        ? _player.platform as NativePlayer
-        : null;
-  }
+       _providedPlayer = player,
+       _hwdec = hardwareDecode ? _defaultHwdec : 'no';
 
-  final Player _player;
+  final Player? _providedPlayer;
+  final Player Function()? _playerFactory;
+  Player? _ownedPlayerInstance;
+  bool _playerInitialized = false;
   final bool _ownsPlayer;
   final FushiMpvProfile profile;
   final Duration prerollTimeout;
   bool _closed = false;
   Future<void>? _closing;
   int _openGeneration = 0;
-  NativePlayer? _native;
   VideoController? _videoController;
+
+  Player get _player {
+    final provided = _providedPlayer;
+    if (provided != null) return provided;
+    _playerInitialized = true;
+    return _ownedPlayerInstance ??= _playerFactory?.call() ?? Player();
+  }
+
+  NativePlayer? get _native {
+    final active = _providedPlayer ?? _ownedPlayerInstance;
+    if (active == null) return null;
+    return active.platform is NativePlayer
+        ? active.platform as NativePlayer
+        : null;
+  }
+
   String? _lastSelectedAid;
   Duration? _playableEnd;
   late final VideoAudioOutputRecovery _audioRecovery = VideoAudioOutputRecovery(
@@ -199,9 +213,13 @@ class MpvVideoTransport implements VideoTransport {
   @override
   VideoMetadata get metadata => _metadata;
   @override
-  Duration get position => _player.state.position;
+  Duration get position => _providedPlayer != null || _playerInitialized
+      ? _player.state.position
+      : Duration.zero;
   @override
-  Duration get duration => _effectiveDuration(_player.state.duration);
+  Duration get duration => _providedPlayer != null || _playerInitialized
+      ? _effectiveDuration(_player.state.duration)
+      : Duration.zero;
   @override
   Duration get bufferedPosition => _bufferedPosition;
 
@@ -209,7 +227,8 @@ class MpvVideoTransport implements VideoTransport {
       ? effectivePlayableDuration(reported: reported, playableEnd: _playableEnd)
       : reported;
   @override
-  bool get isPlaying => _player.state.playing;
+  bool get isPlaying =>
+      (_providedPlayer != null || _playerInitialized) && _player.state.playing;
   @override
   bool get isBuffering => _buffering;
   @override
@@ -239,6 +258,18 @@ class MpvVideoTransport implements VideoTransport {
     VideoOpenOptions options = const VideoOpenOptions(),
   }) async {
     if (_closed) return;
+    final rejection = detectUntransferableSource(
+      uri,
+      mimeType: options.mimeType,
+    );
+    if (rejection != null) {
+      ++_openGeneration;
+      _signalStartup();
+      _failure = untransferableReasonMessage(rejection);
+      _setBuffering(false);
+      _setPhase(VideoEnginePhase.failed);
+      return;
+    }
     final generation = ++_openGeneration;
     _signalStartup();
     _failure = null;
@@ -379,8 +410,7 @@ class MpvVideoTransport implements VideoTransport {
           _audioRecovery.onPlayerError(e);
           return;
         }
-        _failure =
-            _lastNetworkLogError ?? classifyMpvNetworkFailure(e) ?? e;
+        _failure = _lastNetworkLogError ?? classifyMpvNetworkFailure(e) ?? e;
         _setBuffering(false);
         _setPhase(VideoEnginePhase.failed);
         _signalStartup();
@@ -789,7 +819,9 @@ class MpvVideoTransport implements VideoTransport {
       );
       return;
     }
-    await _safeOp(() => _player.setSubtitleTrack(SubtitleTrack(id, null, null)));
+    await _safeOp(
+      () => _player.setSubtitleTrack(SubtitleTrack(id, null, null)),
+    );
   }
 
   @override
@@ -846,6 +878,9 @@ class MpvVideoTransport implements VideoTransport {
   Future<void> _close() async {
     _closed = true;
     ++_openGeneration;
+    _options = const VideoOpenOptions();
+    _openUri = null;
+    _lastNetworkLogError = null;
     _audioRecovery.dispose();
     _signalStartup();
     for (final sub in _subs) {
@@ -854,12 +889,22 @@ class MpvVideoTransport implements VideoTransport {
     _subs.clear();
     tracksRevision.dispose();
     _seekClear?.cancel();
+    final activePlayer = _providedPlayer ?? _ownedPlayerInstance;
+    // NativePlayer.dispose already stops the player before terminating mpv.
+    // Calling stop here first makes the owned native client process stop twice
+    // during teardown. Keep the explicit stop only for externally owned players.
+    if (!_ownsPlayer) {
+      try {
+        if (activePlayer != null) await activePlayer.stop();
+      } catch (_) {}
+    }
     try {
-      await _player.stop();
-    } catch (_) {}
-    try {
-      if (_ownsPlayer) await _player.dispose();
-    } catch (_) {} finally {
+      if (_ownsPlayer && _playerInitialized && activePlayer != null) {
+        await activePlayer.dispose();
+      }
+    } catch (_) {
+    } finally {
+      _ownedPlayerInstance = null;
       await Future.wait<void>([
         _playingCtrl.close(),
         _positionCtrl.close(),

@@ -12,6 +12,7 @@ import 'package:media_kit_video/media_kit_video.dart' show VideoController;
 
 import 'package:venire_media_player/src/contracts/media_player_contracts.dart';
 import 'package:venire_media_player/src/controller/mpv_video_transport.dart';
+import 'package:venire_media_player/src/model/web_media_source.dart';
 
 /// Concrete [VideoTransport] backed directly by a [FushiVideoControllerPort]
 /// bridged to Fushi's live `VideoPlayerController`.
@@ -257,6 +258,16 @@ class FushiHostVideoTransport implements VideoTransport {
     VideoOpenOptions options = const VideoOpenOptions(),
   }) async {
     if (_closed) return;
+    final rejection = detectUntransferableSource(
+      uri,
+      mimeType: options.mimeType,
+    );
+    if (rejection != null) {
+      ++_openGeneration;
+      _startupTimer?.cancel();
+      _fail(untransferableReasonMessage(rejection));
+      return;
+    }
     final generation = ++_openGeneration;
     _startupTimer?.cancel();
     _localFailure = null;

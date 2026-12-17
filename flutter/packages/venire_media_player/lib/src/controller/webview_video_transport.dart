@@ -76,6 +76,11 @@ class WebViewVideoTransport implements VideoTransport {
   int _openGeneration = 0;
   VideoOpenOptions _options = const VideoOpenOptions();
   bool _appliedInitialOptions = false;
+  double _rate = 1.0;
+  int _volume = 100;
+  bool _muted = false;
+  bool _loopFile = false;
+  _HandoffResyncState? _pendingHandoffResync;
   Timer? _startupTimer;
   Timer? _seekClear;
 
@@ -117,7 +122,19 @@ class WebViewVideoTransport implements VideoTransport {
 
   void attachBridge(WebViewJsExecutor executor) {
     if (_closed) return;
+    final isReplacement =
+        _appliedInitialOptions && !identical(_jsExecutor, executor);
     _jsExecutor = executor;
+    if (isReplacement) {
+      _pendingHandoffResync = _HandoffResyncState(
+        position: _position,
+        playing: _playing,
+        rate: _rate,
+        volume: _volume,
+        muted: _muted,
+        loopFile: _loopFile,
+      );
+    }
     if (_pendingScripts.isEmpty) return;
     final queued = List<String>.of(_pendingScripts);
     _pendingScripts.clear();
@@ -168,9 +185,55 @@ class WebViewVideoTransport implements VideoTransport {
       );
     }
 
+    if (type == 'error') {
+      _pendingHandoffResync = null;
+      final code = _asInt(payload['errorCode']);
+      final msg = (payload['errorMessage'] as String?)?.trim() ?? '';
+      final upstream = _session?.lastUpstreamError;
+      final reason =
+          upstream ??
+          (msg.isNotEmpty
+              ? msg
+              : switch (code) {
+                  1 => 'Playback aborted',
+                  2 => 'Network error while loading video',
+                  3 => 'Video decoding error',
+                  4 => 'Video format or source not supported by WebView',
+                  _ => 'WebView playback error',
+                });
+      _fail(reason);
+      return;
+    }
+
+    if (type == 'loadedmetadata' ||
+        type == 'canplay' ||
+        type == 'playing' ||
+        _duration > Duration.zero) {
+      _startupTimer?.cancel();
+      if (_pendingHandoffResync case final resync?) {
+        if (type == 'loadedmetadata' || type == 'canplay') {
+          _pendingHandoffResync = null;
+          unawaited(_applyHandoffResync(resync));
+        }
+        if (_phase != VideoEnginePhase.failed) {
+          _setPhase(VideoEnginePhase.ready);
+        }
+        return;
+      }
+      if (!_appliedInitialOptions) {
+        _appliedInitialOptions = true;
+        unawaited(_applyInitialOptions());
+      }
+      if (_phase != VideoEnginePhase.failed) {
+        _setPhase(VideoEnginePhase.ready);
+      }
+    }
+
     if (bufferedSec >= 0) {
       _bufferedPosition = Duration(milliseconds: (bufferedSec * 1000).round());
     }
+
+    if (_pendingHandoffResync != null) return;
 
     final nextPos = Duration(
       milliseconds: (currentSec.clamp(0.0, double.infinity) * 1000).round(),
@@ -194,37 +257,21 @@ class WebViewVideoTransport implements VideoTransport {
       _completed = ended;
       if (!_completedCtrl.isClosed) _completedCtrl.add(ended);
     }
+  }
 
-    if (type == 'error') {
-      final code = _asInt(payload['errorCode']);
-      final msg = (payload['errorMessage'] as String?)?.trim() ?? '';
-      final upstream = _session?.lastUpstreamError;
-      final reason = upstream ??
-          (msg.isNotEmpty
-              ? msg
-              : switch (code) {
-                  1 => 'Playback aborted',
-                  2 => 'Network error while loading video',
-                  3 => 'Video decoding error',
-                  4 => 'Video format or source not supported by WebView',
-                  _ => 'WebView playback error',
-                });
-      _fail(reason);
-      return;
+  Future<void> _applyHandoffResync(_HandoffResyncState state) async {
+    if (_closed) return;
+    await setVolume(state.volume);
+    await setMuted(state.muted);
+    if (state.rate != 1.0) await setRate(state.rate);
+    if (state.loopFile) await setLoopFile(true);
+    if (state.position > Duration.zero) {
+      await seek(state.position);
     }
-
-    if (type == 'loadedmetadata' ||
-        type == 'canplay' ||
-        type == 'playing' ||
-        _duration > Duration.zero) {
-      _startupTimer?.cancel();
-      if (!_appliedInitialOptions) {
-        _appliedInitialOptions = true;
-        unawaited(_applyInitialOptions());
-      }
-      if (_phase != VideoEnginePhase.failed) {
-        _setPhase(VideoEnginePhase.ready);
-      }
+    if (state.playing) {
+      await play();
+    } else {
+      await pause();
     }
   }
 
@@ -271,11 +318,17 @@ class WebViewVideoTransport implements VideoTransport {
     VideoOpenOptions options = const VideoOpenOptions(),
   }) async {
     if (_closed) return;
-    final generation = ++_openGeneration;
+    _openGeneration++;
+    final generation = _openGeneration;
     _startupTimer?.cancel();
     _failure = null;
     _options = options;
     _appliedInitialOptions = false;
+    _pendingHandoffResync = null;
+    _rate = options.rate;
+    _volume = options.volume;
+    _muted = options.muted;
+    _loopFile = false;
     _completed = false;
     _playing = false;
     _buffering = false;
@@ -298,12 +351,16 @@ class WebViewVideoTransport implements VideoTransport {
       final session = await WebViewVideoSession.start(
         source: uri,
         headers: options.headers,
+        mimeType: options.mimeType,
         autoplay: options.autoplay,
         playbackError: 'Unable to play media',
         useNativeControls: false,
         onUpstreamError: (err) {
           if (!_closed && generation == _openGeneration) {
             _failure ??= err;
+            if (err.contains('DRM-protected')) {
+              _fail(err);
+            }
           }
         },
       );
@@ -324,6 +381,10 @@ class WebViewVideoTransport implements VideoTransport {
           );
         }
       });
+    } on FormatException catch (e) {
+      if (!_closed && generation == _openGeneration) {
+        _fail(e.message);
+      }
     } catch (e) {
       if (!_closed && generation == _openGeneration) {
         _fail(e.toString());
@@ -401,22 +462,33 @@ class WebViewVideoTransport implements VideoTransport {
   Future<void> jumpChapter(int direction) async {}
 
   @override
-  Future<void> setRate(double rate) =>
-      _runJs('window.__venirePlayer?.setRate(${rate.toStringAsFixed(3)});');
+  Future<void> setRate(double rate) {
+    _rate = rate;
+    return _runJs('window.__venirePlayer?.setRate(${rate.toStringAsFixed(3)});');
+  }
 
   @override
   Future<void> setVolume(int percent) {
-    final normalized = (percent.clamp(0, 100) / 100.0).toStringAsFixed(3);
+    _volume = percent.clamp(0, 100);
+    final normalized = (_volume / 100.0).toStringAsFixed(3);
     return _runJs('window.__venirePlayer?.setVolume($normalized);');
   }
 
   @override
-  Future<void> setMuted(bool muted) =>
-      _runJs('window.__venirePlayer?.setMuted(${muted ? 'true' : 'false'});');
+  Future<void> setMuted(bool muted) {
+    _muted = muted;
+    return _runJs(
+      'window.__venirePlayer?.setMuted(${muted ? 'true' : 'false'});',
+    );
+  }
 
   @override
-  Future<void> setLoopFile(bool enabled) =>
-      _runJs('window.__venirePlayer?.setLoop(${enabled ? 'true' : 'false'});');
+  Future<void> setLoopFile(bool enabled) {
+    _loopFile = enabled;
+    return _runJs(
+      'window.__venirePlayer?.setLoop(${enabled ? 'true' : 'false'});',
+    );
+  }
 
   @override
   Future<void> setAbLoop(VideoAbLoop? range) async {}
@@ -457,6 +529,9 @@ class WebViewVideoTransport implements VideoTransport {
     _seekClear?.cancel();
     final executor = _jsExecutor;
     _jsExecutor = null;
+    _options = const VideoOpenOptions();
+    _pendingHandoffResync = null;
+    _failure = null;
     _pendingScripts.clear();
     if (executor != null) {
       try {
@@ -484,4 +559,22 @@ class WebViewVideoTransport implements VideoTransport {
       value is num ? value.toDouble() : 0.0;
 
   static int _asInt(Object? value) => value is num ? value.toInt() : 0;
+}
+
+class _HandoffResyncState {
+  const _HandoffResyncState({
+    required this.position,
+    required this.playing,
+    required this.rate,
+    required this.volume,
+    required this.muted,
+    required this.loopFile,
+  });
+
+  final Duration position;
+  final bool playing;
+  final double rate;
+  final int volume;
+  final bool muted;
+  final bool loopFile;
 }

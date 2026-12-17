@@ -322,6 +322,7 @@ class ReaderVideoController extends ChangeNotifier {
   bool _disposed = false;
   bool _advancingPlaylist = false;
   Duration? _pointA;
+  Map<String, String>? _handoffHeaders;
   late final _FushiJumpSession _fushiJumps = _FushiJumpSession(this);
 
   /// Fushi-derived seek reconciliation tracker (`SeekKind.restore` / `SeekKind.plain`).
@@ -331,6 +332,11 @@ class ReaderVideoController extends ChangeNotifier {
 
   ReaderVideoSnapshot get snapshot => _snapshot;
   VideoTransport? get transport => _transport;
+  bool get isDisposed => _disposed;
+  Map<String, String>? get handoffHeaders => _handoffHeaders;
+  void recordHandoffHeaders(Map<String, String> headers) {
+    _handoffHeaders = Map<String, String>.unmodifiable(headers);
+  }
   void rebindHost(ReaderVideoHost nextHost) {
     host = nextHost;
   }
@@ -477,6 +483,7 @@ class ReaderVideoController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _handoffHeaders = null;
     unawaited(seekTracker.dispose());
     unawaited(detach());
     super.dispose();

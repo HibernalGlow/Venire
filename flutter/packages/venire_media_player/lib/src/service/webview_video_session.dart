@@ -4,6 +4,8 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:path/path.dart' as p;
+import 'package:venire_media_player/src/model/video_media_kind.dart';
+import 'package:venire_media_player/src/model/web_media_source.dart';
 
 /// A single video exposed to its WebView on a private, same-origin loopback
 /// URL. HTML video cannot set per-request authentication or Referer headers.
@@ -16,6 +18,7 @@ final class WebViewVideoSession {
     this._mediaUri,
     this._file,
     this._headers,
+    this._mimeType,
     this._onUpstreamError,
   ) : _port = _server.port,
       _client = HttpClient()
@@ -28,6 +31,7 @@ final class WebViewVideoSession {
   final Uri? _mediaUri;
   final File? _file;
   final Map<String, String> _headers;
+  final String? _mimeType;
   final void Function(String message)? _onUpstreamError;
   final _token = base64UrlEncode(
     List<int>.generate(24, (_) => _random.nextInt(256)),
@@ -35,6 +39,7 @@ final class WebViewVideoSession {
   static final _random = Random.secure();
   static const _upstreamHeaders = {
     'accept',
+    'accept-language',
     'authorization',
     'cookie',
     'origin',
@@ -43,6 +48,7 @@ final class WebViewVideoSession {
   };
   static const _crossOriginHlsHeaders = {
     'accept',
+    'accept-language',
     'origin',
     'referer',
     'user-agent',
@@ -63,6 +69,7 @@ final class WebViewVideoSession {
   String? get lastUpstreamError => _lastUpstreamError;
 
   bool get _isInitialHls {
+    if (isHlsMimeType(_mimeType)) return true;
     final uri = _mediaUri;
     if (uri != null && _looksLikeHlsPath(uri.path)) return true;
     final file = _file;
@@ -74,6 +81,7 @@ final class WebViewVideoSession {
     required String source,
     String? downloadedPath,
     Map<String, String> headers = const {},
+    String? mimeType,
     required bool autoplay,
     required String playbackError,
     bool useNativeControls = true,
@@ -84,6 +92,10 @@ final class WebViewVideoSession {
     if (downloadedPath != null && await File(downloadedPath).exists()) {
       file = File(downloadedPath);
     } else {
+      final rejection = detectUntransferableSource(source, mimeType: mimeType);
+      if (rejection != null) {
+        throw FormatException(untransferableReasonMessage(rejection));
+      }
       final parsed = Uri.tryParse(source);
       if (parsed != null && parsed.scheme == 'file') {
         final local = File.fromUri(parsed);
@@ -102,12 +114,16 @@ final class WebViewVideoSession {
             mediaUri.userInfo.isNotEmpty)) {
       throw const FormatException('Invalid video source');
     }
+    final sanitizedHeaders = Map<String, String>.of(
+      sanitizeMediaRequestHeaders(headers),
+    );
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final session = WebViewVideoSession._(
       server,
       mediaUri,
       file,
-      Map.of(headers),
+      sanitizedHeaders,
+      normalizeMimeType(mimeType),
       onUpstreamError,
     );
     final document = session._document(
@@ -123,6 +139,7 @@ final class WebViewVideoSession {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    _headers.clear();
     _hlsAssets.clear();
     _hlsUriToPath.clear();
     _client.close(force: true);
@@ -335,10 +352,19 @@ video.src = '$mediaPath';
         final next = location == null ? null : uri.resolve(location);
         // Never send site headers to a different origin (including downgrades).
         await incoming.listen(null).cancel();
-        if (next == null ||
-            next.scheme != uri.scheme ||
-            next.userInfo.isNotEmpty ||
-            next.origin != origin) {
+        final crossOriginAllowed =
+            _headers.isEmpty &&
+            next != null &&
+            (next.scheme == 'https' ||
+                (uri.scheme == 'http' && next.scheme == 'http')) &&
+            next.host.isNotEmpty &&
+            next.userInfo.isEmpty;
+        final sameOriginAllowed =
+            next != null &&
+            next.scheme == uri.scheme &&
+            next.userInfo.isEmpty &&
+            next.origin == origin;
+        if (!sameOriginAllowed && !crossOriginAllowed) {
           break;
         }
         uri = next;
@@ -354,9 +380,20 @@ video.src = '$mediaPath';
       final isHls =
           incoming.statusCode >= 200 &&
           incoming.statusCode < 300 &&
-          _isHlsResponse(uri.path, incoming.headers.contentType);
+          _isHlsResponse(
+            uri.path,
+            incoming.headers.contentType,
+            fallbackMime: _mimeType,
+          );
       if (isHls) {
         final body = await utf8.decoder.bind(incoming).join();
+        if (isDrmHlsPlaylist(body)) {
+          _recordUpstreamError(
+            'DRM-protected HLS stream cannot be played or handed off',
+          );
+          response.statusCode = HttpStatus.unprocessableEntity;
+          return;
+        }
         final rewritten = _rewriteHlsPlaylist(body, baseUri: uri);
         final bytes = utf8.encode(rewritten);
         response.headers.contentType = ContentType(
@@ -373,7 +410,7 @@ video.src = '$mediaPath';
           type != null &&
               (type.primaryType == 'video' || type.primaryType == 'audio')
           ? type
-          : _videoType(uri.path);
+          : _videoType(uri.path, fallbackMime: _mimeType);
       for (final name in [
         HttpHeaders.acceptRangesHeader,
         HttpHeaders.contentRangeHeader,
@@ -441,7 +478,16 @@ video.src = '$mediaPath';
   static String _safeHlsExtension(String path) {
     final ext = p.extension(path).toLowerCase();
     return switch (ext) {
-      '.m3u8' || '.ts' || '.m4s' || '.mp4' || '.aac' || '.key' || '.vtt' => ext,
+      '.m3u8' ||
+      '.ts' ||
+      '.m4s' ||
+      '.mp4' ||
+      '.m4a' ||
+      '.mp3' ||
+      '.webm' ||
+      '.aac' ||
+      '.key' ||
+      '.vtt' => ext,
       _ => '',
     };
   }
@@ -449,12 +495,13 @@ video.src = '$mediaPath';
   static bool _looksLikeHlsPath(String path) =>
       p.extension(path).toLowerCase() == '.m3u8';
 
-  static bool _isHlsResponse(String path, ContentType? contentType) {
+  static bool _isHlsResponse(
+    String path,
+    ContentType? contentType, {
+    String? fallbackMime,
+  }) {
     if (_looksLikeHlsPath(path)) return true;
-    final mime = contentType?.mimeType.toLowerCase();
-    return mime == 'application/vnd.apple.mpegurl' ||
-        mime == 'application/x-mpegurl' ||
-        mime == 'audio/mpegurl';
+    return isHlsMimeType(contentType?.mimeType) || isHlsMimeType(fallbackMime);
   }
 
   Future<void> _streamFile(HttpRequest request, File file) async {
@@ -504,17 +551,39 @@ video.src = '$mediaPath';
     return (start, min(end, length - 1) + 1);
   }
 
-  static ContentType _videoType(String path) =>
-      switch (p.extension(path).toLowerCase()) {
-        '.mp4' || '.m4v' => ContentType('video', 'mp4'),
-        '.webm' => ContentType('video', 'webm'),
-        '.mov' => ContentType('video', 'quicktime'),
-        '.ogv' => ContentType('video', 'ogg'),
-        '.m3u8' => ContentType('application', 'vnd.apple.mpegurl'),
-        '.ts' => ContentType('video', 'mp2t'),
-        '.m4s' => ContentType('video', 'iso.segment'),
-        '.aac' => ContentType('audio', 'aac'),
-        '.mp3' => ContentType('audio', 'mpeg'),
-        _ => ContentType.binary,
-      };
+  static ContentType _videoType(String path, {String? fallbackMime}) {
+    final ext = extensionLower(path);
+    if (ext != null) {
+      final guessed = mimeTypeForExtension(ext);
+      if (guessed != 'application/octet-stream') {
+        return ContentType.parse(guessed);
+      }
+    }
+    final fromSwitch = switch (p.extension(path).toLowerCase()) {
+      '.mp4' || '.m4v' || '.nov' => ContentType('video', 'mp4'),
+      '.webm' => ContentType('video', 'webm'),
+      '.mov' => ContentType('video', 'quicktime'),
+      '.ogv' => ContentType('video', 'ogg'),
+      '.m3u8' => ContentType('application', 'vnd.apple.mpegurl'),
+      '.ts' => ContentType('video', 'mp2t'),
+      '.m4s' => ContentType('video', 'iso.segment'),
+      '.m4a' => ContentType('audio', 'mp4'),
+      '.aac' => ContentType('audio', 'aac'),
+      '.mp3' => ContentType('audio', 'mpeg'),
+      _ => null,
+    };
+    if (fromSwitch != null) return fromSwitch;
+    final cleanFallback = normalizeMimeType(fallbackMime);
+    if (cleanFallback != null &&
+        (cleanFallback.startsWith('video/') ||
+            cleanFallback.startsWith('audio/') ||
+            isHlsMimeType(cleanFallback))) {
+      try {
+        return ContentType.parse(cleanFallback);
+      } on FormatException {
+        // Ignore malformed caller hint and fall back to binary.
+      }
+    }
+    return ContentType.binary;
+  }
 }
