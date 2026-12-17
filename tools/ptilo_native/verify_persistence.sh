@@ -59,12 +59,12 @@ PY
 cd -- "$root"
 "${flutter_cmd[@]}" pub get
 run_flutter_suite vendor/ptilo/flutter \
-  test/ptilo_viewport_checkpoint_test.dart \
-  test/ptilo_surface_retention_test.dart \
-  test/ptilo_navigation_back_test.dart \
-  test/ptilo_discover_refresh_test.dart \
-  test/ptilo_review_workspace_regression_test.dart \
-  test/ptilo_bubble_persistence_test.dart
+  test/ui-platform-quality/ptilo_viewport_checkpoint_test.dart \
+  test/core-behavior/ptilo_surface_retention_test.dart \
+  test/workspace-navigation/ptilo_navigation_back_test.dart \
+  test/discovery-search/ptilo_discover_refresh_test.dart \
+  test/workspace-navigation/ptilo_review_workspace_regression_test.dart \
+  test/workspace-navigation/ptilo_bubble_persistence_test.dart
 
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-/Volumes/BOX/rossi-target}
 # Match the native build's serial default on the shared macFUSE cache.
