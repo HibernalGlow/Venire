@@ -25,6 +25,18 @@ on:
   # debug.keystore 被当成产物。debug/profile/release 共用发布 key 与包名，
   # 由 build.gradle.kts 的 afterEvaluate 门禁保证（禁止 applicationIdSuffix）。
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      release_tag:
+        description: "可选：将构建产物上传到指定的 GitHub Release Tag"
+        required: false
+        type: string
+        default: ""
+      release_version:
+        description: "可选：覆盖 Flutter --build-name 与 APK 文件名版本号"
+        required: false
+        type: string
+        default: ""
   push:
     branches: [main]
     paths:
@@ -42,13 +54,13 @@ on:
       - "tools/ptilo_native/verify_persistence.sh"
 
 permissions:
-  contents: read
+  contents: write
   # Infisical 走 GitHub OIDC 换短期 token，必须有这一条。
   id-token: write
 
 concurrency:
-  group: android-unified-${{ github.ref }}
-  cancel-in-progress: true
+  group: android-unified-${{ inputs.release_tag != '' && format('release-{0}', inputs.release_tag) || github.ref }}
+  cancel-in-progress: ${{ inputs.release_tag == '' }}
 
 env:
   APP_DIR: flutter/apps/unified
@@ -420,12 +432,19 @@ jobs:
 
       # ── 构建 ────────────────────────────────────────────────────────────
       - name: 构建 APK
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
         run: |
-          flutter build apk \
-            --release \
-            --target-platform=android-arm64 \
-            --dart-define=sentry_dsn="${SENTRY_DSN:-}" \
+          BUILD_ARGS=(
+            --release
+            --target-platform=android-arm64
+            --dart-define=sentry_dsn="${SENTRY_DSN:-}"
             --split-debug-info=build/symbols/apk-release
+          )
+          if [ -n "${RELEASE_VERSION:-}" ]; then
+            BUILD_ARGS+=(--build-name="${RELEASE_VERSION}")
+          fi
+          flutter build apk "${BUILD_ARGS[@]}"
 
       # ── 验收 ────────────────────────────────────────────────────────────
       # 判据打在产物上，不看日志：包必须是发布 key 签的。
@@ -474,11 +493,16 @@ jobs:
       # 版本号从 pubspec 读，读不到就退回 0.0.0 —— 判据只要求名字可读，不卡版本。
       - name: 重命名产物为项目名
         id: rename
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
         run: |
           set -euo pipefail
           SRC=build/app/outputs/flutter-apk/app-release.apk
-          VER=$(awk '/^version:/ {print $2; exit}' pubspec.yaml || true)
-          VER=${VER%%+*}
+          VER="${RELEASE_VERSION:-}"
+          if [ -z "$VER" ]; then
+            VER=$(awk '/^version:/ {print $2; exit}' pubspec.yaml || true)
+            VER=${VER%%+*}
+          fi
           [ -n "$VER" ] || VER=0.0.0
           OUT="build/app/outputs/flutter-apk/${APK_NAME}-${VER}-arm64.apk"
           cp "$SRC" "$OUT"
@@ -491,3 +515,12 @@ jobs:
           name: ${{ env.APK_NAME }}-release
           path: ${{ steps.rename.outputs.apk_path }}
           if-no-files-found: error
+
+      - name: 上传 APK 到 GitHub Release
+        if: ${{ inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload "${{ inputs.release_tag }}" "${{ steps.rename.outputs.apk_path }}" --clobber
+          echo "✅ 已上传到 Release：${{ inputs.release_tag }}（${{ steps.rename.outputs.apk_path }}）"

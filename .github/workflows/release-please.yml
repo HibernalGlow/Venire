@@ -1,0 +1,90 @@
+name: Release Please（多产品版本与发布）
+
+# 使用 Release Please Manifest 模式独立管理三条发布线：
+#   - flutter/apps/unified → venire-vX.Y.Z（触发 Android unified + macOS unified 构建并上传资产）
+#   - releases/rossi       → rossi-vX.Y.Z （触发 Rossi 独立版 Android APK 构建并上传资产）
+#   - releases/ptilo       → ptilo-vX.Y.Z （触发 Ptilo 独立版 Android APK 构建并上传资产）
+#
+# 说明：默认 GITHUB_TOKEN 创建的 Tag/Release 不会触发其他 workflow 的 `on: release` / `on: push: tags`，
+# 因此直接在同 workflow 内通过 `needs: release-please` + `workflow_call` 串联现有构建工作流。
+# 若需让 Release PR 触发 CI 检查，可额外配置仓库 Secret `RELEASE_PLEASE_TOKEN`（PAT / GitHub App token）。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  # 复用 android.yml / standalone-apk.yml 时需要 OIDC 权限从 Infisical 拉取签名材料。
+  id-token: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    outputs:
+      venire_release_created: ${{ steps.release.outputs['flutter/apps/unified--release_created'] }}
+      venire_tag_name: ${{ steps.release.outputs['flutter/apps/unified--tag_name'] }}
+      venire_version: ${{ steps.release.outputs['flutter/apps/unified--version'] }}
+      rossi_release_created: ${{ steps.release.outputs['releases/rossi--release_created'] }}
+      rossi_tag_name: ${{ steps.release.outputs['releases/rossi--tag_name'] }}
+      rossi_version: ${{ steps.release.outputs['releases/rossi--version'] }}
+      ptilo_release_created: ${{ steps.release.outputs['releases/ptilo--release_created'] }}
+      ptilo_tag_name: ${{ steps.release.outputs['releases/ptilo--tag_name'] }}
+      ptilo_version: ${{ steps.release.outputs['releases/ptilo--version'] }}
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: release
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  release-venire-android:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.venire_release_created == 'true' }}
+    uses: ./.github/workflows/android.yml
+    with:
+      release_tag: ${{ needs.release-please.outputs.venire_tag_name }}
+      release_version: ${{ needs.release-please.outputs.venire_version }}
+    secrets: inherit
+    permissions:
+      contents: write
+      id-token: write
+
+  release-venire-macos:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.venire_release_created == 'true' }}
+    uses: ./.github/workflows/unified-macos.yml
+    with:
+      release_tag: ${{ needs.release-please.outputs.venire_tag_name }}
+      release_version: ${{ needs.release-please.outputs.venire_version }}
+    secrets: inherit
+    permissions:
+      contents: write
+
+  release-rossi-android:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.rossi_release_created == 'true' }}
+    uses: ./.github/workflows/standalone-apk.yml
+    with:
+      app: rossi
+      release_tag: ${{ needs.release-please.outputs.rossi_tag_name }}
+      release_version: ${{ needs.release-please.outputs.rossi_version }}
+    secrets: inherit
+    permissions:
+      contents: write
+      id-token: write
+
+  release-ptilo-android:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.ptilo_release_created == 'true' }}
+    uses: ./.github/workflows/standalone-apk.yml
+    with:
+      app: ptilo
+      release_tag: ${{ needs.release-please.outputs.ptilo_tag_name }}
+      release_version: ${{ needs.release-please.outputs.ptilo_version }}
+    secrets: inherit
+    permissions:
+      contents: write
+      id-token: write

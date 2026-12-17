@@ -40,3 +40,4 @@ operations:
     guidance:
       - 归档前先 sync；确认 ids.yaml 相关条目状态与证据路径已更新、截图成对且非空。
       - 归档目录使用 YYYY-MM-DD-<name>，不与功能提交混在一起。
+      - 归档时附带起草面向用户的 Release Notes 摘要（按受影响产品线 venire / rossi / ptilo 分组），并在对应 Conventional Commit 中标注 Refs: openspec/<change-id>。

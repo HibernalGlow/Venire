@@ -14,6 +14,16 @@ on:
         description: "ptilo 或 rossi"
         required: true
         type: string
+      release_tag:
+        description: "可选：将 APK 直接上传到指定的 GitHub Release Tag（留空则维持草稿 Release 逻辑）"
+        required: false
+        type: string
+        default: ""
+      release_version:
+        description: "可选：覆盖 Flutter --build-name 与 APK 文件名版本号"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -336,12 +346,19 @@ jobs:
         id: ptilo-build
         if: inputs.app == 'ptilo'
         working-directory: vendor/ptilo/flutter
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
         run: |
           set -euo pipefail
-          flutter build apk \
-            --release \
-            --target-platform=android-arm64 \
+          BUILD_ARGS=(
+            --release
+            --target-platform=android-arm64
             --dart-define=sentry_dsn="${SENTRY_DSN:-}"
+          )
+          if [ -n "${RELEASE_VERSION:-}" ]; then
+            BUILD_ARGS+=(--build-name="${RELEASE_VERSION}")
+          fi
+          flutter build apk "${BUILD_ARGS[@]}"
           APK=build/app/outputs/flutter-apk/app-release.apk
           [ -f "$APK" ] || { echo "::error::构建报成功但没有 $APK"; exit 1; }
           LISTING=$(unzip -l "$APK")
@@ -354,8 +371,11 @@ jobs:
               *) echo "::error::$APK 缺少必需原生库：$req"; exit 1 ;;
             esac
           done
-          VER_FULL=$(awk '/^version:/ {print $2; exit}' pubspec.yaml)
-          VER=${VER_FULL%%+*}
+          VER="${RELEASE_VERSION:-}"
+          if [ -z "$VER" ]; then
+            VER_FULL=$(awk '/^version:/ {print $2; exit}' pubspec.yaml)
+            VER=${VER_FULL%%+*}
+          fi
           mkdir -p "$GITHUB_WORKSPACE/dist"
           OUT="$GITHUB_WORKSPACE/dist/Ptilo-${VER}-arm64.apk"
           cp "$APK" "$OUT"
@@ -365,6 +385,8 @@ jobs:
         id: rossi-build
         if: inputs.app == 'rossi'
         working-directory: vendor/rossi
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
         run: |
           set -euo pipefail
           # 与 Taskfile build:rossi:apk 一致：直接 --target-platform 出单包，
@@ -378,10 +400,15 @@ jobs:
           export LIBCLANG_PATH="$TOOLCHAIN/lib64"
           [ -d "$LIBCLANG_PATH" ] || export LIBCLANG_PATH="$TOOLCHAIN/lib"
           export BINDGEN_EXTRA_CLANG_ARGS="${CLANG_INC:+-isystem$CLANG_INC} -isystem$SYSROOT/usr/include/arm-linux-androideabi -isystem$SYSROOT/usr/include --sysroot=$SYSROOT"
-          flutter build apk \
-            --release \
-            --target-platform=android-arm64 \
+          BUILD_ARGS=(
+            --release
+            --target-platform=android-arm64
             --dart-define=sentry_dsn="${SENTRY_DSN:-}"
+          )
+          if [ -n "${RELEASE_VERSION:-}" ]; then
+            BUILD_ARGS+=(--build-name="${RELEASE_VERSION}")
+          fi
+          flutter build apk "${BUILD_ARGS[@]}"
           APK=build/app/outputs/flutter-apk/app-release.apk
           [ -f "$APK" ] || { echo "::error::构建报成功但没有 $APK"; ls -l build/app/outputs/flutter-apk || true; exit 1; }
           LISTING=$(unzip -l "$APK")
@@ -394,8 +421,11 @@ jobs:
               *) echo "::error::$APK 缺少必需原生库：$req"; exit 1 ;;
             esac
           done
-          VER_FULL=$(awk '/^version:/ {print $2; exit}' pubspec.yaml)
-          VER=${VER_FULL%%+*}
+          VER="${RELEASE_VERSION:-}"
+          if [ -z "$VER" ]; then
+            VER_FULL=$(awk '/^version:/ {print $2; exit}' pubspec.yaml)
+            VER=${VER_FULL%%+*}
+          fi
           mkdir -p "$GITHUB_WORKSPACE/dist"
           OUT="$GITHUB_WORKSPACE/dist/Rossi-${VER}-arm64.apk"
           cp "$APK" "$OUT"
@@ -423,17 +453,24 @@ jobs:
           path: dist/*.apk
           if-no-files-found: error
 
-      # 两条 workflow 并行运行时可能同时首次创建草稿：已存在（422）就重读再传。
-      - name: 保存为草稿 Release
+      # 当调用方传入 release_tag（如 Release Please 正式发版）时直接上传到该 Release；
+      # 否则维持原有逻辑：两条手动 workflow 并行运行时写入共同的草稿 Release。
+      - name: 上传到 GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
+          APK=$(ls dist/*.apk | head -1)
+          if [ -n "${RELEASE_TAG:-}" ]; then
+            gh release upload "$RELEASE_TAG" "$APK" --clobber
+            echo "✅ 已上传到 Release：$RELEASE_TAG（$APK）"
+            exit 0
+          fi
           PTILO_VER=$(awk '/^version:/ {print $2; exit}' vendor/ptilo/flutter/pubspec.yaml); PTILO_VER=${PTILO_VER%%+*}
           ROSSI_VER=$(awk '/^version:/ {print $2; exit}' vendor/rossi/pubspec.yaml); ROSSI_VER=${ROSSI_VER%%+*}
           TAG="ptilo-${PTILO_VER}-rossi-${ROSSI_VER}"
           TITLE="Ptilo ${PTILO_VER} / Rossi ${ROSSI_VER} APK（草稿）"
-          APK=$(ls dist/*.apk | head -1)
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             for i in 1 2 3 4 5; do
               if gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "$TITLE" \
