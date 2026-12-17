@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:venire_bento_detail/venire_bento_detail.dart';
@@ -150,6 +152,8 @@ class _TelegramConversationPaneState extends State<TelegramConversationPane> {
   int _pinnedCursor = 0;
   bool _showEmojiBar = false;
   bool _showJumpToBottom = false;
+  bool _topBarCollapsed = false;
+  double _lastScrollOffset = 0;
   TelegramMessageItem? _replyingTo;
   TelegramMessageItem? _editingMessage;
   final Map<int, List<TelegramMessageReaction>> _localReactions = {};
@@ -172,6 +176,8 @@ class _TelegramConversationPaneState extends State<TelegramConversationPane> {
       _pinnedDismissed = false;
       _pinnedCursor = 0;
       _showEmojiBar = false;
+      _topBarCollapsed = false;
+      _lastScrollOffset = 0;
       _replyingTo = null;
       _editingMessage = null;
       _localReactions.clear();
@@ -186,9 +192,23 @@ class _TelegramConversationPaneState extends State<TelegramConversationPane> {
 
   void _onScroll() {
     if (!widget.scrollController.hasClients) return;
-    final show = widget.scrollController.offset > 220;
-    if (show != _showJumpToBottom) {
-      setState(() => _showJumpToBottom = show);
+    final offset = widget.scrollController.offset;
+    final delta = offset - _lastScrollOffset;
+    _lastScrollOffset = offset;
+    final show = offset > 220;
+    var nextCollapsed = _topBarCollapsed;
+    if (widget.searching || offset <= 16) {
+      nextCollapsed = false;
+    } else if (!widget.wide && offset > 48 && delta > 6) {
+      nextCollapsed = true;
+    } else if (delta < -6) {
+      nextCollapsed = false;
+    }
+    if (show != _showJumpToBottom || nextCollapsed != _topBarCollapsed) {
+      setState(() {
+        _showJumpToBottom = show;
+        _topBarCollapsed = nextCollapsed;
+      });
     }
   }
 
@@ -300,12 +320,30 @@ class _TelegramConversationPaneState extends State<TelegramConversationPane> {
               ? _buildReplyBanner(context, s, scheme, textTheme, _replyingTo!)
               : null);
 
+    final mq = MediaQuery.of(context);
+    final bottomInset = math.max(mq.padding.bottom, mq.viewInsets.bottom);
+    final collapseTopBar = !widget.wide && !widget.searching && _topBarCollapsed;
+
     return ColoredBox(
       color: scheme.surfaceContainer,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          widget.topBarOverride ?? _buildTopBar(context, s, scheme, textTheme),
+          ClipRect(
+            child: AnimatedAlign(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              heightFactor: collapseTopBar ? 0.0 : 1.0,
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 180),
+                opacity: collapseTopBar ? 0.0 : 1.0,
+                child:
+                    widget.topBarOverride ??
+                    _buildTopBar(context, s, scheme, textTheme),
+              ),
+            ),
+          ),
           Expanded(
             child: VenireContentSheet(
               child: Stack(
@@ -427,9 +465,11 @@ class _TelegramConversationPaneState extends State<TelegramConversationPane> {
                     ],
                   ),
                   if (showJump)
-                    Positioned(
+                    AnimatedPositioned(
+                      duration: const Duration(milliseconds: 180),
+                      curve: Curves.easeOutCubic,
                       right: 16,
-                      bottom: showComposer ? 84 : 18,
+                      bottom: bottomInset + (showComposer ? 84 : 18),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -479,10 +519,12 @@ class _TelegramConversationPaneState extends State<TelegramConversationPane> {
                       ),
                     ),
                   if (showComposer)
-                    Positioned(
+                    AnimatedPositioned(
+                      duration: const Duration(milliseconds: 180),
+                      curve: Curves.easeOutCubic,
                       left: 0,
                       right: 0,
-                      bottom: 0,
+                      bottom: bottomInset,
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [

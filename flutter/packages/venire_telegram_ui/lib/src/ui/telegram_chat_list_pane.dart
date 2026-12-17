@@ -185,48 +185,47 @@ class _TelegramChatListPaneState extends State<TelegramChatListPane> {
 
     final chatListView = ColoredBox(
       color: scheme.surfaceContainer,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildHeader(
-            context,
-            s,
-            scheme,
-            textTheme,
-            unreadCount: unreadChatCount,
-            mentionCount: mentionChatCount,
-          ),
-          Expanded(
-            child: VenireContentSheet(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (!_showArchived && activePool.length > 2)
-                    _buildFloatingFolderBar(
-                      context,
-                      s,
-                      scheme,
-                      textTheme,
-                      activePool,
-                    ),
-                  Expanded(
-                    child: _buildChatList(
-                      context,
-                      s,
-                      scheme,
-                      textTheme,
-                      pinnedChats,
-                      regularChats,
-                      archivedChats: _showArchived || _mentionsOnly
-                          ? const []
-                          : archivedChats,
-                    ),
-                  ),
-                ],
-              ),
+      child: NestedScrollView(
+        headerSliverBuilder: (context, _) => [
+          SliverToBoxAdapter(
+            child: _buildHeader(
+              context,
+              s,
+              scheme,
+              textTheme,
+              unreadCount: unreadChatCount,
+              mentionCount: mentionChatCount,
             ),
           ),
         ],
+        body: VenireContentSheet(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!_showArchived && activePool.length > 2)
+                _buildFloatingFolderBar(
+                  context,
+                  s,
+                  scheme,
+                  textTheme,
+                  activePool,
+                ),
+              Expanded(
+                child: _buildChatList(
+                  context,
+                  s,
+                  scheme,
+                  textTheme,
+                  pinnedChats,
+                  regularChats,
+                  archivedChats: _showArchived || _mentionsOnly
+                      ? const []
+                      : archivedChats,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
 
@@ -540,8 +539,9 @@ class _TelegramChatListPaneState extends State<TelegramChatListPane> {
       );
     }
 
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(8, 2, 8, 16),
+      padding: EdgeInsets.fromLTRB(8, 6, 8, 16 + bottomInset),
       children: [
         if (archivedChats.isNotEmpty) ...[
           _buildArchivedBannerRow(
