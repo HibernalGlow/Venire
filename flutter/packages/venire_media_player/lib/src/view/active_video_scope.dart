@@ -65,6 +65,11 @@ class VideoLabels {
     this.switchToRossi = 'Switch to Rossi',
     this.switchToFushi = 'Switch to Fushi',
     this.switchToWebView = 'Switch to WebView',
+    this.untransferableBlob = 'Browser blob video cannot be handed off',
+    this.untransferableDrm = 'DRM-protected video cannot be handed off',
+    this.untransferableMse =
+        'MediaSource stream cannot be handed off without a direct URL',
+    this.untransferableMedia = 'This media source cannot be handed off',
     this.noBytes = 'No playable bytes or path',
     this.notAvailable = '—',
     this.duration = 'Duration',
@@ -136,6 +141,10 @@ class VideoLabels {
   final String switchToRossi;
   final String switchToFushi;
   final String switchToWebView;
+  final String untransferableBlob;
+  final String untransferableDrm;
+  final String untransferableMse;
+  final String untransferableMedia;
   final String noBytes;
   final String notAvailable;
   final String duration;
@@ -210,6 +219,10 @@ class VideoLabels {
     switchToRossi: '切换到 Rossi',
     switchToFushi: '切换到 Fushi',
     switchToWebView: '切换到 WebView',
+    untransferableBlob: '浏览器 blob 视频无法直接移交播放',
+    untransferableDrm: '受 DRM 保护的视频无法移交播放',
+    untransferableMse: '缺少直链的 MSE 流无法移交播放',
+    untransferableMedia: '该媒体来源无法移交播放',
     noBytes: '缺少可播放路径或数据',
     notAvailable: '—',
     duration: '总时长',
@@ -312,6 +325,26 @@ class VideoLabels {
         _defaults.switchToWebView,
         zh.switchToWebView,
       ),
+      untransferableBlob: pick(
+        untransferableBlob,
+        _defaults.untransferableBlob,
+        zh.untransferableBlob,
+      ),
+      untransferableDrm: pick(
+        untransferableDrm,
+        _defaults.untransferableDrm,
+        zh.untransferableDrm,
+      ),
+      untransferableMse: pick(
+        untransferableMse,
+        _defaults.untransferableMse,
+        zh.untransferableMse,
+      ),
+      untransferableMedia: pick(
+        untransferableMedia,
+        _defaults.untransferableMedia,
+        zh.untransferableMedia,
+      ),
       noBytes: pick(noBytes, _defaults.noBytes, zh.noBytes),
       notAvailable: pick(notAvailable, _defaults.notAvailable, zh.notAvailable),
       duration: pick(duration, _defaults.duration, zh.duration),
@@ -393,13 +426,23 @@ class ActiveVideoScope {
     _controller.value = controller;
   }
 
+  void updateMediaIdentity(
+    ReaderVideoController controller,
+    String mediaIdentity,
+  ) {
+    if (!identical(_controller.value, controller)) return;
+    _mediaIdentity = mediaIdentity;
+  }
+
   ReaderPlaybackHandoff? export() {
     final controller = _controller.value;
     final identity = _mediaIdentity;
     if (controller == null ||
         identity == null ||
+        controller.isDisposed ||
         controller.transport == null ||
-        controller.snapshot.phase == VideoEnginePhase.idle) {
+        controller.snapshot.phase == VideoEnginePhase.idle ||
+        controller.snapshot.phase == VideoEnginePhase.failed) {
       return null;
     }
     _onExport?.call();

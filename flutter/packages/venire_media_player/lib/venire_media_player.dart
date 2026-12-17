@@ -10,6 +10,7 @@ export 'package:venire_media_player/src/controller/video_action_dispatch.dart';
 export 'package:venire_media_player/src/controller/webview_video_transport.dart';
 export 'package:venire_media_player/src/model/animated_video_mode.dart';
 export 'package:venire_media_player/src/model/video_media_kind.dart';
+export 'package:venire_media_player/src/model/web_media_source.dart';
 export 'package:venire_media_player/src/service/video_frame_preview.dart';
 export 'package:venire_media_player/src/service/video_materializer.dart';
 export 'package:venire_media_player/src/service/video_poster_service.dart';

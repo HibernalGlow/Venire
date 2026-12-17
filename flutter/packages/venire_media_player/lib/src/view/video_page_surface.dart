@@ -21,6 +21,7 @@ import 'package:venire_media_player/src/controller/video_action_dispatch.dart';
 import 'package:venire_media_player/src/controller/webview_video_transport.dart';
 import 'package:venire_media_player/src/fushi/fushi_desktop_player.dart';
 import 'package:venire_media_player/src/fushi/fushi_host_transport.dart';
+import 'package:venire_media_player/src/model/web_media_source.dart';
 import 'package:venire_media_player/src/service/video_frame_preview.dart';
 import 'package:venire_media_player/src/service/video_materializer.dart';
 import 'package:venire_media_player/src/service/video_poster_service.dart';
@@ -156,6 +157,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
   bool _claimed = false;
   bool _downloadingVideo = false;
   bool _handedOff = false;
+  bool _sourceUntransferable = false;
   ReaderVideoControlsScope? _bottomControlsScope;
   final Object _scrubPanel = Object();
 
@@ -166,18 +168,28 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
       widget.labels.localizedFor(Localizations.maybeLocaleOf(context));
 
   void _switchBackend(MediaPlayerBackendKind next) {
+    final hadLocalOverride = _localBackendOverride != null;
     if (widget.onBackendChanged case final callback?) {
       callback(next);
+      if (!hadLocalOverride || next != widget.settings.playerBackend) {
+        return;
+      }
+    }
+    final allowLocalSwitch =
+        widget.backend == null ||
+        hadLocalOverride ||
+        next == MediaPlayerBackendKind.webview;
+    if (!allowLocalSwitch || next == _activeBackendKind) {
       return;
     }
-    if (widget.backend != null || next == _activeBackendKind) return;
     final snapshot = _controller?.backendHandoffSnapshot;
     if (snapshot != null &&
         snapshot.duration > Duration.zero &&
         snapshot.phase != VideoEnginePhase.failed) {
       _switchSnapshot = snapshot;
     }
-    _localBackendOverride = next;
+    _localBackendOverride =
+        next == widget.settings.playerBackend ? null : next;
     _resetForNewTarget();
   }
 
@@ -191,14 +203,31 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     if (controller == null || _claimed) return;
     _claimed = true;
     if (widget.participatesInReaderBindings) {
+      final identity =
+          (_materializedPath != null && _isNetworkPath(_materializedPath!))
+          ? _materializedPath!
+          : widget.target.sourcePath;
       ActiveVideoScope.instance.claim(
         controller,
         onUiAction: _onUiAction,
-        onExport: () => _handedOff = true,
-        mediaIdentity: widget.target.sourcePath,
+        onExport: _handleExported,
+        mediaIdentity: identity,
       );
     }
     widget.onActiveChanged?.call(true);
+  }
+
+  void _handleExported() {
+    _handedOff = true;
+    _claimed = false;
+    _hideTimer?.cancel();
+    _bottomControlsScope?.slot.release(this);
+    final controller = _controller;
+    controller?.removeListener(_onPlaybackChanged);
+    _detachTracksListener(_transport);
+    _controller = null;
+    _transport = null;
+    if (mounted) setState(() {});
   }
 
   void _releaseInactive() {
@@ -255,6 +284,12 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
         oldWidget.target.entryName != widget.target.entryName ||
         oldWidget.target.sourcePath != widget.target.sourcePath ||
         oldWidget.target.progressKey != widget.target.progressKey ||
+        oldWidget.target.mimeType != widget.target.mimeType ||
+        oldWidget.target.untransferableReason !=
+            widget.target.untransferableReason ||
+        oldWidget.target.cookieDomain != widget.target.cookieDomain ||
+        oldWidget.target.allowCollectionCookies !=
+            widget.target.allowCollectionCookies ||
         !mapEquals(oldWidget.target.headers, widget.target.headers);
     final backendChanged =
         oldWidget.settings.playerBackend != widget.settings.playerBackend ||
@@ -305,177 +340,6 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
 
   void _updateState(VoidCallback fn) {
     if (mounted) setState(fn);
-  }
-
-  Future<void> _start(int generation) async {
-    if (!_isCurrent(generation)) return;
-    final target = widget.target;
-    final settings = widget.settings;
-    final switchSnapshot = _switchSnapshot;
-    try {
-      resetVideoSubtitleActionState();
-      final handoffPayload = widget.playbackHandoff?.claim(target.sourcePath);
-      final handedController = handoffPayload is ReaderVideoController
-          ? handoffPayload
-          : null;
-      if (widget.playbackHandoff != null && handedController == null) {
-        await widget.playbackHandoff!.release();
-      }
-      final activeBackendKind = _activeBackendKind;
-      final backend =
-          activeBackendKind == MediaPlayerBackendKind.webview &&
-              widget.backend is! WebViewMediaPlayerBackend
-          ? const WebViewMediaPlayerBackend()
-          : widget.backend ??
-                resolveMediaPlayerBackend(
-                  kind: activeBackendKind,
-                  hardwareDecode: settings.hardwareDecode,
-                  deinterlace: settings.deinterlace,
-                );
-      if (backend is MpvMediaPlayerBackend ||
-          backend is FushiExtractedMediaBackend ||
-          backend is FushiCompatMediaBackend) {
-        initializeVenireMediaKit();
-      }
-      final transport = _transport =
-          handedController?.transport ?? backend.createTransport();
-      if (transport is MpvVideoTransport) {
-        transport.tracksRevision.addListener(_onTracksChanged);
-        transport.videoController;
-      } else if (transport is FushiHostVideoTransport) {
-        transport.tracksRevision.addListener(_onTracksChanged);
-        transport.videoController;
-      }
-      final controller =
-          handedController ??
-          ReaderVideoController(
-            host: this,
-            progressKey: widget.target.progressKey,
-            transport: transport,
-            backendId: backend.backendId,
-            playlist: widget.playlist,
-            currentPlaylistIndex: widget.currentPlaylistIndex,
-            onPlaylistItemRequested: widget.onPlaylistItemRequested,
-            rateRuntime: (
-              min: widget.settings.minRate,
-              max: widget.settings.maxRate,
-              step: widget.settings.rateStep,
-            ),
-          );
-      if (handedController != null) controller.rebindHost(this);
-      _controller = controller;
-      _observedPlaying = controller.snapshot.playing;
-      controller.addListener(_onPlaybackChanged);
-      if (widget.active) _claimActive();
-      setState(() {});
-
-      final resolved = await _resolvePlayablePath(target);
-      if (!_isCurrent(generation)) return;
-      if (resolved == null) {
-        if (mounted) setState(() => _error = _effectiveLabels.noBytes);
-        return;
-      }
-      _materializedPath = resolved;
-      final isNetwork = _isNetworkPath(resolved);
-      final uri = isNetwork ? resolved : Uri.file(resolved).toString();
-      if (widget.enableFramePreview &&
-          !isNetwork &&
-          transport is! WebViewVideoTransport) {
-        _preview = VideoFramePreviewProvider(
-          cacheDirectoryResolver: widget.cacheDirectoryResolver,
-          createPreviewTransport: () =>
-              MpvVideoTransport(hardwareDecode: settings.hardwareDecode),
-        )..setSource(uri);
-      }
-      if (handedController == null) await controller.attach(transport);
-      if (!_isCurrent(generation)) return;
-
-      final saved = await (widget.progressStore ?? _sharedProgressStore).load(
-        target.progressKey,
-      );
-      if (!_isCurrent(generation)) return;
-      final Duration? resumeAt;
-      if (switchSnapshot != null) {
-        resumeAt = switchSnapshot.currentTime;
-      } else if (activeBackendKind == MediaPlayerBackendKind.fushi &&
-          saved != null) {
-        final resumeMs = resolveEpisodeStart(
-          EpisodeStartIntent.initialOpen,
-          saved.position.inMilliseconds,
-          saved.duration.inMilliseconds,
-        );
-        resumeAt = resumeMs > 0 ? Duration(milliseconds: resumeMs) : null;
-      } else {
-        resumeAt = saved?.resumeAt;
-      }
-      if (handedController == null) {
-        await transport.open(
-          uri,
-          options: VideoOpenOptions(
-            autoplay:
-                widget.active &&
-                (switchSnapshot?.playing ??
-                    (widget.settings.autoplay && saved?.isFinished != true)),
-            resumeAt: resumeAt,
-            hardwareDecode: widget.settings.hardwareDecode,
-            deinterlace: widget.settings.deinterlace,
-            volume: widget.settings.volumePercent,
-            headers: isNetwork ? target.headers : const {},
-          ),
-        );
-      }
-      if (!_isCurrent(generation)) return;
-      if (handedController == null && !widget.active) await transport.pause();
-      if (!_isCurrent(generation)) return;
-      if (handedController == null) {
-        await controller.setVolume(
-          switchSnapshot?.volume ?? widget.settings.volumePercent / 100,
-        );
-      }
-      if (switchSnapshot != null && handedController == null) {
-        await controller.setPlaybackRate(switchSnapshot.playbackRate);
-        await controller.setLoopMode(switchSnapshot.loopMode);
-        if (switchSnapshot.seekMode) controller.toggleSeekMode();
-        if (switchSnapshot.muted && !controller.snapshot.muted) {
-          await controller.toggleMute();
-        }
-      }
-      await transport.setFilter(_filter);
-      await transport.setSubtitleStyle(_subtitleStyle);
-      if (!_isCurrent(generation)) return;
-      if (!isNetwork) {
-        await _attachSidecarSubtitles(resolved, generation);
-        if (!_isCurrent(generation)) return;
-        unawaited(_loadWaveform(resolved));
-      }
-      if (controller.snapshot.phase != VideoEnginePhase.failed) {
-        _switchSnapshot = null;
-      }
-      _armHideTimer();
-    } catch (_) {
-      if (_isCurrent(generation)) {
-        setState(() => _error = _effectiveLabels.cannotPlay);
-      }
-    }
-  }
-
-  Future<String?> _resolvePlayablePath(VideoPageTarget target) async {
-    final direct = await target.resolveDirectPath();
-    if (direct != null) {
-      _isArchive = false;
-      if (_isNetworkPath(direct)) return direct;
-      return File(direct).existsSync() ? direct : null;
-    }
-    _isArchive = true;
-    final materializer = widget.materializer ?? VideoMaterializer.shared;
-    final file = await materializer.materialize(
-      sourcePath: target.sourcePath,
-      pageIndex: target.pageIndex,
-      entryName: target.entryName,
-      entrySize: target.sizeBytes,
-      readBytes: () async => (await target.readBytes()) ?? Uint8List(0),
-    );
-    return file.filePath;
   }
 
   bool _isArchive = false;
@@ -631,6 +495,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     _transport = null;
     _preview = null;
     _error = null;
+    _sourceUntransferable = false;
     _materializedPath = null;
     _sidecarSubtitles = const <SubtitleCandidate>[];
     _activeSidecarId = null;
@@ -684,14 +549,16 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     unawaited(historyFuture);
   }
 
+  void _syncControlsState(ReaderVideoController controller) {
+    _controlsState.value = (
+      controller.snapshot.copyWith(currentTime: Duration.zero),
+      controller.markedPointA,
+    );
+  }
+
   void _onPlaybackChanged() {
     final controller = _controller;
-    if (controller != null) {
-      _controlsState.value = (
-        controller.snapshot.copyWith(currentTime: Duration.zero),
-        controller.markedPointA,
-      );
-    }
+    if (controller != null) _syncControlsState(controller);
     final playing = _controller?.snapshot.playing ?? false;
     if (_observedPlaying == playing) return;
     _observedPlaying = playing;

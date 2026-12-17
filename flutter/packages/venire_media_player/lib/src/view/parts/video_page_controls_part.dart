@@ -52,7 +52,9 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
   }
 
   bool get _canSwitchBackend =>
-      widget.onBackendChanged != null || widget.backend == null;
+      widget.onBackendChanged != null ||
+      widget.backend == null ||
+      _localBackendOverride != null;
 
   MediaPlayerBackendKind get _nextBackendKind {
     final current = _activeBackendKind;
@@ -61,7 +63,7 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
     }
     if (current == MediaPlayerBackendKind.fushi &&
         _materializedPath != null &&
-        _isNetworkPath(_materializedPath!)) {
+        _isHttpOrHttps(_materializedPath!)) {
       return MediaPlayerBackendKind.webview;
     }
     return MediaPlayerBackendKind.rossi;
@@ -180,7 +182,11 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
 
   List<Widget> _videoOverlayActions({bool includeBackendSwitch = true}) {
     if (widget.compactControls) return const <Widget>[];
-    final showBackendSwitch = includeBackendSwitch && _canSwitchBackend;
+    final showBackendSwitch =
+        includeBackendSwitch &&
+        _canSwitchBackend &&
+        !_sourceUntransferable &&
+        !isUntransferableFailureMessage(_controller?.snapshot.failureReason);
     final showTools = _controller?.hasFushiTools == true && _error == null;
     final onDownload = widget.onDownload;
     if (!showBackendSwitch && onDownload == null && !showTools) {
