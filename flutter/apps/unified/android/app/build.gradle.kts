@@ -156,16 +156,28 @@ android {
 
     val libcppJniLibsDir = layout.buildDirectory.dir("generated/libcppJniLibs")
     val ptiloAndroidBindingsDir = layout.buildDirectory.dir("generated/ptiloAndroidBindings")
+    val ptiloUniffiGenerated = project.file("../../../../../vendor/ptilo/rust/bindings/ptilo-uniffi/generated")
+    val ptiloUniffiBindingSources = listOf(
+        ptiloUniffiGenerated.resolve("commonMain/kotlin"),
+        ptiloUniffiGenerated.resolve("jvmMain/kotlin"),
+    )
     val preparePtiloAndroidBindings = tasks.register("preparePtiloAndroidBindings") {
-        val source = project.file("../../../../../vendor/ptilo/rust/bindings/ptilo-uniffi/generated/jvmMain/kotlin")
-        inputs.dir(source)
+        inputs.files(ptiloUniffiBindingSources.map { project.fileTree(it) })
         outputs.dir(ptiloAndroidBindingsDir)
         doLast {
             val destination = ptiloAndroidBindingsDir.get().asFile
             destination.deleteRecursively()
-            source.copyRecursively(destination, overwrite = true)
+            for (source in ptiloUniffiBindingSources) {
+                source.copyRecursively(destination, overwrite = true)
+            }
             destination.walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { file ->
-                file.writeText(file.readText().replace("public actual ", "public "))
+                val text = file.readText()
+                    .replace("public actual ", "public ")
+                    .lines()
+                    // 单平台 Android 编译没有 expect 声明，保留 jvmMain 的实现即可。
+                    .filterNot { it.trimStart().startsWith("public expect ") }
+                    .joinToString("\n")
+                file.writeText(text)
             }
         }
     }
