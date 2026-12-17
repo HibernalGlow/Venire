@@ -5,6 +5,30 @@ import 'package:zephyr/service/reader/external_reader_chapters.dart';
 import 'package:zephyr/service/reader/external_reader_media.dart';
 import 'package:zephyr/workspace/workspace.dart';
 
+final class _TestPlaybackSurface implements ReaderPlaybackSurface {
+  _TestPlaybackSurface(this.mediaIdentity);
+
+  @override
+  final String mediaIdentity;
+
+  @override
+  bool isAvailable = true;
+
+  @override
+  bool isReaderOwned = false;
+
+  @override
+  bool claimForReader() {
+    isReaderOwned = true;
+    return true;
+  }
+
+  @override
+  Future<void> releaseFromReader() async {
+    isReaderOwned = false;
+  }
+}
+
 void main() {
   test(
     'webpage Reader handoff preserves per-media headers and video type',
@@ -173,6 +197,41 @@ void main() {
     expect(entry?.pageUrls.last, 'https://example.invalid/clip.mp4');
     expect(released, 0);
   });
+
+  test(
+    'external video entry retains the exact Reader playback surface',
+    () async {
+      final rossi = RossiModule();
+      final workspace = WorkspaceCubit()..activateLane(LaneId.right);
+      final open = workspace.openReader;
+      WorkspaceNavigationBridge.instance.attachReader(open);
+      const videoUrl = 'https://example.invalid/clip.mp4';
+      final playbackSurface = _TestPlaybackSurface(videoUrl);
+      addTearDown(() async {
+        WorkspaceNavigationBridge.instance.detachReader(open);
+        await workspace.close();
+        await rossi.dispose();
+      });
+
+      final request = OpenMediaRequest(
+        sourceId: 'telegram',
+        uri: 'ptilo://illust/reader-surface-fixture',
+        pageUrls: const ['https://example.invalid/cover.jpg', videoUrl],
+        videoUrls: const {videoUrl},
+        initialPage: 1,
+        playbackSurface: playbackSurface,
+      );
+      expect((await rossi.handleCapability(request)).success, isTrue);
+
+      final entry = ExternalReaderMediaRegistry.instance.lookup(
+        'telegram',
+        'reader-surface-fixture',
+      );
+      expect(entry?.playbackSurface, same(playbackSurface));
+      expect(entry?.videoUrls, {videoUrl});
+      expect(entry?.initialPage, 1);
+    },
+  );
 
   test(
     'external reader entry retains the source session close callback',
