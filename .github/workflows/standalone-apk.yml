@@ -327,7 +327,9 @@ jobs:
       # 生成文件并非全部纳入 git，干净 CI checkout 必须先执行仓库代码生成流程。
       - name: 生成 Rossi Dart 代码
         working-directory: vendor/rossi
-        run: dart ./script/codegen/code_generate.dart
+        run: |
+          flutter pub run slang
+          flutter pub run build_runner build --delete-conflicting-outputs
 
       # ── 构建 ────────────────────────────────────────────────────────────
       - name: 构建 Ptilo APK
