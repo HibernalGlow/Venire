@@ -14,8 +14,22 @@ use crate::path::{
 };
 use crate::{Result, SyncError};
 
-fn req_err(e: impl std::fmt::Display) -> SyncError {
-    SyncError::Request(e.to_string())
+fn req_err(e: impl std::error::Error) -> SyncError {
+    let mut parts = vec![e.to_string()];
+    let mut cur = e.source();
+    let mut depth = 0;
+    while let Some(src) = cur {
+        if depth >= 4 {
+            break;
+        }
+        let s = src.to_string();
+        if !s.is_empty() && parts.last().is_none_or(|p| p != &s) {
+            parts.push(s);
+        }
+        cur = src.source();
+        depth += 1;
+    }
+    SyncError::Request(parts.join(": "))
 }
 
 /// 受管根目录：主同步根 + 兼容旧版根（可为空）。
@@ -158,20 +172,29 @@ impl WebDavClient {
     }
 
     /// 远端 ETag（无则回退 Last-Modified）；404 返回 None，用于“无变化则跳过下载”。
+    /// 423/429/5xx 退避重试 3 次，避免坚果云等服务端偶发限流直接中断同步。
     pub async fn head_etag(&self, path: &str) -> Result<Option<String>> {
-        let r = self.send(self.request(Method::HEAD, path)).await?;
-        let code = r.status().as_u16();
-        if code == 404 {
-            return Ok(None);
+        for attempt in 0..3u64 {
+            let r = self.send(self.request(Method::HEAD, path)).await?;
+            let code = r.status().as_u16();
+            if code == 404 {
+                return Ok(None);
+            }
+            if matches!(code, 423 | 429 | 500..) && attempt < 2 {
+                tokio::time::sleep(Duration::from_secs(2 * (attempt + 1))).await;
+                continue;
+            }
+            if !r.status().is_success() {
+                return Err(SyncError::Status(code));
+            }
+            let h = r.headers();
+            return Ok(h
+                .get("etag")
+                .or_else(|| h.get("last-modified"))
+                .and_then(|v| v.to_str().ok())
+                .map(|s| s.trim().to_string()));
         }
-        if !r.status().is_success() {
-            return Err(SyncError::Status(code));
-        }
-        let h = r.headers();
-        Ok(h.get("etag")
-            .or_else(|| h.get("last-modified"))
-            .and_then(|v| v.to_str().ok())
-            .map(|s| s.trim().to_string()))
+        Err(SyncError::RetriesExhausted)
     }
 
     /// 404 返回 None；409/423/429/5xx 退避重试 3 次。
@@ -197,16 +220,21 @@ impl WebDavClient {
                 self.ensure_directory(parent).await?;
             }
         }
-        let b = self
-            .request(Method::PUT, path)
-            .header(CONTENT_TYPE, content_type)
-            .body(data);
-        let code = self.send(b).await?.status().as_u16();
-        if matches!(code, 200 | 201 | 204) {
-            Ok(())
-        } else {
-            Err(SyncError::Status(code))
+        for attempt in 0..3u64 {
+            let b = self
+                .request(Method::PUT, path)
+                .header(CONTENT_TYPE, content_type)
+                .body(data.clone());
+            let code = self.send(b).await?.status().as_u16();
+            match code {
+                200 | 201 | 204 => return Ok(()),
+                409 | 423 | 429 | 500.. if attempt < 2 => {
+                    tokio::time::sleep(Duration::from_secs(2 * (attempt + 1))).await;
+                }
+                _ => return Err(SyncError::Status(code)),
+            }
         }
+        Err(SyncError::RetriesExhausted)
     }
 
     /// 递归列出受管根下全部条目（404/409 视为空目录）。
