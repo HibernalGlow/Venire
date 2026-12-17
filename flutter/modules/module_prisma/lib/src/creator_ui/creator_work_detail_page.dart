@@ -1,10 +1,73 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_media_player/venire_media_player.dart';
 import 'package:venire_source_contracts/venire_source_contracts.dart';
+
+/// Builds the exact mixed-media Reader request shown by a creator work detail.
+OpenMediaRequest buildCreatorWorkReaderRequest(
+  MediaWork work, {
+  ReaderPlaybackSurface? playbackSurface,
+}) {
+  final pageUrls = <String>[];
+  final seenUrls = <String>{};
+  void addUrl(String url) {
+    if (url.isNotEmpty && seenUrls.add(url)) pageUrls.add(url);
+  }
+
+  for (final url in work.resolvedPageUrls) {
+    addUrl(url);
+  }
+  for (final attachment in work.attachments) {
+    if (attachment.kind == 'video' ||
+        attachment.kind == 'photo' ||
+        attachment.kind == 'gif' ||
+        CreatorWorkDetailPage.isVideoUrl(attachment.url)) {
+      addUrl(attachment.url);
+    }
+  }
+  final videoUrls = <String>{
+    for (final url in pageUrls)
+      if (CreatorWorkDetailPage.isVideoUrl(url) ||
+          work.attachments.any(
+            (attachment) => attachment.url == url && attachment.kind == 'video',
+          ))
+        url,
+  };
+  final activeSurface =
+      playbackSurface != null &&
+          playbackSurface.isAvailable &&
+          videoUrls.contains(playbackSurface.mediaIdentity)
+      ? playbackSurface
+      : null;
+  final activeIndex = activeSurface == null
+      ? 0
+      : pageUrls.indexOf(activeSurface.mediaIdentity);
+  return OpenMediaRequest(
+    sourceId: work.sourceId,
+    uri: work.originalUrl.isNotEmpty
+        ? work.originalUrl
+        : 'venire://${work.sourceId}/work/${work.id}',
+    title: work.title,
+    pageUrls: pageUrls,
+    videoUrls: videoUrls,
+    initialPage: activeIndex < 0 ? 0 : activeIndex,
+    headers: work.mediaHeaders,
+    artistName: work.artistName,
+    coverUrl: work.previewUrl,
+    tags: work.tags,
+    playbackSurface: activeSurface,
+    sessionDelegate: activeSurface == null
+        ? null
+        : ReaderSessionDelegate(
+            onReaderClosed: activeSurface.releaseFromReader,
+          ),
+  );
+}
 
 /// 应用内作品详情页：图片 / 图集翻页查看、视频内嵌播放、附件与原站链接。
 ///
@@ -15,6 +78,7 @@ class CreatorWorkDetailPage extends StatefulWidget {
     required this.work,
     this.onOpenLink,
     this.onOpenInReader,
+    this.onOpenInReaderWithSurface,
   });
 
   final MediaWork work;
@@ -22,6 +86,14 @@ class CreatorWorkDetailPage extends StatefulWidget {
 
   /// 可选：交给 Rossi 阅读器（OpenMediaRequest）。
   final void Function(BuildContext context, MediaWork work)? onOpenInReader;
+
+  /// 可选：交给 Rossi 阅读器并携带详情页正在显示的同一个视频面。
+  final void Function(
+    BuildContext context,
+    MediaWork work, {
+    ReaderPlaybackSurface? playbackSurface,
+  })?
+  onOpenInReaderWithSurface;
 
   static bool isVideoUrl(String url) {
     final path = Uri.tryParse(url)?.path.toLowerCase() ?? url.toLowerCase();
@@ -37,6 +109,7 @@ class _CreatorWorkDetailPageState extends State<CreatorWorkDetailPage> {
   late final List<String> _videos;
   late final List<String> _images;
   late final List<CreatorPostAttachment> _files;
+  VideoSurfacePortalController? _playbackSurface;
   int _videoIndex = 0;
 
   @override
@@ -64,6 +137,40 @@ class _CreatorWorkDetailPageState extends State<CreatorWorkDetailPage> {
     _videos = videos.where((u) => u.isNotEmpty).toList();
     _images = images.where((u) => u.isNotEmpty).toList();
     _files = files;
+    if (_videos.isNotEmpty) {
+      _playbackSurface = VideoSurfacePortalController(
+        mediaIdentity: _videos[_videoIndex],
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_playbackSurface?.releaseSource());
+    super.dispose();
+  }
+
+  void _openReader(BuildContext context, MediaWork work) {
+    final surface = _playbackSurface;
+    final callback = widget.onOpenInReaderWithSurface;
+    if (callback != null) {
+      callback(
+        context,
+        work,
+        playbackSurface: surface?.isAvailable == true ? surface : null,
+      );
+      return;
+    }
+    widget.onOpenInReader?.call(context, work);
+  }
+
+  Widget _buildVideoSurface() {
+    final url = _videos[_videoIndex];
+    final surface = VideoPageSurface(key: ValueKey(url), target: _target(url));
+    final portal = _playbackSurface;
+    if (portal == null) return surface;
+    portal.updateMediaIdentity(url);
+    return VideoSurfacePortal(controller: portal, child: surface);
   }
 
   VideoPageTarget _target(String url) => VideoPageTarget(
@@ -102,11 +209,13 @@ class _CreatorWorkDetailPageState extends State<CreatorWorkDetailPage> {
             child: VenirePageHeader(
               title: w.title.isEmpty ? w.artistName : w.title,
               actions: [
-                if (widget.onOpenInReader != null && _images.isNotEmpty)
+                if ((widget.onOpenInReader != null ||
+                        widget.onOpenInReaderWithSurface != null) &&
+                    (_images.isNotEmpty || _videos.isNotEmpty))
                   VenirePageHeaderAction(
                     tooltip: '在阅读器中打开',
                     icon: Icons.menu_book_rounded,
-                    onPressed: () => widget.onOpenInReader!(context, w),
+                    onPressed: () => _openReader(context, w),
                   ),
                 if (widget.onOpenLink != null && origin.isNotEmpty)
                   VenirePageHeaderAction(
@@ -130,10 +239,7 @@ class _CreatorWorkDetailPageState extends State<CreatorWorkDetailPage> {
                         aspectRatio: 16 / 9,
                         child: ColoredBox(
                           color: Colors.black,
-                          child: VideoPageSurface(
-                            key: ValueKey(_videos[_videoIndex]),
-                            target: _target(_videos[_videoIndex]),
-                          ),
+                          child: _buildVideoSurface(),
                         ),
                       ),
                     ),
@@ -203,7 +309,10 @@ class _CreatorWorkDetailPageState extends State<CreatorWorkDetailPage> {
                       ),
                       errorWidget: (_, _, _) => SizedBox(
                         height: 120,
-                        child: GlyphIcon(AppGlyphs.brokenImage, color: scheme.onSurfaceVariant),
+                        child: GlyphIcon(
+                          AppGlyphs.brokenImage,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ),

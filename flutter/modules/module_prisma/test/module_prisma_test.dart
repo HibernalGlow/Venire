@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:module_prisma/module_prisma.dart';
+import 'package:module_prisma/src/creator_ui/creator_work_detail_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_media_player/venire_media_player.dart';
 import 'package:venire_source_contracts/venire_source_contracts.dart';
@@ -23,6 +25,31 @@ final class _TestReaderVideoHost implements ReaderVideoHost {
 
   @override
   void onVideoProgress(VideoPlaybackProgress progress) {}
+}
+
+final class _TestPlaybackSurface implements ReaderPlaybackSurface {
+  _TestPlaybackSurface(this.mediaIdentity);
+
+  @override
+  final String mediaIdentity;
+
+  @override
+  bool isAvailable = true;
+
+  @override
+  bool isReaderOwned = false;
+
+  @override
+  bool claimForReader() {
+    isReaderOwned = true;
+    return true;
+  }
+
+  @override
+  Future<void> releaseFromReader() async {
+    isReaderOwned = false;
+    isAvailable = false;
+  }
 }
 
 final class _FakeWorkspaceTransport implements PrismaHttpTransport {
@@ -128,6 +155,99 @@ final class _FakeWorkspaceTransport implements PrismaHttpTransport {
 }
 
 void main() {
+  test('creator detail Reader request keeps the active video surface in a mixed work', () async {
+    const imageUrl = 'https://cdn.example.test/cover.jpg';
+    const attachmentImage = 'https://cdn.example.test/page-2.webp';
+    const videoUrl = 'https://cdn.example.test/clip?download=1';
+    final work = MediaWork(
+      id: 'work-42',
+      sourceId: 'pawchive',
+      sourceDisplayName: 'Pawchive',
+      category: ContentSourceCategory.creatorArchive,
+      kind: MediaWorkKind.audioVideo,
+      title: 'Mixed work',
+      artistId: 'creator-1',
+      artistName: 'Creator',
+      tags: const ['tag'],
+      originalUrl: 'https://pawchive.example.test/posts/42',
+      pageUrls: const [imageUrl],
+      attachments: const [
+        CreatorPostAttachment(
+          name: 'page-2.webp',
+          url: attachmentImage,
+          kind: 'photo',
+        ),
+        CreatorPostAttachment(name: 'clip.bin', url: videoUrl, kind: 'video'),
+      ],
+    );
+    final surface = _TestPlaybackSurface(videoUrl);
+
+    final request = buildCreatorWorkReaderRequest(
+      work,
+      playbackSurface: surface,
+    );
+
+    expect(request.pageUrls, [imageUrl, attachmentImage, videoUrl]);
+    expect(request.videoUrls, {videoUrl});
+    expect(request.initialPage, 2);
+    expect(request.playbackSurface, same(surface));
+    expect(request.sessionDelegate?.onReaderClosed, isNotNull);
+    await request.sessionDelegate!.onReaderClosed!.call();
+    expect(surface.isReaderOwned, isFalse);
+  });
+
+  testWidgets('creator detail Reader action passes its mounted video surface', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    const videoUrl = 'https://cdn.example.test/clip.mp4';
+    final work = MediaWork(
+      id: 'work-43',
+      sourceId: 'pawchive',
+      sourceDisplayName: 'Pawchive',
+      category: ContentSourceCategory.creatorArchive,
+      kind: MediaWorkKind.audioVideo,
+      title: 'Video work',
+      artistId: 'creator-1',
+      artistName: 'Creator',
+      tags: const [],
+      pageUrls: const ['https://cdn.example.test/cover.jpg', videoUrl],
+    );
+    OpenMediaRequest? openedRequest;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CreatorWorkDetailPage(
+          work: work,
+          onOpenInReaderWithSurface: (context, work, {playbackSurface}) {
+            openedRequest = buildCreatorWorkReaderRequest(
+              work,
+              playbackSurface: playbackSurface,
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.byType(VideoPageSurface), findsOneWidget);
+    final originalState = tester.state(find.byType(VideoPageSurface));
+    await tester.tap(find.byTooltip('在阅读器中打开'));
+    await tester.pump();
+
+    expect(openedRequest, isNotNull);
+    expect(openedRequest!.pageUrls, [
+      'https://cdn.example.test/cover.jpg',
+      videoUrl,
+    ]);
+    expect(openedRequest!.videoUrls, {videoUrl});
+    expect(openedRequest!.playbackSurface?.isAvailable, isTrue);
+    expect(tester.state(find.byType(VideoPageSurface)), same(originalState));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   group('module_prisma 全 13 站点适配与方言转译测试', () {
     test('PrismaSourceRegistrar 注册全部 13 个站点并覆盖三大分类，且生产默认 pawchive 走 PawchiveSourceAdapter', () {
       final registry = ContentSourceRegistry();
