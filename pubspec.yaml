@@ -6,6 +6,7 @@ environment:
   sdk: ^3.13.0
 
 workspace:
+  - flutter/packages/venire_browser
   - flutter/packages/venire_contracts
   - flutter/packages/venire_native_drag_drop
   - flutter/packages/venire_diagnostics

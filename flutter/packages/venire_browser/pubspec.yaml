@@ -1,0 +1,17 @@
+name: venire_browser
+description: Shared Otoban browser surface for Venire workspaces.
+publish_to: none
+resolution: workspace
+environment:
+  sdk: ^3.13.0
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: any
+  otoban_browser: any
+  slang: ^4.6.0
+  slang_flutter: ^4.6.0
+  venire_design_system: any
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
