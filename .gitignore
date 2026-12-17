@@ -58,3 +58,6 @@ flutter_*.log
 
 # Perch 本地运行配置（含本机绝对路径），不入库。
 .perch/
+
+# Local Flutter workspace overrides
+/pubspec_overrides.yaml

@@ -8,7 +8,11 @@ dependencies:
   flutter:
     sdk: flutter
   material_ui: any
-  otoban_browser: any
+  otoban_browser:
+    git:
+      url: https://github.com/HibernalGlow/Otoban.git
+      ref: 4b6a7e13c4234859a11e3428b0d089642856fdad
+      path: packages/otoban_browser
   slang: ^4.6.0
   slang_flutter: ^4.6.0
   venire_design_system: any
