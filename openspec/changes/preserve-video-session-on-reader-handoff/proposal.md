@@ -26,6 +26,7 @@
 - `flutter/packages/venire_media_player` 的播放器会话所有权与 Reader surface 生命周期。
 - `flutter/packages/venire_contracts` 的 `OpenMediaRequest` 播放会话交接契约。
 - `flutter/modules/module_prisma` 的作品详情页移交入口。
+- `vendor/ptilo/flutter` 的 Telegram 详情、气泡和混合媒体 Reader 入口。
 - `flutter/modules/module_rossi` 与 Rossi Reader 的会话接管宿主接线。
 - `openspec/specs/module-integration` 与 `openspec/ids.yaml`。
 
@@ -33,4 +34,5 @@
 
 - 不改变视频来源、后端选择、解码策略或阅读器页面布局。
 - 不对非视频媒体引入跨模块播放会话。
+- 不把评论区媒体并入默认媒体集合；评论区收录仍由 Telegram 的独立设置控制。
 - 不批量生成或修改其他 capability。

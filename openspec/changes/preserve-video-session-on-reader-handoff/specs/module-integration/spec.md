@@ -19,3 +19,13 @@
 #### Scenario: 从混合媒体作品打开视频页
 - **WHEN** 当前视频来自包含图片和视频的作品，且用户从详情页打开 Reader
 - **THEN** Reader SHALL 能导航到与详情页当前播放会话对应的视频页面
+
+#### Scenario: Telegram 详情或气泡打开视频 Reader
+- **WHEN** 用户从 Telegram 详情页或保活气泡打开当前正在播放的视频
+- **THEN** Telegram SHALL 将当前视频会话句柄随 `OpenMediaRequest` 或工作区 Reader collection 传递
+- **AND** Reader SHALL 接管同一 transport，不得为该视频重新打开 Telegram 流
+
+#### Scenario: Telegram 混合媒体与评论区媒体
+- **WHEN** Telegram Reader 集合包含图片、视频以及设置允许收录的评论区媒体
+- **THEN** 只有当前详情视频对应的 Reader 页可以领取活动播放会话
+- **AND** 其他图片或视频页 SHALL 继续按普通媒体解析，不得共享或抢占该会话
