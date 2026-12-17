@@ -1,0 +1,43 @@
+name: 核验附件并公开产品版本
+on:
+  workflow_call:
+    inputs:
+      product:
+        required: true
+        type: string
+      tag:
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: 获取子模块提交历史
+        env:
+          PRODUCT: ${{ inputs.product }}
+        run: |
+          set -euo pipefail
+          case "$PRODUCT" in
+            venire) modules=(rossi ptilo Night-Reader) ;;
+            rossi|ptilo) modules=("$PRODUCT") ;;
+            *) exit 1 ;;
+          esac
+          for module in "${modules[@]}"; do
+            path="vendor/$module"
+            url=$(git config -f .gitmodules --get "submodule.$path.url")
+            git init -q "$path"
+            git -C "$path" fetch --filter=tree:0 --no-tags "$url" "$(git rev-parse "HEAD:$path")"
+          done
+      - name: 汇总更新说明并检查安装包
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCT: ${{ inputs.product }}
+          TAG: ${{ inputs.tag }}
+        run: python3 tools/release/publish.py "$PRODUCT" "$TAG" --publish

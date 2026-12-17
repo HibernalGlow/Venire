@@ -88,3 +88,30 @@ jobs:
     permissions:
       contents: write
       id-token: write
+
+  publish-venire:
+    needs: [release-please, release-venire-android, release-venire-macos]
+    uses: ./.github/workflows/publish-release.yml
+    with:
+      product: venire
+      tag: ${{ needs.release-please.outputs.venire_tag_name }}
+    permissions:
+      contents: write
+
+  publish-rossi:
+    needs: [release-please, release-rossi-android]
+    uses: ./.github/workflows/publish-release.yml
+    with:
+      product: rossi
+      tag: ${{ needs.release-please.outputs.rossi_tag_name }}
+    permissions:
+      contents: write
+
+  publish-ptilo:
+    needs: [release-please, release-ptilo-android]
+    uses: ./.github/workflows/publish-release.yml
+    with:
+      product: ptilo
+      tag: ${{ needs.release-please.outputs.ptilo_tag_name }}
+    permissions:
+      contents: write
