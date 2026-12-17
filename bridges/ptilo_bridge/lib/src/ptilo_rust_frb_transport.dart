@@ -244,8 +244,16 @@ final class PtiloRustFrbTransport implements PtiloCoreTransport {
           : jsonDecode(raw);
       if (decoded is Map<String, Object?> && decoded['ok'] == false) {
         final err = decoded['error'] as Map<String, Object?>?;
+        final data = decoded['data'] as Map<String, Object?>?;
         final code = (err?['code'] as String?) ?? 'RUST_FRB_ERROR';
-        final message = (err?['message'] as String?) ?? 'Rust dispatch failed';
+        final dataMsg =
+            (data?['message'] as String?) ??
+            (data?['lastSummary'] as String?);
+        final message =
+            (err?['message'] as String?) ??
+            (dataMsg != null && dataMsg.trim().isNotEmpty
+                ? dataMsg.trim()
+                : 'Rust dispatch failed');
         onRpcTelemetry?.call(
           method: method,
           durationMs: sw.elapsedMilliseconds,
