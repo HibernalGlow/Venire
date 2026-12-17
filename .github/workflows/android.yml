@@ -66,6 +66,9 @@ env:
   APP_DIR: flutter/apps/unified
   # 产物名用项目名。Flutter 默认输出 app-release.apk，这里复制一份带名字的。
   APK_NAME: Venire
+  # 与 unified-macos / standalone-apk 一致：CI 上不能落到本机的 /Volumes/BOX。
+  CARGO_TARGET_DIR: ${{ github.workspace }}/.cargo-target
+  CARGO_BUILD_JOBS: "2"
 
 defaults:
   run:
