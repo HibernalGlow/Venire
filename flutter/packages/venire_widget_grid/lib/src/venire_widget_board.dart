@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart' hide WidgetSpan;
 import 'package:venire_design_system/venire_design_system.dart';
+import 'package:venire_undo/venire_undo.dart';
 import 'package:venire_widget_board/venire_widget_board.dart';
 
 import 'card_layout_scope.dart';
@@ -361,6 +363,32 @@ class VenireWidgetBoard extends StatefulWidget {
 class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
   static const double _stackNavReserveHeight = 36.0;
 
+  late final _edits = VenireEditHistory<List<VenireWidgetPlacement>>((next) {
+    _expectedLayout = next;
+    widget.onUpdatePlacements(next);
+  });
+  List<VenireWidgetPlacement>? _expectedLayout;
+
+  void _commitLayout(List<VenireWidgetPlacement> next) {
+    if (listEquals(widget.placements, next)) return;
+    if (!widget.isEditing) {
+      widget.onUpdatePlacements(next);
+      return;
+    }
+    _edits.apply(List.unmodifiable(widget.placements), List.unmodifiable(next));
+  }
+
+  @override
+  void didUpdateWidget(VenireWidgetBoard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.isEditing ||
+        oldWidget.slotKeyPrefix != widget.slotKeyPrefix ||
+        !listEquals(_expectedLayout, widget.placements)) {
+      _edits.clear();
+      _expectedLayout = null;
+    }
+  }
+
   WidgetPackResult? _asyncPacked;
   int _lastPackKey = -1;
 
@@ -431,7 +459,7 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
           return p.copyWith(span: nextSpan, clearCustomHeight: true);
         })
         .toList(growable: false);
-    widget.onUpdatePlacements(next);
+    _commitLayout(next);
   }
 
   void _updateSinglePlacement(VenireWidgetPlacement updated) {
@@ -449,7 +477,7 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
           return p;
         })
         .toList(growable: false);
-    widget.onUpdatePlacements(next);
+    _commitLayout(next);
   }
 
   void _stackWidgets(String sourceId, String targetId) {
@@ -475,14 +503,14 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
           return p;
         })
         .toList(growable: false);
-    widget.onUpdatePlacements(_cleanupSingletonGroups(next));
+    _commitLayout(_cleanupSingletonGroups(next));
   }
 
   void _unstackWidget(String id) {
     final next = widget.placements
         .map((p) => p.id == id ? p.copyWith(clearGroupId: true) : p)
         .toList(growable: false);
-    widget.onUpdatePlacements(_cleanupSingletonGroups(next));
+    _commitLayout(_cleanupSingletonGroups(next));
   }
 
   List<VenireWidgetPlacement> _cleanupSingletonGroups(
@@ -521,7 +549,7 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
       final next = widget.placements
           .where((p) => p.id != id)
           .toList(growable: false);
-      widget.onUpdatePlacements(_cleanupSingletonGroups(next));
+      _commitLayout(_cleanupSingletonGroups(next));
       return;
     }
     final next = widget.placements
@@ -531,7 +559,7 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
               : p,
         )
         .toList(growable: false);
-    widget.onUpdatePlacements(_cleanupSingletonGroups(next));
+    _commitLayout(_cleanupSingletonGroups(next));
   }
 
   void _restoreWidget(String id) {
@@ -542,7 +570,7 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
     final next = widget.placements
         .map((p) => p.id == id ? p.copyWith(visible: true) : p)
         .toList(growable: false);
-    widget.onUpdatePlacements(next);
+    _commitLayout(next);
   }
 
   void _moveWidget(String id, int delta) {
@@ -553,7 +581,7 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
     if (target == idx) return;
     final item = list.removeAt(idx);
     list.insert(target, item);
-    widget.onUpdatePlacements(list);
+    _commitLayout(list);
   }
 
   void _reorderFromGrid(List<GridItem> reordered, List<_BoardSlot> slots) {
@@ -580,7 +608,7 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
       for (final p in widget.placements)
         if (!seen.contains(p.id)) p,
     ];
-    widget.onUpdatePlacements(next);
+    _commitLayout(next);
   }
 
   void _resizeFromGridFree(
@@ -612,7 +640,7 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
               : p,
         )
         .toList(growable: false);
-    widget.onUpdatePlacements(next);
+    _commitLayout(next);
   }
 
   void _resizeFromGrid(
@@ -638,7 +666,7 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
               : p,
         )
         .toList(growable: false);
-    widget.onUpdatePlacements(next);
+    _commitLayout(next);
   }
 
   GridItem _buildGridItem({
@@ -888,6 +916,17 @@ class _VenireWidgetBoardState extends State<VenireWidgetBoard> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            widget.isEditing
+                ? Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: IconButton.filledTonal(
+                      key: const ValueKey('widget_board_undo'),
+                      tooltip: venireUndoLabels(context).layout,
+                      onPressed: _edits.canUndo ? _edits.undo : null,
+                      icon: const GlyphIcon(AppGlyphs.undo),
+                    ),
+                  )
+                : const SizedBox.shrink(),
             grid,
             if (widget.isEditing && effectiveHidden.isNotEmpty) ...[
               const SizedBox(height: 10),

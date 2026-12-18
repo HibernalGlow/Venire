@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+part 'quick_review_undo_entry.dart';
+
 /// 1:1 对齐 Ptilo `QuickReviewModels.kt` 的 `QuickReviewReadState`。
 enum QuickReviewReadState {
   unread('未读'),
@@ -232,7 +234,7 @@ final class QuickReviewController extends ChangeNotifier {
   final Map<String, QuickReviewReadState> _statuses = {};
   final Map<String, Set<int>> _seenPages = {};
   final Map<String, bool> _ignoreBookmarkRead = {};
-  final List<({String workId, QuickReviewReadState prev})> _undoStack = [];
+  final List<_ReviewUndoEntry> _undoStack = [];
   int _batchSeq = 0;
   int? _resetWatermarkMs;
   final Map<String, int> _resetTombstones = {};
@@ -312,9 +314,7 @@ final class QuickReviewController extends ChangeNotifier {
       for (final e in _ignoreBookmarkRead.entries)
         if (e.value) e.key: true,
     },
-    'undoStack': [
-      for (final u in _undoStack) {'workId': u.workId, 'prev': u.prev.name},
-    ],
+    'undoStack': [for (final u in _undoStack) u.toJson()],
     if (_resetWatermarkMs != null) 'resetWatermarkMs': _resetWatermarkMs,
     'resetTombstones': Map<String, int>.of(_resetTombstones),
   };
@@ -338,7 +338,7 @@ final class QuickReviewController extends ChangeNotifier {
     final statuses = <String, QuickReviewReadState>{};
     final seenPages = <String, Set<int>>{};
     final ignoreBookmarkRead = <String, bool>{};
-    final undoStack = <({String workId, QuickReviewReadState prev})>[];
+    final undoStack = <_ReviewUndoEntry>[];
     final resetTombstones = <String, int>{};
 
     if (json != null) {
@@ -451,15 +451,11 @@ final class QuickReviewController extends ChangeNotifier {
 
       final undoRaw = json['undoStack'];
       if (undoRaw is List) {
-        for (final u in undoRaw) {
-          if (u is! Map) continue;
-          final wid = '${u['workId'] ?? ''}'.trim();
-          if (wid.isEmpty) continue;
-          final prev = QuickReviewReadState.values.firstWhere(
-            (e) => e.name == u['prev']?.toString(),
-            orElse: () => QuickReviewReadState.unread,
-          );
-          undoStack.add((workId: wid, prev: prev));
+        for (final u in undoRaw.skip(
+          (undoRaw.length - _maxUndo).clamp(0, undoRaw.length),
+        )) {
+          final entry = _ReviewUndoEntry.parse(u, batchHistory);
+          if (entry != null) undoStack.add(entry);
         }
       }
 
@@ -543,6 +539,13 @@ final class QuickReviewController extends ChangeNotifier {
       _batchHistory.removeRange(_batchHistoryIndex + 1, _batchHistory.length);
     }
     _batchHistory.add(batch);
+    if (_batchHistory.length > maxBatchHistory) {
+      _batchHistory.removeRange(0, _batchHistory.length - maxBatchHistory);
+    }
+    final retained = _batchHistory.map((b) => b.id).toSet();
+    _undoStack.removeWhere(
+      (u) => u.batchId != null && !retained.contains(u.batchId),
+    );
     _batchHistoryIndex = _batchHistory.length - 1;
     _error = null;
     notifyListeners();
@@ -569,16 +572,22 @@ final class QuickReviewController extends ChangeNotifier {
   /// 完成当前批次：
   /// - 不自动进下一批时刻意静默更新状态、不发冗余的“已将本批标为已读”提示，
   ///   因为高频连续回顾下界面状态切换本身已是明确反馈，多余提示条会打断操作节奏（见 Ptilo `5e9cd0086`）。
-  void completeBatch(List<String> nextCandidates) {
+  void completeBatch(List<String> nextCandidates, {bool? autoAdvance}) {
     final batch = currentBatch;
-    if (batch == null) return;
+    if (batch == null || _busy) return;
+    final advance = autoAdvance ?? _autoAdvance;
+    final before = <String, QuickReviewReadState>{};
     for (final id in batch.workIds) {
       final prev = _statuses[id] ?? QuickReviewReadState.unread;
-      if (prev != QuickReviewReadState.skipped) {
+      if (prev == QuickReviewReadState.unread ||
+          prev == QuickReviewReadState.viewed) {
+        before[id] = prev;
         _statuses[id] = QuickReviewReadState.read;
       }
     }
-    if (_autoAdvance) {
+    if (before.isEmpty && !advance) return;
+    _pushUndo(_ReviewUndoEntry(batch.id, before));
+    if (advance) {
       nextBatch(nextCandidates);
     } else {
       notifyListeners();
@@ -593,15 +602,18 @@ final class QuickReviewController extends ChangeNotifier {
     required String targetBatchId,
     required int scrollIndex,
     required int scrollOffset,
+    int? currentIndex,
   }) {
     if (_busy) return;
     final current = currentBatch;
     if (current == null || current.id != targetBatchId) return;
-    if (current.scrollIndex == scrollIndex &&
+    if ((currentIndex == null || current.currentIndex == currentIndex) &&
+        current.scrollIndex == scrollIndex &&
         current.scrollOffset == scrollOffset) {
       return;
     }
     _batchHistory[_batchHistoryIndex] = current.copyWith(
+      currentIndex: currentIndex,
       scrollIndex: scrollIndex,
       scrollOffset: scrollOffset,
     );
@@ -617,16 +629,33 @@ final class QuickReviewController extends ChangeNotifier {
   void markWorkStatus(String workId, QuickReviewReadState status) {
     final prev = _statuses[workId] ?? QuickReviewReadState.unread;
     if (prev == status) return;
-    _undoStack.add((workId: workId, prev: prev));
+    _pushUndo(_ReviewUndoEntry(null, {workId: prev}));
     _statuses[workId] = status;
     notifyListeners();
     _persistSnapshot();
   }
 
+  static const _maxUndo = 200;
+
+  void _pushUndo(_ReviewUndoEntry entry) {
+    _undoStack.add(entry);
+    if (_undoStack.length > _maxUndo) _undoStack.removeAt(0);
+  }
+
   bool undoLast() {
-    if (_undoStack.isEmpty) return false;
+    if (_busy || !canUndo) return false;
     final last = _undoStack.removeLast();
-    _statuses[last.workId] = last.prev;
+    if (last.batchId != null) {
+      final index = _batchHistory.indexWhere((b) => b.id == last.batchId);
+      if (index < 0) return false;
+      _batchHistoryIndex = index;
+    }
+    for (final e in last.previous.entries) {
+      if (last.batchId == null ||
+          _statuses[e.key] == QuickReviewReadState.read) {
+        _statuses[e.key] = e.value;
+      }
+    }
     notifyListeners();
     _persistSnapshot();
     return true;
@@ -636,6 +665,7 @@ final class QuickReviewController extends ChangeNotifier {
     final normalized = next.normalized();
     if (_preferences == normalized) return;
     _preferences = normalized;
+    _undoStack.clear();
     _batchHistory.clear();
     _batchHistoryIndex = -1;
     notifyListeners();
@@ -704,11 +734,7 @@ final class QuickReviewController extends ChangeNotifier {
   /// - 记录单页已看（`seenPages`），单页作品看过第 0 页即升为 `read`；
   /// - 多页作品仅看首张记为 `viewed`（部分已读），看完所有页后自动升为 `read`；
   /// - 同步清除该作品的重重置墓碑，使后续云同步与 Rust 过滤立即可见。
-  bool recordSeenPage(
-    String workId,
-    int pageIndex, {
-    int pageCount = 1,
-  }) {
+  bool recordSeenPage(String workId, int pageIndex, {int pageCount = 1}) {
     final id = workId.trim();
     if (id.isEmpty || pageIndex < 0) return false;
     final total = pageCount < 1 ? 1 : pageCount;
@@ -750,10 +776,7 @@ final class QuickReviewController extends ChangeNotifier {
   }
 
   /// 计算作品的有效已看页集合（融合 `seenPages`、`viewed` 兜底首张与收藏首张语义）。
-  Set<int> effectiveSeenPages(
-    String workId, {
-    bool isBookmarked = false,
-  }) {
+  Set<int> effectiveSeenPages(String workId, {bool isBookmarked = false}) {
     final st = _statuses[workId] ?? QuickReviewReadState.unread;
     if (st == QuickReviewReadState.unread &&
         _resetTombstones.containsKey(workId)) {
@@ -833,10 +856,7 @@ final class QuickReviewController extends ChangeNotifier {
     final targets = switch (scope) {
       QuickReviewResetScope.currentBatch =>
         currentBatch?.workIds.toSet() ?? const <String>{},
-      QuickReviewResetScope.account => {
-        ..._statuses.keys,
-        ..._seenPages.keys,
-      },
+      QuickReviewResetScope.account => {..._statuses.keys, ..._seenPages.keys},
     };
     for (final id in targets) {
       if (_statuses[id] != QuickReviewReadState.skipped) {

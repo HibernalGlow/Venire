@@ -56,14 +56,88 @@ void main() {
       expect(ctrl.statuses['104'], QuickReviewReadState.skipped);
     });
 
+    test('批次撤销跨快照保存，连续撤销还原单件状态和卡片位置', () {
+      final ctrl = QuickReviewController(accountId: 11, autoAdvance: true);
+      addTearDown(ctrl.dispose);
+      ctrl.startBatch(['a', 'b', 'c', 'd']);
+      final origin = ctrl.currentBatch!.id;
+      ctrl.recordSeenPage('a', 0, pageCount: 3);
+      ctrl.markWorkStatus('b', QuickReviewReadState.read);
+      ctrl.markWorkStatus('c', QuickReviewReadState.skipped);
+      ctrl.saveViewportForBatch(
+        targetBatchId: origin,
+        currentIndex: 2,
+        scrollIndex: 2,
+        scrollOffset: 285,
+      );
+      ctrl.completeBatch(['e']);
+      final forward = ctrl.currentBatch!.id;
+      final persisted = ctrl.toJson();
+      final reopened = QuickReviewController(accountId: 11)
+        ..restoreFromJson(persisted);
+      addTearDown(reopened.dispose);
+      reopened.saveViewportForBatch(
+        targetBatchId: forward,
+        scrollIndex: 0,
+        scrollOffset: 53,
+      );
+      expect(reopened.toJson()['undoStack'], persisted['undoStack']);
+      expect(reopened.undoLast(), isTrue);
+      expect(reopened.currentBatch!.id, origin);
+      expect(reopened.currentBatch!.currentIndex, 2);
+      expect(reopened.currentBatch!.scrollOffset, 285);
+      expect(reopened.statuses, {
+        'a': QuickReviewReadState.viewed,
+        'b': QuickReviewReadState.read,
+        'c': QuickReviewReadState.skipped,
+        'd': QuickReviewReadState.unread,
+      });
+      expect(reopened.seenPagesOf('a'), {0});
+      expect(reopened.undoLast(), isTrue);
+      expect(reopened.statuses['c'], QuickReviewReadState.unread);
+      reopened.nextBatch([]);
+      expect(reopened.currentBatch!.id, forward);
+      expect(reopened.currentBatch!.scrollOffset, 53);
+      reopened.restoreFromJson(null, accountId: 12);
+      expect(reopened.canUndo, isFalse);
+    });
+
+    test('原地重复完成不增加撤销，已读换批只回退位置，重置和裁剪清理历史', () {
+      final ctrl = QuickReviewController();
+      addTearDown(ctrl.dispose);
+      ctrl.startBatch(['a']);
+      ctrl.completeBatch([]);
+      ctrl.completeBatch([]);
+      expect(ctrl.toJson()['undoStack'], hasLength(1));
+      ctrl.completeBatch(['b'], autoAdvance: true);
+      expect(ctrl.undoLast(), isTrue);
+      expect(ctrl.batchIndex, 1);
+      expect(ctrl.statuses['a'], QuickReviewReadState.read);
+      ctrl.startBatch(['c']);
+      for (var i = 0; i < QuickReviewController.maxBatchHistory; i++) {
+        ctrl.startBatch(['item-$i']);
+      }
+      expect(ctrl.canUndo, isFalse);
+      ctrl.completeBatch([]);
+      ctrl.resetRead(QuickReviewResetScope.currentBatch);
+      expect(ctrl.canUndo, isFalse);
+      ctrl.completeBatch([]);
+      ctrl.savePreferences(
+        ctrl.preferences.copyWith(source: QuickReviewSource.history),
+      );
+      expect(ctrl.canUndo, isFalse);
+    });
+
     test('GAP-REV-006 外站作品使用复合已读键，pixiv 插画保持裸 id', () {
       expect(
         QuickReviewController.compositeWorkKey('42', sourceId: 'danbooru'),
         'danbooru:illust:42',
       );
       expect(
-        QuickReviewController.compositeWorkKey('danbooru:illust:42',
-            sourceId: 'pixiv'),
+        QuickReviewController.compositeWorkKey(
+          'danbooru:illust:42',
+          sourceId: 'pixiv',
+        ),
         'danbooru:illust:42',
       );
 
