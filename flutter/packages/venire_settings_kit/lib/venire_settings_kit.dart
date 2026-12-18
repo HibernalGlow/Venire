@@ -14,3 +14,4 @@ export 'src/venire_setting_widget.dart';
 export 'src/venire_settings_live_preview.dart';
 export 'src/venire_settings_wide_slot.dart';
 export 'src/venire_settings_action_stage.dart';
+export 'src/venire_sync_login.dart';
