@@ -1,0 +1,10 @@
+name: venire_request_scheduler
+description: 共享的前台请求调度与按需合并，支持视图失焦和退出。
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dev_dependencies:
+  test: ^1.25.0
