@@ -14,7 +14,7 @@ import 'src/extension_host/freya_extension_loader.dart';
 import 'src/extension_host/freya_extension_storage_backend.dart';
 import 'src/venire_browser_icons.dart';
 
-export 'browser_strings.dart' show browserLabel;
+export 'browser_strings.dart' show browserDownloadResult, browserLabel;
 export 'src/extension_host/beidewu_site_extension.dart'
     show
         buildBeidewuSiteExtension,
