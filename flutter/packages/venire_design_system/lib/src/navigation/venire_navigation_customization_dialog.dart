@@ -595,6 +595,7 @@ class _LayoutTab extends StatelessWidget {
                   children: [
                     for (final spec in pool)
                       ActionChip(
+                        key: ValueKey('$scope/available/${spec.id}'),
                         avatar: _entryLeadingIcon(context, spec, size: 16),
                         label: Text(spec.label),
                         onPressed: () =>

@@ -146,4 +146,123 @@ void main() {
       await tester.pump();
     },
   );
+
+  test(
+    'resolveMediaPlayerBackend forwards full FushiMpvProfile and resumeMode',
+    () {
+      const profile = FushiMpvProfile(
+        hardwareDecode: false,
+        deinterlace: true,
+        audioPitchCorrection: false,
+        deband: true,
+        dither: true,
+        enableAudioRecovery: false,
+        enablePlayableEndFix: false,
+      );
+      final backend = resolveMediaPlayerBackend(
+        kind: MediaPlayerBackendKind.fushi,
+        fushiProfile: profile,
+        resumeMode: MediaResumeMode.longVideos,
+      );
+      expect(backend, isA<FushiExtractedMediaBackend>());
+      final extracted = backend as FushiExtractedMediaBackend;
+      expect(extracted.resumeMode, MediaResumeMode.longVideos);
+      expect(extracted.options.hardwareDecode, isFalse);
+      expect(extracted.options.deinterlace, isTrue);
+      expect(extracted.options.audioPitchCorrection, isFalse);
+      expect(extracted.options.deband, isTrue);
+      expect(extracted.options.dither, isTrue);
+      expect(extracted.options.enableAudioRecovery, isFalse);
+      expect(extracted.options.enablePlayableEndFix, isFalse);
+    },
+  );
+
+  testWidgets(
+    'VideoPageSurface exposes onControllerChanged, subtitle delay, jump marks and A/V drift',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final state = ChangeNotifier();
+      addTearDown(state.dispose);
+      var at = 5000;
+      var subDelayMs = 200;
+      final backend = FushiHostMediaAdapter(
+        portFactory: () => FushiVideoControllerPort(
+          listenable: state,
+          readIsPlaying: () => false,
+          readPositionMs: () => at,
+          readDurationMs: () => 60000,
+          readSpeed: () => 1.0,
+          readSubtitleDelayMs: () => subDelayMs,
+          onOpen:
+              (
+                _, {
+                resumeAt,
+                autoplay = true,
+                hardwareDecode = true,
+                deinterlace = false,
+                headers = const {},
+              }) async {
+                state.notifyListeners();
+              },
+          onClose: () async {},
+          onPlay: () async {},
+          onPause: () async {},
+          onSeekMs: (ms) async {
+            at = ms;
+            state.notifyListeners();
+          },
+          onSetSubtitleDelayMs: (ms) async {
+            subDelayMs = ms;
+            state.notifyListeners();
+          },
+          onAvDriftMs: () async => 12.5,
+        ),
+      );
+      ReaderVideoController? observed;
+      const url = 'https://example.invalid/diag.mp4';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: VideoPageSurface(
+              backend: backend,
+              onControllerChanged: (c) => observed = c,
+              settings: const VideoPageSettings(
+                playerBackend: MediaPlayerBackendKind.fushi,
+                controlsPinned: true,
+                reduceMotion: true,
+              ),
+              target: VideoPageTarget(
+                sourcePath: url,
+                entryName: 'diag.mp4',
+                pageIndex: 0,
+                progressKey: 'fushi-diag-test',
+                resolveDirectPath: () async => url,
+                readBytes: () async => null,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(observed, isNotNull);
+      expect(observed!.subtitleDelay, const Duration(milliseconds: 200));
+      await observed!.nudgeSubtitleDelay(const Duration(milliseconds: 100));
+      expect(observed!.subtitleDelay, const Duration(milliseconds: 300));
+      expect(subDelayMs, 300);
+      expect(await observed!.readAvDriftMs(), 12.5);
+
+      await observed!.jumpWithFushiHistory(const Duration(seconds: 45));
+      await tester.pumpAndSettle();
+      expect(observed!.fushiJumpBackCount, 1);
+      expect(
+        find.byKey(const ValueKey('fushi-jump-back-mark-5000')),
+        findsOneWidget,
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      expect(observed, isNull);
+    },
+  );
 }

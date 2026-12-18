@@ -191,7 +191,9 @@ class VenireWindowService extends ChangeNotifier {
   Set<VenireWindowTarget> get openWindowTargets =>
       Set.unmodifiable(_openTargets);
 
-  bool isWindowOpen(String moduleId) => _openModuleIds.contains(moduleId);
+  /// A site window does not stand in for the module's main window.
+  bool isWindowOpen(String moduleId) =>
+      isWindowTargetOpen(VenireWindowTarget(moduleId: moduleId));
 
   bool isWindowTargetOpen(VenireWindowTarget target) =>
       _openTargets.contains(target);

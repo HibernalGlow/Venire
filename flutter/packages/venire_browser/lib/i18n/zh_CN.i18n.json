@@ -56,6 +56,12 @@
   "scanMediaVideosFilter": "视频",
   "scanMediaSelectAll": "全选",
   "scanMediaClearSelection": "清空",
+  "scanMediaArticleFilter": "正文",
+  "scanMediaOutsideFilter": "非正文",
+  "scanMediaUnknownFilter": "未确定",
+  "scanMediaInvertSelection": "反选",
+  "scanMediaRangeHint": "点按首项，再长按或按住 Shift 点击末项，即可成组选中或取消。",
+  "downloadOnSend": "发送同时开始下载",
   "sendToReader": "发送到阅读器",
   "skippedUnsupportedNotice": "已排除无法直接发送到阅读器的媒体流",
   "rejectedReasonBlob": "blob: 地址仅在当前网页有效，无法直接发送",
@@ -90,5 +96,9 @@
   "errorRedirectBody": "页面重定向次数过多。",
   "errorGenericBody": "加载页面时发生错误，请重试。",
   "errorDetailsShow": "显示技术详情",
-  "errorDetailsHide": "隐藏技术详情"
+  "errorDetailsHide": "隐藏技术详情",
+  "readerModeFailed": "切换阅读模式失败，请重试",
+  "readerModeTimeout": "阅读模式加载超时，请重试",
+  "webMediaSaved": "网页媒体已下载",
+  "webMediaSaveFailed": "部分或全部网页媒体下载失败，请在阅读器中重试"
 }

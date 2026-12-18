@@ -128,4 +128,78 @@ void main() {
     hostRegistry.unregisterHost(host);
     expect(siteRegistry.hasAvailableHost, isFalse);
   });
+
+  test('VenireQjsSitePluginRegistry supports external override hot-reload and revert', () async {
+    final hostRegistry = VenireQjsPluginHostRegistry();
+    final siteRegistry = VenireQjsSitePluginRegistry(hostRegistry: hostRegistry);
+    final host = _FakeQjsHost();
+    hostRegistry.registerHost(host);
+
+    var changeNotifications = 0;
+    siteRegistry.addListener(() => changeNotifications++);
+
+    final builtIn = VenireQjsSitePlugin(
+      pluginId: 'test.danbooru',
+      sourceId: 'danbooru',
+      runtimeName: 'test_site_danbooru',
+      version: '1.0.0',
+      aliases: const ['booru.danbooru'],
+      bundleJs: 'module.exports = { v: 1 };',
+      descriptor: const ContentSourceDescriptor(
+        id: 'danbooru',
+        displayName: 'Danbooru',
+        category: ContentSourceCategory.booru,
+        baseUrl: '',
+        originProvider: 'test_qjs',
+        description: 'Built-in QJS plugin',
+        capabilities: ProviderCapabilities(),
+      ),
+    );
+    siteRegistry.register(builtIn);
+
+    await siteRegistry.invokeSite(
+      sourceId: 'danbooru',
+      fnPath: 'search',
+      args: const {'page': 1},
+    );
+    expect(host.ensureBundleCalls, 1);
+    expect(host.installedBundles.last, 'test_site_danbooru::test.danbooru@1.0.0');
+
+    // Apply external override and hot-reload.
+    final overridePlugin = builtIn.copyWith(
+      version: '2.0.0',
+      bundleJs: 'module.exports = { v: 2 };',
+      isExternalOverride: true,
+      overrideSourceLabel: 'local:danbooru.cjs',
+    );
+    await siteRegistry.applyOverrideAndReload(overridePlugin);
+
+    expect(siteRegistry.hasOverride('danbooru'), isTrue);
+    expect(siteRegistry.bySourceId('booru.danbooru')?.version, '2.0.0');
+    expect(siteRegistry.builtInBySourceId('danbooru')?.version, '1.0.0');
+    expect(host.ensureBundleCalls, 2);
+    expect(
+      host.installedBundles.last,
+      'test_site_danbooru::test.danbooru@2.0.0#g1',
+    );
+    expect(changeNotifications, 1);
+
+    // Revert to built-in and verify next invoke reloads built-in cleanly.
+    final reverted = await siteRegistry.removeOverrideAndReload('danbooru');
+    expect(reverted, isTrue);
+    expect(siteRegistry.hasOverride('danbooru'), isFalse);
+    expect(siteRegistry.bySourceId('danbooru')?.version, '1.0.0');
+    expect(changeNotifications, 2);
+
+    await siteRegistry.invokeSite(
+      sourceId: 'danbooru',
+      fnPath: 'search',
+      args: const {'page': 1},
+    );
+    expect(host.ensureBundleCalls, 3);
+    expect(
+      host.installedBundles.last,
+      'test_site_danbooru::test.danbooru@1.0.0#g2',
+    );
+  });
 }

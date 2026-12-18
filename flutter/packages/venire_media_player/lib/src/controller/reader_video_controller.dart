@@ -322,6 +322,7 @@ class ReaderVideoController extends ChangeNotifier {
   bool _disposed = false;
   bool _advancingPlaylist = false;
   Duration? _pointA;
+  Duration _subtitleDelay = Duration.zero;
   Map<String, String>? _handoffHeaders;
   late final _FushiJumpSession _fushiJumps = _FushiJumpSession(this);
 
@@ -333,6 +334,7 @@ class ReaderVideoController extends ChangeNotifier {
   ReaderVideoSnapshot get snapshot => _snapshot;
   VideoTransport? get transport => _transport;
   bool get isDisposed => _disposed;
+  Duration get subtitleDelay => _subtitleDelay;
   Map<String, String>? get handoffHeaders => _handoffHeaders;
   void recordHandoffHeaders(Map<String, String> headers) {
     _handoffHeaders = Map<String, String>.unmodifiable(headers);
@@ -396,6 +398,11 @@ class ReaderVideoController extends ChangeNotifier {
     if (_disposed) return;
     _transport = transport;
     _endedFired = false;
+    if (transport is FushiHostVideoTransport) {
+      _subtitleDelay = Duration(milliseconds: transport.port.subtitleDelayMs);
+    } else {
+      _subtitleDelay = Duration.zero;
+    }
     _update(
       _snapshot.copyWith(
         duration: transport.duration,
@@ -843,6 +850,44 @@ class ReaderVideoController extends ChangeNotifier {
     await t.setFilter(filter);
     return true;
   }
+
+  Future<bool> setSubtitleDelay(Duration delay) async {
+    final t = _transport;
+    if (_disposed || t == null) return false;
+    _subtitleDelay = delay;
+    notifyListeners();
+    await t.setSubtitleDelay(delay);
+    return true;
+  }
+
+  Future<bool> nudgeSubtitleDelay(Duration delta) =>
+      setSubtitleDelay(_subtitleDelay + delta);
+
+  Future<bool> selectSubtitleTrack(String? id) async {
+    final t = _transport;
+    if (_disposed || t == null) return false;
+    await t.selectSubtitleTrack(id);
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> selectAudioTrack(String? id) async {
+    final t = _transport;
+    if (_disposed || t == null) return false;
+    await t.selectAudioTrack(id);
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> addSubtitleFile(String path) async {
+    final t = _transport;
+    if (_disposed || t == null) return false;
+    await t.addSubtitleFile(path);
+    notifyListeners();
+    return true;
+  }
+
+  Future<double> readAvDriftMs() async => await _transport?.avDriftMs() ?? 0.0;
 
   Future<String?> screenshot(String path) async =>
       await _transport?.screenshot(path);

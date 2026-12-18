@@ -2,14 +2,15 @@
 
 ## Why
 
-作品详情页的视频由共享播放器启动后，用户通过“在阅读器中打开”进入 Rossi Reader 时，Reader 会重新创建 transport 并重新打开视频，造成播放中断和等待。跨模块交接应把当前播放会话交给 Reader，让视频从原播放状态连续显示。
+作品详情页的视频由共享播放器启动后，用户通过“在阅读器中打开”进入 Rossi Reader 时，重新创建播放器会导致播放中断、状态不同步或重复解码。支持该能力的详情页与 Reader 应显示同一个播放器 StatefulWidget，只切换其显示区域并保留原有控制器、transport、播放进度与状态。
 
 ## What Changes
 
 - 变更分类为 `FEATURE`、`BEHAVIOR`、`INTEGRATION`。
-- 定义详情页至 Reader 的播放会话接管契约，保持同一视频 transport 与当前播放位置。
-- 在共享播放器、`OpenMediaRequest` 和 Rossi Reader 的宿主接线中贯通会话交接与所有权转移。
-- 增加兼容性行为测试，覆盖会话成功接管、交接失败时的安全恢复，以及普通图片阅读请求不受影响。
+- 定义详情页至 Reader 的播放 surface 接管契约，按稳定媒体身份匹配目标视频页。
+- 在共享播放器、`OpenMediaRequest` 和 Rossi Reader 的宿主接线中将同一个播放器 StatefulWidget 移至 Reader 显示区域，避免创建第二个活动 transport。
+- 在 Telegram 详情/气泡与 Prisma 创作者作品详情中贯通 surface 引用，并保留来源流和 Reader 生命周期的正确释放。
+- 增加行为测试，覆盖同一 StatefulWidget、controller 与 transport 的保留、目标视频页匹配，以及普通图片阅读请求不受影响。
 
 ## Capabilities
 

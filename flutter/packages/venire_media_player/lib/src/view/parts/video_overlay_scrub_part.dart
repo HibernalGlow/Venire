@@ -209,6 +209,9 @@ class _ScrubBarState extends State<_ScrubBar> {
                     child: _ProgressBar(
                       snapshot: snapshot,
                       chapters: chapters,
+                      fushiBackTargets: widget.controller.fushiJumpBackTargets,
+                      fushiForwardTargets:
+                          widget.controller.fushiJumpForwardTargets,
                       waveform: widget.waveform,
                       progressLabel: widget.progressLabel,
                       reduceMotion: reduceMotion,
@@ -252,6 +255,8 @@ class _ProgressBar extends StatelessWidget {
     required this.onScrubStart,
     required this.onScrubEnd,
     required this.onScrubCancel,
+    this.fushiBackTargets = const <Duration>[],
+    this.fushiForwardTargets = const <Duration>[],
     this.onScrubChanged,
     this.waveform = VideoWaveformStrip.empty,
     this.reduceMotion = false,
@@ -260,6 +265,8 @@ class _ProgressBar extends StatelessWidget {
 
   final ReaderVideoSnapshot snapshot;
   final List<VideoChapter> chapters;
+  final List<Duration> fushiBackTargets;
+  final List<Duration> fushiForwardTargets;
   final String progressLabel;
   final ValueChanged<double> onChanged;
   final VoidCallback onScrubStart;
@@ -325,6 +332,50 @@ class _ProgressBar extends StatelessWidget {
                           child: ColoredBox(color: colors.onSurfaceVariant),
                         ),
                       ),
+                    if (enabled) ...<Widget>[
+                      for (final target in fushiBackTargets)
+                        if (timelineJumpMarkFraction(
+                              target.inMilliseconds,
+                              snapshot.duration.inMilliseconds,
+                            )
+                            case final fraction?)
+                          Positioned(
+                            key: ValueKey(
+                              'fushi-jump-back-mark-${target.inMilliseconds}',
+                            ),
+                            left: (fraction * width - 2).clamp(0.0, width - 4),
+                            top: 2,
+                            bottom: 2,
+                            width: 4,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: colors.secondary,
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                          ),
+                      for (final target in fushiForwardTargets)
+                        if (timelineJumpMarkFraction(
+                              target.inMilliseconds,
+                              snapshot.duration.inMilliseconds,
+                            )
+                            case final fraction?)
+                          Positioned(
+                            key: ValueKey(
+                              'fushi-jump-forward-mark-${target.inMilliseconds}',
+                            ),
+                            left: (fraction * width - 2).clamp(0.0, width - 4),
+                            top: 2,
+                            bottom: 2,
+                            width: 4,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: colors.tertiary,
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                          ),
+                    ],
                   ],
                 );
               },

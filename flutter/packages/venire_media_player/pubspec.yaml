@@ -19,8 +19,8 @@ dependencies:
       path: packages/fushi_cli
   fushi_video_player:
     git:
-      url: https://github.com/HibernalGlow/playback-kit.git
-      ref: 7d515b4e5a908a85597253b63a70a74449b36983
+      url: https://github.com/HibernalGlow/Otoban.git
+      ref: a83230a802fb15e9f03ff411863b91234dd8e6f7
       path: packages/fushi_video_player
   flutter_inappwebview: ^6.1.5
   material_3_expressive: ^1.2.3

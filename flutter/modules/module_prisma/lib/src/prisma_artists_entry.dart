@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_design_system/venire_design_system.dart'
     show VenireCreatorPageHost;
 import 'package:venire_source_contracts/venire_source_contracts.dart';
@@ -31,6 +32,12 @@ typedef CreatorWorkOpener = void Function(
   List<MediaWork> all,
 );
 
+typedef CreatorWorkReaderOpener = void Function(
+  BuildContext context,
+  MediaWork work, {
+  ReaderPlaybackSurface? playbackSurface,
+});
+
 /// 是否可以打开创作者目录（注册表中存在 Pawchive 适配器）。
 bool canOpenPrismaArtistsCatalog(ContentSourceRegistry registry) =>
     registry.byId(PawchiveArtistBridge.providerId) is PawchiveSourceAdapter;
@@ -42,6 +49,7 @@ bool openPrismaArtistsCatalog(
   CreatorProfileOpener? onOpenCreator,
   CreatorWorkOpener? onOpenWork,
   void Function(BuildContext context, MediaWork work)? onOpenInReader,
+  CreatorWorkReaderOpener? onOpenInReaderWithSurface,
   Future<void> Function(BuildContext context)? openAccounts,
   CreatorListFavorites? hostFavorites,
   CreatorListWorkFavorites? hostWorkFavorites,
@@ -52,6 +60,7 @@ bool openPrismaArtistsCatalog(
     onOpenCreator: onOpenCreator,
     onOpenWork: onOpenWork,
     onOpenInReader: onOpenInReader,
+    onOpenInReaderWithSurface: onOpenInReaderWithSurface,
     openAccounts: openAccounts,
     hostFavorites: hostFavorites,
     hostWorkFavorites: hostWorkFavorites,
@@ -72,6 +81,7 @@ Widget? buildPrismaArtistsCatalog({
   CreatorProfileOpener? onOpenCreator,
   CreatorWorkOpener? onOpenWork,
   void Function(BuildContext context, MediaWork work)? onOpenInReader,
+  CreatorWorkReaderOpener? onOpenInReaderWithSurface,
   Future<void> Function(BuildContext context)? openAccounts,
   CreatorListFavorites? hostFavorites,
   CreatorListWorkFavorites? hostWorkFavorites,
@@ -116,6 +126,7 @@ Widget? buildPrismaArtistsCatalog({
               work: w,
               onOpenLink: openLink,
               onOpenInReader: onOpenInReader,
+              onOpenInReaderWithSurface: onOpenInReaderWithSurface,
             ),
           ),
         );

@@ -4,6 +4,18 @@ import Darwin
 
 @main
 class AppDelegate: FlutterAppDelegate {
+  private var workspaceWindows: WorkspaceWindows?
+  private var windowEngine: FlutterEngine?
+  private var gpuBridge: GpuPresentBridgeMac?
+  private var translationBridge: TranslationBridgeMac?
+
+  private var activeEngine: FlutterEngine? {
+    if let windowEngine { return windowEngine }
+    return NSApp.windows.compactMap {
+      ($0.contentViewController as? FlutterViewController)?.engine
+    }.first
+  }
+
   private var activity: NSObjectProtocol?
   private var launchLockFD: Int32 = -1
   private var openIntentChannel: FlutterMethodChannel?
@@ -16,7 +28,7 @@ class AppDelegate: FlutterAppDelegate {
 
   override func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
     if !flag {
-      for window in NSApp.windows {
+      for window in NSApp.windows where window.contentViewController is FlutterViewController {
         if window.isMiniaturized {
           window.deminiaturize(self)
         } else if !window.isVisible {
@@ -60,13 +72,11 @@ class AppDelegate: FlutterAppDelegate {
 
   private func attachOpenIntentChannelIfNeeded() {
     guard openIntentChannel == nil else { return }
-    let candidate = NSApp.mainWindow?.contentViewController
-      ?? NSApp.windows.first(where: { $0.contentViewController is FlutterViewController })?.contentViewController
-    guard let controller = candidate as? FlutterViewController else { return }
+    guard let engine = activeEngine else { return }
 
     let channel = FlutterMethodChannel(
       name: AppDelegate.openIntentChannelName,
-      binaryMessenger: controller.engine.binaryMessenger
+      binaryMessenger: engine.binaryMessenger
     )
     channel.setMethodCallHandler { [weak self] call, result in
       guard let self = self else {
@@ -118,18 +128,32 @@ class AppDelegate: FlutterAppDelegate {
       }
     }
 
+    if MainFlutterWindow.usesWindowing {
+      let engine = FlutterEngine(name: "Venire", project: nil)
+      windowEngine = engine
+      NSWindow.allowsAutomaticWindowTabbing = false
+      workspaceWindows = WorkspaceWindows(engine: engine)
+      RegisterGeneratedPlugins(registry: engine)
+      gpuBridge = GpuPresentBridgeMac(
+        textureRegistry: engine, binaryMessenger: engine.binaryMessenger
+      )
+      translationBridge = TranslationBridgeMac()
+      translationBridge?.install(on: engine.binaryMessenger)
+      engine.run(withEntrypoint: nil)
+    } else {
+      mainFlutterWindow?.makeKeyAndOrderFront(nil)
+    }
     attachOpenIntentChannelIfNeeded()
 
     #if DEBUG
     (NSApp as? VenireHmrApplication)?.installHmrMenu(in: NSApp.mainMenu)
     #endif
 
-    guard let controller = (NSApp.mainWindow?.contentViewController
-        ?? NSApp.windows.first(where: { $0.contentViewController is FlutterViewController })?.contentViewController) as? FlutterViewController else {
+    guard let engine = activeEngine else {
       super.applicationDidFinishLaunching(notification)
       return
     }
-    let channel = FlutterMethodChannel(name: "com.breeze.macos/activity", binaryMessenger: controller.engine.binaryMessenger)
+    let channel = FlutterMethodChannel(name: "com.breeze.macos/activity", binaryMessenger: engine.binaryMessenger)
 
     channel.setMethodCallHandler { [weak self] (call: FlutterMethodCall, result: @escaping FlutterResult) in
       switch call.method {

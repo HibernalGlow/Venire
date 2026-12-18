@@ -61,6 +61,8 @@ jobs:
         working-directory: .
         run: |
           set -euo pipefail
+          # Otoban（otoban_* 与 fushi_video_player）与 playback-kit（fushi_cli）
+          # 均走 git + path 固定 commit 依赖，由 flutter pub get 直接拉取。
           git submodule update --init --depth 1 vendor/rossi vendor/ptilo vendor/Night-Reader
           git -C vendor/ptilo submodule update --init --depth 1 vendor/tgcli
 

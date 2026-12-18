@@ -27,6 +27,15 @@ void main() {
     expect(service.openWindowTargets, {moduleTarget, siteTarget});
     expect(service.isWindowOpen('ptilo'), isTrue);
     expect(service.isWindowTargetOpen(siteTarget), isTrue);
+
+    const rossi = VenireWindowTarget(moduleId: 'rossi');
+    service.updateOpenWindows({rossi, siteTarget});
+    expect(service.isWindowOpen('rossi'), isTrue);
+    expect(service.isWindowOpen('ptilo'), isFalse);
+    expect(service.isWindowTargetOpen(siteTarget), isTrue);
+    service.updateOpenWindows({rossi, siteTarget, moduleTarget});
+    expect(service.isWindowOpen('ptilo'), isTrue);
+    expect(service.openWindowTargets, hasLength(3));
   });
 
   test(

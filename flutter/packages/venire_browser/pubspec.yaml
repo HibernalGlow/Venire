@@ -7,11 +7,12 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_inappwebview: ^6.1.5
   material_ui: any
   otoban_browser:
     git:
       url: https://github.com/HibernalGlow/Otoban.git
-      ref: 4b6a7e13c4234859a11e3428b0d089642856fdad
+      ref: a83230a802fb15e9f03ff411863b91234dd8e6f7
       path: packages/otoban_browser
   slang: ^4.6.0
   slang_flutter: ^4.6.0

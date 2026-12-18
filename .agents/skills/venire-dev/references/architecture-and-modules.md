@@ -33,7 +33,7 @@
 - Rossi 原仓库与 Venire 只保留宿主接入、兼容适配和上游能力基线。播放器包不得依赖整个 Venire 工程、`module_rossi`、`module_fushi`、`module_ptilo` 或具体 app。
 - 播放器包必须能通过自身 `pubspec.yaml` 独立解析和测试。Venire 应用通过 `path` 依赖接入，外部 Rossi 仓库通过 Git+path 接入。需要跨仓库实时联调时，使用工作区根的 Pub Workspace 组织本地仓库，不把本地绝对路径写进可发布依赖。
 - Fushi 播放能力只通过公开播放器契约或独立 Fushi 播放包接入。不得复制 Fushi 实现，也不得在 Rossi 或 Ptilo 中各维护一套播放器状态、文件列表、操作绑定和播放历史。
-- `fushi_video_player` / `fushi_cli` 两个叶子包从 `HibernalGlow/playback-kit` 以 `git` + `path`（固定 commit）依赖；`vendor/Fushi` 已不再作为子模块挂载，CI 不再拉取整棵 Fushi 源码树。
+- `otoban_*` 与 `fushi_video_player` 从 `HibernalGlow/Otoban`、`fushi_cli` 从 `HibernalGlow/playback-kit` 统一以 `git` + `path`（固定 commit）依赖；`vendor/Fushi` 子模块与本地 `pubspec_overrides.yaml` 已移除，CI 不再拉取整棵 Fushi 源码树。
 - 播放器升级必须继承 Rossi 现有行为并补齐真实能力。操作绑定、文件列表、进度恢复、字幕、缩略帧、速度、全屏、手势、键盘和无障碍语义都属于共享能力验收范围。低频功能可以移动到次级菜单，不能通过删除功能完成迁移。
 - 接入其他播放器后，Rossi 原播放器仍须保留为可切换后端；未配置时默认 Rossi。验收需覆盖 Rossi → 新后端 → Rossi 双向切换，并确认活动播放面能重建对应 transport。
 - 播放器 UI 优先复用 `venire_design_system` 和仓库已采用的 Expressive 组件。媒体画布、拖拽、缩放和播放器专有手势只有在现成库没有等价能力时才允许在共享包中做最小适配。

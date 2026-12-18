@@ -55,3 +55,7 @@
 
 - 改造应用自动更新、Flutter SDK channel 管理或 CI 发布渠道。
 - 更改现有 sidebar material、站点网络设置或账号系统。
+
+## macOS 窗口布局与外观
+
+聚合壳将已注册的 Flutter 视图关联到对应的 NSWindow，按窗口应用标题栏、材质与拖动操作。所有窗口订阅同一份标题栏设置。工作区菜单打开或聚焦主窗口，窗口菜单和导航设置提供合并与拆分。合并使用 AppKit 原生标签页，保留每个 WindowController、Flutter 视图及导航树。隐藏的启动窗口、对话框和系统面板不参与。

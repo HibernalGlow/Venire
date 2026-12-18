@@ -2,7 +2,7 @@
 // ignore_for_file: implementation_imports
 
 import 'dart:async';
-import 'dart:ui' show AppExitType;
+import 'dart:ui' show AppExitType, ViewFocusEvent, ViewFocusState;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +15,7 @@ import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_runtime/venire_runtime.dart';
 
 import 'ui_module.dart';
+import 'venire_desktop_menu.dart';
 import 'venire_host_shell.dart';
 import 'venire_host_themes.dart';
 import 'venire_window_service.dart';
@@ -238,6 +239,8 @@ class VenireDesktopMultiWindowApp extends StatefulWidget {
     this.primaryWindowWrapper,
     this.moduleWindowWrapper,
     this.openAllModulesOnStart = false,
+    this.windowMenuBuilder,
+    this.windowMenuChanges,
   });
 
   final String title;
@@ -266,6 +269,8 @@ class VenireDesktopMultiWindowApp extends StatefulWidget {
   final Widget Function(Widget child)? primaryWindowWrapper;
   final Widget Function(String moduleId, Widget child)? moduleWindowWrapper;
   final bool openAllModulesOnStart;
+  final Listenable? windowMenuChanges;
+  final List<PlatformMenuItem> Function(BuildContext)? windowMenuBuilder;
 
   @override
   State<VenireDesktopMultiWindowApp> createState() =>
@@ -273,7 +278,8 @@ class VenireDesktopMultiWindowApp extends StatefulWidget {
 }
 
 class _VenireDesktopMultiWindowAppState
-    extends State<VenireDesktopMultiWindowApp> {
+    extends State<VenireDesktopMultiWindowApp>
+    with WidgetsBindingObserver {
   late final VenireModuleRegistry _registry;
   late final _MultiWindowCapabilityDispatcher _dispatcher;
   late final VenireWindowService _windowService;
@@ -294,6 +300,7 @@ class _VenireDesktopMultiWindowAppState
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _preset = widget.initialPreset;
     _themePackId = widget.initialThemePackId;
     _themeMode = widget.initialThemeMode;
@@ -324,22 +331,23 @@ class _VenireDesktopMultiWindowAppState
     );
 
     if (widget.openAllModulesOnStart) {
+      // Create the preferred window last so it receives native key focus.
       for (final module in widget.modules) {
+        if (module.descriptor.id == _primaryTarget.moduleId) continue;
         _ensureWindowCreated(
           module,
           VenireWindowTarget(moduleId: module.descriptor.id),
         );
-        unawaited(_activateModule(module.descriptor.id));
+        unawaited(_ensureModuleInitialized(module.descriptor.id));
       }
-    } else {
-      final entryModule = _findModule(_registry.activeModuleId);
-      if (entryModule != null) {
-        _ensureWindowCreated(
-          entryModule,
-          VenireWindowTarget(moduleId: entryModule.descriptor.id),
-        );
-        unawaited(_activateModule(entryModule.descriptor.id));
-      }
+    }
+    final entryModule = _findModule(_primaryTarget.moduleId);
+    if (entryModule != null) {
+      _ensureWindowCreated(
+        entryModule,
+        VenireWindowTarget(moduleId: entryModule.descriptor.id),
+      );
+      unawaited(_activateModule(entryModule.descriptor.id));
     }
     if (_windowControllers[_primaryTarget] != null) {
       _windowControllers.focus(_primaryTarget);
@@ -606,7 +614,21 @@ class _VenireDesktopMultiWindowAppState
   }
 
   @override
+  void didChangeViewFocus(ViewFocusEvent event) {
+    if (event.state != ViewFocusState.focused) return;
+    for (final entry in _windowControllers.entries) {
+      if (entry.value.rootView.viewId != event.viewId) continue;
+      if (_focusedTarget != entry.key) {
+        _windowControllers.focus(entry.key);
+        setState(() => _focusedTarget = entry.key);
+      }
+      return;
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     for (final controller in _windowControllers.values) {
       controller.dispose();
     }
@@ -622,7 +644,7 @@ class _VenireDesktopMultiWindowAppState
 
   @override
   Widget build(BuildContext context) {
-    return VenireSystemColorsBuilder(
+    final views = VenireSystemColorsBuilder(
       enabled: _useDynamicColor,
       builder: (systemColors) {
         final themes = VenireHostThemes.resolve(
@@ -648,6 +670,21 @@ class _VenireDesktopMultiWindowAppState
         );
       },
     );
+    final focused = _shellControllers[_focusedTarget];
+    if (kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.macOS ||
+        focused == null) {
+      return views;
+    }
+    Widget menu(BuildContext context, Widget? child) => VenireDesktopMenu(
+      title: widget.title,
+      shellController: focused,
+      windowItems: widget.windowMenuBuilder?.call(context) ?? const [],
+      child: child!,
+    );
+    final changes = widget.windowMenuChanges;
+    if (changes == null) return menu(context, views);
+    return ListenableBuilder(listenable: changes, builder: menu, child: views);
   }
 
   Widget _buildModuleWindow({
@@ -699,10 +736,6 @@ class _VenireDesktopMultiWindowAppState
           dispatcher: _dispatcher,
           shellController: shellController,
           onRetry: () => _activateModule(target.moduleId),
-          enablePlatformMenuBar:
-              !kIsWeb &&
-              defaultTargetPlatform == TargetPlatform.macOS &&
-              target == _focusedTarget,
           windowTarget: target,
         ),
       ),

@@ -128,6 +128,7 @@ final class _LoopbackDictState {
     },
   ];
   final Map<String, Map<String, Object?>> plans = {};
+  final Map<String, Map<String, Object?>> syncProgress = {};
 
   String overrideKey(String site, String service, String rawTag, String loc) =>
       '${site.toLowerCase()}::${service.toLowerCase()}::$rawTag::$loc';
@@ -294,6 +295,79 @@ PtiloBridgeResponse? _maybeInvokeDictionaryAndAgentLoopback(
           (acc, list) => acc + list.length,
         ),
       });
+    case 'dictionary.sync_progress':
+      final presetFilter = str('preset');
+      final items = st.syncProgress.values
+          .where((e) => presetFilter.isEmpty || e['presetId'] == presetFilter)
+          .toList(growable: false);
+      return okData({'count': items.length, 'items': items});
+    case 'dictionary.check_updates':
+      final requested = strList('presets');
+      final mirror = str('mirror', 'DIRECT');
+      final targetPresets = requested.isEmpty
+          ? st.presets
+          : st.presets
+                .where((p) => requested.contains('${p['id']}'))
+                .toList(growable: false);
+      var updatesAvailable = 0;
+      final checkItems = <Map<String, Object?>>[];
+      for (final p in targetPresets) {
+        final pid = '${p['id']}';
+        final site = '${p['site']}';
+        final format = '${p['inputFormat']}';
+        final ns = pid == 'deepghs_danbooru_wiki' ? 'danbooru_wiki' : site;
+        final siteEntry = st.sites[ns];
+        final versions = ((siteEntry?['versions'] as List?) ?? const [])
+            .whereType<Map>();
+        Map<dynamic, dynamic>? matchedVer;
+        for (final v in versions) {
+          if (v['sourceId'] == pid || v['format'] == format) {
+            matchedVer = v;
+            break;
+          }
+        }
+        final installed = matchedVer != null;
+        final localUpdated = (matchedVer?['createdAt'] as num?)?.toInt();
+        // Simulate one installed preset having a newer upstream release until synced.
+        final isStaleDefault =
+            installed && pid == 'ffdkj_pixiv' && (localUpdated ?? 0) <= 1765000000000;
+        final status = !installed
+            ? 'not_installed'
+            : isStaleDefault
+            ? 'update_available'
+            : 'up_to_date';
+        if (status == 'update_available') updatesAvailable += 1;
+        final approxBytes = ((p['approxSizeMb'] as num?)?.toInt() ?? 10) * 1024 * 1024;
+        checkItems.add({
+          'presetId': pid,
+          'site': site,
+          'installed': installed,
+          'localRevision': matchedVer?['revision'],
+          'localRowCount': (matchedVer?['rowCount'] as num?)?.toInt() ?? 0,
+          'localUpdatedAtMs': localUpdated,
+          'remoteEtag': '"etag-$pid"',
+          'remoteLastModified': 'Tue, 16 Dec 2026 08:00:00 GMT',
+          'remoteLastModifiedMs': now,
+          'remoteSizeBytes': approxBytes,
+          'checkedUrl': ((p['urls'] as List?)?.isNotEmpty ?? false)
+              ? '${(p['urls'] as List).first}'
+              : null,
+          'status': status,
+          'message': switch (status) {
+            'update_available' => '上游有新版本可同步',
+            'up_to_date' => '已是最新',
+            _ => '本地尚未下载',
+          },
+        });
+      }
+      return okData({
+        'checkedAtMs': now,
+        'mirror': mirror,
+        'count': checkItems.length,
+        'updatesAvailable': updatesAvailable,
+        'failedCount': 0,
+        'items': checkItems,
+      });
     case 'dictionary.list_versions':
       final site = str('site').toLowerCase();
       final items = site.isEmpty
@@ -350,6 +424,21 @@ PtiloBridgeResponse? _maybeInvokeDictionaryAndAgentLoopback(
         'updatedAt': now,
         'versions': versions,
       };
+      if (presetId.isNotEmpty) {
+        final approxBytes =
+            ((preset?['approxSizeMb'] as num?)?.toInt() ?? 15) * 1024 * 1024;
+        st.syncProgress[presetId] = {
+          'presetId': presetId,
+          'site': resolvedSite,
+          'phase': 'completed',
+          'downloadedBytes': approxBytes,
+          'totalBytes': approxBytes,
+          'progress': 1.0,
+          'activeUrl': null,
+          'message': '170000 条已导入',
+          'updatedAtMs': now,
+        };
+      }
       return okData({
         'siteNamespace': resolvedSite,
         'format': format,

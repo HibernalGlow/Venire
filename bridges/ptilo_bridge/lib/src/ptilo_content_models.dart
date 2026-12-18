@@ -69,6 +69,7 @@ final class PtiloIllustSummary {
     required this.title,
     required this.authorId,
     required this.authorName,
+    this.authorFollowed,
     required this.width,
     required this.height,
     required this.pageCount,
@@ -97,6 +98,7 @@ final class PtiloIllustSummary {
       id: (json['id'] as num?)?.toInt() ?? 0,
       title: (json['title'] as String?) ?? '',
       authorId: (json['authorId'] as num?)?.toInt() ?? 0,
+      authorFollowed: json['authorFollowed'] as bool?,
       authorName: (json['authorName'] as String?) ?? '',
       width: (json['width'] as num?)?.toInt() ?? 0,
       height: (json['height'] as num?)?.toInt() ?? 0,
@@ -128,6 +130,7 @@ final class PtiloIllustSummary {
   final String title;
   final int authorId;
   final String authorName;
+  final bool? authorFollowed;
   final int width;
   final int height;
   final int pageCount;
@@ -381,12 +384,14 @@ final class PtiloNovelSummary {
     required this.title,
     required this.authorId,
     required this.authorName,
+    this.authorFollowed,
     this.textLength = 0,
     this.totalBookmarks = 0,
     this.isBookmarked = false,
     this.seriesId,
     this.seriesTitle,
     this.tags = const [],
+    this.tagDetails = const [],
     this.coverUrl = '',
     this.caption = '',
     this.authorAvatarUrl = '',
@@ -397,6 +402,7 @@ final class PtiloNovelSummary {
         id: (json['id'] as num?)?.toInt() ?? 0,
         title: (json['title'] as String?) ?? '',
         authorId: (json['authorId'] as num?)?.toInt() ?? 0,
+        authorFollowed: json['authorFollowed'] as bool?,
         authorName: (json['authorName'] as String?) ?? '',
         textLength: (json['textLength'] as num?)?.toInt() ?? 0,
         totalBookmarks: (json['totalBookmarks'] as num?)?.toInt() ?? 0,
@@ -405,6 +411,10 @@ final class PtiloNovelSummary {
         seriesTitle: json['seriesTitle'] as String?,
         tags: (json['tags'] as List<Object?>? ?? const [])
             .whereType<String>()
+            .toList(growable: false),
+        tagDetails: (json['tagDetails'] as List<Object?>? ?? const [])
+            .whereType<Map<String, Object?>>()
+            .map(PtiloWorkTag.fromJson)
             .toList(growable: false),
         coverUrl: (json['coverUrl'] as String?) ?? '',
         caption: (json['caption'] as String?) ?? '',
@@ -415,12 +425,14 @@ final class PtiloNovelSummary {
   final String title;
   final int authorId;
   final String authorName;
+  final bool? authorFollowed;
   final int textLength;
   final int totalBookmarks;
   final bool isBookmarked;
   final int? seriesId;
   final String? seriesTitle;
   final List<String> tags;
+  final List<PtiloWorkTag> tagDetails;
   final String coverUrl;
   final String caption;
   final String authorAvatarUrl;

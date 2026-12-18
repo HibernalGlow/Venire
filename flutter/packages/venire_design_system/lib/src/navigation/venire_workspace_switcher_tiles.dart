@@ -13,18 +13,41 @@ Glyph _glyphForWorkspaceCategory(String category) {
       lower == 'x') {
     return AppGlyphs.send;
   }
-  if (lower.contains('多源') || lower.contains('源')) return AppGlyphs.layers;
+  if (lower.contains('漫画') ||
+      lower.contains('阅读') ||
+      lower.contains('rossi')) {
+    return AppGlyphs.openBook;
+  }
+  if (lower.contains('多源') || lower.contains('源') || lower.contains('工作区')) {
+    return AppGlyphs.layers;
+  }
   return AppGlyphs.compass;
 }
 
-Widget _workspaceEditButton(VenireSidebarWorkspaceItem item) {
+bool _hasWorkspaceActions(VenireSidebarWorkspaceItem item) =>
+    item.onToggle != null ||
+    item.onEdit != null ||
+    item.onOpenInNewWindow != null;
+
+Widget _workspaceEditButton(
+  BuildContext context,
+  VenireSidebarWorkspaceItem item,
+) {
   final onEdit = item.onEdit;
   if (onEdit == null) return const SizedBox.shrink();
+  final scheme = Theme.of(context).colorScheme;
   return IconButton(
     key: ValueKey('venire_sidebar_ws_edit_${item.id}'),
     tooltip: item.editTooltip ?? '编辑',
     onPressed: onEdit,
-    icon: const GlyphIcon(AppGlyphs.edit, size: 18),
+    padding: EdgeInsets.zero,
+    constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+    visualDensity: VisualDensity.compact,
+    style: IconButton.styleFrom(
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      foregroundColor: scheme.onSurfaceVariant.withValues(alpha: 0.78),
+    ),
+    icon: const GlyphIcon(AppGlyphs.edit, size: 15.5),
   );
 }
 
@@ -73,13 +96,14 @@ class _WorkspaceToggleButtonState extends State<_WorkspaceToggleButton> {
       isSelected: _active,
       onPressed: _handleTap,
       padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
       visualDensity: VisualDensity.compact,
       style: IconButton.styleFrom(
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         backgroundColor: _active ? scheme.primaryContainer : Colors.transparent,
         foregroundColor: _active
             ? scheme.onPrimaryContainer
-            : scheme.onSurfaceVariant,
+            : scheme.onSurfaceVariant.withValues(alpha: 0.78),
         shape: const CircleBorder(),
       ),
       icon: AnimatedSwitcher(
@@ -87,26 +111,74 @@ class _WorkspaceToggleButtonState extends State<_WorkspaceToggleButton> {
         child: GlyphIcon(
           _active ? AppGlyphs.downloadDone : AppGlyphs.download,
           key: ValueKey(_active),
-          size: 18,
+          size: 15.5,
         ),
       ),
     );
   }
 }
 
-Widget _workspaceOpenInNewWindowButton(VenireSidebarWorkspaceItem item) {
+Widget _workspaceOpenInNewWindowButton(
+  BuildContext context,
+  VenireSidebarWorkspaceItem item,
+) {
   final onOpen = item.onOpenInNewWindow;
   if (onOpen == null) return const SizedBox.shrink();
+  final scheme = Theme.of(context).colorScheme;
   return IconButton(
     key: ValueKey('venire_sidebar_ws_open_window_${item.id}'),
     tooltip: item.openInNewWindowTooltip ?? '在新窗口打开',
     onPressed: onOpen,
-    icon: const Icon(Icons.open_in_new_rounded, size: 18),
+    padding: EdgeInsets.zero,
+    constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+    visualDensity: VisualDensity.compact,
+    style: IconButton.styleFrom(
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      foregroundColor: scheme.onSurfaceVariant.withValues(alpha: 0.78),
+    ),
+    icon: const Icon(Icons.open_in_new_rounded, size: 15.5),
   );
 }
 
-/// Asymmetric Hero Spotlight Card for the active workspace (5/12 width).
-/// Uses an oversized tonal M3E polygon watermark and editorial typography.
+Widget _workspaceActionRow(
+  BuildContext context,
+  VenireSidebarWorkspaceItem item,
+) {
+  final actions = <Widget>[
+    if (item.onToggle != null) _workspaceToggleButton(item),
+    if (item.onEdit != null) _workspaceEditButton(context, item),
+    if (item.onOpenInNewWindow != null)
+      _workspaceOpenInNewWindowButton(context, item),
+  ];
+  if (actions.isEmpty) return const SizedBox.shrink();
+  return Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (var i = 0; i < actions.length; i++) ...[
+        if (i > 0) const SizedBox(width: 2),
+        actions[i],
+      ],
+    ],
+  );
+}
+
+Color _resolvedCardContainer({
+  required Color accent,
+  required ColorScheme scheme,
+  required Brightness brightness,
+  required bool isCurrent,
+  required bool isFocused,
+  required Color tonalContainer,
+}) {
+  if (isCurrent || isFocused) return tonalContainer;
+  final tintAlpha = brightness == Brightness.dark ? 0.045 : 0.025;
+  return Color.alphaBlend(
+    accent.withValues(alpha: tintAlpha),
+    scheme.surfaceContainer,
+  );
+}
+
+/// Compact Asymmetric Hero Spotlight Card for the active workspace (4/12 width).
 class _ExpressiveHeroWorkspaceCard extends StatelessWidget {
   const _ExpressiveHeroWorkspaceCard({
     required this.item,
@@ -145,8 +217,8 @@ class _ExpressiveHeroWorkspaceCard extends StatelessWidget {
     );
     final watermarkShape = resolveWorkspaceShapeKind(item.id, index);
 
-    final shape = VenireShapes.allShape(32).copyWith(
-      side: BorderSide(width: isCurrent ? 1.5 : 1.0, color: tonal.outline),
+    final shape = VenireShapes.allShape(26).copyWith(
+      side: BorderSide(width: isCurrent ? 1.4 : 1.0, color: tonal.outline),
     );
 
     return MouseRegion(
@@ -155,7 +227,7 @@ class _ExpressiveHeroWorkspaceCard extends StatelessWidget {
       child: AnimatedContainer(
         duration: reduceMotion ? Duration.zero : VenireMotion.defaultEffects,
         curve: VenireMotion.standardSpatialCurve,
-        constraints: const BoxConstraints(minHeight: 224),
+        constraints: const BoxConstraints(minHeight: 148),
         decoration: ShapeDecoration(color: tonal.container, shape: shape),
         clipBehavior: Clip.antiAlias,
         child: Material(
@@ -166,22 +238,22 @@ class _ExpressiveHeroWorkspaceCard extends StatelessWidget {
             child: Stack(
               children: [
                 Positioned(
-                  right: -24,
-                  bottom: -26,
+                  right: -20,
+                  bottom: -22,
                   child: IgnorePointer(
                     child: SizedBox(
-                      width: 148,
-                      height: 148,
+                      width: 112,
+                      height: 112,
                       child: M3EShapeContainer(
                         kind: watermarkShape,
-                        color: accent.withValues(alpha: isDark ? 0.12 : 0.09),
+                        color: accent.withValues(alpha: isDark ? 0.11 : 0.08),
                         child: const SizedBox.shrink(),
                       ),
                     ),
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -192,7 +264,7 @@ class _ExpressiveHeroWorkspaceCard extends StatelessWidget {
                             iconText: item.iconText,
                             accentColor: accent,
                             index: index,
-                            size: 64,
+                            size: 48,
                             isActive: true,
                             leading: activeLeading ?? item.leading,
                           ),
@@ -206,7 +278,7 @@ class _ExpressiveHeroWorkspaceCard extends StatelessWidget {
                               ),
                               foreground: scheme.onSurfaceVariant,
                             ),
-                            const SizedBox(width: 6),
+                            const SizedBox(width: 5),
                           ],
                           if (isCurrent)
                             _ExpressivePillBadge(
@@ -216,37 +288,37 @@ class _ExpressiveHeroWorkspaceCard extends StatelessWidget {
                             ),
                         ],
                       ),
-                      const SizedBox(height: 22),
+                      const SizedBox(height: 12),
                       Text(
                         '${item.name}${item.pinned ? ' ★' : ''}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: textTheme.headlineSmall?.copyWith(
+                        style: textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w800,
-                          letterSpacing: -0.4,
+                          letterSpacing: -0.35,
                           color: tonal.onContainer,
                         ),
                       ),
                       if (item.subtitle.isNotEmpty) ...[
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 3),
                         Text(
                           item.subtitle,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: textTheme.bodyMedium?.copyWith(
+                          style: textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
-                            height: 1.35,
+                            height: 1.3,
                           ),
                         ),
                       ],
                       const Spacer(),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 12),
                       Row(
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 6,
+                              horizontal: 11,
+                              vertical: 4.5,
                             ),
                             decoration: ShapeDecoration(
                               color: isCurrent
@@ -261,15 +333,15 @@ class _ExpressiveHeroWorkspaceCard extends StatelessWidget {
                                   isCurrent
                                       ? AppGlyphs.check
                                       : AppGlyphs.arrowForward,
-                                  size: 14,
+                                  size: 13,
                                   color: isCurrent
                                       ? tonal.badgeForeground
                                       : scheme.onSurface,
                                 ),
-                                const SizedBox(width: 6),
+                                const SizedBox(width: 5),
                                 Text(
                                   isCurrent ? '当前空间' : '进入空间',
-                                  style: textTheme.labelMedium?.copyWith(
+                                  style: textTheme.labelSmall?.copyWith(
                                     color: isCurrent
                                         ? tonal.badgeForeground
                                         : scheme.onSurface,
@@ -279,13 +351,9 @@ class _ExpressiveHeroWorkspaceCard extends StatelessWidget {
                               ],
                             ),
                           ),
-                          if (item.onEdit != null ||
-                              item.onOpenInNewWindow != null ||
-                              item.onToggle != null) ...[
+                          if (_hasWorkspaceActions(item)) ...[
                             const Spacer(),
-                            _workspaceToggleButton(item),
-                            _workspaceEditButton(item),
-                            _workspaceOpenInNewWindowButton(item),
+                            _workspaceActionRow(context, item),
                           ],
                         ],
                       ),
@@ -301,7 +369,7 @@ class _ExpressiveHeroWorkspaceCard extends StatelessWidget {
   }
 }
 
-/// Featured companion card in the 7/12 right Bento cluster (prominent wide
+/// Featured companion card in the 8/12 right Bento cluster (prominent wide
 /// spotlight or paired secondary tile, strictly intrinsic-height / zero overflow).
 class _ExpressiveFeaturedCompanionCard extends StatelessWidget {
   const _ExpressiveFeaturedCompanionCard({
@@ -332,16 +400,25 @@ class _ExpressiveFeaturedCompanionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final brightness = Theme.of(context).brightness;
     final accent = item.accentColor ?? scheme.primary;
     final tonal = resolveWorkspaceTonalColors(
       accent: accent,
       scheme: scheme,
-      brightness: Theme.of(context).brightness,
+      brightness: brightness,
       isCurrent: isCurrent,
       isFocused: isFocused,
     );
+    final fill = _resolvedCardContainer(
+      accent: accent,
+      scheme: scheme,
+      brightness: brightness,
+      isCurrent: isCurrent,
+      isFocused: isFocused,
+      tonalContainer: tonal.container,
+    );
 
-    final radius = isCurrent || isFocused ? 28.0 : 22.0;
+    final radius = isCurrent || isFocused ? 22.0 : 18.0;
     final shape = VenireShapes.allShape(radius).copyWith(
       side: BorderSide(width: isCurrent ? 1.4 : 1.0, color: tonal.outline),
     );
@@ -352,7 +429,7 @@ class _ExpressiveFeaturedCompanionCard extends StatelessWidget {
       child: AnimatedContainer(
         duration: reduceMotion ? Duration.zero : VenireMotion.defaultEffects,
         curve: VenireMotion.standardSpatialCurve,
-        decoration: ShapeDecoration(color: tonal.container, shape: shape),
+        decoration: ShapeDecoration(color: fill, shape: shape),
         clipBehavior: Clip.antiAlias,
         child: Material(
           key: ValueKey('venire_sidebar_ws_menu_${item.id}'),
@@ -361,8 +438,8 @@ class _ExpressiveFeaturedCompanionCard extends StatelessWidget {
             onTap: onTap,
             child: Padding(
               padding: EdgeInsets.symmetric(
-                horizontal: prominent ? 20 : 16,
-                vertical: prominent ? 18 : 16,
+                horizontal: prominent ? 14 : 12,
+                vertical: prominent ? 11 : 10,
               ),
               child: prominent
                   ? Row(
@@ -372,11 +449,11 @@ class _ExpressiveFeaturedCompanionCard extends StatelessWidget {
                           iconText: item.iconText,
                           accentColor: accent,
                           index: index,
-                          size: 52,
+                          size: 40,
                           isActive: isCurrent || isFocused,
                           leading: activeLeading ?? item.leading,
                         ),
-                        const SizedBox(width: 16),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -389,16 +466,16 @@ class _ExpressiveFeaturedCompanionCard extends StatelessWidget {
                                       '${item.name}${item.pinned ? ' ★' : ''}',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: textTheme.titleLarge?.copyWith(
+                                      style: textTheme.titleMedium?.copyWith(
                                         fontWeight: FontWeight.w800,
-                                        letterSpacing: -0.25,
+                                        letterSpacing: -0.2,
                                         color: tonal.onContainer,
                                       ),
                                     ),
                                   ),
                                   if (item.badgeText != null &&
                                       item.badgeText!.isNotEmpty) ...[
-                                    const SizedBox(width: 8),
+                                    const SizedBox(width: 6),
                                     _ExpressivePillBadge(
                                       label: isCurrent
                                           ? currentBadgeLabel
@@ -410,27 +487,26 @@ class _ExpressiveFeaturedCompanionCard extends StatelessWidget {
                                 ],
                               ),
                               if (item.subtitle.isNotEmpty) ...[
-                                const SizedBox(height: 4),
+                                const SizedBox(height: 2),
                                 Text(
                                   item.subtitle,
-                                  maxLines: 2,
+                                  maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: textTheme.bodySmall?.copyWith(
                                     color: scheme.onSurfaceVariant,
-                                    height: 1.35,
+                                    height: 1.25,
                                   ),
                                 ),
                               ],
                             ],
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        _workspaceToggleButton(item),
-                        _workspaceEditButton(item),
-                        _workspaceOpenInNewWindowButton(item),
+                        const SizedBox(width: 8),
+                        _workspaceActionRow(context, item),
+                        const SizedBox(width: 4),
                         Container(
-                          width: 34,
-                          height: 34,
+                          width: 28,
+                          height: 28,
                           decoration: ShapeDecoration(
                             color: isFocused
                                 ? tonal.badgeFill
@@ -442,7 +518,7 @@ class _ExpressiveFeaturedCompanionCard extends StatelessWidget {
                             isCurrent
                                 ? AppGlyphs.check
                                 : AppGlyphs.arrowForward,
-                            size: 16,
+                            size: 14,
                             color: isFocused
                                 ? tonal.badgeForeground
                                 : scheme.onSurfaceVariant,
@@ -452,6 +528,7 @@ class _ExpressiveFeaturedCompanionCard extends StatelessWidget {
                     )
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Row(
                           children: [
@@ -460,13 +537,13 @@ class _ExpressiveFeaturedCompanionCard extends StatelessWidget {
                               iconText: item.iconText,
                               accentColor: accent,
                               index: index,
-                              size: 44,
+                              size: 34,
                               isActive: isCurrent || isFocused,
                               leading: activeLeading ?? item.leading,
                             ),
                             const Spacer(),
                             if (item.badgeText != null &&
-                                item.badgeText!.isNotEmpty)
+                                item.badgeText!.isNotEmpty) ...[
                               _ExpressivePillBadge(
                                 label: isCurrent
                                     ? currentBadgeLabel
@@ -474,31 +551,32 @@ class _ExpressiveFeaturedCompanionCard extends StatelessWidget {
                                 fill: tonal.badgeFill,
                                 foreground: tonal.badgeForeground,
                               ),
-                            _workspaceToggleButton(item),
-                            _workspaceEditButton(item),
-                            _workspaceOpenInNewWindowButton(item),
+                              if (_hasWorkspaceActions(item))
+                                const SizedBox(width: 4),
+                            ],
+                            _workspaceActionRow(context, item),
                           ],
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 8),
                         Text(
                           '${item.name}${item.pinned ? ' ★' : ''}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: textTheme.titleMedium?.copyWith(
+                          style: textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w800,
-                            letterSpacing: -0.2,
+                            letterSpacing: -0.15,
                             color: tonal.onContainer,
                           ),
                         ),
                         if (item.subtitle.isNotEmpty) ...[
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 2),
                           Text(
                             item.subtitle,
-                            maxLines: 2,
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,
-                              height: 1.3,
+                              height: 1.25,
                             ),
                           ),
                         ],
@@ -513,7 +591,7 @@ class _ExpressiveFeaturedCompanionCard extends StatelessWidget {
 }
 
 /// Compact horizontal Expressive Bento card for categorized secondary sites.
-/// Intrinsic height prevents any overflow with 2-line Chinese descriptions.
+/// Action buttons sit in a vertically centered trailing row so card height stays tight.
 class _ExpressiveCompactBentoCard extends StatelessWidget {
   const _ExpressiveCompactBentoCard({
     required this.item,
@@ -541,16 +619,26 @@ class _ExpressiveCompactBentoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final brightness = Theme.of(context).brightness;
     final accent = item.accentColor ?? scheme.primary;
     final tonal = resolveWorkspaceTonalColors(
       accent: accent,
       scheme: scheme,
-      brightness: Theme.of(context).brightness,
+      brightness: brightness,
       isCurrent: isCurrent,
       isFocused: isFocused,
     );
+    final fill = _resolvedCardContainer(
+      accent: accent,
+      scheme: scheme,
+      brightness: brightness,
+      isCurrent: isCurrent,
+      isFocused: isFocused,
+      tonalContainer: tonal.container,
+    );
+    final hasActions = _hasWorkspaceActions(item);
 
-    final shape = VenireShapes.allShape(isCurrent || isFocused ? 26 : 20)
+    final shape = VenireShapes.allShape(isCurrent || isFocused ? 20 : 16)
         .copyWith(
           side: BorderSide(width: isCurrent ? 1.4 : 1.0, color: tonal.outline),
         );
@@ -561,7 +649,7 @@ class _ExpressiveCompactBentoCard extends StatelessWidget {
       child: AnimatedContainer(
         duration: reduceMotion ? Duration.zero : VenireMotion.fastEffects,
         curve: VenireMotion.standardSpatialCurve,
-        decoration: ShapeDecoration(color: tonal.container, shape: shape),
+        decoration: ShapeDecoration(color: fill, shape: shape),
         clipBehavior: Clip.antiAlias,
         child: Material(
           key: ValueKey('venire_sidebar_ws_menu_${item.id}'),
@@ -569,7 +657,7 @@ class _ExpressiveCompactBentoCard extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8.5),
               child: Row(
                 children: [
                   VenireWorkspaceEmblem(
@@ -577,11 +665,11 @@ class _ExpressiveCompactBentoCard extends StatelessWidget {
                     iconText: item.iconText,
                     accentColor: accent,
                     index: index,
-                    size: 44,
+                    size: 36,
                     isActive: isCurrent || isFocused,
                     leading: activeLeading ?? item.leading,
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -595,192 +683,52 @@ class _ExpressiveCompactBentoCard extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                   color: tonal.onContainer,
                                 ),
                               ),
                             ),
                             if (isCurrent) ...[
-                              const SizedBox(width: 6),
+                              const SizedBox(width: 5),
                               _ExpressivePillBadge(
                                 label: currentBadgeLabel,
                                 fill: tonal.badgeFill,
                                 foreground: tonal.badgeForeground,
                               ),
                             ],
-                            _workspaceToggleButton(item),
-                            _workspaceEditButton(item),
-                            _workspaceOpenInNewWindowButton(item),
                           ],
                         ),
                         if (item.subtitle.isNotEmpty) ...[
-                          const SizedBox(height: 3),
+                          const SizedBox(height: 1.5),
                           Text(
                             item.subtitle,
-                            maxLines: 2,
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,
-                              height: 1.3,
+                              height: 1.25,
                             ),
                           ),
                         ],
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  GlyphIcon(
-                    isCurrent ? AppGlyphs.check : AppGlyphs.chevronForward,
-                    size: 16,
-                    color: isCurrent || isFocused
-                        ? accent
-                        : scheme.onSurfaceVariant.withValues(alpha: 0.7),
-                  ),
+                  if (hasActions) ...[
+                    const SizedBox(width: 4),
+                    _workspaceActionRow(context, item),
+                  ] else ...[
+                    const SizedBox(width: 6),
+                    GlyphIcon(
+                      isCurrent ? AppGlyphs.check : AppGlyphs.chevronForward,
+                      size: 14,
+                      color: isCurrent || isFocused
+                          ? accent
+                          : scheme.onSurfaceVariant.withValues(alpha: 0.65),
+                    ),
+                  ],
                 ],
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ExpressiveCategoryHeader extends StatelessWidget {
-  const _ExpressiveCategoryHeader({
-    required this.category,
-    required this.count,
-  });
-
-  final String category;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    return Row(
-      children: [
-        Container(
-          width: 26,
-          height: 26,
-          decoration: ShapeDecoration(
-            color: scheme.surfaceContainerHigh,
-            shape: VenireShapes.allShape(9),
-          ),
-          alignment: Alignment.center,
-          child: GlyphIcon(
-            _glyphForWorkspaceCategory(category),
-            size: 14,
-            color: scheme.primary,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          category,
-          style: textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w800,
-            color: scheme.onSurface,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          decoration: ShapeDecoration(
-            color: scheme.surfaceContainerHigh,
-            shape: VenireShapes.pillShape,
-          ),
-          child: Text(
-            '$count',
-            style: textTheme.labelSmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-enum _FilterPillPosition { leading, middle, trailing }
-
-/// Connected Expressive capsule pill for the bottom category filter bar.
-class _ExpressiveCategoryFilterPill extends StatelessWidget {
-  const _ExpressiveCategoryFilterPill({
-    required this.label,
-    required this.count,
-    required this.glyph,
-    required this.selected,
-    required this.position,
-    required this.onTap,
-  });
-
-  final String label;
-  final int count;
-  final Glyph glyph;
-  final bool selected;
-  final _FilterPillPosition position;
-  final VoidCallback onTap;
-
-  OutlinedBorder _shape() {
-    if (selected) return VenireShapes.pillShape;
-    const outer = Radius.circular(18);
-    const inner = Radius.circular(8);
-    return switch (position) {
-      _FilterPillPosition.leading => const RoundedSuperellipseBorder(
-        borderRadius: BorderRadius.horizontal(left: outer, right: inner),
-      ),
-      _FilterPillPosition.middle => const RoundedSuperellipseBorder(
-        borderRadius: BorderRadius.all(inner),
-      ),
-      _FilterPillPosition.trailing => const RoundedSuperellipseBorder(
-        borderRadius: BorderRadius.horizontal(left: inner, right: outer),
-      ),
-    };
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    final fg = selected ? scheme.onSecondaryContainer : scheme.onSurfaceVariant;
-
-    return Material(
-      key: ValueKey('venire_ws_filter_$label'),
-      color: selected
-          ? scheme.secondaryContainer
-          : scheme.surfaceContainerHighest.withValues(alpha: 0.45),
-      shape: _shape(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: VenireMotion.fastEffects,
-          curve: VenireMotion.standardSpatialCurve,
-          height: 36,
-          padding: EdgeInsets.symmetric(horizontal: selected ? 14 : 12),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              GlyphIcon(glyph, size: 15, color: fg),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: textTheme.labelMedium?.copyWith(
-                  color: fg,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                ),
-              ),
-              const SizedBox(width: 5),
-              Text(
-                '$count',
-                style: textTheme.labelSmall?.copyWith(
-                  color: fg.withValues(alpha: selected ? 0.85 : 0.7),
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
           ),
         ),
       ),
@@ -819,14 +767,24 @@ class _ExpressiveGroupedRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final brightness = Theme.of(context).brightness;
     final accent = item.accentColor ?? scheme.primary;
     final tonal = resolveWorkspaceTonalColors(
       accent: accent,
       scheme: scheme,
-      brightness: Theme.of(context).brightness,
+      brightness: brightness,
       isCurrent: isCurrent,
       isFocused: isFocused,
     );
+    final fill = _resolvedCardContainer(
+      accent: accent,
+      scheme: scheme,
+      brightness: brightness,
+      isCurrent: isCurrent,
+      isFocused: isFocused,
+      tonalContainer: tonal.container,
+    );
+    final hasActions = _hasWorkspaceActions(item);
 
     final shape = workspaceGroupedItemShape(index, totalCount).copyWith(
       side: isCurrent
@@ -840,7 +798,7 @@ class _ExpressiveGroupedRow extends StatelessWidget {
       child: AnimatedContainer(
         duration: reduceMotion ? Duration.zero : VenireMotion.fastEffects,
         curve: VenireMotion.standardSpatialCurve,
-        decoration: ShapeDecoration(color: tonal.container, shape: shape),
+        decoration: ShapeDecoration(color: fill, shape: shape),
         clipBehavior: Clip.antiAlias,
         child: Material(
           key: ValueKey('venire_sidebar_ws_menu_${item.id}'),
@@ -849,8 +807,8 @@ class _ExpressiveGroupedRow extends StatelessWidget {
             onTap: onTap,
             child: Padding(
               padding: EdgeInsets.symmetric(
-                horizontal: compact ? 12 : 16,
-                vertical: compact ? 10 : 14,
+                horizontal: compact ? 10 : 12,
+                vertical: compact ? 6.5 : 9,
               ),
               child: Row(
                 children: [
@@ -859,11 +817,11 @@ class _ExpressiveGroupedRow extends StatelessWidget {
                     iconText: item.iconText,
                     accentColor: accent,
                     index: index,
-                    size: compact ? 38 : 48,
+                    size: compact ? 32 : 40,
                     isActive: isCurrent || isFocused,
                     leading: activeLeading ?? item.leading,
                   ),
-                  SizedBox(width: compact ? 12 : 14),
+                  SizedBox(width: compact ? 10 : 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -875,7 +833,7 @@ class _ExpressiveGroupedRow extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style:
                               (compact
-                                      ? textTheme.bodyLarge
+                                      ? textTheme.titleSmall
                                       : textTheme.titleMedium)
                                   ?.copyWith(
                                     fontWeight: isCurrent
@@ -885,7 +843,7 @@ class _ExpressiveGroupedRow extends StatelessWidget {
                                   ),
                         ),
                         if (item.subtitle.isNotEmpty) ...[
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 1),
                           Text(
                             item.subtitle,
                             maxLines: 1,
@@ -898,23 +856,29 @@ class _ExpressiveGroupedRow extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  if (isCurrent)
+                  const SizedBox(width: 6),
+                  if (isCurrent) ...[
                     _ExpressivePillBadge(
                       label: currentBadgeLabel,
                       fill: tonal.badgeFill,
                       foreground: tonal.badgeForeground,
-                    )
-                  else if (item.badgeText != null && item.badgeText!.isNotEmpty)
+                    ),
+                    if (hasActions) const SizedBox(width: 4),
+                  ] else if (item.badgeText != null &&
+                      item.badgeText!.isNotEmpty) ...[
                     _ExpressivePillBadge(
                       label: item.badgeText!,
                       fill: tonal.badgeFill,
                       foreground: tonal.badgeForeground,
-                    )
-                  else if (!compact && item.onEdit == null)
+                    ),
+                    if (hasActions) const SizedBox(width: 4),
+                  ],
+                  _workspaceActionRow(context, item),
+                  if (!compact && !hasActions && !isCurrent) ...[
+                    const SizedBox(width: 4),
                     Container(
-                      width: 32,
-                      height: 32,
+                      width: 28,
+                      height: 28,
                       decoration: BoxDecoration(
                         color: scheme.surfaceContainerHighest,
                         shape: BoxShape.circle,
@@ -922,58 +886,16 @@ class _ExpressiveGroupedRow extends StatelessWidget {
                       alignment: Alignment.center,
                       child: GlyphIcon(
                         AppGlyphs.chevronForward,
-                        size: 16,
+                        size: 14,
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
-                  _workspaceToggleButton(item),
-                  _workspaceEditButton(item),
-                  if (!compact && item.onEdit != null && !isCurrent)
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerHighest,
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: GlyphIcon(
-                        AppGlyphs.chevronForward,
-                        size: 16,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  _workspaceOpenInNewWindowButton(item),
+                  ],
                 ],
               ),
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ExpressivePillBadge extends StatelessWidget {
-  const _ExpressivePillBadge({
-    required this.label,
-    required this.fill,
-    required this.foreground,
-  });
-
-  final String label;
-  final Color fill;
-  final Color foreground;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: ShapeDecoration(color: fill, shape: VenireShapes.pillShape),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelSmall
-            ?.copyWith(color: foreground, fontWeight: FontWeight.w800),
       ),
     );
   }

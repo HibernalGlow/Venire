@@ -60,10 +60,16 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
     final totalCount =
         messages.length + (hasTyping ? 1 : 0) + (widget.hasOlder ? 1 : 0);
 
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     return ListView.builder(
       controller: widget.scrollController,
       reverse: true,
-      padding: EdgeInsets.fromLTRB(12, 10, 12, widget.searching ? 16 : 86),
+      padding: EdgeInsets.fromLTRB(
+        12,
+        10,
+        12,
+        (widget.searching ? 16 : 86) + bottomInset,
+      ),
       itemCount: totalCount,
       itemBuilder: (context, rawIndex) {
         if (hasTyping && rawIndex == 0) {
@@ -643,12 +649,18 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
       return custom(context, mediaItems, openWork, searchTag);
     }
 
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     if (waterfall) {
       return CustomScrollView(
         key: const ValueKey('telegram-waterfall-scroll'),
         slivers: [
           SliverPadding(
-            padding: const EdgeInsets.all(12),
+            padding: EdgeInsets.fromLTRB(
+              12,
+              12,
+              12,
+              widget.hasOlder ? 12 : 12 + bottomInset,
+            ),
             sliver: VenireSliverMasonryGrid<TelegramMessageItem>.adaptive(
               items: mediaItems,
               mainAxisSpacing: 10,
@@ -665,7 +677,7 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
           ),
           if (widget.hasOlder)
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+              padding: EdgeInsets.fromLTRB(12, 4, 12, 24 + bottomInset),
               sliver: SliverToBoxAdapter(
                 child: Center(
                   child: FilledButton.tonal(
@@ -683,7 +695,7 @@ extension _TelegramConversationHistoryExt on _TelegramConversationPaneState {
 
     return ListView.separated(
       key: const ValueKey('telegram-feed-scroll'),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+      padding: EdgeInsets.fromLTRB(16, 12, 16, 28 + bottomInset),
       itemCount: mediaItems.length + (widget.hasOlder ? 1 : 0),
       separatorBuilder: (_, _) => const SizedBox(height: 14),
       itemBuilder: (context, index) {

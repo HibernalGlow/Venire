@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 use venire_social_core::{XPage, XRequestSession, XTransportError, XUser};
 
-use crate::features::{timeline_features, user_features};
+use crate::features::{timeline_features, user_features, user_screen_name_field_toggles};
 use crate::parser::{parse_timeline_users, parse_user};
 use crate::query_ids::user_and_detail::{
     FOLLOWERS, FOLLOWING, USER_BY_REST_ID, USER_BY_SCREEN_NAME, USERS_BY_REST_IDS,
@@ -45,7 +45,10 @@ pub async fn get_user_by_id(
             None,
         )
         .await?;
-    let node = raw.pointer("/data/user").unwrap_or(&raw);
+    let node = raw
+        .pointer("/data/user")
+        .or_else(|| raw.pointer("/data/user_result_by_rest_id"))
+        .unwrap_or(&raw);
     parse_user(node).ok_or(XTransportError::Request)
 }
 
@@ -66,10 +69,13 @@ pub async fn get_user_by_screen_name(
             "UserByScreenName",
             &vars,
             Some(&user_features()),
-            None,
+            Some(&user_screen_name_field_toggles()),
         )
         .await?;
-    let node = raw.pointer("/data/user").unwrap_or(&raw);
+    let node = raw
+        .pointer("/data/user")
+        .or_else(|| raw.pointer("/data/user_result_by_screen_name"))
+        .unwrap_or(&raw);
     parse_user(node).ok_or(XTransportError::Request)
 }
 

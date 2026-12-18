@@ -6,6 +6,7 @@ import 'package:venire_media_player/venire_media_player.dart';
 
 import '../i18n/strings.g.dart';
 import 'prisma_artists_entry.dart';
+import 'creator_ui/creator_work_detail_page.dart';
 import 'prisma_http_transport.dart';
 import 'prisma_site_catalog.dart';
 
@@ -224,20 +225,19 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
                 onPressed: () => openPrismaArtistsCatalog(
                   context,
                   registry: widget.registry,
-                  onOpenInReader: (_, work) => widget.dispatcher.dispatch(
-                    OpenMediaRequest(
-                      sourceId: work.sourceId,
-                      uri: work.originalUrl.isNotEmpty
-                          ? work.originalUrl
-                          : 'venire://${work.sourceId}/work/${work.id}',
-                      title: work.title,
-                      pageUrls: work.resolvedPageUrls,
-                      headers: work.mediaHeaders,
-                      artistName: work.artistName,
-                      coverUrl: work.previewUrl,
-                      tags: work.tags,
-                    ),
-                  ),
+                  onOpenInReaderWithSurface:
+                      (_, work, {playbackSurface}) async {
+                        final request = buildCreatorWorkReaderRequest(
+                          work,
+                          playbackSurface: playbackSurface,
+                        );
+                        final result = await widget.dispatcher.dispatch(
+                          request,
+                        );
+                        if (!result.success) {
+                          await request.playbackSurface?.releaseFromReader();
+                        }
+                      },
                 ),
               ),
             ],
@@ -551,26 +551,35 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
               final pageUrls = <String>[
                 ...work.resolvedPageUrls,
                 for (final attachment in work.attachments)
-                  if (attachment.kind == 'video' &&
+                  if ((attachment.kind == 'video' ||
+                          attachment.kind == 'photo' ||
+                          attachment.kind == 'gif' ||
+                          CreatorWorkDetailPage.isVideoUrl(attachment.url)) &&
                       !work.resolvedPageUrls.contains(attachment.url))
                     attachment.url,
               ];
+              final videoUrls = <String>{
+                for (final url in work.resolvedPageUrls)
+                  if (CreatorWorkDetailPage.isVideoUrl(url)) url,
+                for (final attachment in work.attachments)
+                  if (attachment.kind == 'video' ||
+                      CreatorWorkDetailPage.isVideoUrl(attachment.url))
+                    attachment.url,
+              };
               final activeIdentity = ActiveVideoScope.instance.mediaIdentity;
               final belongsToWork =
                   activeIdentity != null && pageUrls.contains(activeIdentity);
               final playbackHandoff = belongsToWork
                   ? ActiveVideoScope.instance.export()
                   : null;
-              final activeIndex = activeIdentity == null
-                  ? -1
-                  : pageUrls.indexOf(activeIdentity);
-              var initialPage = activeIndex < 0 ? 0 : activeIndex;
-              if (playbackHandoff != null) {
-                initialPage = pageUrls.indexOf(playbackHandoff.mediaIdentity);
-                if (initialPage < 0) {
-                  pageUrls.add(playbackHandoff.mediaIdentity);
-                  initialPage = pageUrls.length - 1;
-                }
+              var initialPage = activeIdentity == null
+                  ? 0
+                  : pageUrls.indexOf(activeIdentity).clamp(0, pageUrls.length);
+              if (playbackHandoff != null &&
+                  !pageUrls.contains(playbackHandoff.mediaIdentity)) {
+                pageUrls.add(playbackHandoff.mediaIdentity);
+                videoUrls.add(playbackHandoff.mediaIdentity);
+                initialPage = pageUrls.length - 1;
               }
               final result = await widget.dispatcher.dispatch(
                 OpenMediaRequest(
@@ -580,6 +589,7 @@ class _PrismaWorkspaceViewState extends State<PrismaWorkspaceView> {
                       : 'venire://${work.sourceId}/work/${work.id}',
                   title: work.title,
                   pageUrls: pageUrls,
+                  videoUrls: videoUrls,
                   initialPage: initialPage,
                   headers: work.mediaHeaders,
                   playbackHandoff: playbackHandoff,

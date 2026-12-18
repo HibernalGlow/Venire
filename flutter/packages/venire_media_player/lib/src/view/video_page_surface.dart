@@ -34,6 +34,7 @@ import 'package:venire_media_player/src/view/media_playlist_sheet.dart';
 import 'package:venire_media_player/src/view/reader_video_controls_scope.dart';
 import 'package:venire_media_player/src/view/video_control_overlay.dart';
 import 'package:venire_media_player/src/view/video_info_sheet.dart';
+import 'package:venire_media_player/src/view/video_surface_portal.dart';
 import 'package:venire_media_player/src/view/webview_video_surface.dart';
 
 part 'parts/video_page_configuration_part.dart';
@@ -58,6 +59,7 @@ class VideoPageSurface extends StatefulWidget {
     this.onListEnded,
     this.onFullscreen,
     this.onActiveChanged,
+    this.onControllerChanged,
     this.onScreenshotTaken,
     this.onOpenPlaylist,
     this.onOpenHistory,
@@ -94,6 +96,7 @@ class VideoPageSurface extends StatefulWidget {
   final VoidCallback? onListEnded;
   final VoidCallback? onFullscreen;
   final ValueChanged<bool>? onActiveChanged;
+  final ValueChanged<ReaderVideoController?>? onControllerChanged;
   final ValueChanged<String>? onScreenshotTaken;
   final VoidCallback? onOpenPlaylist;
   final VoidCallback? onOpenHistory;
@@ -158,6 +161,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
   bool _downloadingVideo = false;
   bool _handedOff = false;
   bool _sourceUntransferable = false;
+  bool? _portalActive;
   ReaderVideoControlsScope? _bottomControlsScope;
   final Object _scrubPanel = Object();
 
@@ -166,6 +170,8 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
 
   VideoLabels get _effectiveLabels =>
       widget.labels.localizedFor(Localizations.maybeLocaleOf(context));
+
+  bool get _isPlaybackActive => widget.active && (_portalActive ?? true);
 
   void _switchBackend(MediaPlayerBackendKind next) {
     final hadLocalOverride = _localBackendOverride != null;
@@ -188,8 +194,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
         snapshot.phase != VideoEnginePhase.failed) {
       _switchSnapshot = snapshot;
     }
-    _localBackendOverride =
-        next == widget.settings.playerBackend ? null : next;
+    _localBackendOverride = next == widget.settings.playerBackend ? null : next;
     _resetForNewTarget();
   }
 
@@ -227,6 +232,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     _detachTracksListener(_transport);
     _controller = null;
     _transport = null;
+    widget.onControllerChanged?.call(null);
     if (mounted) setState(() {});
   }
 
@@ -241,11 +247,22 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     widget.onActiveChanged?.call(false);
   }
 
+  void _onPlaybackActivityChanged(bool wasActive, bool isActive) {
+    if (wasActive == isActive) return;
+    if (isActive) {
+      _claimActive();
+    } else {
+      unawaited(_controller?.setPlaying(false));
+      _controller?.flushProgress();
+      _releaseInactive();
+    }
+  }
+
   void _onUiAction(String actionId) {
     if (!mounted) return;
     switch (actionId) {
       case BindingVideoAction.toggleControls:
-        if (widget.active && _bottomControlsScope?.enabled == true) {
+        if (_isPlaybackActive && _bottomControlsScope?.enabled == true) {
           _bottomControlsScope!.onToggleControls();
           return;
         }
@@ -270,6 +287,9 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final wasActive = _isPlaybackActive;
+    _portalActive = VideoSurfacePortalActivity.maybeActiveOf(context);
+    _onPlaybackActivityChanged(wasActive, _isPlaybackActive);
     final scope = ReaderVideoControlsScope.of(context);
     if (_bottomControlsScope?.slot != scope?.slot || scope?.enabled != true) {
       _bottomControlsScope?.slot.release(this);
@@ -280,6 +300,8 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
   @override
   void didUpdateWidget(VideoPageSurface oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final wasActive = oldWidget.active && (_portalActive ?? true);
+    _onPlaybackActivityChanged(wasActive, _isPlaybackActive);
     final targetChanged =
         oldWidget.target.entryName != widget.target.entryName ||
         oldWidget.target.sourcePath != widget.target.sourcePath ||
@@ -310,7 +332,9 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     if (targetChanged ||
         backendChanged ||
         oldWidget.settings.hardwareDecode != widget.settings.hardwareDecode ||
-        oldWidget.settings.deinterlace != widget.settings.deinterlace) {
+        oldWidget.settings.deinterlace != widget.settings.deinterlace ||
+        oldWidget.settings.effectiveFushiProfile !=
+            widget.settings.effectiveFushiProfile) {
       _resetForNewTarget();
     }
     if (oldWidget.settings.controlsPinned != widget.settings.controlsPinned) {
@@ -328,12 +352,6 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
         currentIndex: widget.currentPlaylistIndex,
       );
     }
-    if (oldWidget.active && !widget.active) {
-      unawaited(_controller?.setPlaying(false));
-      _controller?.flushProgress();
-      _releaseInactive();
-    }
-    if (!oldWidget.active && widget.active) _claimActive();
   }
 
   bool _isCurrent(int generation) => mounted && generation == _generation;
@@ -488,9 +506,11 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     final previewClosed = _preview?.dispose();
     _hideTimer?.cancel();
     _releaseInactive();
+    final hadController = _controller != null;
     _controller?.removeListener(_onPlaybackChanged);
     if (!previousWasHandedOff) _controller?.dispose();
     _controller = null;
+    if (hadController) widget.onControllerChanged?.call(null);
     _controlsVisible = true;
     _transport = null;
     _preview = null;
@@ -627,6 +647,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     final controller = _controller;
     _releaseInactive();
     controller?.removeListener(_onPlaybackChanged);
+    if (controller != null) widget.onControllerChanged?.call(null);
     if (!_handedOff) controller?.dispose();
     final progressStore = widget.progressStore ?? _sharedProgressStore;
     final historyStore = widget.historyStore ?? _sharedHistoryStore;
@@ -717,6 +738,26 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     final controller = _controller;
     if (controller == null) return KeyEventResult.ignored;
     final key = event.logicalKey;
+    final altPressed = HardwareKeyboard.instance.isAltPressed;
+    if (altPressed && key == LogicalKeyboardKey.arrowLeft) {
+      if (controller.canReturnFromFushiJump) {
+        unawaited(controller.returnFromFushiJump());
+        _revealControls();
+        return KeyEventResult.handled;
+      }
+    }
+    if (altPressed && key == LogicalKeyboardKey.arrowRight) {
+      if (controller.canAdvanceFushiJump) {
+        unawaited(controller.advanceFushiJump());
+        _revealControls();
+        return KeyEventResult.handled;
+      }
+    }
+    if (key == LogicalKeyboardKey.backspace && controller.canReturnFromFushiJump) {
+      unawaited(controller.returnFromFushiJump());
+      _revealControls();
+      return KeyEventResult.handled;
+    }
     if (key == LogicalKeyboardKey.space || key == LogicalKeyboardKey.keyK) {
       unawaited(controller.togglePlay());
       _revealControls();
@@ -730,6 +771,26 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     if (key == LogicalKeyboardKey.arrowRight ||
         key == LogicalKeyboardKey.keyL) {
       unawaited(controller.seekForward());
+      _revealControls();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.comma) {
+      unawaited(controller.stepFrame(-1));
+      _revealControls();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.period) {
+      unawaited(controller.stepFrame(1));
+      _revealControls();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.bracketLeft) {
+      unawaited(controller.previousChapter());
+      _revealControls();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.bracketRight) {
+      unawaited(controller.nextChapter());
       _revealControls();
       return KeyEventResult.handled;
     }

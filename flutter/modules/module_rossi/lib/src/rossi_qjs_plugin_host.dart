@@ -2,12 +2,15 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:venire_source_contracts/venire_source_contracts.dart';
+import 'package:zephyr/network/http/wind_http.dart';
 import 'package:zephyr/src/rust/api/qjs.dart';
+import 'package:zephyr/src/rust/api/simple.dart';
 import 'package:zephyr/src/rust/qjs/frb_types.dart';
 
-/// 将 Rossi 唯一的 `rquickjs` 运行时暴露为 [VenireQjsPluginHost]：
-/// Ptilo 与 Rossi 共享同一份 QuickJS 引擎、全局代理/DoH/ECH/TLS 策略与调试快照。
-final class RossiQjsPluginHost implements VenireQjsPluginHost {
+/// 将 Rossi 唯一的 `rquickjs` 运行时暴露为 [VenireQjsPluginUpdateHost]：
+/// Ptilo 与 Rossi 共享同一份 QuickJS 引擎、全局代理/DoH/ECH/TLS 策略、
+/// Brotli 解压器与一次性 `getInfo()` 元数据探测通道。
+final class RossiQjsPluginHost implements VenireQjsPluginUpdateHost {
   RossiQjsPluginHost({this.ensureRuntimeReady});
 
   /// 惰性确保 Rossi Rust (`windcore`) 与网络策略已初始化（幂等）。
@@ -105,6 +108,75 @@ final class RossiQjsPluginHost implements VenireQjsPluginHost {
       return decoded.cast<String, Object?>();
     }
     return <String, Object?>{'data': decoded};
+  }
+
+  @override
+  Future<Map<String, Object?>> inspectBundleInfo(String bundleJs) async {
+    await ensureRuntimeReady?.call();
+    const globalRuntimeName = 'global';
+    if (!await isQjsRuntimeInitialized(name: globalRuntimeName)) {
+      await buildQjsRuntime(
+        request: const QjsRuntimeBuildRequest(
+          runtimeName: globalRuntimeName,
+          injectFilesystem: false,
+        ),
+      );
+    }
+    final QjsCallResult result;
+    try {
+      result = await qjsTaskCall(
+        runtimeName: globalRuntimeName,
+        source: globalRuntimeName,
+        taskGroupKey: '',
+        isOnce: true,
+        bundleJs: bundleJs,
+        fnPath: 'getInfo',
+        argsJson: '{}',
+      );
+    } on QjsCallFailure catch (e) {
+      throw StateError('getInfo 调用失败: ${e.message}');
+    }
+    final rawText = utf8.decode(result.bytes, allowMalformed: true).trim();
+    if (rawText.isEmpty) {
+      throw const FormatException('getInfo 返回为空');
+    }
+    final decoded = jsonDecode(rawText);
+    if (decoded is! Map) {
+      throw const FormatException('getInfo 返回格式错误');
+    }
+    return decoded.cast<String, Object?>();
+  }
+
+  @override
+  Future<Uint8List> decompressBrotli(List<int> bytes) async {
+    await ensureRuntimeReady?.call();
+    return decompressExtreme(data: bytes);
+  }
+
+  @override
+  Future<VenireQjsRemoteFetchResponse> fetchRemoteBytes(
+    String url, {
+    Map<String, String> headers = const {},
+    Duration connectTimeout = const Duration(seconds: 12),
+    Duration receiveTimeout = const Duration(seconds: 30),
+  }) async {
+    await ensureRuntimeReady?.call();
+    final client = WindHttp(
+      connectTimeout: connectTimeout,
+      receiveTimeout: receiveTimeout,
+      followRedirects: true,
+    );
+    try {
+      final response = await client.fetch(url, headers: headers);
+      return VenireQjsRemoteFetchResponse(
+        status: response.status,
+        url: response.url.isNotEmpty ? response.url : url,
+        body: response.body,
+        headers: response.headers,
+      );
+    } finally {
+      client.close();
+    }
   }
 
   @override

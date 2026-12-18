@@ -111,6 +111,9 @@ mixin _PtiloCoreClientSettings {
 
   Future<({bool ok, String message})> testSyncConnection() async {
     final resp = await transport.invoke('sync.test');
+    if (!resp.ok && resp.error?.code == 'SYNC_FAILED') {
+      return (ok: false, message: resp.error!.message);
+    }
     _ensureOk(resp);
     final env = resp.result as Map<String, Object?>? ?? const {};
     final data = env['data'] as Map<String, Object?>? ?? const {};
@@ -135,6 +138,18 @@ mixin _PtiloCoreClientSettings {
     final resp = await transport.invoke('sync.now', {
       if (conflictPolicy != null) 'conflictPolicy': conflictPolicy,
     });
+    if (!resp.ok && resp.error?.code == 'SYNC_FAILED') {
+      return (
+        ok: false,
+        direction: 'ERROR',
+        message: resp.error!.message,
+        lastTimestamp: 0,
+        lastSummary: resp.error!.message,
+        localDirtyDuringSync: false,
+        overwrittenSettings:
+            const <({String key, String previous, String applied})>[],
+      );
+    }
     _ensureOk(resp);
     final env = resp.result as Map<String, Object?>? ?? const {};
     final data = env['data'] as Map<String, Object?>? ?? const {};

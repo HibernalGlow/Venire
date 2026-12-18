@@ -53,6 +53,14 @@ class _Translations$host$en_US extends Translations$host$zh_CN {
 	@override String get startupHint => 'Applies the next time you launch Venire. Rossi and Ptilo shortcuts are unchanged.';
 	@override String get saveFailed => 'Couldn\'t save Venire settings. Please try again.';
 	@override String startupConfigFile({required Object path}) => 'Config file: ${path}';
+	@override String get manageWindows => 'Manage windows';
+	@override String get mergeWindows => 'Merge All Windows';
+	@override String get detachWindow => 'Move Current Tab to New Window';
+	@override String get titleBar => 'Title Bar';
+	@override String get nativeTitle => 'Native';
+	@override String get transparentTitle => 'Transparent';
+	@override String get fusedTitle => 'Integrated';
+	@override String get windowsHint => 'Open or switch to Rossi and Ptilo. Open sites separately from the site switcher in the sidebar.';
 }
 
 /// The flat map containing all translations for locale <en-US>.
@@ -67,6 +75,14 @@ extension on TranslationsEnUs {
 			'host.startupHint' => 'Applies the next time you launch Venire. Rossi and Ptilo shortcuts are unchanged.',
 			'host.saveFailed' => 'Couldn\'t save Venire settings. Please try again.',
 			'host.startupConfigFile' => ({required Object path}) => 'Config file: ${path}',
+			'host.manageWindows' => 'Manage windows',
+			'host.mergeWindows' => 'Merge All Windows',
+			'host.detachWindow' => 'Move Current Tab to New Window',
+			'host.titleBar' => 'Title Bar',
+			'host.nativeTitle' => 'Native',
+			'host.transparentTitle' => 'Transparent',
+			'host.fusedTitle' => 'Integrated',
+			'host.windowsHint' => 'Open or switch to Rossi and Ptilo. Open sites separately from the site switcher in the sidebar.',
 			_ => null,
 		};
 	}

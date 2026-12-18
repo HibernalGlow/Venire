@@ -15,6 +15,7 @@ import 'package:zephyr/page/comic_read/view/comic_read.dart';
 import 'package:zephyr/page/setting/embedded_reader_settings_panel.dart';
 import 'package:zephyr/service/open_intent/open_intents.dart';
 import 'package:zephyr/service/download/external_comic_download.dart';
+import 'package:zephyr/service/download/web_media_download.dart';
 import 'package:zephyr/service/download/rossi_shared_download_site_bridge.dart';
 import 'package:zephyr/service/reader/external_reader_chapters.dart';
 import 'package:zephyr/service/reader/external_reader_media.dart';
@@ -109,8 +110,24 @@ final class RossiModule
     await _ptiloReaderSettings?.close();
   }
 
+  // The detail and Reader create distinct requests for the same selection.
+  // Never use a URL or a title to share a download between windows.
+  final _webDownloads = Expando<WebMediaDownload>();
+
+  WebMediaDownload _downloadFor(WebMediaSession session) {
+    final existing = _webDownloads[session];
+    if (existing != null) return existing;
+    final download = WebMediaDownload();
+    _webDownloads[session] = download;
+    session.onClose(download.close);
+    return download;
+  }
+
   ExternalReaderMediaEntry _toExternalEntry(OpenMediaRequest request) {
     final delegate = request.sessionDelegate;
+    final webSession = request.sourceId == 'webpage'
+        ? request.webMediaSession ?? WebMediaSession()
+        : null;
     late final ExternalReaderMediaEntry entry;
     entry = ExternalReaderMediaEntry(
       sourceId: request.sourceId,
@@ -132,12 +149,19 @@ final class RossiModule
       initialKept: delegate?.initialKept ?? false,
       initialWatchLater: delegate?.initialWatchLater ?? false,
       onProgressChanged: delegate?.onProgressChanged,
-      onReaderClosed: delegate?.onReaderClosed,
+      onReaderClosed: webSession == null
+          ? delegate?.onReaderClosed
+          : () async {
+              webSession.close();
+              await delegate?.onReaderClosed?.call();
+            },
       onToggleBookmark: delegate?.onToggleBookmark,
       onToggleKeep: delegate?.onToggleKeep,
       onToggleWatchLater: delegate?.onToggleWatchLater,
-      onDownload: request.sourceId == 'webpage'
-          ? null
+      onDownload: webSession != null
+          ? request.pageUrls.isEmpty || webSession.closed
+                ? null
+                : () => _downloadFor(webSession).save(entry)
           : request.pageUrls.isNotEmpty
           ? () => ExternalComicDownload.enqueue(entry)
           : delegate?.onDownload,
@@ -289,7 +313,10 @@ final class RossiModule
       if (!embeddedFullRossi)
         return CapabilityResult.unhandled('Rossi download queue unavailable');
       final entry = _toExternalEntry(request.media);
-      if (!await ExternalComicDownload.enqueue(entry)) {
+      final saved = request.media.sourceId == 'webpage'
+          ? await entry.onDownload?.call() ?? false
+          : await ExternalComicDownload.enqueue(entry);
+      if (!saved) {
         return CapabilityResult.failed(
           handledByModuleId: descriptor.id,
           error: 'No downloadable pages',

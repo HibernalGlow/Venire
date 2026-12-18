@@ -16,7 +16,8 @@ typedef ExternalImageFileResolver = Future<String?> Function(String url);
 ///
 /// Implementations may return `Cookie` only when it was read for this exact
 /// media URL's matching domain. The callback and returned values are transient
-/// and must not be used by download, favorite, or persistence flows.
+/// and may only be consumed by live media requests, including explicit saves
+/// within this session. Never store them in queues, history or favorites.
 typedef ExternalMediaHeadersResolver = FutureOr<Map<String, String>?> Function(
   String mediaUrl,
 );
@@ -181,6 +182,32 @@ final class MediaReaderCollection {
   final String loadFailedLabel;
 }
 
+/// Lifetime shared by a browser selection's detail, Reader and direct saves.
+/// The object is an identity token. It carries no URLs or credentials.
+final class WebMediaSession {
+  final _listeners = <void Function()>{};
+  bool _closed = false;
+
+  bool get closed => _closed;
+
+  void onClose(void Function() listener) {
+    if (_closed) {
+      listener();
+    } else {
+      _listeners.add(listener);
+    }
+  }
+
+  void close() {
+    if (_closed) return;
+    _closed = true;
+    for (final listener in _listeners) {
+      listener();
+    }
+    _listeners.clear();
+  }
+}
+
 /// 请求具备阅读能力的模块打开本地压缩包、图片列表或漫画章节。
 final class OpenMediaRequest extends CapabilityRequest {
   const OpenMediaRequest({
@@ -193,6 +220,7 @@ final class OpenMediaRequest extends CapabilityRequest {
     this.headers = const {},
     this.imageFileResolver,
     this.mediaHeadersResolver,
+    this.webMediaSession,
     this.artistName,
     this.coverUrl,
     this.tags = const [],
@@ -213,6 +241,7 @@ final class OpenMediaRequest extends CapabilityRequest {
   final Map<String, String> headers;
   final ExternalImageFileResolver? imageFileResolver;
   final ExternalMediaHeadersResolver? mediaHeadersResolver;
+  final WebMediaSession? webMediaSession;
   final String? artistName;
   final String? coverUrl;
   final List<String> tags;
@@ -226,8 +255,8 @@ final class OpenMediaRequest extends CapabilityRequest {
   ModuleCapability get requiredCapability => ModuleCapability.mangaReader;
 }
 
-/// Queue a structured work using the reader's durable downloads, without
-/// opening the reader or switching the active module.
+/// Download a structured work without opening the reader or switching modules.
+/// Browser selections use an in-session transfer outside the durable queue.
 final class DownloadMediaRequest extends CapabilityRequest {
   const DownloadMediaRequest(this.media);
 
