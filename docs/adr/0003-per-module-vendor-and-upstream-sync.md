@@ -16,7 +16,7 @@
 | :--- | :--- | :--- |
 | `module_rossi` + `core/windcore` | `vendor/mimageviewer`（`MikageSawatari/mimageviewer`）、上游 `breeze-project-org/Breeze` | 同步解码/超分算法、QuickJS 插件 ABI 与 Breeze 上游修复；不牵连 Ptilo/Fushi/Prisma |
 | `module_ptilo` + Ptilo Rust fat 核心 | `vendor/ptilo/rust` + `upstream/pixiv-api`（普通目录） | Ptilo 后端统一在 Rust core（ADR-0018），经 UniFFI/FRB 双绑定消费；不再保留 Gradle 源码直连的 upstream submodule，拉取后重跑 Rust 单元测试与桥接测试验证 |
-| `module_fushi` / `venire_media_player` | `HibernalGlow/playback-kit`（`git` + `path`，固定 commit） | `vendor/Fushi` 子模块已移除：只消费 `fushi_video_player` 与 `fushi_cli` 两个独立叶子包；小说阅读等能力已按 ADR-0025 收敛到 Rust core，不再从 Fushi 源码树同步 |
+| `module_fushi` / `venire_media_player` / `venire_browser` | `HibernalGlow/Otoban`（`otoban_*` + `fushi_video_player`，`git` + `path`，固定 commit）与 `HibernalGlow/playback-kit`（`fushi_cli`，`git` + `path`，固定 commit） | `vendor/Fushi` 子模块与本地 `pubspec_overrides.yaml` 已移除：`fushi_video_player` 与 `otoban_*` 统一收口于 `Otoban` 以声明式 `git+path` 固定 commit 消费；小说阅读等能力已按 ADR-0025 收敛到 Rust core，不再从 Fushi 源码树同步 |
 | `module_prisma` | `vendor/prisma`（`RarDog/Prisma`） | 独立拉取 Pawchive、Kemono/Coomer 与各 Booru 站点解析修复，通过薄适配器接入 `venire_source_contracts` |
 
 3. **多端云同步主干**：

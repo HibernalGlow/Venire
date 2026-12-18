@@ -9,12 +9,12 @@ Shared Material 3 Expressive media player package for Venire hosts (`vendor/ross
   - `MediaPlayerBackendKind.rossi` (`rossi.mpv`): `MpvMediaPlayerBackend` with `FushiMpvProfile.rossiDefaults()` — preserves Rossi's original `libmpv` playback behavior (file playlist, archive materialization + Rust waveform, action bindings, shortcuts, history, frame previews, subtitles/tracks/delay/style, audio tracks, A-B loop, rate, filters, screenshot, PiP, chapters).
   - `MediaPlayerBackendKind.fushi` (`fushi.video_player` or `fushi.host_port`):
     - If a full Fushi host registers `FushiMediaHostRegistry.instance.liveHostAdapter` (wrapping its app-level `VideoPlayerController` via `bridgeFushiVideoPlayerController`), resolves `FushiHostMediaAdapter` (`fushi.host_port`).
-    - Standalone inside Rossi (`liveHostAdapter == null`), resolves `FushiExtractedMediaBackend` (`fushi.video_player`), which instantiates `FushiStandaloneVideoController` from `package:fushi_video_player/fushi_video_player.dart` (from the `HibernalGlow/playback-kit` git dependency) and drives it through `FushiHostVideoTransport(controller.asPort())`.
+    - Standalone inside Rossi (`liveHostAdapter == null`), resolves `FushiExtractedMediaBackend` (`fushi.video_player`), which instantiates `FushiStandaloneVideoController` from `package:fushi_video_player/fushi_video_player.dart` (from the `HibernalGlow/Otoban` git dependency) and drives it through `FushiHostVideoTransport(controller.asPort())`.
 - **Fushi Integration & Ownership** (audited against the extracted leaf packages):
   - **Why the full Fushi app is not directly imported as a pub dependency (verified)**:
     - The full Fushi app workspace pulls 20 packages and native Rust FFIs (`fushi_compute`, `fushi_srs`, `fushi_p2p`, etc.) and fails resolution against pub.dev (`fushi_asr_subtitles` unavailable); the `vendor/Fushi` submodule has been removed.
-  - **Minimal standalone Fushi leaf package (`playback-kit/packages/fushi_video_player`)**:
-    - Hosted in `HibernalGlow/playback-kit` and depended on by `venire_media_player` via `git` + `path` at a pinned commit.
+  - **Minimal standalone Fushi leaf package (`Otoban/packages/fushi_video_player`)**:
+    - Hosted in `HibernalGlow/Otoban` and depended on by `venire_media_player` via `git` + `path` at a pinned commit.
     - Exports `FushiStandaloneVideoController`, `FushiVideoControllerPort`, `FushiPlaybackReadView`, `SeekTracker`, `VideoAudioOutputRecovery`, `playableEndMicrosFromTrackList`, `effectivePlayableDuration`, and `EpisodeStartIntent` / `resolveEpisodeStart`.
     - A full Fushi host adapts its own `VideoPlayerController` onto `FushiVideoControllerPort` inside the app.
   - **Fushi app runtime** owns platform WebView video, Blu-ray/DVD sessions, Anime4K and Lua configuration, ASR/OCR/Anki, P2P interconnect and the Drift watch database. `fushi.host_port` adapts playback controls and does not provision these services.
@@ -37,7 +37,7 @@ Tested empirically on Flutter `3.50.0` / Dart `3.14.0`:
    - `vendor/rossi` uses `venire_media_player: { path: ../../flutter/packages/venire_media_player }`. Venire's root `pubspec.yaml` already provides `dynamic_color: ^2.1.0` and `meta: ^1.19.0` overrides,.
 3. **External `rossi` CI / standalone fallback (`git` + `path`)**:
    - Declare `venire_media_player` with `git: { url: https://github.com/HibernalGlow/Venire.git, ref: ..., path: flutter/packages/venire_media_player }`.
-   - `pubspec.yaml` resolves sibling `../venire_design_system` via a relative path, while `fushi_video_player` and `fushi_cli` come from `git` + `path` dependencies on `HibernalGlow/playback-kit` pinned in `pubspec.yaml`; remote `git+path` checkouts no longer need any Fushi package paths.
+   - `pubspec.yaml` resolves sibling `../venire_design_system` via a relative path, while `fushi_video_player` comes from `HibernalGlow/Otoban` and `fushi_cli` comes from `HibernalGlow/playback-kit` via `git` + `path` dependencies pinned in `pubspec.yaml`; remote `git+path` checkouts no longer need any Fushi package paths or local `pubspec_overrides.yaml`.
    - Because Dart ignores `dependency_overrides` inside transitive dependencies, external consumers must include `dynamic_color: ^2.1.0` and `meta: ^1.19.0` in their own root `dependency_overrides` (and align `material_ui` if constrained by the host app).
 4. **Outer Freya Pub Workspace co-development**:
    - See `pubspec.workspace.template.yaml`. Requires `resolution: workspace` on participating sub-roots (`Venire/pubspec.yaml`, `rossi/pubspec.yaml`).
