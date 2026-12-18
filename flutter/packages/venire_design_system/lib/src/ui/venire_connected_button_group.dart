@@ -600,6 +600,7 @@ class _ConnectedButtonSegment extends StatefulWidget {
 class _ConnectedButtonSegmentState extends State<_ConnectedButtonSegment> {
   bool _pressed = false;
   bool _hovered = false;
+  bool _focused = false;
 
   Rect? _anchorRect() {
     if (!mounted) return null;
@@ -732,7 +733,7 @@ class _ConnectedButtonSegmentState extends State<_ConnectedButtonSegment> {
         : isIconOnly
         ? ((widget.height - widget.size.iconSize) / 2).clamp(8.0, 14.0)
         : widget.size.horizontalPadding;
-    final ShapeBorder segmentShape = useExpressivePolygon
+    final OutlinedBorder segmentShape = useExpressivePolygon
         ? _M3EButtonShapeBorder(kind: item.expressiveShape!, side: side)
         : item.expressiveShape != null
         ? RoundedRectangleBorder(
@@ -773,10 +774,16 @@ class _ConnectedButtonSegmentState extends State<_ConnectedButtonSegment> {
       ),
     );
 
-    content = MouseRegion(
-      cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-      onEnter: enabled ? (_) => setState(() => _hovered = true) : null,
-      onExit: enabled ? (_) => setState(() => _hovered = false) : null,
+    content = FocusableActionDetector(
+      enabled: enabled,
+      onShowFocusHighlight: (focused) => setState(() => _focused = focused),
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) => _handleTap(),
+        ),
+      },
+      mouseCursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      onShowHoverHighlight: (hovered) => setState(() => _hovered = hovered),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
@@ -790,7 +797,15 @@ class _ConnectedButtonSegmentState extends State<_ConnectedButtonSegment> {
           button: true,
           selected: selected,
           enabled: enabled,
-          child: content,
+          child: Material(
+            type: MaterialType.transparency,
+            shape: _focused && enabled
+                ? segmentShape.copyWith(
+                    side: BorderSide(color: scheme.primary, width: 2),
+                  )
+                : null,
+            child: content,
+          ),
         ),
       ),
     );
@@ -804,7 +819,7 @@ class _ConnectedButtonSegmentState extends State<_ConnectedButtonSegment> {
       content = Tooltip(message: tooltipMessage, child: content);
     }
 
-    return content;
+    return MergeSemantics(child: content);
   }
 }
 
