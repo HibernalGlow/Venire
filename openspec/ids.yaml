@@ -419,6 +419,19 @@ entries:
       - vendor/rossi/lib/service/reader/external_reader_media.dart
     note: Prisma 创作者作品详情把混合媒体 URL、初始视频页和可用 surface 交给 Rossi Reader；端到端运行验收仍待完成。
 
+  - id: feature.module_integration.browser_media_reading
+    capability: module-integration
+    requirement: 网页阅读与媒体筛选下载
+    design: patterns.retained_workspace_switch
+    owner: root
+    status: unknown
+    sources:
+      - openspec/changes/improve-browser-media-reading/specs/module-integration/spec.md
+      - flutter/packages/venire_browser/lib/venire_browser.dart
+      - vendor/rossi/lib/workspace/widgets/containers/embedded_browser_lane.dart
+      - vendor/ptilo/flutter/lib/features/web_media/ptilo_web_media_browser.dart
+    note: 原生菜单、网页阅读与跨宿主下载仍待设备验证。
+
   - id: feature.module_integration.shared_browser_workspaces
     capability: module-integration
     requirement: 共用浏览器入口与并存隔离
@@ -433,6 +446,28 @@ entries:
     evidence:
       test: flutter/apps/unified/test/otoban_dual_host_browser_test.dart
     note: 共享包（3/3）、Rossi 泳道与选区/Reader 凭据隔离（2/2）、Ptilo 气泡/网页媒体（13/13）及聚合双宿主并存集成测试（1/1）已通过；真窗口/真机原生 WebView 实测与桌面/移动端差异待验。
+
+  - id: feature.module_integration.browser_extension_host
+    capability: module-integration
+    requirement: 嵌入式浏览器站点脚本扩展宿主
+    design: null
+    owner: root
+    status: unknown
+    sources:
+      - openspec/changes/add-venire-browser-extension-host/specs/module-integration/spec.md
+      - flutter/packages/venire_browser/lib/venire_browser.dart
+      - flutter/packages/venire_browser/lib/src/extension_host/extension_models.dart
+      - flutter/packages/venire_browser/lib/src/extension_host/extension_storage.dart
+      - flutter/packages/venire_browser/lib/src/extension_host/extension_bundle.dart
+      - flutter/packages/venire_browser/lib/src/extension_host/extension_host_feature.dart
+      - flutter/packages/venire_browser/lib/src/extension_host/freya_extension_storage_backend.dart
+      - flutter/packages/venire_browser/lib/src/extension_host/freya_extension_loader.dart
+      - flutter/packages/venire_browser/lib/src/extension_host/beidewu_site_extension.dart
+      - flutter/packages/venire_browser/lib/src/extension_host/extension_manager_service.dart
+      - flutter/packages/venire_browser/lib/src/extension_host/extension_manager_page.dart
+    evidence:
+      test: flutter/packages/venire_browser/test/extension_manager_ui_test.dart
+    note: 精简版 Extension Host 已接入 Freya 本地持久化后端（.freya/projects/venire/plugins/browser_extensions/storage）、Freya MV3 扩展目录自动加载器、首批北的屋（site.beidewu）适配脚本，以及参考 Rossi QuickJS 插件商店的扩展管理与更新 UI（含工具栏入口与热重载），venire_browser 全部 22/22 测试与零错误静态分析通过；真机/真窗口原生 WebView AT_DOCUMENT_START 注入实测待完成。
 
   - id: feature.module_integration.webpage_media_reader_handoff
     capability: module-integration
