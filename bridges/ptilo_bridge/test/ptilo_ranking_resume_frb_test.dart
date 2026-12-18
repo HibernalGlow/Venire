@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:ptilo_bridge/ptilo_bridge.dart';
@@ -6,6 +7,63 @@ import 'package:test/test.dart';
 void main() {
   final library = Platform.environment['PTILO_RUST_LIB'];
   final database = Platform.environment['PTILO_RUST_DB_PATH'];
+  test(
+    'FRB collects from the saved provider and reads native media IDs back',
+    () async {
+      final transport = PtiloRustFrbTransport(libraryPath: library);
+      addTearDown(transport.disconnect);
+      final client = PtiloCoreClient(transport: transport);
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final requests = <Uri>[];
+      server.listen((request) async {
+        requests.add(request.uri);
+        request.response
+          ..headers.contentType = ContentType.json
+          ..write(
+            jsonEncode([
+              {
+                'id': 42,
+                'rating': 'g',
+                'tag_string': 'example',
+                'file_url': '/original.jpg',
+              },
+            ]),
+          );
+        await request.response.close();
+      });
+      const pid = 'site-ranking';
+      await client.saveSearchPresetRust({
+        'id': pid,
+        'name': 'Example',
+        'query': 'example',
+        'providerId': 'danbooru',
+      });
+      final collected = await client.collectLocalRankingPresetRust(
+        presetId: pid,
+        sourceId: 'danbooru',
+        credentials: {
+          'customBaseUrl': 'http://127.0.0.1:${server.port}',
+          'allowNsfw': true,
+        },
+      );
+      expect(requests.single.path, '/posts.json');
+      expect(requests.single.queryParameters['tags'], contains('example'));
+      expect((collected['run'] as Map)['status'], 'COMPLETED');
+      await transport.disconnect();
+      final listed = await client.listLocalRankingWorksRust(presetId: pid);
+      final item = (listed['items'] as List).single as Map;
+      expect(item['sourceId'], 'danbooru');
+      expect(item['nativeId'], '42');
+      expect(item['originalUrl'], endsWith('/original.jpg'));
+    },
+    skip:
+        library == null ||
+            database == null ||
+            !database.endsWith('/ranking-test.db')
+        ? 'Requires PTILO_RUST_LIB and a disposable ranking-test.db'
+        : false,
+  );
   test(
     'FRB restores the old 1500-work boundary and rejects stale retries',
     () async {

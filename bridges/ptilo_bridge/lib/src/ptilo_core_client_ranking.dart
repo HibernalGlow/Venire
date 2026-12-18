@@ -60,6 +60,8 @@ extension PtiloCoreClientRanking on PtiloCoreClient {
   Future<Map<String, Object?>> collectLocalRankingPresetRust({
     required String presetId,
     String? query,
+    String? sourceId,
+    Map<String, Object?>? credentials,
 
     /// 单次运行页预算；为 null 时由 Rust 读取预设 `collectionConfig.maxPages`（默认 40，钳制 1–200）。
     int? maxPages,
@@ -72,6 +74,8 @@ extension PtiloCoreClientRanking on PtiloCoreClient {
   }) => _invokeDataMap('local_ranking.collect', {
     'presetId': presetId,
     if (query != null && query.isNotEmpty) 'query': query,
+    if (sourceId != null) 'sourceId': sourceId,
+    if (credentials != null) 'credentials': credentials,
     if (maxPages != null) 'maxPages': maxPages,
     'mode': mode,
     if (fromDate != null) 'fromDate': fromDate,
