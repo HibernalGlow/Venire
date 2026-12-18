@@ -73,7 +73,7 @@ void main() {
       )!;
       expect(entry.pageUrls, [imageUrl, videoUrl]);
       expect(entry.videoUrls, {videoUrl});
-      expect(entry.onDownload, isNull);
+      expect(entry.onDownload, isNotNull);
       final headers = await entry.resolveHeadersFor(videoUrl);
       expect(resolvedUrl, videoUrl);
       expect(headers['Cookie'], 'session=video-only');
@@ -85,6 +85,7 @@ void main() {
       expect(launch.snapshot.chapter.pages[1].name, endsWith('.mp4'));
       await entry.onReaderClosed!.call();
       expect(closed, isTrue);
+      expect(await entry.onDownload!(), isFalse);
     },
   );
 
