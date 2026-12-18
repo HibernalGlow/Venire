@@ -3,6 +3,14 @@
     "startupEntry": "Default workspace",
     "startupHint": "Applies the next time you launch Venire. Rossi and Ptilo shortcuts are unchanged.",
     "saveFailed": "Couldn't save Venire settings. Please try again.",
-    "startupConfigFile": "Config file: ${path}"
+    "startupConfigFile": "Config file: ${path}",
+    "manageWindows": "Manage windows",
+    "mergeWindows": "Merge All Windows",
+    "detachWindow": "Move Current Tab to New Window",
+    "titleBar": "Title Bar",
+    "nativeTitle": "Native",
+    "transparentTitle": "Transparent",
+    "fusedTitle": "Integrated",
+    "windowsHint": "Open or switch to Rossi and Ptilo. Open sites separately from the site switcher in the sidebar."
   }
 }

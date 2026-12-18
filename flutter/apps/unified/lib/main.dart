@@ -22,6 +22,7 @@ import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 import 'startup_config.dart';
 import 'unified_preferences.dart';
 import 'unified_settings.dart';
+import 'workspace_windows.dart';
 
 // An explicit developer launch override, never written to user preferences.
 const _entryOverride = String.fromEnvironment('VENIRE_ENTRY');
@@ -91,13 +92,14 @@ Future<void> main(List<String> args) async {
     }
     var titleBarStyle = defaultPtiloTitleBarStyle;
     try {
-      titleBarStyle = await loadPtiloTitleBarStyle(
-        client: ptiloModule.client,
-        settingsStore: ptiloModule.settingsStore,
-      ).timeout(
-        const Duration(seconds: 4),
-        onTimeout: () => defaultPtiloTitleBarStyle,
-      );
+      titleBarStyle =
+          await loadPtiloTitleBarStyle(
+            client: ptiloModule.client,
+            settingsStore: ptiloModule.settingsStore,
+          ).timeout(
+            const Duration(seconds: 4),
+            onTimeout: () => defaultPtiloTitleBarStyle,
+          );
     } catch (error, stackTrace) {
       debugPrint('Ptilo title bar style load fallback: $error\n$stackTrace');
     }
@@ -179,8 +181,8 @@ Widget buildUnifiedApp({
     override: entryOverride,
   );
   // 后台通知（如云端覆盖本地设置）没有调用点上下文，回落到根导航。
-  VenireNotifyGateway.instance.rootContext =
-      () => _unifiedNavigatorKey.currentState?.overlay?.context;
+  VenireNotifyGateway.instance.rootContext = () =>
+      _unifiedNavigatorKey.currentState?.overlay?.context;
   final screenshotApp = VenireScreenshotHost(
     child: PtiloLocaleHost(
       builder: (_, locale) => _FreyaAndroidPermissionPrompt(
@@ -223,7 +225,7 @@ Widget buildUnifiedApp({
     listenable: ptiloModule.settingsStore,
     child: screenshotApp,
     builder: (_, child) => VenireWindowChromeHost(
-      style: titleBarStyle,
+      style: workspaceTitleStyle(ptiloModule, titleBarStyle),
       sidebarMaterialEnabled: ptiloModule.settingsStore.boolValue(
         'appearance.sidebarMaterial',
         false,
@@ -263,52 +265,67 @@ Widget buildUnifiedMultiWindowApp({
     stored: preferences?.entry,
     override: entryOverride,
   );
-  VenireNotifyGateway.instance.rootContext =
-      () => _unifiedNavigatorKey.currentState?.overlay?.context;
+  VenireNotifyGateway.instance.rootContext = () =>
+      _unifiedNavigatorKey.currentState?.overlay?.context;
+  final windows = Platform.isMacOS ? WorkspaceWindows.instance : null;
+  final chromeChanges = Listenable.merge([ptiloModule.settingsStore, windows]);
   final app = PtiloLocaleHost(
     builder: (_, locale) => VenireDesktopMultiWindowApp(
-        navigatorKey: _unifiedNavigatorKey,
-        title: 'Venire',
-        preferredEntryModuleId: entry,
-        modules: modules,
-        embeddedModules: embeddedModules,
-        initialPreset: savedAppearance.preset,
-        initialThemePackId: savedAppearance.themePackId,
-        initialThemeMode: savedAppearance.themeMode,
-        amoledBlack: savedAppearance.amoledBlack,
-        initialUseDynamicColor: savedAppearance.useDynamicColor,
-        initialMotionTier: savedAppearance.motionTier,
-        initialRefreshStyle: savedAppearance.refreshStyle,
-        onPresetChanged: ptiloModule.settingsStore.persistShellPreset,
-        onThemePackIdChanged:
-            ptiloModule.settingsStore.persistShellThemePackId,
-        onThemeModeChanged: ptiloModule.settingsStore.persistShellThemeMode,
-        onAmoledBlackChanged: ptiloModule.settingsStore.persistShellAmoledBlack,
-        onUseDynamicColorChanged:
-            ptiloModule.settingsStore.persistShellUseDynamicColor,
-        onMotionTierChanged: ptiloModule.settingsStore.persistShellMotionTier,
-        onRefreshStyleChanged:
-            ptiloModule.settingsStore.persistShellRefreshStyle,
-        locale: locale,
-        supportedLocales: PtiloLocaleHost.supportedLocales,
-        // ignore: deprecated_member_use
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        primaryWindowWrapper: (child) => VenireScreenshotHost(child: child),
-        moduleWindowWrapper: (moduleId, child) => ListenableBuilder(
-          listenable: ptiloModule.settingsStore,
-          child: child,
-          builder: (_, child) => VenireWindowChromeHost(
-            style: titleBarStyle,
+      windowMenuChanges: chromeChanges,
+      windowMenuBuilder: (_) =>
+          windows?.menu(locale, ptiloModule, titleBarStyle) ?? const [],
+      openAllModulesOnStart: const bool.fromEnvironment(
+        'VENIRE_OPEN_ALL_WINDOWS',
+      ),
+      navigatorKey: _unifiedNavigatorKey,
+      title: 'Venire',
+      preferredEntryModuleId: entry,
+      modules: modules,
+      embeddedModules: embeddedModules,
+      initialPreset: savedAppearance.preset,
+      initialThemePackId: savedAppearance.themePackId,
+      initialThemeMode: savedAppearance.themeMode,
+      amoledBlack: savedAppearance.amoledBlack,
+      initialUseDynamicColor: savedAppearance.useDynamicColor,
+      initialMotionTier: savedAppearance.motionTier,
+      initialRefreshStyle: savedAppearance.refreshStyle,
+      onPresetChanged: ptiloModule.settingsStore.persistShellPreset,
+      onThemePackIdChanged: ptiloModule.settingsStore.persistShellThemePackId,
+      onThemeModeChanged: ptiloModule.settingsStore.persistShellThemeMode,
+      onAmoledBlackChanged: ptiloModule.settingsStore.persistShellAmoledBlack,
+      onUseDynamicColorChanged:
+          ptiloModule.settingsStore.persistShellUseDynamicColor,
+      onMotionTierChanged: ptiloModule.settingsStore.persistShellMotionTier,
+      onRefreshStyleChanged: ptiloModule.settingsStore.persistShellRefreshStyle,
+      locale: locale,
+      supportedLocales: PtiloLocaleHost.supportedLocales,
+      // ignore: deprecated_member_use
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      primaryWindowWrapper: (child) => VenireScreenshotHost(child: child),
+      moduleWindowWrapper: (moduleId, child) => ListenableBuilder(
+        listenable: chromeChanges,
+        child: child,
+        builder: (context, child) {
+          final style = workspaceTitleStyle(ptiloModule, titleBarStyle);
+          final inset =
+              windows?.contentInset(View.of(context).viewId, style) ?? 0;
+          return VenireWindowChromeHost(
+            windowNumberForView: windows?.register,
+            style: style,
             sidebarMaterialEnabled:
                 moduleId == 'ptilo' &&
                 ptiloModule.settingsStore.boolValue(
                   'appearance.sidebarMaterial',
                   false,
                 ),
-            child: child!,
-          ),
-        ),
+            child: Padding(
+              padding: EdgeInsets.only(top: inset),
+              child: child!,
+            ),
+          );
+        },
       ),
+    ),
   );
   if (preferences == null) return app;
   return VenireHostSettings(

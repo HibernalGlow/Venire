@@ -63,6 +63,30 @@ class Translations$host$zh_CN {
 
 	/// zh-CN: '配置文件：${path}'
 	String startupConfigFile({required Object path}) => '配置文件：${path}';
+
+	/// zh-CN: '窗口管理'
+	String get manageWindows => '窗口管理';
+
+	/// zh-CN: '合并所有窗口'
+	String get mergeWindows => '合并所有窗口';
+
+	/// zh-CN: '将当前标签页移出为独立窗口'
+	String get detachWindow => '将当前标签页移出为独立窗口';
+
+	/// zh-CN: '标题栏'
+	String get titleBar => '标题栏';
+
+	/// zh-CN: '原生'
+	String get nativeTitle => '原生';
+
+	/// zh-CN: '透明'
+	String get transparentTitle => '透明';
+
+	/// zh-CN: '内嵌'
+	String get fusedTitle => '内嵌';
+
+	/// zh-CN: '打开或切换到 Rossi、Ptilo。站点可从左侧站点选择器单独打开。'
+	String get windowsHint => '打开或切换到 Rossi、Ptilo。站点可从左侧站点选择器单独打开。';
 }
 
 /// The flat map containing all translations for locale <zh-CN>.
@@ -77,6 +101,14 @@ extension on Translations {
 			'host.startupHint' => '下次从 Venire 主图标启动时生效。Rossi 和 Ptilo 的独立快捷方式不受影响。',
 			'host.saveFailed' => '无法保存 Venire 设置，请重试。',
 			'host.startupConfigFile' => ({required Object path}) => '配置文件：${path}',
+			'host.manageWindows' => '窗口管理',
+			'host.mergeWindows' => '合并所有窗口',
+			'host.detachWindow' => '将当前标签页移出为独立窗口',
+			'host.titleBar' => '标题栏',
+			'host.nativeTitle' => '原生',
+			'host.transparentTitle' => '透明',
+			'host.fusedTitle' => '内嵌',
+			'host.windowsHint' => '打开或切换到 Rossi、Ptilo。站点可从左侧站点选择器单独打开。',
 			_ => null,
 		};
 	}

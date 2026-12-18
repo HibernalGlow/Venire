@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:venire_shell_ui/venire_shell_ui.dart';
+
+import 'workspace_windows.dart';
+
 import 'package:venire_design_system/venire_design_system.dart';
 
 import 'i18n/strings.g.dart';
@@ -36,6 +41,13 @@ class UnifiedSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final labels = _translations(context).host;
+    final service = VenireShellScope.maybeOf(context)?.windowService;
+    final windows =
+        !kIsWeb &&
+            defaultTargetPlatform == TargetPlatform.macOS &&
+            service?.mode == VenireWindowMode.desktopMultiWindow
+        ? WorkspaceWindows.instance
+        : null;
     final configPath = preferences.startupConfigPath;
     final scheme = Theme.of(context).colorScheme;
     return ListenableBuilder(
@@ -47,6 +59,45 @@ class UnifiedSettings extends StatelessWidget {
           padding: EdgeInsets.zero,
           child: Column(
             children: [
+              if (windows != null && service != null)
+                ListenableBuilder(
+                  listenable: windows,
+                  builder: (context, _) => ListTile(
+                    title: Text(labels.manageWindows),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(labels.windowsHint),
+                        Wrap(
+                          spacing: 6,
+                          children: [
+                            for (final entry in const {
+                              'rossi': 'Rossi',
+                              'ptilo': 'Ptilo',
+                            }.entries)
+                              TextButton(
+                                onPressed: () =>
+                                    service.openModuleWindow(entry.key),
+                                child: Text(entry.value),
+                              ),
+                            TextButton(
+                              onPressed: windows.canMerge
+                                  ? windows.merge
+                                  : null,
+                              child: Text(labels.mergeWindows),
+                            ),
+                            TextButton(
+                              onPressed: windows.canDetach
+                                  ? windows.detach
+                                  : null,
+                              child: Text(labels.detachWindow),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ListTile(
                 title: Text(labels.startupEntry),
                 subtitle: Column(
