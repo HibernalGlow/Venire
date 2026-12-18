@@ -412,10 +412,10 @@ class _VenireExpressiveWorkspaceStageState
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        isLandscape ? 32 : 20,
-        isLandscape ? 22 : 14,
-        isLandscape ? 32 : 16,
-        isLandscape ? 10 : 8,
+        isLandscape ? 24 : 16,
+        isLandscape ? 14 : 10,
+        isLandscape ? 24 : 14,
+        isLandscape ? 8 : 6,
       ),
       child: Row(
         children: [
@@ -429,19 +429,19 @@ class _VenireExpressiveWorkspaceStageState
                     overflow: TextOverflow.ellipsis,
                     style:
                         (isLandscape
-                                ? textTheme.headlineMedium
-                                : textTheme.headlineSmall)
+                                ? textTheme.titleLarge
+                                : textTheme.titleMedium)
                             ?.copyWith(
                               fontWeight: FontWeight.w800,
-                              letterSpacing: -0.5,
+                              letterSpacing: -0.3,
                             ),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
+                    horizontal: 8,
+                    vertical: 2.5,
                   ),
                   decoration: ShapeDecoration(
                     color: scheme.secondaryContainer,
@@ -449,18 +449,18 @@ class _VenireExpressiveWorkspaceStageState
                   ),
                   child: Text(
                     '${widget.workspaces.length}',
-                    style: textTheme.labelMedium?.copyWith(
+                    style: textTheme.labelSmall?.copyWith(
                       color: scheme.onSecondaryContainer,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
                 if (showKeyboardHint) ...[
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
                   Text(
                     '← → 切换 · Enter 进入 · Esc 关闭',
-                    style: textTheme.labelMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant.withValues(alpha: 0.78),
                     ),
                   ),
                 ],
@@ -468,10 +468,10 @@ class _VenireExpressiveWorkspaceStageState
             ),
           ),
           if (showSearchPill) ...[
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             SizedBox(
-              width: 224,
-              height: 38,
+              width: 208,
+              height: 34,
               child: Material(
                 color: scheme.surfaceContainerHigh,
                 shape: VenireShapes.pillShape.copyWith(
@@ -482,13 +482,13 @@ class _VenireExpressiveWorkspaceStageState
                 clipBehavior: Clip.antiAlias,
                 child: Row(
                   children: [
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     GlyphIcon(
                       AppGlyphs.search,
-                      size: 16,
+                      size: 15,
                       color: scheme.onSurfaceVariant,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     Expanded(
                       child: TextField(
                         key: const ValueKey('venire_ws_switcher_search'),
@@ -506,7 +506,7 @@ class _VenireExpressiveWorkspaceStageState
                             color: scheme.onSurfaceVariant,
                           ),
                           contentPadding: const EdgeInsets.symmetric(
-                            vertical: 9,
+                            vertical: 8,
                           ),
                         ),
                       ),
@@ -519,39 +519,39 @@ class _VenireExpressiveWorkspaceStageState
                         },
                         customBorder: const CircleBorder(),
                         child: Padding(
-                          padding: const EdgeInsets.all(6),
+                          padding: const EdgeInsets.all(5),
                           child: GlyphIcon(
                             AppGlyphs.close,
-                            size: 14,
+                            size: 13,
                             color: scheme.onSurfaceVariant,
                           ),
                         ),
                       )
                     else
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                   ],
                 ),
               ),
             ),
           ],
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           M3EIconButton(
             key: const ValueKey('venire_ws_switcher_mode_toggle'),
             variant: M3EIconButtonVariant.tonal,
             size: M3EIconButtonSize.sm,
             shape: M3EIconButtonShapeVariant.round,
             tooltip: '切换为局部浮层模式',
-            icon: const GlyphIcon(AppGlyphs.compress, size: 18),
+            icon: const GlyphIcon(AppGlyphs.compress, size: 17),
             onPressed: _toggleMode,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           M3EIconButton(
             key: const ValueKey('venire_ws_switcher_close'),
             variant: M3EIconButtonVariant.tonal,
             size: M3EIconButtonSize.sm,
             shape: M3EIconButtonShapeVariant.round,
             tooltip: '关闭',
-            icon: const GlyphIcon(AppGlyphs.close, size: 18),
+            icon: const GlyphIcon(AppGlyphs.close, size: 17),
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],
@@ -575,9 +575,9 @@ class _VenireExpressiveWorkspaceStageState
               ? _buildEmptyFilterState(context)
               : ListView.separated(
                   key: const ValueKey('venire_ws_portrait_deck'),
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
                   itemCount: count,
-                  separatorBuilder: (_, _) => const SizedBox(height: 3),
+                  separatorBuilder: (_, _) => const SizedBox(height: 2),
                   itemBuilder: (context, index) {
                     final ws = visible[index];
                     final isCurrent = ws.id == widget.activeWorkspaceId;
@@ -613,9 +613,9 @@ class _VenireExpressiveWorkspaceStageState
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final safePad = MediaQuery.paddingOf(context);
-    final panelWidth = math.min(332.0, viewport.width - 24.0);
+    final panelWidth = math.min(340.0, viewport.width - 24.0);
     final maxPanelHeight = math.min(
-      460.0,
+      500.0,
       viewport.height - safePad.vertical - 32,
     );
 
@@ -657,10 +657,10 @@ class _VenireExpressiveWorkspaceStageState
             constraints: BoxConstraints(maxHeight: maxPanelHeight),
             child: Material(
               key: const ValueKey('venire_ws_compact_panel'),
-              color: scheme.surfaceContainer,
-              shape: VenireShapes.allShape(28).copyWith(
+              color: scheme.surfaceContainerLow,
+              shape: VenireShapes.allShape(26).copyWith(
                 side: BorderSide(
-                  color: scheme.outlineVariant.withValues(alpha: 0.45),
+                  color: scheme.outlineVariant.withValues(alpha: 0.42),
                 ),
               ),
               elevation: 6,
@@ -670,17 +670,42 @@ class _VenireExpressiveWorkspaceStageState
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 12, 10, 8),
+                    padding: const EdgeInsets.fromLTRB(14, 10, 8, 6),
                     child: Row(
                       children: [
                         Expanded(
-                          child: Text(
-                            widget.menuTitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w800,
-                            ),
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  widget.menuTitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 1.5,
+                                ),
+                                decoration: ShapeDecoration(
+                                  color: scheme.secondaryContainer,
+                                  shape: VenireShapes.pillShape,
+                                ),
+                                child: Text(
+                                  '$count',
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: scheme.onSecondaryContainer,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 10,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         M3EIconButton(
@@ -698,9 +723,9 @@ class _VenireExpressiveWorkspaceStageState
                   Flexible(
                     child: ListView.separated(
                       shrinkWrap: true,
-                      padding: const EdgeInsets.fromLTRB(10, 2, 10, 10),
+                      padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
                       itemCount: count,
-                      separatorBuilder: (_, _) => const SizedBox(height: 3),
+                      separatorBuilder: (_, _) => const SizedBox(height: 2),
                       itemBuilder: (context, index) {
                         final ws = widget.workspaces[index];
                         final isCurrent = ws.id == widget.activeWorkspaceId;
@@ -725,7 +750,7 @@ class _VenireExpressiveWorkspaceStageState
                   ),
                   if (widget.showManageAction)
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
                       child: SizedBox(
                         width: double.infinity,
                         child: M3EButton(
