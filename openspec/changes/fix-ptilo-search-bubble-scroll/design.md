@@ -7,7 +7,9 @@
 在气泡保活期间保持同一滚动视图。范围外（out of scope）包括查询、缓存、断点和动画样式。
 
 ## Decisions
-对启用系统返回拦截的页面保持容器层次稳定，仅切换返回权限和回调。沿用 `venire.DESIGN` 的 `components.workspace_bubble`，按 `feature.ptilo.artist_page_navigation` 检查返回首帧，避免额外读盘或跳转。
+切换返回权限、开始侧滑和取消侧滑时，保持滚动视图的父级结构稳定，仅更新权限和动画属性。沿用 `venire.DESIGN` 的 `components.workspace_bubble`，按 `feature.ptilo.artist_page_navigation` 检查返回首帧，避免额外读盘或跳转。
+
+X 打开图片详情时沿用原时间线作为背景。收藏内的推荐历史在打开批次详情后保留列表，只有处于前台且获得返回权限的批次详情能消费返回事件。
 
 ## Risks / Trade-offs
 其他组件拦截系统返回时，后台容器也可能收到通知。禁用时需忽略通知，并测试重新启用后只处理一次。
