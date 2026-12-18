@@ -358,11 +358,12 @@ class _VenirePredictiveBackContainerState
   }
 
   Widget _wrapPopScope(Widget content) {
-    if (!(widget.interceptPopScope && widget.enabled)) return content;
+    if (!widget.interceptPopScope) return content;
+    // 保活页面切到后台时只让出返回权，移除 PopScope 会重建下方的滚动列表。
     return PopScope(
-      canPop: false,
+      canPop: !widget.enabled,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) {
+        if (widget.enabled && !didPop) {
           if (_holdsGesture || _isCancelling) {
             setState(_resetGesture);
           }
