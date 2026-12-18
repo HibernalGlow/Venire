@@ -235,12 +235,40 @@ class VenireReactionWheelSlotLayout {
     required this.index,
     required this.angleRad,
     required this.center,
+    required this.sweepRad,
+    required this.startRadius,
+    required this.endRadius,
   });
 
   final int ring;
   final int index;
   final double angleRad;
   final Offset center;
+  final double sweepRad;
+  final double startRadius;
+  final double endRadius;
+
+  // Conic control points returned by Path.getBounds can lie outside the
+  // circle, especially for wide sectors. Keep the bounds within its diameter.
+  Rect bounds(Path sector, Offset origin) => sector.getBounds().intersect(
+    Rect.fromCircle(center: origin, radius: endRadius),
+  );
+
+  Path path(Offset origin) {
+    final start = angleRad - sweepRad / 2;
+    final outer = Rect.fromCircle(center: origin, radius: endRadius);
+    final inner = Rect.fromCircle(center: origin, radius: startRadius);
+    if (sweepRad >= 2 * math.pi) {
+      return Path()
+        ..fillType = PathFillType.evenOdd
+        ..addOval(outer)
+        ..addOval(inner);
+    }
+    return Path()
+      ..arcTo(outer, start, sweepRad, true)
+      ..arcTo(inner, start + sweepRad, -sweepRad, false)
+      ..close();
+  }
 }
 
 @immutable
@@ -250,12 +278,20 @@ class VenireReactionWheelLayout {
     required this.isInwardFan,
     required this.innerSlots,
     required this.outerSlots,
+    this.shortcutSlots = const [],
   });
 
   final Offset origin;
   final bool isInwardFan;
   final List<VenireReactionWheelSlotLayout> innerSlots;
   final List<VenireReactionWheelSlotLayout> outerSlots;
+  final List<VenireReactionWheelSlotLayout> shortcutSlots;
+
+  Iterable<VenireReactionWheelSlotLayout> get slots sync* {
+    yield* innerSlots;
+    yield* outerSlots;
+    yield* shortcutSlots;
+  }
 }
 
 @immutable
@@ -275,102 +311,126 @@ class VenireReactionWheelHit {
   int get hashCode => Object.hash(ring, index);
 }
 
-/// Computes fixed-angle clock positions when away from viewport borders, and switches
-/// smoothly to an inward fan directed into the open viewport area when near edges.
+/// Fixed rings share an origin. Near edges, rotate and fit each complete fan
+/// instead of clamping individual buttons (which would collapse their angles).
 VenireReactionWheelLayout computeVenireReactionWheelLayout({
   required Offset anchorCenter,
   required Size viewportSize,
   required int innerCount,
   int outerCount = 0,
+  int shortcutCount = 0,
   required double innerRadius,
   required double outerRadius,
   required double slotSize,
-  double edgePadding = 12.0,
+  double deadzoneRadius = 26,
+  double edgePadding = 8,
+  EdgeInsets insets = EdgeInsets.zero,
 }) {
-  final halfSlot = slotSize / 2;
-  final minX = edgePadding + halfSlot;
-  final maxX = math.max(minX, viewportSize.width - edgePadding - halfSlot);
-  final minY = edgePadding + halfSlot;
-  final maxY = math.max(minY, viewportSize.height - edgePadding - halfSlot);
+  final safe = insets
+      .deflateRect(Offset.zero & viewportSize)
+      .deflate(edgePadding);
+  final hub = math.max(24.0, deadzoneRadius);
+  final band = math.max(48.0, slotSize + 4);
+  final ringLimit = math.max(hub + 64, safe.shortestSide / 2);
+  final innerEnd = (innerRadius + band / 2)
+      .clamp(
+        hub + 64,
+        math.max(hub + 64, ringLimit - (outerCount > 0 ? band : 0.0)),
+      )
+      .toDouble();
+  final fixedEnd = outerCount > 0
+      ? math.max(innerEnd + band, math.min(outerRadius + band / 2, ringLimit))
+      : innerEnd;
+  final dx = anchorCenter.dx - safe.center.dx;
+  final dy = anchorCenter.dy - safe.center.dy;
+  final nearX = safe.width / 2 - dx.abs() < fixedEnd;
+  final nearY = safe.height / 2 - dy.abs() < fixedEnd;
+  final fan = nearX || nearY;
+  final inward = Offset(nearX ? -dx.sign : 0, nearY ? -dy.sign : 0).direction;
+  final fanSpan = nearX && nearY ? math.pi / 2 : math.pi;
 
-  final clampedOrigin = Offset(
-    anchorCenter.dx.clamp(minX, maxX),
-    anchorCenter.dy.clamp(minY, maxY),
-  );
-  final activeMaxRadius = outerCount > 0 ? outerRadius : innerRadius;
-  final requiredClearance = activeMaxRadius + halfSlot + edgePadding;
+  // Align the shortcuts with an edge fan. Around a full wheel, use the
+  // longer screen axis without rotating any of the user's fixed slots.
+  final portrait = safe.height >= safe.width;
+  final extraDirection = fan
+      ? inward
+      : portrait
+      ? (dy < 0 ? math.pi / 2 : -math.pi / 2)
+      : (dx < 0 ? 0.0 : math.pi);
 
-  final clippedLeft = clampedOrigin.dx < requiredClearance;
-  final clippedRight =
-      (viewportSize.width - clampedOrigin.dx) < requiredClearance;
-  final clippedTop = clampedOrigin.dy < requiredClearance;
-  final clippedBottom =
-      (viewportSize.height - clampedOrigin.dy) < requiredClearance;
-  final useInwardFan =
-      clippedLeft || clippedRight || clippedTop || clippedBottom;
-
-  List<double> anglesForRing(int count, int ring) {
-    if (count <= 0) return const [];
-    if (!useInwardFan) {
-      final step = (2 * math.pi) / count;
-      return List<double>.generate(
-        count,
-        (i) => -math.pi / 2 + i * step,
-        growable: false,
-      );
-    }
-    final viewportCenter = Offset(
-      viewportSize.width / 2,
-      viewportSize.height / 2,
-    );
-    final inwardVec = viewportCenter - clampedOrigin;
-    final baseAngle = inwardVec.distanceSquared < 1.0
-        ? -math.pi / 2
-        : math.atan2(inwardVec.dy, inwardVec.dx);
-    final horizontalBlocked = clippedLeft || clippedRight;
-    final verticalBlocked = clippedTop || clippedBottom;
-    final spanRad = (horizontalBlocked && verticalBlocked)
-        ? math.pi * 0.62
-        : math.pi * 0.96;
-    if (count == 1) return [baseAngle];
-    final ringBias = ring == 1 && count > 1 ? 0.0 : 0.0;
-    final start = baseAngle - spanRad / 2 + ringBias;
-    return List<double>.generate(
-      count,
-      (i) => start + (spanRad * i) / (count - 1),
-      growable: false,
-    );
-  }
-
-  List<VenireReactionWheelSlotLayout> placeRing(
-    int count,
-    double radius,
+  var bounds = Rect.fromCircle(center: Offset.zero, radius: hub);
+  List<VenireReactionWheelSlotLayout> place(
     int ring,
+    int count,
+    double start,
+    double end,
   ) {
-    final angles = anglesForRing(count, ring);
-    return List<VenireReactionWheelSlotLayout>.generate(angles.length, (i) {
-      final a = angles[i];
-      final raw = clampedOrigin + Offset(math.cos(a), math.sin(a)) * radius;
-      final clamped = Offset(raw.dx.clamp(minX, maxX), raw.dy.clamp(minY, maxY));
-      return VenireReactionWheelSlotLayout(
+    if (count == 0) return const [];
+    final radius = ring == 0 ? end - band / 2 : (start + end) / 2;
+    final minStep = 2 * math.asin(math.min(1.0, 24 / radius));
+    final fullStep = 2 * math.pi / count;
+    final step = ring == 2
+        ? math.min(fullStep, minStep)
+        : fan
+        ? math.min(fullStep, math.max(minStep, fanSpan / count))
+        : fullStep;
+    final first = ring == 2
+        ? extraDirection - step * (count - 1) / 2
+        : fan
+        ? inward - step * (count - 1) / 2
+        : -math.pi / 2;
+    return List.generate(count, (i) {
+      final angle = first + step * i;
+      final slot = VenireReactionWheelSlotLayout(
         ring: ring,
         index: i,
-        angleRad: a,
-        center: clamped,
+        angleRad: angle,
+        center: Offset.fromDirection(angle, radius),
+        startRadius: start,
+        endRadius: end,
+        sweepRad: step,
       );
+      bounds = bounds.expandToInclude(
+        slot.bounds(slot.path(Offset.zero), Offset.zero),
+      );
+      return slot;
     }, growable: false);
   }
 
+  final inner = place(0, innerCount, hub, innerEnd);
+  final outer = place(1, outerCount, innerEnd, fixedEnd);
+  final shortcuts = place(2, shortcutCount, fixedEnd, fixedEnd + band);
+  double fit(double value, double min, double max) =>
+      min > max ? (min + max) / 2 : value.clamp(min, max);
+  final origin = Offset(
+    fit(anchorCenter.dx, safe.left - bounds.left, safe.right - bounds.right),
+    fit(anchorCenter.dy, safe.top - bounds.top, safe.bottom - bounds.bottom),
+  );
+
+  List<VenireReactionWheelSlotLayout> translate(
+    List<VenireReactionWheelSlotLayout> slots,
+  ) => [
+    for (final slot in slots)
+      VenireReactionWheelSlotLayout(
+        ring: slot.ring,
+        index: slot.index,
+        angleRad: slot.angleRad,
+        sweepRad: slot.sweepRad,
+        startRadius: slot.startRadius,
+        endRadius: slot.endRadius,
+        center: origin + slot.center,
+      ),
+  ];
   return VenireReactionWheelLayout(
-    origin: clampedOrigin,
-    isInwardFan: useInwardFan,
-    innerSlots: placeRing(innerCount, innerRadius, 0),
-    outerSlots: placeRing(outerCount, outerRadius, 1),
+    origin: origin,
+    isInwardFan: fan,
+    innerSlots: translate(inner),
+    outerSlots: translate(outer),
+    shortcutSlots: translate(shortcuts),
   );
 }
 
-/// Resolves pointer offset relative to wheel center into a ring + slot index,
-/// returning `null` inside [deadzoneRadius].
+/// A gap behind a fan or beside the shortcut arc must never select its endpoint.
 VenireReactionWheelHit? hitTestVenireReactionWheel({
   required Offset pointerOffsetFromCenter,
   required VenireReactionWheelLayout layout,
@@ -378,33 +438,29 @@ VenireReactionWheelHit? hitTestVenireReactionWheel({
   required double outerThresholdRadius,
   required bool secondRingEnabled,
 }) {
-  final dist = pointerOffsetFromCenter.distance;
-  if (dist < deadzoneRadius) return null;
-
-  final useOuter =
-      secondRingEnabled &&
-      layout.outerSlots.isNotEmpty &&
-      dist >= outerThresholdRadius;
-  final candidates = useOuter ? layout.outerSlots : layout.innerSlots;
-  if (candidates.isEmpty) return null;
-
-  final pointerAngle = math.atan2(
-    pointerOffsetFromCenter.dy,
-    pointerOffsetFromCenter.dx,
-  );
-  var bestIndex = 0;
-  var bestDelta = double.infinity;
-  for (var i = 0; i < candidates.length; i++) {
-    final slotDelta = candidates[i].center - layout.origin;
-    final slotAngle = slotDelta.distanceSquared < 1.0
-        ? candidates[i].angleRad
-        : math.atan2(slotDelta.dy, slotDelta.dx);
-    var diff = (pointerAngle - slotAngle).abs();
-    if (diff > math.pi) diff = 2 * math.pi - diff;
-    if (diff < bestDelta) {
-      bestDelta = diff;
-      bestIndex = i;
+  final distance = pointerOffsetFromCenter.distance;
+  if (distance < deadzoneRadius || distance < 24) return null;
+  final lastBand = layout.shortcutSlots.isNotEmpty
+      ? layout.shortcutSlots
+      : layout.outerSlots.isNotEmpty
+      ? layout.outerSlots
+      : layout.innerSlots;
+  if (lastBand.isEmpty || distance > lastBand.first.endRadius) return null;
+  final angle = pointerOffsetFromCenter.direction;
+  final candidates =
+      layout.shortcutSlots.isNotEmpty &&
+          distance >= layout.shortcutSlots.first.startRadius
+      ? layout.shortcutSlots
+      : secondRingEnabled &&
+            layout.outerSlots.isNotEmpty &&
+            distance >= outerThresholdRadius
+      ? layout.outerSlots
+      : layout.innerSlots;
+  for (final slot in candidates) {
+    final delta = (angle - slot.angleRad + math.pi) % (2 * math.pi) - math.pi;
+    if (delta.abs() <= slot.sweepRad / 2) {
+      return VenireReactionWheelHit(ring: slot.ring, index: slot.index);
     }
   }
-  return VenireReactionWheelHit(ring: useOuter ? 1 : 0, index: bestIndex);
+  return null;
 }

@@ -32,6 +32,185 @@ List<VenireReactionSlotItem> _items(List<String> ids, {Set<String> selected = co
 }
 
 void main() {
+  test(
+    'sector centers and touch disks fit insets, corners and variable rings',
+    () {
+      for (final size in [
+        const Size(320, 680),
+        const Size(360, 740),
+        const Size(400, 890),
+        const Size(740, 360),
+      ]) {
+        const padding = EdgeInsets.only(top: 28, bottom: 20);
+        final safe = padding.deflateRect(Offset.zero & size);
+        for (final anchor in [
+          safe.center,
+          safe.topLeft,
+          safe.topRight,
+          safe.bottomLeft,
+          safe.bottomRight,
+          safe.centerLeft,
+          safe.topCenter,
+        ]) {
+          for (final count in [1, 4, 6, 8]) {
+            final layout = computeVenireReactionWheelLayout(
+              anchorCenter: anchor,
+              viewportSize: size,
+              insets: padding,
+              innerCount: count,
+              outerCount: 8,
+              shortcutCount: 6,
+              innerRadius: 78,
+              outerRadius: 132,
+              slotSize: 44,
+            );
+            for (final slot in layout.slots) {
+              final path = slot.path(layout.origin);
+              final bounds = slot.bounds(path, layout.origin);
+              expect(
+                safe.contains(bounds.topLeft) &&
+                    safe.contains(bounds.bottomRight),
+                isTrue,
+                reason:
+                    '$size $anchor $count ${slot.ring} ${slot.index} $bounds',
+              );
+              for (var direction = 0.0; direction < 6.28; direction += 0.2) {
+                final point = slot.center + Offset.fromDirection(direction, 22);
+                final reason =
+                    '$size $anchor ${slot.ring} ${slot.index} $point';
+                expect(safe.contains(point), isTrue, reason: reason);
+                expect(path.contains(point), isTrue, reason: reason);
+                expect(
+                  hitTestVenireReactionWheel(
+                    pointerOffsetFromCenter: point - layout.origin,
+                    layout: layout,
+                    deadzoneRadius: 26,
+                    outerThresholdRadius: layout.outerSlots.first.startRadius,
+                    secondRingEnabled: true,
+                  ),
+                  VenireReactionWheelHit(ring: slot.ring, index: slot.index),
+                  reason: reason,
+                );
+              }
+            }
+          }
+        }
+      }
+    },
+  );
+
+  testWidgets(
+    'whole sector responds and shortcut drag keeps the opening order',
+    (tester) async {
+      final toggled = <String>[];
+      final shortcuts = ValueNotifier(['color', 'dark']);
+      addTearDown(shortcuts.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: ValueListenableBuilder(
+                valueListenable: shortcuts,
+                builder: (context, ids, _) => VenireReactionWheelTrigger(
+                  innerItems: _items(
+                    VenireReactionWheelConfig.defaultInnerSlotIds,
+                  ),
+                  shortcutItems: _items(ids),
+                  onToggleSlot: toggled.add,
+                  child: const Icon(
+                    Icons.add,
+                    key: ValueKey('touch'),
+                    size: 44,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final trigger = find.byKey(const ValueKey('touch'));
+      final center = tester.getCenter(trigger);
+      await tester.tap(trigger);
+      await tester.pumpAndSettle();
+      // Inside the heart wedge, outside the old circular target.
+      await tester.tapAt(center + const Offset(0, -39));
+      await tester.pumpAndSettle();
+      expect(toggled, ['heart']);
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+
+      final gesture = await tester.startGesture(center);
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      final color = find.byKey(const ValueKey('venire_reaction_slot_2_color'));
+      final point = tester.getCenter(color);
+      shortcuts.value = ['dark', 'color'];
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(color), point);
+      await gesture.moveTo(point);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(toggled, ['heart', 'color']);
+      expect(color, findsNothing);
+    },
+  );
+
+  testWidgets('corner hold tolerates jitter and large text with three rings', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 680);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final toggled = <String>[];
+    const config = VenireReactionWheelConfig(
+      secondRingEnabled: true,
+      useTwitterEmojiFont: false,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(2.5)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: VenireReactionWheelTrigger(
+              innerItems: _items([...config.innerSlotIds, 'a', 'b']),
+              outerItems: _items(config.outerSlotIds),
+              shortcutItems: _items([
+                'first',
+                'second',
+                'third',
+                'fourth',
+                'fifth',
+                'sixth',
+              ]),
+              config: config,
+              onToggleSlot: toggled.add,
+              child: const Icon(Icons.add, key: ValueKey('corner'), size: 44),
+            ),
+          ),
+        ),
+      ),
+    );
+    final press = tester.getCenter(find.byKey(const ValueKey('corner')));
+    final gesture = await tester.startGesture(press);
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
+    await gesture.moveTo(press + const Offset(3, 4));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(toggled, isEmpty);
+    expect(tester.takeException(), isNull);
+    for (final key in ['0_heart', '1_color', '2_first', '2_sixth']) {
+      await tester.tap(find.byKey(ValueKey('venire_reaction_slot_$key')));
+      await tester.pumpAndSettle();
+    }
+    expect(toggled, ['heart', 'color', 'first', 'sixth']);
+  });
+
   test('layout stays fixed-angle in open area and adapts to inward fan near edges', () {
     const viewport = Size(400, 800);
     final openLayout = computeVenireReactionWheelLayout(
@@ -61,6 +240,36 @@ void main() {
       expect(slot.center.dy, greaterThanOrEqualTo(34));
       expect(slot.center.dx, lessThanOrEqualTo(366));
       expect(slot.center.dy, lessThanOrEqualTo(766));
+    }
+  });
+
+  test('drag into a blank direction or beyond the wheel has no target', () {
+    final layout = computeVenireReactionWheelLayout(
+      anchorCenter: const Offset(12, 400),
+      viewportSize: const Size(400, 800),
+      innerCount: 4,
+      shortcutCount: 1,
+      innerRadius: 78,
+      outerRadius: 132,
+      slotSize: 44,
+    );
+    final shortcut = layout.shortcutSlots.single;
+    expect(shortcut.angleRad, closeTo(0, 0.001));
+    for (final pointer in [
+      const Offset(-50, 0),
+      const Offset(0, 120),
+      const Offset(250, 0),
+    ]) {
+      expect(
+        hitTestVenireReactionWheel(
+          pointerOffsetFromCenter: pointer,
+          layout: layout,
+          deadzoneRadius: 26,
+          outerThresholdRadius: 102,
+          secondRingEnabled: false,
+        ),
+        isNull,
+      );
     }
   });
 
@@ -210,11 +419,14 @@ void main() {
                   innerItems: _items(const ['heart', 'fire', 'style', 'comp']),
                   onToggleSlot: (id) => tapped = id,
                   onOpenMore: () => overflowTapped++,
-                  child: const SizedBox(
-                    key: ValueKey('a11y_trigger'),
-                    width: 44,
-                    height: 44,
-                    child: Icon(Icons.add),
+                  child: Semantics(
+                    label: 'Rate',
+                    child: const SizedBox(
+                      key: ValueKey('a11y_trigger'),
+                      width: 44,
+                      height: 44,
+                      child: Icon(Icons.add),
+                    ),
                   ),
                 ),
               ],
@@ -234,8 +446,17 @@ void main() {
     await tester.tap(find.text('+1'));
     expect(overflowTapped, 1);
 
-    // Accessible navigation opens list menu instead of radial overlay.
-    await tester.tap(find.byKey(const ValueKey('a11y_trigger')));
+      // Physical touch still opens sectors when accessibleNavigation is set.
+      await tester.tap(find.byKey(const ValueKey('a11y_trigger')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('venire_reaction_slot_0_heart')),
+        findsOneWidget,
+      );
+      await tester.tapAt(const Offset(790, 590));
+      await tester.pumpAndSettle();
+    // Screen-reader activation keeps the accessible list.
+    tester.semantics.tap(find.semantics.byLabel('Rate'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('reaction_a11y_item_heart')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('reaction_a11y_item_heart')));
