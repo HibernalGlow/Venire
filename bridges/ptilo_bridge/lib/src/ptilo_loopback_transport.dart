@@ -727,6 +727,8 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
           'webDavUsername',
           'githubRepo',
           'githubBranch',
+          'githubUseVault',
+          'githubUseCli',
           'githubFilePath',
           'conflictPolicy',
           'autoEnabled',
@@ -759,8 +761,9 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
           result: {'ok': true, 'data': Map<String, Object?>.from(_syncConfig)},
         );
       case 'sync.test':
-        final provider = _syncConfig['provider'] as String? ?? 'NONE';
-        final url = _syncConfig['webDavUrl'] as String? ?? '';
+        final draft = params['draft'] as Map<String,Object?>? ?? _syncConfig;
+        final provider = draft['provider'] as String? ?? 'NONE';
+        final url = draft['webDavUrl'] as String? ?? '';
         final ok = provider == 'WEBDAV' ? url.isNotEmpty : provider == 'GITHUB';
         return PtiloBridgeResponse(
           id: id,

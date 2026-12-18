@@ -54,9 +54,7 @@ mixin _PtiloCoreClientSettings {
   }
 
   /// 查询本机「最近更新」(`recent`) 或「最常使用」(`frequent`) 的设置条目排序（ADR-0029）。
-  Future<
-    List<({String id, int editCount, int lastEditedAt, double score})>
-  >
+  Future<List<({String id, int editCount, int lastEditedAt, double score})>>
   fetchTopSettingsActivity({
     required String mode,
     int limit = 6,
@@ -109,8 +107,14 @@ mixin _PtiloCoreClientSettings {
     return _unwrapDataMap(resp);
   }
 
-  Future<({bool ok, String message})> testSyncConnection() async {
-    final resp = await transport.invoke('sync.test');
+  Future<({bool ok, String message})> testSyncConnection({
+    Map<String, Object?>? draft,
+    String? githubToken,
+  }) async {
+    final resp = await transport.invoke('sync.test', {
+      if (draft != null) 'draft': draft,
+      if (githubToken != null) 'githubToken': githubToken,
+    });
     if (!resp.ok && resp.error?.code == 'SYNC_FAILED') {
       return (ok: false, message: resp.error!.message);
     }
@@ -134,8 +138,9 @@ mixin _PtiloCoreClientSettings {
       List<({String key, String previous, String applied})> overwrittenSettings,
     })
   >
-  runCloudSyncNow({String? conflictPolicy}) async {
+  runCloudSyncNow({String? conflictPolicy, String? githubToken}) async {
     final resp = await transport.invoke('sync.now', {
+      if (githubToken != null) 'githubToken': githubToken,
       if (conflictPolicy != null) 'conflictPolicy': conflictPolicy,
     });
     if (!resp.ok && resp.error?.code == 'SYNC_FAILED') {
@@ -173,10 +178,12 @@ mixin _PtiloCoreClientSettings {
   }
 
   Future<({bool ok, String fullName, String message})> createGithubSyncRepo(
-    String repoName,
-  ) async {
+    String repoName, {
+    String? githubToken,
+  }) async {
     final resp = await transport.invoke('sync.github.create_repo', {
       'repoName': repoName,
+      if (githubToken != null) 'githubToken': githubToken,
     });
     _ensureOk(resp);
     final data = _unwrapDataMap(resp);
