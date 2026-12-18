@@ -18,6 +18,10 @@
 - [x] 3.1 运行受影响包的 `flutter analyze` 与定向测试，并验证单窗口回退。完整 Ptilo analyze 报 102 项发现，改动相关文件定向分析通过。Flutter stable 3.50.0 显示 `enable-windowing: Unavailable`，真实桌面检查保留未完成。
 - [x] 3.2 检查新增源码和配置均少于 1000 行，复核 `venire.DESIGN` 未规定站点窗口动作的独立视觉样式并沿用现有选择器组件，运行 `openspec validate --specs --strict`。
 
+- [ ] 3.3 接通聚合壳双窗口参数，修正 macOS 单引擎多窗口启动顺序，验证 Rossi、Ptilo 和独立站点窗口共存及菜单聚焦。
+
+- [ ] 3.4 增加 macOS 菜单和设置操作，验证原生标签页合并、拆分及标题栏设置联动。
+
 ## Out of Scope
 
 - Android、iOS、Web 的每站点多任务/多窗口实现。
