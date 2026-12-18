@@ -101,9 +101,10 @@ jobs:
         working-directory: .
         run: |
           set -euo pipefail
-          # Night-Reader 的 xpath_selector 是 Pub 路径依赖；prism_ui 与 Fushi
-          # 视频/控制包（HibernalGlow/playback-kit）走 git 依赖（固定 commit），
-          # 由 flutter pub get 解析，不再需要拉取 vendor/Fushi 子模块。
+          # Night-Reader 的 xpath_selector 是 Pub 路径依赖；prism_ui、Otoban
+          # （otoban_* 与 fushi_video_player）及 playback-kit（fushi_cli）均走
+          # git + path 固定 commit 依赖，由 flutter pub get 直接解析，无需本地
+          # pubspec_overrides.yaml 或 vendor/Fushi 子模块。
           git submodule update --init --depth 1 vendor/rossi vendor/ptilo vendor/Night-Reader
           git -C vendor/ptilo submodule update --init --depth 1 vendor/tgcli
 

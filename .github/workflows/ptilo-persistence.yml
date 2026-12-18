@@ -23,7 +23,8 @@ jobs:
       - name: 拉取锁定版本的 Pub 工作区子模块
         run: |
           set -euo pipefail
-          # Fushi 视频/控制包走 playback-kit git 依赖，不再拉 vendor/Fushi。
+          # Otoban（otoban_* 与 fushi_video_player）与 playback-kit（fushi_cli）
+          # 均走 git + path 固定 commit 依赖，不再拉 vendor/Fushi 或使用本地 path override。
           git submodule update --init --depth 1 vendor/rossi vendor/ptilo vendor/Night-Reader
           git -C vendor/ptilo submodule update --init --depth 1 vendor/tgcli
           # Rossi declares this optional local file as an asset.
