@@ -19,6 +19,8 @@ pub enum SyncError {
     EmptyPath,
     #[error("WebDAV returned HTTP status {0}")]
     Status(u16),
+    #[error("WebDAV HTTP 403: TrafficRateExhausted")]
+    UploadQuotaExhausted,
     #[error("remote file not found")]
     NotFound,
     #[error("retry attempts exhausted")]

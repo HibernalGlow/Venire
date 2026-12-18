@@ -225,8 +225,21 @@ impl WebDavClient {
                 .request(Method::PUT, path)
                 .header(CONTENT_TYPE, content_type)
                 .body(data.clone());
-            let code = self.send(b).await?.status().as_u16();
+            let mut response = self.send(b).await?;
+            let code = response.status().as_u16();
             match code {
+                403 => {
+                    // Never expose arbitrary server XML, which can contain credentials.
+                    let mut prefix = Vec::new();
+                    while prefix.len() < 8192 {
+                        let Ok(Some(chunk)) = response.chunk().await else { break };
+                        prefix.extend_from_slice(&chunk[..chunk.len().min(8192 - prefix.len())]);
+                    }
+                    if String::from_utf8_lossy(&prefix).contains("TrafficRateExhausted") {
+                        return Err(SyncError::UploadQuotaExhausted);
+                    }
+                    return Err(SyncError::Status(code));
+                }
                 200 | 201 | 204 => return Ok(()),
                 409 | 423 | 429 | 500.. if attempt < 2 => {
                     tokio::time::sleep(Duration::from_secs(2 * (attempt + 1))).await;
