@@ -1,0 +1,17 @@
+name: venire_undo
+description: Workspace-scoped undo for local edits and domain-owned history.
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  slang: ^4.6.0
+  undo: ^1.6.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
