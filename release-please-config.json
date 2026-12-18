@@ -19,7 +19,6 @@
   "packages": {
     "flutter/apps/unified": {
       "release-type": "simple",
-      "release-as": "1.1.2",
       "component": "venire",
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
