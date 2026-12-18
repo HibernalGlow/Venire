@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:window_manager/window_manager.dart' as wm;
 
 import 'venire_title_bar_style.dart';
 import 'venire_window_chrome.dart';
@@ -15,11 +16,13 @@ class VenireWindowChromeScope extends InheritedWidget {
     required this.topInset,
     required this.trafficLightsArea,
     this.onStyleChanged,
+    this.resolveWindow,
     required super.child,
   });
 
   /// 当前标题栏档位。
   final VenireTitleBarStyle style;
+  final wm.Window? Function()? resolveWindow;
 
   /// 内容顶部需要让出的高度（逻辑像素）。原生档为 0。
   final double topInset;
@@ -56,8 +59,8 @@ class VenireWindowChromeScope extends InheritedWidget {
   /// 供 `VenireSidebar.windowControls` 使用的红绿灯占位尺寸；未融合进侧边栏时为 [Size.zero]。
   static Size sidebarTrafficLightsAreaOf(BuildContext context) =>
       fusesIntoSidebarOf(context)
-          ? (maybeOf(context)?.trafficLightsArea ?? Size.zero)
-          : Size.zero;
+      ? (maybeOf(context)?.trafficLightsArea ?? Size.zero)
+      : Size.zero;
 
   /// 取当前档位；未包 scope 时回退到原生标题栏。
   static VenireTitleBarStyle styleOf(BuildContext context) =>
@@ -92,6 +95,7 @@ VenireWindowChromeScope buildVenireWindowChromeScope({
   required VenireTitleBarStyle style,
   required TargetPlatform platform,
   Future<void> Function(VenireTitleBarStyle style)? onStyleChanged,
+  wm.Window? Function()? resolveWindow,
   required Widget child,
 }) {
   final reserve = style.reservesTrafficLightInset;
@@ -106,6 +110,7 @@ VenireWindowChromeScope buildVenireWindowChromeScope({
         ? VenireWindowChromeMetrics.trafficLightsArea
         : Size.zero,
     onStyleChanged: onStyleChanged,
+    resolveWindow: resolveWindow,
     child: child,
   );
 }

@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:window_manager/window_manager.dart' as wm;
 
 import 'venire_title_bar_style.dart';
+import 'venire_window_chrome_scope.dart';
 
 /// 可拖拽的标题栏区域。
 ///
@@ -59,8 +60,10 @@ class VenireTitleBarDragArea extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!enabled || !venireWindowChromeSupported) return child;
 
+    final scoped = VenireWindowChromeScope.maybeOf(context)?.resolveWindow;
     wm.Window? resolve() {
       if (window != null) return window;
+      if (scoped != null) return scoped();
       try {
         return wm.WindowManager.instance.getCurrent();
       } catch (_) {
@@ -254,11 +257,7 @@ class VenireTrafficLightsSpacer extends StatelessWidget {
       behavior: child == null
           ? HitTestBehavior.opaque
           : HitTestBehavior.translucent,
-      child: SizedBox(
-        height: height,
-        width: double.infinity,
-        child: child,
-      ),
+      child: SizedBox(height: height, width: double.infinity, child: child),
     );
   }
 }

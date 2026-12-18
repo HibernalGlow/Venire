@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:window_manager/window_manager.dart' as wm;
 
 import 'venire_title_bar_style.dart';
 import 'venire_window_chrome.dart';
@@ -23,6 +24,7 @@ class VenireWindowChromeHost extends StatefulWidget {
     required this.style,
     required this.child,
     this.applyToWindow = true,
+    this.windowNumberForView,
     this.sidebarMaterialEnabled = false,
     this.sidebarMaterialTint = const Color(0x00000000),
     this.brightness = Brightness.light,
@@ -33,6 +35,9 @@ class VenireWindowChromeHost extends StatefulWidget {
 
   /// 是否真的去改窗口。测试或纯预览场景可关掉，只保留几何下发。
   final bool applyToWindow;
+
+  /// Resolve once per view. A missing view must never fall back to a sibling.
+  final Future<int?> Function(int viewId)? windowNumberForView;
 
   final Widget child;
 
@@ -46,6 +51,22 @@ class VenireWindowChromeHost extends StatefulWidget {
 
 class _VenireWindowChromeHostState extends State<VenireWindowChromeHost> {
   late VenireTitleBarStyle _style = widget.style;
+  Future<wm.Window?>? _target;
+  wm.Window? _resolved;
+  bool _materialRequested = false;
+
+  Future<wm.Window?> _resolve() async {
+    final resolver = widget.windowNumberForView;
+    if (resolver == null) return null;
+    final number = await resolver(View.of(context).viewId);
+    if (!mounted || number == null) return null;
+    // nativeapi allocates its own WindowId, distinct from NSWindow.windowNumber.
+    return _resolved = wm.WindowManager.instance
+        .getAll()
+        .where((window) => window.nativeNumber == number)
+        .firstOrNull;
+  }
+
   bool _applyScheduled = false;
   bool _materialApplyScheduled = false;
 
@@ -53,7 +74,7 @@ class _VenireWindowChromeHostState extends State<VenireWindowChromeHost> {
   void initState() {
     super.initState();
     _scheduleApply();
-    _scheduleMaterialApply();
+    if (widget.sidebarMaterialEnabled) _scheduleMaterialApply();
   }
 
   @override
@@ -65,7 +86,8 @@ class _VenireWindowChromeHostState extends State<VenireWindowChromeHost> {
     } else if (oldWidget.applyToWindow != widget.applyToWindow) {
       _scheduleApply();
     }
-    if (oldWidget.sidebarMaterialEnabled != widget.sidebarMaterialEnabled ||
+    if (oldWidget.applyToWindow != widget.applyToWindow ||
+        oldWidget.sidebarMaterialEnabled != widget.sidebarMaterialEnabled ||
         oldWidget.sidebarMaterialTint != widget.sidebarMaterialTint ||
         oldWidget.brightness != widget.brightness) {
       _scheduleMaterialApply();
@@ -99,12 +121,21 @@ class _VenireWindowChromeHostState extends State<VenireWindowChromeHost> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       _materialApplyScheduled = false;
       if (!mounted || !widget.applyToWindow) return;
+      if (!widget.sidebarMaterialEnabled && !_materialRequested) return;
+      final target = await (_target ??= _resolve());
+      if (!mounted ||
+          !widget.applyToWindow ||
+          (widget.windowNumberForView != null && target == null))
+        return;
+      _materialRequested = widget.sidebarMaterialEnabled;
       final applied = await VenireWindowChrome.applySidebarMaterial(
+        window: target,
         enabled: widget.sidebarMaterialEnabled,
         tint: widget.sidebarMaterialTint,
         brightness: widget.brightness,
       );
-      if (widget.sidebarMaterialEnabled &&
+      if (mounted &&
+          widget.sidebarMaterialEnabled &&
           venireWindowMaterialSupported &&
           !applied) {
         debugPrint('The requested native sidebar material was not applied.');
@@ -116,7 +147,13 @@ class _VenireWindowChromeHostState extends State<VenireWindowChromeHost> {
     if (!widget.applyToWindow) return;
     // 窗口可能还没就绪（首帧之前），失败不阻塞 UI。
     try {
-      await VenireWindowChrome.apply(style);
+      final target = await (_target ??= _resolve());
+      if (!mounted ||
+          !widget.applyToWindow ||
+          _style != style ||
+          (widget.windowNumberForView != null && target == null))
+        return;
+      await VenireWindowChrome.apply(style, window: target);
     } catch (error) {
       debugPrint('VenireWindowChrome apply skipped: $error');
     }
@@ -128,6 +165,9 @@ class _VenireWindowChromeHostState extends State<VenireWindowChromeHost> {
       style: _style,
       platform: defaultTargetPlatform,
       onStyleChanged: _setStyle,
+      resolveWindow: widget.windowNumberForView == null
+          ? null
+          : () => _resolved,
       child: widget.child,
     );
   }
