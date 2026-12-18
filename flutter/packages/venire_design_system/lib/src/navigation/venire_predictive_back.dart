@@ -312,31 +312,22 @@ class _VenirePredictiveBackContainerState
         !reduceMotion &&
         p > 0.001;
 
-    if (widget.background == null) {
-      return _wrapPopScope(_buildLegacy(context, active, p));
-    }
-    // 提供真实目的地时：树形在手势前后保持不变（静止时为恒等变换），
-    // 避免手势开始时子树重新挂载导致详情页滚动位置/控制器状态丢失。
+    // 手势开始、取消和焦点切换都只更新属性，避免重新挂载保活列表。
     final ap = active ? p : 0.0;
-    final scheme = Theme.of(context).colorScheme;
     final direction = _isEdgeLeft ? 1.0 : -1.0;
     final Widget content = Stack(
       fit: StackFit.passthrough,
       children: [
         if (widget.background != null)
           Positioned.fill(
-            child: IgnorePointer(
-              ignoring: !active,
-              child: widget.background!,
-            ),
+            child: IgnorePointer(ignoring: !active, child: widget.background!),
           ),
-        if (widget.showDestinationScrim)
+        if (active && widget.showDestinationScrim)
           Positioned.fill(
             child: IgnorePointer(
               child: ColoredBox(
-                color: active
-                    ? scheme.onSurface.withValues(alpha: 0.18 * (1.0 - ap * 0.5))
-                    : const Color(0x00000000),
+                color: Theme.of(context).colorScheme.onSurface
+                    .withValues(alpha: 0.18 * (1.0 - ap * 0.5)),
               ),
             ),
           ),
@@ -354,56 +345,17 @@ class _VenirePredictiveBackContainerState
       ],
     );
 
-    return _wrapPopScope(content);
-  }
-
-  Widget _wrapPopScope(Widget content) {
-    if (!widget.interceptPopScope) return content;
-    // 保活页面切到后台时只让出返回权，移除 PopScope 会重建下方的滚动列表。
+    final intercept = widget.interceptPopScope && widget.enabled;
     return PopScope(
-      canPop: !widget.enabled,
+      canPop: !intercept,
       onPopInvokedWithResult: (didPop, _) {
-        if (widget.enabled && !didPop) {
-          if (_holdsGesture || _isCancelling) {
-            setState(_resetGesture);
-          }
-          widget.onBack();
+        if (didPop || !intercept) return;
+        if (_holdsGesture || _isCancelling) {
+          setState(_resetGesture);
         }
+        widget.onBack();
       },
       child: content,
-    );
-  }
-
-  /// 未提供 [VenirePredictiveBackContainer.background] 时的原始树形，
-  /// 保证既有调用方（主 Feed、气泡、评论子页等）布局与挂载行为完全不变。
-  Widget _buildLegacy(BuildContext context, bool active, double p) {
-    if (!active) return widget.child;
-    final scheme = Theme.of(context).colorScheme;
-    final direction = _isEdgeLeft ? 1.0 : -1.0;
-    return Stack(
-      fit: StackFit.passthrough,
-      children: [
-        if (widget.showDestinationScrim)
-          Positioned.fill(
-            child: IgnorePointer(
-              child: ColoredBox(
-                color: scheme.onSurface.withValues(
-                  alpha: 0.18 * (1.0 - p * 0.5),
-                ),
-              ),
-            ),
-          ),
-        Transform.translate(
-          offset: Offset(direction * 12.0 * p, 0),
-          child: Transform.scale(
-            scale: 1.0 - 0.1 * p,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(32.0 * p),
-              child: widget.child,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

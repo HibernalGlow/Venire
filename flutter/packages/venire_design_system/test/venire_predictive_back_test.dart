@@ -174,22 +174,21 @@ void main() {
       required bool enabled,
       bool outerCanPop = true,
       bool interceptPopScope = true,
-    }) =>
-        MaterialApp(
-          home: PopScope(
-            canPop: outerCanPop,
-            child: VenirePredictiveBackContainer(
-              enabled: enabled,
-              interceptPopScope: interceptPopScope,
-              onBack: () => backs++,
-              child: ListView.builder(
-                itemCount: 60,
-                itemExtent: 50,
-                itemBuilder: (_, index) => Text('Row $index'),
-              ),
-            ),
+    }) => MaterialApp(
+      home: PopScope(
+        canPop: outerCanPop,
+        child: VenirePredictiveBackContainer(
+          enabled: enabled,
+          interceptPopScope: interceptPopScope,
+          onBack: () => backs++,
+          child: ListView.builder(
+            itemCount: 60,
+            itemExtent: 50,
+            itemBuilder: (_, index) => Text('Row $index'),
           ),
-        );
+        ),
+      ),
+    );
 
     await tester.pumpWidget(host(enabled: true));
     final list = find.byType(Scrollable);
@@ -224,9 +223,7 @@ void main() {
     expect(state.position.pixels, 500);
   });
 
-  testWidgets('提供 background 时目的地不随手势缩放且前景状态不重挂载', (
-    tester,
-  ) async {
+  testWidgets('提供 background 时目的地不随手势缩放且前景状态不重挂载', (tester) async {
     final fgKey = GlobalKey();
     await tester.pumpWidget(
       MaterialApp(
