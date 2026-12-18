@@ -8,6 +8,8 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:fushi_video_player/fushi_video_player.dart'
+    show timelineJumpMarkFraction;
 import 'package:venire_design_system/venire_design_system.dart';
 
 import 'package:venire_media_player/src/contracts/media_player_contracts.dart';
@@ -406,20 +408,26 @@ class VideoControlOverlay extends StatelessWidget {
           active: tracks.any((track) => track.selected),
           panelsOpen: panelsOpen,
           connectedPosition: position,
-          builder: (context, close) => _SubtitlePanel(
-            tracks: tracks,
-            labels: labels,
-            style: subtitleStyle ?? const VideoSubtitleStyle(),
-            onStyleChanged: onSubtitleStyleChanged,
-            onSelected: (id) {
-              close();
-              final chosen = onSubtitleSelected;
-              if (chosen != null) {
-                chosen(id);
-              } else {
-                controller.transport?.selectSubtitleTrack(id);
-              }
-            },
+          builder: (context, close) => ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) => _SubtitlePanel(
+              tracks: tracks,
+              labels: labels,
+              style: subtitleStyle ?? const VideoSubtitleStyle(),
+              onStyleChanged: onSubtitleStyleChanged,
+              subtitleDelay: controller.subtitleDelay,
+              onSubtitleDelayChanged: (delay) =>
+                  unawaited(controller.setSubtitleDelay(delay)),
+              onSelected: (id) {
+                close();
+                final chosen = onSubtitleSelected;
+                if (chosen != null) {
+                  chosen(id);
+                } else {
+                  controller.selectSubtitleTrack(id);
+                }
+              },
+            ),
           ),
         ),
       ),

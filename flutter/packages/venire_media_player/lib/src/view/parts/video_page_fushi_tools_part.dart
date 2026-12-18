@@ -30,37 +30,108 @@ extension _VideoPageFushiTools on _VideoPageSurfaceState {
     final back = controller.fushiReturnTarget;
     final forward = controller.fushiAdvanceTarget;
     final subtitle = controller.fushiPrimarySubtitleText;
+    final hasChapters = controller.snapshot.chapters.isNotEmpty;
     final action = await showVenireDialog<_FushiTool>(
       context: context,
       title: strings.fushiTools,
-      builder: (dialogContext) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (back != null)
-            M3EButton(
-              onPressed: () => Navigator.of(dialogContext).pop(_FushiTool.back),
-              child: Text(
-                strings.fushiJumpBack(position: formatVideoTime(back)),
+      builder: (dialogContext) => ListenableBuilder(
+        listenable: controller,
+        builder: (dialogContext, _) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            if (back != null)
+              M3EButton(
+                onPressed: () =>
+                    Navigator.of(dialogContext).pop(_FushiTool.back),
+                child: Text(
+                  strings.fushiJumpBack(position: formatVideoTime(back)),
+                ),
               ),
-            ),
-          if (forward != null)
-            M3EButton(
-              onPressed: () =>
-                  Navigator.of(dialogContext).pop(_FushiTool.forward),
-              child: Text(
-                strings.fushiJumpForward(position: formatVideoTime(forward)),
+            if (forward != null)
+              M3EButton(
+                onPressed: () =>
+                    Navigator.of(dialogContext).pop(_FushiTool.forward),
+                child: Text(
+                  strings.fushiJumpForward(position: formatVideoTime(forward)),
+                ),
               ),
+            if (hasChapters)
+              Row(
+                spacing: 8,
+                children: [
+                  Expanded(
+                    child: M3EButton(
+                      style: M3EButtonStyle.tonal,
+                      size: M3EButtonSize.xs,
+                      onPressed: () => Navigator.of(
+                        dialogContext,
+                      ).pop(_FushiTool.previousChapter),
+                      child: const Text('⏮ Chapter'),
+                    ),
+                  ),
+                  Expanded(
+                    child: M3EButton(
+                      style: M3EButtonStyle.tonal,
+                      size: M3EButtonSize.xs,
+                      onPressed: () => Navigator.of(
+                        dialogContext,
+                      ).pop(_FushiTool.nextChapter),
+                      child: const Text('Chapter ⏭'),
+                    ),
+                  ),
+                ],
+              ),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  'Sub ${controller.subtitleDelay.inMilliseconds >= 0 ? '+' : ''}${controller.subtitleDelay.inMilliseconds}ms',
+                  style: Theme.of(dialogContext).textTheme.labelMedium,
+                ),
+                M3EButton(
+                  style: M3EButtonStyle.tonal,
+                  size: M3EButtonSize.xs,
+                  onPressed: () => unawaited(
+                    controller.nudgeSubtitleDelay(
+                      const Duration(milliseconds: -100),
+                    ),
+                  ),
+                  child: const Text('-0.1s'),
+                ),
+                M3EButton(
+                  style: M3EButtonStyle.text,
+                  size: M3EButtonSize.xs,
+                  onPressed: () =>
+                      unawaited(controller.setSubtitleDelay(Duration.zero)),
+                  child: const Text('0'),
+                ),
+                M3EButton(
+                  style: M3EButtonStyle.tonal,
+                  size: M3EButtonSize.xs,
+                  onPressed: () => unawaited(
+                    controller.nudgeSubtitleDelay(
+                      const Duration(milliseconds: 100),
+                    ),
+                  ),
+                  child: const Text('+0.1s'),
+                ),
+              ],
             ),
-          if (subtitle != null) ...[
-            SelectableText(subtitle),
-            M3EButton(
-              onPressed: () => Navigator.of(dialogContext).pop(_FushiTool.copy),
-              child: Text(strings.fushiCopySubtitle),
-            ),
-          ] else
-            Text(strings.fushiNoSubtitle),
-        ],
+            if (subtitle != null) ...[
+              SelectableText(subtitle),
+              M3EButton(
+                onPressed: () =>
+                    Navigator.of(dialogContext).pop(_FushiTool.copy),
+                child: Text(strings.fushiCopySubtitle),
+              ),
+            ] else
+              Text(strings.fushiNoSubtitle),
+          ],
+        ),
       ),
     );
     if (!mounted || !widget.active || !identical(_controller, controller)) {
@@ -71,6 +142,10 @@ extension _VideoPageFushiTools on _VideoPageSurfaceState {
         await controller.returnFromFushiJump();
       case _FushiTool.forward:
         await controller.advanceFushiJump();
+      case _FushiTool.previousChapter:
+        await controller.previousChapter();
+      case _FushiTool.nextChapter:
+        await controller.nextChapter();
       case _FushiTool.copy:
         if (subtitle == null) return;
         await Clipboard.setData(ClipboardData(text: subtitle));
@@ -85,7 +160,7 @@ extension _VideoPageFushiTools on _VideoPageSurfaceState {
   }
 }
 
-enum _FushiTool { back, forward, copy }
+enum _FushiTool { back, forward, previousChapter, nextChapter, copy }
 
 class _FushiHoldSpeed extends StatefulWidget {
   const _FushiHoldSpeed({

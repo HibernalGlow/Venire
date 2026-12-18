@@ -141,6 +141,8 @@ class _SubtitlePanel extends StatelessWidget {
     required this.style,
     required this.onStyleChanged,
     required this.onSelected,
+    this.subtitleDelay = Duration.zero,
+    this.onSubtitleDelayChanged,
   });
 
   final List<VideoMediaTrack> tracks;
@@ -148,6 +150,19 @@ class _SubtitlePanel extends StatelessWidget {
   final VideoSubtitleStyle style;
   final ValueChanged<VideoSubtitleStyle>? onStyleChanged;
   final ValueChanged<String?> onSelected;
+  final Duration subtitleDelay;
+  final ValueChanged<Duration>? onSubtitleDelayChanged;
+
+  String _formatDelay(Duration delay) {
+    final ms = delay.inMilliseconds;
+    if (ms == 0) return '0 ms';
+    final sign = ms > 0 ? '+' : '-';
+    final absMs = ms.abs();
+    if (absMs >= 1000) {
+      return '$sign${(absMs / 1000).toStringAsFixed(1)} s';
+    }
+    return '$sign$absMs ms';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -177,6 +192,79 @@ class _SubtitlePanel extends StatelessWidget {
                 );
               },
             ),
+            if (onSubtitleDelayChanged != null) ...<Widget>[
+              const VenireDivider(height: 16),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      'Sub delay',
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                  ),
+                  Text(
+                    _formatDelay(subtitleDelay),
+                    key: const ValueKey('subtitle-delay-value'),
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: <Widget>[
+                  M3EButton(
+                    key: const ValueKey('subtitle-delay-minus-500'),
+                    style: M3EButtonStyle.tonal,
+                    size: M3EButtonSize.xs,
+                    onPressed: () => onSubtitleDelayChanged!(
+                      subtitleDelay - const Duration(milliseconds: 500),
+                    ),
+                    child: const Text('-0.5s'),
+                  ),
+                  M3EButton(
+                    key: const ValueKey('subtitle-delay-minus-100'),
+                    style: M3EButtonStyle.tonal,
+                    size: M3EButtonSize.xs,
+                    onPressed: () => onSubtitleDelayChanged!(
+                      subtitleDelay - const Duration(milliseconds: 100),
+                    ),
+                    child: const Text('-0.1s'),
+                  ),
+                  M3EButton(
+                    key: const ValueKey('subtitle-delay-reset'),
+                    style: M3EButtonStyle.text,
+                    size: M3EButtonSize.xs,
+                    onPressed: () => onSubtitleDelayChanged!(Duration.zero),
+                    child: const Text('0'),
+                  ),
+                  M3EButton(
+                    key: const ValueKey('subtitle-delay-plus-100'),
+                    style: M3EButtonStyle.tonal,
+                    size: M3EButtonSize.xs,
+                    onPressed: () => onSubtitleDelayChanged!(
+                      subtitleDelay + const Duration(milliseconds: 100),
+                    ),
+                    child: const Text('+0.1s'),
+                  ),
+                  M3EButton(
+                    key: const ValueKey('subtitle-delay-plus-500'),
+                    style: M3EButtonStyle.tonal,
+                    size: M3EButtonSize.xs,
+                    onPressed: () => onSubtitleDelayChanged!(
+                      subtitleDelay + const Duration(milliseconds: 500),
+                    ),
+                    child: const Text('+0.5s'),
+                  ),
+                ],
+              ),
+            ],
             if (onStyleChanged != null) ...<Widget>[
               const VenireDivider(height: 16),
               _LabeledSlider(

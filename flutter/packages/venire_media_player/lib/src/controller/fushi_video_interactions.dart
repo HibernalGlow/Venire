@@ -6,12 +6,39 @@ extension ReaderFushiInteractions on ReaderVideoController {
   Duration? get fushiReturnTarget => _jumpTime(_fushiJumps.history.backTarget);
   Duration? get fushiAdvanceTarget =>
       _jumpTime(_fushiJumps.history.forwardTarget);
+  bool get canReturnFromFushiJump => _fushiJumps.history.canGoBack;
+  bool get canAdvanceFushiJump => _fushiJumps.history.canGoForward;
+  int get fushiJumpBackCount => _fushiJumps.history.backEntries.length;
+  int get fushiJumpForwardCount => _fushiJumps.history.forwardEntries.length;
+  List<Duration> get fushiJumpBackTargets => _fushiJumps.history.backEntries
+      .map((e) => Duration(milliseconds: e.point))
+      .toList(growable: false);
+  List<Duration> get fushiJumpForwardTargets => _fushiJumps
+      .history
+      .forwardEntries
+      .map((e) => Duration(milliseconds: e.point))
+      .toList(growable: false);
+  bool get isFushiHoldSpeedActive => _fushiHoldOriginalRate != null;
 
   Duration? _jumpTime(int? point) =>
       point == null ? null : Duration(milliseconds: point);
 
   Future<void> returnFromFushiJump() => _fushiJumps.navigate(back: true);
   Future<void> advanceFushiJump() => _fushiJumps.navigate(back: false);
+
+  /// Performs a non-contiguous seek and records the departure into Fushi's
+  /// jump history when the Fushi backend is active.
+  Future<bool> jumpWithFushiHistory(
+    Duration target, {
+    JumpSource source = JumpSource.positionJump,
+  }) async {
+    final origin = snapshot.currentTime;
+    final landed = await seek(target);
+    if (landed && hasFushiTools) {
+      _fushiJumps.record(origin, target, source);
+    }
+    return landed;
+  }
 
   void beginFushiTimelineScrub() {
     if (hasFushiTools) _fushiJumps.beginScrub();

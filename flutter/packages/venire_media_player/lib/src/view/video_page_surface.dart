@@ -59,6 +59,7 @@ class VideoPageSurface extends StatefulWidget {
     this.onListEnded,
     this.onFullscreen,
     this.onActiveChanged,
+    this.onControllerChanged,
     this.onScreenshotTaken,
     this.onOpenPlaylist,
     this.onOpenHistory,
@@ -95,6 +96,7 @@ class VideoPageSurface extends StatefulWidget {
   final VoidCallback? onListEnded;
   final VoidCallback? onFullscreen;
   final ValueChanged<bool>? onActiveChanged;
+  final ValueChanged<ReaderVideoController?>? onControllerChanged;
   final ValueChanged<String>? onScreenshotTaken;
   final VoidCallback? onOpenPlaylist;
   final VoidCallback? onOpenHistory;
@@ -230,6 +232,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     _detachTracksListener(_transport);
     _controller = null;
     _transport = null;
+    widget.onControllerChanged?.call(null);
     if (mounted) setState(() {});
   }
 
@@ -329,7 +332,9 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     if (targetChanged ||
         backendChanged ||
         oldWidget.settings.hardwareDecode != widget.settings.hardwareDecode ||
-        oldWidget.settings.deinterlace != widget.settings.deinterlace) {
+        oldWidget.settings.deinterlace != widget.settings.deinterlace ||
+        oldWidget.settings.effectiveFushiProfile !=
+            widget.settings.effectiveFushiProfile) {
       _resetForNewTarget();
     }
     if (oldWidget.settings.controlsPinned != widget.settings.controlsPinned) {
@@ -501,9 +506,11 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     final previewClosed = _preview?.dispose();
     _hideTimer?.cancel();
     _releaseInactive();
+    final hadController = _controller != null;
     _controller?.removeListener(_onPlaybackChanged);
     if (!previousWasHandedOff) _controller?.dispose();
     _controller = null;
+    if (hadController) widget.onControllerChanged?.call(null);
     _controlsVisible = true;
     _transport = null;
     _preview = null;
@@ -640,6 +647,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     final controller = _controller;
     _releaseInactive();
     controller?.removeListener(_onPlaybackChanged);
+    if (controller != null) widget.onControllerChanged?.call(null);
     if (!_handedOff) controller?.dispose();
     final progressStore = widget.progressStore ?? _sharedProgressStore;
     final historyStore = widget.historyStore ?? _sharedHistoryStore;
@@ -730,6 +738,26 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     final controller = _controller;
     if (controller == null) return KeyEventResult.ignored;
     final key = event.logicalKey;
+    final altPressed = HardwareKeyboard.instance.isAltPressed;
+    if (altPressed && key == LogicalKeyboardKey.arrowLeft) {
+      if (controller.canReturnFromFushiJump) {
+        unawaited(controller.returnFromFushiJump());
+        _revealControls();
+        return KeyEventResult.handled;
+      }
+    }
+    if (altPressed && key == LogicalKeyboardKey.arrowRight) {
+      if (controller.canAdvanceFushiJump) {
+        unawaited(controller.advanceFushiJump());
+        _revealControls();
+        return KeyEventResult.handled;
+      }
+    }
+    if (key == LogicalKeyboardKey.backspace && controller.canReturnFromFushiJump) {
+      unawaited(controller.returnFromFushiJump());
+      _revealControls();
+      return KeyEventResult.handled;
+    }
     if (key == LogicalKeyboardKey.space || key == LogicalKeyboardKey.keyK) {
       unawaited(controller.togglePlay());
       _revealControls();
@@ -743,6 +771,26 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     if (key == LogicalKeyboardKey.arrowRight ||
         key == LogicalKeyboardKey.keyL) {
       unawaited(controller.seekForward());
+      _revealControls();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.comma) {
+      unawaited(controller.stepFrame(-1));
+      _revealControls();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.period) {
+      unawaited(controller.stepFrame(1));
+      _revealControls();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.bracketLeft) {
+      unawaited(controller.previousChapter());
+      _revealControls();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.bracketRight) {
+      unawaited(controller.nextChapter());
       _revealControls();
       return KeyEventResult.handled;
     }

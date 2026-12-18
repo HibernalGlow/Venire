@@ -216,6 +216,46 @@ class FushiMpvProfile {
   final bool dither;
   final bool enableAudioRecovery;
   final bool enablePlayableEndFix;
+
+  FushiMpvProfile copyWith({
+    bool? hardwareDecode,
+    bool? deinterlace,
+    bool? audioPitchCorrection,
+    bool? deband,
+    bool? dither,
+    bool? enableAudioRecovery,
+    bool? enablePlayableEndFix,
+  }) => FushiMpvProfile(
+    hardwareDecode: hardwareDecode ?? this.hardwareDecode,
+    deinterlace: deinterlace ?? this.deinterlace,
+    audioPitchCorrection: audioPitchCorrection ?? this.audioPitchCorrection,
+    deband: deband ?? this.deband,
+    dither: dither ?? this.dither,
+    enableAudioRecovery: enableAudioRecovery ?? this.enableAudioRecovery,
+    enablePlayableEndFix: enablePlayableEndFix ?? this.enablePlayableEndFix,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is FushiMpvProfile &&
+      other.hardwareDecode == hardwareDecode &&
+      other.deinterlace == deinterlace &&
+      other.audioPitchCorrection == audioPitchCorrection &&
+      other.deband == deband &&
+      other.dither == dither &&
+      other.enableAudioRecovery == enableAudioRecovery &&
+      other.enablePlayableEndFix == enablePlayableEndFix;
+
+  @override
+  int get hashCode => Object.hash(
+    hardwareDecode,
+    deinterlace,
+    audioPitchCorrection,
+    deband,
+    dither,
+    enableAudioRecovery,
+    enablePlayableEndFix,
+  );
 }
 
 /// Default concrete [FushiMediaAdapter] powering Venire & Rossi shared playback with
@@ -264,6 +304,8 @@ MediaPlayerBackend resolveMediaPlayerBackend({
   MediaPlayerBackendKind kind = MediaPlayerBackendKind.rossi,
   bool hardwareDecode = true,
   bool deinterlace = false,
+  FushiMpvProfile? fushiProfile,
+  MediaResumeMode resumeMode = MediaResumeMode.all,
   FushiMediaAdapter? liveFushiAdapter,
 }) {
   switch (kind) {
@@ -279,10 +321,22 @@ MediaPlayerBackend resolveMediaPlayerBackend({
       final registered =
           liveFushiAdapter ?? FushiMediaHostRegistry.instance.liveHostAdapter;
       if (registered != null) return registered;
+      final profile =
+          fushiProfile ??
+          FushiMpvProfile(
+            hardwareDecode: hardwareDecode,
+            deinterlace: deinterlace,
+          );
       return FushiExtractedMediaBackend(
+        resumeMode: resumeMode,
         options: FushiStandaloneMpvOptions(
-          hardwareDecode: hardwareDecode,
-          deinterlace: deinterlace,
+          hardwareDecode: profile.hardwareDecode,
+          deinterlace: profile.deinterlace,
+          audioPitchCorrection: profile.audioPitchCorrection,
+          deband: profile.deband,
+          dither: profile.dither,
+          enableAudioRecovery: profile.enableAudioRecovery,
+          enablePlayableEndFix: profile.enablePlayableEndFix,
         ),
       );
     case MediaPlayerBackendKind.webview:

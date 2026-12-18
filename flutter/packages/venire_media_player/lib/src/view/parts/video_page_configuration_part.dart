@@ -157,6 +157,8 @@ extension _VideoPageLifecycle on _VideoPageSurfaceState {
                   kind: activeBackendKind,
                   hardwareDecode: settings.hardwareDecode,
                   deinterlace: settings.deinterlace,
+                  fushiProfile: settings.effectiveFushiProfile,
+                  resumeMode: settings.resumeMode,
                 );
       if (backend is MpvMediaPlayerBackend ||
           backend is FushiExtractedMediaBackend ||
@@ -203,6 +205,7 @@ extension _VideoPageLifecycle on _VideoPageSurfaceState {
       controller.addListener(_onPlaybackChanged);
       _syncControlsState(controller);
       if (_isPlaybackActive) _claimActive();
+      widget.onControllerChanged?.call(controller);
       _updateState(() {});
 
       final resolved = await _resolvePlayablePath(
@@ -214,6 +217,7 @@ extension _VideoPageLifecycle on _VideoPageSurfaceState {
         if (handedController != null) {
           _controller = null;
           _transport = null;
+          widget.onControllerChanged?.call(null);
           _releaseInactive();
           controller.removeListener(_onPlaybackChanged);
           _detachTracksListener(transport);
@@ -252,6 +256,8 @@ extension _VideoPageLifecycle on _VideoPageSurfaceState {
       final Duration? resumeAt;
       if (switchSnapshot != null) {
         resumeAt = switchSnapshot.currentTime;
+      } else if (saved != null && !settings.resumeMode.appliesTo(saved.duration)) {
+        resumeAt = null;
       } else if (activeBackendKind == MediaPlayerBackendKind.fushi &&
           saved != null) {
         final resumeMs = resolveEpisodeStart(
@@ -379,6 +385,8 @@ class VideoPageSettings {
     this.deinterlace = false,
     this.reduceMotion = false,
     this.playerBackend = MediaPlayerBackendKind.rossi,
+    this.fushiProfile,
+    this.resumeMode = MediaResumeMode.all,
   });
 
   final bool autoplay;
@@ -393,4 +401,13 @@ class VideoPageSettings {
   final bool deinterlace;
   final bool reduceMotion;
   final MediaPlayerBackendKind playerBackend;
+  final FushiMpvProfile? fushiProfile;
+  final MediaResumeMode resumeMode;
+
+  FushiMpvProfile get effectiveFushiProfile =>
+      fushiProfile ??
+      FushiMpvProfile(
+        hardwareDecode: hardwareDecode,
+        deinterlace: deinterlace,
+      );
 }
