@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/HibernalGlow/Venire/compare/venire-v1.1.0...venire-v1.1.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **android:** 打包 Ptilo UniFFI 公共绑定 ([362f894](https://github.com/HibernalGlow/Venire/commit/362f894dc2030ab4a7e3d5f58b99344e3d7862ec))
+
 ## 1.1.0 (2026-12-17)
 
 - **网页与阅读器**　Rossi 和 Ptilo 支持从选中文本打开内嵌浏览器。Ptilo 可将网页扫描到的媒体交给 Rossi 阅读器打开。
