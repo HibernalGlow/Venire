@@ -136,6 +136,24 @@ void main() {
             (advanced['state'] as Map)['statuses'],
             containsPair(firstIds.first, 'read'),
           );
+          await selected.disconnect();
+          await selected.connect();
+          final undo = await client.quickReviewUndoRust();
+          expect(undo['undone'], isTrue);
+          expect(undo['currentBatch'], first['currentBatch']);
+          expect(undo['canGoNextSavedBatch'], isTrue);
+          final restored = await client.loadQuickReviewStateRust();
+          expect(undo['state'], restored['state']);
+          final statuses = (restored['state'] as Map)['statuses'] as Map;
+          for (final id in firstIds) {
+            expect(statuses[id], 'unread');
+          }
+          expect(statuses['${oldest + batchItems}'], 'read');
+          expect(
+            (await client.quickReviewAdvanceRust())['currentBatch'],
+            next['currentBatch'],
+          );
+          expect((await client.quickReviewUndoRust())['undone'], isFalse);
           expect(fallback.invocations, 0);
         },
         skip: (Platform.environment['PTILO_RUST_DB_PATH'] ?? '').isEmpty

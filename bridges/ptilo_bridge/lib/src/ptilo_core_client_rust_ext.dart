@@ -565,8 +565,13 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
     'refresh': refresh,
   });
 
-  Future<Map<String, Object?>> quickReviewAdvanceRust({int accountId = 0}) =>
-      _invokeDataMap('quick_review.advance', {'accountId': accountId});
+  Future<Map<String, Object?>> quickReviewAdvanceRust({
+    int accountId = 0,
+    String? undoFromBatchId,
+  }) => _invokeDataMap('quick_review.advance', {
+    'accountId': accountId,
+    if (undoFromBatchId != null) 'undoFromBatchId': undoFromBatchId,
+  });
 
   Future<Map<String, Object?>> quickReviewStartBatchRust({
     int accountId = 0,
@@ -604,7 +609,10 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
       _invokeDataMap('quick_review.mark_batch_read', {'accountId': accountId});
 
   Future<Map<String, Object?>> quickReviewUndoRust({int accountId = 0}) =>
-      _invokeDataMap('quick_review.undo', {'accountId': accountId});
+      _invokeDataMap('quick_review.undo', {
+        'accountId': accountId,
+        'includeState': true,
+      });
 
   Future<Map<String, Object?>> quickReviewSaveViewportRust({
     int accountId = 0,
