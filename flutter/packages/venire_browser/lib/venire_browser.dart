@@ -281,6 +281,7 @@ class _VenireBrowserState extends State<VenireBrowser> {
         OtobanMediaCollection(
           pageUri: selection.pageUri,
           pageTitle: selection.pageTitle,
+          downloadOnSend: selection.downloadOnSend,
           referer: selection.referer,
           items: items,
         ),

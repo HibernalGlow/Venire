@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:otoban_browser/otoban_browser.dart';
 import 'package:venire_browser/venire_browser.dart';
 
@@ -59,7 +59,8 @@ void main() {
   });
 
   final page = Uri.parse('https://example.org/');
-  OtobanMediaCollection selection() => OtobanMediaCollection(
+  OtobanMediaCollection selection({bool save = false}) => OtobanMediaCollection(
+    downloadOnSend: save,
     pageUri: page,
     pageTitle: 'Page',
     items: [
@@ -95,6 +96,8 @@ void main() {
       ),
     );
     Widget host(int generation, {bool left = true}) => MaterialApp(
+      // ignore: deprecated_member_use
+      builder: (_, child) => MaterialUiCompatibilityBridge(child: child!),
       home: Scaffold(
         body: Row(
           children: [if (left) panel('left', 1), panel('right', generation)],
@@ -123,11 +126,12 @@ void main() {
     final afterDispose = selection();
     left.onSendToReader(afterDispose);
     expect(afterDispose.isReleased, isTrue);
-    final picked = selection();
+    final picked = selection(save: true);
     right.onSendToReader(picked);
     await tester.pumpAndSettle();
     expect(picked.isReleased, isTrue);
     expect(sent.keys, ['right']);
+    expect(sent['right']!.downloadOnSend, isTrue);
     expect(sent['right']!.items.map((item) => item.headers['Cookie']), [
       'path=/a',
       'path=/b',

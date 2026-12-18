@@ -96,6 +96,12 @@ class TranslationsEnUs extends Translations with BaseTranslations<AppLocale, Tra
 	@override String get scanMediaVideosFilter => 'Videos';
 	@override String get scanMediaSelectAll => 'Select all';
 	@override String get scanMediaClearSelection => 'Clear';
+	@override String get scanMediaArticleFilter => 'Article';
+	@override String get scanMediaOutsideFilter => 'Outside article';
+	@override String get scanMediaUnknownFilter => 'Uncertain';
+	@override String get scanMediaInvertSelection => 'Invert';
+	@override String get scanMediaRangeHint => 'Tap the first item, then long-press or Shift-click the last to select or clear a range.';
+	@override String get downloadOnSend => 'Start downloading when sending';
 	@override String get sendToReader => 'Send to Reader';
 	@override String get skippedUnsupportedNotice => 'Excluded unsupported streams that cannot be sent directly to Reader';
 	@override String get rejectedReasonBlob => 'blob: URLs are bound to the in-page session and cannot be sent directly';
@@ -131,6 +137,10 @@ class TranslationsEnUs extends Translations with BaseTranslations<AppLocale, Tra
 	@override String get errorGenericBody => 'An error occurred while loading this page.';
 	@override String get errorDetailsShow => 'Show technical details';
 	@override String get errorDetailsHide => 'Hide technical details';
+	@override String get readerModeFailed => 'Could not switch reader mode. Try again.';
+	@override String get readerModeTimeout => 'Reader mode timed out. Try again.';
+	@override String get webMediaSaved => 'Web media downloaded';
+	@override String get webMediaSaveFailed => 'Some or all downloads failed. Retry in the reader.';
 }
 
 /// The flat map containing all translations for locale <en-US>.
@@ -198,6 +208,12 @@ extension on TranslationsEnUs {
 			'scanMediaVideosFilter' => 'Videos',
 			'scanMediaSelectAll' => 'Select all',
 			'scanMediaClearSelection' => 'Clear',
+			'scanMediaArticleFilter' => 'Article',
+			'scanMediaOutsideFilter' => 'Outside article',
+			'scanMediaUnknownFilter' => 'Uncertain',
+			'scanMediaInvertSelection' => 'Invert',
+			'scanMediaRangeHint' => 'Tap the first item, then long-press or Shift-click the last to select or clear a range.',
+			'downloadOnSend' => 'Start downloading when sending',
 			'sendToReader' => 'Send to Reader',
 			'skippedUnsupportedNotice' => 'Excluded unsupported streams that cannot be sent directly to Reader',
 			'rejectedReasonBlob' => 'blob: URLs are bound to the in-page session and cannot be sent directly',
@@ -233,6 +249,10 @@ extension on TranslationsEnUs {
 			'errorGenericBody' => 'An error occurred while loading this page.',
 			'errorDetailsShow' => 'Show technical details',
 			'errorDetailsHide' => 'Hide technical details',
+			'readerModeFailed' => 'Could not switch reader mode. Try again.',
+			'readerModeTimeout' => 'Reader mode timed out. Try again.',
+			'webMediaSaved' => 'Web media downloaded',
+			'webMediaSaveFailed' => 'Some or all downloads failed. Retry in the reader.',
 			_ => null,
 		};
 	}

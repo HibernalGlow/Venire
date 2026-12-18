@@ -12,6 +12,11 @@ Translations _translations(BuildContext context) =>
 String browserLabel(BuildContext context) =>
     _translations(context).browserTitle;
 
+String browserDownloadResult(BuildContext context, {required bool success}) {
+  final strings = _translations(context);
+  return success ? strings.webMediaSaved : strings.webMediaSaveFailed;
+}
+
 OtobanBrowserStrings browserStrings(BuildContext context) {
   final strings = _translations(context);
   return OtobanBrowserStrings(
@@ -62,6 +67,8 @@ OtobanBrowserStrings browserStrings(BuildContext context) {
     readerModeEnter: strings.readerModeEnter,
     readerModeExit: strings.readerModeExit,
     readerModeEmpty: strings.readerModeEmpty,
+    readerModeFailed: strings.readerModeFailed,
+    readerModeTimeout: strings.readerModeTimeout,
     scanMedia: strings.scanMedia,
     scanMediaRunning: strings.scanMediaRunning,
     scanMediaTitle: strings.scanMediaTitle,
@@ -72,6 +79,12 @@ OtobanBrowserStrings browserStrings(BuildContext context) {
     scanMediaVideosFilter: strings.scanMediaVideosFilter,
     scanMediaSelectAll: strings.scanMediaSelectAll,
     scanMediaClearSelection: strings.scanMediaClearSelection,
+    scanMediaArticleFilter: strings.scanMediaArticleFilter,
+    scanMediaOutsideFilter: strings.scanMediaOutsideFilter,
+    scanMediaUnknownFilter: strings.scanMediaUnknownFilter,
+    scanMediaInvertSelection: strings.scanMediaInvertSelection,
+    scanMediaRangeHint: strings.scanMediaRangeHint,
+    downloadOnSend: strings.downloadOnSend,
     sendToReader: strings.sendToReader,
     skippedUnsupportedNotice: strings.skippedUnsupportedNotice,
     rejectedReasonBlob: strings.rejectedReasonBlob,

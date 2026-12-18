@@ -213,6 +213,24 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	/// zh-CN: '清空'
 	String get scanMediaClearSelection => '清空';
 
+	/// zh-CN: '正文'
+	String get scanMediaArticleFilter => '正文';
+
+	/// zh-CN: '非正文'
+	String get scanMediaOutsideFilter => '非正文';
+
+	/// zh-CN: '未确定'
+	String get scanMediaUnknownFilter => '未确定';
+
+	/// zh-CN: '反选'
+	String get scanMediaInvertSelection => '反选';
+
+	/// zh-CN: '点按首项，再长按或按住 Shift 点击末项，即可成组选中或取消。'
+	String get scanMediaRangeHint => '点按首项，再长按或按住 Shift 点击末项，即可成组选中或取消。';
+
+	/// zh-CN: '发送同时开始下载'
+	String get downloadOnSend => '发送同时开始下载';
+
 	/// zh-CN: '发送到阅读器'
 	String get sendToReader => '发送到阅读器';
 
@@ -317,6 +335,18 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 
 	/// zh-CN: '隐藏技术详情'
 	String get errorDetailsHide => '隐藏技术详情';
+
+	/// zh-CN: '切换阅读模式失败，请重试'
+	String get readerModeFailed => '切换阅读模式失败，请重试';
+
+	/// zh-CN: '阅读模式加载超时，请重试'
+	String get readerModeTimeout => '阅读模式加载超时，请重试';
+
+	/// zh-CN: '网页媒体已下载'
+	String get webMediaSaved => '网页媒体已下载';
+
+	/// zh-CN: '部分或全部网页媒体下载失败，请在阅读器中重试'
+	String get webMediaSaveFailed => '部分或全部网页媒体下载失败，请在阅读器中重试';
 }
 
 /// The flat map containing all translations for locale <zh-CN>.
@@ -384,6 +414,12 @@ extension on Translations {
 			'scanMediaVideosFilter' => '视频',
 			'scanMediaSelectAll' => '全选',
 			'scanMediaClearSelection' => '清空',
+			'scanMediaArticleFilter' => '正文',
+			'scanMediaOutsideFilter' => '非正文',
+			'scanMediaUnknownFilter' => '未确定',
+			'scanMediaInvertSelection' => '反选',
+			'scanMediaRangeHint' => '点按首项，再长按或按住 Shift 点击末项，即可成组选中或取消。',
+			'downloadOnSend' => '发送同时开始下载',
 			'sendToReader' => '发送到阅读器',
 			'skippedUnsupportedNotice' => '已排除无法直接发送到阅读器的媒体流',
 			'rejectedReasonBlob' => 'blob: 地址仅在当前网页有效，无法直接发送',
@@ -419,6 +455,10 @@ extension on Translations {
 			'errorGenericBody' => '加载页面时发生错误，请重试。',
 			'errorDetailsShow' => '显示技术详情',
 			'errorDetailsHide' => '隐藏技术详情',
+			'readerModeFailed' => '切换阅读模式失败，请重试',
+			'readerModeTimeout' => '阅读模式加载超时，请重试',
+			'webMediaSaved' => '网页媒体已下载',
+			'webMediaSaveFailed' => '部分或全部网页媒体下载失败，请在阅读器中重试',
 			_ => null,
 		};
 	}
