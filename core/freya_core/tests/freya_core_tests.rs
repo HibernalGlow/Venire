@@ -3,12 +3,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use freya_core::{
-    FREYA_DATA_LAYOUT_VERSION, FreyaError, FreyaLayout, FreyaPlatform, FreyaProjectPrepareRequest,
-    FreyaStatus, PROJECT_PTILO, PROJECT_ROSSI, PROJECT_VENIRE, PTILO_TARGET_DATA_VERSION,
-    PTILO_TARGET_SCHEMA_VERSION, ROSSI_TARGET_DATA_VERSION, ROSSI_TARGET_SCHEMA_VERSION,
-    breeze_support_root, ensure_root_skeleton, ensure_venire_project, inspect_rossi_project,
-    load_manifest, prepare_ptilo_project, prepare_rossi_project, probe_storage_capabilities,
-    resolve_host_root,
+    AndroidMediaStoreCollection, FREYA_DATA_LAYOUT_VERSION, FreyaError, FreyaLayout, FreyaPlatform,
+    FreyaProjectPrepareRequest, FreyaStatus, PROJECT_PTILO, PROJECT_ROSSI, PROJECT_VENIRE,
+    PTILO_TARGET_DATA_VERSION, PTILO_TARGET_SCHEMA_VERSION, ROSSI_TARGET_DATA_VERSION,
+    ROSSI_TARGET_SCHEMA_VERSION, breeze_support_root, ensure_root_skeleton, ensure_venire_project,
+    inspect_rossi_project, load_manifest, prepare_ptilo_project, prepare_rossi_project,
+    probe_storage_capabilities, resolve_android_mediastore_relative_path,
+    resolve_default_downloads_root, resolve_host_root,
 };
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
@@ -507,4 +508,70 @@ fn ptilo_dictionary_and_agent_ops_paths_are_isolated_from_ptilo_rust_db() {
         layout.ptilo_agent_ops_db_path(),
         layout.ptilo_rust_db_path()
     );
+}
+
+#[test]
+fn resolves_visible_default_downloads_root_and_android_mediastore_targets() {
+    let mut env = BTreeMap::new();
+    env.insert("HOME".into(), "/Users/tester".into());
+    env.insert("USERPROFILE".into(), r"C:\Users\tester".into());
+
+    assert_eq!(
+        resolve_default_downloads_root(FreyaPlatform::MacOS, &env, None).unwrap(),
+        PathBuf::from("/Users/tester/Downloads/Freya")
+    );
+    assert_eq!(
+        resolve_default_downloads_root(FreyaPlatform::Linux, &env, None).unwrap(),
+        PathBuf::from("/Users/tester/Downloads/Freya")
+    );
+    assert_eq!(
+        resolve_default_downloads_root(FreyaPlatform::Windows, &env, None).unwrap(),
+        PathBuf::from(r"C:\Users\tester\Downloads\Freya")
+    );
+    assert_eq!(
+        resolve_default_downloads_root(FreyaPlatform::Android, &env, None).unwrap(),
+        PathBuf::from("/storage/emulated/0/Download/Freya")
+    );
+    assert_eq!(
+        resolve_default_downloads_root(
+            FreyaPlatform::MacOS,
+            &env,
+            Some(Path::new("/Volumes/External/MyArt"))
+        )
+        .unwrap(),
+        PathBuf::from("/Volumes/External/MyArt")
+    );
+
+    env.insert("FREYA_DOWNLOADS_ROOT".into(), "/mnt/nas/FreyaArt".into());
+    assert_eq!(
+        resolve_default_downloads_root(FreyaPlatform::Linux, &env, None).unwrap(),
+        PathBuf::from("/mnt/nas/FreyaArt")
+    );
+
+    let img = resolve_android_mediastore_relative_path("image", "ptilo", false);
+    assert_eq!(img.collection, AndroidMediaStoreCollection::Pictures);
+    assert_eq!(img.relative_path, "Pictures/Freya/ptilo");
+
+    let vid = resolve_android_mediastore_relative_path("video", "ptilo", false);
+    assert_eq!(vid.collection, AndroidMediaStoreCollection::Movies);
+    assert_eq!(vid.relative_path, "Movies/Freya/ptilo");
+
+    let doc = resolve_android_mediastore_relative_path("document", "rossi", false);
+    assert_eq!(doc.collection, AndroidMediaStoreCollection::Downloads);
+    assert_eq!(doc.relative_path, "Download/Freya/rossi");
+
+    let unified = resolve_android_mediastore_relative_path("image", "ptilo", true);
+    assert_eq!(unified.collection, AndroidMediaStoreCollection::Downloads);
+    assert_eq!(unified.relative_path, "Download/Freya/ptilo");
+
+    let layout = FreyaLayout::new("/Users/tester/.freya");
+    assert_eq!(
+        layout.shared_download_roots_path(),
+        PathBuf::from("/Users/tester/.freya/shared/metadata/download_roots.json")
+    );
+    assert_eq!(
+        layout.nomedia_policy_path(),
+        PathBuf::from("/Users/tester/.freya/shared/metadata/nomedia_policy.json")
+    );
+    assert_eq!(layout.protected_nomedia_dirs().len(), 5);
 }

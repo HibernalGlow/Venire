@@ -96,6 +96,9 @@ final class PtiloBackendRoutingConfig {
           'tags.translate_batch',
           'tags.resolve_for_remote',
           'tags.archive.observed_list',
+          'download.roots',
+          'download.migration',
+          'download.nomedia',
         },
         fallbackToKotlinOnRustError: false,
       );

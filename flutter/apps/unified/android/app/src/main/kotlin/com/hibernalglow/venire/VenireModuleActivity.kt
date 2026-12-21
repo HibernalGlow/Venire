@@ -27,6 +27,7 @@ abstract class VenireModuleActivity : FlutterActivity() {
     protected open val entryModuleId: String? get() = moduleId
 
     private val rossiFilePicker by lazy { RossiFilePickerHost(this) }
+    private val freyaStorageBridge by lazy { FreyaStorageBridge(this) }
     private var ptiloRefreshRateHost: PtiloRefreshRateHost? = null
 
     override fun provideFlutterEngine(context: Context): FlutterEngine {
@@ -45,6 +46,7 @@ abstract class VenireModuleActivity : FlutterActivity() {
         ptiloRefreshRateHost = PtiloRefreshRateHost(this, flutterEngine.dartExecutor.binaryMessenger)
         venireApp.ptiloBridgeHost.attachTo(flutterEngine)
         rossiFilePicker.attachTo(flutterEngine)
+        freyaStorageBridge.attachTo(flutterEngine)
         PtiloFileOpenHost(this).attachTo(flutterEngine)
         MlKitTranslationHost().attachTo(flutterEngine)
         venireApp.freyaStoreHost.attachTo(flutterEngine)
@@ -101,6 +103,7 @@ abstract class VenireModuleActivity : FlutterActivity() {
     @Deprecated("Flutter embedding still routes picker results through onActivityResult")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
         if (rossiFilePicker.onActivityResult(requestCode, resultCode, data)) return
+        if (freyaStorageBridge.onActivityResult(requestCode, resultCode, data)) return
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
     }

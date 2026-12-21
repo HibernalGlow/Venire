@@ -11,6 +11,7 @@ use std::io;
 use thiserror::Error;
 
 pub const FREYA_DIR_NAME: &str = ".freya";
+pub const FREYA_VISIBLE_DOWNLOADS_DIR_NAME: &str = "Freya";
 pub const FREYA_PRODUCT_NAME: &str = "Freya";
 pub const FREYA_DATA_LAYOUT_VERSION: u32 = 1;
 
@@ -73,8 +74,10 @@ pub use migration::{
     inspect_rossi_project, prepare_ptilo_project, prepare_rossi_project,
 };
 pub use paths::{
-    FreyaLayout, FreyaPlatform, breeze_support_root, ensure_root_skeleton, legacy_ptilo_app_roots,
-    legacy_rossi_app_roots, legacy_v1_freya_root, resolve_host_root,
+    AndroidMediaStoreCollection, AndroidMediaStoreTarget, FreyaLayout, FreyaPlatform,
+    breeze_support_root, ensure_root_skeleton, legacy_ptilo_app_roots, legacy_rossi_app_roots,
+    legacy_v1_freya_root, resolve_android_mediastore_relative_path, resolve_default_downloads_root,
+    resolve_host_root,
 };
 pub use probe::{
     SqliteJournalStrategy, StorageCapabilities, apply_sqlite_journal_pragmas,

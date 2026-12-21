@@ -1516,3 +1516,80 @@ entries:
       - vendor/rossi/docs/fushi-reader-evaluation.md
       - vendor/rossi/rust/gpu_present/src/enhance.rs
     note: P1/P2 GPU 采样、灰度 ICC、超分门控与零截图仿真卷页规划，待后续实施。
+
+  # ---------- Freya 可见下载域、多根目录注册表、迁移引擎与 .nomedia 管理 ----------
+  - id: data.freya.visible_downloads_dual_domain
+    capability: shared-data
+    requirement: 双域存储分离与平台可见下载根目录
+    design: null
+    owner: root
+    status: unknown
+    sources:
+      - openspec/changes/freya-visible-downloads-and-media-visibility/specs/shared-data/spec.md
+      - core/freya_core/src/paths.rs
+      - flutter/apps/unified/android/app/src/main/kotlin/com/hibernalglow/venire/FreyaStorageBridge.kt
+      - flutter/packages/venire_settings_kit/lib/src/freya_platform_storage_bridge.dart
+      - vendor/ptilo/flutter/lib/features/downloads/ptilo_download_storage_panel.dart
+    evidence:
+      rust: core/freya_core/tests/freya_core_tests.rs
+      widget_test: vendor/ptilo/flutter/test/settings/ptilo_download_storage_panel_test.dart
+    note: Rust 平台默认可见下载目录、Android Kotlin 原生 MediaStore/SAF 桥接、Flutter MethodChannel 客户端及下载设置面板均已落地并通过静态分析；待 Android APK 构建与真机验证。
+
+  - id: data.freya.download_roots_registry
+    capability: shared-data
+    requirement: 下载根目录注册表与跨根目录历史资产解析
+    design: null
+    owner: root
+    status: verified
+    sources:
+      - openspec/changes/freya-visible-downloads-and-media-visibility/specs/shared-data/spec.md
+      - core/freya_download_core/src/roots.rs
+      - core/freya_download_core/src/index.rs
+      - vendor/ptilo/rust/crates/ptilo-engine/src/service/download_roots_rpc.rs
+      - bridges/ptilo_bridge/lib/src/ptilo_core_client_download_roots_ext.dart
+      - vendor/ptilo/flutter/lib/features/downloads/ptilo_download_storage_panel.dart
+    evidence:
+      rust: core/freya_download_core/src/visible_downloads_tests.rs
+      rpc: vendor/ptilo/rust/crates/ptilo-engine/src/service/download_roots_rpc.rs
+      dart: bridges/ptilo_bridge/test/ptilo_download_roots_bridge_test.dart
+      widget_test: vendor/ptilo/flutter/test/settings/ptilo_download_storage_panel_test.dart
+    note: download_roots.json 原子持久化、多根目录切换、SAF tree_uri 校验、SharedAssetEntry 跨根目录解析、ptilo-engine RPC、ptilo_bridge Dart 强类型客户端均已实测通过；Flutter 设置面板已接入并通过 dart analyze。
+
+  - id: feature.freya.download_migration_engine
+    capability: shared-data
+    requirement: 下载交付模式切换与可续传一键迁移
+    design: null
+    owner: root
+    status: verified
+    sources:
+      - openspec/changes/freya-visible-downloads-and-media-visibility/specs/shared-data/spec.md
+      - core/freya_download_core/src/migration.rs
+      - vendor/ptilo/rust/crates/ptilo-engine/src/service/download_roots_rpc.rs
+      - bridges/ptilo_bridge/lib/src/ptilo_core_client_download_roots_ext.dart
+      - vendor/ptilo/flutter/lib/features/downloads/ptilo_download_migration_wizard_dialog.dart
+    evidence:
+      rust: core/freya_download_core/src/visible_downloads_tests.rs
+      rpc: vendor/ptilo/rust/crates/ptilo-engine/src/service/download_roots_rpc.rs
+      dart: bridges/ptilo_bridge/test/ptilo_download_roots_bridge_test.dart
+      widget_test: vendor/ptilo/flutter/test/settings/ptilo_download_storage_panel_test.dart
+    note: DirectVisible / PrivateWithOneWayPublish 模式切换、dry-run 预览、原子拷贝大小校验、索引重写、checkpoint 断点续传、Rust RPC 与 Dart 桥接均已实测通过；一键迁移向导弹窗已接入设置页并通过 dart analyze。
+
+  - id: feature.freya.android_nomedia_manager
+    capability: shared-data
+    requirement: Android `.nomedia` 媒体可见性统一管理
+    design: null
+    owner: root
+    status: unknown
+    sources:
+      - openspec/changes/freya-visible-downloads-and-media-visibility/specs/shared-data/spec.md
+      - core/freya_download_core/src/nomedia.rs
+      - vendor/ptilo/rust/crates/ptilo-engine/src/service/download_roots_rpc.rs
+      - flutter/apps/unified/android/app/src/main/kotlin/com/hibernalglow/venire/FreyaStorageBridge.kt
+      - flutter/packages/venire_settings_kit/lib/src/freya_platform_storage_bridge.dart
+      - vendor/ptilo/flutter/lib/features/downloads/ptilo_download_storage_panel.dart
+    evidence:
+      rust: core/freya_download_core/src/visible_downloads_tests.rs
+      rpc: vendor/ptilo/rust/crates/ptilo-engine/src/service/download_roots_rpc.rs
+      dart: bridges/ptilo_bridge/test/ptilo_download_roots_bridge_test.dart
+      widget_test: vendor/ptilo/flutter/test/settings/ptilo_download_storage_panel_test.dart
+    note: 内部目录受保护锁定巡检、下载目录 .nomedia 开关、needs_media_rescan 信号、Android MediaScannerConnection 桥接及 Flutter 相册可见性面板已落地并通过 Rust/Dart 侧验证；Android 真机媒体库刷新待实测。

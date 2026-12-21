@@ -2,7 +2,10 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
-use crate::{DEFAULT_ANDROID_EXTERNAL_ROOT, FREYA_DIR_NAME, FreyaError, PROJECT_PTILO};
+use crate::{
+    DEFAULT_ANDROID_EXTERNAL_ROOT, FREYA_DIR_NAME, FREYA_VISIBLE_DOWNLOADS_DIR_NAME, FreyaError,
+    PROJECT_PTILO,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FreyaPlatform {
@@ -151,6 +154,131 @@ pub fn resolve_host_root(
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AndroidMediaStoreCollection {
+    Pictures,
+    Movies,
+    Downloads,
+}
+
+impl AndroidMediaStoreCollection {
+    pub fn root_folder(&self) -> &'static str {
+        match self {
+            Self::Pictures => "Pictures",
+            Self::Movies => "Movies",
+            Self::Downloads => "Download",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AndroidMediaStoreTarget {
+    pub collection: AndroidMediaStoreCollection,
+    pub relative_path: String,
+}
+
+/// Resolves the Android 10+ Scoped Storage MediaStore collection and `RELATIVE_PATH`
+/// without requiring legacy `WRITE_EXTERNAL_STORAGE`:
+/// - Default mode (`unified_downloads == false`):
+///   - `image` / `animation` -> `Pictures/Freya/<app>`
+///   - `video` -> `Movies/Freya/<app>`
+///   - `archive` / `document` / `audio` / other -> `Download/Freya/<app>`
+/// - Unified mode (`unified_downloads == true`):
+///   - All media types -> `Download/Freya/<app>`
+pub fn resolve_android_mediastore_relative_path(
+    media_kind: &str,
+    app_name: &str,
+    unified_downloads: bool,
+) -> AndroidMediaStoreTarget {
+    let collection = if unified_downloads {
+        AndroidMediaStoreCollection::Downloads
+    } else {
+        match media_kind.trim().to_ascii_lowercase().as_str() {
+            "image" | "animation" | "ugoira" => AndroidMediaStoreCollection::Pictures,
+            "video" => AndroidMediaStoreCollection::Movies,
+            _ => AndroidMediaStoreCollection::Downloads,
+        }
+    };
+    let app_seg = sanitize_segment(app_name);
+    let relative_path = if app_seg == "unknown" || app_seg == "invalid" {
+        format!(
+            "{}/{}",
+            collection.root_folder(),
+            FREYA_VISIBLE_DOWNLOADS_DIR_NAME
+        )
+    } else {
+        format!(
+            "{}/{}/{}",
+            collection.root_folder(),
+            FREYA_VISIBLE_DOWNLOADS_DIR_NAME,
+            app_seg
+        )
+    };
+    AndroidMediaStoreTarget {
+        collection,
+        relative_path,
+    }
+}
+
+/// Resolves the default visible user downloads root (`Freya/`, without a leading dot):
+/// - Explicit `override_root` or `FREYA_DOWNLOADS_ROOT` env var takes precedence
+/// - macOS / Linux: `$HOME/Downloads/Freya`
+/// - Windows: `%USERPROFILE%\Downloads\Freya`
+/// - Android: `/storage/emulated/0/Download/Freya` (filesystem fallback; MediaStore preferred on Android 10+)
+/// - iOS: requires explicit override path
+pub fn resolve_default_downloads_root(
+    platform: FreyaPlatform,
+    env: &BTreeMap<String, String>,
+    override_root: Option<&Path>,
+) -> Result<PathBuf, FreyaError> {
+    if let Some(custom) = override_root {
+        let s = custom.to_string_lossy();
+        if s.trim().is_empty() {
+            return Err(FreyaError::PlatformRootUnavailable(
+                "empty downloads override root".into(),
+            ));
+        }
+        return Ok(custom.to_path_buf());
+    }
+    if let Some(env_override) =
+        non_empty_abs(env.get("FREYA_DOWNLOADS_ROOT").map(String::as_str), platform)
+    {
+        return Ok(env_override);
+    }
+    match platform {
+        FreyaPlatform::MacOS | FreyaPlatform::Linux => {
+            let home =
+                non_empty_abs(env.get("HOME").map(String::as_str), platform).ok_or_else(|| {
+                    FreyaError::PlatformRootUnavailable("HOME is missing or not absolute".into())
+                })?;
+            Ok(join_platform(
+                platform,
+                &home,
+                &["Downloads", FREYA_VISIBLE_DOWNLOADS_DIR_NAME],
+            ))
+        }
+        FreyaPlatform::Windows => {
+            let profile = non_empty_abs(env.get("USERPROFILE").map(String::as_str), platform)
+                .ok_or_else(|| {
+                    FreyaError::PlatformRootUnavailable(
+                        "USERPROFILE is missing or not absolute".into(),
+                    )
+                })?;
+            Ok(join_platform(
+                platform,
+                &profile,
+                &["Downloads", FREYA_VISIBLE_DOWNLOADS_DIR_NAME],
+            ))
+        }
+        FreyaPlatform::Android => Ok(PathBuf::from(DEFAULT_ANDROID_EXTERNAL_ROOT)
+            .join("Download")
+            .join(FREYA_VISIBLE_DOWNLOADS_DIR_NAME)),
+        FreyaPlatform::Ios => Err(FreyaError::PlatformRootUnavailable(
+            "iOS visible downloads root requires an explicit container path".into(),
+        )),
+    }
+}
+
 /// Explicit Application Support root used only for ADR-0019 Breeze read-only fallback
 /// (never derived via `dirname` on `.freya`).
 pub fn breeze_support_root(
@@ -276,8 +404,37 @@ impl FreyaLayout {
         self.shared_dir().join("models")
     }
 
+    pub fn shared_fonts_dir(&self) -> PathBuf {
+        self.shared_dir().join("fonts")
+    }
+
     pub fn shared_metadata_dir(&self) -> PathBuf {
         self.shared_dir().join("metadata")
+    }
+
+    pub fn shared_download_roots_path(&self) -> PathBuf {
+        self.shared_metadata_dir().join("download_roots.json")
+    }
+
+    pub fn shared_download_migration_state_path(&self) -> PathBuf {
+        self.shared_metadata_dir()
+            .join("download_migration_state.json")
+    }
+
+    pub fn nomedia_policy_path(&self) -> PathBuf {
+        self.shared_metadata_dir().join("nomedia_policy.json")
+    }
+
+    /// Returns Freya internal directories that are auto-protected with `.nomedia`
+    /// so Android's MediaStore does not index internal assets, fonts, models, or caches.
+    pub fn protected_nomedia_dirs(&self) -> Vec<(&'static str, PathBuf)> {
+        vec![
+            ("app_data", self.root.clone()),
+            ("fonts", self.shared_fonts_dir()),
+            ("models", self.shared_models_dir()),
+            ("dictionaries", self.shared_dictionaries_dir()),
+            ("cache", self.cache_dir()),
+        ]
     }
 
     pub fn shared_dictionaries_dir(&self) -> PathBuf {

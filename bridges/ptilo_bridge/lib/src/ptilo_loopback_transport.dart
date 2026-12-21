@@ -550,7 +550,10 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
         final title = (params['title'] as String?) ?? '作品 #$iid';
         final baseDir = (params['outputDir'] as String?) ??
             '${Platform.environment['HOME'] ?? '/tmp'}/.freya/projects/ptilo/downloads';
-        final outPath = '$baseDir/pixiv/$iid/${iid}_p0.png';
+        final relPath = ((params['relativePath'] as String?) ?? '').trim();
+        final outPath = relPath.isNotEmpty
+            ? '$baseDir/$relPath/${iid}_p01.png'
+            : '$baseDir/pixiv/$iid/${iid}_p0.png';
         final now = DateTime.now().millisecondsSinceEpoch;
         _downloadTasks.removeWhere((t) => t['taskId'] == key);
         _downloadTasks.insert(0, {

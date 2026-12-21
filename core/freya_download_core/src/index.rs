@@ -11,6 +11,7 @@ use crate::fs_ops::{
     asset_map_key, atomic_write_bytes, extract_extension, is_published_file, normalize_format,
     shared_fallback_asset_path,
 };
+use crate::roots::{load_download_roots, match_root_for_path, resolve_asset_disk_path};
 use crate::{
     DownloadStoreError, SHARED_DOWNLOAD_INDEX_VERSION, SharedAssetEntry, SharedMediaKind,
     SharedWorkDownloadIndex,
@@ -77,6 +78,13 @@ pub fn register_asset(
     } else {
         req.variant.trim()
     };
+    let matched_root = load_download_roots(layout)
+        .ok()
+        .and_then(|reg| match_root_for_path(&reg, req.path));
+    let (root_id, relative_path) = match matched_root {
+        Some((rid, rel)) => (Some(rid), Some(rel)),
+        None => (None, None),
+    };
     let entry = SharedAssetEntry {
         slot: slot.to_string(),
         variant: variant.to_string(),
@@ -89,6 +97,9 @@ pub fn register_asset(
             .source_url
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty()),
+        root_id,
+        relative_path,
+        content_uri: None,
     };
 
     let index_path = layout.shared_download_index_path(&source, work_id);
@@ -213,25 +224,28 @@ pub fn find_asset(
         .filter(|f| f != "bin")
         .collect();
 
+    let registry = load_download_roots(layout).ok();
+
     if let Some(index) = read_work_index(layout, &source_clean, work_clean) {
-        let matching: Vec<&SharedAssetEntry> = index
+        let matching: Vec<SharedAssetEntry> = index
             .assets
             .values()
-            .filter(|e| e.slot == slot_clean && is_published_file(Path::new(&e.path)))
+            .filter(|e| e.slot == slot_clean)
+            .filter_map(|e| resolve_published_entry(e, registry.as_ref()))
             .collect();
         if !wanted.is_empty() {
             for fmt in &wanted {
                 if let Some(hit) = matching.iter().find(|e| {
                     e.format.eq_ignore_ascii_case(fmt) || e.variant.eq_ignore_ascii_case(fmt)
                 }) {
-                    return Some((*hit).clone());
+                    return Some(hit.clone());
                 }
             }
         }
         if wanted.is_empty()
             && let Some(best) = matching.into_iter().max_by_key(|e| e.updated_at_ms)
         {
-            return Some(best.clone());
+            return Some(best);
         }
     }
 
@@ -291,10 +305,11 @@ pub fn list_work_assets(
     let Some(index) = read_work_index(layout, &source_clean, work_clean) else {
         return Vec::new();
     };
+    let registry = load_download_roots(layout).ok();
     index
         .assets
         .into_values()
-        .filter(|e| is_published_file(Path::new(&e.path)))
+        .filter_map(|e| resolve_published_entry(&e, registry.as_ref()))
         .collect()
 }
 
@@ -305,6 +320,7 @@ pub fn list_all_work_indices(layout: &FreyaLayout) -> Vec<SharedWorkDownloadInde
     let Ok(sources) = fs::read_dir(&root) else {
         return Vec::new();
     };
+    let registry = load_download_roots(layout).ok();
     let mut out = Vec::new();
     for source_entry in sources.flatten() {
         let source_path = source_entry.path();
@@ -331,9 +347,13 @@ pub fn list_all_work_indices(layout: &FreyaLayout) -> Vec<SharedWorkDownloadInde
             let Ok(mut index) = serde_json::from_str::<SharedWorkDownloadIndex>(&raw) else {
                 continue;
             };
-            index
-                .assets
-                .retain(|_, asset| is_published_file(Path::new(&asset.path)));
+            let mut resolved_assets = BTreeMap::new();
+            for (k, asset) in index.assets {
+                if let Some(resolved) = resolve_published_entry(&asset, registry.as_ref()) {
+                    resolved_assets.insert(k, resolved);
+                }
+            }
+            index.assets = resolved_assets;
             if index.assets.is_empty() {
                 continue;
             }
@@ -341,6 +361,27 @@ pub fn list_all_work_indices(layout: &FreyaLayout) -> Vec<SharedWorkDownloadInde
         }
     }
     out
+}
+
+fn resolve_published_entry(
+    entry: &SharedAssetEntry,
+    registry: Option<&crate::roots::DownloadRootsRegistry>,
+) -> Option<SharedAssetEntry> {
+    if let Some(disk_path) = resolve_asset_disk_path(entry, registry)
+        && is_published_file(&disk_path)
+    {
+        let mut out = entry.clone();
+        out.path = disk_path.to_string_lossy().into_owned();
+        return Some(out);
+    }
+    if entry
+        .content_uri
+        .as_deref()
+        .is_some_and(|u| !u.trim().is_empty())
+    {
+        return Some(entry.clone());
+    }
+    None
 }
 
 fn entry_from_disk_path(slot: &str, format: &str, path: &Path) -> SharedAssetEntry {
@@ -354,6 +395,9 @@ fn entry_from_disk_path(slot: &str, format: &str, path: &Path) -> SharedAssetEnt
         size_bytes,
         updated_at_ms: 0,
         source_url: None,
+        root_id: None,
+        relative_path: None,
+        content_uri: None,
     }
 }
 
