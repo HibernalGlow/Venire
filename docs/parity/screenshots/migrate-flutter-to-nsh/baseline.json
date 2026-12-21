@@ -1,0 +1,98 @@
+{
+  "scenario": "macos-baseline",
+  "exit": 0,
+  "events": [
+    [
+      "git",
+      "e18d7fb62331ac26f4a8c8998ae1c7769330b066"
+    ],
+    [
+      "device",
+      "27.2.1"
+    ],
+    [
+      "executable sha256",
+      "5136e92bdb8eb4f95965d3c5f3c1046ed57ba4792b298aafcf70828ca9d9e786"
+    ],
+    [
+      "Frameworks/App.framework/Resources/flutter_assets/kernel_blob.bin sha256",
+      "a0d63d1376877035b8cc51ed89892b5a2822f99c9d2c344b46586aa6ced4993d"
+    ],
+    [
+      "application",
+      "build/nsh/baseline/Rossi.app"
+    ],
+    [
+      "pid",
+      76845
+    ],
+    [
+      "window",
+      "86588"
+    ],
+    [
+      "Rossi",
+      "2560 1440 0.0308906"
+    ],
+    [
+      "ordinary startup",
+      "Rossi"
+    ],
+    [
+      "executable sha256",
+      "df6dd83975aa73ec481c1de4b9719ec886324ed4ccc094071f2ec33776e3a113"
+    ],
+    [
+      "Frameworks/App.framework/Resources/flutter_assets/kernel_blob.bin sha256",
+      "7decb439e70b089de33b625d49c85898659773c7a3dac9da5af8074f92ea8b8e"
+    ],
+    [
+      "application",
+      "build/nsh/baseline/Ptilo.app"
+    ],
+    [
+      "pid",
+      77236
+    ],
+    [
+      "window",
+      "86593"
+    ],
+    [
+      "Ptilo",
+      "2560 1704 0.141457"
+    ],
+    [
+      "ordinary startup",
+      "Ptilo"
+    ],
+    [
+      "executable sha256",
+      "fbf4c87bd638ce7db3e287a198f676f084897fb8988d7d460931d11d2e9aab25"
+    ],
+    [
+      "Frameworks/App.framework/Resources/flutter_assets/kernel_blob.bin sha256",
+      "87c2d462cd56867c71da585c4760461f603af116ecdda6eefda857b747c10530"
+    ],
+    [
+      "application",
+      "build/nsh/baseline/venire_unified.app"
+    ],
+    [
+      "pid",
+      77425
+    ],
+    [
+      "window",
+      "86601"
+    ],
+    [
+      "venire_unified",
+      "2560 1704 0.136525"
+    ],
+    [
+      "ordinary startup",
+      "venire_unified"
+    ]
+  ]
+}

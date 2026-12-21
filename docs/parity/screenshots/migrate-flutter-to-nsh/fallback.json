@@ -1,0 +1,92 @@
+{
+  "scenario": "macos-fallback",
+  "exit": 0,
+  "events": [
+    [
+      "git",
+      "e18d7fb62331ac26f4a8c8998ae1c7769330b066"
+    ],
+    [
+      "device",
+      "27.2.1"
+    ],
+    [
+      "executable sha256",
+      "3b036810f1311ce20fae4849a4c0ac1717b3ac47b8a406fb9f8b266673b092a2"
+    ],
+    [
+      "Resources/nsh/bundle.js sha256",
+      "0ac6b7cb2a809e7a94bb74b0a4c6594fd4382460e92a932a029e899616ddfd41"
+    ],
+    [
+      "Frameworks/App.framework/Resources/flutter_assets/kernel_blob.bin sha256",
+      "d0582cc15f20d4cafdc8e01d331cad9975006376b643a192a59eec9a571af021"
+    ],
+    [
+      "application",
+      "build/nsh/macos-fallback-flhsjtxu/MissingHost.app"
+    ],
+    [
+      "pid",
+      78507
+    ],
+    [
+      "NSH probe window=(\\d+)",
+      "86635"
+    ],
+    [
+      "NSH probe card=([.\\d,]+)",
+      "38.10000038146973,162.0,2.0"
+    ],
+    [
+      "card",
+      "2560 1704 0.171853"
+    ],
+    [
+      "green area",
+      0.0380827
+    ],
+    [
+      "tap (logical)",
+      [
+        38.10000038146973,
+        162.0
+      ]
+    ],
+    [
+      "NSH host missing",
+      "NSH host missing"
+    ],
+    [
+      "fallback",
+      "2560 1704 0.171853"
+    ],
+    [
+      "tap (logical)",
+      [
+        404.4,
+        407.2
+      ]
+    ],
+    [
+      "local=true hint=(1)\\b",
+      "1"
+    ],
+    [
+      "reader",
+      "2560 1704 0.14909"
+    ],
+    [
+      "green area",
+      0.419925
+    ],
+    [
+      "returned",
+      "2560 1704 0.171853"
+    ],
+    [
+      "green area",
+      0.0380827
+    ]
+  ]
+}

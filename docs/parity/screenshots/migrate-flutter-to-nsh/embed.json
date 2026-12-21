@@ -1,0 +1,119 @@
+{
+  "scenario": "macos-embed",
+  "exit": 0,
+  "events": [
+    [
+      "git",
+      "e18d7fb62331ac26f4a8c8998ae1c7769330b066"
+    ],
+    [
+      "device",
+      "27.2.1"
+    ],
+    [
+      "executable sha256",
+      "d1ab0499315dfb8bda72f1d21b869944e1be597e3b075b43885c87a33087b5a8"
+    ],
+    [
+      "Resources/nsh/bundle.js sha256",
+      "0ac6b7cb2a809e7a94bb74b0a4c6594fd4382460e92a932a029e899616ddfd41"
+    ],
+    [
+      "Frameworks/libvenire_nsh_view.dylib sha256",
+      "ec2b6984489cc25032bb1f8592f24173f3991671621c66310acc751584bc2222"
+    ],
+    [
+      "Frameworks/App.framework/Resources/flutter_assets/kernel_blob.bin sha256",
+      "d0582cc15f20d4cafdc8e01d331cad9975006376b643a192a59eec9a571af021"
+    ],
+    [
+      "application",
+      "build/nsh/Venire-e2e.app"
+    ],
+    [
+      "pid",
+      77740
+    ],
+    [
+      "NSH probe window=(\\d+)",
+      "86608"
+    ],
+    [
+      "NSH probe card=([.\\d,]+)",
+      "38.10000038146973,162.0,2.0"
+    ],
+    [
+      "card",
+      "2560 1704 0.171836"
+    ],
+    [
+      "green area",
+      0.0380827
+    ],
+    [
+      "tap (logical)",
+      [
+        38.10000038146973,
+        162.0
+      ]
+    ],
+    [
+      "NSH probe panel=([.\\d,]+)",
+      "51.19999999999993,57.39999999999998,1177.6000000000001,705.2"
+    ],
+    [
+      "picker",
+      "2560 1704 0.136686"
+    ],
+    [
+      "NSH panel released generation=(\\d+)",
+      "1"
+    ],
+    [
+      "cancel",
+      "2560 1704 0.171824"
+    ],
+    [
+      "tap (logical)",
+      [
+        38.10000038146973,
+        162.0
+      ]
+    ],
+    [
+      "NSH probe panel=([.\\d,]+)",
+      "51.19999999999993,57.39999999999998,1177.6000000000001,705.2"
+    ],
+    [
+      "tap (logical)",
+      [
+        640.0,
+        212.39999999999998
+      ]
+    ],
+    [
+      "NSH panel released generation=(\\d+)",
+      "2"
+    ],
+    [
+      "local=true hint=(1)\\b",
+      "1"
+    ],
+    [
+      "reader",
+      "2560 1704 0.146135"
+    ],
+    [
+      "green area",
+      0.464248
+    ],
+    [
+      "returned",
+      "2560 1704 0.171836"
+    ],
+    [
+      "green area",
+      0.0380827
+    ]
+  ]
+}
