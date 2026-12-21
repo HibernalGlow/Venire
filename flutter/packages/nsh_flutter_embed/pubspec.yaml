@@ -1,0 +1,15 @@
+name: nsh_flutter_embed
+publish_to: none
+resolution: workspace
+environment:
+  sdk: ^3.13.0
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: any
+  venire_contracts: any
+  venire_design_system: any
+  venire_runtime: any
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

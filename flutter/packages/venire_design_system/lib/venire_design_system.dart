@@ -111,6 +111,7 @@ export 'src/ui/venire_emoji_font.dart';
 export 'src/ui/venire_reaction_wheel.dart';
 export 'src/ui/venire_expandable_sheet_button.dart';
 export 'src/ui/venire_dialog.dart';
+export 'src/ui/venire_external_panel_host.dart';
 export 'src/ui/venire_feedback.dart';
 export 'src/ui/venire_hover_chrome.dart';
 export 'src/ui/venire_image_load_frame.dart';
