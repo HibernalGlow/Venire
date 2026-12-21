@@ -166,12 +166,13 @@ pub fn register_download_root(
             "root_id and location must be non-empty".into(),
         ));
     }
-    if req.kind == DownloadRootKind::AndroidSafTree
-        && req.tree_uri.as_deref().map(str::trim).unwrap_or("").is_empty()
-    {
-        return Err(DownloadStoreError::InvalidArgument(
-            "android_saf_tree requires a non-empty tree_uri".into(),
-        ));
+    if req.kind == DownloadRootKind::AndroidSafTree {
+        let uri = req.tree_uri.as_deref().map(str::trim).unwrap_or("");
+        if !validate_saf_tree_uri(uri) {
+            return Err(DownloadStoreError::InvalidArgument(
+                "android_saf_tree requires a valid content:// tree_uri".into(),
+            ));
+        }
     }
 
     let path = layout.shared_download_roots_path();
@@ -336,6 +337,128 @@ pub fn match_root_for_path(
     best.map(|(_, id, rel)| (id, rel))
 }
 
+/// Resolved cross-platform asset location covering local disk paths,
+/// Android SAF tree documents, and Android MediaStore content URIs (Task 3.3).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ResolvedAssetLocation {
+    DiskPath {
+        path: PathBuf,
+    },
+    SafDocument {
+        root_id: String,
+        tree_uri: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        relative_path: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        content_uri: Option<String>,
+        permission_ok: bool,
+    },
+    MediaStoreUri {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        root_id: Option<String>,
+        content_uri: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        relative_path: Option<String>,
+        permission_ok: bool,
+    },
+}
+
+/// Validates that an Android SAF tree URI uses the `content://` scheme with an authority and path.
+pub fn validate_saf_tree_uri(uri: &str) -> bool {
+    let trimmed = uri.trim();
+    let Some(rest) = trimmed.strip_prefix("content://") else {
+        return false;
+    };
+    let Some((authority, path)) = rest.split_once('/') else {
+        return false;
+    };
+    !authority.is_empty() && !path.is_empty()
+}
+
+fn decode_percent_slashes(encoded: &str) -> String {
+    encoded
+        .replace("%2F", "/")
+        .replace("%2f", "/")
+        .replace("%20", " ")
+}
+
+fn extract_saf_tree_prefix(tree_uri: &str) -> Option<(&str, &str)> {
+    let rest = tree_uri.trim().strip_prefix("content://")?;
+    let (authority, path) = rest.split_once('/')?;
+    let tree_doc = path.strip_prefix("tree/")?;
+    let tree_id = tree_doc.split_once('/').map(|(id, _)| id).unwrap_or(tree_doc);
+    if authority.is_empty() || tree_id.is_empty() {
+        return None;
+    }
+    Some((authority, tree_id))
+}
+
+/// Matches an Android SAF `content://` tree or document URI against registered `AndroidSafTree`
+/// roots, returning `(root_id, optional_posix_relative_path)` for the most specific matching root.
+pub fn match_root_for_uri(
+    registry: &DownloadRootsRegistry,
+    uri: &str,
+) -> Option<(String, Option<String>)> {
+    let trimmed = uri.trim();
+    let rest = trimmed.strip_prefix("content://")?;
+    let (uri_authority, uri_path) = rest.split_once('/')?;
+
+    let mut best: Option<(usize, String, Option<String>)> = None;
+    for root in &registry.roots {
+        if root.kind != DownloadRootKind::AndroidSafTree {
+            continue;
+        }
+        let Some(tree_uri) = root.tree_uri.as_deref() else {
+            continue;
+        };
+        let tree_trimmed = tree_uri.trim();
+        if trimmed == tree_trimmed {
+            let depth = tree_trimmed.len();
+            if best.as_ref().map(|(d, _, _)| depth > *d).unwrap_or(true) {
+                best = Some((depth, root.root_id.clone(), None));
+            }
+            continue;
+        }
+        let Some((root_auth, root_tree_id)) = extract_saf_tree_prefix(tree_trimmed) else {
+            continue;
+        };
+        if root_auth != uri_authority {
+            continue;
+        }
+        // Standard SAF child document URI:
+        // content://<authority>/tree/<tree_id>/document/<tree_id>%2Fsub%2Ffile.png
+        let doc_segment = uri_path
+            .strip_prefix("tree/")
+            .and_then(|s| s.split_once("/document/"))
+            .map(|(_, doc)| doc)
+            .or_else(|| uri_path.strip_prefix("document/"));
+        let Some(doc_id) = doc_segment else {
+            continue;
+        };
+        if doc_id == root_tree_id {
+            let depth = root_tree_id.len();
+            if best.as_ref().map(|(d, _, _)| depth > *d).unwrap_or(true) {
+                best = Some((depth, root.root_id.clone(), None));
+            }
+            continue;
+        }
+        let suffix = doc_id
+            .strip_prefix(root_tree_id)
+            .and_then(|s| s.strip_prefix("%2F").or_else(|| s.strip_prefix("%2f")).or_else(|| s.strip_prefix('/')));
+        if let Some(raw_rel) = suffix {
+            let decoded = decode_percent_slashes(raw_rel);
+            if let Some(norm) = normalize_relative_path(Path::new(&decoded)) {
+                let depth = root_tree_id.len();
+                if best.as_ref().map(|(d, _, _)| depth > *d).unwrap_or(true) {
+                    best = Some((depth, root.root_id.clone(), Some(norm)));
+                }
+            }
+        }
+    }
+    best.map(|(_, id, rel)| (id, rel))
+}
+
 /// Resolves the concrete on-disk path for a `SharedAssetEntry`:
 /// 1. If `root_id` + `relative_path` match an online `FsPath` root in `registry`, joins them.
 /// 2. Otherwise falls back to legacy `entry.path` when non-empty.
@@ -365,5 +488,101 @@ pub fn resolve_asset_disk_path(
         None
     } else {
         Some(PathBuf::from(trimmed))
+    }
+}
+
+/// Resolves a `SharedAssetEntry` into a platform-aware location supporting
+/// `FsPath`, `AndroidSafTree`, and `AndroidMediaStore` roots without silently
+/// dropping SAF roots or masking revoked permissions.
+pub fn resolve_asset_location(
+    entry: &SharedAssetEntry,
+    registry: Option<&DownloadRootsRegistry>,
+) -> Option<ResolvedAssetLocation> {
+    if let (Some(reg), Some(root_id)) = (registry, entry.root_id.as_deref())
+        && let Some(root) = reg.find_root(root_id)
+    {
+        match root.kind {
+            DownloadRootKind::FsPath => {
+                if let Some(rel) = entry.relative_path.as_deref()
+                    && root.permission_ok
+                {
+                    let mut out = PathBuf::from(&root.location);
+                    for seg in rel.split('/').filter(|s| !s.is_empty() && *s != ".") {
+                        if seg == ".." {
+                            return None;
+                        }
+                        out.push(seg);
+                    }
+                    return Some(ResolvedAssetLocation::DiskPath { path: out });
+                }
+            }
+            DownloadRootKind::AndroidSafTree => {
+                let tree_uri = root.tree_uri.as_deref()?.trim();
+                if !validate_saf_tree_uri(tree_uri) {
+                    return None;
+                }
+                let normalized_rel = match entry.relative_path.as_deref() {
+                    Some(raw) if !raw.trim().is_empty() => {
+                        Some(normalize_relative_path(Path::new(raw))?)
+                    }
+                    _ => None,
+                };
+                let content_uri = entry
+                    .content_uri
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|u| !u.is_empty())
+                    .map(ToOwned::to_owned);
+                return Some(ResolvedAssetLocation::SafDocument {
+                    root_id: root.root_id.clone(),
+                    tree_uri: tree_uri.to_owned(),
+                    relative_path: normalized_rel,
+                    content_uri,
+                    permission_ok: root.permission_ok,
+                });
+            }
+            DownloadRootKind::AndroidMediaStore => {
+                if let Some(uri) = entry
+                    .content_uri
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|u| u.starts_with("content://"))
+                {
+                    let normalized_rel = entry
+                        .relative_path
+                        .as_deref()
+                        .and_then(|r| normalize_relative_path(Path::new(r)));
+                    return Some(ResolvedAssetLocation::MediaStoreUri {
+                        root_id: Some(root.root_id.clone()),
+                        content_uri: uri.to_owned(),
+                        relative_path: normalized_rel,
+                        permission_ok: root.permission_ok,
+                    });
+                }
+            }
+        }
+    }
+
+    if let Some(uri) = entry
+        .content_uri
+        .as_deref()
+        .map(str::trim)
+        .filter(|u| u.starts_with("content://"))
+    {
+        return Some(ResolvedAssetLocation::MediaStoreUri {
+            root_id: entry.root_id.clone(),
+            content_uri: uri.to_owned(),
+            relative_path: entry.relative_path.clone(),
+            permission_ok: true,
+        });
+    }
+
+    let trimmed = entry.path.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(ResolvedAssetLocation::DiskPath {
+            path: PathBuf::from(trimmed),
+        })
     }
 }

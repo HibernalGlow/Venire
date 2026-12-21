@@ -31,9 +31,10 @@ pub use nomedia::{
 };
 pub use roots::{
     DOWNLOAD_ROOTS_REGISTRY_VERSION, DownloadDeliveryMode, DownloadRootEntry, DownloadRootKind,
-    DownloadRootsRegistry, RegisterDownloadRootRequest, load_download_roots, match_root_for_path,
-    normalize_relative_path, register_download_root, resolve_asset_disk_path, save_download_roots,
-    set_active_download_root, set_android_unified_downloads, set_delivery_mode, update_root_health,
+    DownloadRootsRegistry, RegisterDownloadRootRequest, ResolvedAssetLocation, load_download_roots,
+    match_root_for_path, match_root_for_uri, normalize_relative_path, register_download_root,
+    resolve_asset_disk_path, resolve_asset_location, save_download_roots, set_active_download_root,
+    set_android_unified_downloads, set_delivery_mode, update_root_health, validate_saf_tree_uri,
 };
 
 pub const SHARED_DOWNLOAD_INDEX_VERSION: u32 = 1;
