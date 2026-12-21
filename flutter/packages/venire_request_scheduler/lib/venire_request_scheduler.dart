@@ -53,9 +53,9 @@ final class VenireRequestScope {
 /// scheduler from inside an admitted operation. Transport owns its timeouts.
 final class VenireRequestScheduler {
   VenireRequestScheduler({
-    this.maxConcurrent = 10,
+    this.maxConcurrent = 16,
     this.reserved = 2,
-    this.secondaryDuringFocus = 2,
+    this.secondaryDuringFocus = 4,
   }) {
     if (maxConcurrent < 1 ||
         reserved < 0 ||

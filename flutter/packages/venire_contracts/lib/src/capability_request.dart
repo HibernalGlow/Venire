@@ -216,9 +216,11 @@ final class OpenMediaRequest extends CapabilityRequest {
     this.title,
     this.initialPage = 0,
     this.pageUrls = const [],
+    this.pageThumbnailPaths = const {},
     this.videoUrls = const {},
     this.headers = const {},
     this.imageFileResolver,
+    this.thumbnailFileResolver,
     this.mediaHeadersResolver,
     this.webMediaSession,
     this.artistName,
@@ -236,10 +238,18 @@ final class OpenMediaRequest extends CapabilityRequest {
   final int initialPage;
   final List<String> pageUrls;
 
+  /// Pre-resolved local disk paths for page previews/thumbnails (0-based page
+  /// index -> local file path) so the reader can paint them on frame 1 before
+  /// the full-resolution image finishes downloading.
+  final Map<int, String> pageThumbnailPaths;
+
   /// Explicit video pages when a URL has no recognizable video extension.
   final Set<String> videoUrls;
   final Map<String, String> headers;
   final ExternalImageFileResolver? imageFileResolver;
+
+  /// Cache-only thumbnail resolver (must not trigger network downloads or RPC).
+  final ExternalImageFileResolver? thumbnailFileResolver;
   final ExternalMediaHeadersResolver? mediaHeadersResolver;
   final WebMediaSession? webMediaSession;
   final String? artistName;
