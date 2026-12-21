@@ -1,6 +1,6 @@
 name: Release Please（多产品版本与发布）
 
-# 使用 Release Please Manifest 模式独立管理三条发布线：
+# 使用 Release Please Manifest 模式管理三个产品标签，Venire 和 Ptilo 通过 linked-versions 共用版本：
 #   - flutter/apps/unified → venire-vX.Y.Z（触发 Android unified + macOS unified 构建并上传资产）
 #   - releases/rossi       → rossi-vX.Y.Z （触发 Rossi 独立版 Android APK 构建并上传资产）
 #   - releases/ptilo       → ptilo-vX.Y.Z （触发 Ptilo 独立版 Android APK 构建并上传资产）

@@ -1,0 +1,42 @@
+name: Android arm64 native dependencies
+description: Resolve Rossi's Rust toolchain and prepare the Android dav1d sysroot.
+inputs:
+  ndk-version:
+    description: Android NDK revision selected by Gradle
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: rust
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      run: |
+        source tools/android_rust.sh
+        echo "channel=$(venire_rust_channel "$PWD")" >> "$GITHUB_OUTPUT"
+    - uses: dtolnay/rust-toolchain@master
+      with:
+        toolchain: ${{ steps.rust.outputs.channel }}
+        targets: aarch64-linux-android,x86_64-linux-android
+    - shell: bash
+      working-directory: ${{ github.workspace }}
+      run: |
+        source tools/android_rust.sh
+        venire_android_rust "$PWD"
+        echo "RUSTUP_TOOLCHAIN=$RUSTUP_TOOLCHAIN" >> "$GITHUB_ENV"
+        echo "RUSTC=$RUSTC" >> "$GITHUB_ENV"
+        dirname "$RUSTC" >> "$GITHUB_PATH"
+    - uses: actions/cache@v5
+      with:
+        path: vendor/rossi/third_party/android_sysroot/aarch64-linux-android
+        key: dav1d-arm64-${{ inputs.ndk-version }}-${{ hashFiles('tools/android_dav1d.sh') }}
+    - shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        DAV1D_PREBUILT_BASE: ${{ vars.DAV1D_PREBUILT_BASE }}
+        DAV1D_PREBUILT_TAG: ${{ vars.DAV1D_PREBUILT_TAG }}
+      run: |
+        if ! command -v pkg-config; then
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq pkg-config
+        fi
+        bash tools/android_dav1d.sh

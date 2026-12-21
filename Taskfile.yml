@@ -36,14 +36,17 @@ vars:
       if [ -n "$pinned" ] && command -v mise >/dev/null 2>&1; then
         if mise ls --installed flutter 2>/dev/null | awk '{print $2}' | grep -qx "$pinned"; then
           echo "mise exec flutter@$pinned --"
-        else
-          minor=$(echo "$pinned" | cut -d. -f1-2)
-          fallback=$(mise ls --installed flutter 2>/dev/null | awk '{print $2}' | grep "^${minor}\." | head -1)
-          if [ -n "$fallback" ]; then
-            echo "mise exec flutter@$fallback --"
-          fi
+          exit 0
         fi
-      elif [ -n "$pinned" ] && command -v puro >/dev/null 2>&1; then
+        minor=$(echo "$pinned" | cut -d. -f1-2)
+        fallback=$(mise ls --installed flutter 2>/dev/null | awk '{print $2}' | grep "^${minor}\." | head -1)
+        if [ -n "$fallback" ]; then
+          echo "mise exec flutter@$fallback --"
+          exit 0
+        fi
+        echo "[sdk] mise 未安装 flutter@$pinned，暂回退到其他 SDK（建议执行 mise install flutter@$pinned）" >&2
+      fi
+      if [ -n "$pinned" ] && command -v puro >/dev/null 2>&1; then
         echo "puro -e $pinned"
       fi
   FLUTTER: '{{.SDK_EXEC}} flutter'
@@ -191,14 +194,15 @@ tasks:
       - '{{.FLUTTER}} run --debug --hot -d macos'
 
   hmr:ptilo:
-    desc: 从 vendor/ptilo/flutter 以 debug + --hot 启动独立版 Flutter Ptilo（macOS；Compose 版请用 dev:ptilo）
+    desc: 交互式分阶段可折叠构建 + 热重载启动独立版 Flutter Ptilo（macOS；完整日志保留在 /tmp/ptilo-embed-macos.log 与 /tmp/ptilo-macos-build.log）
     dir: vendor/ptilo/flutter
+    silent: true
     deps:
       - task: _ensure:buildvol
       - task: _reap:stale
         vars: { APP: Ptilo }
     cmds:
-      - '{{.FLUTTER}} run --debug --hot -d macos'
+      - 'python3 "{{.ROOT_DIR}}/tools/ptilo_native/hmr_progress.py" "{{.ROOT_DIR}}" {{.FLUTTER}}'
 
   _reap:stale:
     desc: 内部任务——清理占着单实例锁的残留 app 实例（REAP=false 可跳过）
@@ -428,23 +432,16 @@ tasks:
         # Android SDK/NDK 推导并导出：vendor/rossi 的 native assets hook 只认环境变量，
         # 不读 android/local.properties，缺 ANDROID_HOME 会在 Rust 交叉编译前直接 Hard-fail。
         . "{{.ROOT_DIR}}/tools/android_env.sh"
-        # versionCode 必须高于已发布版本，否则 Android 直接判降级（INSTALL_FAILED_VERSION_DOWNGRADE）。
-        # pubspec 写 `version: x.y.z+<code>`，构建前打印，避免白打。
-        VERSION_LINE=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml)
-        case "$VERSION_LINE" in
-          *+*) VERSION_NAME=${VERSION_LINE%%+*}; VERSION_CODE=${VERSION_LINE##*+} ;;
-          *) echo "❌ pubspec.yaml 缺少 version，或未写成 x.y.z+build" >&2; exit 1 ;;
-        esac
-        if [ "$VERSION_CODE" -lt 1000 ]; then
-          echo "❌ versionCode=$VERSION_CODE 过小（<1000），会低于历史发布版本而装不上" >&2
-          exit 1
-        fi
-        EXPECTED_CODE=$VERSION_CODE
-        echo "📦 版本 $VERSION_NAME (versionCode $VERSION_CODE)"
+        . "{{.ROOT_DIR}}/tools/android_rust.sh"
+        venire_android_rust "{{.ROOT_DIR}}"
+        bash "{{.ROOT_DIR}}/tools/android_dav1d.sh"
+        VERSION_LINE=$(python3 "{{.ROOT_DIR}}/tools/release/ptilo_apk.py")
+        echo "📦 Ptilo $VERSION_LINE"
         if [ ! -f android/key.properties ] && [ ! -f ../androidApp/key.properties ] && [ ! -f ../../rossi/android/key.properties ]; then
           echo "⚠️  未找到 key.properties，release 将回退 debug 签名" >&2
         fi
-        {{.FLUTTER}} build apk --release --target-platform=android-arm64
+        {{.FLUTTER}} build apk --release --target-platform=android-arm64 \
+          --build-name="${VERSION_LINE%%+*}" --build-number="${VERSION_LINE##*+}"
 
         APK=build/app/outputs/flutter-apk/app-release.apk
         [ -f "$APK" ] || { echo "构建报成功但没有 $APK" >&2; exit 1; }
@@ -464,14 +461,7 @@ tasks:
             exit 1
           fi
         done
-        AAPT2=$(ls "${ANDROID_HOME:-$(sed -n 's/^sdk.dir=//p' android/local.properties)}"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1 || true)
-        if [ -n "$AAPT2" ] && [ -x "$AAPT2" ]; then
-          BADGING=$("$AAPT2" dump badging "$APK" 2>/dev/null)
-          APK_NAME=$(printf '%s' "$BADGING" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
-          APK_CODE=$(printf '%s' "$BADGING" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
-          [ "$APK_CODE" = "$EXPECTED_CODE" ] || { echo "❌ 产物 versionCode=$APK_CODE，期望 $EXPECTED_CODE" >&2; exit 1; }
-          echo "🔖 产物版本 $APK_NAME (versionCode $APK_CODE)"
-        fi
+        python3 "{{.ROOT_DIR}}/tools/release/ptilo_apk.py" --apk "$APK"
         echo "✅ 产物（仅 arm64-v8a，含 libptilo_uniffi.so + libwindcore.so）：$(pwd)/$APK"
 
   build:rossi:apk:
@@ -482,6 +472,9 @@ tasks:
         set -euo pipefail
         # Android SDK/NDK 推导并导出（同 build:ptilo:apk，见 tools/android_env.sh）。
         . "{{.ROOT_DIR}}/tools/android_env.sh"
+        . "{{.ROOT_DIR}}/tools/android_rust.sh"
+        venire_android_rust "{{.ROOT_DIR}}"
+        bash "{{.ROOT_DIR}}/tools/android_dav1d.sh"
         # versionCode 必须高于已发布版本（当前已发布 2002），否则 Android 判降级。
         VERSION_LINE=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml)
         case "$VERSION_LINE" in
@@ -581,6 +574,9 @@ tasks:
         set -euo pipefail
         # Android SDK/NDK 推导并导出（见 tools/android_env.sh）。
         . "{{.ROOT_DIR}}/tools/android_env.sh"
+        . "{{.ROOT_DIR}}/tools/android_rust.sh"
+        venire_android_rust "{{.ROOT_DIR}}"
+        bash "{{.ROOT_DIR}}/tools/android_dav1d.sh"
         # 签名材料缺失时 Gradle 会静默回退 debug 签名（包能装，但覆盖不了已装正式包），
         # 这里只告警不阻断：本机验收包照常可出。
         if [ ! -f android/key.properties ] && [ ! -f ../../../vendor/rossi/android/key.properties ]; then

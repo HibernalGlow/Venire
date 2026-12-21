@@ -10,8 +10,7 @@ name: Android 构建（Venire unified）
 #      Android 侧不再 includeBuild KMP 核心（ADR-0011 已退役），Ptilo 后端
 #      由 buildPtiloRust 编出 libptilo_uniffi.so，Dart 经 FRB 消费。
 #      vendor/ptilo 现已公开，可匿名拉取。
-# unified 没有 third_party/ 下的 ncnn / waifu2x CLI / dav1d 交叉编译，
-# 也没有 vendor/rossi 那套 script/android 原生依赖脚本。
+# unified 与独立版共用 windcore 的 dav1d 依赖。
 #
 # 签名链路与 rossi 同源（docs/android-signing-infisical.md）：
 #   Infisical OIDC → 4 个环境变量 → prepare_signing_from_infisical.py
@@ -75,13 +74,20 @@ defaults:
     working-directory: flutter/apps/unified
 
 jobs:
+  # 门禁（macos-15）与编译（ubuntu-latest）在不同 runner 上跑、零构建产物依赖，
+  # 去掉 needs 让两者同时起跑，总耗时从 T(门禁)+T(编译) 降为 max(两者)。
+  # fail-closed 语义由末尾的 upload-release job 在上传节点汇合保证：只要门禁
+  # 失败，upload-release 就不会跑、Release 不会拿到 APK、整条工作流标红。
+  # 方案二：Release Please 合并提交已由 release-please.yml 带 release_tag 触发一次，
+  # 这里跳过 push 分支，避免发版时跑两份构建抢占 macOS runner。
   ptilo-persistence:
+    if: "${{ !startsWith(github.event.head_commit.message, 'chore(main): release') }}"
     uses: ./.github/workflows/ptilo-persistence.yml
     permissions:
       contents: read
 
   build-android:
-    needs: ptilo-persistence
+    if: "${{ !startsWith(github.event.head_commit.message, 'chore(main): release') }}"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -243,20 +249,16 @@ jobs:
           channel: stable
           cache: true
 
-      # rust/ 是符号链，rust-toolchain.toml 钉 1.96.1。用现成的 dtolnay action
-      # 装（自带 toolchain/target 下载缓存），不再手写 curl rustup。
-      - name: 安装 Rust (Android 目标)
-        uses: dtolnay/rust-toolchain@master
+      - name: 准备 Android Rust 与 dav1d
+        uses: ./.github/actions/android-native
         with:
-          toolchain: '1.96.1'
-          targets: aarch64-linux-android,x86_64-linux-android
+          ndk-version: ${{ steps.ndk-config.outputs.ndk_version }}
 
       # 缓存 cargo registry + git 依赖（crates.io 上现成的 crate 包，全平台通用），
       # 省掉每次重下几百个 crate / 重 clone git 依赖的固定开销。
       # 刻意不缓存 target：Android aarch64 release 单份就 ~7.5G，三组 workflow
       # 全缓存必然冲破 GitHub Free 的 10GB 上限并触发计费。cache-targets:false
-      # 只留体积几百 MB 的下载缓存，零超限风险；target 由下面 dav1d 专项缓存
-      # 与各 crate 自身的增量承担。
+      # dav1d 由 android-native 单独缓存。
       - name: 缓存 Cargo 依赖（registry + git）
         uses: Swatinem/rust-cache@v2
         with:
@@ -270,141 +272,6 @@ jobs:
       - name: 补齐 libc++_shared.so
         working-directory: vendor/rossi
         run: python3 script/android/prepare_android_libcpp_shared.py
-
-      # dav1d 交叉静态库与 NDK 版本绑定，但源码固定 1.5.0、产物稳定，缓存命中
-      # 后直接复用，跳过 meson+ninja（CI 上这段要几分钟）。体积仅几十 MB，
-      # 远低于 10GB 上限；只在 main 保存，避免每条 PR 分支各存一份。
-      - name: 缓存 dav1d 交叉静态库 (arm64)
-        uses: actions/cache@v5
-        with:
-          path: vendor/rossi/third_party/android_sysroot/aarch64-linux-android
-          key: ${{ runner.os }}-dav1d-arm64-ndk${{ steps.ndk-config.outputs.ndk_version }}-v1
-
-      # 优先从 dav1d-prebuilt 的 Release 下载 arm64 静态库（带 SHA256 校验）。
-      # 下载成功后三件产物齐全，下面的编译步骤会自动跳过 meson/ninja；下载或
-      # 校验失败一律静默回退，不阻断，由缓存 / meson 编译两道防线兜底。
-      # Release tag 与基址可用仓库 Variables 覆盖，默认锁定 dav1d 版本 + NDK。
-      - name: 下载 dav1d prebuilt (arm64)
-        working-directory: vendor/rossi
-        env:
-          PREBUILT_TAG: ${{ vars.DAV1D_PREBUILT_TAG || 'dav1d-1.5.0-ndk29.0.14206865' }}
-          PREBUILT_BASE: ${{ vars.DAV1D_PREBUILT_BASE || format('https://github.com/{0}/dav1d-prebuilt/releases/download', github.repository_owner) }}
-        run: |
-          set -uo pipefail   # 不用 -e：下载失败要能静默回退，不让 workflow 红
-          PREFIX="$PWD/third_party/android_sysroot/aarch64-linux-android"
-          # 缓存已命中（三件齐全）就别费网络下载
-          if [ -f "$PREFIX/lib/libdav1d.a" ] && [ -f "$PREFIX/lib/pkgconfig/dav1d.pc" ] && [ -f "$PREFIX/lib/libpthread.so" ]; then
-            echo "♻️ 缓存已有 dav1d 产物，跳过 prebuilt 下载"
-            exit 0
-          fi
-          URL="$PREBUILT_BASE/$PREBUILT_TAG"
-          TARBALL=dav1d-android-arm64.tar.gz
-          tmp=$(mktemp -d)
-          trap 'rm -rf "$tmp"' EXIT
-          ok=1
-          curl -fsSL --retry 3 -o "$tmp/$TARBALL" "$URL/$TARBALL" || ok=0
-          if [ "$ok" -eq 1 ]; then
-            curl -fsSL --retry 3 -o "$tmp/$TARBALL.sha256" "$URL/$TARBALL.sha256" || ok=0
-          fi
-          if [ "$ok" -eq 1 ]; then
-            (cd "$tmp" && sha256sum -c "$TARBALL.sha256") || ok=0
-          fi
-          if [ "$ok" -eq 1 ]; then
-            mkdir -p "$PWD/third_party/android_sysroot"
-            tar -xzf "$tmp/$TARBALL" -C "$PWD/third_party/android_sysroot" || ok=0
-          fi
-          if [ "$ok" -eq 1 ] && [ -f "$PREFIX/lib/libdav1d.a" ]; then
-            echo "✅ dav1d prebuilt 就位：$PREBUILT_TAG"
-          else
-            echo "⚠️ dav1d prebuilt 下载/校验失败，回退到缓存或 meson 编译"
-          fi
-          # 始终 exit 0：prebuilt 只是加速手段，失败不应让构建红
-
-      # libwindcore.so 链了 dav1d 与 -lpthread，两个都得先备好，否则 cargo 编到
-      # windcore 才在 ld.lld 阶段报 "unable to find library -ldav1d / -lpthread"。
-      #
-      # 配方与 Rossi 一致，明确在 vendor/rossi 运行，且 unified 只打 aarch64。
-      #
-      # 两个坑（都是踩过才写下的，别简化）：
-      #  1. dav1d-sys 的兜底是 clone + meson setup（不带 cross file），会编出宿主
-      #     架构的 .a —— staticlib 不解析符号，要到最终链接才炸。必须用 NDK clang
-      #     的 cross file 自己编，装进 third_party/android_sysroot/<triple>，
-      #     hook/build.dart 看到 lib/pkgconfig 才会设 PKG_CONFIG_LIBDIR。
-      #  2. bionic 没有 libpthread.so，ort-sys 却发 -lpthread ⇒ 在 sysroot 里放
-      #     一个 INPUT(-lc) 的链接脚本。
-      #
-      # 只编 aarch64：本 workflow 用 --target-platform=android-arm64 出货。
-      # armv7/x86_64 在 ORT 的发行表里没有对应库，编不出来（见 rossi docs/android-build.md）。
-      - name: 交叉编 dav1d 静态库（arm64）
-        working-directory: vendor/rossi
-        run: |
-          set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq meson ninja-build nasm pkg-config
-          NDK_VER=$(grep "ndkVersion" android/app/build.gradle.kts | awk -F'"' '{print $2}')
-          ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          BIN="$ANDROID_HOME/ndk/$NDK_VER/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          [ -d "$BIN" ] || { echo "::error::找不到 NDK 工具链目录 $BIN"; exit 1; }
-
-          T=aarch64-linux-android
-          SRC="$PWD/third_party/dav1d-src"
-          PREFIX="$PWD/third_party/android_sysroot/$T"
-          # 缓存命中（三个产物齐全）时直接复用，跳过 clone + meson + ninja。
-          # 下面 heredoc 与块内各行保持原缩进：bash 不依赖缩进，但 heredoc
-          # 结束符 EOF 必须顶格（YAML block scalar 会去掉 10 空格公共前缀）。
-          if [ -f "$PREFIX/lib/libdav1d.a" ] && [ -f "$PREFIX/lib/pkgconfig/dav1d.pc" ] && [ -f "$PREFIX/lib/libpthread.so" ]; then
-            echo "♻️ dav1d 交叉静态库命中缓存，跳过 meson/ninja：$PREFIX"
-          else
-          if [ ! -d "$SRC/.git" ]; then
-            git clone --depth 1 -b 1.5.0 https://code.videolan.org/videolan/dav1d.git "$SRC"
-          fi
-          INI="$PWD/third_party/meson-android-aarch64.ini"
-          cat > "$INI" <<EOF
-          [binaries]
-          c = '$BIN/${T}21-clang'
-          cpp = '$BIN/${T}21-clang++'
-          ar = '$BIN/llvm-ar'
-          strip = '$BIN/llvm-strip'
-          ranlib = '$BIN/llvm-ranlib'
-          pkgconfig = 'pkg-config'
-
-          [properties]
-          sys_root = '$BIN/../sysroot'
-          needs_exe_wrapper = true
-
-          [host_machine]
-          system = 'android'
-          cpu_family = 'aarch64'
-          cpu = 'aarch64'
-          endian = 'little'
-          EOF
-          rm -rf "$SRC/build-cross-aarch64" "$PREFIX"
-          meson setup "$SRC/build-cross-aarch64" "$SRC" \
-            --cross-file "$INI" --prefix "$PREFIX" --libdir lib \
-            --default-library=static \
-            -Denable_tests=false -Denable_examples=false -Denable_tools=false \
-            -Dbitdepths="['8', '16']"
-          ninja -C "$SRC/build-cross-aarch64"
-          ninja -C "$SRC/build-cross-aarch64" install
-          printf 'INPUT(-lc)\n' > "$PREFIX/lib/libpthread.so"
-          fi
-
-          # 判据：必须有 .a 和 .pc，且架构是 AArch64（llvm-readelf 打的是
-          # "AArch64"，先转小写再比，别用 *arch64* 接大小写敏感的 case）。
-          [ -f "$PREFIX/lib/libdav1d.a" ] \
-            || { echo "::error::dav1d 交叉编译没产出 libdav1d.a"; exit 1; }
-          CHK=$(mktemp -d)
-          (cd "$CHK" && "$BIN/llvm-ar" x "$PREFIX/lib/libdav1d.a")
-          FIRST=$(find "$CHK" -name '*.o' | head -1)
-          MACHINE=$("$BIN/llvm-readelf" -h "$FIRST" | awk -F: '/Machine:/{gsub(/^[ \t]+/,"",$2); print $2; exit}')
-          rm -rf "$CHK"
-          MLC=$(printf '%s' "$MACHINE" | tr '[:upper:]' '[:lower:]')
-          case "$MLC" in
-            *aarch64*) ;;
-            *) echo "::error::libdav1d.a 架构是 '$MACHINE'，不是 AArch64"; exit 1 ;;
-          esac
-          PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" pkg-config --modversion --define-prefix dav1d
-          echo "✅ dav1d 交叉静态库就位：$MACHINE"
 
       - name: 接受 Android Licenses
         working-directory: .
@@ -528,11 +395,25 @@ jobs:
           path: ${{ steps.rename.outputs.apk_path }}
           if-no-files-found: error
 
+  # 门禁与编译的汇合点：两者都成功才上传 Release。门禁失败时本 job 被跳过，
+  # Release 拿不到 APK，整条工作流标红——fail-closed 语义与改造前完全一致。
+  upload-release:
+    needs: [ptilo-persistence, build-android]
+    if: ${{ inputs.release_tag != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: ${{ env.APK_NAME }}-release
+          path: artifacts
       - name: 上传 APK 到 GitHub Release
-        if: ${{ inputs.release_tag != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release upload "${{ inputs.release_tag }}" "${{ steps.rename.outputs.apk_path }}" --clobber
-          echo "✅ 已上传到 Release：${{ inputs.release_tag }}（${{ steps.rename.outputs.apk_path }}）"
+          APK=$(find "$GITHUB_WORKSPACE/artifacts" -name '*.apk' | head -1)
+          [ -n "$APK" ] || { echo "::error::未找到 APK artifact"; exit 1; }
+          gh release upload "${{ inputs.release_tag }}" "$APK" --clobber
+          echo "✅ 已上传到 Release：${{ inputs.release_tag }}（$APK）"

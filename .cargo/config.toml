@@ -9,7 +9,11 @@ target-dir = "/Volumes/BOX/rossi-target"
 # 实测 2026-12-05：`RUSTC=<rustup 1.96.1 rustc> cargo build --target
 # aarch64-linux-android` 一次通过，wrapper 是唯一致因项。
 rustc-wrapper = ""
-# rustc 路径固定在 vendor/rossi/rust/.cargo/config.toml 的 build.rustc（build.PATH 不是 cargo 配置项，已删除）。
+# Android 构建由 tools/android_rust.sh 选择 rustup 管理的 rustc。
+
+[env]
+# 按目标限定搜索路径，让 dav1d-sys 在从旧的外部 sysroot 迁移时重新探测。
+PKG_CONFIG_PATH_aarch64_linux_android = { value = "vendor/rossi/third_party/android_sysroot/aarch64-linux-android/lib/pkgconfig", relative = true }
 
 [net]
 # 避免 libgit2 在拉取 git 依赖时报 SSL unexpected eof

@@ -16,6 +16,13 @@
     { "type": "ci", "section": "Continuous Integration", "hidden": true },
     { "type": "test", "section": "Tests", "hidden": true }
   ],
+  "plugins": [
+    {
+      "type": "linked-versions",
+      "groupName": "venire-ptilo",
+      "components": ["venire", "ptilo"]
+    }
+  ],
   "packages": {
     "flutter/apps/unified": {
       "release-type": "simple",
