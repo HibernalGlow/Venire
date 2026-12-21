@@ -16,6 +16,7 @@ import '../expressive_shapes.dart';
 import '../expressive_settings_list.dart';
 import '../energy/widgets/energy_decorators.dart';
 import '../ui/venire_connected_button_group.dart';
+import '../ui/venire_external_panel_host.dart';
 import '../venire_prism_bridge.dart';
 import '../venire_floating_navigation.dart';
 import 'venire_dock.dart';
@@ -108,6 +109,37 @@ class VenireNavigationCustomizationLabels {
   final String randomOnSelect;
 }
 
+Map<String, Object> _encodeNavDraft(VenireNavigationLayoutDraft draft) => {
+  'main': draft.main,
+  'actions': draft.actions,
+  'layeredIcons': draft.layeredIcons,
+};
+
+VenireNavigationLayoutDraft? _decodeNavDraft(
+  Object? raw,
+  VenireNavigationLayoutDraft base,
+  Set<String> allowedIds,
+) {
+  if (raw is! Map) return null;
+  final rawMain = raw['main'];
+  final rawActions = raw['actions'];
+  final rawLayered = raw['layeredIcons'];
+  if (rawMain is! List || rawActions is! List || rawLayered is! bool) {
+    return null;
+  }
+  final main = <String>[];
+  for (final item in rawMain) {
+    if (item is! String || !allowedIds.contains(item)) return null;
+    if (!main.contains(item)) main.add(item);
+  }
+  final actions = <String>[];
+  for (final item in rawActions) {
+    if (item is! String || !allowedIds.contains(item)) return null;
+    if (!main.contains(item) && !actions.contains(item)) actions.add(item);
+  }
+  return base.copyWith(main: main, actions: actions, layeredIcons: rawLayered);
+}
+
 /// 打开共享双平台（桌面侧栏 / 移动端 Dock）、双分段（主导航区 + 底部快捷区）自定义弹窗。
 Future<void> showVenireNavigationCustomizationDialog(
   BuildContext context, {
@@ -131,7 +163,78 @@ Future<void> showVenireNavigationCustomizationDialog(
   onSave,
   VenireNavigationCustomizationLabels? labels,
   Widget? footer,
-}) {
+}) async {
+  if (footer == null && VenireExternalPanelHost.opener != null) {
+    final resolvedLabels =
+        labels ?? VenireNavigationCustomizationLabels.defaults(context);
+    final hasLayers = availableEntries.any((e) => e.defaultLayers != null);
+    final result = await VenireExternalPanelHost.open(
+      context,
+      component: 'nav.customize',
+      title: resolvedLabels.title,
+      cancel: resolvedLabels.cancel,
+      payload: {
+        'entries': [
+          for (final entry in availableEntries)
+            {'id': entry.id, 'label': entry.label, 'isAction': entry.isAction},
+        ],
+        'desktop': _encodeNavDraft(desktop),
+        if (mobile != null) 'mobile': _encodeNavDraft(mobile),
+        'defaultDesktop': _encodeNavDraft(defaultDesktop),
+        if (defaultMobile != null)
+          'defaultMobile': _encodeNavDraft(defaultMobile),
+        'minMainPages': minMainPages,
+        'showActionsSection': showActionsSection,
+        'hasLayers': hasLayers,
+        'hasSave': onSave != null,
+        'labels': {
+          'title': resolvedLabels.title,
+          'hint': resolvedLabels.hint,
+          'desktopTab': resolvedLabels.desktopTab,
+          'mobileTab': resolvedLabels.mobileTab,
+          'mainSection': resolvedLabels.mainSection,
+          'actionsSection': resolvedLabels.actionsSection,
+          'actionsHint': resolvedLabels.actionsHint,
+          'available': resolvedLabels.available,
+          'actionTag': resolvedLabels.actionTag,
+          'moveToActions': resolvedLabels.moveToActions,
+          'moveToMain': resolvedLabels.moveToMain,
+          'hide': resolvedLabels.hide,
+          'reset': resolvedLabels.reset,
+          'cancel': resolvedLabels.cancel,
+          'save': resolvedLabels.save,
+          'done': resolvedLabels.done,
+          'layeredIcons': resolvedLabels.layeredIcons,
+        },
+      },
+    );
+    if (result.handled) {
+      final data = result.data;
+      if (data != null) {
+        final allowedIds = {for (final e in availableEntries) e.id};
+        final nextDesktop = _decodeNavDraft(
+          data['desktop'],
+          desktop,
+          allowedIds,
+        );
+        final nextMobile = mobile != null
+            ? _decodeNavDraft(data['mobile'], mobile, allowedIds)
+            : null;
+        if (nextDesktop != null && (mobile == null || nextMobile != null)) {
+          onChanged?.call(nextDesktop, nextMobile);
+          if (onSave != null) {
+            final saved = await onSave(nextDesktop, nextMobile);
+            if (saved) return;
+          } else {
+            return;
+          }
+        }
+      } else {
+        return;
+      }
+    }
+    if (!context.mounted) return;
+  }
   return showDialog<void>(
     context: context,
     builder: (dialogContext) {
