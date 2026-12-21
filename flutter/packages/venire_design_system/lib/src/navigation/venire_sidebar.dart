@@ -30,6 +30,28 @@ part 'venire_sidebar_panes.dart';
 part 'venire_sidebar_rows.dart';
 part 'venire_sidebar_workspace.dart';
 
+/// 向下透传当前侧栏是否处于原生半透明材质模式下，供 `footerBuilder` 等插槽组件
+/// （如工作区气泡条目、紧凑竖排气泡条）同步切换为半透明玻璃叠层。
+class VenireSidebarMaterialScope extends InheritedWidget {
+  const VenireSidebarMaterialScope({
+    super.key,
+    required this.translucent,
+    required super.child,
+  });
+
+  final bool translucent;
+
+  static bool isTranslucentOf(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<VenireSidebarMaterialScope>()
+          ?.translucent ??
+      false;
+
+  @override
+  bool updateShouldNotify(VenireSidebarMaterialScope oldWidget) =>
+      translucent != oldWidget.translucent;
+}
+
 /// 侧栏展开态文字标签显示策略。
 enum VenireSidebarLabelMode { always, selected, none }
 

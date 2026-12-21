@@ -59,6 +59,8 @@ class SidebarWorkspaceBubbles extends StatelessWidget {
         final overflowCount = (items.length - inlineItems.length).clamp(0, 999);
         final scheme = Theme.of(context).colorScheme;
         final textTheme = Theme.of(context).textTheme;
+        final isDark = scheme.brightness == Brightness.dark;
+        final translucent = VenireSidebarMaterialScope.isTranslucentOf(context);
         final isExpandedBar =
             controller.barState == BubbleBarVisualState.expanded;
 
@@ -107,7 +109,11 @@ class SidebarWorkspaceBubbles extends StatelessWidget {
                               pressedRadius: VenireShapes.small,
                               color: isExpandedBar
                                   ? scheme.primaryContainer
-                                  : scheme.surfaceContainerHigh,
+                                  : (translucent
+                                        ? scheme.onSurface.withValues(
+                                            alpha: isDark ? 0.08 : 0.05,
+                                          )
+                                        : scheme.surfaceContainerHigh),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8,
                                 vertical: 3,
@@ -385,7 +391,13 @@ class _EmbeddedSidebarBubbleStrip extends StatelessWidget {
                 color: scheme.outlineVariant.withValues(alpha: 0.55),
               ),
               Material(
-                color: scheme.surfaceContainerHigh,
+                color: VenireSidebarMaterialScope.isTranslucentOf(context)
+                    ? scheme.onSurface.withValues(
+                        alpha: scheme.brightness == Brightness.dark
+                            ? 0.06
+                            : 0.04,
+                      )
+                    : scheme.surfaceContainerHigh,
                 elevation: 0,
                 shadowColor: Colors.transparent,
                 shape: RoundedSuperellipseBorder(
@@ -629,9 +641,21 @@ class _BubbleInlineEntry extends StatelessWidget {
           VenireInteractiveSurface(
             radius: selected ? VenireShapes.medium : VenireShapes.full,
             pressedRadius: VenireShapes.small,
-            color: selected
-                ? scheme.primaryContainer
-                : scheme.surfaceContainerHigh,
+            color: VenireSidebarMaterialScope.isTranslucentOf(context)
+                ? (selected
+                      ? scheme.primary.withValues(
+                          alpha: scheme.brightness == Brightness.dark
+                              ? 0.22
+                              : 0.14,
+                        )
+                      : scheme.onSurface.withValues(
+                          alpha: scheme.brightness == Brightness.dark
+                              ? 0.06
+                              : 0.04,
+                        ))
+                : (selected
+                      ? scheme.primaryContainer
+                      : scheme.surfaceContainerHigh),
             side: selected
                 ? BorderSide(color: scheme.primary.withValues(alpha: 0.35))
                 : BorderSide.none,

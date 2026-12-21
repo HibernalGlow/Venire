@@ -27,7 +27,7 @@ class VenireWindowChromeHost extends StatefulWidget {
     this.windowNumberForView,
     this.sidebarMaterialEnabled = false,
     this.sidebarMaterialTint = const Color(0x00000000),
-    this.brightness = Brightness.light,
+    this.brightness,
   });
 
   /// 目标标题栏档位。
@@ -43,7 +43,7 @@ class VenireWindowChromeHost extends StatefulWidget {
 
   final bool sidebarMaterialEnabled;
   final Color sidebarMaterialTint;
-  final Brightness brightness;
+  final Brightness? brightness;
 
   @override
   State<VenireWindowChromeHost> createState() => _VenireWindowChromeHostState();
@@ -65,6 +65,16 @@ class _VenireWindowChromeHostState extends State<VenireWindowChromeHost> {
         .getAll()
         .where((window) => window.nativeNumber == number)
         .firstOrNull;
+  }
+
+  Future<wm.Window?> _resolveWindow() async {
+    if (_resolved != null) return _resolved;
+    final future = _target ??= _resolve();
+    final target = await future;
+    if (target == null && identical(_target, future)) {
+      _target = null;
+    }
+    return target;
   }
 
   bool _applyScheduled = false;
@@ -122,17 +132,21 @@ class _VenireWindowChromeHostState extends State<VenireWindowChromeHost> {
       _materialApplyScheduled = false;
       if (!mounted || !widget.applyToWindow) return;
       if (!widget.sidebarMaterialEnabled && !_materialRequested) return;
-      final target = await (_target ??= _resolve());
+      final target = await _resolveWindow();
       if (!mounted ||
           !widget.applyToWindow ||
           (widget.windowNumberForView != null && target == null))
         return;
       _materialRequested = widget.sidebarMaterialEnabled;
+      final effectiveBrightness =
+          widget.brightness ??
+          MediaQuery.maybePlatformBrightnessOf(context) ??
+          WidgetsBinding.instance.platformDispatcher.platformBrightness;
       final applied = await VenireWindowChrome.applySidebarMaterial(
         window: target,
         enabled: widget.sidebarMaterialEnabled,
         tint: widget.sidebarMaterialTint,
-        brightness: widget.brightness,
+        brightness: effectiveBrightness,
       );
       if (mounted &&
           widget.sidebarMaterialEnabled &&
@@ -147,7 +161,7 @@ class _VenireWindowChromeHostState extends State<VenireWindowChromeHost> {
     if (!widget.applyToWindow) return;
     // 窗口可能还没就绪（首帧之前），失败不阻塞 UI。
     try {
-      final target = await (_target ??= _resolve());
+      final target = await _resolveWindow();
       if (!mounted ||
           !widget.applyToWindow ||
           _style != style ||
@@ -164,6 +178,8 @@ class _VenireWindowChromeHostState extends State<VenireWindowChromeHost> {
     return buildVenireWindowChromeScope(
       style: _style,
       platform: defaultTargetPlatform,
+      sidebarMaterialEnabled:
+          widget.sidebarMaterialEnabled && venireWindowMaterialSupported,
       onStyleChanged: _setStyle,
       resolveWindow: widget.windowNumberForView == null
           ? null

@@ -199,6 +199,7 @@ class _RailSidebarPane extends StatelessWidget {
                   geo: geo,
                   colors: colors,
                   progress: progress,
+                  translucent: widget.materialTranslucent,
                 )
               else if (widget.headerBuilder != null)
                 widget.headerBuilder!(context, progress),
@@ -259,13 +260,18 @@ class _RailSidebarPane extends StatelessWidget {
                   geo: geo,
                   colors: colors,
                   progress: progress,
+                  translucent: widget.materialTranslucent,
                 ),
               if (widget.actions.isNotEmpty) ...[
                 const SizedBox(height: _kSidebarToggleGap),
                 _SidebarActionWell(
                   actions: widget.actions,
                   sideInset: geo.sideInset,
-                  fill: scheme.surfaceContainerHigh,
+                  fill: (!inOverlay && widget.materialTranslucent)
+                      ? scheme.onSurface.withValues(
+                          alpha: colors.isDark ? 0.06 : 0.04,
+                        )
+                      : scheme.surfaceContainerHigh,
                 ),
               ],
               if (widget.onCustomize != null)
@@ -282,6 +288,10 @@ class _RailSidebarPane extends StatelessWidget {
       ),
     );
 
+    pane = VenireSidebarMaterialScope(
+      translucent: !inOverlay && widget.materialTranslucent,
+      child: pane,
+    );
     if (!inOverlay) {
       if (energy != null) {
         final bg = energy.brightness == Brightness.dark
@@ -295,7 +305,15 @@ class _RailSidebarPane extends StatelessWidget {
                   )
                 : bg,
             border: BorderDirectional(
-              end: BorderSide(color: energy.outlineVariant),
+              end: BorderSide(
+                color: widget.materialTranslucent
+                    ? energy.outlineVariant.withValues(
+                        alpha: energy.brightness == Brightness.dark
+                            ? 0.35
+                            : 0.45,
+                      )
+                    : energy.outlineVariant,
+              ),
             ),
           ),
           child: pane,

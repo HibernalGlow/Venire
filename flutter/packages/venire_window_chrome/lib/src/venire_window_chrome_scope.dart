@@ -15,6 +15,7 @@ class VenireWindowChromeScope extends InheritedWidget {
     required this.style,
     required this.topInset,
     required this.trafficLightsArea,
+    this.sidebarMaterialEnabled = false,
     this.onStyleChanged,
     this.resolveWindow,
     required super.child,
@@ -30,6 +31,9 @@ class VenireWindowChromeScope extends InheritedWidget {
   /// 红绿灯占据的矩形；原生档或非 macOS 平台为 [Size.zero]。
   final Size trafficLightsArea;
 
+  /// 当前窗口是否启用了原生侧栏材质（开启时宿主根 Scaffold 需保持透明以透出系统材质）。
+  final bool sidebarMaterialEnabled;
+
   /// 由 [VenireWindowChromeHost] 注入的实时切换回调。
   final Future<void> Function(VenireTitleBarStyle style)? onStyleChanged;
 
@@ -41,6 +45,10 @@ class VenireWindowChromeScope extends InheritedWidget {
 
   static VenireWindowChromeScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<VenireWindowChromeScope>();
+
+  /// 当前窗口是否启用了原生侧栏材质；未包 scope 时回退到 false。
+  static bool sidebarMaterialEnabledOf(BuildContext context) =>
+      maybeOf(context)?.sidebarMaterialEnabled ?? false;
 
   /// 取顶部安全高度；未包 scope 时回退到 0（原生标题栏行为）。
   static double topInsetOf(BuildContext context) =>
@@ -87,6 +95,7 @@ class VenireWindowChromeScope extends InheritedWidget {
       style != oldWidget.style ||
       topInset != oldWidget.topInset ||
       trafficLightsArea != oldWidget.trafficLightsArea ||
+      sidebarMaterialEnabled != oldWidget.sidebarMaterialEnabled ||
       onStyleChanged != oldWidget.onStyleChanged;
 }
 
@@ -94,6 +103,7 @@ class VenireWindowChromeScope extends InheritedWidget {
 VenireWindowChromeScope buildVenireWindowChromeScope({
   required VenireTitleBarStyle style,
   required TargetPlatform platform,
+  bool sidebarMaterialEnabled = false,
   Future<void> Function(VenireTitleBarStyle style)? onStyleChanged,
   wm.Window? Function()? resolveWindow,
   required Widget child,
@@ -109,6 +119,7 @@ VenireWindowChromeScope buildVenireWindowChromeScope({
     trafficLightsArea: topInset > 0
         ? VenireWindowChromeMetrics.trafficLightsArea
         : Size.zero,
+    sidebarMaterialEnabled: sidebarMaterialEnabled,
     onStyleChanged: onStyleChanged,
     resolveWindow: resolveWindow,
     child: child,

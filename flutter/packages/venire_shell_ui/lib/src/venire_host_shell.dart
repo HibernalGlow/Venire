@@ -7,6 +7,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_runtime/venire_runtime.dart';
+import 'package:venire_window_chrome/venire_window_chrome.dart';
 
 import 'ui_module.dart';
 import 'venire_host_themes.dart';
@@ -715,8 +716,11 @@ class _VenireHostShellState extends State<VenireHostShell> {
     );
     final safeIndex = activeIndex < 0 ? 0 : activeIndex;
 
+    final transparentBackground =
+        VenireWindowChromeScope.sidebarMaterialEnabledOf(context);
     final body = Scaffold(
       resizeToAvoidBottomInset: false,
+      backgroundColor: transparentBackground ? Colors.transparent : null,
       body: VenireRetainedTabSwitcher(
         index: safeIndex,
         children: [
@@ -852,7 +856,13 @@ class VenireWindowPane extends StatelessWidget {
       );
     }
 
-    final body = Scaffold(resizeToAvoidBottomInset: false, body: content);
+    final transparentBackground =
+        VenireWindowChromeScope.sidebarMaterialEnabledOf(context);
+    final body = Scaffold(
+      resizeToAvoidBottomInset: false,
+      backgroundColor: transparentBackground ? Colors.transparent : null,
+      body: content,
+    );
     final Widget scoped = VenireShellScope.maybeOf(context) == shellController
         ? body
         : VenireShellScope(controller: shellController, child: body);

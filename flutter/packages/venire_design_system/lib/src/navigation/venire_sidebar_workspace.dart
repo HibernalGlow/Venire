@@ -104,12 +104,14 @@ class _VenireSidebarWorkspaceHeader extends StatelessWidget {
     required this.geo,
     required this.colors,
     required this.progress,
+    this.translucent = false,
   });
 
   final VenireSidebarWorkspaceConfig config;
   final _SidebarGeometry geo;
   final _SidebarColors colors;
   final double progress;
+  final bool translucent;
 
   Future<void> _openPopover(BuildContext context) async {
     Rect? anchorRect;
@@ -156,12 +158,16 @@ class _VenireSidebarWorkspaceHeader extends StatelessWidget {
     final headerShape = RoundedSuperellipseBorder(
       borderRadius: BorderRadius.circular(lerpDouble(14, 18, progress)!),
     );
-    final expandedFill = colors.isEnergy
-        ? scheme.surfaceContainer
-        : Color.alphaBlend(
-            accent.withValues(alpha: colors.isDark ? 0.16 : 0.10),
-            scheme.surfaceContainerHigh,
-          );
+    final expandedFill = translucent
+        ? (colors.isEnergy
+              ? scheme.onSurface.withValues(alpha: colors.isDark ? 0.06 : 0.04)
+              : accent.withValues(alpha: colors.isDark ? 0.14 : 0.09))
+        : (colors.isEnergy
+              ? scheme.surfaceContainer
+              : Color.alphaBlend(
+                  accent.withValues(alpha: colors.isDark ? 0.16 : 0.10),
+                  scheme.surfaceContainerHigh,
+                ));
     final headerFill = Color.lerp(
       accent.withValues(alpha: colors.isDark ? 0.14 : 0.09),
       expandedFill,
@@ -279,8 +285,10 @@ class _VenireSidebarWorkspaceHeader extends StatelessWidget {
                                 width: 24,
                                 height: 24,
                                 decoration: BoxDecoration(
-                                  color: scheme.surfaceContainerLowest
-                                      .withValues(alpha: 0.65),
+                                  color: translucent
+                                      ? scheme.onSurface.withValues(alpha: 0.08)
+                                      : scheme.surfaceContainerLowest
+                                            .withValues(alpha: 0.65),
                                   shape: BoxShape.circle,
                                 ),
                                 alignment: Alignment.center,
@@ -317,12 +325,14 @@ class _VenireSidebarWorkspaceQuickStrip extends StatelessWidget {
     required this.geo,
     required this.colors,
     required this.progress,
+    this.translucent = false,
   });
 
   final VenireSidebarWorkspaceConfig config;
   final _SidebarGeometry geo;
   final _SidebarColors colors;
   final double progress;
+  final bool translucent;
 
   @override
   Widget build(BuildContext context) {
@@ -340,9 +350,11 @@ class _VenireSidebarWorkspaceQuickStrip extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(geo.sideInset, 4, geo.sideInset, 4),
         child: Material(
           key: const ValueKey('venire_sidebar_workspace_quick_strip'),
-          color: colors.isEnergy
-              ? scheme.surfaceContainer
-              : scheme.surfaceContainerHigh.withValues(alpha: 0.85),
+          color: translucent
+              ? scheme.onSurface.withValues(alpha: colors.isDark ? 0.06 : 0.04)
+              : (colors.isEnergy
+                    ? scheme.surfaceContainer
+                    : scheme.surfaceContainerHigh.withValues(alpha: 0.85)),
           shape: colors.isEnergy
               ? StadiumBorder(side: BorderSide(color: scheme.outlineVariant))
               : railShape,

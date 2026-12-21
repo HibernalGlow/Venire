@@ -115,7 +115,8 @@ int estimateSpecialPanelBytes({
   if (rustBytes != null) return rustBytes;
   final safeItems = math.max(0, itemCount);
   final detailBytes = hasDetailOpen ? 512 * 1024 : 0;
-  return defaultWorkspaceBaseBytes + safeItems * 48 * 1024 + detailBytes;
+  final raw = defaultWorkspaceBaseBytes + safeItems * 48 * 1024 + detailBytes;
+  return math.min(raw, 16 * 1024 * 1024);
 }
 
 /// 纯 Dart 回退实现（供 Web 或离线无原生库场景使用；原生环境由 Rust 引擎内部直接执行）。
@@ -171,6 +172,11 @@ Set<String> computeDormantWorkspaceIds({
           (usageById[b.workspaceId]?.isLoading ?? false) || b.backgroundLoading;
       if (aLoading != bLoading) {
         return aLoading ? 1 : -1;
+      }
+      final aSpecial = a.kind == WorkspaceBubbleKind.specialPanel;
+      final bSpecial = b.kind == WorkspaceBubbleKind.specialPanel;
+      if (aSpecial != bSpecial) {
+        return aSpecial ? 1 : -1;
       }
     }
     return a.lastUsedAt.compareTo(b.lastUsedAt);

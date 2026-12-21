@@ -117,13 +117,13 @@ pub fn estimate_novel_workspace_bytes(text_chars: i64, image_count: i64) -> i64 
 pub fn estimate_special_panel_bytes(item_count: i64, has_detail_open: bool) -> i64 {
     let safe_items = item_count.max(0);
     let detail_bytes = if has_detail_open { 512 * 1024 } else { 0 };
-    DEFAULT_WORKSPACE_BASE_BYTES + safe_items * 48 * 1024 + detail_bytes
+    (DEFAULT_WORKSPACE_BASE_BYTES + safe_items * 48 * 1024 + detail_bytes).min(16 * 1024 * 1024)
 }
 
 /// 1:1 移植 Ptilo CMP `WorkspaceRetentionPolicy.kt` 的 `computeDormantWorkspaceIds`：
 /// 1. 仅在超出实时存活上限、估算缓存预算超限或堆内存压力较高时触发回收；
 /// 2. 当前受保护工作区永不被回收；
-/// 3. 非危急内存压力下优先回收空闲（未在后台加载）且最久未用的工作区；
+/// 3. 非危急内存压力下优先回收空闲（未在后台加载）且非特殊排行/搜索面板的最久未用工作区；
 /// 4. 已休眠工作区保持休眠，直到显式切回唤醒。
 pub fn compute_dormant_workspace_ids(
     workspaces: &[WorkspaceBubbleItem],
@@ -194,6 +194,11 @@ pub fn compute_dormant_workspace_ids(
                 || b.background_loading;
             if a_loading != b_loading {
                 return a_loading.cmp(&b_loading);
+            }
+            let a_special = matches!(a.kind, crate::model::WorkspaceBubbleKind::SpecialPanel);
+            let b_special = matches!(b.kind, crate::model::WorkspaceBubbleKind::SpecialPanel);
+            if a_special != b_special {
+                return a_special.cmp(&b_special);
             }
         }
         a.last_used_at.cmp(&b.last_used_at)

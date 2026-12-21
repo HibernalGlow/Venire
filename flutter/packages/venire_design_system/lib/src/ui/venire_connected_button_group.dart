@@ -742,33 +742,37 @@ class _ConnectedButtonSegmentState extends State<_ConnectedButtonSegment> {
           )
         : RoundedRectangleBorder(borderRadius: radius, side: side);
 
-    Widget content = AnimatedContainer(
-      duration: duration,
-      curve: VenireMotion.fastSpatialCurve,
+    Widget content = SizedBox(
       width: useExpressivePolygon ? widget.height : null,
       height: widget.height,
-      padding: EdgeInsets.symmetric(horizontal: horizontalPad),
-      decoration: ShapeDecoration(color: effectiveBg, shape: segmentShape),
-      child: IconTheme.merge(
-        data: IconThemeData(size: widget.size.iconSize, color: effectiveFg),
-        child: DefaultTextStyle.merge(
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: widget.size.fontSize,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-            color: effectiveFg,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (leadingIcon != null) ...[
-                leadingIcon,
-                if (effectiveShowLabel) const SizedBox(width: 6),
-              ],
-              if (effectiveShowLabel) Flexible(child: item.label!),
-            ],
+      child: AnimatedContainer(
+        duration: duration,
+        curve: VenireMotion.fastSpatialCurve,
+        decoration: ShapeDecoration(color: effectiveBg, shape: segmentShape),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: horizontalPad),
+          child: IconTheme.merge(
+            data: IconThemeData(size: widget.size.iconSize, color: effectiveFg),
+            child: DefaultTextStyle.merge(
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: widget.size.fontSize,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                color: effectiveFg,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (leadingIcon != null) ...[
+                    leadingIcon,
+                    if (effectiveShowLabel) const SizedBox(width: 6),
+                  ],
+                  if (effectiveShowLabel) Flexible(child: item.label!),
+                ],
+              ),
+            ),
           ),
         ),
       ),

@@ -115,7 +115,7 @@ pub(crate) fn apply_material(
             hosts
                 .get(&window_id)
                 .unwrap()
-                .apply(material, &tint, appearance.as_deref(), mtm);
+                .apply(&window, material, &tint, appearance.as_deref(), mtm);
             Ok(())
         })
     })
@@ -194,11 +194,16 @@ impl EffectHost {
 
     fn apply(
         &self,
+        window: &NSWindow,
         material: WindowMaterial,
         tint: &NSColor,
         appearance: Option<&NSAppearance>,
         mtm: MainThreadMarker,
     ) {
+        if material != WindowMaterial::None {
+            window.setOpaque(false);
+            window.setBackgroundColor(Some(&NSColor::clearColor()));
+        }
         match material {
             WindowMaterial::None | WindowMaterial::Mica | WindowMaterial::Glass => {
                 self.effect_view.setMaskImage(Some(&NSImage::new()));
@@ -210,7 +215,7 @@ impl EffectHost {
                 };
                 self.set_flutter_background(&background);
                 if material == WindowMaterial::Glass {
-                    self.show_glass(tint, mtm);
+                    self.show_glass(tint, appearance, mtm);
                 } else {
                     self.remove_glass();
                 }
@@ -233,7 +238,12 @@ impl EffectHost {
         }
     }
 
-    fn show_glass(&self, tint: &NSColor, mtm: MainThreadMarker) {
+    fn show_glass(
+        &self,
+        tint: &NSColor,
+        appearance: Option<&NSAppearance>,
+        mtm: MainThreadMarker,
+    ) {
         let Some(class) = glass_class() else { return };
         let existing_glass = { self.glass.borrow().clone() };
         let glass = existing_glass.unwrap_or_else(|| {
@@ -254,6 +264,7 @@ impl EffectHost {
             *self.glass.borrow_mut() = Some(glass.clone());
             glass
         });
+        glass.setAppearance(appearance);
         let _: () = unsafe { msg_send![&*glass, setTintColor: tint] };
         let _ = mtm;
     }

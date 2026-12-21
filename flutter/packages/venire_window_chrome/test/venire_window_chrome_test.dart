@@ -183,6 +183,64 @@ void main() {
       expect(observedInset, VenireWindowChromeMetrics.titleBarHeight);
     });
 
+    testWidgets('sidebarMaterialEnabledOf 按平台能力与开关状态透传', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      bool? observed;
+      await tester.pumpWidget(
+        VenireWindowChromeHost(
+          style: VenireTitleBarStyle.fused,
+          applyToWindow: false,
+          sidebarMaterialEnabled: true,
+          child: Builder(
+            builder: (context) {
+              observed = VenireWindowChromeScope.sidebarMaterialEnabledOf(
+                context,
+              );
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      expect(observed, isTrue);
+
+      await tester.pumpWidget(
+        VenireWindowChromeHost(
+          style: VenireTitleBarStyle.fused,
+          applyToWindow: false,
+          sidebarMaterialEnabled: false,
+          child: Builder(
+            builder: (context) {
+              observed = VenireWindowChromeScope.sidebarMaterialEnabledOf(
+                context,
+              );
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      expect(observed, isFalse);
+
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      await tester.pumpWidget(
+        VenireWindowChromeHost(
+          style: VenireTitleBarStyle.fused,
+          applyToWindow: false,
+          sidebarMaterialEnabled: true,
+          child: Builder(
+            builder: (context) {
+              observed = VenireWindowChromeScope.sidebarMaterialEnabledOf(
+                context,
+              );
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      expect(observed, isFalse);
+    });
+
     testWidgets('setStyleOf 可在运行时即时切换档位并刷新 topInset', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
