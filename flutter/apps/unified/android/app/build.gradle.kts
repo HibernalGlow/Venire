@@ -183,6 +183,12 @@ android {
     }
 
     sourceSets {
+        if (providers.environmentVariable("VENIRE_NSH_DEBUG").orNull == "1") {
+            getByName("debug") {
+                kotlin.srcDir(rootProject.file("../../../packages/nsh_flutter_embed/native/android"))
+                assets.srcDir(rootProject.file("../../../../build/nsh/assets"))
+            }
+        }
         getByName("main") {
             // UniFFI 生成的 Rust 绑定（非 CMP 业务代码）：供平台薄壳 PtiloAndroidTls 初始化 TLS/SQLite。
             kotlin.srcDir(ptiloAndroidBindingsDir.get().asFile)
@@ -250,6 +256,9 @@ val preparePtiloVerifier = tasks.register("preparePtiloVerifier") {
 }
 
 dependencies {
+    if (providers.environmentVariable("VENIRE_NSH_DEBUG").orNull == "1") {
+        debugImplementation(files(rootProject.file("../../../../build/nsh/nsh-embed-android/venire-nsh.aar")))
+    }
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 
     // UniFFI 生成的 Rust 绑定（Rust fat 核心导出，非 Kotlin CMP）：

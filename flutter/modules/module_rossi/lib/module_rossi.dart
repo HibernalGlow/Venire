@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:nsh_flutter_embed/nsh_flutter_embed.dart';
 import 'package:module_rossi/src/reader_profile_origin.dart';
+import 'package:module_rossi/src/picker_probe.dart';
 import 'package:module_rossi/src/rossi_breeze_plugin_bridge.dart';
 import 'package:module_rossi/src/rossi_qjs_plugin_host.dart';
 import 'package:venire_contracts/venire_contracts.dart';
@@ -55,6 +57,10 @@ final class RossiModule
       );
       _breezeBridge = breezeBridge;
       VenireBreezePluginBridgeRegistry.instance.registerBridge(breezeBridge);
+
+      if (NshComponentHost.enabled) {
+        NshComponentHost.install();
+      }
     }
   }
 
@@ -105,6 +111,9 @@ final class RossiModule
       VenireBreezePluginBridgeRegistry.instance.registerBridge(breezeBridge);
     }
     RossiSharedDownloadSiteBridge.instance.attach();
+    if (NshImagePicker.enabled && const bool.fromEnvironment('VENIRE_NSH_E2E')) {
+      unawaited(runPickerProbe());
+    }
   }
 
   @override
@@ -475,6 +484,7 @@ final class RossiModule
     if (shell == null) return null;
     _syncExternalPanels(shell);
     return VenireHostBridge(
+      pickImage: NshImagePicker.enabled ? NshImagePicker.open : null,
       targets: [
         for (final module in shell.modules)
           VenireHostTarget(

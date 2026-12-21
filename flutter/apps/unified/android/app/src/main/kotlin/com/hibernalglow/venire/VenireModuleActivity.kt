@@ -43,9 +43,24 @@ abstract class VenireModuleActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        var hasPanel = false
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            // The opt-in source set is absent from ordinary builds.
+            try {
+                Class.forName("dev.venire.embed.PanelFactory")
+                    .getConstructor(FlutterEngine::class.java).newInstance(flutterEngine)
+                hasPanel = true
+            } catch (_: ClassNotFoundException) {
+                // Original file card remains the only available implementation.
+            } catch (error: ReflectiveOperationException) {
+                android.util.Log.w("Venire", "NSH registration failed", error)
+            } catch (error: LinkageError) {
+                android.util.Log.w("Venire", "NSH unavailable", error)
+            }
+        }
         ptiloRefreshRateHost = PtiloRefreshRateHost(this, flutterEngine.dartExecutor.binaryMessenger)
         venireApp.ptiloBridgeHost.attachTo(flutterEngine)
-        rossiFilePicker.attachTo(flutterEngine)
+        rossiFilePicker.attachTo(flutterEngine, hasPanel)
         freyaStorageBridge.attachTo(flutterEngine)
         PtiloFileOpenHost(this).attachTo(flutterEngine)
         MlKitTranslationHost().attachTo(flutterEngine)

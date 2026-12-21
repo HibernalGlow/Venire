@@ -22,6 +22,9 @@ class MainFlutterWindow: NSWindow {
     self.setFrame(windowFrame, display: true)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
+    #if DEBUG
+    PanelFactory.install(flutterViewController.registrar(forPlugin: "VenirePanel"))
+    #endif
 
     gpuPresentBridge = GpuPresentBridgeMac(
       textureRegistry: flutterViewController.engine,

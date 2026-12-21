@@ -9,6 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  nsh_flutter_embed: any
+  material_ui: any
   venire_contracts: any
   venire_design_system: any
   venire_shell_ui: any

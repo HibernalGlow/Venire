@@ -134,6 +134,9 @@ class AppDelegate: FlutterAppDelegate {
       NSWindow.allowsAutomaticWindowTabbing = false
       workspaceWindows = WorkspaceWindows(engine: engine)
       RegisterGeneratedPlugins(registry: engine)
+      #if DEBUG
+      PanelFactory.install(engine.registrar(forPlugin: "VenirePanel"))
+      #endif
       gpuBridge = GpuPresentBridgeMac(
         textureRegistry: engine, binaryMessenger: engine.binaryMessenger
       )

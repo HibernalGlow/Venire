@@ -32,6 +32,7 @@
 		7E2026101102BFA00003C045 /* GpuPresentWorkScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E2026101101BFA00003C045 /* GpuPresentWorkScheduler.swift */; };
 		7E2026101104BFA00003C045 /* GpuPresentFrameTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E2026101103BFA00003C045 /* GpuPresentFrameTracker.swift */; };
 		7E20260A1702BFA00003C045 /* TranslationBridgeMac.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E20260A1701BFA00003C045 /* TranslationBridgeMac.swift */; };
+		7E2026122102BFA00003C045 /* PanelFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E2026122101BFA00003C045 /* PanelFactory.swift */; };
 		683F7AB5FE7A5E0F77B9E6FB /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CD3BF0293910DB06E6996338 /* Pods_RunnerTests.framework */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		94080CB595E03E099CB0B1D1 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FF440C2194E7FA7F6581ECF5 /* Pods_Runner.framework */; };
@@ -84,6 +85,7 @@
 		7E2026101101BFA00003C045 /* GpuPresentWorkScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GpuPresentWorkScheduler.swift; sourceTree = "<group>"; };
 		7E2026101103BFA00003C045 /* GpuPresentFrameTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GpuPresentFrameTracker.swift; sourceTree = "<group>"; };
 		7E20260A1701BFA00003C045 /* TranslationBridgeMac.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationBridgeMac.swift; sourceTree = "<group>"; };
+		7E2026122101BFA00003C045 /* PanelFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../../../packages/nsh_flutter_embed/native/macos/PanelFactory.swift; sourceTree = SOURCE_ROOT; };
 		33CEB47222A05771004F2AC0 /* Flutter-Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Flutter-Debug.xcconfig"; sourceTree = "<group>"; };
 		33CEB47422A05771004F2AC0 /* Flutter-Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Flutter-Release.xcconfig"; sourceTree = "<group>"; };
 		33CEB47722A0578A004F2AC0 /* Flutter-Generated.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = "Flutter-Generated.xcconfig"; path = "ephemeral/Flutter-Generated.xcconfig"; sourceTree = "<group>"; };
@@ -196,6 +198,7 @@
 				7E2026101101BFA00003C045 /* GpuPresentWorkScheduler.swift */,
 				7E2026101103BFA00003C045 /* GpuPresentFrameTracker.swift */,
 				7E20260A1701BFA00003C045 /* TranslationBridgeMac.swift */,
+				7E2026122101BFA00003C045 /* PanelFactory.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
 				33E51914231749380026EE4D /* Release.entitlements */,
 				33CC11242044D66E0003C045 /* Resources */,
@@ -494,6 +497,7 @@
 				7E2026101102BFA00003C045 /* GpuPresentWorkScheduler.swift in Sources */,
 				7E2026101104BFA00003C045 /* GpuPresentFrameTracker.swift in Sources */,
 				7E20260A1702BFA00003C045 /* TranslationBridgeMac.swift in Sources */,
+				7E2026122102BFA00003C045 /* PanelFactory.swift in Sources */,
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 			);
