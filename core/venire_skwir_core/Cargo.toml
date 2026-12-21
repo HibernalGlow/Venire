@@ -1,0 +1,25 @@
+[package]
+name = "venire_skwir_core"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+license = "GPL-3.0-or-later AND Apache-2.0"
+description = "Local read-only subset of Skwir for Venire"
+
+[package.metadata.skwir]
+repository = "https://github.com/skwir-org/skwir"
+tag = "v0.10.0"
+rev = "99c78599e57ee0db323910857eb208cd2cb86339"
+license = "Apache-2.0"
+patches = "UPSTREAM.md"
+
+[dependencies]
+crossbeam-channel = "0.5"
+parking_lot = "0.12"
+rustix = { version = "1", features = ["fs"] }
+
+[workspace]
+
+[lints.rust]
+unsafe_code = "forbid"

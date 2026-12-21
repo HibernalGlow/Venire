@@ -1,0 +1,32 @@
+[package]
+name = "venire_skwir_panel"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+license = "GPL-3.0-or-later AND Apache-2.0"
+description = "Skwir address-bar, virtualized list, and co-window panel controller for Venire (GPUI Fast target)"
+
+[package.metadata.skwir]
+repository = "https://github.com/skwir-org/skwir"
+tag = "v0.10.0"
+rev = "99c78599e57ee0db323910857eb208cd2cb86339"
+license = "Apache-2.0"
+patches = "UPSTREAM.md"
+
+[package.metadata.gpui_fast]
+kit_repository = "https://github.com/longbridge/gpui-kit"
+kit_version = "1.0.0"
+kit_rev = "9c586e3a6ee147841a75aed97a33dcc8f47a870f"
+gpui_fast_version = "0.1.23"
+forbidden_crates = ["gpui-pre", "trash", "skwir-platform"]
+required_kit_features = ["gpui-fast", "component", "assets"]
+default_features = false
+
+[dependencies]
+venire_skwir_core = { path = "../venire_skwir_core" }
+
+[workspace]
+
+[lints.rust]
+unsafe_code = "forbid"
