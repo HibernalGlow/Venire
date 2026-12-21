@@ -338,6 +338,7 @@ final class MediaWork {
     this.rating = ContentRating.general,
     this.isAi = false,
     this.previewUrl = '',
+    this.sampleUrl = '',
     this.originalUrl = '',
     this.pageUrls = const [],
     this.description = '',
@@ -379,6 +380,7 @@ final class MediaWork {
   final ContentRating rating;
   final bool isAi;
   final String previewUrl;
+  final String sampleUrl;
   final String originalUrl;
   final List<String> pageUrls;
   final String description;
@@ -429,6 +431,7 @@ final class MediaWork {
     ContentRating? rating,
     bool? isAi,
     String? previewUrl,
+    String? sampleUrl,
     String? originalUrl,
     List<String>? pageUrls,
     String? description,
@@ -470,6 +473,7 @@ final class MediaWork {
       rating: rating ?? this.rating,
       isAi: isAi ?? this.isAi,
       previewUrl: previewUrl ?? this.previewUrl,
+      sampleUrl: sampleUrl ?? this.sampleUrl,
       originalUrl: originalUrl ?? this.originalUrl,
       pageUrls: pageUrls ?? this.pageUrls,
       description: description ?? this.description,

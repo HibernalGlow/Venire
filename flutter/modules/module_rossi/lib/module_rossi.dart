@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:module_rossi/src/reader_profile_origin.dart';
+import 'package:module_rossi/src/rossi_breeze_plugin_bridge.dart';
 import 'package:module_rossi/src/rossi_qjs_plugin_host.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_design_system/venire_design_system.dart';
@@ -22,6 +23,8 @@ import 'package:zephyr/service/reader/external_reader_media.dart';
 import 'package:zephyr/service/venire_workspace_scope.dart';
 import 'package:zephyr/workspace/workspace.dart';
 
+export 'package:module_rossi/src/rossi_breeze_plugin_bridge.dart'
+    show RossiBreezePluginBridge;
 export 'package:module_rossi/src/rossi_qjs_plugin_host.dart'
     show RossiQjsPluginHost;
 export 'package:zephyr/service/app_identity/freya_preferences.dart'
@@ -46,6 +49,12 @@ final class RossiModule
       );
       _qjsHost = host;
       VenireQjsPluginHostRegistry.instance.registerHost(host);
+
+      final breezeBridge = RossiBreezePluginBridge(
+        ensureRuntimeReady: _ensureRossiRuntimeReady,
+      );
+      _breezeBridge = breezeBridge;
+      VenireBreezePluginBridgeRegistry.instance.registerBridge(breezeBridge);
     }
   }
 
@@ -59,6 +68,7 @@ final class RossiModule
     const [],
   );
   RossiQjsPluginHost? _qjsHost;
+  RossiBreezePluginBridge? _breezeBridge;
   Widget? _embeddedRossiApp;
   EmbeddedReaderSettingsCubit? _ptiloReaderSettings;
   WorkspaceReaderTarget? _pendingReaderTarget;
@@ -90,6 +100,10 @@ final class RossiModule
     if (host != null) {
       VenireQjsPluginHostRegistry.instance.registerHost(host);
     }
+    final breezeBridge = _breezeBridge;
+    if (breezeBridge != null) {
+      VenireBreezePluginBridgeRegistry.instance.registerBridge(breezeBridge);
+    }
     RossiSharedDownloadSiteBridge.instance.attach();
   }
 
@@ -99,6 +113,12 @@ final class RossiModule
     if (host != null) {
       VenireQjsPluginHostRegistry.instance.unregisterHost(host);
       _qjsHost = null;
+    }
+    final breezeBridge = _breezeBridge;
+    if (breezeBridge != null) {
+      VenireBreezePluginBridgeRegistry.instance.unregisterBridge(breezeBridge);
+      breezeBridge.dispose();
+      _breezeBridge = null;
     }
     RossiSharedDownloadSiteBridge.instance.detach();
     _pendingReaderTarget = null;
@@ -136,9 +156,11 @@ final class RossiModule
           ? request.title!.trim()
           : request.uri,
       pageUrls: request.pageUrls,
+      pageThumbnailPaths: request.pageThumbnailPaths,
       videoUrls: request.videoUrls,
       headers: request.headers,
       imageFileResolver: request.imageFileResolver,
+      thumbnailFileResolver: request.thumbnailFileResolver,
       mediaHeadersResolver: request.mediaHeadersResolver,
       artistName: request.artistName,
       coverUrl: request.coverUrl,
