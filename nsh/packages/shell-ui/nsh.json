@@ -1,0 +1,10 @@
+{
+  "name": "venire-shell",
+  "version": "0.1.0",
+  "nsh": "=0.10.1",
+  "exports": { "venire-shell": "index.tsx" },
+  "dependencies": {
+    "venire-contracts": { "path": "../contracts" },
+    "venire-design": { "path": "../design-system" }
+  }
+}

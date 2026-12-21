@@ -1,0 +1,347 @@
+#!/usr/bin/env python3
+"""Exercise only the complete debug applications. Never install, uninstall or replace apps."""
+from pathlib import Path
+import json
+import hashlib
+import os
+import re
+import subprocess as sp
+import sys
+import tempfile
+import time
+
+root = Path(__file__).resolve().parents[2]
+os.chdir(root)
+out = root / 'build/nsh'
+scenarios = ['macos-baseline', 'macos-daily', 'android-embed', 'picker-touch', 'macos-embed', 'macos-fallback', 'runtime-isolation']
+if sys.argv[1:] == ['--list']:
+    print(*scenarios, sep='\n')
+    sys.exit()
+if len(sys.argv) != 2 or sys.argv[1] not in scenarios:
+    sys.exit('Unknown scenario. Use tools/nsh/e2e --list')
+scenario = sys.argv[1]
+out.mkdir(parents=True, exist_ok=True)
+run = Path(tempfile.mkdtemp(prefix=scenario+'-', dir=out))
+report = {'scenario':scenario, 'exit':1, 'events':[]}
+print('Evidence',run,flush=True)
+log = run/'host.log'
+process = None
+android = scenario.startswith('android') or scenario == 'picker-touch'
+package = 'com.hibernalglow.venire'
+
+
+def record(key,value):
+    print(key,value,flush=True)
+    report['events'].append([key,value])
+
+
+def command(*args):
+    return sp.check_output(args, timeout=20, text=True).strip()
+
+
+def check(value, why):
+    if not value:
+        raise RuntimeError(why)
+
+
+def digest(file):
+    with file.open('rb') as stream:
+        return hashlib.file_digest(stream,'sha256').hexdigest()
+
+
+def launch(app,order=None,host_log=None):
+    global process,log
+    if host_log is not None:
+        log=host_log
+    executable = command('plutil','-extract','CFBundleExecutable','raw',app/'Contents/Info.plist')
+    home = tempfile.mkdtemp(dir=run)
+    env = dict(os.environ, HOME=home,CFFIXED_USER_HOME=home,TMPDIR=home+'/',NSUnbufferedIO='YES')
+    env.pop('VENIRE_NSH_PROBE',None)
+    record('executable sha256',digest(app/'Contents/MacOS'/executable))
+    for asset in ['Resources/nsh/bundle.js','Frameworks/libvenire_nsh_view.dylib',
+                  'Frameworks/App.framework/Resources/flutter_assets/kernel_blob.bin']:
+        path=app/'Contents'/asset
+        if path.is_file():
+            record(asset+' sha256',digest(path))
+    if order:
+        env.update(VENIRE_ISOLATION_ORDER=order,DYLD_PRINT_LIBRARIES='1',VENIRE_NSH_PROBE='1')
+    if scenario in ('macos-embed','macos-fallback'):
+        env['VENIRE_NSH_PROBE']='1'
+    with log.open('ab') as stream:
+        process=sp.Popen([app/'Contents/MacOS'/executable],stdin=sp.PIPE,
+                         stdout=stream, stderr=stream,env=env)
+    record('application',str(app))
+    record('pid',process.pid)
+
+
+def stop():
+    global process
+    child, process = process, None
+    if child and child.poll() is None:
+        child.terminate()
+        try:
+            child.wait(timeout=30)
+        except sp.TimeoutExpired:
+            # Only reap the isolated child created by launch(). Never target a
+            # product name, another workspace or an existing application.
+            child.kill()
+            child.wait(timeout=10)
+            raise RuntimeError(f'test host {child.pid} did not stop after SIGTERM')
+
+
+def windows():
+    return command(out/'windows',str(process.pid)).splitlines()
+
+
+def wait_for(pattern, timeout=30, occurrence=1):
+    deadline=time.monotonic()+timeout
+    while time.monotonic()<deadline:
+        if android:
+            data=command(*adb,'logcat','-d','--pid='+pid,'-v','raw','flutter:I','*:S')
+            log.write_text(data)
+        else:
+            check(process.poll() is None,'host exited')
+            data=log.read_text(errors='replace')
+        events=re.findall(pattern,data)
+        if len(events)>=occurrence:
+            record(pattern,events[occurrence-1])
+            return events[occurrence-1]
+        time.sleep(.25)
+    raise RuntimeError('missing event '+pattern)
+
+
+def foreground():
+    top=command(*adb,'shell','dumpsys','window')
+    check(any(package+'/' in line and 'mCurrentFocus' in line for line in top.splitlines()),
+          'Venire not foreground')
+
+
+def click(x,y):
+    record('tap (logical)',[x,y])
+    if android:
+        foreground()
+        sp.run([*adb,'shell','input','tap',str(round(x*dpr)),str(round(y*dpr))],check=True)
+    else:
+        process.stdin.write(f'{x},{y}\n'.encode())
+        process.stdin.flush()
+
+
+def tap_target(generation, panel, name):
+    # A remounted list can report multiple layouts (e.g. when the IME closes).
+    # Only use the latest measured position in this panel generation.
+    pattern = rf'NSH probe hit={generation},{re.escape(name)},([-0-9.]+),([-0-9.]+)'
+    wait_for(pattern, timeout=10)
+    time.sleep(.25)
+    if android:
+        log.write_text(command(*adb,'logcat','-d','--pid='+pid,'-v','raw','flutter:I','*:S'))
+    data = log.read_text(errors='replace')
+    check(not re.search(rf'NSH panel released generation={generation}\b', data),
+          'picker released before '+name)
+    ready = re.findall(r'NSH panel ready generation=(\d+)', data)
+    check(ready and ready[-1] == generation, 'picker generation changed before '+name)
+    matches = re.findall(pattern, data)
+    check(matches, 'missing measured target '+name)
+    x, y = map(float, matches[-1])
+    left, top, width, height = panel
+    check(0 < x < width and 0 < y < height, 'target outside panel '+name)
+    record('target', [generation, name, x, y])
+    click(left+x, top+y)
+
+
+def back():
+    if android:
+        foreground()
+        sp.run([*adb,'shell','input','keyevent','4'],check=True)
+    else:
+        process.stdin.write(b'escape\n')
+        process.stdin.flush()
+
+
+def capture(name):
+    path = run/(name+'.png')
+    if android:
+        foreground()
+        with path.open('wb') as stream:
+            sp.run([*adb,'exec-out','screencap','-p'],stdout=stream,check=True,timeout=10)
+    else:
+        check(any(w.startswith(window+' ') for w in windows()),'window ID changed')
+        sp.run(['screencapture','-x','-o','-l',window,path],check=True,timeout=10)
+    info=command('magick','identify','-format','%w %h %[fx:standard_deviation]',path)
+    record(name, info)
+    check(float(info.split()[-1])>.015,'blank capture')
+    return path
+
+
+def green(path):
+    # Rossi's dark reader can dim the entire page. Require green dominance
+    # against BOTH other channels, paired with the original Reader's page hint.
+    value=float(command('magick',path,'-resize','200x200','-fx',
+        '(g>0.32 && g>1.65*r && g>1.65*b)?1:0','-format','%[fx:mean]','info:'))
+    record('green area',value)
+    return value
+
+
+def delta(first,second):
+    return float(command('magick',first,second,'-compose','difference','-composite',
+                         '-format','%[fx:mean]','info:'))
+
+
+try:
+    record('git',command('git','rev-parse','HEAD'))
+    record('command',sys.argv)
+    if scenario == 'runtime-isolation':
+        from runtime_isolation import execute
+        record('host',command('uname','-sm'))
+        if sys.platform == 'darwin':
+            record('os',command('sw_vers','-productVersion'))
+            record('model',command('sysctl','-n','hw.model'))
+        execute(out,run,record,launch,stop,click,wait_for)
+    elif android:
+        device=os.environ.get('DEVICE','')
+        check(device, 'set DEVICE to a connected physical Android serial')
+        adb=['adb','-s',device]
+        check(command(*adb,'get-state')=='device','offline device')
+        check(not device.startswith('emulator-') and
+              command(*adb,'shell','getprop','ro.kernel.qemu')!='1','physical Android required')
+        record('device',[device,command(*adb,'shell','getprop','ro.product.model')])
+        apk=out/'Venire-e2e.apk'
+        sha=digest(apk)
+        record('apk sha256',sha)
+        installed=command(*adb,'shell','pm','path',package).splitlines()[0].removeprefix('package:')
+        check(command(*adb,'shell','sha256sum',installed).split()[0]==sha,'different installed build')
+        check(sp.run([*adb,'shell','pidof',package]).returncode==1,'close the test app before running')
+        command(*adb,'shell','am','start','-W','-n',package+'/.MainActivity')
+        pid=command(*adb,'shell','pidof',package)
+        check(pid.isdigit(),'no single host process')
+        record('pid',pid)
+    else:
+        record('device',command('sw_vers','-productVersion'))
+        sp.run(['swiftc','tools/nsh/windows.swift','-o',out/'windows'],check=True)
+    if scenario == 'runtime-isolation':
+        pass  # Both runtime orders are driven by execute().
+    elif scenario in ('macos-baseline','macos-daily'):
+        daily=scenario == 'macos-daily'
+        names=['Venire-picker'] if daily else ['Rossi','Ptilo','venire_unified']
+        for name in names:
+            app=(out if daily else out/'baseline')/(name+'.app')
+            contents=app/'Contents/Frameworks'
+            check((contents/'windcore.framework/windcore').is_file(),'missing windcore')
+            if name!='Rossi':
+                check((contents/'libptilo_uniffi.dylib').is_file(),'missing Ptilo library')
+            check((contents/'libvenire_nsh_view.dylib').is_file()==daily,'unexpected native adapter state')
+            check((app/'Contents/Resources/nsh/bundle.js').is_file()==daily,'unexpected NSH assets')
+            offset=log.stat().st_size if log.exists() else 0
+            launch(app)
+            for _ in range(120):
+                check(process.poll() is None,'application exited')
+                found=windows()
+                if found: break
+                time.sleep(.5)
+            check(found,'no visible application window')
+            window=found[0].split()[0]
+            record('window',window)
+            time.sleep(8)
+            capture(name)
+            output=log.read_bytes()[offset:].decode(errors='replace')
+            check('Tracing initialized (iOS/macOS)' in output,'missing Rust startup')
+            check(not re.search('EXCEPTION CAUGHT|Unhandled Exception|NSH probe|NSH opening panel',output),
+                  'startup exception or unexpected automatic panel')
+            record('ordinary startup',name)
+            stop()
+    else:
+        if not android:
+            app=out/'Venire-e2e.app'
+            if scenario == 'macos-fallback':
+                # Break only our private copy. The real legacy reader must still work.
+                replica=run/'MissingHost.app'
+                sp.run(['cp','-cR',app,replica],check=True)
+                (replica/'Contents/Frameworks/libvenire_nsh_view.dylib').unlink()
+                sp.run(['codesign','--force','--sign','-','--entitlements',
+                        'flutter/apps/unified/macos/Runner/DebugProfile.entitlements',replica],check=True)
+                app=replica
+            launch(app)
+            window=wait_for(r'NSH probe window=(\d+)',90)
+        x,y,dpr=map(float,wait_for(r'NSH probe card=([.\d,]+)',90).split(','))
+        time.sleep(1)
+        original=capture('card')
+        check(green(original)<.10,'ambiguous initial color')
+        click(x,y)
+        if scenario == 'macos-fallback':
+            wait_for('NSH host missing')
+            time.sleep(.75)
+            restored=capture('fallback')
+            check(delta(original,restored)<.01,'legacy card not preserved')
+            # Find the largest green connected component, the real second thumbnail.
+            objects=command('magick',restored,'-resize','640x','-alpha','off','-fx',
+                '(g>0.32 && g>1.65*r && g>1.65*b)?1:0','-define',
+                'connected-components:verbose=true','-connected-components','4','null:')
+            match=re.search(r'([0-9.]+),([0-9.]+) (\d+) (?:s?rgb\(255,255,255\)|white|gray\(255\))',objects)
+            check(match and int(match[3])>200,'missing legacy green thumbnail')
+            scale=float(command('magick','identify','-format','%w',restored))/640/dpr
+            click(float(match[1])*scale,float(match[2])*scale-32)
+            limit=.01
+        else:
+            wait_for(r'NSH probe panel=([.\d,]+)')
+            time.sleep(.7)
+            overlay=capture('picker')
+            check(delta(original,overlay)>.01,'picker did not appear')
+            back()
+            wait_for(r'NSH panel released generation=(\d+)')
+            time.sleep(.8)
+            restored=capture('cancel')
+            check(delta(original,restored)<delta(overlay,restored),'card did not return')
+            click(x,y)
+            panel=tuple(map(float,wait_for(r'NSH probe panel=([.\d,]+)',occurrence=2).split(',')))
+            generation=wait_for(r'NSH panel ready generation=(\d+)',occurrence=2)
+            time.sleep(.45)
+            # Fixture has exactly three local images, in original order.
+            if scenario == 'picker-touch':
+                check(panel[2] < 520, 'picker-touch requires a narrow portrait panel')
+                tap_target(generation,panel,'picker-filter')
+                time.sleep(.65)
+                foreground()
+                command(*adb,'shell','input','text','zz')
+                wait_for(rf'NSH probe hit={generation},empty-clear-filter,')
+                capture('no-matches')
+                if 'mInputShown=true' in command(*adb,'shell','dumpsys','input_method'):
+                    back()
+                    time.sleep(.6)
+                tap_target(generation,panel,'empty-clear-filter')
+                time.sleep(.45)
+                tap_target(generation,panel,'mode-grid')
+                wait_for(rf'NSH probe hit={generation},grid-1,')
+                capture('grid')
+                tap_target(generation,panel,'preview-toggle')
+                tap_target(generation,panel,'grid-1')
+                wait_for(rf'NSH probe hit={generation},confirm-selection,')
+                capture('preview')
+                tap_target(generation,panel,'confirm-selection')
+            else:
+                tap_target(generation,panel,'list-1')
+            if android:
+                wait_for(rf'NSH probe access={generation},1,true')
+            wait_for(r'NSH panel released generation=(\d+)',occurrence=2)
+            limit=delta(original,overlay)
+        wait_for(r'local=true hint=(1)\b')
+        for _ in range(12):
+            time.sleep(1)
+            if green(capture('reader'))>.13: break
+        else:
+            raise RuntimeError('second page not visible')
+        back()
+        time.sleep(1)
+        returned=capture('returned')
+        check(green(returned)<.10 and delta(original,returned)<limit,
+              'reader did not restore original file card')
+    report['exit']=0
+except Exception as exc:
+    record('failure',str(exc))
+finally:
+    try:
+        stop()
+    except Exception as exc:
+        report['exit']=1
+        record('cleanup failure',str(exc))
+    (run/'report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+print('exit',report['exit'])
+sys.exit(report['exit'])

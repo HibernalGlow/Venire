@@ -1,0 +1,162 @@
+#!/bin/bash
+# Run from any directory. No installation to Applications, no process cleanup.
+set -eo pipefail
+root=$(cd "$(dirname "$0")/../.." && pwd)
+cd "$root"
+out=$root/build/nsh
+ui=nsh/modules/rossi
+standalone=vendor/rossi/nsh/standalone
+# Keep the AppKit adapter out of the shared windcore build lock.
+view_target=${CARGO_TARGET_DIR:-/Volumes/BOX/rossi-target/venire-nsh-view}
+mkdir -p "$out"
+export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-1}
+export PTILO_EMBED_LOG="$out/ptilo-embed.log"
+unset VENIRE_NSH_DEBUG
+
+fetch() {
+  local file="$out/$1"
+  if [[ ! -f "$file" ]]; then
+    [[ ${OFFLINE:-0} != 1 ]] || { echo "Missing $file" >&2; exit 1; }
+    curl -fL --retry 3 -o "$file.part" "https://github.com/longbridge/nsh/releases/download/v0.10.1/$1"
+    echo "$2  $file.part" | shasum -a 256 -c -
+    mv "$file.part" "$file"
+  fi
+  echo "$2  $file" | shasum -a 256 -c -
+}
+
+bundle() {
+  dart tools/nsh/protocol.dart
+  [[ $(uname -sm) == 'Darwin arm64' ]] || { echo 'CLI lock currently targets macOS arm64' >&2; exit 1; }
+  fetch nsh-macos-arm64.tar.gz cc5d47a2b914517ccf87d1077562daf8c4f1849ae2bd5a885290642f1aa50678
+  tar -xzf "$out/nsh-macos-arm64.tar.gz" -C "$out"
+  export PATH="$out/nsh/bin:$PATH"
+  nsh --version
+  for dir in "$standalone" "$ui"; do
+    cp "$dir/nsh.lock" "$out/pre-build.lock"
+    (cd "$dir" && nsh check)
+    if [[ $dir == "$ui" ]]; then (cd "$dir" && nsh test); fi
+    (cd "$dir" && nsh build App.tsx --release)
+    cmp "$dir/nsh.lock" "$out/pre-build.lock"
+  done
+  cmp "$standalone/.nsh/out/bundle.js" "$ui/.nsh/out/bundle.js"
+  python3 - "$standalone" "$ui" <<'PY'
+import json, sys
+from pathlib import Path
+def packages(caller):
+    lock = json.loads((Path(caller) / 'nsh.lock').read_text())
+    return {p['name']: ((Path(caller) / p['path']).resolve(strict=True), p['exports'])
+            for p in lock['packages']}
+a,b = map(packages, sys.argv[1:])
+if a != b or a['rossi-pages'][0] != Path('vendor/rossi/nsh').resolve():
+    sys.exit('NSH export or module source drift')
+print('Same bundle and exports:', sorted(a))
+PY
+  mkdir -p "$out/assets/nsh"
+  cp "$ui"/.nsh/out/{bundle.js,bundle.nshc,app.json,capabilities.json} "$out/assets/nsh/"
+}
+
+native() {
+  gzip -dc nsh/platform/macos/Cargo.lock.gz >nsh/platform/macos/Cargo.lock
+  CARGO_TARGET_DIR="$view_target" cargo build --locked --manifest-path nsh/platform/macos/Cargo.toml
+}
+
+macos() {
+  bundle
+  native
+  (cd flutter/apps/unified && flutter build macos --debug --no-pub "${defines[@]}")
+  local app="$out/$1.app"
+  local tmp
+  tmp=$(mktemp -d "$out/stage.XXXXXX")
+  local contents="$tmp/$1.app/Contents"
+  ditto flutter/apps/unified/build/macos/Build/Products/Debug/venire_unified.app "$tmp/$1.app"
+  mkdir -p "$contents/Resources/nsh"
+  cp "$out/assets/nsh/"{bundle.js,app.json,capabilities.json} "$contents/Resources/nsh/"
+  local lib=libvenire_nsh_view.dylib
+  cp "$view_target/debug/$lib" "$contents/Frameworks/"
+  codesign --force --sign - "$contents/Frameworks/$lib"
+  codesign --force --sign - --entitlements flutter/apps/unified/macos/Runner/DebugProfile.entitlements "$tmp/$1.app"
+  codesign --verify "$tmp/$1.app"
+  if [[ -d "$app" ]]; then mv "$app" "$tmp/previous.app"; fi
+  mv "$tmp/$1.app" "$app"
+  rm -rf "$tmp/previous.app"
+  rmdir "$tmp"
+  echo "$app/Contents/MacOS/venire_unified"
+}
+
+android() {
+  bundle
+  fetch nsh-embed-android.zip 0ca6a19943dd2a2bbde5deb31962554875a0c6e41e157e8a350dc4931d68b888
+  unzip -oq "$out/nsh-embed-android.zip" nsh-embed-android/nsh.aar -d "$out"
+  python3 tools/nsh/prepare_android.py
+  cd flutter/apps/unified
+  source "$root/tools/android_env.sh" "$PWD"
+  source "$root/tools/android_rust.sh"
+  venire_android_rust "$root"
+  bash "$root/tools/android_dav1d.sh"
+  export VENIRE_NSH_DEBUG=1
+  # Let the Rossi hook select its own native-assets-hook cache. Task's
+  # top-level Cargo target also serves independent CLI builds.
+  unset CARGO_TARGET_DIR
+  flutter build apk --debug --no-pub --target-platform android-arm64 "${defines[@]}"
+  cp build/app/outputs/flutter-apk/app-debug.apk "$out/$1.apk"
+  unzip -Z1 "$out/$1.apk" >"$out/$1.contents"
+  for path in assets/nsh/{bundle.js,bundle.nshc,app.json,capabilities.json} lib/arm64-v8a/{libnsh,libwindcore,libptilo_uniffi}.so; do
+    grep -Fx "$path" "$out/$1.contents" || { echo "Missing $path" >&2; exit 1; }
+  done
+  shasum -a 256 "$out/$1.apk"
+}
+
+defines=(--dart-define=VENIRE_NSH_PICKER=true)
+if [[ ${2:-} == e2e ]]; then defines+=(--dart-define=VENIRE_NSH_E2E=true --dart-define=VENIRE_ENTRY=rossi); fi
+case "${2:-}" in
+  ""|e2e) ;;
+  isolation)
+    [[ $1 == android ]] || { echo 'isolation is an Android debug-only build variant' >&2; exit 2; }
+    defines+=(--dart-define=VENIRE_NSH_E2E=true --dart-define=VENIRE_ENTRY=rossi
+              --target="$root/tools/nsh/runtime_isolation.dart")
+    ;;
+  *) echo 'Unknown build variant' >&2; exit 2 ;;
+esac
+case "${1:-}" in
+  prepare) python3 tools/nsh/prepare.py ;;
+  bundle) bundle ;;
+  native) native ;;
+  macos) macos "Venire-${2:-picker}" ;;
+  android) android "Venire-${2:-picker}" ;;
+  baseline)
+    result=0
+    mkdir -p "$out/baseline"
+    for dir in vendor/rossi vendor/ptilo/flutter flutter/apps/unified; do
+      case "$dir" in
+        vendor/rossi) product=Rossi ;;
+        vendor/ptilo/flutter) product=Ptilo ;;
+        flutter/apps/unified) product=venire_unified ;;
+      esac
+      if (cd "$dir" && flutter build macos --debug --no-pub); then
+        source="$dir/build/macos/Build/Products/Debug/$product.app"
+        dest="$out/baseline/$product.app"
+        stage=$(mktemp -d "$out/baseline/stage.XXXXXX")
+        cp -cR "$source" "$stage/$product.app"
+        if [[ -d "$dest" ]]; then mv "$dest" "$stage/previous.app"; fi
+        mv "$stage/$product.app" "$dest"
+        rm -rf "$stage/previous.app"
+        rmdir "$stage"
+      else
+        result=1
+      fi
+    done
+    exit "$result" ;;
+  skwir) tools/nsh/check_skwir ;;
+  test)
+    bundle
+    flutter test --no-pub flutter/packages/venire_runtime/test/module_registry_test.dart \
+      flutter/packages/nsh_flutter_embed/test bridges/ptilo_bridge/test/ptilo_backend_router_test.dart \
+      flutter/apps/unified/test/unified_preferences_test.dart
+    (cd vendor/rossi && flutter test --no-pub test/workspace/file_manager_card_test.dart --plain-name 图片选择)
+    (cd vendor/rossi && flutter test --no-pub test/reader/local_entry_hint_test.dart)
+    (cd vendor/ptilo/flutter && flutter test --no-pub \
+      test/workspace-navigation/ptilo_window_startup_scheduler_test.dart \
+      test/core-behavior/ptilo_macos_startup_keychain_test.dart)
+    ;;
+  *) echo 'Usage: tools/nsh/run prepare|bundle|native|baseline|test|skwir|macos [e2e]|android [e2e|isolation]' >&2; exit 2 ;;
+esac

@@ -659,3 +659,33 @@ tasks:
         if [ -n "{{.MIN_LEVEL}}" ]; then set -- "$@" --min-level "{{.MIN_LEVEL}}"; fi
         if [ -n "{{.QUERY}}" ]; then set -- "$@" --query "{{.QUERY}}"; fi
         "$BIN" "$@"
+
+  nsh:prepare:
+    desc: 恢复 Flutter 依赖和缺失的 Rossi 生成文件
+    cmds:
+      - '{{.SDK_EXEC}} tools/nsh/run prepare'
+
+  nsh:baseline:
+    desc: 编译原有 Rossi、Ptilo Flutter 和 Venire 三个完整 macOS 调试应用
+    cmds:
+      - '{{.SDK_EXEC}} tools/nsh/run baseline'
+
+  nsh:test:
+    desc: 核对 NSH 双入口、桥接、回退和阅读定位
+    cmds:
+      - '{{.SDK_EXEC}} tools/nsh/run test'
+
+  nsh:macos:
+    desc: 构建带 NSH 选择器的完整 Venire 调试副本
+    cmds:
+      - '{{.SDK_EXEC}} tools/nsh/run macos'
+
+  nsh:android:
+    desc: 构建带 NSH 选择器的完整 Venire arm64 调试 APK
+    cmds:
+      - '{{.SDK_EXEC}} tools/nsh/run android'
+
+  nsh:android-baseline:
+    desc: 构建并核对无实验依赖的 Venire、Ptilo、Rossi arm64 调试 APK
+    cmds:
+      - '{{.SDK_EXEC}} tools/nsh/android-baseline'

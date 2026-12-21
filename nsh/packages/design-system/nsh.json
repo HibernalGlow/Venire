@@ -1,0 +1,7 @@
+{
+  "name": "venire-design",
+  "version": "0.1.0",
+  "nsh": "=0.10.1",
+  "exports": { "venire-design": "index.tsx" },
+  "dependencies": { "venire-contracts": { "path": "../contracts" } }
+}

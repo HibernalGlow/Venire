@@ -1,0 +1,16 @@
+[package]
+name = "venire-nsh-view"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+nsh-platform-macos = { version = "=0.10.1", default-features = false, features = ["js"] }
+nsh-base = { version = "=0.10.1", default-features = false }
+serde_json = "1"
+
+[profile.dev]
+debug = 0

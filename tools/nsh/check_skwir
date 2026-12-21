@@ -1,0 +1,34 @@
+#!/bin/bash
+# Validate this checkout's isolated crate. Never build a host or install an app.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+if [[ $(uname -sm) == "Darwin arm64" ]]; then
+  export PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$PATH"
+fi
+export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-1}
+export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-/Volumes/BOX/rossi-target/venire-nsh-skwir}
+mkdir -p build/nsh
+out=$(mktemp -d build/nsh/skwir-check-XXXXXXXX)
+echo "Evidence $out"
+io=core/venire_skwir_core/Cargo.toml
+flags=(--manifest-path "$io" --locked --offline)
+{ command -v rustc; rustc -Vv; cargo -V; git rev-parse HEAD; } | tee "$out/host.txt"
+result=0
+for target in aarch64-apple-darwin aarch64-linux-android aarch64-apple-ios; do
+  echo "Checking $target"
+  if ! cargo tree "${flags[@]}" --target "$target" >"$out/$target.tree" 2>&1; then
+    cat "$out/$target.tree" >&2
+    result=1
+  elif grep -Ei '^[^[:alnum:]]*(.*gpui[^ ]*|trash|skwir-(app|platform|ui|workspace)) v[0-9]' "$out/$target.tree"; then
+    echo "Unexpected desktop dependencies in $target" >&2
+    result=1
+  fi
+  if ! cargo check "${flags[@]}" --target "$target" 2>&1 | tee "$out/$target.check"; then
+    result=1
+  fi
+done
+if ! cargo test "${flags[@]}" 2>&1 | tee "$out/test.log"; then
+  result=1
+fi
+echo "exit $result" | tee "$out/result.txt"
+exit "$result"

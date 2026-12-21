@@ -1,0 +1,49 @@
+#!/bin/bash
+# Build the three real products with no experimental Dart defines or Gradle
+# source sets. Keep the last usable copy until the replacement passes checks.
+set -eo pipefail
+root=$(cd "$(dirname "$0")/../.." && pwd)
+cd "$root"
+out=$root/build/nsh/baseline
+mkdir -p "$out"
+unset VENIRE_NSH_DEBUG
+export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-1}
+source "$root/tools/android_env.sh" "$root/flutter/apps/unified"
+source "$root/tools/android_rust.sh"
+venire_android_rust "$root"
+bash "$root/tools/android_dav1d.sh"
+aapt=$(find "$ANDROID_HOME/build-tools" -name aapt2 -type f | sort -V | tail -1)
+test -x "$aapt" || { echo 'Missing Android build-tools/aapt2' >&2; exit 1; }
+
+build_product() (
+  set -eo pipefail
+  cd "$1"
+  # Use the same native-assets-hook cache as the incremental Android build.
+  unset CARGO_TARGET_DIR
+  flutter build apk --debug --no-pub --target-platform android-arm64
+  apk=build/app/outputs/flutter-apk/app-debug.apk
+  "$aapt" dump badging "$apk" >"$out/$2.badging"
+  grep -F "package: name='com.hibernalglow.$3'" "$out/$2.badging"
+  unzip -Z1 "$apk" >"$out/$2.contents"
+  if grep -E '^(assets/nsh/|lib/[^/]+/libnsh\.so$|lib/(armeabi-v7a|x86_64)/)' "$out/$2.contents"; then
+    echo "Unexpected NSH assets or ABI in $2" >&2
+    exit 1
+  fi
+  grep -Fx 'lib/arm64-v8a/libwindcore.so' "$out/$2.contents"
+  if [[ $2 != Rossi ]]; then
+    grep -Fx 'lib/arm64-v8a/libptilo_uniffi.so' "$out/$2.contents"
+  fi
+  cp "$apk" "$out/$2.apk.part"
+  mv "$out/$2.apk.part" "$out/$2.apk"
+  shasum -a 256 "$out/$2.apk"
+)
+
+# Keep checking the other products even when one build fails.
+set +e
+result=0
+for tuple in 'flutter/apps/unified venire_unified venire' 'vendor/ptilo/flutter Ptilo ptilo' 'vendor/rossi Rossi rossi'; do
+  read -r dir name package <<< "$tuple"
+  build_product "$dir" "$name" "$package"
+  if [[ $? != 0 ]]; then echo "Failed $name" >&2; result=1; fi
+done
+exit "$result"

@@ -1,0 +1,8 @@
+{
+  "entry": "App.tsx",
+  "capabilities": { "host": ["panel.event"] },
+  "dependencies": {
+    "rossi-pages": { "path": "../../../vendor/rossi/nsh" },
+    "venire-contracts": { "path": "../../packages/contracts" }
+  }
+}
