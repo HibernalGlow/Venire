@@ -1,0 +1,38 @@
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -9921,6 +9921,25 @@
+  "skwir-plugin-remote",
+  "tempfile",
+  "zbus 5.19.0",
++]
++
++[[package]]
++name = "skwir-macos-view"
++version = "0.11.0"
++dependencies = [
++ "anyhow",
++ "crossbeam-channel",
++ "gpui",
++ "gpui_platform",
++ "raw-window-handle",
++ "serde_json",
++ "skwir",
++ "skwir-core",
++ "skwir-platform",
++ "skwir-ui",
++ "toml 1.2.3+spec-1.1.0",
++ "tracing",
++ "tracing-subscriber",
+ ]
+
+ [[package]]
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -1,6 +1,7 @@
+ [workspace]
+ resolver = "2"
+ members = [
++    "crates/venire-view",
+     "crates/core",
+     "crates/platform",
+     "crates/ui",
