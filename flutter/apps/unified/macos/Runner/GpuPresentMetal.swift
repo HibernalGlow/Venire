@@ -695,20 +695,7 @@ final class MetalZeroCopyResampler {
 
         let t0 = DispatchTime.now().uptimeNanoseconds
 
-        var cvMetalTex: CVMetalTexture?
-        let rc = CVMetalTextureCacheCreateTextureFromImage(
-            kCFAllocatorDefault,
-            textureCache,
-            pixelBuffer,
-            nil,
-            .bgra8Unorm,
-            targetWidth,
-            targetHeight,
-            0,
-            &cvMetalTex
-        )
-        guard rc == kCVReturnSuccess,
-              let wrappedTex = cvMetalTex,
+        guard let wrappedTex = AppleRenderTarget.wrap(pixelBuffer, cache: textureCache),
               let dstTex = CVMetalTextureGetTexture(wrappedTex) else {
             return false
         }

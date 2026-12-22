@@ -22,6 +22,7 @@ class MainFlutterWindow: NSWindow {
     self.setFrame(windowFrame, display: true)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
+    SkwirFactory.install(flutterViewController.engine)
 
     gpuPresentBridge = GpuPresentBridgeMac(
       textureRegistry: flutterViewController.engine,

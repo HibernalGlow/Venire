@@ -446,23 +446,7 @@ class GpuPresentBridgeMac: NSObject, FlutterTexture {
         targetWidth = max(1, width)
         targetHeight = max(1, height)
 
-        let poolAttributes: [CFString: Any] = [
-            kCVPixelBufferPoolMinimumBufferCountKey: 4
-        ]
-        let pixelBufferAttributes: [CFString: Any] = [
-            kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA,
-            kCVPixelBufferWidthKey: targetWidth,
-            kCVPixelBufferHeightKey: targetHeight,
-            kCVPixelBufferIOSurfacePropertiesKey: [:] as [String: Any],
-            kCVPixelBufferMetalCompatibilityKey: true,
-            kCVPixelBufferCGImageCompatibilityKey: true
-        ]
-
-        var newPool: CVPixelBufferPool?
-        let status = CVPixelBufferPoolCreate(kCFAllocatorDefault, poolAttributes as CFDictionary, pixelBufferAttributes as CFDictionary, &newPool)
-        if status == kCVReturnSuccess {
-            bufferPool = newPool
-        }
+        bufferPool = AppleRenderTarget.pool(width: targetWidth, height: targetHeight, minimum: 4)
     }
 
     @discardableResult

@@ -134,6 +134,7 @@ class AppDelegate: FlutterAppDelegate {
       NSWindow.allowsAutomaticWindowTabbing = false
       workspaceWindows = WorkspaceWindows(engine: engine)
       RegisterGeneratedPlugins(registry: engine)
+      SkwirFactory.install(engine)
       gpuBridge = GpuPresentBridgeMac(
         textureRegistry: engine, binaryMessenger: engine.binaryMessenger
       )
