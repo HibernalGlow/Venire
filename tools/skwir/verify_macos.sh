@@ -1,0 +1,31 @@
+#!/bin/bash
+# Verify packaging and the late-bound ABI without loading or launching the app.
+set -euo pipefail
+contents="${1:?expected app Contents directory}"
+lib="$contents/Frameworks/libvenire_skwir_view.dylib"
+worker="$contents/MacOS/skwir-archive-worker"
+test -s "$lib"
+test -x "$worker"
+for notice in LICENSE LICENSE-APACHE THIRD-PARTY-NOTICES; do
+  test -s "$contents/Resources/licenses/skwir/$notice"
+done
+for file in "$lib" "$worker"; do
+  codesign --verify --strict --all-architectures "$file"
+done
+if [[ -f "$contents/Info.plist" ]]; then
+  executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$contents/Info.plist")
+  binary="$contents/MacOS/$executable"
+else
+  binary="$lib"
+fi
+for arch in $(xcrun lipo -archs "$binary"); do
+  xcrun lipo "$worker" -verify_arch "$arch"
+  xcrun otool -arch "$arch" -D "$lib" | grep -Fx '@rpath/libvenire_skwir_view.dylib'
+  exports=$(xcrun nm -arch "$arch" -gjU "$lib")
+  for symbol in bind command create drop frame next_target set_theme; do
+    grep -Fxq "_venire_skwir_$symbol" <<< "$exports" || {
+      echo "Missing Skwir export $symbol ($arch)" >&2
+      exit 1
+    }
+  done
+done
