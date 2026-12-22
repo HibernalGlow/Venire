@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:module_rossi/src/reader_profile_origin.dart';
 import 'package:module_rossi/src/rossi_breeze_plugin_bridge.dart';
 import 'package:module_rossi/src/rossi_qjs_plugin_host.dart';
+import 'package:module_rossi/src/skwir_file_view.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_shell_ui/venire_shell_ui.dart';
 import 'package:venire_source_contracts/venire_source_contracts.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/config/router/router.gr.dart';
-import 'package:zephyr/icons/icons.dart';
 import 'package:zephyr/main.dart' as full_rossi;
 import 'package:zephyr/page/comic_read/view/comic_read.dart';
 import 'package:zephyr/page/setting/embedded_reader_settings_panel.dart';
@@ -475,6 +475,8 @@ final class RossiModule
     if (shell == null) return null;
     _syncExternalPanels(shell);
     return VenireHostBridge(
+      isSkwirFileViewAvailable: supportsSkwir ? probeSkwir : null,
+      buildSkwirFileView: supportsSkwir ? buildSkwirFileView : null,
       targets: [
         for (final module in shell.modules)
           VenireHostTarget(
