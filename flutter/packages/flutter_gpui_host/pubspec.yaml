@@ -1,0 +1,23 @@
+name: flutter_gpui_host
+description: Embed GPUI views inside Flutter macOS apps via zero-copy IOSurface textures and native AppKit input.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      macos:
+        pluginClass: GpuiHostPlugin
