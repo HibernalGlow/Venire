@@ -2,6 +2,7 @@ import 'ptilo_bridge_models.dart';
 import 'ptilo_core_client.dart';
 
 part 'ptilo_core_client_ranking.dart';
+part 'ptilo_core_client_shaft_discover.dart';
 
 /// Thin framework-agnostic RPC extension methods on [PtiloCoreClient] backed
 /// directly by the Single-Rust engine (`core/ptilo_vendor_pixiv`).

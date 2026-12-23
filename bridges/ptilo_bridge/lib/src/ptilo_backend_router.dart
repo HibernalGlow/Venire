@@ -66,6 +66,7 @@ final class PtiloBackendRoutingConfig {
           'bookmarks',
           'reactions',
           'saved_views',
+          'shaft_discover',
         },
         rustOnlyCapabilityPrefixes: {
           'telegram',
@@ -99,6 +100,7 @@ final class PtiloBackendRoutingConfig {
           'download.roots',
           'download.migration',
           'download.nomedia',
+          'shaft_discover',
         },
         fallbackToKotlinOnRustError: false,
       );
