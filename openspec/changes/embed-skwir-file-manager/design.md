@@ -1,12 +1,12 @@
 ## Context
 
-Venire 继续用 Flutter 装配工作区。文件操作、TagSpaces 侧车、文件名标签和词典设置交给固定版本的 Skwir 桌面界面。Rossi 负责阅读器、起始页和卡片生命周期。独立 Skwir 的配置可作为只读基础，嵌入偏好写入 Freya 的 projects/skwir，文件本身的编辑仍由 Skwir 处理。
+Venire 继续用 Flutter 装配工作区。文件操作、TagSpaces 侧车、文件名标签和词典设置交给固定版本的 Skwir 桌面界面。Rossi 负责阅读器、起始页和卡片生命周期。内嵌 Skwir 直接读写共享独立 Skwir 的 `settings.toml`、`data.toml` 与缓存目录（复用 Skwir 原生的原子合并写入与文件监听热重载），仅将内嵌窗口/标签页会话状态（`state.toml`）及后续 Venire 专属数据隔离在 `~/.freya/projects/skwir/`，文件本身的编辑仍由 Skwir 处理。
 
 ## Goals / Non-Goals
 
 - 只在支持嵌入、允许文件写操作且卡片可见时挂载，同一张卡片只由一个文件管理器持有。
 - 复用宿主色板、阅读入口、Apple GPU 资源分配逻辑。屏幕上的各卡片独立持有视图与回调。
-- 范围外（out of scope）包括 NSH 应用壳、重新实现 Flutter 标签编辑器、同步独立 Skwir 配置文件，以及本次交付 Windows 或 iOS 原生宿主。
+- 范围外（out of scope）包括 NSH 应用壳、重新实现 Flutter 标签编辑器、把内嵌窗口会话状态（`state.toml`）同步回独立 Skwir，以及本次交付 Windows 或 iOS 原生宿主。
 
 ## Decisions
 
