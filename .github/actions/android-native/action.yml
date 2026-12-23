@@ -4,6 +4,14 @@ inputs:
   ndk-version:
     description: Android NDK revision selected by Gradle
     required: true
+  dav1d-prebuilt-base:
+    description: Optional prebuilt dav1d download base URL
+    required: false
+    default: ''
+  dav1d-prebuilt-tag:
+    description: Optional prebuilt dav1d release tag
+    required: false
+    default: ''
 runs:
   using: composite
   steps:
@@ -32,8 +40,8 @@ runs:
     - shell: bash
       working-directory: ${{ github.workspace }}
       env:
-        DAV1D_PREBUILT_BASE: ${{ vars.DAV1D_PREBUILT_BASE }}
-        DAV1D_PREBUILT_TAG: ${{ vars.DAV1D_PREBUILT_TAG }}
+        DAV1D_PREBUILT_BASE: ${{ inputs.dav1d-prebuilt-base }}
+        DAV1D_PREBUILT_TAG: ${{ inputs.dav1d-prebuilt-tag }}
       run: |
         if ! command -v pkg-config; then
           sudo apt-get update -qq

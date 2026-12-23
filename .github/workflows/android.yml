@@ -253,6 +253,8 @@ jobs:
         uses: ./.github/actions/android-native
         with:
           ndk-version: ${{ steps.ndk-config.outputs.ndk_version }}
+          dav1d-prebuilt-base: ${{ vars.DAV1D_PREBUILT_BASE }}
+          dav1d-prebuilt-tag: ${{ vars.DAV1D_PREBUILT_TAG }}
 
       # 缓存 cargo registry + git 依赖（crates.io 上现成的 crate 包，全平台通用），
       # 省掉每次重下几百个 crate / 重 clone git 依赖的固定开销。
