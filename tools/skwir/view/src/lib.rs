@@ -10,11 +10,13 @@
 
 mod archive_provider;
 mod freya_config;
+mod rossi_book_nav;
 mod rossi_penetration;
+mod rossi_plugin;
 
 use std::cell::{Cell, RefCell};
-use std::ffi::{CStr, CString, c_char, c_void};
-use std::path::{Path, PathBuf};
+use std::ffi::{CStr, CString, OsStr, OsString, c_char, c_void};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::{Arc, Once};
 
@@ -25,31 +27,20 @@ use gpui::{
 };
 use raw_window_handle::{HasWindowHandle as _, RawWindowHandle};
 use serde_json::{Value as JsonValue, json};
-use skwir_core::command::Invocation;
-use skwir_core::registry::MenuItem;
-use skwir_core::words::Words;
 use skwir_core::{App as SkwirApp, Location};
-use skwir_ui::embed::{
-    EmbeddedHandle, EmbeddedOptions, OpenEntryKind, OpenEntryOutcome, mount_embedded_shell,
-};
+use skwir_ui::embed::{EmbeddedHandle, EmbeddedOptions, mount_embedded_shell};
 
-use crate::archive_provider::{
-    ArchiveLocationProvider, location_for_archive, parse_archive_location,
-};
-use crate::rossi_penetration::{
-    ArchiveAction, OpenDecision, decide_filesystem_open, is_archive_path, is_image_path,
-};
+use crate::rossi_plugin::RossiModeController;
 
 pub type EventCallback = extern "C" fn(i64, *const c_char);
 
-const ROSSI_ARCHIVES_WHEN: &str =
-    "selection single kind:archive|kind:application/x-cd-image !place";
-
 static TRACING_INIT: Once = Once::new();
+static SPEAK_INIT: Once = Once::new();
 
 struct EmbeddedRuntime {
     gpui: Rc<ApplicationHandle>,
     skwir_app: Arc<SkwirApp>,
+    rossi_modes: Arc<RossiModeController>,
 }
 
 thread_local! {
@@ -65,59 +56,72 @@ fn emit_json(cb: EventCallback, id: i64, payload: &JsonValue) {
     }
 }
 
-fn register_rossi_extensions(app: &Arc<SkwirApp>) {
-    app.register_provider("rossi-archive", Arc::new(ArchiveLocationProvider));
-    app.registry.menus.add(
-        "rossi-archive",
-        MenuItem::new(
-            "context",
-            Words::as_written("在 Rossi 阅读器中打开"),
-            "image",
-            105,
-            Invocation::new("rossi.open_in_reader"),
-        )
-        .when("selection single !place"),
-    );
-    app.registry.menus.add(
-        "rossi-archive",
-        MenuItem::new(
-            "context",
-            Words::as_written("虚拟进包浏览"),
-            "archive",
-            106,
-            Invocation::new("rossi.browse_archive"),
-        )
-        .when(ROSSI_ARCHIVES_WHEN),
-    );
-    app.registry.menus.add(
-        "rossi-archive",
-        MenuItem::new(
-            "context",
-            Words::as_written("强制进入目录 (跳过穿透)"),
-            "folder",
-            107,
-            Invocation::new("rossi.force_enter_dir"),
-        )
-        .when("selection single dir !place"),
-    );
+/// Normalize a BCP-47 locale tag from the host (e.g. `zh_CN`, `zh-TW`, `en-US`)
+/// to a tag Skwir's shipped catalogs can match. Skwir currently ships `zh-Hans`
+/// without `zh-Hant`, so any Chinese tag maps to `zh-Hans` rather than falling
+/// back to English.
+fn normalize_host_locale(raw: &str) -> Option<String> {
+    let trimmed = raw.trim().replace('_', "-");
+    if trimmed.is_empty() {
+        return None;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    if lower == "zh" || lower.starts_with("zh-") {
+        return Some("zh-Hans".to_owned());
+    }
+    Some(trimmed)
 }
 
-fn init_skwir_app() -> Result<Arc<SkwirApp>> {
+fn build_language_priority(host_locale: Option<&str>, system_langs: Vec<String>) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut push_unique = |tag: String| {
+        if !tag.is_empty() && !out.iter().any(|existing: &String| existing.eq_ignore_ascii_case(&tag))
+        {
+            out.push(tag);
+        }
+    };
+    if let Some(host) = host_locale.and_then(normalize_host_locale) {
+        push_unique(host);
+    }
+    for lang in system_langs {
+        let is_zh = lang.eq_ignore_ascii_case("zh")
+            || lang.to_ascii_lowercase().starts_with("zh-");
+        push_unique(lang);
+        if is_zh {
+            push_unique("zh-Hans".to_owned());
+        }
+    }
+    out
+}
+
+fn apply_host_locale(host_locale: Option<&str>) {
+    SPEAK_INIT.call_once(skwir::speak);
+    let langs = build_language_priority(host_locale, skwir_platform::locale::languages());
+    if !langs.is_empty() {
+        skwir_core::locale::set_system(langs);
+    }
+}
+
+fn init_skwir_app(host_locale: Option<&str>) -> Result<(Arc<SkwirApp>, Arc<RossiModeController>)> {
+    apply_host_locale(host_locale);
     let app = SkwirApp::new(freya_config::embedded_app_config())?;
     app.plugins.take_stock(&app, env!("CARGO_PKG_VERSION"));
     for plugin in skwir::at_start(&app) {
         app.plugins.add(plugin, &app);
     }
     app.plugins.found_all(&app);
-    register_rossi_extensions(&app);
+    let rossi_modes = RossiModeController::new();
+    rossi_plugin::register(&app, &rossi_modes);
     if std::env::var_os("SKWIR_SKIP_SHELL_ENV").is_none() {
         skwir_platform::shell_environment::follow(&app);
     }
-    Ok(app)
+    Ok((app, rossi_modes))
 }
 
 #[cfg(target_os = "macos")]
-fn ensure_runtime() -> Result<(Rc<ApplicationHandle>, Arc<SkwirApp>)> {
+fn ensure_runtime(
+    host_locale: Option<&str>,
+) -> Result<(Rc<ApplicationHandle>, Arc<SkwirApp>, Arc<RossiModeController>)> {
     TRACING_INIT.call_once(|| {
         let _ = tracing_subscriber::fmt()
             .with_env_filter(
@@ -130,16 +134,28 @@ fn ensure_runtime() -> Result<(Rc<ApplicationHandle>, Arc<SkwirApp>)> {
     RUNTIME.with(|slot| {
         let mut borrow = slot.borrow_mut();
         if let Some(rt) = borrow.as_ref() {
-            return Ok((Rc::clone(&rt.gpui), Arc::clone(&rt.skwir_app)));
+            return Ok((
+                Rc::clone(&rt.gpui),
+                Arc::clone(&rt.skwir_app),
+                Arc::clone(&rt.rossi_modes),
+            ));
         }
-        let skwir_app = init_skwir_app()?;
+        let (skwir_app, rossi_modes) = init_skwir_app(host_locale)?;
         let gpui = Rc::new(
             gpui_platform::embedded_macos()
                 .with_assets(skwir_ui::icons::FsAssets)
                 .run_embedded(|_cx| {}),
         );
-        let out = (Rc::clone(&gpui), Arc::clone(&skwir_app));
-        *borrow = Some(EmbeddedRuntime { gpui, skwir_app });
+        let out = (
+            Rc::clone(&gpui),
+            Arc::clone(&skwir_app),
+            Arc::clone(&rossi_modes),
+        );
+        *borrow = Some(EmbeddedRuntime {
+            gpui,
+            skwir_app,
+            rossi_modes,
+        });
         Ok(out)
     })
 }
@@ -154,10 +170,20 @@ fn resolve_skwir_location(app: &SkwirApp, raw: &str) -> Location {
     Location::from_path(abs)
 }
 
-fn parse_archive_action(raw: Option<&str>) -> ArchiveAction {
-    match raw.map(|s| s.to_ascii_lowercase()).as_deref() {
-        Some("browse_virtual") | Some("browse") | Some("virtual") => ArchiveAction::BrowseVirtual,
-        _ => ArchiveAction::OpenInReader,
+fn resolve_tab_target(app: &SkwirApp, raw: &str) -> (Location, Option<OsString>) {
+    let parsed = Location::parse(raw);
+    if !parsed.is_path() && app.provider(&parsed.scheme).is_some() {
+        return (parsed, None);
+    }
+    let path = PathBuf::from(raw);
+    let abs = std::path::absolute(&path).unwrap_or(path);
+    if abs.is_dir() {
+        (Location::from_path(abs), None)
+    } else if let Some(parent) = abs.parent() {
+        let name = abs.file_name().map(OsStr::to_os_string);
+        (Location::from_path(parent.to_path_buf()), name)
+    } else {
+        (Location::from_path(abs), None)
     }
 }
 
@@ -165,20 +191,29 @@ struct EmbeddedSkwirRoot {
     skwir: EmbeddedHandle,
     view_id: i64,
     event_cb: EventCallback,
-    penetration_enabled: Rc<Cell<bool>>,
-    archive_action: Rc<Cell<ArchiveAction>>,
+    rossi_modes: Arc<RossiModeController>,
+    last_locale: Option<String>,
     last_location: String,
 }
 
 impl EmbeddedSkwirRoot {
     fn new(
         skwir_app: Arc<SkwirApp>,
+        rossi_modes: Arc<RossiModeController>,
         view_id: i64,
         params: &JsonValue,
         event_cb: EventCallback,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        let host_locale = params
+            .get("locale")
+            .and_then(JsonValue::as_str)
+            .and_then(normalize_host_locale);
+        if host_locale.is_some() {
+            apply_host_locale(host_locale.as_deref());
+        }
+
         let initial_raw = params
             .get("path")
             .or_else(|| params.get("location"))
@@ -187,21 +222,14 @@ impl EmbeddedSkwirRoot {
 
         let initial_loc = match initial_raw {
             Some(raw) => resolve_skwir_location(&skwir_app, raw),
-            None => {
-                let fallback = dirs_home_or_current();
-                Location::from_path(fallback)
-            }
+            None => Location::from_path(dirs_home_or_current()),
         };
 
-        let penetration_enabled = Rc::new(Cell::new(
-            params
-                .get("penetrationEnabled")
-                .and_then(JsonValue::as_bool)
-                .unwrap_or(true),
-        ));
-        let archive_action = Rc::new(Cell::new(parse_archive_action(
-            params.get("archiveAction").and_then(JsonValue::as_str),
-        )));
+        rossi_modes.apply_json(&skwir_app, params);
+        rossi_modes.attach_sink(
+            view_id,
+            Arc::new(move |payload| emit_json(event_cb, view_id, payload)),
+        );
 
         let width = params
             .get("width")
@@ -219,16 +247,14 @@ impl EmbeddedSkwirRoot {
             });
         });
 
-        let weak_open = cx.weak_entity();
-        let pen_flag = Rc::clone(&penetration_enabled);
-        let arch_flag = Rc::clone(&archive_action);
+        let modes_for_open = Arc::clone(&rossi_modes);
         let on_open_entry: skwir_ui::embed::OpenEntryCallback =
-            Rc::new(move |location, kind, _window, cx| {
-                let mut outcome = OpenEntryOutcome::PassThrough;
-                let _ = weak_open.update(cx, |this, _cx| {
-                    outcome =
-                        this.handle_open_entry(location, kind, pen_flag.get(), arch_flag.get());
-                });
+            Rc::new(move |location, kind, listing, _window, _cx| {
+                let (outcome, events) =
+                    rossi_plugin::handle_entry(location, kind, listing, modes_for_open.get());
+                for event in events {
+                    emit_json(event_cb, view_id, &event.to_json());
+                }
                 outcome
             });
 
@@ -259,145 +285,9 @@ impl EmbeddedSkwirRoot {
             skwir,
             view_id,
             event_cb,
-            penetration_enabled,
-            archive_action,
+            rossi_modes,
+            last_locale: host_locale,
             last_location: initial_str,
-        }
-    }
-
-    fn emit_open(
-        &self,
-        source: &Path,
-        initial_page_name: Option<&str>,
-        penetrated_from: Option<&Path>,
-    ) {
-        let mut payload = json!({
-            "type": "open",
-            "source": source.to_string_lossy(),
-            "isArchive": is_archive_path(source),
-        });
-        if let Some(page_name) = initial_page_name {
-            payload["initialPageName"] = JsonValue::String(page_name.to_string());
-        }
-        if let Some(from) = penetrated_from
-            && from != source
-        {
-            payload["penetratedFrom"] = JsonValue::String(from.to_string_lossy().into_owned());
-        }
-        emit_json(self.event_cb, self.view_id, &payload);
-    }
-
-    fn emit_status(&self, message: impl AsRef<str>) {
-        emit_json(
-            self.event_cb,
-            self.view_id,
-            &json!({
-                "type": "status",
-                "message": message.as_ref(),
-            }),
-        );
-    }
-
-    fn handle_open_entry(
-        &mut self,
-        location: &Location,
-        kind: OpenEntryKind,
-        penetration_enabled: bool,
-        archive_action: ArchiveAction,
-    ) -> OpenEntryOutcome {
-        // 1. Virtual `archive:` location.
-        if let Some((archive_path, inner)) = parse_archive_location(location) {
-            if !inner.is_empty() && is_image_path(Path::new(&inner)) {
-                self.emit_open(&archive_path, Some(&inner), None);
-                return OpenEntryOutcome::Consumed;
-            }
-            self.emit_status(format!(
-                "包内浏览: {}",
-                if inner.is_empty() {
-                    archive_path
-                        .file_name()
-                        .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or_default()
-                } else {
-                    inner
-                }
-            ));
-            return OpenEntryOutcome::Navigate(location.clone());
-        }
-
-        // 2. Filesystem path location (`path:`).
-        let Some(path) = location.path() else {
-            return OpenEntryOutcome::PassThrough;
-        };
-
-        match kind {
-            OpenEntryKind::BrowseArchive => {
-                if is_archive_path(&path) {
-                    let loc = location_for_archive(&path, "");
-                    let name = path
-                        .file_name()
-                        .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or_else(|| path.display().to_string());
-                    self.emit_status(format!("虚拟进包: {name}"));
-                    return OpenEntryOutcome::Navigate(loc);
-                }
-                OpenEntryOutcome::PassThrough
-            }
-            OpenEntryKind::ForceEnterDir => {
-                if path.is_dir() {
-                    let name = path
-                        .file_name()
-                        .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or_default();
-                    self.emit_status(format!("强制进入目录: {name}"));
-                    return OpenEntryOutcome::Navigate(Location::from_path(path));
-                }
-                OpenEntryOutcome::PassThrough
-            }
-            OpenEntryKind::OpenInReader => {
-                if path.is_file() && is_image_path(&path) {
-                    if let Some(parent) = path.parent() {
-                        let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
-                        self.emit_open(parent, name.as_deref(), None);
-                        return OpenEntryOutcome::Consumed;
-                    }
-                }
-                self.emit_open(&path, None, None);
-                OpenEntryOutcome::Consumed
-            }
-            OpenEntryKind::Default { force_enter } => {
-                match decide_filesystem_open(
-                    &path,
-                    penetration_enabled,
-                    archive_action,
-                    force_enter,
-                ) {
-                    OpenDecision::OpenInReader {
-                        source,
-                        initial_page_name,
-                        penetrated_from,
-                    } => {
-                        self.emit_open(
-                            &source,
-                            initial_page_name.as_deref(),
-                            penetrated_from.as_deref(),
-                        );
-                        OpenEntryOutcome::Consumed
-                    }
-                    OpenDecision::BrowseArchive { archive_path } => {
-                        let loc = location_for_archive(&archive_path, "");
-                        let name = archive_path
-                            .file_name()
-                            .map(|n| n.to_string_lossy().into_owned())
-                            .unwrap_or_else(|| archive_path.display().to_string());
-                        self.emit_status(format!("虚拟进包: {name}"));
-                        OpenEntryOutcome::Navigate(loc)
-                    }
-                    OpenDecision::NavigateDir(_) | OpenDecision::PassThrough => {
-                        OpenEntryOutcome::PassThrough
-                    }
-                }
-            }
         }
     }
 
@@ -431,12 +321,43 @@ impl EmbeddedSkwirRoot {
                 }
                 false
             }
-            "setOptions" => {
-                if let Some(pen) = cmd.get("penetrationEnabled").and_then(JsonValue::as_bool) {
-                    self.penetration_enabled.set(pen);
+            "openTab" => {
+                if let Some(raw) = cmd
+                    .get("path")
+                    .or_else(|| cmd.get("location"))
+                    .and_then(JsonValue::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
+                    let (loc, reveal) = resolve_tab_target(&self.skwir.app, raw);
+                    let ok = self.skwir.open_tab(loc, reveal, window, cx);
+                    if ok {
+                        if let Some(cur) = self.skwir.current_location(cx) {
+                            let loc_str = cur.to_string();
+                            self.last_location = loc_str.clone();
+                            emit_json(
+                                self.event_cb,
+                                self.view_id,
+                                &json!({ "type": "location", "location": loc_str }),
+                            );
+                        }
+                        cx.notify();
+                    }
+                    return ok;
                 }
-                if let Some(arch) = cmd.get("archiveAction").and_then(JsonValue::as_str) {
-                    self.archive_action.set(parse_archive_action(Some(arch)));
+                false
+            }
+            "setOptions" => {
+                self.rossi_modes.apply_json(&self.skwir.app, cmd);
+                if let Some(next_locale) = cmd
+                    .get("locale")
+                    .and_then(JsonValue::as_str)
+                    .and_then(normalize_host_locale)
+                    && self.last_locale.as_deref() != Some(next_locale.as_str())
+                {
+                    apply_host_locale(Some(&next_locale));
+                    self.last_locale = Some(next_locale);
+                    cx.refresh_windows();
                 }
                 true
             }
@@ -496,6 +417,7 @@ fn dirs_home_or_current() -> PathBuf {
 
 struct SkwirViewHandle {
     window: WindowHandle<EmbeddedSkwirRoot>,
+    view_id: i64,
 }
 
 /// Create an embedded Skwir `NSView` inside the host AppKit application.
@@ -528,7 +450,8 @@ pub unsafe extern "C" fn venire_skwir_create(
         }
     };
 
-    let (gpui, skwir_app) = match ensure_runtime() {
+    let host_locale = params.get("locale").and_then(JsonValue::as_str);
+    let (gpui, skwir_app, rossi_modes) = match ensure_runtime(host_locale) {
         Ok(rt) => rt,
         Err(err) => {
             tracing::error!("venire_skwir_create runtime init failed: {err:#}");
@@ -565,7 +488,17 @@ pub unsafe extern "C" fn venire_skwir_create(
             {
                 ns_view_capture.set(appkit.ns_view.as_ptr());
             }
-            cx.new(|cx| EmbeddedSkwirRoot::new(skwir_app, id, &params, event_cb, window, cx))
+            cx.new(|cx| {
+                EmbeddedSkwirRoot::new(
+                    skwir_app,
+                    rossi_modes,
+                    id,
+                    &params,
+                    event_cb,
+                    window,
+                    cx,
+                )
+            })
         })
     });
 
@@ -575,6 +508,7 @@ pub unsafe extern "C" fn venire_skwir_create(
             if ns_view.is_null() {
                 let _ = gpui.update(|cx| {
                     let _ = window.update(cx, |root, window, cx| {
+                        root.rossi_modes.detach_sink(id);
                         root.skwir.detach(window, cx);
                         window.remove_window();
                     });
@@ -585,7 +519,10 @@ pub unsafe extern "C" fn venire_skwir_create(
             unsafe {
                 *out_view = ns_view;
             }
-            Box::into_raw(Box::new(SkwirViewHandle { window })) as *mut c_void
+            Box::into_raw(Box::new(SkwirViewHandle {
+                window,
+                view_id: id,
+            })) as *mut c_void
         }
         Err(err) => {
             tracing::error!("venire_skwir_create open_window failed: {err:#}");
@@ -643,9 +580,11 @@ pub unsafe extern "C" fn venire_skwir_drop(handle: *mut c_void) {
     let boxed = unsafe { Box::from_raw(handle as *mut SkwirViewHandle) };
     LIVE_WINDOWS.with(|list| list.borrow_mut().retain(|w| *w != boxed.window));
     let window = boxed.window;
+    let view_id = boxed.view_id;
     RUNTIME.with(|slot| {
         let borrow = slot.borrow();
         if let Some(rt) = borrow.as_ref() {
+            rt.rossi_modes.detach_sink(view_id);
             rt.gpui.update(|cx| {
                 let _ = window.update(cx, |root, window, cx| {
                     root.skwir.detach(window, cx);
@@ -730,4 +669,31 @@ pub unsafe extern "C" fn venire_skwir_set_theme(theme_json: *const c_char) {
             });
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalize_host_locale_maps_chinese_variants_to_zh_hans() {
+        assert_eq!(normalize_host_locale("zh_CN").as_deref(), Some("zh-Hans"));
+        assert_eq!(normalize_host_locale("zh-TW").as_deref(), Some("zh-Hans"));
+        assert_eq!(normalize_host_locale("zh-Hant-HK").as_deref(), Some("zh-Hans"));
+        assert_eq!(normalize_host_locale("zh").as_deref(), Some("zh-Hans"));
+        assert_eq!(normalize_host_locale("en_US").as_deref(), Some("en-US"));
+        assert_eq!(normalize_host_locale("   "), None);
+    }
+
+    #[test]
+    fn build_language_priority_puts_host_locale_first_and_adds_zh_hans_fallback() {
+        let langs = build_language_priority(
+            Some("zh-CN"),
+            vec!["en-US".into(), "zh-Hant-TW".into()],
+        );
+        assert_eq!(langs, vec!["zh-Hans", "en-US", "zh-Hant-TW"]);
+
+        let fallback = build_language_priority(None, vec!["zh-TW".into(), "en-US".into()]);
+        assert_eq!(fallback, vec!["zh-TW", "zh-Hans", "en-US"]);
+    }
 }

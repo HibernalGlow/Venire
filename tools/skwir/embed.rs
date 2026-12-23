@@ -26,16 +26,26 @@ use crate::shell::{FirstFrame, Shell, Start};
 pub type CloseCallback = Rc<dyn Fn(&mut Window, &mut gpui::App)>;
 
 /// How an entry activation was triggered inside an embedded Skwir shell.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OpenEntryKind {
-    /// Standard double-click or Enter activation (`force_enter` is true when Alt/Option is held).
-    Default { force_enter: bool },
-    /// Context menu action: open directly in Rossi Reader.
-    OpenInReader,
-    /// Context menu action: browse archive virtually via `archive:`.
-    BrowseArchive,
-    /// Context menu action: enter directory bypassing smart penetration.
-    ForceEnterDir,
+    /// Standard activation (`force_enter` is true when Alt/Option is held;
+    /// `single_click` is true when triggered by Dolphin-style single-click open).
+    Default {
+        force_enter: bool,
+        single_click: bool,
+    },
+    /// Host-registered custom command (e.g. a plugin context-menu command not
+    /// handled by `skwir-core`, such as `"rossi.open_in_reader"`).
+    Custom(String),
+}
+
+/// Snapshot of the active pane's visible filesystem order at the moment an
+/// entry is activated (for host-side adjacent book navigation).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PaneListingContext {
+    pub directory: Option<PathBuf>,
+    pub entries: Vec<PathBuf>,
+    pub show_hidden: bool,
 }
 
 /// Result returned by [`OpenEntryCallback`] so the embedded [`Shell`] can
@@ -48,12 +58,16 @@ pub enum OpenEntryOutcome {
     Consumed,
     /// Host asks Skwir to navigate the active pane to this `Location`.
     Navigate(Location),
+    /// Host asks Skwir to open this `Location` in a new tab.
+    OpenInNewTab(Location),
 }
 
 /// Host-supplied open-entry callback invoked when the user activates an entry
-/// (`open`, or a Rossi context-menu command) inside an embedded Skwir shell.
-pub type OpenEntryCallback =
-    Rc<dyn Fn(&Location, OpenEntryKind, &mut Window, &mut gpui::App) -> OpenEntryOutcome>;
+/// (`open`, or a host-registered custom command) inside an embedded Skwir shell.
+pub type OpenEntryCallback = Rc<
+    dyn Fn(&Location, &OpenEntryKind, &PaneListingContext, &mut Window, &mut gpui::App)
+        -> OpenEntryOutcome,
+>;
 
 /// Configuration for [`mount_embedded_shell`].
 #[derive(Clone)]
@@ -100,6 +114,20 @@ impl EmbeddedHandle {
         self.shell.update(cx, |shell, cx| {
             shell.navigate_embedded(location, window, cx);
         });
+    }
+
+    /// Open `location` in a new tab inside the embedded shell, optionally
+    /// revealing `reveal_name` once its directory listing arrives.
+    pub fn open_tab(
+        &self,
+        location: Location,
+        reveal_name: Option<std::ffi::OsString>,
+        window: &mut Window,
+        cx: &mut gpui::App,
+    ) -> bool {
+        self.shell.update(cx, |shell, cx| {
+            shell.open_tab_embedded(location, reveal_name, window, cx)
+        })
     }
 
     /// Queue a Skwir command invocation (e.g. `"nav.back"`, `"ui.toggle_sidebar"`).

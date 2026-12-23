@@ -366,30 +366,34 @@
              window_id,
              inbox: crate::finishing::Inbox::default(),
              pane,
-@@ -4000,6 +4025,22 @@
+@@ -4000,6 +4025,26 @@
              }
              return;
          }
-+        // In embedded host mode, let the host intercept single-entry `open`
-+        // activations and Rossi context-menu commands before default Skwir handling runs.
-+        let embedded_kind = match name {
-+            "open" => Some(crate::embed::OpenEntryKind::Default {
-+                force_enter: window.modifiers().alt,
-+            }),
-+            "rossi.open_in_reader" => Some(crate::embed::OpenEntryKind::OpenInReader),
-+            "rossi.browse_archive" => Some(crate::embed::OpenEntryKind::BrowseArchive),
-+            "rossi.force_enter_dir" => Some(crate::embed::OpenEntryKind::ForceEnterDir),
-+            _ => None,
++        // In embedded host mode, let host plugins intercept single-entry `open`
++        // activations and host-registered custom commands (not registered in core).
++        let embedded_kind = if self.embedded && self.on_open_entry.is_some() {
++            if name == "open" {
++                Some(crate::embed::OpenEntryKind::Default {
++                    force_enter: window.modifiers().alt,
++                })
++            } else if self.app.commands.get(name).is_none() {
++                Some(crate::embed::OpenEntryKind::Custom(name.to_owned()))
++            } else {
++                None
++            }
++        } else {
++            None
 +        };
 +        if let Some(kind) = embedded_kind
-+            && self.embedded_open(kind, &args, window, cx)
++            && self.embedded_open(&kind, &args, window, cx)
 +        {
 +            return;
 +        }
          // Answering another program's dialog, `open` is its answer
          // (ADR-141, 5): Enter on a file and a double click choose it, what
          // it names is what is chosen, and nothing opens in another program.
-@@ -4229,6 +4270,12 @@
+@@ -4229,6 +4274,12 @@
 
      /// Quit, once nothing is being edited: asked of what runs, else done.
      pub(crate) fn ask_of_what_runs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -402,7 +406,7 @@
          if crate::finishing::under_way(&self.app) {
              self.give_way_to_quit(window, cx);
              let question = self.quit_question();
-@@ -4324,6 +4371,12 @@
+@@ -4324,6 +4375,12 @@
      /// (`lib.rs`, `wind_down`). Viewers' windows stay (ADR-151, 4): what
      /// runs is stopped now, and the program ends with the last of them.
      pub(crate) fn stop_and_quit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -415,7 +419,7 @@
          if self.viewer.is_some() || crate::finishing::viewers_besides(cx, self.window_id) {
              self.app.executor.cancel_all();
              for task in self.app.tasks.running() {
-@@ -4392,6 +4445,12 @@
+@@ -4392,6 +4449,12 @@
      /// programs' dialogs count for neither: one closing is cancelled, and
      /// goes from the core as it leaves (ADR-141).
      pub(crate) fn close_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -428,7 +432,7 @@
          if self.chooser.is_none()
              && self.viewer.is_none()
              && crate::finishing::own_window_count(cx) > 1
-@@ -5387,10 +5446,22 @@
+@@ -5387,10 +5450,22 @@
                  self.close_window(window, cx);
                  window.remove_window();
              }
@@ -453,13 +457,36 @@
                      window.remove_window();
                  }
              }
-@@ -5421,6 +5492,49 @@
+@@ -5421,6 +5496,76 @@
      }
 
      /// Without an `open` command: enter a single selected directory, ignore files.
++    fn pane_listing_context(&self, pane_id: PaneId) -> crate::embed::PaneListingContext {
++        let ws = self.app.workspace.read();
++        let Some(pane) = ws.pane(pane_id) else {
++            return crate::embed::PaneListingContext::default();
++        };
++        let directory = pane.location().and_then(Location::path);
++        let show_hidden = pane.sort.show_hidden;
++        let entries = match self.presented_ui(pane_id) {
++            Some(ui) => ui
++                .list
++                .sorted
++                .iter()
++                .filter_map(|id| pane.path_of(*id))
++                .collect(),
++            None => Vec::new(),
++        };
++        crate::embed::PaneListingContext {
++            directory,
++            entries,
++            show_hidden,
++        }
++    }
++
 +    fn embedded_open(
 +        &mut self,
-+        kind: crate::embed::OpenEntryKind,
++        kind: &crate::embed::OpenEntryKind,
 +        args: &serde_json::Value,
 +        window: &mut Window,
 +        cx: &mut Context<Self>,
@@ -490,12 +517,16 @@
 +        let Some(location) = target else {
 +            return false;
 +        };
-+        match cb(&location, kind, window, cx) {
++        let listing = self.pane_listing_context(pane_id);
++        match cb(&location, kind, &listing, window, cx) {
 +            crate::embed::OpenEntryOutcome::PassThrough => false,
 +            crate::embed::OpenEntryOutcome::Consumed => true,
 +            crate::embed::OpenEntryOutcome::Navigate(dest) => {
 +                self.navigate_embedded(dest, window, cx);
 +                true
++            }
++            crate::embed::OpenEntryOutcome::OpenInNewTab(dest) => {
++                self.open_tab_embedded(dest, None, window, cx)
 +            }
 +        }
 +    }
@@ -503,7 +534,7 @@
      fn open_fallback(&mut self, window: &mut Window, cx: &mut Context<Self>) {
          let target = {
              let ws = self.app.workspace.read();
-@@ -5462,17 +5576,30 @@
+@@ -5462,17 +5607,30 @@
      /// again (the preview's rows, as its own text size change does,
      /// `inspector.rs`); the rest is laid out in the theme's fonts and
      /// sizes as it is drawn.
@@ -540,7 +571,7 @@
          let now = (theme.families(), theme.sizes);
          // Icons in KDE's color scheme drawn in other colors go once no
          // palette is shown before it is taken.
-@@ -5481,8 +5608,10 @@
+@@ -5481,8 +5639,10 @@
                  .is_some();
          crate::icons::colors_now(&theme, previewing, window, cx);
          // The window is written at the interface's size (ADR-117).
@@ -553,7 +584,7 @@
          cx.set_global(theme);
          let declared = show_resolved(&self.app, cx);
          if current {
-@@ -5498,6 +5627,8 @@
+@@ -5498,6 +5658,8 @@
          if now != was {
              self.preview.remeasure();
              cx.refresh_windows();
@@ -562,7 +593,7 @@
          }
          let reading = |sizes: &crate::sizes::Sizes| sizes.of(crate::sizes::Part::Reading);
          if (reading(&now.1) - reading(&was.1)).abs() > f32::EPSILON {
-@@ -5517,6 +5648,24 @@
+@@ -5517,6 +5679,46 @@
 
      /// Whether the program took something for this window, or its tabs
      /// moved: a sync to do though no wake named it (`finishing::woken`).
@@ -579,6 +610,28 @@
 +        cx.notify();
 +    }
 +
++    pub(crate) fn open_tab_embedded(
++        &mut self,
++        location: skwir_core::Location,
++        reveal_name: Option<std::ffi::OsString>,
++        window: &mut Window,
++        cx: &mut Context<Self>,
++    ) -> bool {
++        let opened = match self.app.new_tab(Some(self.pane), Some(location), true) {
++            Ok((_, pane)) => pane,
++            Err(err) => {
++                tracing::warn!("embedded open_tab failed: {err:#}");
++                return false;
++            }
++        };
++        if let Some(name) = reveal_name {
++            self.wait_reveal(Reveal::new(opened, vec![name]));
++        }
++        self.sync(window, cx);
++        cx.notify();
++        true
++    }
++
 +    pub fn current_location(&self) -> Option<skwir_core::Location> {
 +        let ws = self.app.workspace.read();
 +        ws.pane(self.pane)?.location().cloned()
@@ -587,7 +640,7 @@
      pub(crate) fn has_to_sync(&self) -> bool {
          !self.inbox.is_empty() || self.app.workspace.read().revision() != self.tabs_revision
      }
-@@ -6339,6 +6492,12 @@
+@@ -6339,6 +6541,12 @@
      /// Where and how big it was asked to open: what it keeps while it opens
      /// maximized (`Placement::of`).
      pub(crate) placed: crate::session::Placement,
@@ -684,3 +737,145 @@
          theme.code = crate::code_preview::CodeTheme::chosen(app, theme.is_dark);
          // Default is the palette's own code theme, where it has one for
          // the look code is drawn in.
+--- a/crates/skwir/src/lib.rs
++++ b/crates/skwir/src/lib.rs
+@@ -6,9 +6,24 @@
+ 
+ use skwir_core::plugin::Plugin;
+ 
++mod catalogs;
+ pub mod cli;
+ pub mod view;
+ 
++/// The system's languages and Skwir's catalogs, before anything says a
++/// word (ADR-139, 6, G).
++pub fn speak() {
++    skwir_core::locale::set_system(skwir_platform::locale::languages());
++    {
++        use skwir_platform::locale::{Category, of};
++        skwir_core::locale::set_formats(of(Category::Numeric), of(Category::Time));
++        skwir_core::collate::set_locale(of(Category::Collate).as_deref());
++    }
++    skwir_core::words::ship(catalogs::CATALOGS);
++    skwir_core::words::ship_shares(catalogs::SHARES);
++    skwir_core::words::register_shipped_of_program("skwir");
++}
++
+ /// Every plugin, in registration order. Each registers its commands,
+ /// bindings, menus and places, and can be toggled at runtime through
+ /// `plugins.<id>.enabled` in settings. A start of the program takes them
+--- a/crates/skwir/src/main.rs
++++ b/crates/skwir/src/main.rs
+@@ -5,7 +5,6 @@
+ // keeps its console, for the tests' output under Wine.
+ #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+ 
+-mod catalogs;
+ mod gpu;
+ 
+ /// The argument that makes a launch a program of its own (ADR-122).
+@@ -180,7 +179,7 @@
+         tracing::debug!(%disabled, "restricting Vulkan drivers");
+     }
+     gpu::say_software();
+-    speak();
++    skwir::speak();
+     // What Explorer or Finder shows folders as (ADR-139, 16), asked while
+     // the core starts and installed before any plugin or listing asks:
+     // never waited for where the setting is off, and `FOLDER_NAMES_WAIT` at
+@@ -289,26 +288,6 @@
+ #[cfg(any(windows, target_os = "macos"))]
+ const FOLDER_NAMES_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
+ 
+-/// The system's languages and Skwir's catalogs, before anything says a
+-/// word (ADR-139, 6, G).
+-fn speak() {
+-    skwir_core::locale::set_system(skwir_platform::locale::languages());
+-    {
+-        use skwir_platform::locale::{Category, of};
+-        skwir_core::locale::set_formats(of(Category::Numeric), of(Category::Time));
+-        // Names in the order of the region's collation (ADR-139, 15), set
+-        // once before any listing makes a key: C and POSIX keep the folded
+-        // order.
+-        skwir_core::collate::set_locale(of(Category::Collate).as_deref());
+-    }
+-    // The catalogs shipped (ADR-139, G): the program's own now, a plugin's
+-    // as it is enabled; and how much of each language they say, counted as
+-    // they were made, which decides what Automatic speaks (ADR-139, 13).
+-    skwir_core::words::ship(catalogs::CATALOGS);
+-    skwir_core::words::ship_shares(catalogs::SHARES);
+-    skwir_core::words::register_shipped_of_program("skwir");
+-}
+-
+ /// Logs to standard error, as `RUST_LOG` says, else what informs.
+ fn log() {
+     tracing_subscriber::fmt()
+@@ -334,7 +313,7 @@
+         tracing::debug!(%disabled, "restricting Vulkan drivers");
+     }
+     gpu::say_software();
+-    speak();
++    skwir::speak();
+     let app = App::new(AppConfig::default())?;
+     // What a later version added is on or off as in the window (ADR-153).
+     app.plugins
+--- a/crates/ui/src/address.rs
++++ b/crates/ui/src/address.rs
+@@ -1212,7 +1212,45 @@
+         };
+         parts.push(MenuPart::Choice(name.say().into(), size));
+     }
++    let plugin_rows = plugin_menu_parts(shell, VIEW_OPTIONS);
++    if !plugin_rows.is_empty() {
++        parts.push(MenuPart::Line);
++        parts.extend(plugin_rows);
++    }
+     parts
+ }
+ 
++/// Host/plugin menu items contributed to a toolbar menu (`view_options` or `more`).
++fn plugin_menu_parts(shell: &Shell, menu: &str) -> Vec<MenuPart> {
++    let mut items: Vec<_> = shell
++        .app
++        .registry
++        .menus
++        .all()
++        .into_iter()
++        .filter(|item| item.menu == menu)
++        .collect();
++    items.sort_by_key(|item| item.order);
++    items
++        .into_iter()
++        .enumerate()
++        .map(|(idx, item)| {
++            let icon = item.icon.unwrap_or_default();
++            let mut button = Button::new(
++                gpui::SharedString::from(format!("menu-plugin-{menu}-{idx}")),
++                icon,
++                item.title.clone(),
++                item.command.name.to_string(),
++            )
++            .args(item.command.args);
++            if let Some(checked) = item.checked {
++                button = button
++                    .active(matches!(checked, skwir_core::registry::Check::On))
++                    .keeps_open();
++            }
++            MenuPart::Row(menu_item(button, item.title))
++        })
++        .collect()
++}
++
+ /// What the grid's tiles can say under their names here (`Shell::caption_applies`),
+@@ -1701,6 +1739,11 @@
+         )])
+         .map(|(button, label)| MenuPart::Row(menu_item(button, label))),
+     );
++    let plugin_rows = plugin_menu_parts(shell, MORE);
++    if !plugin_rows.is_empty() {
++        parts.push(MenuPart::Line);
++        parts.extend(plugin_rows);
++    }
+     // Quit, last: it asks while something runs; closing the window stops
+     // nothing (ADR-115).
+     parts.push(MenuPart::Line);

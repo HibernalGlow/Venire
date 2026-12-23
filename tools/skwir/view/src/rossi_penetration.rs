@@ -12,13 +12,17 @@ pub const DEFAULT_PENETRATION_DEPTH: usize = 8;
 /// Archive extensions recognized by Rossi / mImageViewer + Skwir libarchive.
 const ARCHIVE_EXTENSIONS: &[&str] = &["zip", "cbz", "rar", "cbr", "7z", "cb7", "lzh", "lha"];
 
-/// Image extensions recognized as reader pages.
+/// Image extensions recognized as reader pages (aligned with `wulfperl::page_order`).
 const IMAGE_EXTENSIONS: &[&str] = &[
-    "jpg", "jpeg", "png", "webp", "gif", "avif", "jxl", "bmp", "heic", "heif", "tif", "tiff",
+    "jpg", "jpeg", "png", "apng", "webp", "wbp", "gif", "avif", "jxl", "bmp", "heic", "heif",
+    "tif", "tiff",
 ];
 
-/// Video extensions recognized as media when evaluating penetration rules.
-const VIDEO_EXTENSIONS: &[&str] = &["mp4", "mkv", "webm", "mov", "avi"];
+/// Video extensions recognized as reader media (aligned with `wulfperl::page_order`).
+const VIDEO_EXTENSIONS: &[&str] = &[
+    "3g2", "3gp", "avi", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "mpg", "nov", "ogg", "ogv",
+    "webm", "wmv",
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ArchiveAction {
@@ -292,6 +296,13 @@ pub fn decide_filesystem_open(
                 };
             }
         }
+        if is_video_path(path) {
+            return OpenDecision::OpenInReader {
+                source: path.to_path_buf(),
+                initial_page_name: None,
+                penetrated_from: None,
+            };
+        }
     }
 
     OpenDecision::PassThrough
@@ -441,6 +452,52 @@ mod tests {
             }
         );
         assert!(natural_cmp("page2.jpg", "page10.jpg").is_lt());
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn video_opens_itself_and_alias_images_are_recognized() {
+        let root = make_temp_dir("video_and_alias");
+        let mp4 = root.join("clip.mp4");
+        let nov = root.join("clip.nov");
+        let apng = root.join("anim.apng");
+        let wbp = root.join("shot.wbp");
+        for f in [&mp4, &nov, &apng, &wbp] {
+            fs::write(f, b"data").unwrap();
+        }
+
+        assert_eq!(
+            decide_filesystem_open(&mp4, false, ArchiveAction::OpenInReader, false),
+            OpenDecision::OpenInReader {
+                source: mp4.clone(),
+                initial_page_name: None,
+                penetrated_from: None,
+            }
+        );
+        assert_eq!(
+            decide_filesystem_open(&nov, false, ArchiveAction::OpenInReader, false),
+            OpenDecision::OpenInReader {
+                source: nov.clone(),
+                initial_page_name: None,
+                penetrated_from: None,
+            }
+        );
+        assert_eq!(
+            decide_filesystem_open(&apng, false, ArchiveAction::OpenInReader, false),
+            OpenDecision::OpenInReader {
+                source: root.clone(),
+                initial_page_name: Some("anim.apng".into()),
+                penetrated_from: None,
+            }
+        );
+        assert_eq!(
+            decide_filesystem_open(&wbp, false, ArchiveAction::OpenInReader, false),
+            OpenDecision::OpenInReader {
+                source: root.clone(),
+                initial_page_name: Some("shot.wbp".into()),
+                penetrated_from: None,
+            }
+        );
         fs::remove_dir_all(&root).unwrap();
     }
 }

@@ -42,13 +42,19 @@ void main() {
     },
   );
 
-  testWidgets('texture, reader hints, direct retry, close and release', (
+  testWidgets('texture, reader hints, favorites, tabs, direct retry, close and release', (
     tester,
   ) async {
     final created = <Map>[];
     final released = <int>[];
-    final options = <Map>[];
+    final commands = <Map>[];
     const codec = StandardMethodCodec();
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(
+        SystemChannels.platform_views,
+        null,
+      ),
+    );
     messenger.setMockMethodCallHandler(SystemChannels.platform_views, (
       call,
     ) async {
@@ -62,7 +68,7 @@ void main() {
           call,
         ) async {
           if (call.method == 'release') released.add(token);
-          if (call.method == 'command') options.add(call.arguments as Map);
+          if (call.method == 'command') commands.add(call.arguments as Map);
           return true;
         });
       }
@@ -80,13 +86,23 @@ void main() {
     var failures = 0;
     var closes = 0;
     String? path;
-    (String, String?)? opened;
+    (String, String?, String?)? opened;
+    (String, String, bool)? favorited;
+    (bool?, bool?)? optionsChanged;
+    Future<bool> Function(String)? tabOpener;
     await tester.pumpWidget(
       MaterialApp(
         home: buildSkwirFileView(
           initialPath: '/first',
+          locale: 'zh-CN',
           penetrationEnabled: true,
-          onOpenEntry: (source, page) => opened = (source, page),
+          openFolderInNewTab: false,
+          onOptionsChanged: ({penetrationEnabled, openFolderInNewTab}) =>
+              optionsChanged = (penetrationEnabled, openFolderInNewTab),
+          onOpenEntry: (source, page, nav) => opened = (source, page, nav),
+          onToggleFavorite: (favPath, name, isDir) =>
+              favorited = (favPath, name, isDir),
+          onTabOpenerChanged: (opener) => tabOpener = opener,
           onLocationChanged: (value) => path = value,
           onFailed: () => failures++,
           onClose: () => closes++,
@@ -95,29 +111,93 @@ void main() {
     );
     await tester.pump();
     expect(created.single['path'], '/first');
+    expect(created.single['locale'], 'zh-CN');
+    expect(created.single['openFolderInNewTab'], isFalse);
+
     await event({'type': 'surface', 'textureId': 91});
     expect(tester.widget<Texture>(find.byType(Texture)).textureId, 91);
-    expect(options.single['penetrationEnabled'], isTrue);
+    expect(commands.single['cmd'], 'setOptions');
+    expect(commands.single['locale'], 'zh-CN');
+    expect(commands.single['penetrationEnabled'], isTrue);
+    expect(commands.single['openFolderInNewTab'], isFalse);
+    expect(tabOpener, isNotNull);
+
+    // Cross-card openTab command via tabOpener callback.
+    expect(await tabOpener!('/books/vol1.cbz'), isTrue);
+    expect(commands.last, {'cmd': 'openTab', 'path': '/books/vol1.cbz'});
+
+    // Updating locale and openFolderInNewTab pushes updated setOptions command.
+    await tester.pumpWidget(
+      MaterialApp(
+        home: buildSkwirFileView(
+          initialPath: '/first',
+          locale: 'en-US',
+          penetrationEnabled: true,
+          openFolderInNewTab: true,
+          onOptionsChanged: ({penetrationEnabled, openFolderInNewTab}) =>
+              optionsChanged = (penetrationEnabled, openFolderInNewTab),
+          onOpenEntry: (source, page, nav) => opened = (source, page, nav),
+          onToggleFavorite: (favPath, name, isDir) =>
+              favorited = (favPath, name, isDir),
+          onTabOpenerChanged: (opener) => tabOpener = opener,
+          onLocationChanged: (value) => path = value,
+          onFailed: () => failures++,
+          onClose: () => closes++,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(commands.last['cmd'], 'setOptions');
+    expect(commands.last['locale'], 'en-US');
+    expect(commands.last['openFolderInNewTab'], isTrue);
+
+    await event({
+      'type': 'optionChanged',
+      'penetrationEnabled': false,
+      'openFolderInNewTab': true,
+      'archiveAction': 'browse_virtual',
+    });
+    expect(optionsChanged, (false, true));
+
     await event({'type': 'location', 'location': '/second'});
     expect(path, '/second');
+
     await event({
       'type': 'open',
       'source': '/book.cbz',
       'initialPageName': '03.png',
+      'bookNavigationJson': '{"items":["/a.cbz","/book.cbz"],"current_index":1}',
     });
-    expect(opened, ('/book.cbz', '03.png'));
+    expect(
+      opened,
+      ('/book.cbz', '03.png', '{"items":["/a.cbz","/book.cbz"],"current_index":1}'),
+    );
+
+    await event({
+      'type': 'toggleFavorite',
+      'path': '/books/fav',
+      'name': 'fav',
+      'isDirectory': true,
+    });
+    expect(favorited, ('/books/fav', 'fav', true));
+
     await event({'type': 'targetFailed'});
     expect(find.byType(Texture), findsNothing);
     expect(created, hasLength(2));
     expect(created.last['direct'], isTrue);
     expect(created.last['path'], '/second');
     expect(released, [created.first['token']]);
+
     await event({'type': 'surface', 'textureId': -1});
     await event({'type': 'close'});
     expect(closes, 1);
+
     await event({'type': 'failed'});
     expect(failures, 1);
+    expect(tabOpener, isNull);
+
     await tester.pumpWidget(const SizedBox.shrink());
+    expect(tabOpener, isNull);
     expect(released, created.map((v) => v['token']));
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 }
