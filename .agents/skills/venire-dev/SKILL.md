@@ -19,5 +19,6 @@ Use this skill for work in the Venire repository. Keep discovery proportional to
 ## Working conventions
 
 - Preserve existing workspace changes and inspect repository and submodule status before editing or running commands that may alter generated files.
+- **Upstream decoupling & extension-first rule**: When adding features or fixes targeting upstream codebases (`skwir`, `rossi`, `ptilo`, etc.), prefer an extension/plugin, adapter layer, or decoupled patch (`tools/skwir/*.patch`) over directly editing upstream source trees; only edit upstream source directly when extension/patch mechanisms are genuinely infeasible. Always record exact modification locations and patch boundaries in OpenSpec (`openspec/changes/...`) and sync decoupled patches/specs to the corresponding dedicated repository (e.g., `Wulfperl`, `Rossi`, `Ptilo`) so upstream merges remain clean.
 - Treat project rules as constraints on implementation. When current code, docs, or migration state may have drifted, verify the current source of truth instead of assuming this guidance describes live status.
 - Report what was actually inspected and tested, plus unresolved drift or evidence gaps. Do not infer runtime wiring, visual parity, or migration completion from source inspection alone.
