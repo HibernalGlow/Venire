@@ -226,13 +226,13 @@ void main() {
     });
 
     testWidgets('settings surfaces the editable config path', (tester) async {
-      final config = await tempConfig();
+      final config = (await tester.runAsync(tempConfig))!;
       final preferences = UnifiedPreferences(
         SharedPreferencesAsync(),
         startupConfig: config,
       );
       addTearDown(preferences.dispose);
-      await preferences.load();
+      await tester.runAsync(preferences.load);
 
       await tester.pumpWidget(
         MaterialApp(
