@@ -24,6 +24,17 @@ on:
   # debug.keystore 被当成产物。debug/profile/release 共用发布 key 与包名，
   # 由 build.gradle.kts 的 afterEvaluate 门禁保证（禁止 applicationIdSuffix）。
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "可选：将构建产物上传到指定的 GitHub Release Tag"
+        required: false
+        type: string
+        default: ""
+      release_version:
+        description: "可选：覆盖 Flutter --build-name 与 APK 文件名版本号"
+        required: false
+        type: string
+        default: ""
   workflow_call:
     inputs:
       release_tag:
