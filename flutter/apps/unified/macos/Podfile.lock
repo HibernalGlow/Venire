@@ -1,6 +1,8 @@
 PODS:
   - coreml_upscale (0.0.1):
     - FlutterMacOS
+  - flutter_gpui_host (0.1.0):
+    - FlutterMacOS
   - flutter_inappwebview_macos (0.0.1):
     - FlutterMacOS
     - OrderedSet (~> 6.0.3)
@@ -17,6 +19,7 @@ PODS:
 
 DEPENDENCIES:
   - coreml_upscale (from `Flutter/ephemeral/.symlinks/plugins/coreml_upscale/macos`)
+  - flutter_gpui_host (from `Flutter/ephemeral/.symlinks/plugins/flutter_gpui_host/macos`)
   - flutter_inappwebview_macos (from `Flutter/ephemeral/.symlinks/plugins/flutter_inappwebview_macos/macos`)
   - FlutterMacOS (from `Flutter/ephemeral`)
   - irondash_engine_context (from `Flutter/ephemeral/.symlinks/plugins/irondash_engine_context/macos`)
@@ -31,6 +34,8 @@ SPEC REPOS:
 EXTERNAL SOURCES:
   coreml_upscale:
     :path: Flutter/ephemeral/.symlinks/plugins/coreml_upscale/macos
+  flutter_gpui_host:
+    :path: Flutter/ephemeral/.symlinks/plugins/flutter_gpui_host/macos
   flutter_inappwebview_macos:
     :path: Flutter/ephemeral/.symlinks/plugins/flutter_inappwebview_macos/macos
   FlutterMacOS:
@@ -46,6 +51,7 @@ EXTERNAL SOURCES:
 
 SPEC CHECKSUMS:
   coreml_upscale: 88235e9de1a5ed0710ac72228589b3ce46e66562
+  flutter_gpui_host: 61a61fe3e3dadde3e83be436e620c2bd4127e3d3
   flutter_inappwebview_macos: c2d68649f9f8f1831bfcd98d73fd6256366d9d1d
   FlutterMacOS: c232990155153907050900a2e175c7773903ba4e
   irondash_engine_context: 893c7d96d20ce361d7e996f39d360c4c2f9869ba
@@ -54,6 +60,6 @@ SPEC CHECKSUMS:
   OrderedSet: e539b66b644ff081c73a262d24ad552a69be3a94
   super_native_extensions: c2795d6d9aedf4a79fae25cb6160b71b50549189
 
-PODFILE CHECKSUM: 140704fb4f6bd845194e742b59ad105172e4e0ce
+PODFILE CHECKSUM: bef7fbf0394039551ed8bfe3147f7b44e2c75ee9
 
 COCOAPODS: 1.17.0
