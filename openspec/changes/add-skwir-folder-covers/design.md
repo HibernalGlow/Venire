@@ -43,8 +43,8 @@ Skwir 在 `crates/core/src/entry.rs` 已定义 `keys::PLACE_PICTURES`，其值�
 - 扩展 `mosaic` 接收 `color: Option<usize>`，保留标签位置的彩色边框行为不变。
 - 新增 `folder_cover(shell, pictures, side, quality, theme, fallback)`：
   - 对首个封面条目调用 `shell.thumb_of(entry, mtime, quality)`。
-  - `ThumbView::Ready(thumb)`：以 `ObjectFit::Cover` 渲染在 `FRAME = 3.0`、圆角 `rounded_md()`、中性边框 `theme.border` 与 `theme.surface` 背景的目录封面容器内，既饱满清晰又与普通散图文件有视觉区分。
-  - `ThumbView::Pending`：展示同尺寸中性边框占位框，待后台缩略图就绪后由 `Shell` 自动唤醒重绘。
+  - `ThumbView::Ready(thumb)`：复用 `fitted()` 按原图宽高比等比缩放至 `inner = side - 2 * FRAME` 内，以 `ObjectFit::Contain` 渲染在 `FRAME = 3.0`、圆角 `rounded_md()`、中性边框 `theme.border` 与 `theme.surface` 背景的紧凑边框容器内，既不裁剪原图，又与普通散图文件有视觉区分。
+  - `ThumbView::Pending`：展示 `side * 0.6` 占位框（与普通缩略图一致），待后台缩略图就绪后由 `Shell` 自动唤醒重绘。
   - `ThumbView::Unavailable`：直接返回 `fallback`（原始文件夹图标），确保任何解码失败或不支持的格式不会留下空白灰块。
 
 ## Risks / Trade-offs

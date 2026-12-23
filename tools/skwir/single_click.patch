@@ -1,0 +1,196 @@
+--- a/crates/ui/src/settings.rs
++++ b/crates/ui/src/settings.rs
+@@ -155,6 +155,8 @@
+ const NARROW_FOLDERS_FORMER_KEY: &str = "ui.narrow_folders";
+ /// Whether the tabs are listed for a window that has only one tab.
+ pub const SINGLE_TAB_KEY: &str = "ui.single_tab";
++/// Whether a single left click opens an entry instead of only selecting it.
++pub const SINGLE_CLICK_KEY: &str = "ui.single_click";
+ /// Whether a dialog's window follows the user to the folder of the window
+ /// they went to meanwhile (ADR-157).
+ pub const DIALOG_FOLLOWS_KEY: &str = "ui.dialog_follows";
+@@ -2140,6 +2142,23 @@
+                     ),
+                 ),
+             ],
++        )
++        .page(page::GENERAL)
++        .section(section::STARTUP),
++    );
++    app.settings.declare(
++        SettingSpec::toggle(
++            SINGLE_CLICK_KEY,
++            words!(settings_single_click = "Single-click to open"),
++            (
++                words!(
++                    settings_single_click_description = "Open files and folders with a single click instead of a double click."
++                ),
++                words!(
++                    settings_single_click_description_more = "Hold Ctrl/Cmd or Shift to select without opening, or drag to move files; hold Alt to enter a folder directly."
++                ),
++            ),
++            false,
+         )
+         .page(page::GENERAL)
+         .section(section::STARTUP),
+--- a/crates/ui/src/shell.rs
++++ b/crates/ui/src/shell.rs
+@@ -394,6 +394,8 @@
+     pub hidden_look: crate::views::entry::HiddenLook,
+     /// `ui.single_tab`: the tab of a window that has only one is drawn.
+     pub single_tab: bool,
++    /// `ui.single_click`: a single click opens an entry instead of only selecting it.
++    pub single_click: bool,
+     /// `ui.tabs_at`: the tabs are listed in the sidebar, not the strip.
+     pub tabs_in_sidebar: bool,
+     /// `ui.full_path`: a folder's trail starts at the root.
+@@ -452,6 +454,7 @@
+             grid_fill: false,
+             hidden_look: crate::views::entry::HiddenLook::default(),
+             single_tab: false,
++            single_click: false,
+             tabs_in_sidebar: false,
+             full_path: false,
+             view_buttons_shown: true,
+@@ -833,6 +836,12 @@
+     /// A plain press on a row of a multi-selection, waiting for its
+     /// release to make the selection that row (unless a drag starts).
+     pub press_collapse: Option<(PaneId, skwir_core::EntryId)>,
++    /// A plain single-click press waiting for its release to open the row
++    /// when `ui.single_click` is enabled (cancelled if a drag starts).
++    pub press_activate: Option<(PaneId, skwir_core::EntryId, bool)>,
++    /// Set around `open_selection` when triggered by a single-click release
++    /// so embedded host plugins can distinguish single-click from double-click.
++    pub(crate) single_click_open: Option<bool>,
+     /// The icon of the files dragged last (`dnd::FilesIcon`).
+     pub files_icon: Option<crate::dnd::FilesIcon>,
+     /// A file to select once the folder it lives in has listed it: a listing
+@@ -1209,6 +1218,8 @@
+             tallies: Vec::new(),
+             tallies_revision: None,
+             press_collapse: None,
++            press_activate: None,
++            single_click_open: None,
+             files_icon: None,
+             reveal: None,
+             reveal_asked: 0,
+@@ -4029,8 +4040,10 @@
+         // activations and host-registered custom commands (not registered in core).
+         let embedded_kind = if self.embedded && self.on_open_entry.is_some() {
+             if name == "open" {
++                let single = self.single_click_open.take();
+                 Some(crate::embed::OpenEntryKind::Default {
+-                    force_enter: window.modifiers().alt,
++                    force_enter: single.unwrap_or_else(|| window.modifiers().alt),
++                    single_click: single.is_some(),
+                 })
+             } else if self.app.commands.get(name).is_none() {
+                 Some(crate::embed::OpenEntryKind::Custom(name.to_owned()))
+@@ -4038,6 +4051,7 @@
+                 None
+             }
+         } else {
++            self.single_click_open = None;
+             None
+         };
+         if let Some(kind) = embedded_kind
+@@ -5838,6 +5852,7 @@
+                 .settings
+                 .get::<bool>(crate::settings::SINGLE_TAB_KEY)
+                 .unwrap_or(false);
++            self.prefs.single_click = self.switch(crate::settings::SINGLE_CLICK_KEY, false);
+             self.prefs.tabs_in_sidebar = self
+                 .app
+                 .settings
+--- a/crates/ui/src/list.rs
++++ b/crates/ui/src/list.rs
+@@ -2022,6 +2022,7 @@
+         self.activate_pane(pane, cx);
+         window.focus(&self.ui().focus, cx);
+         self.press_collapse = None;
++        self.press_activate = None;
+         // A press on an entry takes the keys off a heading.
+         self.with_pane(pane, |this| this.ui_mut().list.heading = None);
+         // Gone since it was drawn: the press is on nothing. An entry a
+@@ -2041,8 +2042,10 @@
+         match ev.button {
+             MouseButton::Left => {
+                 if ev.click_count >= 2 {
+-                    self.select_ids(vec![id], "replace", window, cx);
+-                    self.open_selection(window, cx);
++                    if !self.prefs.single_click || self.is_folders(pane) {
++                        self.select_ids(vec![id], "replace", window, cx);
++                        self.open_selection(window, cx);
++                    }
+                 } else if crate::keymap::secondary(&ev.modifiers) && ev.modifiers.shift {
+                     // A range added to what is selected, not in its place.
+                     self.select_ids(vec![id], "add_range", window, cx);
+@@ -2050,13 +2053,18 @@
+                     self.select_ids(vec![id], "toggle", window, cx);
+                 } else if ev.modifiers.shift {
+                     self.select_ids(vec![id], "range_to", window, cx);
+-                } else if !selected {
+-                    self.select_ids(vec![id], "replace", window, cx);
+                 } else {
+-                    // Keep a multi-selection when pressing on one of its rows,
+-                    // so a drag can carry all of it; a release without a drag
+-                    // makes it that one row (`on_entry_mouse_up`).
+-                    self.press_collapse = Some((pane, id));
++                    if !selected {
++                        self.select_ids(vec![id], "replace", window, cx);
++                    } else {
++                        // Keep a multi-selection when pressing on one of its rows,
++                        // so a drag can carry all of it; a release without a drag
++                        // makes it that one row (`on_entry_mouse_up`).
++                        self.press_collapse = Some((pane, id));
++                    }
++                    if self.prefs.single_click && !self.is_folders(pane) {
++                        self.press_activate = Some((pane, id, ev.modifiers.alt));
++                    }
+                 }
+             }
+             MouseButton::Right => {
+@@ -2107,7 +2115,20 @@
+         window: &mut Window,
+         cx: &mut Context<Self>,
+     ) {
+-        let Some((pressed, id)) = self.press_collapse.take() else {
++        let collapse = self.press_collapse.take();
++        let activate = self.press_activate.take();
++        if let Some((pressed, id, alt)) = activate {
++            if pressed == pane && released == id {
++                self.with_pane(pane, |shell| {
++                    shell.select_ids(vec![id], "replace", window, cx);
++                    shell.single_click_open = Some(alt);
++                    shell.open_selection(window, cx);
++                    shell.single_click_open = None;
++                });
++                return;
++            }
++        }
++        let Some((pressed, id)) = collapse else {
+             return;
+         };
+         if pressed == pane && released == id {
+--- a/crates/ui/src/dnd.rs
++++ b/crates/ui/src/dnd.rs
+@@ -968,6 +968,7 @@
+                 .update(cx, |shell, cx| {
+                     // A drag is not the click that collapses a
+                     // multi-selection: the row pressed is the one it took.
++                    shell.press_activate = None;
+                     let grabbed = shell
+                         .press_collapse
+                         .take()
+--- a/crates/ui/src/views/entry.rs
++++ b/crates/ui/src/views/entry.rs
+@@ -390,6 +390,9 @@
+             |d| d.opacity(crate::views::list::ONLY_LEADS_OPACITY),
+         )
+         .when(shell.a11y, |d| expose(d, look, seat))
++        .when(shell.prefs.single_click && !shell.is_folders(pane), |d| {
++            d.cursor_pointer()
++        })
+         .children(shell.menu_marker(pane, look.cursor));
+     let mut el = crate::list::entry_mouse(el, pane, look.id, cx);
+     el = dnd::draggable(el, pane, cx);
