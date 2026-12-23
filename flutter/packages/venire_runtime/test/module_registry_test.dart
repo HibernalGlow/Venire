@@ -37,6 +37,27 @@ final class _FakeModule implements VenireModule {
 }
 
 void main() {
+  test('并发首用只初始化一次', () async {
+    final module = _FakeModule(
+      const ModuleDescriptor(
+        id: 'rossi',
+        displayName: 'Rossi',
+        summary: '',
+        capabilities: {ModuleCapability.mangaReader},
+      ),
+    );
+    final registry = VenireModuleRegistry([module]);
+    expect(
+      await Future.wait(
+        List.generate(20, (_) => registry.ensureInitialized('rossi')),
+      ),
+      everyElement(isTrue),
+    );
+    expect(module.initCount, 1);
+    await registry.disposeAll();
+    expect(module.disposeCount, 1);
+  });
+
   test('动态主入口与懒加载：未激活模块保持 dormant', () async {
     final rossi = _FakeModule(
       const ModuleDescriptor(
