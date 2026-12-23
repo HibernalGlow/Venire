@@ -14,6 +14,7 @@ import 'package:night_reader_kernel/night_reader_kernel.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_design_system/venire_design_system.dart'
     show CalmToast, CalmTone, VenireExpressiveThemeBridge;
+import 'package:venire_translation/venire_translation.dart';
 
 import 'night_reader_document.dart';
 import 'night_reader_marks_bridge.dart';
@@ -24,6 +25,7 @@ import 'novel_reader_overlays.dart';
 import 'novel_reader_panels.dart';
 import 'novel_reader_progress_bar.dart';
 import 'novel_reader_system_bars.dart';
+import 'novel_reader_translation.dart';
 import 'novel_typography.dart';
 import 'rust_novel_native.dart';
 
@@ -48,12 +50,14 @@ class NovelReaderView extends StatefulWidget {
     this.request,
     String? contentText,
     required this.preferences,
+    this.translationBackend,
   }) : assert(request != null || contentText != null),
        _contentTextOverride = contentText;
 
   final OpenNovelRequest? request;
   final String? _contentTextOverride;
   final NovelReaderTypographyPreferences preferences;
+  final TranslationBackend? translationBackend;
 
   String get contentText => _contentTextOverride ?? request?.contentText ?? '';
 
@@ -545,6 +549,27 @@ class _NovelReaderViewState extends State<NovelReaderView>
         .trim();
   }
 
+  void _openParagraphTranslate({String? text}) {
+    final target =
+        (text ??
+                extractNovelParagraphAroundOffset(
+                  widget.contentText,
+                  _currentOffset,
+                ))
+            .trim();
+    if (target.isEmpty) {
+      CalmToast.show(context, title: '当前位置没有可翻译的正文', tone: CalmTone.info);
+      return;
+    }
+    unawaited(
+      showNovelParagraphTranslateDialog(
+        context,
+        text: target,
+        backend: widget.translationBackend,
+      ),
+    );
+  }
+
   void _addBookmarkAtCurrent() {
     setState(() {
       _marks.insert(
@@ -845,6 +870,7 @@ class _NovelReaderViewState extends State<NovelReaderView>
           onToggleAutoScroll: _toggleAutoScroll,
           onStopTts: () => _stopTts(hideBar: true),
           onAddBookmark: _addBookmarkAtCurrent,
+          onTranslateParagraph: _openParagraphTranslate,
           onCopyTxt: () => _copyExport(markdown: false),
           onCopyMarkdown: () => _copyExport(markdown: true),
           onClose: _closePanel,
@@ -999,6 +1025,12 @@ class _NovelReaderViewState extends State<NovelReaderView>
           dim: prefs.dimLevel,
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
+            onDoubleTap:
+                prefs.tapToTranslateEnabled &&
+                    !controlsVisible &&
+                    _activePanel == null
+                ? _openParagraphTranslate
+                : null,
             onHorizontalDragUpdate: allowHorizontalTurn
                 ? _handleHorizontalDragUpdate
                 : null,

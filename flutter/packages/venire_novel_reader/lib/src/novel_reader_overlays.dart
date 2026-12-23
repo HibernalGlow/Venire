@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:venire_contracts/venire_contracts.dart';
 
+import 'package:venire_translation/venire_translation.dart';
+
 import 'novel_reader_models.dart';
 import 'novel_reader_panels.dart';
+import 'novel_reader_translation.dart';
 
 import 'package:venire_design_system/venire_design_system.dart';
 /// 目录 / 书签 / 标注三栏抽屉面板（M3E 圆角卡片 + 分段胶囊，支持指定初始分栏）。
@@ -476,6 +479,7 @@ class NovelMorePanel extends StatelessWidget {
     required this.onToggleAutoScroll,
     required this.onStopTts,
     required this.onAddBookmark,
+    this.onTranslateParagraph,
     required this.onCopyTxt,
     required this.onCopyMarkdown,
     required this.onClose,
@@ -507,6 +511,7 @@ class NovelMorePanel extends StatelessWidget {
   final VoidCallback onToggleAutoScroll;
   final VoidCallback onStopTts;
   final VoidCallback onAddBookmark;
+  final VoidCallback? onTranslateParagraph;
   final VoidCallback onCopyTxt;
   final VoidCallback onCopyMarkdown;
   final VoidCallback onClose;
@@ -582,6 +587,15 @@ class NovelMorePanel extends StatelessWidget {
                 },
                 child: const Text('在此处添加书签'),
               ),
+              if (onTranslateParagraph != null)
+                FilledButton.tonal(
+                  style: pillStyle,
+                  onPressed: () {
+                    onClose();
+                    onTranslateParagraph!();
+                  },
+                  child: const Text('翻译当前段'),
+                ),
               if (onOpenSeriesToc != null)
                 FilledButton.tonal(
                   style: pillStyle,
@@ -930,27 +944,12 @@ Future<String?> showNovelHighlightDialog(
   return saved;
 }
 
-void showNovelTranslateDialog(BuildContext context, String text) {
-  final clean = stripPixivInlineMarkup(text);
-  showVenireDialog<void>(
-    context: context,
-    title: '段落原文',
-    icon: Icons.translate_rounded,
-    builder: (_) => SelectableText(clean),
-    actionsBuilder: (ctx) => [
-      TextButton(
-        onPressed: () async {
-          await Clipboard.setData(ClipboardData(text: clean));
-          if (ctx.mounted) Navigator.of(ctx).pop();
-        },
-        child: const Text('复制'),
-      ),
-      FilledButton(
-        onPressed: () => Navigator.of(ctx).pop(),
-        child: const Text('关闭'),
-      ),
-    ],
-  );
+void showNovelTranslateDialog(
+  BuildContext context,
+  String text, {
+  TranslationBackend? backend,
+}) {
+  showNovelParagraphTranslateDialog(context, text: text, backend: backend);
 }
 
 void showNovelImagePreviewDialog(
