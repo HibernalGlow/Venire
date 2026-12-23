@@ -5,6 +5,7 @@ export 'src/venire_settings_scroll_spy.dart';
 export 'src/venire_settings_sticky_outline_bar.dart';
 export 'src/venire_settings_search.dart';
 export 'src/venire_settings_controls.dart';
+export 'src/venire_settings_compact_controls.dart';
 export 'src/venire_settings_focus_accordion.dart';
 export 'src/venire_settings_horizontal_pager.dart';
 export 'src/venire_settings_section_deck.dart';

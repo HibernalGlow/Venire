@@ -1,0 +1,31 @@
+# Tasks: optimize-rossi-ptilo-ui-performance
+
+- [x] 1. P0 共享层：`VenireSliverMasonryGrid` 显式设置 `addAutomaticKeepAlives: false`
+  - 文件：`flutter/packages/venire_design_system/lib/src/ui/venire_masonry_grid.dart`
+  - 验证：已通过 Paseo CLI 执行 `dart analyze`（0 errors）与 `flutter test test/venire_masonry_grid_test.dart test/expressive_settings_list_test.dart test/expressive_theme_bridge_test.dart test/venire_system_colors_test.dart`（10/10 passed）
+- [x] 2. P0 Ptilo 卡片：`PtiloCardReactionOverlaySlot` 支持 `ValueListenable<bool>`；`PtiloOverlayArtworkCard` 消除悬停 `setState`、缓存标签分类、惰性创建 `CarouselController` 并向单图 `PtiloAsyncImage` 传入 `decodeLogicalWidth`
+  - 文件：`vendor/ptilo/flutter/lib/features/reactions/ptilo_card_reaction_controls.dart`、`vendor/ptilo/flutter/lib/features/discover/ptilo_feed_cards.dart`
+  - 验证：`dart analyze` 已通过（0 errors / 0 warnings）；`flutter test` 当前受限于 `vendor/rossi/rust/Cargo.lock` 预存合并冲突（第 4543 行 `<<<<<<< HEAD`）导致 native assets hook 失败
+- [x] 3. P0 Ptilo 图片管线：`PtiloAsyncImage` 为 120 Hz 缩略图增加边长上限（1280px）、替换缩略图 `AnimatedOpacity` 为零 `saveLayer` 的 `_PtiloFadeInImage`（`Image(opacity:)`）、为 `_buildThumbnailUnderlay` 增加 `ResizeImage`（768px）、为 `PtiloImageCacheCoordinator` 内存命中磁盘校验加 5s TTL
+  - 文件：`vendor/ptilo/flutter/lib/core/ptilo_async_image.dart`、`vendor/ptilo/flutter/lib/core/ptilo_image_cache_coordinator.dart`
+  - 验证：`dart analyze` 已通过（0 errors / 0 warnings）；`flutter test` 受限于同上 `vendor/rossi/rust/Cargo.lock` 预存冲突
+- [x] 4. P0 Rossi 阅读器与书架：移除 `PageCountWidget` 与独立 `SliderWidget`（Calm 主题）常驻 `BackdropFilter`、对齐 `PageCountWidget` 时钟到分钟边界、`ComicSimplifyEntry` 日常浏览不挂载选中徽章 `AnimatedContainer`
+  - 文件：`vendor/rossi/lib/page/comic_read/widgets/overlay/page_count.dart`、`vendor/rossi/lib/page/comic_read/widgets/controls/slider.dart`、`vendor/rossi/lib/widgets/comic_simplify_entry/comic_simplify_entry.dart`
+  - 验证：`dart analyze` 已通过（0 errors / 0 warnings，仅余 2 条 Rossi 原有 `unnecessary_import` info）；`flutter test` 受限于同上 `vendor/rossi/rust/Cargo.lock` 预存冲突
+- [x] 5. P1 全局 `ImageCache` 与 Ptilo 设置广播隔离：
+  - `flutter/apps/unified/lib/main.dart`：启动时配置 `PaintingBinding.instance.imageCache`（桌面 256 MiB / 1500 条，移动 128 MiB / 800 条）
+  - `vendor/ptilo/flutter/lib/workspace/ptilo_card_settings_scope.dart` & `ptilo_feed_cards.dart`：为 `PtiloCardInformation` 增加 `cardCornerRadiusDp` 与值相等 `==`/`hashCode`，拆分 `_PtiloCardInfoScope` 与 `_PtiloCardStoreScope`，解除瀑布流卡片对全量 store 的订阅
+  - `vendor/ptilo/flutter/lib/shell/ptilo_navigation_shell.dart`：新增 `_PtiloSidebarMaterialListener` 仅响应侧栏材质两键变化，`_PtiloSidebarBrand` 用文字颜色 alpha 替代 `Opacity` 消除 `saveLayer`
+  - 验证：`dart analyze` 0 errors / 0 warnings
+- [x] 6. P2 Reaction 按作品粒度通知与高项数页面去 `shrinkWrap: true`：
+  - `vendor/ptilo/flutter/lib/features/reactions/ptilo_reaction_store.dart`：过滤 `_onSettingsChanged` 仅响应 `reactions.wheelConfig` 与 `reactions.autoBookmarkOnReact`；新增 `listenableFor(subject, key)` 按作品粒度通知器与 `PtiloReactionScope.readMaybeOf(context)`；`_storeBatchResult` 跳过无实际状态变更的广播
+  - `vendor/ptilo/flutter/lib/features/discover/ptilo_feed_cards.dart`、`ptilo_feed_card_metadata.dart`、`vendor/ptilo/flutter/lib/features/reactions/ptilo_card_reaction_controls.dart`：改用 `readMaybeOf` + `listenableFor` 解除整屏瀑布流卡片对全量 `PtiloReactionScope` 的订阅
+  - `vendor/ptilo/flutter/lib/features/downloads/ptilo_downloads_view.dart`：将 `ListView` + 双 `GridView.builder(shrinkWrap: true)` 改造为 `CustomScrollView` + `SliverGrid.builder(addAutomaticKeepAlives: false)`
+  - `vendor/ptilo/flutter/lib/features/detail/ptilo_detail_and_workspace_views.dart`：将 `PtiloBentoDetailView` 相关作品从 `SingleChildScrollView` + `PtiloMasonryGrid(shrinkWrap: true)` 改造为 `CustomScrollView` + `PtiloSliverMasonryGrid`
+  - 验证：`dart analyze` 0 errors / 0 warnings
+- [ ] 7. 回归验证与真机采样：
+  - [x] `openspec validate optimize-rossi-ptilo-ui-performance --strict`（已通过）
+  - [x] Paseo CLI `dart analyze` 全量 15 个修改文件（0 errors / 0 warnings）
+  - [x] Paseo CLI `venire_design_system` 测试集（10/10 passed）
+  - [ ] 解决 `vendor/rossi` 现有 `UU` 合并冲突（含 `rust/Cargo.lock`）后，补跑 `vendor/ptilo/flutter` 与 `vendor/rossi` 的 `flutter test`
+  - [ ] `PTILO_FRAME_TRACE=true` 真机 120 Hz A/B 实测帧时间

@@ -177,6 +177,7 @@ class VenireSliverMasonryGrid<T> extends StatelessWidget {
       delegate: SliverChildBuilderDelegate(
         (context, index) => itemBuilder(context, items[index], index),
         childCount: items.length,
+        addAutomaticKeepAlives: false,
       ),
     );
   }

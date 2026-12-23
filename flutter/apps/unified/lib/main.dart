@@ -35,6 +35,7 @@ final GlobalKey<NavigatorState> _unifiedNavigatorKey =
 
 Future<void> main(List<String> args) async {
   initializeVenireBinding();
+  _configureGlobalImageCache();
   final preferences = UnifiedPreferences(
     SharedPreferencesAsync(),
     // 默认启动入口同时落到 ~/.freya/system/startup.json：应用起不来时
@@ -129,6 +130,14 @@ Future<void> main(List<String> args) async {
   } catch (error, stackTrace) {
     runApp(_VenireBootFailureApp(error: error, stackTrace: stackTrace));
   }
+}
+
+void _configureGlobalImageCache() {
+  final cache = PaintingBinding.instance.imageCache;
+  final isDesktop =
+      Platform.isMacOS || Platform.isWindows || Platform.isLinux;
+  cache.maximumSizeBytes = isDesktop ? 256 << 20 : 128 << 20;
+  cache.maximumSize = isDesktop ? 1500 : 800;
 }
 
 class _VenireBootFailureApp extends StatelessWidget {
