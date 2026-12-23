@@ -107,3 +107,24 @@ fn idle_slot_loads_once_switches_and_unloads() {
     assert!(slot.sweep());
     assert_eq!(slot.loaded_key(), None);
 }
+
+#[test]
+fn register_preloaded_onnx_checks_digest_and_keeps_other_models() {
+    let (_dir, store) = store();
+    store
+        .install("other", Engine::Gguf, "m", &b"abc"[..], None, vec![], None)
+        .unwrap();
+    let file = store.root().join("onnx/test/g.onnx");
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(&file, b"generator").unwrap();
+    let register = |digest: &str| {
+        store.register_existing("test", Engine::Onnx, "g.onnx", digest, vec![], None)
+    };
+    assert!(matches!(register("wrong"), Err(Error::Checksum(_))));
+    assert_eq!(store.list().unwrap().len(), 1);
+    register(&format!("{:x}", Sha256::digest(b"generator"))).unwrap();
+    assert_eq!(store.path_of("test").unwrap(), file);
+    store.remove("test").unwrap();
+    assert!(!file.exists());
+    assert_eq!(store.list().unwrap().len(), 1);
+}

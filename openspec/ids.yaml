@@ -1593,3 +1593,54 @@ entries:
       dart: bridges/ptilo_bridge/test/ptilo_download_roots_bridge_test.dart
       widget_test: vendor/ptilo/flutter/test/settings/ptilo_download_storage_panel_test.dart
     note: 内部目录受保护锁定巡检、下载目录 .nomedia 开关、needs_media_rescan 信号、Android MediaScannerConnection 桥接及 Flutter 相册可见性面板已落地并通过 Rust/Dart 侧验证；Android 真机媒体库刷新待实测。
+
+  - id: feature.shared_media_colorization.model_lifecycle
+    capability: shared-media-colorization
+    requirement: 共享漫画着色模型可按需安装和移除
+    design: null
+    owner: root
+    status: unknown
+    sources:
+      - openspec/changes/add-shared-manga-colorization/specs/shared-media-colorization/spec.md
+      - flutter/packages/venire_media_ai/lib/src/manga_colorizer_catalog.dart
+    note: 固定 revision 模型安装、摘要校验、共享目录生命周期及许可展示待实现和验证。
+  - id: feature.shared_media_colorization.lab_fusion
+    capability: shared-media-colorization
+    requirement: 着色推理保留源页面线稿与亮度
+    design: null
+    owner: root
+    status: unknown
+    sources:
+      - openspec/changes/add-shared-manga-colorization/specs/shared-media-colorization/spec.md
+      - vendor/rossi/rust/src/api/manga_colorizer.rs
+    note: 512 推理与可调 Lab 色度融合尚待实现；模型图张量契约及像素测试待验证。
+  - id: feature.shared_media_colorization.reader_integration
+    capability: shared-media-colorization
+    requirement: Rossi Reader 着色是可选且失败安全的
+    design: null
+    owner: module:rossi
+    status: unknown
+    sources:
+      - openspec/changes/add-shared-manga-colorization/specs/shared-media-colorization/spec.md
+      - vendor/rossi/lib/page/comic_read/widgets/image/read_image_widget.dart
+    note: Reader 设置、黑白页跳过、失败回退与缓存接线待实现和真实运行验证。
+  - id: feature.shared_media_colorization.license_traceability
+    capability: shared-media-colorization
+    requirement: 漫画着色模型的来源和许可可追溯
+    design: null
+    owner: root
+    status: unknown
+    sources:
+      - openspec/changes/add-shared-manga-colorization/specs/shared-media-colorization/spec.md
+      - flutter/packages/venire_media_ai/lib/src/manga_colorizer_catalog.dart
+    note: Hugging Face revision、SHA-256、CC BY-NC-SA 4.0 署名和许可入口待实现与验证。
+  - id: feature.shared_media_colorization.scheme_isolation
+    capability: shared-media-colorization
+    requirement: 着色模型不与现有生成式或色差模型混用
+    design: null
+    owner: root
+    status: unknown
+    sources:
+      - openspec/changes/add-shared-manga-colorization/specs/shared-media-colorization/spec.md
+      - vendor/rossi/lib/page/setting/real_sr/service/real_sr_settings.dart
+    note: 新模型 ID、设置与缓存隔离 Sana 和 mImage V6 的回归证据待实现。

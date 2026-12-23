@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-23
+goal: Preserve source line art while applying model color through configurable
+  Lab chroma fusion.

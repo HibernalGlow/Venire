@@ -5,3 +5,5 @@ library;
 export 'src/shaft_model_catalog.dart';
 export 'src/shaft_runner.dart';
 export 'src/shaft_runtime.dart';
+export 'src/manga_colorizer_catalog.dart';
+export 'src/manga_colorizer_store.dart';

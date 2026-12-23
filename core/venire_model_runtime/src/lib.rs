@@ -21,6 +21,9 @@ use sha2::{Digest, Sha256};
 #[cfg(feature = "llama")]
 pub mod llama;
 
+#[cfg(feature = "colorization")]
+pub mod colorization;
+
 pub const MANIFEST_FILE: &str = "manifest.json";
 pub const MANIFEST_VERSION: u32 = 1;
 
@@ -216,6 +219,47 @@ impl ModelStore {
         manifest.version = MANIFEST_VERSION;
         manifest.models.insert(id.to_owned(), entry.clone());
         self.write_manifest(&manifest)?;
+        Ok(entry)
+    }
+
+    /// Verify a file already in its final location, including preloaded weights.
+    /// Never copy a large model just to add it to the shared manifest.
+    pub fn register_existing(
+        &self,
+        id: &str,
+        engine: Engine,
+        file_name: &str,
+        expected_sha256: &str,
+        tags: Vec<String>,
+        installed_by: Option<String>,
+    ) -> Result<ModelEntry> {
+        if !valid_id(id) || !valid_id(file_name) {
+            return Err(Error::Invalid("invalid model id or file name"));
+        }
+        let file = format!("{}/{id}/{file_name}", engine.dir());
+        let mut input = fs::File::open(self.root.join(&file))?;
+        let mut hasher = Sha256::new();
+        let size_bytes = std::io::copy(&mut input, &mut hasher)?;
+        let sha256 = format!("{:x}", hasher.finalize());
+        if !expected_sha256.eq_ignore_ascii_case(&sha256) {
+            return Err(Error::Checksum(id.to_owned()));
+        }
+        let entry = ModelEntry {
+            id: id.to_owned(),
+            engine,
+            file,
+            size_bytes,
+            sha256,
+            tags,
+            installed_by,
+        };
+        let _g = self.lock.lock().unwrap();
+        let mut manifest = self.read_manifest()?;
+        if manifest.models.get(id) != Some(&entry) {
+            manifest.version = MANIFEST_VERSION;
+            manifest.models.insert(id.to_owned(), entry.clone());
+            self.write_manifest(&manifest)?;
+        }
         Ok(entry)
     }
 
