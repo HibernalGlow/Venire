@@ -1,26 +1,14 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter_gpui_host/flutter_gpui_host.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _type = 'dev.venire/skwir';
 
 /// Only advertise a platform after its input and rendering hosts both exist.
-bool get supportsSkwir =>
-    !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
+bool get supportsSkwir => GpuiHost.isSupported;
 
-Future<bool> probeSkwir() async {
-  if (!supportsSkwir) return false;
-  try {
-    return await const MethodChannel(_type).invokeMethod<bool>('available') ==
-        true;
-  } on MissingPluginException {
-    return false;
-  } on PlatformException {
-    return false;
-  }
-}
+Future<bool> probeSkwir() => GpuiHost.isAvailable(viewType: _type);
 
 Widget buildSkwirFileView({
   required String? initialPath,
@@ -59,81 +47,9 @@ class _SkwirView extends StatefulWidget {
 }
 
 class _SkwirViewState extends State<_SkwirView> {
-  static int _serial = 0;
-  late int _token;
-  late MethodChannel _channel;
-  bool _direct = const bool.fromEnvironment('VENIRE_SKWIR_DIRECT');
-  bool _connected = false;
-  int? _texture;
+  final _controller = GpuiViewController();
   String? _location;
   ColorScheme? _scheme;
-
-  @override
-  void initState() {
-    super.initState();
-    _connect();
-  }
-
-  void _connect() {
-    final token = _token = ++_serial;
-    _channel = MethodChannel('$_type/$token');
-    _channel.setMethodCallHandler((call) async {
-      if (!mounted || token != _token || call.method != 'event') return;
-      final event = call.arguments as Map;
-      switch (event['type']) {
-        case 'surface':
-          final id = event['textureId'] as int;
-          _connected = true;
-          setState(() => _texture = id >= 0 ? id : null);
-          _sendOptions();
-        case 'ready':
-        case 'location':
-          final path = event['location'] as String?;
-          if (path != null && path.isNotEmpty) {
-            _location = path;
-            widget.location(path);
-          }
-        case 'open':
-          final path = event['source'] as String?;
-          if (path != null && path.isNotEmpty) {
-            widget.open(path, event['initialPageName'] as String?);
-          }
-        case 'targetFailed':
-          if (_direct) return widget.failed();
-          _disconnect();
-          setState(() {
-            _direct = true;
-            _texture = null;
-            _connect();
-          });
-        case 'close':
-          widget.close();
-        case 'failed':
-          widget.failed();
-      }
-    });
-  }
-
-  void _disconnect() {
-    _channel.setMethodCallHandler(null);
-    unawaited(_send(_channel, 'release'));
-    _connected = false;
-  }
-
-  Future<void> _send(
-    MethodChannel channel,
-    String method, [
-    Object? args,
-  ]) async {
-    try {
-      await channel.invokeMethod<bool>(method, args);
-    } on MissingPluginException {
-      // The native view can be disposed first when the window closes.
-    } on PlatformException {
-      if (mounted && channel == _channel && method == 'command')
-        widget.failed();
-    }
-  }
 
   Map<String, Object> get _options {
     final s = _scheme!;
@@ -158,8 +74,30 @@ class _SkwirViewState extends State<_SkwirView> {
   }
 
   void _sendOptions() {
-    if (_connected)
-      unawaited(_send(_channel, 'command', {'cmd': 'setOptions', ..._options}));
+    if (_controller.isConnected) {
+      unawaited(
+        _controller.sendCommand({'cmd': 'setOptions', ..._options}),
+      );
+    }
+  }
+
+  void _handleEvent(Map<Object?, Object?> event) {
+    switch (event['type']) {
+      case 'ready':
+      case 'location':
+        final path = event['location'] as String?;
+        if (path != null && path.isNotEmpty) {
+          _location = path;
+          widget.location(path);
+        }
+      case 'open':
+        final path = event['source'] as String?;
+        if (path != null && path.isNotEmpty) {
+          widget.open(path, event['initialPageName'] as String?);
+        }
+      case 'close':
+        widget.close();
+    }
   }
 
   @override
@@ -179,45 +117,16 @@ class _SkwirViewState extends State<_SkwirView> {
   }
 
   @override
-  void dispose() {
-    _disconnect();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final size = constraints.constrain(
-        Size(
-          constraints.hasBoundedWidth ? constraints.maxWidth : 960,
-          constraints.hasBoundedHeight ? constraints.maxHeight : 720,
-        ),
-      );
-      return SizedBox.fromSize(
-        size: size,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (_texture case final id?)
-              Texture(textureId: id, filterQuality: FilterQuality.none),
-            // Transparent native input plane keeps IME, focus and mouse events
-            // in AppKit. In direct mode its CAMetalLayer also presents the scene.
-            AppKitView(
-              key: ValueKey(_token),
-              viewType: _type,
-              creationParamsCodec: const StandardMessageCodec(),
-              creationParams: {
-                'token': _token,
-                'direct': _direct,
-                'width': size.width,
-                'height': size.height,
-                'path': _location ?? widget.path,
-                ..._options,
-              },
-            ),
-          ],
-        ),
-      );
+  Widget build(BuildContext context) => GpuiView(
+    viewType: _type,
+    controller: _controller,
+    direct: const bool.fromEnvironment('VENIRE_SKWIR_DIRECT'),
+    creationParamsBuilder: () => {
+      'path': _location ?? widget.path,
+      ..._options,
     },
+    onConnected: _sendOptions,
+    onEvent: _handleEvent,
+    onFailed: widget.failed,
   );
 }

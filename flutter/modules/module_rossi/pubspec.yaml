@@ -9,6 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_gpui_host: any
   material_ui: ^1.11.1
   venire_contracts: any
   venire_design_system: any
