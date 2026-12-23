@@ -10,6 +10,8 @@ export 'src/ptilo_core_client_artist_identity_ext.dart';
 export 'src/ptilo_core_client_dictionary_ext.dart';
 export 'src/ptilo_core_client_download_roots_ext.dart';
 export 'src/ptilo_core_client_reactions_ext.dart';
+export 'src/ptilo_core_client_curation_ext.dart';
+export 'src/ptilo_curation_models.dart';
 export 'src/ptilo_core_client_social_cache_ext.dart';
 export 'src/ptilo_core_client_telegram_ext.dart';
 export 'src/ptilo_download_roots_models.dart';

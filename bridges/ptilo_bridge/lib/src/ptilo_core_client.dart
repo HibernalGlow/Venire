@@ -7,6 +7,7 @@ import 'ptilo_core_transport.dart';
 import 'ptilo_daemon_locator.dart';
 import 'ptilo_rust_frb_transport.dart';
 
+part 'ptilo_core_client_allowlist.dart';
 part 'ptilo_core_client_downloads.dart';
 part 'ptilo_core_client_bookmarks.dart';
 part 'ptilo_core_client_translation.dart';
@@ -17,6 +18,7 @@ part 'ptilo_core_client_settings.dart';
 /// 多账号/按需标签池/手势识别与图片直连缓存代理。
 final class PtiloCoreClient
     with
+        _PtiloCoreClientAllowlist,
         _PtiloCoreClientBookmarks,
         _PtiloCoreClientSettings,
         _PtiloCoreClientDownloads,
@@ -704,35 +706,6 @@ final class PtiloCoreClient
       'accountId': accountId,
     });
     _ensureOk(resp);
-  }
-
-  Future<PtiloMuteSnapshot> getMutes() async {
-    final resp = await transport.invoke('mute.list');
-    _ensureOk(resp);
-    final map = resp.result as Map<String, Object?>? ?? const {};
-    final tagItems =
-        (map['tags'] as Map<String, Object?>?)?['data'] as List<Object?>? ??
-        const [];
-    final userItems =
-        (map['users'] as Map<String, Object?>?)?['data'] as List<Object?>? ??
-        const [];
-    final workItems =
-        (map['works'] as Map<String, Object?>?)?['data'] as List<Object?>? ??
-        const [];
-    return PtiloMuteSnapshot(
-      tags: [
-        for (final t in tagItems.whereType<Map<String, Object?>>())
-          if (t['tagName'] is String) t['tagName']! as String,
-      ],
-      userIds: [
-        for (final u in userItems.whereType<Map<String, Object?>>())
-          if (u['userId'] is num) (u['userId']! as num).toInt(),
-      ],
-      workIds: [
-        for (final w in workItems.whereType<Map<String, Object?>>())
-          if (w['workId'] is num) (w['workId']! as num).toInt(),
-      ],
-    );
   }
 
   Future<void> addMuteTag(String tag) async {

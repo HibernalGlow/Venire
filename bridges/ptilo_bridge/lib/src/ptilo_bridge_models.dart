@@ -156,14 +156,99 @@ final class PtiloWatchLaterItem {
   final int addedAt;
 }
 
+final class PtiloAllowTagRule {
+  const PtiloAllowTagRule({
+    this.sourceId = 'pixiv',
+    required this.tagName,
+    this.filterMode = 0,
+    this.enabled = true,
+    this.createdAt = 0,
+  });
+
+  factory PtiloAllowTagRule.fromJson(Map<String, Object?> json) =>
+      PtiloAllowTagRule(
+        sourceId: (json['sourceId'] as String?) ?? 'pixiv',
+        tagName: (json['tagName'] as String?) ?? '',
+        filterMode: (json['filterMode'] as num?)?.toInt() ?? 0,
+        enabled: (json['enabled'] as bool?) ?? true,
+        createdAt: (json['createdAt'] as num?)?.toInt() ?? 0,
+      );
+
+  final String sourceId;
+  final String tagName;
+  /// `0` = 精确文本（忽略大小写），`1` = 正则匹配。
+  final int filterMode;
+  final bool enabled;
+  final int createdAt;
+
+  bool get isRegex => filterMode == 1;
+
+  Map<String, Object?> toJson() => {
+    'sourceId': sourceId,
+    'tagName': tagName,
+    'filterMode': filterMode,
+    'enabled': enabled,
+    'createdAt': createdAt,
+  };
+}
+
+final class PtiloTagConflictHit {
+  const PtiloTagConflictHit({
+    required this.incomingTag,
+    required this.incomingAllow,
+    this.incomingFilterMode = 0,
+    required this.existingTag,
+    required this.existingAllow,
+    this.existingFilterMode = 0,
+    required this.level,
+    required this.sameList,
+    required this.recommendedLeftKeep,
+  });
+
+  factory PtiloTagConflictHit.fromJson(Map<String, Object?> json) {
+    final incoming =
+        (json['incoming'] as Map?)?.cast<String, Object?>() ?? const {};
+    final existing =
+        (json['existing'] as Map?)?.cast<String, Object?>() ?? const {};
+    return PtiloTagConflictHit(
+      incomingTag: (incoming['tagName'] as String?) ?? '',
+      incomingAllow: (incoming['isAllow'] as bool?) ?? false,
+      incomingFilterMode: (incoming['filterMode'] as num?)?.toInt() ?? 0,
+      existingTag: (existing['tagName'] as String?) ?? '',
+      existingAllow: (existing['isAllow'] as bool?) ?? false,
+      existingFilterMode: (existing['filterMode'] as num?)?.toInt() ?? 0,
+      level: (json['level'] as String?) ?? 'shared_topic',
+      sameList: (json['sameList'] as bool?) ?? false,
+      recommendedLeftKeep:
+          (json['recommendedLeftKeep'] as String?) ?? 'existing',
+    );
+  }
+
+  final String incomingTag;
+  final bool incomingAllow;
+  final int incomingFilterMode;
+  final String existingTag;
+  final bool existingAllow;
+  final int existingFilterMode;
+  final String level;
+  final bool sameList;
+  final String recommendedLeftKeep;
+
+  bool get isDirectConflict => level == 'hits_each_other';
+  bool get incomingIsRegex => incomingFilterMode == 1;
+  bool get existingIsRegex => existingFilterMode == 1;
+}
+
 final class PtiloMuteSnapshot {
   const PtiloMuteSnapshot({
     this.tags = const [],
+    this.allowTags = const [],
     this.userIds = const [],
     this.workIds = const [],
   });
 
   final List<String> tags;
+  final List<PtiloAllowTagRule> allowTags;
   final List<int> userIds;
   final List<int> workIds;
 }
