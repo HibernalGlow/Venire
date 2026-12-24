@@ -1,0 +1,274 @@
+--- a/crates/core/src/registry.rs
++++ b/crates/core/src/registry.rs
+@@ -355,6 +355,10 @@ pub struct Place {
+     /// one that is a folder at a path counts (`roots::folder_of`): the tree
+     /// never mounts or connects.
+     pub root: bool,
++    /// Optional preview text (e.g. item count and representative filenames)
++    /// shown in the sidebar tooltip.
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub preview: Option<String>,
+ }
+ 
+ /// How a volume or a server not open now is opened again where it last
+@@ -440,6 +444,7 @@ impl Place {
+             clicks: Vec::new(),
+             opens: Opens::Lensed,
+             root: false,
++            preview: None,
+         }
+     }
+ 
+--- a/crates/plugins/tags/src/sidebar.rs
++++ b/crates/plugins/tags/src/sidebar.rs
+@@ -35,6 +35,7 @@ struct Row {
+     color: String,
+     /// Pinned by the user, else suggested.
+     pinned: bool,
++    preview: Option<String>,
+ }
+ 
+ /// What the sidebar was last given.
+@@ -267,40 +268,68 @@ pub fn publish(app: &App, index: &Arc<TagIndex>, vocabulary: &Vocabulary, shown:
+     // news) must not land after one from the pins as they are.
+     let mut last = shown.0.lock();
+     let colors = Colors::of(app);
++    let top = index.top(usize::MAX, &home);
++    let counts: std::collections::HashMap<String, usize> = top
++        .iter()
++        .map(|(tag, count)| (tag.to_lowercase(), *count))
++        .collect();
++    let preview_of = |tag: &str| -> Option<String> {
++        let count = counts.get(&tag.to_lowercase()).copied().unwrap_or(0);
++        let mut candidates = index.candidates_with(tag, &home);
++        candidates.sort_unstable();
++        let mut samples: Vec<String> = Vec::new();
++        for path in candidates {
++            if let Some(name) = path.file_name() {
++                let name = name.to_string_lossy().into_owned();
++                if !samples.contains(&name) {
++                    samples.push(name);
++                    if samples.len() >= 4 {
++                        break;
++                    }
++                }
++            }
++        }
++        if count == 0 && samples.is_empty() {
++            None
++        } else if samples.is_empty() {
++            Some(format!("{count} 项"))
++        } else {
++            let suffix = if count > samples.len() { "…" } else { "" };
++            Some(format!("{count} 项 · {}{suffix}", samples.join("、")))
++        }
++    };
+     let row = |tag: String, pinned: bool| {
+         let location = location(&tag);
+         let color = colors.of_tag(vocabulary, &tag);
++        let preview = preview_of(&tag);
+         Some(Row {
+             tag,
+             location,
+             color,
+             pinned,
++            preview,
+         })
+     };
+     let pins = pinned(app);
+-    let rows: Vec<Row> = if pins.is_empty() {
+-        let at_most = app
+-            .settings
+-            .get::<i64>(SETTING)
+-            .unwrap_or(DEFAULT)
+-            .clamp(0, 50);
+-        // The tags at the top: a category stands for those within it,
+-        // which its search narrows to.
+-        let at_most = usize::try_from(at_most).unwrap_or_default();
+-        let mut rows: Vec<Row> = index
+-            .top(usize::MAX, &home)
+-            .into_iter()
+-            .filter(|(tag, _)| tag_parent(tag).is_none())
+-            .take(at_most)
+-            .filter_map(|(tag, _)| row(tag, false))
+-            .collect();
+-        // In the order of their names, so a pill stays put while counts
+-        // move.
+-        rows.sort_by_cached_key(|r| skwir_core::collate::sort_key(std::ffi::OsStr::new(&r.tag)));
+-        rows
+-    } else {
+-        pins.into_iter().filter_map(|tag| row(tag, true)).collect()
+-    };
++    let mut rows: Vec<Row> = pins
++        .iter()
++        .cloned()
++        .filter_map(|tag| row(tag, true))
++        .collect();
++    let at_most = app
++        .settings
++        .get::<i64>(SETTING)
++        .unwrap_or(DEFAULT)
++        .clamp(0, 50);
++    let at_most = usize::try_from(at_most).unwrap_or_default();
++    let mut suggested: Vec<Row> = top
++        .into_iter()
++        .filter(|(tag, _)| tag_parent(tag).is_none() && !pins.iter().any(|p| same_tag(p, tag)))
++        .take(at_most)
++        .filter_map(|(tag, _)| row(tag, false))
++        .collect();
++    suggested.sort_by_cached_key(|r| skwir_core::collate::sort_key(std::ffi::OsStr::new(&r.tag)));
++    rows.extend(suggested);
+     if last.as_ref() == Some(&rows) {
+         return;
+     }
+@@ -318,6 +347,7 @@ pub fn publish(app: &App, index: &Arc<TagIndex>, vocabulary: &Vocabulary, shown:
+                 before: serde_json::json!(&r.tag),
+             }),
+             suggested: !r.pinned,
++            preview: r.preview,
+             rename: Some(rename(&r.tag)),
+             color: Some(r.color),
+             // The tag it is, as data: its pill's name and the sentences
+--- a/crates/plugins/tags/l10n/zh-Hans.ftl
++++ b/crates/plugins/tags/l10n/zh-Hans.ftl
+@@ -264,13 +264,13 @@ tags_keep = 固定所显示的标签
+ tags_keep_description = 固定窗格中标签位置所显示的标签：须为主文件夹的单个标签，且未缩小范围
+ 
+ # draft
+-tags_keep_forget = 从侧边栏取消固定此标签
++tags_keep_forget = 取消收藏此标签
+ 
+ # draft
+ tags_keep_one = 只有主文件夹中未缩小范围的单个标签可保留到侧边栏，即将其固定
+ 
+ # draft
+-tags_keep_save = 将此标签固定到侧边栏
++tags_keep_save = 收藏并置顶此标签
+ 
+ # draft
+ tags_kind_field = 字段
+@@ -411,14 +411,14 @@ tags_pin = 固定标签
+ tags_pin_description = 将标签（`tag`、`tags`）保留在侧边栏中，放在固定标签 `before` 之前或最后；已固定的标签会被移动
+ 
+ # draft
+-tags_pin_item = 固定到侧边栏
++tags_pin_item = 收藏并置顶
+ 
+ # draft
+ tags_pin_moved = 已移动标签{ $tag }
+ 
+ # draft
+ tags_pinned = { $count ->
+-        [1] 已将标签{ $tag }固定到侧边栏
+-       *[other] 已将 { $count } 个标签固定到侧边栏
++        [1] 已收藏并置顶标签{ $tag }
++       *[other] 已收藏并置顶 { $count } 个标签
+     }
+ 
+@@ -540,12 +540,12 @@ tags_unpin = 取消固定标签
+ tags_unpin_description = 将标签（`tag`、`tags`）移出侧边栏；文件仍保留这些标签
+ 
+ # draft
+-tags_unpin_item = 从侧边栏取消固定
++tags_unpin_item = 取消收藏
+ 
+ # draft
+ tags_unpinned = { $count ->
+-        [1] 已取消固定标签{ $tag }
+-       *[other] 已取消固定 { $count } 个标签
++        [1] 已取消收藏标签{ $tag }
++       *[other] 已取消收藏 { $count } 个标签
+     }
+ 
+ # draft
+--- a/crates/ui/src/tags.rs
++++ b/crates/ui/src/tags.rs
+@@ -249,7 +249,13 @@ pub fn place_chip(color: usize, kept: bool, theme: &Theme) -> Div {
+         .rounded_sm()
+         .text_body()
+         .when(kept, |d| d.bg(theme.tag_fill(color)))
+-        .child(dot(color, theme).size(px(8.)).margin_end(px(6.)))
++        .when(kept, |d| {
++            d.child(controls::glyph("pin", theme.tag(color), 11.).margin_end(px(4.)))
++                .child(dot(color, theme).size(px(8.)).margin_end(px(5.)))
++        })
++        .when(!kept, |d| {
++            d.child(dot(color, theme).size(px(8.)).margin_end(px(6.)))
++        })
+ }
+ 
+ /// A tag's place's height in the sidebar.
+--- a/crates/ui/src/sidebar.rs
++++ b/crates/ui/src/sidebar.rs
+@@ -845,6 +845,7 @@ pub fn render(
+     let mut indices: HashMap<(String, String), usize> = HashMap::new();
+     // A group's tags, drawn as their chips, wrapping together.
+     let mut pills: Vec<AnyElement> = Vec::new();
++    let mut last_pill_suggested: Option<bool> = None;
+     // As they read among each other (ADR-175).
+     let raw_tags: Vec<&str> = places
+         .iter()
+@@ -863,6 +864,7 @@ pub fn render(
+         let folded = sections.folded.contains(&place.group);
+         if last_group.as_deref() != Some(place.group.as_str()) {
+             column = wrap_pills(column, &mut pills, &mut children);
++            last_pill_suggested = None;
+             if section_left && sections.rank(crate::unfold::SECTION) < sections.rank(&place.group) {
+                 section_left = false;
+                 let (heading, body) = folders_section(
+@@ -932,6 +934,10 @@ pub fn render(
+             .and_then(|moves| orders.get(&mover(&place.group, moves)))
+             .unwrap_or(&no_order);
+         if let Some(color) = color {
++            if last_pill_suggested == Some(false) && place.suggested {
++                column = wrap_pills(column, &mut pills, &mut children);
++            }
++            last_pill_suggested = Some(place.suggested);
+             let mut pill = pill(i, (place, name), color, is_current, at_cursor, cx)
+                 .role(gpui::Role::TreeItem)
+                 .when(a11y, |d| {
+@@ -953,6 +959,7 @@ pub fn render(
+             continue;
+         }
+         column = wrap_pills(column, &mut pills, &mut children);
++        last_pill_suggested = None;
+         // Present but not mounted: clicking mounts it (or asks to unlock it).
+         let open = open_invocation(place);
+         let waiting = place.unavailable.is_some();
+@@ -1104,6 +1111,12 @@ pub fn render(
+                 None => path.clone().into(),
+             });
+         }
++        if let Some(preview) = &place.preview {
++            tip = Some(match tip {
++                Some(tip) => format!("{tip}\n{preview}").into(),
++                None => preview.clone().into(),
++            });
++        }
+         // What the tooltip says of it (where it leads, its space, why it
+         // waits, what its owner does) is what a screen reader says after
+         // its name.
+@@ -1373,16 +1386,23 @@ fn pill(
+     )
+     .say()
+     .into();
++    let tip: SharedString = match &place.preview {
++        Some(preview) => format!("{tip}\n{preview}").into(),
++        None => tip,
++    };
+     crate::tags::place_chip(color, !place.suggested, &theme)
+         .id(crate::elements::known_by("place", i))
+         .max_w_full()
+         .border_1()
+         .border_color(if is_current || at_cursor {
+             theme.accent
++        } else if !place.suggested {
++            tone.opacity(0.45)
+         } else {
+             gpui::transparent_black()
+         })
+         .when(is_current, |d| d.bg(theme.tag_shown(color)))
++        .when(!place.suggested, |d| d.font_weight(gpui::FontWeight::MEDIUM))
+         .text_color(if place.suggested && !is_current {
+             theme.text_muted
+         } else {

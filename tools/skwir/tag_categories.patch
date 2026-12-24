@@ -1,0 +1,973 @@
+diff --git a/crates/core/src/lib.rs b/crates/core/src/lib.rs
+index ace91d9..2592c97 100644
+--- a/crates/core/src/lib.rs
++++ b/crates/core/src/lib.rs
+@@ -97,6 +97,7 @@ pub mod suggest;
+ pub mod syntax;
+ pub mod system;
+ pub mod tabs;
++pub mod tag_categories;
+ pub mod tag_labels;
+ pub mod tally;
+ pub mod task;
+diff --git a/crates/core/src/tag_categories.rs b/crates/core/src/tag_categories.rs
+new file mode 100644
+index 0000000..cddde9a
+--- /dev/null
++++ b/crates/core/src/tag_categories.rs
+@@ -0,0 +1,413 @@
++//! Shared tag categories for display-layer enhancement (UI coloring,
++//! sidebar grouping, and category filtering).
++//!
++//! Raw tags on disk (`.ts/` sidecars, xattrs, Finder tags, query strings)
++//! are never mutated. Embedders (such as Venire) install a read-only
++//! snapshot loaded in the background from shared dictionaries via
++//! [`install`]. When no snapshot is installed, [`is_active`] is `false`
++//! and lookups return `None` after a single atomic load.
++
++use std::collections::HashMap;
++use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
++
++use parking_lot::RwLock;
++
++use crate::metadata::{TAG_COLORS, tag_leaf};
++
++/// Canonical category tokens (aligned with Ptilo's `ptilo-dictionary`).
++pub const CANONICAL_CATEGORIES: [&str; 18] = [
++    "general",
++    "character",
++    "person",
++    "artist",
++    "copyright",
++    "anime",
++    "manga",
++    "novel",
++    "game",
++    "original",
++    "design",
++    "art",
++    "music",
++    "event",
++    "quote",
++    "doujin",
++    "figure",
++    "meta",
++];
++
++#[derive(Clone, Copy, Debug)]
++struct Row {
++    at: u32,
++    len: u16,
++    cat: u8,
++}
++
++/// Immutable, compact in-memory lookup table mapping normalized tags to
++/// canonical category indices.
++#[derive(Clone, Debug, Default)]
++pub struct Categories {
++    text: Box<str>,
++    rows: Box<[Row]>,
++}
++
++static ON: AtomicBool = AtomicBool::new(false);
++static REVISION: AtomicU64 = AtomicU64::new(0);
++static TABLE: RwLock<Option<Categories>> = RwLock::new(None);
++
++fn normalize_key(tag: &str) -> String {
++    tag.trim()
++        .to_lowercase()
++        .chars()
++        .map(|c| if c == '_' { ' ' } else { c })
++        .collect()
++}
++
++fn canonical_index(cat: &str) -> Option<u8> {
++    CANONICAL_CATEGORIES
++        .iter()
++        .position(|c| *c == cat)
++        .and_then(|i| u8::try_from(i).ok())
++}
++
++/// Normalize a raw category string, alias, Danbooru numeric code, or
++/// localized label into a canonical category token.
++pub fn normalize_category(raw: &str) -> Option<&'static str> {
++    let key = raw.trim().to_lowercase();
++    match key.as_str() {
++        "general" | "0" | "通用" | "一般" => Some("general"),
++        "artist" | "creator" | "author" | "illustrator" | "1" | "画师" | "作者" => {
++            Some("artist")
++        }
++        "copyright" | "series" | "franchise" | "work" | "ip" | "3" | "作品" | "版权" => {
++            Some("copyright")
++        }
++        "character" | "char" | "4" | "角色" => Some("character"),
++        "meta" | "meta_tag" | "technical" | "5" | "元数据" => Some("meta"),
++        "person" | "people" | "real_person" | "人物" => Some("person"),
++        "anime" | "动画" => Some("anime"),
++        "manga" | "漫画" => Some("manga"),
++        "novel" | "小说" => Some("novel"),
++        "game" | "游戏" => Some("game"),
++        "original" | "原创" => Some("original"),
++        "design" | "设计" => Some("design"),
++        "art" | "艺术" => Some("art"),
++        "music" | "音乐" => Some("music"),
++        "event" | "活动" => Some("event"),
++        "quote" | "名言" => Some("quote"),
++        "doujin" | "同人" => Some("doujin"),
++        "figure" | "手办" => Some("figure"),
++        _ => None,
++    }
++}
++
++/// Split an explicit `<prefix>:<body>` tag. Returns `(canonical_cat, body)`.
++fn split_explicit_prefix(tag: &str) -> Option<(&'static str, &str)> {
++    let (prefix, rest) = tag.trim().split_once(':')?;
++    let rest = rest.trim();
++    if rest.is_empty() {
++        return None;
++    }
++    let cat = normalize_category(prefix)?;
++    Some((cat, rest))
++}
++
++impl Categories {
++    /// Build a compact lookup table from `(tag, category)` pairs.
++    /// Later entries override earlier ones for the same normalized key.
++    pub fn new<I, K, V>(pairs: I) -> Self
++    where
++        I: IntoIterator<Item = (K, V)>,
++        K: AsRef<str>,
++        V: AsRef<str>,
++    {
++        let mut map: HashMap<String, u8> = HashMap::new();
++        for (raw_tag, raw_cat) in pairs {
++            let key = normalize_key(raw_tag.as_ref());
++            if key.is_empty() || key.len() > usize::from(u16::MAX) {
++                continue;
++            }
++            let Some(cat) = normalize_category(raw_cat.as_ref()).and_then(canonical_index) else {
++                continue;
++            };
++            map.insert(key, cat);
++        }
++
++        let mut entries: Vec<(String, u8)> = map.into_iter().collect();
++        entries.sort_by(|a, b| a.0.cmp(&b.0));
++
++        let mut text = String::new();
++        let mut rows = Vec::with_capacity(entries.len());
++        for (key, cat) in entries {
++            let Ok(at) = u32::try_from(text.len()) else {
++                break;
++            };
++            let Ok(len) = u16::try_from(key.len()) else {
++                continue;
++            };
++            text.push_str(&key);
++            rows.push(Row { at, len, cat });
++        }
++
++        Self {
++            text: text.into_boxed_str(),
++            rows: rows.into_boxed_slice(),
++        }
++    }
++
++    pub fn len(&self) -> usize {
++        self.rows.len()
++    }
++
++    pub fn is_empty(&self) -> bool {
++        self.rows.is_empty()
++    }
++
++    fn key_of(&self, row: Row) -> &str {
++        let start = row.at as usize;
++        let end = start + row.len as usize;
++        &self.text[start..end]
++    }
++
++    fn lookup_normalized(&self, key: &str) -> Option<&'static str> {
++        let idx = self
++            .rows
++            .binary_search_by(|row| self.key_of(*row).cmp(key))
++            .ok()?;
++        CANONICAL_CATEGORIES.get(self.rows[idx].cat as usize).copied()
++    }
++
++    fn lookup_raw(&self, raw: &str) -> Option<&'static str> {
++        let key = normalize_key(raw);
++        if key.is_empty() {
++            return None;
++        }
++        self.lookup_normalized(&key)
++    }
++
++    /// Resolve the canonical category for `tag`.
++    ///
++    /// - Explicit non-`general:` prefixes (`artist:foo`, `character:rem`,
++    ///   `series:rezero`, etc.) return that canonical category directly.
++    /// - `general:<name>` strips `general:` and upgrades `<name>` via the
++    ///   dictionary, falling back to `"general"`.
++    /// - Plain tags check the full tag first, then `tag_leaf(tag)`.
++    pub fn of(&self, tag: &str) -> Option<&'static str> {
++        let trimmed = tag.trim();
++        if trimmed.is_empty() {
++            return None;
++        }
++        if let Some((prefix_cat, rest)) = split_explicit_prefix(trimmed) {
++            if prefix_cat == "general" {
++                return self
++                    .lookup_raw(rest)
++                    .or_else(|| {
++                        let leaf = tag_leaf(rest);
++                        (leaf != rest).then(|| self.lookup_raw(leaf)).flatten()
++                    })
++                    .or(Some("general"));
++            }
++            return Some(prefix_cat);
++        }
++        if let Some(cat) = self.lookup_raw(trimmed) {
++            return Some(cat);
++        }
++        let leaf = tag_leaf(trimmed);
++        if leaf != trimmed {
++            if let Some((prefix_cat, rest)) = split_explicit_prefix(leaf) {
++                if prefix_cat == "general" {
++                    return self.lookup_raw(rest).or(Some("general"));
++                }
++                return Some(prefix_cat);
++            }
++            return self.lookup_raw(leaf);
++        }
++        None
++    }
++}
++
++/// Install a new read-only category snapshot (replaces any previous one).
++pub fn install(categories: Categories) {
++    let active = !categories.is_empty();
++    let mut guard = TABLE.write();
++    *guard = active.then_some(categories);
++    ON.store(active, Ordering::Release);
++    REVISION.fetch_add(1, Ordering::AcqRel);
++}
++
++/// Whether a non-empty category snapshot is currently installed.
++pub fn is_active() -> bool {
++    ON.load(Ordering::Acquire)
++}
++
++/// Monotonic revision bumped whenever [`install`] is called.
++pub fn revision() -> u64 {
++    REVISION.load(Ordering::Acquire)
++}
++
++/// Resolve the canonical category for `tag` from the active snapshot.
++pub fn category(tag: &str) -> Option<&'static str> {
++    if !ON.load(Ordering::Acquire) {
++        return None;
++    }
++    let guard = TABLE.read();
++    guard.as_ref()?.of(tag)
++}
++
++/// Map a canonical category token to an index into `TAG_COLORS`
++/// (`["red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"]`).
++pub fn category_color_index(cat: &str) -> usize {
++    match cat {
++        "artist" => 0,                                                       // red
++        "meta" => 1,                                                         // orange
++        "character" => 3,                                                    // green
++        "art" | "design" | "music" | "event" | "figure" | "quote" => 4,      // teal
++        "general" => 5,                                                      // blue
++        "copyright" | "anime" | "manga" | "novel" | "game" | "doujin" | "original" => 6, // purple
++        "person" => 7,                                                       // pink
++        _ => 5,
++    }
++}
++
++/// Resolve the color index in `TAG_COLORS` for `tag`, if classified.
++pub fn color_index(tag: &str) -> Option<usize> {
++    category(tag).map(category_color_index)
++}
++
++/// Resolve the color name in `TAG_COLORS` for `tag`, if classified.
++pub fn color_name(tag: &str) -> Option<&'static str> {
++    color_index(tag).and_then(|i| TAG_COLORS.get(i).copied())
++}
++
++/// Sort rank for sidebar grouping and quick-filter ordering.
++pub fn category_rank(cat: &str) -> usize {
++    match cat {
++        "artist" => 0,
++        "copyright" => 1,
++        "character" => 2,
++        "person" => 3,
++        "anime" => 4,
++        "manga" => 5,
++        "novel" => 6,
++        "game" => 7,
++        "doujin" => 8,
++        "original" => 9,
++        "art" => 10,
++        "design" => 11,
++        "music" => 12,
++        "event" => 13,
++        "figure" => 14,
++        "quote" => 15,
++        "general" => 16,
++        "meta" => 17,
++        _ => 18,
++    }
++}
++
++fn prefers_zh() -> bool {
++    crate::locale::languages()
++        .first()
++        .is_some_and(|lang| lang.to_ascii_lowercase().starts_with("zh"))
++}
++
++/// Localized display name for a canonical category token.
++pub fn display_name(cat: &str) -> &'static str {
++    if prefers_zh() {
++        match cat {
++            "artist" => "画师",
++            "copyright" => "作品",
++            "character" => "角色",
++            "person" => "人物",
++            "anime" => "动画",
++            "manga" => "漫画",
++            "novel" => "小说",
++            "game" => "游戏",
++            "doujin" => "同人",
++            "original" => "原创",
++            "art" => "艺术",
++            "design" => "设计",
++            "music" => "音乐",
++            "event" => "活动",
++            "figure" => "手办",
++            "quote" => "名言",
++            "general" => "通用",
++            "meta" => "元数据",
++            _ => "其他",
++        }
++    } else {
++        match cat {
++            "artist" => "Artist",
++            "copyright" => "Copyright",
++            "character" => "Character",
++            "person" => "Person",
++            "anime" => "Anime",
++            "manga" => "Manga",
++            "novel" => "Novel",
++            "game" => "Game",
++            "doujin" => "Doujin",
++            "original" => "Original",
++            "art" => "Art",
++            "design" => "Design",
++            "music" => "Music",
++            "event" => "Event",
++            "figure" => "Figure",
++            "quote" => "Quote",
++            "general" => "General",
++            "meta" => "Meta",
++            _ => "Other",
++        }
++    }
++}
++
++/// Localized label for uncategorized tags when grouping in the sidebar.
++pub fn uncategorized_name() -> &'static str {
++    if prefers_zh() { "其他" } else { "Other" }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn resolves_dictionary_prefixes_and_leaves() {
++        let table = Categories::new([
++            ("rem", "character"),
++            ("wlop", "artist"),
++            ("blue_hair", "general"),
++            ("re:zero", "copyright"),
++            ("highres", "5"),
++        ]);
++        assert_eq!(table.len(), 5);
++        assert_eq!(table.of("rem"), Some("character"));
++        assert_eq!(table.of("general:rem"), Some("character"));
++        assert_eq!(table.of("general:unknown_tag"), Some("general"));
++        assert_eq!(table.of("artist:some_new_artist"), Some("artist"));
++        assert_eq!(table.of("series:frieren"), Some("copyright"));
++        assert_eq!(table.of("creator:someone"), Some("artist"));
++        assert_eq!(table.of("Blue Hair"), Some("general"));
++        assert_eq!(table.of("anime/rem"), Some("character"));
++        assert_eq!(table.of("highres"), Some("meta"));
++        assert_eq!(table.of("unknown_plain_tag"), None);
++    }
++
++    #[test]
++    fn color_and_rank_mapping() {
++        assert_eq!(category_color_index("artist"), 0);
++        assert_eq!(category_color_index("meta"), 1);
++        assert_eq!(category_color_index("character"), 3);
++        assert_eq!(category_color_index("general"), 5);
++        assert_eq!(category_color_index("copyright"), 6);
++        assert_eq!(category_color_index("person"), 7);
++        assert!(category_rank("artist") < category_rank("character"));
++        assert!(category_rank("character") < category_rank("general"));
++    }
++
++    #[test]
++    fn normalize_category_aliases() {
++        assert_eq!(normalize_category("1"), Some("artist"));
++        assert_eq!(normalize_category("4"), Some("character"));
++        assert_eq!(normalize_category("series"), Some("copyright"));
++        assert_eq!(normalize_category("画师"), Some("artist"));
++        assert_eq!(normalize_category("nonexistent"), None);
++    }
++}
+diff --git a/crates/plugins/query/src/facets.rs b/crates/plugins/query/src/facets.rs
+index e815af4..5a46109 100644
+--- a/crates/plugins/query/src/facets.rs
++++ b/crates/plugins/query/src/facets.rs
+@@ -290,6 +290,8 @@ struct Parts {
+     tags: Vec<String>,
+     /// No match has any.
+     not_tags: Vec<String>,
++    /// Canonical tag categories (`cat:character`).
++    tag_categories: Vec<String>,
+     content: Option<String>,
+     advanced: Vec<String>,
+ }
+@@ -341,6 +343,7 @@ impl Parts {
+                     p.size = Some(text.clone());
+                 }
+                 Expr::Term(Term::Tag(t)) => p.add_tag(t),
++                Expr::Term(Term::TagCategory(c)) => p.add_tag_category(c),
+                 Expr::Not(inner) if matches!(&**inner, Expr::Term(Term::Tag(_))) => {
+                     if let Expr::Term(Term::Tag(t)) = &**inner {
+                         p.exclude_tag(t);
+@@ -380,6 +383,9 @@ impl Parts {
+         for tag in other.not_tags {
+             self.exclude_tag(&tag);
+         }
++        for cat in other.tag_categories {
++            self.add_tag_category(&cat);
++        }
+         self.advanced.extend(other.advanced);
+     }
+ 
+@@ -406,6 +412,14 @@ impl Parts {
+         self.not_tags.push(tag);
+     }
+ 
++    fn add_tag_category(&mut self, cat: &str) {
++        if let Some(norm) = skwir_core::tag_categories::normalize_category(cat)
++            && !self.tag_categories.iter().any(|c| c == norm)
++        {
++            self.tag_categories.push(norm.to_owned());
++        }
++    }
++
+     /// Whether the facet `id` set to `value`, as a chip says it, is one of
+     /// these parts.
+     fn sets(&self, id: &str, value: &str) -> bool {
+@@ -414,6 +428,7 @@ impl Parts {
+             "size" => self.size.is_some(),
+             "tag" => self.tags.iter().any(|t| same_tag(t, value)),
+             "not_tag" => self.not_tags.iter().any(|t| same_tag(t, value)),
++            "tag_category" => self.tag_categories.iter().any(|c| c == value),
+             "advanced" => self.advanced.iter().any(|a| a == value),
+             id => WHEN
+                 .iter()
+@@ -437,6 +452,7 @@ impl Parts {
+                 .iter()
+                 .map(|t| Expr::Not(Box::new(Expr::Term(Term::Tag(t.clone())))).to_string()),
+         );
++        out.extend(self.tag_categories.iter().map(|c| format!("cat:{c}")));
+         out.extend(self.content.iter().cloned());
+         out.extend(self.advanced.iter().cloned());
+         let options = Query {
+@@ -540,6 +556,21 @@ pub fn refine(expr: &str, facet: &str, value: Option<&str>) -> Result<String, Wo
+         // One more tag (the Tag chip's choice), or none.
+         ("tag", Some(v)) => p.add_tag(v),
+         ("tag", None) => p.tags.clear(),
++        ("tag_category", None) => p.tag_categories.clear(),
++        ("tag_category", Some(v)) => {
++            let cat = skwir_core::tag_categories::normalize_category(v).ok_or_else(|| {
++                words!(
++                    query_no_category = "no category `{ $category }`",
++                    category = v,
++                    note = "An error of a value given a search's tag category filter."
++                )
++            })?;
++            if let Some(at) = p.tag_categories.iter().position(|c| c == cat) {
++                p.tag_categories.remove(at);
++            } else {
++                p.tag_categories.push(cat.to_owned());
++            }
++        }
+         // One more tag every match has, or one less: the sidebar's
+         // Shift+click on a tag, a tag the search can be narrowed by.
+         ("also_tag", Some(v)) => {
+@@ -932,6 +963,9 @@ pub fn with_lens(expr: &str, lens: &str) -> Result<String, Words> {
+             p.exclude_tag(tag);
+         }
+     }
++    for cat in &l.tag_categories {
++        p.add_tag_category(cat);
++    }
+     for term in l.advanced {
+         if !p.advanced.contains(&term) {
+             p.advanced.push(term);
+@@ -1169,6 +1203,24 @@ pub fn describe_for(
+             lens: false,
+         });
+     }
++    for cat in &p.tag_categories {
++        chips.push(Chip {
++            id: "tag_category".into(),
++            title: words!(
++                query_chip_tag_category = "Category",
++                note = "A search's chip: a tag category its files have."
++            ),
++            value: Some(Words::as_written(
++                skwir_core::tag_categories::display_name(cat).to_owned(),
++            )),
++            written: Some(cat.clone()),
++            icon: "tag".into(),
++            choices: Vec::new(),
++            clear: Some(refine_invocation(r, "tag_category", Some(cat))),
++            segments: Vec::new(),
++            lens: false,
++        });
++    }
+     chips.push(Chip {
+         id: "tag".into(),
+         title: tag_title(),
+diff --git a/crates/plugins/query/src/lang.rs b/crates/plugins/query/src/lang.rs
+index 36b3ce7..4b9ae39 100644
+--- a/crates/plugins/query/src/lang.rs
++++ b/crates/plugins/query/src/lang.rs
+@@ -309,6 +309,8 @@ pub enum Term {
+     Tag(String),
+     /// Any tag: `tag:*`, the star unquoted (`tag:"*"` is a tag named so).
+     AnyTag,
++    /// Any file having a tag classified into this canonical category (`cat:character`).
++    TagCategory(String),
+     /// The comment contains this, whatever its case (held lowercase).
+     Comment(String),
+     /// A rating between these, inclusive, in half stars (`keys::RATING`);
+@@ -410,10 +412,10 @@ impl std::error::Error for ParseError {}
+ 
+ /// The keys a word can start with. Only these open a quote after their
+ /// colon; any other word with a colon (`http://x`, `a:'b`) is a name.
+-const KEYS: [&str; 24] = [
+-    "name", "path", "ext", "type", "mime", "kind", "tag", "comment", "rating", "content", "size",
+-    "modified", "created", "accessed", "taken", "in", "depth", "hidden", "excluded", "case",
+-    "near", "inside", "about", "like",
++const KEYS: [&str; 25] = [
++    "name", "path", "ext", "type", "mime", "kind", "tag", "cat", "comment", "rating", "content",
++    "size", "modified", "created", "accessed", "taken", "in", "depth", "hidden", "excluded",
++    "case", "near", "inside", "about", "like",
+ ];
+ 
+ #[derive(Debug, Clone, PartialEq)]
+@@ -1010,6 +1012,16 @@ impl Parser<'_> {
+             }
+             "tag" if v == "*" && !w.quoted => Ok(Term::AnyTag),
+             "tag" => Ok(Term::Tag(v.to_owned())),
++            "cat" => {
++                let cat = skwir_core::tag_categories::normalize_category(v).ok_or_else(|| {
++                    ParseError::new(words!(
++                        query_bad_category = "unknown tag category `{ $category }`",
++                        category = v,
++                        note = "An error in a search's text: cat: was given a category name it does not know."
++                    ))
++                })?;
++                Ok(Term::TagCategory(cat.to_owned()))
++            }
+             "comment" => Ok(Term::Comment(v.to_lowercase())),
+             "rating" => parse_rating(&format!(":{v}")),
+             "content" => Ok(Term::Content(parse_content(v, w.quoted, cs)?)),
+@@ -1610,6 +1622,7 @@ impl fmt::Display for Term {
+             Term::Tag(t) if t == "*" => f.write_str("tag:\"*\""),
+             Term::Tag(t) => write!(f, "tag:{}", quote(t)),
+             Term::AnyTag => f.write_str("tag:*"),
++            Term::TagCategory(cat) => write!(f, "cat:{cat}"),
+             Term::Comment(t) => write!(f, "comment:{}", quote(t)),
+             Term::Content(p) if p.regex => {
+                 // Escape a `/` the source left bare, so the regex ends where it should.
+@@ -1856,7 +1869,11 @@ impl Query {
+         self.any(&|t| {
+             matches!(
+                 t,
+-                Term::Tag(_) | Term::AnyTag | Term::Comment(_) | Term::Rating { .. }
++                Term::Tag(_)
++                    | Term::AnyTag
++                    | Term::TagCategory(_)
++                    | Term::Comment(_)
++                    | Term::Rating { .. }
+             )
+         })
+     }
+@@ -2386,6 +2403,19 @@ impl Term {
+                         .is_some_and(|s| skwir_core::metadata::tag_within(s, tag))
+                 }))
+             }
++            Term::TagCategory(cat) => {
++                let Some(m) = c.metadata else {
++                    return Verdict::Unknown;
++                };
++                let Some(Value::List(tags)) = m.value(keys::TAGS) else {
++                    return Verdict::No;
++                };
++                yes_no(tags.iter().any(|v| {
++                    v.as_str().is_some_and(|s| {
++                        skwir_core::tag_categories::category(s) == Some(cat.as_str())
++                    })
++                }))
++            }
+             Term::Comment(text) => {
+                 let Some(m) = c.metadata else {
+                     return Verdict::Unknown;
+diff --git a/crates/plugins/tags/src/sidebar.rs b/crates/plugins/tags/src/sidebar.rs
+index 3af1299..710648a 100644
+--- a/crates/plugins/tags/src/sidebar.rs
++++ b/crates/plugins/tags/src/sidebar.rs
+@@ -117,6 +117,7 @@ impl Colors {
+         chosen(tag)
+             .or_else(|| vocabulary.given_color(tag))
+             .or_else(|| tag_lineage(tag).skip(1).find_map(chosen))
++            .or_else(|| skwir_core::tag_categories::color_name(tag).map(str::to_owned))
+             .unwrap_or_else(|| TAG_COLORS[tag_color(tag)].to_owned())
+     }
+ }
+diff --git a/crates/ui/src/quick_filters.rs b/crates/ui/src/quick_filters.rs
+index 53af75b..0725b69 100644
+--- a/crates/ui/src/quick_filters.rs
++++ b/crates/ui/src/quick_filters.rs
+@@ -58,7 +58,7 @@ const RELATED: usize = 12;
+ /// What a listing was counted for: its id and version, the pane's filter,
+ /// whether it was complete, and whether the bar showed (what it offers is
+ /// counted only then).
+-type Key = (u64, u64, u64, bool, bool);
++type Key = (u64, u64, u64, bool, bool, u64);
+ 
+ /// What the files without metadata were last handed over for: the
+ /// listing's id and its names' version. Which filter needs them does not
+@@ -79,6 +79,8 @@ pub struct Offer {
+     pub within: Vec<(String, Vec<Count<String>>)>,
+     /// The other tags the files have, those on every one left out.
+     pub related: Vec<Count<String>>,
++    /// Tag categories present among the files, when a category table is active.
++    pub categories: Vec<Count<String>>,
+     pub kinds: Vec<Count<Kind>>,
+     pub years: Vec<Count<i64>>,
+     /// Nothing offered, every file known: what they all are.
+@@ -263,6 +265,7 @@ impl Offer {
+     pub fn is_empty(&self) -> bool {
+         self.within.is_empty()
+             && self.related.is_empty()
++            && self.categories.is_empty()
+             && self.kinds.is_empty()
+             && self.years.is_empty()
+     }
+@@ -429,6 +432,30 @@ pub fn offer(files: &[File], tags: &[String], listed: bool, known: bool) -> Offe
+         all,
+     );
+     related.truncate(RELATED);
++    let categories = if skwir_core::tag_categories::is_active() {
++        let mut cats = narrowing(
++            ranked(files.iter().flat_map(|f| {
++                let mut seen: Vec<String> = Vec::new();
++                for t in &f.tags {
++                    if let Some(cat) = skwir_core::tag_categories::category(t)
++                        && !seen.iter().any(|c| c == cat)
++                    {
++                        seen.push(cat.to_owned());
++                    }
++                }
++                seen
++            })),
++            all,
++        );
++        cats.sort_by(|a, b| {
++            skwir_core::tag_categories::category_rank(&a.value)
++                .cmp(&skwir_core::tag_categories::category_rank(&b.value))
++                .then_with(|| b.files.cmp(&a.files))
++        });
++        cats
++    } else {
++        Vec::new()
++    };
+     // Kinds once every name is in, years once every file's metadata: a
+     // part of them says little.
+     let kinds = if listed {
+@@ -446,6 +473,7 @@ pub fn offer(files: &[File], tags: &[String], listed: bool, known: bool) -> Offe
+     Offer {
+         within,
+         related,
++        categories,
+         kinds,
+         years,
+         alike: None,
+@@ -494,6 +522,7 @@ impl Shell {
+                     p.filter_version(),
+                     p.listing.is_complete(),
+                     shown,
++                    skwir_core::tag_categories::revision(),
+                 ),
+                 p.listing.names_version(),
+             )
+@@ -507,8 +536,9 @@ impl Shell {
+         // first: asked again, it would be cancelled, and one longer than
+         // `EVERY` would never answer while the listing moves. Its answer
+         // wakes the window, which counts again.
+-        let same =
+-            before.is_some_and(|before| (before.0, before.2, before.4) == (key.0, key.2, key.4));
++        let same = before.is_some_and(|before| {
++            (before.0, before.2, before.4, before.5) == (key.0, key.2, key.4, key.5)
++        });
+         if same && self.ui().quick_filters.asked.is_pending() {
+             return;
+         }
+@@ -966,6 +996,27 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> Option<AnyElement> {
+             ));
+         }
+     }
++    if !offer.categories.is_empty() {
++        row = row.child(label(
++            words!(
++                quick_filters_category = "Category",
++                note = "A heading of the Quick filters bar, before the tag categories the files have."
++            )
++            .say(),
++        ));
++        for c in &offer.categories {
++            let title = skwir_core::tag_categories::display_name(&c.value).to_owned();
++            row = row.child(pill(
++                title.clone(),
++                c.files,
++                Some(skwir_core::tag_categories::category_color_index(&c.value)),
++                title,
++                "tag_category",
++                c.value.clone(),
++                false,
++            ));
++        }
++    }
+     if !offer.kinds.is_empty() {
+         row = row.child(label(
+             words!(
+diff --git a/crates/ui/src/sidebar.rs b/crates/ui/src/sidebar.rs
+index 5f15bf4..9b3dcf3 100644
+--- a/crates/ui/src/sidebar.rs
++++ b/crates/ui/src/sidebar.rs
+@@ -1520,7 +1520,7 @@ pub fn render(
+     let mut last_group: Option<String> = None;
+     let mut indices: HashMap<(String, String), usize> = HashMap::new();
+     // A group's tags, drawn as their chips, wrapping together.
+-    let mut pills: Vec<AnyElement> = Vec::new();
++    let mut pills: Vec<(Option<&'static str>, Item, AnyElement)> = Vec::new();
+     let mut last_pill_suggested: Option<bool> = None;
+     // As they read among each other (ADR-175).
+     let raw_tags: Vec<&str> = places
+@@ -1541,7 +1541,7 @@ pub fn render(
+         let name = place.tag.as_ref().and_then(|_| chips.next());
+         let folded = sections.folded.contains(&place.group);
+         if last_group.as_deref() != Some(place.group.as_str()) {
+-            column = wrap_pills(column, &mut pills, &mut children);
++            column = wrap_pills(column, &mut pills, &mut children, &mut drawn, &theme);
+             last_pill_suggested = None;
+             if section_left && sections.rank(crate::unfold::SECTION) < sections.rank(&place.group) {
+                 section_left = false;
+@@ -1595,11 +1595,21 @@ pub fn render(
+         let named = place.location.to_string();
+         let is_current = (named == current || current_kept.as_ref() == Some(&named))
+             && (place.is_its_location() || place.filter() == filter.as_deref());
+-        let color = place.color.as_deref().and_then(|c| {
+-            skwir_core::metadata::TAG_COLORS
+-                .iter()
+-                .position(|x| *x == c)
+-        });
++        let color = place
++            .color
++            .as_deref()
++            .and_then(|c| {
++                skwir_core::metadata::TAG_COLORS
++                    .iter()
++                    .position(|x| *x == c)
++            })
++            .map(|c| {
++                if skwir_core::tag_categories::is_active() {
++                    place.tag.as_deref().map_or(c, |t| shell.tag_colors.of(t))
++                } else {
++                    c
++                }
++            });
+         // Its position among the places it moves among, if it moves.
+         let index = moves.as_ref().map(|moves| {
+             let index = indices.entry(mover(&place.group, moves)).or_default();
+@@ -1624,7 +1634,7 @@ pub fn render(
+             .unwrap_or(&no_order);
+         if let Some(color) = color {
+             if last_pill_suggested == Some(false) && place.suggested {
+-                column = wrap_pills(column, &mut pills, &mut children);
++                column = wrap_pills(column, &mut pills, &mut children, &mut drawn, &theme);
+             }
+             last_pill_suggested = Some(place.suggested);
+             let mut pill = pill(i, (place, name), color, is_current, at_cursor, cx)
+@@ -1645,11 +1655,14 @@ pub fn render(
+                 pill = movable_pill(pill, said.clone(), drag, order, cx);
+             }
+             // In the line of pills that is the column's next child.
+-            drawn.push((item, children));
+-            pills.push(pill.into_any_element());
++            let category = place
++                .tag
++                .as_deref()
++                .and_then(skwir_core::tag_categories::category);
++            pills.push((category, item, pill.into_any_element()));
+             continue;
+         }
+-        column = wrap_pills(column, &mut pills, &mut children);
++        column = wrap_pills(column, &mut pills, &mut children, &mut drawn, &theme);
+         last_pill_suggested = None;
+         // Present but not mounted: clicking mounts it (or asks to unlock it).
+         let open = open_invocation(place);
+@@ -1922,7 +1935,7 @@ pub fn render(
+             children += 1;
+         }
+     }
+-    column = wrap_pills(column, &mut pills, &mut children);
++    column = wrap_pills(column, &mut pills, &mut children, &mut drawn, &theme);
+     if section_left {
+         let (heading, body) = folders_section(
+             shell,
+@@ -2189,25 +2202,96 @@ fn group_header(
+ /// The pills gathered so far, as one line that wraps, left-aligned (a
+ /// justified line would stretch the gaps of its last pills apart).
+ fn wrap_pills(
+-    column: gpui::Stateful<gpui::Div>,
+-    pills: &mut Vec<AnyElement>,
++    mut column: gpui::Stateful<gpui::Div>,
++    pills: &mut Vec<(Option<&'static str>, Item, AnyElement)>,
+     children: &mut usize,
++    drawn: &mut Vec<(Item, usize)>,
++    theme: &Theme,
+ ) -> gpui::Stateful<gpui::Div> {
+     if pills.is_empty() {
+         return column;
+     }
+-    *children += 1;
+-    column.child(
+-        div()
+-            .flex_none()
+-            .mx_1()
+-            .px_1()
+-            .py_1()
+-            .flex()
+-            .flex_wrap()
+-            .gap(sized(4.))
+-            .children(pills.drain(..)),
+-    )
++    let grouped = skwir_core::tag_categories::is_active()
++        && pills.iter().any(|(cat, _, _)| cat.is_some());
++    if !grouped {
++        let mut els = Vec::with_capacity(pills.len());
++        for (_, item, el) in pills.drain(..) {
++            drawn.push((item, *children));
++            els.push(el);
++        }
++        *children += 1;
++        return column.child(
++            div()
++                .flex_none()
++                .mx_1()
++                .px_1()
++                .py_1()
++                .flex()
++                .flex_wrap()
++                .gap(sized(4.))
++                .children(els),
++        );
++    }
++
++    let mut groups: Vec<(Option<&'static str>, Vec<(Item, AnyElement)>)> = Vec::new();
++    for (cat, item, el) in pills.drain(..) {
++        if let Some((_, bucket)) = groups.iter_mut().find(|(c, _)| *c == cat) {
++            bucket.push((item, el));
++        } else {
++            groups.push((cat, vec![(item, el)]));
++        }
++    }
++    groups.sort_by(|(a, _), (b, _)| {
++        let ra = a.map_or(usize::MAX, skwir_core::tag_categories::category_rank);
++        let rb = b.map_or(usize::MAX, skwir_core::tag_categories::category_rank);
++        ra.cmp(&rb).then_with(|| a.cmp(b))
++    });
++
++    for (cat, bucket) in groups {
++        let (dot_color, heading) = match cat {
++            Some(c) => (
++                theme.tag(skwir_core::tag_categories::category_color_index(c)),
++                skwir_core::tag_categories::display_name(c),
++            ),
++            None => (
++                theme.text_muted,
++                skwir_core::tag_categories::uncategorized_name(),
++            ),
++        };
++        *children += 1;
++        column = column.child(
++            div()
++                .flex_none()
++                .mx_1()
++                .px_1()
++                .pt(sized(4.))
++                .flex()
++                .items_center()
++                .gap(sized(5.))
++                .text_small()
++                .text_color(theme.text_muted)
++                .child(div().size(px(6.)).rounded_full().bg(dot_color).flex_none())
++                .child(heading),
++        );
++        let mut els = Vec::with_capacity(bucket.len());
++        for (item, el) in bucket {
++            drawn.push((item, *children));
++            els.push(el);
++        }
++        *children += 1;
++        column = column.child(
++            div()
++                .flex_none()
++                .mx_1()
++                .px_1()
++                .py_1()
++                .flex()
++                .flex_wrap()
++                .gap(sized(4.))
++                .children(els),
++        );
++    }
++    column
+ }
+ 
+ /// What a place's row is known by from one frame to the next: the place it
+diff --git a/crates/ui/src/tags.rs b/crates/ui/src/tags.rs
+index b742864..d9c77ba 100644
+--- a/crates/ui/src/tags.rs
++++ b/crates/ui/src/tags.rs
+@@ -78,6 +78,7 @@ impl TagColors {
+         chosen(tag)
+             .or(given)
+             .or_else(|| tag_lineage(tag).skip(1).find_map(chosen))
++            .or_else(|| skwir_core::tag_categories::color_index(tag))
+             .unwrap_or_else(|| tag_color(tag))
+     }
+ 
