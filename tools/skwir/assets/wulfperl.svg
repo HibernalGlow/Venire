@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <!-- macOS Squircle clip path (standard 824x824 centered with 100px margin) -->
+    <clipPath id="squircle-clip">
+      <rect x="100" y="100" width="824" height="824" rx="186" ry="186"/>
+    </clipPath>
+
+    <!-- Soft macOS drop shadow -->
+    <filter id="dock-shadow" x="-10%" y="-8%" width="120%" height="124%">
+      <feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="#000000" flood-opacity="0.38"/>
+    </filter>
+
+    <!-- Subtle overlap shadow between interlocking ribbons -->
+    <filter id="ribbon-depth" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="8" stdDeviation="14" flood-color="#04050B" flood-opacity="0.45"/>
+    </filter>
+
+    <!-- Soft pearl aura -->
+    <filter id="pearl-glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="16" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <!-- Deep obsidian background with subtle Yoin-like midnight ambient core -->
+    <radialGradient id="bg-obsidian" cx="50%" cy="46%" r="62%">
+      <stop offset="0%" stop-color="#1A1530"/>
+      <stop offset="52%" stop-color="#0B0D18"/>
+      <stop offset="100%" stop-color="#040509"/>
+    </radialGradient>
+
+    <!-- Top-to-bottom subtle rim sheen for macOS glass edge -->
+    <linearGradient id="rim-sheen" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="35%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.02"/>
+    </linearGradient>
+
+    <!-- Ribbon 1 (Left Wing): Expressive Rossi Crimson-Rose -->
+    <linearGradient id="ribbon-crimson" x1="12%" y1="25%" x2="85%" y2="85%">
+      <stop offset="0%" stop-color="#FF5286"/>
+      <stop offset="55%" stop-color="#FF2D65"/>
+      <stop offset="100%" stop-color="#D91656"/>
+    </linearGradient>
+
+    <!-- Ribbon 2 (Right Wing): Expressive Royal Cobalt-Indigo -->
+    <linearGradient id="ribbon-cobalt" x1="20%" y1="15%" x2="90%" y2="85%">
+      <stop offset="0%" stop-color="#304BFF"/>
+      <stop offset="55%" stop-color="#1B2FC4"/>
+      <stop offset="100%" stop-color="#121E8C"/>
+    </linearGradient>
+
+    <!-- Ribbon 3 (Top Wolf-Crest / V-Crown): Expressive Electric Violet -->
+    <linearGradient id="ribbon-violet" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#AE42FF"/>
+      <stop offset="55%" stop-color="#8A1EFF"/>
+      <stop offset="100%" stop-color="#6A12E8"/>
+    </linearGradient>
+
+    <!-- Central Pearl (Perl) lustrous gradient -->
+    <radialGradient id="pearl-fill" cx="36%" cy="32%" r="66%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="42%" stop-color="#FFF0F7"/>
+      <stop offset="78%" stop-color="#D7D9FF"/>
+      <stop offset="100%" stop-color="#9CA8F8"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Outer macOS Squircle with Dock shadow -->
+  <rect x="100" y="100" width="824" height="824" rx="186" ry="186" fill="url(#bg-obsidian)" filter="url(#dock-shadow)"/>
+
+  <!-- Clipped Expressive Yoin-refined artwork -->
+  <g clip-path="url(#squircle-clip)">
+    <!-- Ambient soft glow behind ribbons -->
+    <circle cx="512" cy="520" r="340" fill="#2A184A" opacity="0.28"/>
+
+    <!-- LAYER 1: Left Wing Ribbon (Rossi Crimson-Rose) -->
+    <g filter="url(#ribbon-depth)">
+      <path
+        d="M 118 408 Q 225 565 338 742 Q 418 618 486 508"
+        fill="none"
+        stroke="url(#ribbon-crimson)"
+        stroke-width="196"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <!-- Yoin signature crisp white geometric spine -->
+      <path
+        d="M 118 408 Q 225 565 338 742 Q 418 618 486 508"
+        fill="none"
+        stroke="#FFFFFF"
+        stroke-width="10"
+        stroke-linecap="round"
+        stroke-linejoin="miter"
+        stroke-miterlimit="10"
+        opacity="0.96"
+      />
+    </g>
+
+    <!-- LAYER 2: Right Wing Ribbon (Royal Cobalt-Indigo) -->
+    <g filter="url(#ribbon-depth)">
+      <path
+        d="M 538 508 Q 606 618 686 742 Q 799 565 906 408"
+        fill="none"
+        stroke="url(#ribbon-cobalt)"
+        stroke-width="196"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <!-- Yoin signature crisp white geometric spine -->
+      <path
+        d="M 538 508 Q 606 618 686 742 Q 799 565 906 408"
+        fill="none"
+        stroke="#FFFFFF"
+        stroke-width="10"
+        stroke-linecap="round"
+        stroke-linejoin="miter"
+        stroke-miterlimit="10"
+        opacity="0.96"
+      />
+    </g>
+
+    <!-- LAYER 3: Top Interlocking Wolf-Ear Crest (Electric Violet) -->
+    <g filter="url(#ribbon-depth)">
+      <path
+        d="M 220 264 Q 372 308 512 456 Q 652 308 804 264"
+        fill="none"
+        stroke="url(#ribbon-violet)"
+        stroke-width="184"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <!-- Yoin signature crisp white geometric spine -->
+      <path
+        d="M 220 264 Q 372 308 512 456 Q 652 308 804 264"
+        fill="none"
+        stroke="#FFFFFF"
+        stroke-width="10"
+        stroke-linecap="round"
+        stroke-linejoin="miter"
+        stroke-miterlimit="10"
+        opacity="0.98"
+      />
+    </g>
+
+    <!-- LAYER 4: Luminous Pearl Core ("Perl") nested in the W-nexus -->
+    <g filter="url(#pearl-glow)">
+      <circle cx="512" cy="708" r="54" fill="url(#pearl-fill)"/>
+      <!-- Crisp specular dot on pearl -->
+      <circle cx="495" cy="691" r="14" fill="#FFFFFF" opacity="0.92"/>
+    </g>
+  </g>
+
+  <!-- Subtle macOS inner glass rim stroke -->
+  <rect x="101.5" y="101.5" width="821" height="821" rx="184.5" ry="184.5" fill="none" stroke="url(#rim-sheen)" stroke-width="3"/>
+</svg>

@@ -336,11 +336,12 @@ pub fn sync_mode_menus(app: &SkwirApp, opts: RossiPluginOptions) {
 /// live mode toggle commands/menus on a Skwir `App` instance.
 pub fn register(app: &Arc<SkwirApp>, modes: &Arc<RossiModeController>) {
     app.register_provider(PLUGIN_ID, Arc::new(ArchiveLocationProvider));
+    crate::light_reader::register(app);
     app.registry.menus.add(
         PLUGIN_ID,
         MenuItem::new(
             "context",
-            Words::as_written("在 Rossi 阅读器中打开"),
+            Words::as_written("在 Venire 中打开"),
             "image",
             105,
             Invocation::new(CMD_OPEN_IN_READER),

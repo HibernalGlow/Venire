@@ -10,9 +10,11 @@
 
 mod archive_provider;
 mod freya_config;
+mod light_reader;
 mod rossi_book_nav;
 mod rossi_penetration;
 mod rossi_plugin;
+mod tag_categories;
 
 use std::cell::{Cell, RefCell};
 use std::ffi::{CStr, CString, OsStr, OsString, c_char, c_void};
@@ -112,6 +114,7 @@ fn init_skwir_app(host_locale: Option<&str>) -> Result<(Arc<SkwirApp>, Arc<Rossi
     app.plugins.found_all(&app);
     let rossi_modes = RossiModeController::new();
     rossi_plugin::register(&app, &rossi_modes);
+    tag_categories::spawn_loader(&app);
     if std::env::var_os("SKWIR_SKIP_SHELL_ENV").is_none() {
         skwir_platform::shell_environment::follow(&app);
     }

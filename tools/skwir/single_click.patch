@@ -74,7 +74,22 @@
              files_icon: None,
              reveal: None,
              reveal_asked: 0,
-@@ -4029,8 +4040,10 @@
+@@ -3323,6 +3334,14 @@
+         crate::settings::remember(self, crate::settings::GRID_FILL_KEY, on, cx);
+     }
+ 
++    /// `ui.single_click`: toggle single-click open vs double-click open.
++    fn toggle_single_click(&mut self, cx: &mut Context<Self>) {
++        self.prefs.single_click = !self.prefs.single_click;
++        cx.notify();
++        let on = self.prefs.single_click.to_string();
++        crate::settings::remember(self, crate::settings::SINGLE_CLICK_KEY, on, cx);
++    }
++
+     /// `ui.quick_filters`: Quick filters above the pane's files, or not,
+     /// as it shows its view: the pane's own, remembered with the window's
+     /// shape (`session.rs`).
+@@ -4029,8 +4048,10 @@
          // activations and host-registered custom commands (not registered in core).
          let embedded_kind = if self.embedded && self.on_open_entry.is_some() {
              if name == "open" {
@@ -86,7 +101,7 @@
                  })
              } else if self.app.commands.get(name).is_none() {
                  Some(crate::embed::OpenEntryKind::Custom(name.to_owned()))
-@@ -4038,6 +4051,7 @@
+@@ -4038,6 +4060,7 @@
                  None
              }
          } else {
@@ -94,7 +109,15 @@
              None
          };
          if let Some(kind) = embedded_kind
-@@ -5838,6 +5852,7 @@
+@@ -5172,6 +5195,7 @@
+                 crate::settings::remember(self, key, on.to_string(), cx);
+             }
+             "grid_fill" => self.toggle_grid_fill(cx),
++            "single_click" => self.toggle_single_click(cx),
+             "quick_filters" => self.toggle_quick_filters(cx),
+             "full_width" => self.toggle_full_width(cx),
+             "printed_pages" => {
+@@ -5838,6 +5862,7 @@
                  .settings
                  .get::<bool>(crate::settings::SINGLE_TAB_KEY)
                  .unwrap_or(false);
@@ -102,6 +125,84 @@
              self.prefs.tabs_in_sidebar = self
                  .app
                  .settings
+--- a/crates/ui/src/commands.rs
++++ b/crates/ui/src/commands.rs
+@@ -876,6 +876,7 @@
+     "ui.up_button",
+     "ui.text_size",
+     "ui.grid_fill",
++    "ui.single_click",
+     "ui.printed_pages",
+     "ui.wrap_lines",
+     "ui.text_continuous",
+@@ -2379,6 +2380,15 @@
+         words!(commands_grid_fill_description = "Crop thumbnails in the grid to fill their box"),
+     );
+     none(
++        Topic::View,
++        "ui.single_click",
++        words!(
++            commands_single_click = "Toggle single-click to open",
++            note = "A window command's title: open files and folders with a single click or a double click."
++        ),
++        words!(commands_single_click_description = "Toggle single-click or double-click to open files and folders"),
++    );
++    none(
+         Topic::Find,
+         "ui.quick_filters",
+         words!(commands_quick_filters = "Toggle Quick filters"),
+--- a/crates/ui/src/address.rs
++++ b/crates/ui/src/address.rs
+@@ -1080,6 +1080,22 @@
+             ),
+         ));
+     }
++    if !shell.embedded {
++        drawn.push(menu_item(
++            Button::new(
++                "menu-single-click",
++                "",
++                words!(address_single_click_tip = "Open files and folders with a single click"),
++                "ui.single_click",
++            )
++            .active(shell.prefs.single_click)
++            .keeps_open(),
++            words!(
++                address_single_click = "Single-click to open",
++                note = "A switch of the View menu: open files and folders with a single click."
++            ),
++        ));
++    }
+     // The tree closes what it opened in one go.
+     if shell.ui().view_id == crate::view::TREE {
+         drawn.push(menu_item(
+--- a/crates/ui/l10n/zh-Hans.ftl
++++ b/crates/ui/l10n/zh-Hans.ftl
+@@ -10078,3 +10078,24 @@
+ 
+ # draft
+ palette_inspect_menus = 预览：打开菜单…
++
++# draft
++settings_single_click = 单击打开
++
++# draft
++settings_single_click_description = 单击左键直接打开文件和文件夹，而无需双击。
++
++# draft
++settings_single_click_description_more = 按住 Ctrl/Cmd 或 Shift 可仅选中不打开，拖拽可移动文件；按住 Alt 可直接进入文件夹。
++
++# draft
++address_single_click = 单击打开
++
++# draft
++address_single_click_tip = 单击左键直接打开文件和文件夹
++
++# draft
++commands_single_click = 切换单击打开
++
++# draft
++commands_single_click_description = 切换单击打开或双击打开文件和文件夹
 --- a/crates/ui/src/list.rs
 +++ b/crates/ui/src/list.rs
 @@ -2022,6 +2022,7 @@

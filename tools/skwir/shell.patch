@@ -292,7 +292,7 @@
  pub struct Shell {
      pub app: Arc<App>,
 +    /// True when mounted inside a host window via `crate::embed::mount_embedded_shell`.
-+    embedded: bool,
++    pub(crate) embedded: bool,
 +    /// Optional host callback invoked instead of closing the host window / quitting.
 +    on_close: Option<crate::embed::CloseCallback>,
 +    /// Optional host callback invoked on entry open in embedded mode.
