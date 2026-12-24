@@ -226,3 +226,83 @@ abstract final class VenireExpressiveShapes {
     };
   }
 }
+
+/// 全站内容实体的几何轮廓语义映射（`tokens.entity_shapes` / `patterns.entity_semantic_shapes`）。
+///
+/// 严格对齐 `venire.DESIGN`：
+/// - `album` → `Bun`（专辑/图包）
+/// - `itemOrCreator` → `Circle`（单图/创作者）
+/// - `activeOrPlaying` → `Triangle`（活跃/播放中）
+/// - `collectionOrPool` → `Ghostish`（收藏夹/标签池）
+/// - `honorScoreSelected` → `Cookie12Sided`（荣誉/名次/评分/选中态）
+/// - `destructiveClear` → `Cookie9Sided`（破坏性清除态）
+enum VenireEntityShape {
+  album(M3EShapeKind.bun),
+  itemOrCreator(M3EShapeKind.circle),
+  activeOrPlaying(M3EShapeKind.triangle),
+  collectionOrPool(M3EShapeKind.ghostish),
+  honorScoreSelected(M3EShapeKind.cookie12Sided),
+  destructiveClear(M3EShapeKind.cookie9Sided);
+
+  const VenireEntityShape(this.kind);
+
+  final M3EShapeKind kind;
+
+  /// 将语义形状转为可直接用于 `ShapeDecoration` 的 [OutlinedBorder]（零过冲归一化单位路径）。
+  OutlinedBorder toShapeBorder({BorderSide side = BorderSide.none}) =>
+      VenireEntityShapeBorder(kind: kind, side: side);
+}
+
+/// 将 [M3EShapeKind] 单位路径封装为 [OutlinedBorder]，供实体徽标与荣誉印章复用。
+class VenireEntityShapeBorder extends OutlinedBorder {
+  const VenireEntityShapeBorder({required this.kind, super.side});
+
+  final M3EShapeKind kind;
+
+  static final Map<M3EShapeKind, Path> _unitPaths = <M3EShapeKind, Path>{};
+
+  static Path _unitPath(M3EShapeKind kind) => _unitPaths.putIfAbsent(
+    kind,
+    () => M3EShapeClipper(kind).getClip(const Size.square(1)),
+  );
+
+  Path _resolvePath(Rect rect) {
+    final unit = _unitPath(kind);
+    return unit
+        .transform(
+          Matrix4.diagonal3Values(rect.width, rect.height, 1.0).storage,
+        )
+        .shift(rect.topLeft);
+  }
+
+  @override
+  OutlinedBorder copyWith({BorderSide? side}) =>
+      VenireEntityShapeBorder(kind: kind, side: side ?? this.side);
+
+  @override
+  ShapeBorder scale(double t) =>
+      VenireEntityShapeBorder(kind: kind, side: side.scale(t));
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      _resolvePath(rect.deflate(side.strokeInset));
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      _resolvePath(rect);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    if (side.style == BorderStyle.none || side.width <= 0) return;
+    canvas.drawPath(_resolvePath(rect.deflate(side.strokeInset)), side.toPaint());
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is VenireEntityShapeBorder &&
+      other.kind == kind &&
+      other.side == side;
+
+  @override
+  int get hashCode => Object.hash(kind, side);
+}

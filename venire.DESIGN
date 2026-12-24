@@ -3,7 +3,7 @@
 # 状态标注：本文件 tokens 值均来自源码读取（source-inferred），未在本轮逐项做像素级 VERIFY。
 schema: design.v1
 name: venire
-version: 0.1.0
+version: 0.2.0
 status: bootstrap
 description: Venire 聚合宿主的根级视觉契约；跨框架迁移时以本文件为准，而非旧框架的组件树。
 
@@ -173,6 +173,41 @@ tokens:
     island_alpha_energy: 0.96
     source: flutter/packages/venire_design_system/lib/src/theme_pack.dart
 
+  desktop_feel:
+    # 桌面端原生手感契约（来源：docs/design/gpo-yoin-pilipaw-design-language.md）
+    hoverAlpha: 0.08
+    pressAlpha: 0.12
+    rippleEnabled: false
+    hoverBounceEnabled: false
+    scrollbarThickness: 8
+    scrollbarMinHeight: 32
+    scrollbarUnhoverAlpha: 0.25
+    scrollbarHoverAlpha: 0.50
+    contextMenuWidth: 248
+    contextMenuRowHeight: 32
+    contextMenuRowRadius: 10
+    dynamicSeedSnapOnDesktop: true
+    bottomSheetDisallowed: true
+    source: docs/design/gpo-yoin-pilipaw-design-language.md
+
+  surface_tint:
+    # 封面取色染色与暗色可读性护栏
+    coverWashFraction: 0.30
+    darkCalmAboutContainerTone: "T26 when tertiaryContainer > T45"
+    bandLabelMinContrast: 3.0
+    darkSearchHighlighterTone: "T30"
+    source: docs/design/gpo-yoin-pilipaw-design-language.md
+
+  entity_shapes:
+    # 全站实体语义形状映射（沿用超椭圆与多边形，保持零过冲）
+    album: Bun
+    itemOrCreator: Circle
+    activeOrPlaying: Triangle
+    collectionOrPool: Ghostish
+    honorScoreSelected: Cookie12Sided
+    destructiveClear: Cookie9Sided
+    source: docs/design/gpo-yoin-pilipaw-design-language.md
+
 themes:
   default: expressive
   expressive:
@@ -267,12 +302,110 @@ components:
       minTarget: "48x40"
     source: flutter/packages/venire_media_player/lib/src/view/animation_progress_bar.dart
 
+  tactile_dock_cluster:
+    when: ["存在活跃后台任务、媒体播放或常驻工作区气泡时的全局快捷触达"]
+    when_not: ["无活跃任务时的常驻占位条", "桌面/平板端覆盖主内容区的浮空条"]
+    variants: [compactFloating, railDocked, sidebarDocked]
+    states: [resting, active, pressed, dragging, collapsed]
+    tokens:
+      compactFloating:
+        unboxed: true
+        pieces: "3-4 independent geometric blocks (aux circle, rounded live thumbnail, primary squircle, secondary rounded square)"
+        roundedPrimary: "{tokens.radius.large}"
+        roundedAux: "{tokens.radius.full}"
+        minTarget: "44x44"
+      docked:
+        slot: "NavigationRail / Sidebar bottom"
+        interaction: "{tokens.desktop_feel}"
+      motion:
+        press: "{tokens.motion.roles.microEffect}"
+    source: docs/design/gpo-yoin-pilipaw-design-language.md
+
+  desktop_interaction_layer:
+    when: ["桌面端按钮、列表项、封面卡片、长列表滚动条与右键/锚点弹出菜单"]
+    when_not: ["移动端触控水波纹或 BottomSheet 场景"]
+    variants: [stateLayer, expandingCardLayer, capsuleScrollbar, anchoredPopover, compactContextMenu]
+    states: [idle, hovered, pressed, focused, disabled]
+    tokens:
+      stateLayer:
+        hoverAlpha: "{tokens.desktop_feel.hoverAlpha}"
+        pressAlpha: "{tokens.desktop_feel.pressAlpha}"
+        rippleEnabled: "{tokens.desktop_feel.rippleEnabled}"
+        hoverBounceEnabled: "{tokens.desktop_feel.hoverBounceEnabled}"
+      scrollbar:
+        thickness: "{tokens.desktop_feel.scrollbarThickness}"
+        minHeight: "{tokens.desktop_feel.scrollbarMinHeight}"
+        unhoverAlpha: "{tokens.desktop_feel.scrollbarUnhoverAlpha}"
+        hoverAlpha: "{tokens.desktop_feel.scrollbarHoverAlpha}"
+      contextMenu:
+        width: "{tokens.desktop_feel.contextMenuWidth}"
+        rowHeight: "{tokens.desktop_feel.contextMenuRowHeight}"
+        rowRadius: "{tokens.desktop_feel.contextMenuRowRadius}"
+    source: docs/design/gpo-yoin-pilipaw-design-language.md
+
+  metaphor_segmented_slider:
+    when: ["阅读器画质/倍速/缩放档位或设置页离散档位参数调节"]
+    when_not: ["无需刻度感知的连续微调百分比"]
+    variants: [dotMatrixDensity, morphTrail, plainDetent]
+    states: [idle, dragging, snapped, focused, disabled]
+    tokens:
+      track:
+        rounded: "{tokens.radius.large}"
+        segmentedDetents: true
+      attachedGroup:
+        style: "Connected Button Group with Glyph icons"
+      motion:
+        snap: "{tokens.motion.roles.microEffect}"
+    source: docs/design/gpo-yoin-pilipaw-design-language.md
+
+  non_modal_side_drawer:
+    when: ["横屏阅读器、媒体播放器或桌面端需要边调参边实时预览主画面"]
+    when_not: ["阻断式确认或破坏性操作"]
+    variants: [landscapeSplit, desktopInspector]
+    states: [closed, opening, open, closing]
+    tokens:
+      surface:
+        rounded: "{tokens.radius.extraLargeIncreased}"
+        modalScrim: false
+        contentYieldDirection: "left"
+      motion:
+        transition: "{tokens.motion.roles.overlaySheet}"
+    source: docs/design/gpo-yoin-pilipaw-design-language.md
+
+  cover_tinted_bento_card:
+    when: ["榜单英雄卡、精选发现卡或按封面主色区分层次的 Bento 信息卡"]
+    when_not: ["纯文本高频日志列表"]
+    variants: [rankHero, rankSubCard, feedBentoCard]
+    states: [resting, hovered, pressed, selected]
+    tokens:
+      surface:
+        tintFraction: "{tokens.surface_tint.coverWashFraction}"
+        darkGuard: "{tokens.surface_tint.darkCalmAboutContainerTone}"
+        rounded: "{tokens.radius.extraLarge}"
+      rankBadge:
+        shape: "{tokens.entity_shapes.honorScoreSelected}"
+      actionBar:
+        style: "Connected Button Group with Glyph icons"
+    source: docs/design/gpo-yoin-pilipaw-design-language.md
+
 patterns:
   - name: shape_morph_selection
     description: "选中态用超椭圆连续圆角形变表达，配合临界阻尼弹簧；避免过冲导致负圆角渲染异常。"
     treatment: utilitarian
   - name: retained_workspace_switch
     description: "顶层工作区切换用 IndexedStack 保活 + 共享元素飞行(rich 档)；退场位移衰减、入场错峰。"
+    treatment: utilitarian
+  - name: unboxed_tactile_cluster
+    description: "手机端用 3-4 枚无外框包裹的独立几何积木表达活跃后台/气泡控制，平板与桌面端自动收拢进左侧常驻导航栏底部。"
+    treatment: utilitarian
+  - name: desktop_instant_feel
+    description: "桌面端零 Ripple、零悬停弹跳、零 BottomSheet；统一用 0.08/0.12 绘制态层、8dp 胶囊滚动条、单帧主题直切与锚点浮层。"
+    treatment: utilitarian
+  - name: non_modal_in_place_adjustment
+    description: "横屏与桌面端调参从右侧滑入无暗色遮罩的非模态抽屉，主画面向左侧温和退让并保持实时可见。"
+    treatment: utilitarian
+  - name: entity_semantic_shapes
+    description: "用固定几何轮廓映射内容实体（Bun=专辑/图包、Circle=单图/创作者、Triangle=活跃/播放中、Ghostish=收藏夹/标签池、Cookie12Sided=荣誉/选中、Cookie9Sided=破坏性清除）。"
     treatment: utilitarian
 
 policy:
@@ -321,6 +454,7 @@ sources:
   - flutter/packages/venire_design_system/lib/src/calm/theme/calm_metrics.dart
   - flutter/packages/venire_design_system/lib/src/calm/theme/calm_colors.dart
   - docs/adr/0008-pluggable-design-system-themes.md
+  - docs/design/gpo-yoin-pilipaw-design-language.md
 
 rationale:
   overview: |

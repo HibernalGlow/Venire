@@ -3,7 +3,7 @@
 # 规则见 AGENTS.md 第 8 节。status: verified（本轮实跑命令）/ source-inferred（源码或证据路径推定）/ unknown。
 # 每个 entry 的 requirement 必须与对应 spec.md 的 "### Requirement:" 标题逐字一致。
 schema: venire-spec-ids.v1
-updated: "2026-12-16"
+updated: "2026-12-24"
 
 entries:
   - id: preference.ptilo.telegram.message_link_appearance
@@ -1644,3 +1644,79 @@ entries:
       - openspec/changes/add-shared-manga-colorization/specs/shared-media-colorization/spec.md
       - vendor/rossi/lib/page/setting/real_sr/service/real_sr_settings.dart
     note: 新模型 ID、设置与缓存隔离 Sana 和 mImage V6 的回归证据待实现。
+
+  # ---------- Venire Design System 触感表现力演进 ----------
+  - id: component.design_system.tactile_dock_cluster
+    capability: venire-design-system-tactile-expressive
+    requirement: 独立触感浮空积木底栏与跨端收拢
+    design: components.tactile_dock_cluster
+    owner: root
+    status: verified
+    sources:
+      - openspec/changes/evolve-venire-design-system-tactile-expressive/specs/venire-design-system-tactile-expressive/spec.md
+      - openspec/changes/evolve-venire-design-system-tactile-expressive/design.md
+      - venire.DESIGN
+      - flutter/packages/venire_design_system/lib/src/ui/venire_tactile_dock_cluster.dart
+    evidence:
+      test: flutter/packages/venire_design_system/test/tactile_dock_cluster_test.dart
+      light_screenshot: docs/parity/screenshots/tactile_expressive/tactile_dock_light.png
+      dark_screenshot: docs/parity/screenshots/tactile_expressive/tactile_dock_dark.png
+    note: 手机端无外框 3-4 枚独立几何积木、平板 Rail 底部槽位与桌面 Sidebar 底部槽位均已落地，通过 4/4 跨断点组件测试及 Paseo 终端深浅双色渲染截图验收。
+
+  - id: component.design_system.desktop_feel
+    capability: venire-design-system-tactile-expressive
+    requirement: 桌面端原生交互手感与锚点浮层
+    design: components.desktop_interaction_layer
+    owner: root
+    status: verified
+    sources:
+      - openspec/changes/evolve-venire-design-system-tactile-expressive/specs/venire-design-system-tactile-expressive/spec.md
+      - openspec/changes/evolve-venire-design-system-tactile-expressive/design.md
+      - venire.DESIGN
+      - flutter/packages/venire_design_system/lib/src/desktop/venire_desktop_feel.dart
+      - flutter/packages/venire_design_system/lib/src/desktop/venire_anchored_popover.dart
+    evidence:
+      test: flutter/packages/venire_design_system/test/desktop_feel_test.dart
+      popover_test: flutter/packages/venire_design_system/test/anchored_popover_test.dart
+      light_screenshot: docs/parity/screenshots/tactile_expressive/desktop_feel_light.png
+      dark_screenshot: docs/parity/screenshots/tactile_expressive/desktop_feel_dark.png
+    note: 桌面端零 Ripple 作用域、外扩不裁剪文字态层、8dp 胶囊滚动条、动态种子单帧直切、锚点浮层（边缘自动翻转 + tokens.elevation.shadowMd 柔和阴影）与 248dp/32dp 紧凑右键菜单均已落地，通过 13/13 组件测试及 Paseo 终端深浅双色渲染截图验收。
+
+  - id: component.design_system.metaphor_slider_and_side_drawer
+    capability: venire-design-system-tactile-expressive
+    requirement: 隐喻可视化粗分段滑块与非模态侧边抽屉
+    design: components.metaphor_segmented_slider
+    owner: root
+    status: verified
+    sources:
+      - openspec/changes/evolve-venire-design-system-tactile-expressive/specs/venire-design-system-tactile-expressive/spec.md
+      - openspec/changes/evolve-venire-design-system-tactile-expressive/design.md
+      - venire.DESIGN
+      - flutter/packages/venire_design_system/lib/src/ui/venire_metaphor_segmented_slider.dart
+      - flutter/packages/venire_design_system/lib/src/ui/venire_non_modal_side_drawer.dart
+    evidence:
+      slider_test: flutter/packages/venire_design_system/test/metaphor_segmented_slider_test.dart
+      drawer_test: flutter/packages/venire_design_system/test/non_modal_side_drawer_test.dart
+      light_screenshot: docs/parity/screenshots/tactile_expressive/metaphor_slider_drawer_light.png
+      dark_screenshot: docs/parity/screenshots/tactile_expressive/metaphor_slider_drawer_dark.png
+    note: 大字号读数、点阵密度/多边形形变残影双隐喻、粗分段 Detent 滑块（含键盘方向键与无障碍语义）、带 Glyph 图标 Connected Group，以及右侧无黑幕非模态退让抽屉均已落地，通过 5/5 组件测试及 Paseo 终端深浅双色渲染截图验收。
+
+  - id: component.design_system.entity_shapes_and_tinted_bento
+    capability: venire-design-system-tactile-expressive
+    requirement: 实体语义形状体系与封面取色 Bento 卡片
+    design: components.cover_tinted_bento_card
+    owner: root
+    status: verified
+    sources:
+      - openspec/changes/evolve-venire-design-system-tactile-expressive/specs/venire-design-system-tactile-expressive/spec.md
+      - openspec/changes/evolve-venire-design-system-tactile-expressive/design.md
+      - venire.DESIGN
+      - flutter/packages/venire_design_system/lib/src/expressive_shapes.dart
+      - flutter/packages/venire_design_system/lib/src/ui/venire_surface_tint.dart
+      - flutter/packages/venire_design_system/lib/src/ui/venire_cover_tinted_bento_card.dart
+    evidence:
+      tint_test: flutter/packages/venire_design_system/test/entity_shapes_and_surface_tint_test.dart
+      card_test: flutter/packages/venire_design_system/test/cover_tinted_bento_card_test.dart
+      light_screenshot: docs/parity/screenshots/tactile_expressive/entity_shapes_tinted_bento_light.png
+      dark_screenshot: docs/parity/screenshots/tactile_expressive/entity_shapes_tinted_bento_dark.png
+    note: Bun/Circle/Triangle/Ghostish/Cookie12Sided/Cookie9Sided 实体语义形状映射、0.30 封面取色染色与暗色冷静容器（T45->T26）及 4.5/3.0 对比度护栏、封面染色 Bento 卡片（Cookie12 印章 + 底部带 Glyph Connected 互动条）均已落地，通过 5/5 组件与对比度测试及 Paseo 终端深浅双色渲染截图验收。

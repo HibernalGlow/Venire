@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:m3e_collection/m3e_collection.dart';
 
+import 'desktop/venire_desktop_feel.dart';
 import 'energy/venire_energy_theme_pack.dart';
 import 'energy/venire_energy_tokens.dart';
 import 'expressive_motion.dart';
@@ -119,6 +120,7 @@ final class ExpressiveThemePack implements VenireThemePack {
       extensions: <ThemeExtension<dynamic>>[
         VenireDesignTokens.expressive,
         VenireMotionTheme(tier: motionTier),
+        const VenireDesktopFeelTokens.defaults(),
         M3ETheme.defaults(scheme),
       ],
       cardTheme: CardThemeData(
