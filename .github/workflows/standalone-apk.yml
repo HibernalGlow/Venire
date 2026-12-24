@@ -8,6 +8,23 @@ name: 独立版 APK 构建（Ptilo / Rossi）
 # 因此由根仓库复用本 workflow，两个调用方分别 dispatch、可并行运行；产物 APK 统一
 # 上传到根仓库中按版本号命名的草稿 Release。
 on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "ptilo 或 rossi"
+        required: true
+        type: choice
+        options: [ptilo, rossi]
+      release_tag:
+        description: "可选：将 APK 直接上传到指定的 GitHub Release Tag（留空则维持草稿 Release 逻辑）"
+        required: false
+        type: string
+        default: ""
+      release_version:
+        description: "可选：核对发布版本与当前 checkout 一致"
+        required: false
+        type: string
+        default: ""
   workflow_call:
     inputs:
       app:
