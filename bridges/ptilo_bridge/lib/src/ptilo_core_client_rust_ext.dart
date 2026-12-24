@@ -2,6 +2,7 @@ import 'ptilo_bridge_models.dart';
 import 'ptilo_core_client.dart';
 
 part 'ptilo_core_client_ranking.dart';
+part 'ptilo_core_client_series_download.dart';
 part 'ptilo_core_client_shaft_discover.dart';
 
 /// Thin framework-agnostic RPC extension methods on [PtiloCoreClient] backed
@@ -64,45 +65,6 @@ extension PtiloCoreClientRustExtensions on PtiloCoreClient {
   }) =>
       _invokeDataMap('mute.filter_works', {'context': context, 'items': items});
 
-  // ── Cross-Series Novel Smart Sort & Export (7ff4aa32f + c9a57783c) ──
-
-  Future<Map<String, Object?>> sortNovelsForMerge({
-    required List<Map<String, Object?>> items,
-    String sortMode = 'smart_auto',
-    List<String> customOrderIds = const [],
-  }) => _invokeDataMap('novel.merge.sort', {
-    'items': items,
-    'sortMode': sortMode,
-    if (customOrderIds.isNotEmpty) 'customOrderIds': customOrderIds,
-  });
-
-  Future<List<Map<String, Object?>>> loadNovelSeriesForDownload(
-    int seriesId,
-  ) async {
-    final result = await _invokeDataMap('novel.series', {'seriesId': seriesId});
-    final items = (result['items'] as List<Object?>)
-        .cast<Map<String, Object?>>();
-    return [
-      for (final item in items)
-        {
-          ...item,
-          'id': '${item['id']}',
-          'seriesTitle': item['seriesTitle'] ?? result['seriesTitle'],
-        },
-    ];
-  }
-
-  Future<Map<String, Object?>> downloadNovels({
-    required List<Map<String, Object?>> items,
-    required bool merge,
-    required String format,
-    String? bookTitle,
-  }) => _invokeDataMap('download.novels', {
-    'items': items,
-    'mode': merge ? 'merge' : 'individual',
-    'format': format,
-    if (bookTitle != null) 'bookTitle': bookTitle,
-  });
 
   // ── Per-Source Search History & Provider Visibility (d8bc2dcf5) ──
 
