@@ -405,7 +405,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: ${{ env.APK_NAME }}-release
-          path: ${{ steps.rename.outputs.apk_path }}
+          path: flutter/apps/unified/${{ steps.rename.outputs.apk_path }}
           if-no-files-found: error
 
   # 门禁与编译的汇合点：两者都成功才上传 Release。门禁失败时本 job 被跳过，
