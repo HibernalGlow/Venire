@@ -18,9 +18,11 @@ import shutil
 import stat
 import subprocess as sp
 
+from prepare import LOCK, prepare
+
 ROOT = Path(__file__).resolve().parents[2]
 PKG_SRC = ROOT / "flutter/packages/flutter_gpui_host"
-SKWIR_DIR = ROOT / "tools/skwir"
+
 DEFAULT_OUT = ROOT / "build/flutter_gpui_host_export"
 DEFAULT_REPO = "HibernalGlow/flutter_gpui_host"
 
@@ -133,9 +135,25 @@ def sync_tree(out: Path) -> None:
     # 3. patches/zed/ (GPUI-only patches, zero Skwir files)
     patches_dst = out / "patches/zed"
     patches_dst.mkdir(parents=True, exist_ok=True)
-    for name in ("macos.patch", "window.patch", "metal_target.rs"):
-        shutil.copy2(SKWIR_DIR / name, patches_dst / name)
-    host_frame = (SKWIR_DIR / "host_frame.rs").read_text(encoding="utf-8")
+    # Export only the generic GPUI deltas for consumers of flutter_gpui_host.
+    # These generated files are never inputs to a Skwir build.
+    source = prepare()
+    crates = source / "vendor/zed/crates"
+    for name, paths in {
+        "macos": ["gpui_apple/src/metal_renderer.rs", "gpui_macos/src/events.rs",
+                  "gpui_macos/src/platform.rs", "gpui_macos/src/window_appearance.rs",
+                  "gpui_platform/src/gpui_platform.rs"],
+        "window": ["gpui_macos/src/window.rs"],
+    }.items():
+        delta = sp.check_output(
+            ["git", "-C", source, "diff", "--no-ext-diff", "--no-color",
+             LOCK["upstream"], "--", *["vendor/zed/crates/" + path for path in paths]]
+        )
+        if not delta:
+            raise ValueError(f"Missing GPUI host changes for {name}")
+        (patches_dst / f"{name}.patch").write_bytes(delta)
+    shutil.copy2(crates / "gpui_apple/src/metal_target.rs", patches_dst)
+    host_frame = (crates / "gpui_macos/src/host_frame.rs").read_text(encoding="utf-8")
     (patches_dst / "host_frame.rs").write_text(
         normalize_host_frame(host_frame), encoding="utf-8"
     )

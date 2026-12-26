@@ -19,3 +19,4 @@ licenses="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/licenses/skwir"
 mkdir -p "$licenses"
 cp "$src/LICENSE" "$src/vendor/zed/LICENSE-APACHE" \
   "$src/tools/package/notices/macos/skwir/THIRD-PARTY-NOTICES" "$licenses/"
+cp "$src/crates/ptilo-dictionary/LICENSE" "$licenses/LICENSE-ptilo-dictionary"

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:module_rossi/src/skwir_file_view.dart';
@@ -16,8 +17,13 @@ Future<void> main() async {
         builder: (_, show, _) => show
             ? buildSkwirFileView(
                 initialPath: Platform.environment['FREYA_HOME'],
+                locale: 'en',
                 penetrationEnabled: false,
-                onOpenEntry: (_, _) {},
+                openFolderInNewTab: false,
+                onOptionsChanged: ({penetrationEnabled, openFolderInNewTab}) {},
+                onOpenEntry: (_, _, _) {},
+                onToggleFavorite: (_, _, _) {},
+                onTabOpenerChanged: (_) {},
                 onLocationChanged: (_) {
                   if (!ready.isCompleted) ready.complete();
                 },

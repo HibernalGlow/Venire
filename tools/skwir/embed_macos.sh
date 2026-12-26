@@ -12,6 +12,7 @@ export RUSTC_WRAPPER="" CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
 export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_INCREMENTAL=false CARGO_PROFILE_DEV_STRIP=none
 export CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_PROFILE_RELEASE_STRIP=debuginfo
 src="$(python3 tools/skwir/prepare.py)"
+echo "==> Building embedded Skwir from $src"
 profile=debug
 args=(--locked --manifest-path "$src/Cargo.toml" -p skwir-macos-view -p skwir-archive-worker)
 if [[ "$CONFIGURATION" != Debug* ]]; then

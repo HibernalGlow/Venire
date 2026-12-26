@@ -1,211 +1,125 @@
-"""Materialize a pinned, patched Skwir without touching the user's checkout."""
+"""Resolve the Skwir fork for both the embedded view and the standalone app."""
 import argparse
-import hashlib
+import json
 import os
 from pathlib import Path
-import shutil
+import re
 import subprocess as sp
 import sys
 import tempfile
 
-REV = "82bc1a359ce3c3c2abcaf068fa203c01af733bab"
 HERE = Path(__file__).resolve().parent
-BUILD = HERE.parents[1] / "build" / "skwir"
-CARGO = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo"))
-SERIES = HERE / "series"
-WORKSPACE_PATCH = HERE / "workspace.patch"
+BUILD = HERE.parents[1] / "build/skwir"
+LOCK = json.loads((HERE / "fork.lock").read_text())
+REPO = "https://github.com/HibernalGlow/skwir.git"
+BRANCH = "venire"
 
 
-def source():
-    for repo in [*CARGO.glob("git/db/skwir-*"), BUILD / "upstream.git"]:
-        if repo.exists() and sp.run(["git", "-C", repo, "cat-file", "-e", REV + "^{commit}"],
-                                    stderr=sp.DEVNULL).returncode == 0:
-            return repo
-    repo = BUILD / "upstream.git"
-    sp.run(["git", "init", "--bare", "-q", repo], check=True)
-    sp.run(["git", "-C", repo, "fetch", "--depth=1",
-            "https://github.com/skwir-org/skwir.git", REV], check=True)
-    return repo
+def git(root, *args, **kwargs):
+    return sp.check_output(["git", "-C", root, *args], text=True, **kwargs).strip()
 
 
-def load_series():
-    if not SERIES.is_file():
-        raise FileNotFoundError(f"Missing patch series manifest: {SERIES}")
-    patches = []
-    seen = set()
-    for lineno, raw in enumerate(SERIES.read_text(encoding="utf-8").splitlines(), 1):
-        name = raw.split("#", 1)[0].strip()
-        if not name:
-            continue
-        if name in seen:
-            raise ValueError(f"{SERIES}:{lineno}: duplicate patch entry '{name}'")
-        path = HERE / name
-        if not path.is_file() or path.suffix != ".patch":
-            raise FileNotFoundError(f"{SERIES}:{lineno}: patch file not found '{name}'")
-        seen.add(name)
-        patches.append(path)
-    orphans = sorted(p.name for p in HERE.glob("*.patch") if p.name not in seen)
-    if orphans:
-        raise ValueError(
-            f"Unlisted .patch file(s) not in {SERIES.name}: {', '.join(orphans)}"
-        )
-    return patches
+def source_tree(root):
+    """Hash the worktree including new sources without changing the user's index."""
+    if not git(root, "status", "--porcelain", "--untracked-files=all"):
+        return git(root, "rev-parse", "HEAD^{tree}")
+    with tempfile.TemporaryDirectory() as tmp:
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / "index"))
+        git(root, "read-tree", "HEAD", env=env)
+        git(root, "add", "-A", "--", ".", env=env)
+        return git(root, "write-tree", env=env)
 
 
-def split_workspace_patch(text):
-    """Split workspace.patch into (cargo_lock_diff, non_lock_diff)."""
-    sections = []
-    current = []
-    for line in text.splitlines(keepends=True):
-        if line.startswith("--- a/") and current:
-            sections.append("".join(current))
-            current = [line]
-        else:
-            current.append(line)
-    if current:
-        sections.append("".join(current))
-    lock_parts = [s for s in sections if s.startswith("--- a/Cargo.lock\n")]
-    other_parts = [s for s in sections if not s.startswith("--- a/Cargo.lock\n")]
-    return "".join(lock_parts), "".join(other_parts)
+def validate(root):
+    if not (root / ".git").exists() or Path(git(root, "rev-parse", "--show-toplevel")) != root:
+        raise ValueError(f"Expected a Skwir Git checkout at {root}")
+    for path in ("Cargo.toml", "Cargo.lock", "crates/venire-view/Cargo.toml",
+                 "crates/skwir/src/tag_categories.rs", "crates/ptilo-dictionary/src/fuzzy.rs",
+                 "vendor/zed/crates/gpui_macos/src/host_frame.rs"):
+        if not (root / path).is_file():
+            raise ValueError(f"Incomplete {REPO} checkout at {root}: missing {path}")
+    origin = git(root, "remote", "get-url", "origin")
+    if origin.endswith(".git"):
+        origin = origin[:-4]
+    if origin not in (REPO[:-4], "git@github.com:HibernalGlow/skwir",
+                      "ssh://git@github.com/HibernalGlow/skwir"):
+        raise ValueError(f"Expected origin {REPO} at {root}")
 
 
-def materialize(tree, patches, *, skip_lock=False):
-    ptilo_dict = HERE.parents[1] / "vendor/ptilo/rust/crates/ptilo-dictionary"
-    with tempfile.NamedTemporaryFile(dir=tree.parent, suffix=".tar", delete=False) as tar:
-        tar_path = Path(tar.name)
-    try:
-        sp.run(["git", "-C", source(), "archive", "-o", tar_path, REV], check=True)
-        sp.run(["tar", "-xf", tar_path, "-C", tree], check=True)
-    finally:
-        tar_path.unlink(missing_ok=True)
-    for patch in patches:
-        if skip_lock and patch.resolve() == WORKSPACE_PATCH.resolve():
-            _, non_lock = split_workspace_patch(patch.read_text(encoding="utf-8"))
-            if non_lock.strip():
-                sp.run(["patch", "-s", "-p1", "-F0"], input=non_lock.encode("utf-8"),
-                       cwd=tree, check=True)
-            continue
-        sp.run(["patch", "-s", "-p1", "-F0", "-i", patch], cwd=tree, check=True)
-    shutil.copytree(HERE / "view", tree / "crates/venire-view")
-    shutil.copytree(ptilo_dict, tree / "crates/ptilo-dictionary")
-    shutil.copytree(HERE / "plugins/search_pool", tree / "crates/plugins/search-pool")
-    shutil.copy(HERE / "embed.rs", tree / "crates/ui/src")
-    for name, platform in [("metal_target", "gpui_apple"), ("host_frame", "gpui_macos")]:
-        shutil.copy(HERE / (name + ".rs"), tree / "vendor/zed/crates" / platform / "src")
-
-
-def prepare():
-    BUILD.mkdir(parents=True, exist_ok=True)
-    patches = load_series()
-    ptilo_dict = HERE.parents[1] / "vendor/ptilo/rust/crates/ptilo-dictionary"
-    key = hashlib.sha256(REV.encode())
-    key.update(b"series")
-    key.update(SERIES.read_bytes())
-    for file in sorted(HERE.rglob("*")):
-        if file.is_file() and file.suffix in {".rs", ".patch", ".toml", ".py"}:
-            key.update(str(file.relative_to(HERE)).encode())
-            key.update(file.read_bytes())
-    if ptilo_dict.is_dir():
-        for file in sorted(ptilo_dict.rglob("*")):
-            if file.is_file() and file.suffix in {".rs", ".toml"}:
-                key.update(("ptilo-dictionary/" + str(file.relative_to(ptilo_dict))).encode())
-                key.update(file.read_bytes())
-    dest = BUILD / key.hexdigest()[:18]
+def pinned_checkout():
+    commit = LOCK["commit"]
+    dest = BUILD / ("fork-" + commit)
     if not dest.exists():
+        BUILD.mkdir(exist_ok=True, parents=True)
         with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
-            tree = Path(tmp) / "source"
-            tree.mkdir()
-            materialize(tree, patches)
+            root = Path(tmp) / "source"
+            sp.run(["git", "clone", "--single-branch", "--branch", BRANCH,
+                    "--no-checkout", "--filter=blob:none", REPO, root], check=True)
+            git(root, "merge-base", "--is-ancestor", commit, "HEAD")
+            git(root, "checkout", "--quiet", "--detach", commit)
+            validate(root)
             try:
-                tree.rename(dest)
+                root.rename(dest)
             except OSError:
                 if not dest.is_dir():
                     raise
+    validate(dest)
+    if (git(dest, "rev-parse", "HEAD") != commit
+            or git(dest, "rev-parse", "HEAD^{tree}") != LOCK["tree"]
+            or git(dest, "status", "--porcelain", "--untracked-files=all")):
+        raise ValueError(f"Modified fork cache at {dest}. Move it aside or set SKWIR_SOURCE.")
     return dest
 
 
-def check():
-    BUILD.mkdir(parents=True, exist_ok=True)
-    patches = load_series()
-    with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
-        tree = Path(tmp) / "check"
-        tree.mkdir()
-        materialize(tree, patches)
-    print(f"OK: {len(patches)} patches from {SERIES.name} applied cleanly (-F0) on {REV[:12]}")
+def matches_pin(root):
+    return git(root, "rev-parse", "HEAD") == LOCK["commit"] and source_tree(root) == LOCK["tree"]
 
 
-def refresh_lock():
-    BUILD.mkdir(parents=True, exist_ok=True)
-    patches = load_series()
-    original_patch = WORKSPACE_PATCH.read_text(encoding="utf-8")
-    _, non_lock = split_workspace_patch(original_patch)
-    if not non_lock.strip():
-        raise ValueError(f"{WORKSPACE_PATCH} has no non-Cargo.lock hunks; refusing to overwrite")
-
-    with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
-        temp = Path(tmp)
-        tree = temp / "refresh"
-        tree.mkdir()
-        materialize(tree, patches, skip_lock=True)
-
-        orig_lock = temp / "Cargo.lock.orig"
-        orig_lock.write_bytes(
-            sp.check_output(["git", "-C", source(), "show", f"{REV}:Cargo.lock"])
-        )
-
-        # Resolve workspace Cargo.lock via cargo metadata (try offline first).
-        cmd = ["cargo", "metadata", "--format-version", "1", "--manifest-path",
-               str(tree / "Cargo.toml")]
-        res = sp.run([*cmd, "--offline"], cwd=tree, stdout=sp.DEVNULL, stderr=sp.PIPE)
-        if res.returncode != 0:
-            sp.run(cmd, cwd=tree, stdout=sp.DEVNULL, check=True)
-
-        diff = sp.run(
-            ["diff", "-u", "--label", "a/Cargo.lock", "--label", "b/Cargo.lock",
-             str(orig_lock), str(tree / "Cargo.lock")],
-            capture_output=True, text=True,
-        )
-        if diff.returncode not in (0, 1):
-            raise RuntimeError(f"diff failed ({diff.returncode}): {diff.stderr}")
-
-        updated_patch = diff.stdout + non_lock
-        if updated_patch == original_patch:
-            print(f"workspace.patch Cargo.lock hunks already up to date ({REV[:12]})")
-            return
-
-        WORKSPACE_PATCH.write_text(updated_patch, encoding="utf-8")
-        hunks = diff.stdout.count("\n@@ ") + (1 if diff.stdout.startswith("@@ ") else 0)
-        print(f"Updated {WORKSPACE_PATCH.relative_to(HERE.parents[1])} "
-              f"({hunks} Cargo.lock hunk(s) refreshed against {REV[:12]})")
+def prepare():
+    for key in ("tree", "upstream", "commit"):
+        if not re.fullmatch("[0-9a-f]{40}", LOCK.get(key, "")):
+            raise ValueError(f"Invalid {key} in fork.lock")
+    local = os.environ.get("SKWIR_SOURCE")
+    link = BUILD / "local"
+    if not local and not os.environ.get("CI") and link.is_symlink():
+        local = str(link)
+    if not local:
+        return pinned_checkout()
+    root = Path(local).expanduser().resolve()
+    validate(root)
+    branch = git(root, "branch", "--show-current")
+    if branch != BRANCH and (branch or not matches_pin(root)):
+        raise ValueError(f"Use {BRANCH} or the pinned detached checkout at {root}")
+    if os.environ.get("CI") and not matches_pin(root):
+        raise ValueError("CI requires the pinned Skwir commit and tree")
+    return root
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Materialize or maintain the pinned downstream Skwir source tree."
-    )
+    parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
-    group.add_argument(
-        "--check",
-        action="store_true",
-        help="Validate tools/skwir/series and verify all patches apply with -F0.",
-    )
-    group.add_argument(
-        "--refresh-lock",
-        action="store_true",
-        help="Regenerate Cargo.lock hunks in tools/skwir/workspace.patch against upstream REV.",
-    )
+    group.add_argument("--check", action="store_true", help="Check the locked workspace and source pin")
+    group.add_argument("--tree", action="store_true", help="Print the current Git tree ID")
     args = parser.parse_args()
-    if args.check:
-        check()
-    elif args.refresh_lock:
-        refresh_lock()
+    root = prepare()
+    if args.tree:
+        print(source_tree(root))
+    elif args.check:
+        tree = source_tree(root)
+        commit = git(root, "rev-parse", "HEAD")
+        if tree != LOCK["tree"] or commit != LOCK["commit"]:
+            raise ValueError(f"{root} differs from fork.lock. Expected {LOCK['commit']} "
+                             f"with tree {LOCK['tree']}, found {commit} with tree {tree}")
+        sp.run(["cargo", "tree", "--locked", "--depth", "0",
+                "-p", "skwir", "-p", "skwir-macos-view", "-p", "skwir-archive-worker",
+                "--manifest-path", root / "Cargo.toml"], stdout=sp.DEVNULL, check=True)
+        print(f"OK {REPO} {BRANCH} commit {commit} tree {tree} at {root}")
     else:
-        print(prepare())
+        print(root)
 
 
 if __name__ == "__main__":
     try:
         main()
-    except Exception as exc:
-        print(f"prepare.py error: {exc}", file=sys.stderr)
-        sys.exit(1)
+    except (OSError, ValueError, sp.CalledProcessError) as exc:
+        sys.exit(f"prepare.py: {exc}")

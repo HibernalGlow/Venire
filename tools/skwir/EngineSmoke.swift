@@ -68,6 +68,9 @@ private func probe() {
   }
   win.contentViewController = controller
   win.setContentSize(NSSize(width: 800, height: 500))
+  // AppKit skips appearance callbacks for our permanently offscreen window.
+  // FlutterViewController starts its engine in viewWillAppear.
+  controller.viewWillAppear()
   win.simulateVisibility(true)
   DispatchQueue.main.asyncAfter(deadline: .now() + 60) { fatalError("Missing Flutter callback") }
   RunLoop.main.run()

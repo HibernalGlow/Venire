@@ -6,7 +6,7 @@ lib="$contents/Frameworks/libvenire_skwir_view.dylib"
 worker="$contents/MacOS/skwir-archive-worker"
 test -s "$lib"
 test -x "$worker"
-for notice in LICENSE LICENSE-APACHE THIRD-PARTY-NOTICES; do
+for notice in LICENSE LICENSE-APACHE LICENSE-ptilo-dictionary THIRD-PARTY-NOTICES; do
   test -s "$contents/Resources/licenses/skwir/$notice"
 done
 for file in "$lib" "$worker"; do

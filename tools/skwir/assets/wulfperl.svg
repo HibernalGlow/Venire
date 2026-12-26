@@ -1,158 +1,143 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
-    <!-- macOS Squircle clip path (standard 824x824 centered with 100px margin) -->
+    <!-- Standard macOS Squircle (824x824 centered, 100px margin) -->
     <clipPath id="squircle-clip">
       <rect x="100" y="100" width="824" height="824" rx="186" ry="186"/>
     </clipPath>
 
-    <!-- Soft macOS drop shadow -->
+    <!-- Soft macOS Dock drop shadow -->
     <filter id="dock-shadow" x="-10%" y="-8%" width="120%" height="124%">
-      <feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="#000000" flood-opacity="0.38"/>
+      <feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="#110F1A" flood-opacity="0.42"/>
     </filter>
 
-    <!-- Subtle overlap shadow between interlocking ribbons -->
-    <filter id="ribbon-depth" x="-15%" y="-15%" width="130%" height="130%">
-      <feDropShadow dx="0" dy="8" stdDeviation="14" flood-color="#04050B" flood-opacity="0.45"/>
+    <!-- Subtle depth shadow under squirrel silhouette -->
+    <filter id="figure-shadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#110E1C" flood-opacity="0.45"/>
     </filter>
 
-    <!-- Soft pearl aura -->
-    <filter id="pearl-glow" x="-60%" y="-60%" width="220%" height="220%">
-      <feGaussianBlur stdDeviation="16" result="blur"/>
+    <!-- Warm Rosé Pine Gold glow for the pearl/acorn -->
+    <filter id="gold-glow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="12" result="blur"/>
       <feMerge>
         <feMergeNode in="blur"/>
         <feMergeNode in="SourceGraphic"/>
       </feMerge>
     </filter>
 
-    <!-- Deep obsidian background with subtle Yoin-like midnight ambient core -->
-    <radialGradient id="bg-obsidian" cx="50%" cy="46%" r="62%">
-      <stop offset="0%" stop-color="#1A1530"/>
-      <stop offset="52%" stop-color="#0B0D18"/>
-      <stop offset="100%" stop-color="#040509"/>
+    <!-- Rosé Pine Base -> Surface twilight canvas -->
+    <linearGradient id="rp-bg" x1="15%" y1="10%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#26233a"/>
+      <stop offset="48%" stop-color="#1f1d2e"/>
+      <stop offset="100%" stop-color="#191724"/>
+    </linearGradient>
+
+    <!-- Tinted Room ambient aurora (Pine + Iris) -->
+    <radialGradient id="rp-aurora-pine" cx="28%" cy="26%" r="58%">
+      <stop offset="0%" stop-color="#31748f" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#31748f" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="rp-aurora-love" cx="78%" cy="76%" r="54%">
+      <stop offset="0%" stop-color="#eb6f92" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#eb6f92" stop-opacity="0"/>
     </radialGradient>
 
-    <!-- Top-to-bottom subtle rim sheen for macOS glass edge -->
-    <linearGradient id="rim-sheen" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
-      <stop offset="35%" stop-color="#FFFFFF" stop-opacity="0.06"/>
-      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.02"/>
+    <!-- Expressive Cookie12Sided tonal badge fill -->
+    <linearGradient id="rp-cookie" x1="20%" y1="12%" x2="82%" y2="88%">
+      <stop offset="0%" stop-color="#31748f" stop-opacity="0.26"/>
+      <stop offset="52%" stop-color="#2a2740" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#c4a7e7" stop-opacity="0.20"/>
     </linearGradient>
 
-    <!-- Ribbon 1 (Left Wing): Expressive Rossi Crimson-Rose -->
-    <linearGradient id="ribbon-crimson" x1="12%" y1="25%" x2="85%" y2="85%">
-      <stop offset="0%" stop-color="#FF5286"/>
-      <stop offset="55%" stop-color="#FF2D65"/>
-      <stop offset="100%" stop-color="#D91656"/>
+    <!-- Tail: Expressive Rosé Pine Iris -> Love gradient -->
+    <linearGradient id="rp-tail" x1="20%" y1="5%" x2="78%" y2="95%">
+      <stop offset="0%" stop-color="#c4a7e7"/>
+      <stop offset="54%" stop-color="#eb6f92"/>
+      <stop offset="100%" stop-color="#d4557c"/>
     </linearGradient>
 
-    <!-- Ribbon 2 (Right Wing): Expressive Royal Cobalt-Indigo -->
-    <linearGradient id="ribbon-cobalt" x1="20%" y1="15%" x2="90%" y2="85%">
-      <stop offset="0%" stop-color="#304BFF"/>
-      <stop offset="55%" stop-color="#1B2FC4"/>
-      <stop offset="100%" stop-color="#121E8C"/>
+    <!-- Body & Ear: Rosé Pine Text -> Rose warm cream gradient -->
+    <linearGradient id="rp-body" x1="25%" y1="8%" x2="75%" y2="94%">
+      <stop offset="0%" stop-color="#f4f2fc"/>
+      <stop offset="58%" stop-color="#e0def4"/>
+      <stop offset="100%" stop-color="#ebbcba"/>
     </linearGradient>
 
-    <!-- Ribbon 3 (Top Wolf-Crest / V-Crown): Expressive Electric Violet -->
-    <linearGradient id="ribbon-violet" x1="15%" y1="10%" x2="85%" y2="90%">
-      <stop offset="0%" stop-color="#AE42FF"/>
-      <stop offset="55%" stop-color="#8A1EFF"/>
-      <stop offset="100%" stop-color="#6A12E8"/>
-    </linearGradient>
-
-    <!-- Central Pearl (Perl) lustrous gradient -->
-    <radialGradient id="pearl-fill" cx="36%" cy="32%" r="66%">
-      <stop offset="0%" stop-color="#FFFFFF"/>
-      <stop offset="42%" stop-color="#FFF0F7"/>
-      <stop offset="78%" stop-color="#D7D9FF"/>
-      <stop offset="100%" stop-color="#9CA8F8"/>
+    <!-- Acorn / Pearl: Rosé Pine Gold -> Love warm lustrous gem -->
+    <radialGradient id="rp-gold-pearl" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#fce3b6"/>
+      <stop offset="48%" stop-color="#f6c177"/>
+      <stop offset="100%" stop-color="#eb6f92"/>
     </radialGradient>
+
+    <!-- Subtle macOS top inner glass rim -->
+    <linearGradient id="rp-rim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#e0def4" stop-opacity="0.24"/>
+      <stop offset="38%" stop-color="#c4a7e7" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#ebbcba" stop-opacity="0.03"/>
+    </linearGradient>
   </defs>
 
-  <!-- Outer macOS Squircle with Dock shadow -->
-  <rect x="100" y="100" width="824" height="824" rx="186" ry="186" fill="url(#bg-obsidian)" filter="url(#dock-shadow)"/>
+  <!-- Outer macOS Squircle -->
+  <rect x="100" y="100" width="824" height="824" rx="186" ry="186" fill="url(#rp-bg)" filter="url(#dock-shadow)"/>
 
-  <!-- Clipped Expressive Yoin-refined artwork -->
   <g clip-path="url(#squircle-clip)">
-    <!-- Ambient soft glow behind ribbons -->
-    <circle cx="512" cy="520" r="340" fill="#2A184A" opacity="0.28"/>
+    <!-- Soft Rosé Pine Tinted Room ambient glows -->
+    <rect x="100" y="100" width="824" height="824" fill="url(#rp-aurora-pine)"/>
+    <rect x="100" y="100" width="824" height="824" fill="url(#rp-aurora-love)"/>
 
-    <!-- LAYER 1: Left Wing Ribbon (Rossi Crimson-Rose) -->
-    <g filter="url(#ribbon-depth)">
+    <!-- Material 3 Expressive Cookie12Sided tonal emblem backdrop -->
+    <path d="M 512.0 178.0 L 522.9 179.4 L 533.5 183.4 L 543.8 189.4 L 553.5 196.7 L 562.8 204.3 L 571.8 211.2 L 580.9 216.7 L 590.2 220.3 L 600.0 221.8 L 610.6 221.6 L 621.9 220.1 L 633.7 218.2 L 645.8 216.8 L 657.7 216.6 L 668.9 218.5 L 679.0 222.7 L 687.7 229.4 L 695.0 238.2 L 700.8 248.5 L 705.6 259.7 L 709.9 270.9 L 714.2 281.4 L 719.3 290.7 L 725.5 298.5 L 733.3 304.7 L 742.6 309.8 L 753.1 314.1 L 764.3 318.4 L 775.5 323.2 L 785.8 329.0 L 794.6 336.3 L 801.3 345.0 L 805.5 355.1 L 807.4 366.3 L 807.2 378.2 L 805.8 390.3 L 803.9 402.1 L 802.4 413.4 L 802.2 424.0 L 803.7 433.8 L 807.3 443.1 L 812.8 452.2 L 819.7 461.2 L 827.3 470.5 L 834.6 480.2 L 840.6 490.5 L 844.6 501.1 L 846.0 512.0 L 844.6 522.9 L 840.6 533.5 L 834.6 543.8 L 827.3 553.5 L 819.7 562.8 L 812.8 571.8 L 807.3 580.9 L 803.7 590.2 L 802.2 600.0 L 802.4 610.6 L 803.9 621.9 L 805.8 633.7 L 807.2 645.8 L 807.4 657.7 L 805.5 668.9 L 801.3 679.0 L 794.6 687.7 L 785.8 695.0 L 775.5 700.8 L 764.3 705.6 L 753.1 709.9 L 742.6 714.2 L 733.3 719.3 L 725.5 725.5 L 719.3 733.3 L 714.2 742.6 L 709.9 753.1 L 705.6 764.3 L 700.8 775.5 L 695.0 785.8 L 687.7 794.6 L 679.0 801.3 L 668.9 805.5 L 657.7 807.4 L 645.8 807.2 L 633.7 805.8 L 621.9 803.9 L 610.6 802.4 L 600.0 802.2 L 590.2 803.7 L 580.9 807.3 L 571.8 812.8 L 562.8 819.7 L 553.5 827.3 L 543.8 834.6 L 533.5 840.6 L 522.9 844.6 L 512.0 846.0 L 501.1 844.6 L 490.5 840.6 L 480.2 834.6 L 470.5 827.3 L 461.2 819.7 L 452.2 812.8 L 443.1 807.3 L 433.8 803.7 L 424.0 802.2 L 413.4 802.4 L 402.1 803.9 L 390.3 805.8 L 378.2 807.2 L 366.3 807.4 L 355.1 805.5 L 345.0 801.3 L 336.3 794.6 L 329.0 785.8 L 323.2 775.5 L 318.4 764.3 L 314.1 753.1 L 309.8 742.6 L 304.7 733.3 L 298.5 725.5 L 290.7 719.3 L 281.4 714.2 L 270.9 709.9 L 259.7 705.6 L 248.5 700.8 L 238.2 695.0 L 229.4 687.7 L 222.7 679.0 L 218.5 668.9 L 216.6 657.7 L 216.8 645.8 L 218.2 633.7 L 220.1 621.9 L 221.6 610.6 L 221.8 600.0 L 220.3 590.2 L 216.7 580.9 L 211.2 571.8 L 204.3 562.8 L 196.7 553.5 L 189.4 543.8 L 183.4 533.5 L 179.4 522.9 L 178.0 512.0 L 179.4 501.1 L 183.4 490.5 L 189.4 480.2 L 196.7 470.5 L 204.3 461.2 L 211.2 452.2 L 216.7 443.1 L 220.3 433.8 L 221.8 424.0 L 221.6 413.4 L 220.1 402.1 L 218.2 390.3 L 216.8 378.2 L 216.6 366.3 L 218.5 355.1 L 222.7 345.0 L 229.4 336.3 L 238.2 329.0 L 248.5 323.2 L 259.7 318.4 L 270.9 314.1 L 281.4 309.8 L 290.7 304.7 L 298.5 298.5 L 304.7 290.7 L 309.8 281.4 L 314.1 270.9 L 318.4 259.7 L 323.2 248.5 L 329.0 238.2 L 336.3 229.4 L 345.0 222.7 L 355.1 218.5 L 366.3 216.6 L 378.2 216.8 L 390.3 218.2 L 402.1 220.1 L 413.4 221.6 L 424.0 221.8 L 433.8 220.3 L 443.1 216.7 L 452.2 211.2 L 461.2 204.3 L 470.5 196.7 L 480.2 189.4 L 490.5 183.4 L 501.1 179.4 Z" fill="url(#rp-cookie)" stroke="#9ccfd8" stroke-opacity="0.16" stroke-width="2.5"/>
+
+    <!-- Original Skwir squirrel silhouette, Expressive-styled in Rosé Pine -->
+    <g transform="translate(178 176) scale(8.35)" filter="url(#figure-shadow)">
+      <!-- Fluffy Tail (Iris -> Love) -->
       <path
-        d="M 118 408 Q 225 565 338 742 Q 418 618 486 508"
+        d="M40 70C22 71 8 60 8 44 8 32 15 26 21 20 26 15 25 9 19 7 28 3 39 9 38 20 37 29 29 34 29 44 29 54 35 61 43 63Z"
+        fill="url(#rp-tail)"
+      />
+      <!-- Expressive Yoin-inspired inner luminous spine line on the tail -->
+      <path
+        d="M27 11.5 C31.5 14 32 20 27.5 26 C21.5 33 17.5 38 18 46.5 C18.5 55.5 25 62.5 34.5 64.8"
         fill="none"
-        stroke="url(#ribbon-crimson)"
-        stroke-width="196"
+        stroke="#f4f2fc"
+        stroke-width="1.35"
         stroke-linecap="round"
+        opacity="0.72"
+      />
+
+      <!-- Ear (Text -> Rose) -->
+      <path
+        d="M44 20C44 13 46 8 49 5 52 9 55 13 56 16Z"
+        fill="url(#rp-body)"
+      />
+      <!-- Subtle Rose inner-ear accent -->
+      <path
+        d="M47.2 16.2 C47.3 12.6 48.2 10.2 49.4 8.8 C50.8 10.8 52.1 12.8 52.6 14.5 Z"
+        fill="#eb6f92"
+        opacity="0.62"
+      />
+
+      <!-- Squirrel Body (Text -> Rose with deep Rosé Pine Base separation stroke) -->
+      <path
+        d="M42 72C32 72 27 64 28 54 29 45 35 40 40 36 38 30 38 22 44 17 50 12 60 12 65 17 68 20 72 25 73 28 74 31 70 35 64 37 62 44 63 52 60 60 57 67 51 72 42 72Z"
+        fill="url(#rp-body)"
+        stroke="#191724"
+        stroke-width="3.2"
         stroke-linejoin="round"
       />
-      <!-- Yoin signature crisp white geometric spine -->
-      <path
-        d="M 118 408 Q 225 565 338 742 Q 418 618 486 508"
-        fill="none"
-        stroke="#FFFFFF"
-        stroke-width="10"
-        stroke-linecap="round"
-        stroke-linejoin="miter"
-        stroke-miterlimit="10"
-        opacity="0.96"
-      />
-    </g>
 
-    <!-- LAYER 2: Right Wing Ribbon (Royal Cobalt-Indigo) -->
-    <g filter="url(#ribbon-depth)">
-      <path
-        d="M 538 508 Q 606 618 686 742 Q 799 565 906 408"
-        fill="none"
-        stroke="url(#ribbon-cobalt)"
-        stroke-width="196"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      />
-      <!-- Yoin signature crisp white geometric spine -->
-      <path
-        d="M 538 508 Q 606 618 686 742 Q 799 565 906 408"
-        fill="none"
-        stroke="#FFFFFF"
-        stroke-width="10"
-        stroke-linecap="round"
-        stroke-linejoin="miter"
-        stroke-miterlimit="10"
-        opacity="0.96"
-      />
-    </g>
+      <!-- Eye (Rosé Pine Base + tiny Foam glint) -->
+      <circle cx="58" cy="25" r="3.2" fill="#191724"/>
+      <circle cx="59.1" cy="23.9" r="0.95" fill="#9ccfd8"/>
 
-    <!-- LAYER 3: Top Interlocking Wolf-Ear Crest (Electric Violet) -->
-    <g filter="url(#ribbon-depth)">
-      <path
-        d="M 220 264 Q 372 308 512 456 Q 652 308 804 264"
-        fill="none"
-        stroke="url(#ribbon-violet)"
-        stroke-width="184"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      />
-      <!-- Yoin signature crisp white geometric spine -->
-      <path
-        d="M 220 264 Q 372 308 512 456 Q 652 308 804 264"
-        fill="none"
-        stroke="#FFFFFF"
-        stroke-width="10"
-        stroke-linecap="round"
-        stroke-linejoin="miter"
-        stroke-miterlimit="10"
-        opacity="0.98"
-      />
-    </g>
-
-    <!-- LAYER 4: Luminous Pearl Core ("Perl") nested in the W-nexus -->
-    <g filter="url(#pearl-glow)">
-      <circle cx="512" cy="708" r="54" fill="url(#pearl-fill)"/>
-      <!-- Crisp specular dot on pearl -->
-      <circle cx="495" cy="691" r="14" fill="#FFFFFF" opacity="0.92"/>
+      <!-- Acorn / Pearl (Rosé Pine Gold -> Love with soft glow) -->
+      <g filter="url(#gold-glow)">
+        <ellipse cx="66" cy="50" rx="5.2" ry="6.2" fill="url(#rp-gold-pearl)" stroke="#191724" stroke-width="2.4"/>
+        <circle cx="64.5" cy="47.8" r="1.4" fill="#fffaf3" opacity="0.88"/>
+      </g>
     </g>
   </g>
 
-  <!-- Subtle macOS inner glass rim stroke -->
-  <rect x="101.5" y="101.5" width="821" height="821" rx="184.5" ry="184.5" fill="none" stroke="url(#rim-sheen)" stroke-width="3"/>
+  <!-- Crisp macOS inner rim stroke -->
+  <rect x="101.5" y="101.5" width="821" height="821" rx="184.5" ry="184.5" fill="none" stroke="url(#rp-rim)" stroke-width="3"/>
 </svg>

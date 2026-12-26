@@ -15,5 +15,7 @@ cp "$1" "$app/Frameworks/libvenire_skwir_view.dylib"
 for mode in --texture --direct; do
   export FREYA_HOME="$(mktemp -d "$PWD/build/skwir/smoke.XXXXXXXX")"
   mkdir -p "$FREYA_HOME/books"
-  SKWIR_SKIP_SHELL_ENV=1 "$app/MacOS/probe" "$mode"
+  HOME="$FREYA_HOME" CFFIXED_USER_HOME="$FREYA_HOME" \
+    XDG_CONFIG_HOME="$FREYA_HOME/config" XDG_CACHE_HOME="$FREYA_HOME/cache" \
+    XDG_DATA_HOME="$FREYA_HOME/data" SKWIR_SKIP_SHELL_ENV=1 "$app/MacOS/probe" "$mode"
 done

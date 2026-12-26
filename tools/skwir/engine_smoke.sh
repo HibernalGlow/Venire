@@ -29,21 +29,28 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_gpui_host:
+    path: ../../../flutter/packages/flutter_gpui_host
   material_ui: ^1.11.1
 flutter:
   uses-material-design: true
 YAML
 flutter pub get --offline
 ln -sfn "$work/build/flutter_assets" "$app/Resources/flutter_assets"
+run_probe() {
+  HOME="$FREYA_HOME" CFFIXED_USER_HOME="$FREYA_HOME" \
+    XDG_CONFIG_HOME="$FREYA_HOME/config" XDG_CACHE_HOME="$FREYA_HOME/cache" \
+    XDG_DATA_HOME="$FREYA_HOME/data" SKWIR_SKIP_SHELL_ENV=1 "$app/MacOS/probe" "$@"
+}
 for mode in texture direct; do
   echo "Testing $mode"
   args=(--no-pub)
   if [[ "$mode" == direct ]]; then args+=(--dart-define=VENIRE_SKWIR_DIRECT=true); fi
   flutter build bundle --debug --target-platform=darwin "${args[@]}"
   export FREYA_HOME="$(mktemp -d "$work/home.XXXXXXXX")"
-  mkdir -p "$FREYA_HOME/books"
-  SKWIR_SKIP_SHELL_ENV=1 "$app/MacOS/probe" "--$mode"
+  mkdir -p "$FREYA_HOME/books" "$FREYA_HOME/Library/Caches"
+  run_probe "--$mode"
 done
 if [[ "${2:-}" == "--exit-live" ]]; then
-  SKWIR_SKIP_SHELL_ENV=1 "$app/MacOS/probe" --direct --exit-live
+  run_probe --direct --exit-live
 fi
