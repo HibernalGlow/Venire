@@ -44,7 +44,20 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
           listenable: _controlsState,
           builder: (context, _) =>
               mounted && widget.active && identical(_controller, controller)
-              ? _buildVideoControls(embedded: embedded, visible: visible)
+              ? VenireActionGlowScope(
+                  // The reader hosts these controls outside the video subtree.
+                  signal:
+                      _isPlaybackActive &&
+                          !widget.reduceMotion &&
+                          !widget.settings.reduceMotion &&
+                          VenireMotionScope.of(context).enableActionGlow
+                      ? _glowSignal
+                      : null,
+                  child: _buildVideoControls(
+                    embedded: embedded,
+                    visible: visible,
+                  ),
+                )
               : const SizedBox.shrink(),
         ),
       ),
@@ -149,9 +162,8 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
   }
 
   void _showFeedback(String message) {
-    ScaffoldMessenger.maybeOf(
-      context,
-    )?.showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _downloadVideo(Future<String?> Function() download) async {
@@ -287,65 +299,76 @@ extension _VideoPageControlsPart on _VideoPageSurfaceState {
                   _pinned ||
                   _panelsOpen.value;
               _publishBottomControls(showControls);
-              return Stack(
-                fit: StackFit.expand,
-                children: <Widget>[
-                  if (!_pip) videoBody!,
-                  if (snapshot.phase != VideoEnginePhase.failed &&
-                      (snapshot.buffering ||
-                          (snapshot.phase == VideoEnginePhase.prerolling &&
-                              snapshot.duration <= Duration.zero)))
-                    IgnorePointer(
-                      child: Center(
-                        child: VenireExpressiveThemeBridge(
-                          child: M3ELoadingIndicator(
-                            key: const ValueKey('video-buffering-indicator'),
-                            color: colors.primary,
-                            semanticLabel: _effectiveLabels.buffering,
+              return VenireActionGlowLayer(
+                signal: _glowSignal,
+                enabled: _isPlaybackActive && !reduceMotion,
+                placement: VenireActionGlowPlacement.foreground,
+                isPlaying: snapshot.playing,
+                pulseKey: VenireTransportPulseKey(
+                  songId: snapshot.currentItem?.id ?? widget.target.progressKey,
+                  isPlaying: snapshot.playing,
+                  queueIndex: snapshot.currentPlaylistIndex,
+                ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: <Widget>[
+                    if (!_pip) videoBody!,
+                    if (snapshot.phase != VideoEnginePhase.failed &&
+                        (snapshot.buffering ||
+                            (snapshot.phase == VideoEnginePhase.prerolling &&
+                                snapshot.duration <= Duration.zero)))
+                      IgnorePointer(
+                        child: Center(
+                          child: VenireExpressiveThemeBridge(
+                            child: M3ELoadingIndicator(
+                              key: const ValueKey('video-buffering-indicator'),
+                              color: colors.primary,
+                              semanticLabel: _effectiveLabels.buffering,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  if (snapshot.phase == VideoEnginePhase.failed)
-                    _buildPlaybackErrorView(
-                      context,
-                      message: _effectiveLabels.cannotPlay,
-                      detail: snapshot.failureReason,
-                    ),
-                  if (_bottomControlsScope?.enabled != true)
-                    Positioned(
-                      left: widget.compactControls ? 8 : 12,
-                      right: widget.compactControls ? 8 : 12,
-                      bottom: widget.compactControls ? 8 : 12,
-                      child: IgnorePointer(
-                        ignoring: !showControls,
-                        child: ExcludeFocus(
-                          excluding: !showControls,
-                          child: AnimatedOpacity(
-                            key: const ValueKey('video-controls-visibility'),
-                            opacity: showControls ? 1 : 0,
-                            duration: reduceMotion
-                                ? Duration.zero
-                                : const Duration(milliseconds: 200),
-                            curve: Curves.easeOutCubic,
-                            child: Align(
-                              alignment: Alignment.bottomCenter,
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 1080,
-                                ),
-                                child: _buildVideoControls(
-                                  embedded: false,
-                                  visible: showControls,
+                    if (snapshot.phase == VideoEnginePhase.failed)
+                      _buildPlaybackErrorView(
+                        context,
+                        message: _effectiveLabels.cannotPlay,
+                        detail: snapshot.failureReason,
+                      ),
+                    if (_bottomControlsScope?.enabled != true)
+                      Positioned(
+                        left: widget.compactControls ? 8 : 12,
+                        right: widget.compactControls ? 8 : 12,
+                        bottom: widget.compactControls ? 8 : 12,
+                        child: IgnorePointer(
+                          ignoring: !showControls,
+                          child: ExcludeFocus(
+                            excluding: !showControls,
+                            child: AnimatedOpacity(
+                              key: const ValueKey('video-controls-visibility'),
+                              opacity: showControls ? 1 : 0,
+                              duration: reduceMotion
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 200),
+                              curve: Curves.easeOutCubic,
+                              child: Align(
+                                alignment: Alignment.bottomCenter,
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 1080,
+                                  ),
+                                  child: _buildVideoControls(
+                                    embedded: false,
+                                    visible: showControls,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  if (_pip) videoBody!,
-                ],
+                    if (_pip) videoBody!,
+                  ],
+                ),
               );
             },
           ),

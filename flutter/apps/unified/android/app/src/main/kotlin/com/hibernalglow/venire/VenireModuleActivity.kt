@@ -31,7 +31,12 @@ abstract class VenireModuleActivity : FlutterActivity() {
     private var ptiloRefreshRateHost: PtiloRefreshRateHost? = null
 
     override fun provideFlutterEngine(context: Context): FlutterEngine {
-        return venireApp.createModuleEngine(context, entryModuleId)
+        val engine = venireApp.createModuleEngine(context, entryModuleId)
+        // FlutterEngineGroup starts the Dart entrypoint before FlutterActivity calls
+        // configureFlutterEngine. Install storage methods as soon as the engine is
+        // returned so startup-time calls cannot race host configuration.
+        freyaStorageBridge.attachTo(engine)
+        return engine
     }
 
     override fun shouldDestroyEngineWithHost(): Boolean = true
@@ -46,9 +51,8 @@ abstract class VenireModuleActivity : FlutterActivity() {
         ptiloRefreshRateHost = PtiloRefreshRateHost(this, flutterEngine.dartExecutor.binaryMessenger)
         venireApp.ptiloBridgeHost.attachTo(flutterEngine)
         rossiFilePicker.attachTo(flutterEngine)
-        freyaStorageBridge.attachTo(flutterEngine)
         PtiloFileOpenHost(this).attachTo(flutterEngine)
-        MlKitTranslationHost().attachTo(flutterEngine)
+        MlKitTranslationHost(applicationContext).attachTo(flutterEngine)
         venireApp.freyaStoreHost.attachTo(flutterEngine)
         val channel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -98,6 +102,9 @@ abstract class VenireModuleActivity : FlutterActivity() {
             }
         }
         venireApp.registerModuleWindow(moduleId, this, channel)
+        // Reassert after every other host registration so this channel remains
+        // owned by FreyaStorageBridge on the engine used by this Activity.
+        freyaStorageBridge.attachTo(flutterEngine)
     }
 
     @Deprecated("Flutter embedding still routes picker results through onActivityResult")

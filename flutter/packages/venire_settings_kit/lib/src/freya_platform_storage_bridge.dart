@@ -103,6 +103,30 @@ class FreyaPlatformStorageBridge {
     return ok == true;
   }
 
+  /// Creates the public Download subdirectory through MediaStore, without storage permission prompts.
+  Future<String?> ensureMediaStoreDirectory(String relativePath) async =>
+      (await prepareMediaStoreDirectory(relativePath))?.relativePath;
+
+  /// Returns a filesystem path only when the host verified direct file access.
+  Future<({String relativePath, String? writablePath})?>
+  prepareMediaStoreDirectory(String relativePath) async {
+    if (!_isAndroid) return null;
+    final raw = await _channel.invokeMethod<Map<Object?, Object?>>(
+      'ensureMediaStoreDirectory',
+      {'relativePath': relativePath},
+    );
+    final created = raw?['relativePath'] as String?;
+    if (created == null || created.isEmpty) return null;
+    final path = raw?['writablePath'] as String?;
+    return (
+      relativePath: created,
+      writablePath:
+          path != null && path.startsWith('/') && path.endsWith('/$created')
+          ? path
+          : null,
+    );
+  }
+
   /// Atomically publishes a private staged file to Android MediaStore
   /// (`Pictures/Freya/<app>`, `Movies/Freya/<app>`, or `Download/Freya/<app>`).
   Future<FreyaMediaStorePublishResult?> publishToMediaStore({

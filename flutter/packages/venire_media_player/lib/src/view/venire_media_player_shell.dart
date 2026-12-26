@@ -41,6 +41,7 @@ class VenireMediaPlayerShell extends StatefulWidget {
     this.animateWave = true,
     this.enableZoomPan = true,
     this.initialPinned = false,
+    this.initialQuickTuningOpen = false,
   });
 
   final ReaderVideoController controller;
@@ -63,6 +64,7 @@ class VenireMediaPlayerShell extends StatefulWidget {
   final bool animateWave;
   final bool enableZoomPan;
   final bool initialPinned;
+  final bool initialQuickTuningOpen;
 
   @override
   State<VenireMediaPlayerShell> createState() => _VenireMediaPlayerShellState();
@@ -73,15 +75,18 @@ class _VenireMediaPlayerShellState extends State<VenireMediaPlayerShell> {
   final TransformationController _transformController =
       TransformationController();
   final FocusNode _focusNode = FocusNode();
+  final VenireActionGlowSignal _glowSignal = VenireActionGlowSignal();
 
   int _selectedDestination = 0;
   late bool _pinned = widget.initialPinned;
+  late bool _quickTuningOpen = widget.initialQuickTuningOpen;
 
   @override
   void dispose() {
     _panelsOpen.dispose();
     _transformController.dispose();
     _focusNode.dispose();
+    _glowSignal.dispose();
     super.dispose();
   }
 
@@ -171,105 +176,165 @@ class _VenireMediaPlayerShellState extends State<VenireMediaPlayerShell> {
                         onRemove: widget.onRemoveHistory,
                         onClear: widget.onClearHistory,
                       ),
-                      _ => Column(
-                        children: <Widget>[
-                          if (currentTitle.isNotEmpty)
+                      _ => VenireActionGlowLayer(
+                        signal: _glowSignal,
+                        enabled: !effectiveReduceMotion,
+                        placement: VenireActionGlowPlacement.foreground,
+                        isPlaying: snapshot.playing,
+                        pulseKey: VenireTransportPulseKey(
+                          songId: snapshot.currentItem?.id ?? currentTitle,
+                          isPlaying: snapshot.playing,
+                          queueIndex: snapshot.currentPlaylistIndex,
+                        ),
+                        child: Column(
+                          children: <Widget>[
                             Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                16,
-                                8,
-                                16,
-                                4,
-                              ),
+                              padding: const EdgeInsets.fromLTRB(16, 8, 12, 4),
                               child: Row(
                                 children: <Widget>[
                                   if (snapshot.playlist.length > 1)
-                                    M3EIconButton(
-                                      tooltip: labels.previousItem,
-                                      semanticLabel: labels.previousItem,
-                                      variant: M3EIconButtonVariant.standard,
-                                      size: M3EIconButtonSize.sm,
-                                      icon: const GlyphIcon(AppGlyphs.skipPrevious),
-                                      onPressed: snapshot.hasPreviousItem
-                                          ? () => widget.controller
-                                                .previousPlaylistItem()
-                                          : null,
+                                    VenireActionGlowTrigger(
+                                      enabled: snapshot.hasPreviousItem,
+                                      transportTapKind:
+                                          VenireTransportTapKind.skipPrevious,
+                                      tapDotsLean: -1,
+                                      child: M3EIconButton(
+                                        tooltip: labels.previousItem,
+                                        semanticLabel: labels.previousItem,
+                                        variant: M3EIconButtonVariant.standard,
+                                        size: M3EIconButtonSize.sm,
+                                        icon: const GlyphIcon(
+                                          AppGlyphs.skipPrevious,
+                                        ),
+                                        onPressed: snapshot.hasPreviousItem
+                                            ? () => widget.controller
+                                                  .previousPlaylistItem()
+                                            : null,
+                                      ),
                                     ),
                                   Expanded(
-                                    child: Text(
-                                      currentTitle,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.titleMedium,
-                                    ),
+                                    child: currentTitle.isEmpty
+                                        ? const SizedBox.shrink()
+                                        : Text(
+                                            currentTitle,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.titleMedium,
+                                          ),
                                   ),
                                   if (snapshot.playlist.length > 1)
-                                    M3EIconButton(
-                                      tooltip: labels.nextItem,
-                                      semanticLabel: labels.nextItem,
-                                      variant: M3EIconButtonVariant.standard,
-                                      size: M3EIconButtonSize.sm,
-                                      icon: const GlyphIcon(AppGlyphs.skipNext),
-                                      onPressed: snapshot.hasNextItem
-                                          ? () => widget.controller
-                                                .nextPlaylistItem()
-                                          : null,
+                                    VenireActionGlowTrigger(
+                                      enabled: snapshot.hasNextItem,
+                                      transportTapKind:
+                                          VenireTransportTapKind.skipNext,
+                                      tapDotsLean: 1,
+                                      child: M3EIconButton(
+                                        tooltip: labels.nextItem,
+                                        semanticLabel: labels.nextItem,
+                                        variant: M3EIconButtonVariant.standard,
+                                        size: M3EIconButtonSize.sm,
+                                        icon: const GlyphIcon(AppGlyphs.skipNext),
+                                        onPressed: snapshot.hasNextItem
+                                            ? () => widget.controller
+                                                  .nextPlaylistItem()
+                                            : null,
+                                      ),
                                     ),
+                                  VenireActionGlowTrigger(
+                                    glowKind: VenireActionGlowKind.coverHold,
+                                    child: M3EIconButton(
+                                      key: const ValueKey(
+                                        'venire_media_quick_tuning_toggle',
+                                      ),
+                                      tooltip: labels.playbackRate,
+                                      semanticLabel: labels.playbackRate,
+                                      variant: _quickTuningOpen
+                                          ? M3EIconButtonVariant.filled
+                                          : M3EIconButtonVariant.tonal,
+                                      size: M3EIconButtonSize.sm,
+                                      icon: const GlyphIcon(AppGlyphs.settings),
+                                      onPressed: () => setState(
+                                        () => _quickTuningOpen =
+                                            !_quickTuningOpen,
+                                      ),
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
-                          Expanded(
-                            child: Center(
-                              child: widget.enableZoomPan
-                                  ? InteractiveViewer(
-                                      transformationController:
-                                          _transformController,
-                                      minScale: 1.0,
-                                      maxScale: 4.0,
-                                      child: Builder(
-                                        builder: widget.stageBuilder,
-                                      ),
-                                    )
-                                  : Builder(builder: widget.stageBuilder),
+                            Expanded(
+                              child: VenireNonModalSideDrawer(
+                                isOpen: _quickTuningOpen,
+                                drawerWidth: 360,
+                                variant: VenireNonModalSideDrawerVariant
+                                    .landscapeSplit,
+                                onDismiss: () =>
+                                    setState(() => _quickTuningOpen = false),
+                                drawer: _PlayerQuickTuningDrawer(
+                                  snapshot: snapshot,
+                                  labels: labels,
+                                  onRateChanged: (rate) => unawaited(
+                                    widget.controller.setPlaybackRate(rate),
+                                  ),
+                                  onVolumeChanged: (vol) => unawaited(
+                                    widget.controller.setVolume(vol / 100.0),
+                                  ),
+                                  onClose: () =>
+                                      setState(() => _quickTuningOpen = false),
+                                ),
+                                child: Center(
+                                  child: widget.enableZoomPan
+                                      ? InteractiveViewer(
+                                          transformationController:
+                                              _transformController,
+                                          minScale: 1.0,
+                                          maxScale: 4.0,
+                                          child: Builder(
+                                            builder: widget.stageBuilder,
+                                          ),
+                                        )
+                                      : Builder(builder: widget.stageBuilder),
+                                ),
+                              ),
                             ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-                            child: VideoControlOverlay(
-                              snapshot: snapshot,
-                              controller: widget.controller,
-                              labels: labels,
-                              pinned: _pinned,
-                              panelsOpen: _panelsOpen,
-                              waveform: widget.waveform,
-                              framePreview: widget.framePreview,
-                              filter: widget.filter,
-                              onFilterChanged: widget.onFilterChanged,
-                              subtitleStyle: widget.subtitleStyle,
-                              onSubtitleStyleChanged:
-                                  widget.onSubtitleStyleChanged,
-                              onScreenshot: widget.onScreenshot,
-                              onFullscreen: () {
-                                widget.controller.toggleFullscreen();
-                                widget.onToggleFullscreen?.call();
-                              },
-                              onTogglePip: widget.onTogglePip,
-                              onOpenInfo: () => showVideoInfoSheet(
-                                context,
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+                              child: VideoControlOverlay(
+                                snapshot: snapshot,
                                 controller: widget.controller,
                                 labels: labels,
+                                pinned: _pinned,
+                                panelsOpen: _panelsOpen,
+                                waveform: widget.waveform,
+                                framePreview: widget.framePreview,
+                                filter: widget.filter,
+                                onFilterChanged: widget.onFilterChanged,
+                                subtitleStyle: widget.subtitleStyle,
+                                onSubtitleStyleChanged:
+                                    widget.onSubtitleStyleChanged,
+                                onScreenshot: widget.onScreenshot,
+                                onFullscreen: () {
+                                  widget.controller.toggleFullscreen();
+                                  widget.onToggleFullscreen?.call();
+                                },
+                                onTogglePip: widget.onTogglePip,
+                                onOpenInfo: () => showVideoInfoSheet(
+                                  context,
+                                  controller: widget.controller,
+                                  labels: labels,
+                                ),
+                                onOpenPlaylist: () =>
+                                    setState(() => _selectedDestination = 1),
+                                onOpenHistory: () =>
+                                    setState(() => _selectedDestination = 2),
+                                onTogglePin: () =>
+                                    setState(() => _pinned = !_pinned),
+                                reduceMotion: effectiveReduceMotion,
+                                animateWave: widget.animateWave,
                               ),
-                              onOpenPlaylist: () =>
-                                  setState(() => _selectedDestination = 1),
-                              onOpenHistory: () =>
-                                  setState(() => _selectedDestination = 2),
-                              onTogglePin: () =>
-                                  setState(() => _pinned = !_pinned),
-                              reduceMotion: effectiveReduceMotion,
-                              animateWave: widget.animateWave,
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     },
                   ),
@@ -302,6 +367,97 @@ class _VenireMediaPlayerShellState extends State<VenireMediaPlayerShell> {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+class _PlayerQuickTuningDrawer extends StatelessWidget {
+  const _PlayerQuickTuningDrawer({
+    required this.snapshot,
+    required this.labels,
+    required this.onRateChanged,
+    required this.onVolumeChanged,
+    required this.onClose,
+  });
+
+  final ReaderVideoSnapshot snapshot;
+  final VideoLabels labels;
+  final ValueChanged<double> onRateChanged;
+  final ValueChanged<int> onVolumeChanged;
+  final VoidCallback onClose;
+
+  static const _rateStops = <double>[0.5, 1.0, 1.25, 1.5, 2.0, 3.0];
+  static const _volumeStops = <int>[0, 25, 50, 75, 100];
+
+  static double _closestRate(double value) => _rateStops.reduce(
+    (a, b) => (a - value).abs() <= (b - value).abs() ? a : b,
+  );
+
+  static int _closestVolume(int value) => _volumeStops.reduce(
+    (a, b) => (a - value).abs() <= (b - value).abs() ? a : b,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final selectedRate = _closestRate(snapshot.playbackRate);
+    final selectedVolume = _closestVolume((snapshot.volume * 100).round());
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  labels.playbackRate,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              M3EIconButton(
+                key: const ValueKey('venire_media_quick_tuning_close'),
+                variant: M3EIconButtonVariant.standard,
+                size: M3EIconButtonSize.sm,
+                icon: const GlyphIcon(AppGlyphs.close),
+                onPressed: onClose,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          VenireMetaphorSegmentedSlider<double, int>(
+            title: labels.speed,
+            variant: VenireMetaphorVariant.morphTrail,
+            selectedValue: selectedRate,
+            stops: const [
+              VenireMetaphorStop(value: 0.5, label: '0.5x', headline: '0.5', subtitle: 'x'),
+              VenireMetaphorStop(value: 1.0, label: '1.0x', headline: '1.0', subtitle: 'x'),
+              VenireMetaphorStop(value: 1.25, label: '1.25x', headline: '1.25', subtitle: 'x'),
+              VenireMetaphorStop(value: 1.5, label: '1.5x', headline: '1.5', subtitle: 'x'),
+              VenireMetaphorStop(value: 2.0, label: '2.0x', headline: '2.0', subtitle: 'x'),
+              VenireMetaphorStop(value: 3.0, label: '3.0x', headline: '3.0', subtitle: 'x'),
+            ],
+            onChanged: onRateChanged,
+          ),
+          const SizedBox(height: 14),
+          VenireMetaphorSegmentedSlider<int, int>(
+            title: labels.volume,
+            variant: VenireMetaphorVariant.dotMatrixDensity,
+            selectedValue: selectedVolume,
+            stops: const [
+              VenireMetaphorStop(value: 0, label: '0%', headline: '0', subtitle: '%'),
+              VenireMetaphorStop(value: 25, label: '25%', headline: '25', subtitle: '%'),
+              VenireMetaphorStop(value: 50, label: '50%', headline: '50', subtitle: '%'),
+              VenireMetaphorStop(value: 75, label: '75%', headline: '75', subtitle: '%'),
+              VenireMetaphorStop(value: 100, label: '100%', headline: '100', subtitle: '%'),
+            ],
+            onChanged: onVolumeChanged,
+          ),
+        ],
       ),
     );
   }

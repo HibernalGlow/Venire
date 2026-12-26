@@ -287,6 +287,42 @@ class _ProgressBar extends StatelessWidget {
     final currentText = formatVideoTime(snapshot.currentTime);
     final totalText = formatVideoTime(snapshot.duration);
 
+    final ambient = VenireMotionScope.of(context).enableActionGlowAmbient;
+    void scrubGlow(Offset position, {bool release = false}) {
+      final signal = context.venireActionGlow;
+      if (signal == null || !enabled || reduceMotion) return;
+      if (release) {
+        if (signal.glowHold.value?.kind == VenireGlowHoldKind.scrub) {
+          signal.glowHold.value = null;
+        }
+        signal.recordSeek();
+      } else if (!ambient) {
+        return;
+      }
+      final box = context.findRenderObject() as RenderBox?;
+      if (box == null || !box.attached || !box.hasSize) return;
+      final bar = MatrixUtils.transformRect(
+        box.getTransformTo(null),
+        Offset.zero & box.size,
+      );
+      final point = Offset(
+        position.dx.clamp(bar.left, bar.right),
+        bar.center.dy,
+      );
+      if (release) {
+        signal.fireGlow(
+          VenireActionGlowKind.seekRelease,
+          Rect.fromCircle(center: point, radius: 1),
+        );
+      } else {
+        signal.glowHold.value = VenireGlowHold(
+          kind: VenireGlowHoldKind.scrub,
+          pointRoot: point,
+          barRoot: bar,
+        );
+      }
+    }
+
     return Stack(
       alignment: Alignment.center,
       children: <Widget>[
@@ -384,17 +420,24 @@ class _ProgressBar extends StatelessWidget {
         ),
         Listener(
           behavior: HitTestBehavior.translucent,
-          onPointerDown: (_) {
+          onPointerDown: (e) {
             onScrubStart();
             onScrubChanged?.call(true);
+            scrubGlow(e.position);
           },
-          onPointerUp: (_) {
+          onPointerMove: (e) => scrubGlow(e.position),
+          onPointerUp: (e) {
             scheduleMicrotask(onScrubEnd);
             onScrubChanged?.call(false);
+            scrubGlow(e.position, release: true);
           },
           onPointerCancel: (_) {
             onScrubCancel();
             onScrubChanged?.call(false);
+            final signal = VenireActionGlowScope.maybeOf(context);
+            if (signal?.glowHold.value?.kind == VenireGlowHoldKind.scrub) {
+              signal?.glowHold.value = null;
+            }
           },
           child: useWavy
               ? M3ESlider.wavy(

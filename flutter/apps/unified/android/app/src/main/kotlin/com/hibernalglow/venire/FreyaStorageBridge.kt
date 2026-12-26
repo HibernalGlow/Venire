@@ -54,6 +54,20 @@ class FreyaStorageBridge(private val activity: Activity) {
                             result.success(hasPersistedSafPermission(treeUri))
                         }
                     }
+                    "ensureMediaStoreDirectory" -> {
+                        val relativePath = call.argument<String>("relativePath") ?: "Download/Freya/ptilo"
+                        ioExecutor.execute {
+                            try {
+                                val resultMap = ensureMediaStoreDirectory(relativePath)
+                                activity.runOnUiThread { result.success(resultMap) }
+                            } catch (t: Throwable) {
+                                Log.e(TAG, "ensureMediaStoreDirectory failed", t)
+                                activity.runOnUiThread {
+                                    result.error("MEDIASTORE_DIRECTORY_ERROR", t.message ?: t::class.simpleName, null)
+                                }
+                            }
+                        }
+                    }
                     "publishToMediaStore" -> {
                         val stagedPath = call.argument<String>("stagedPath")
                         val collection = call.argument<String>("collection") ?: "downloads"
@@ -169,10 +183,12 @@ class FreyaStorageBridge(private val activity: Activity) {
                 masked
             }
         }
-        runCatching {
+        try {
             activity.contentResolver.takePersistableUriPermission(treeUri, takeFlags)
-        }.onFailure { err ->
-            Log.w(TAG, "takePersistableUriPermission failed for $treeUri", err)
+        } catch (err: SecurityException) {
+            Log.e(TAG, "takePersistableUriPermission failed for $treeUri", err)
+            result?.error("SAF_PERSIST_PERMISSION_FAILED", err.message, treeUri.toString())
+            return true
         }
         val docId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull()
         val displayName = docId?.let { id ->
@@ -283,6 +299,58 @@ class FreyaStorageBridge(private val activity: Activity) {
             "bytesWritten" to written,
             "relativePath" to normalizedRel,
         )
+    }
+
+    private fun ensureMediaStoreDirectory(relativePath: String): Map<String, Any?> {
+        val normalized = relativePath.trim().trim('/').split('/')
+            .filter { it.isNotBlank() && it != "." && it != ".." }
+            .joinToString("/")
+        require(normalized.startsWith("Download/")) { "Only the public Download directory is supported" }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            @Suppress("DEPRECATION")
+            val directory = File(Environment.getExternalStorageDirectory(), normalized)
+            if (!directory.exists() && !directory.mkdirs()) {
+                throw IllegalStateException("Cannot create ${directory.absolutePath}")
+            }
+            if (!directory.isDirectory) throw IllegalStateException("${directory.absolutePath} is not a directory")
+            return directoryResult(normalized)
+        }
+        val resolver = activity.contentResolver
+        val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, ".freya-directory-check")
+            put(MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "$normalized/")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val probe = resolver.insert(collection, values)
+            ?: throw IllegalStateException("MediaStore could not create $normalized")
+        resolver.delete(probe, null, null)
+        return directoryResult(normalized)
+    }
+
+    // A successful MediaStore insert does not imply permission to copy by path.
+    // Only expose a migration target after a direct write and rename succeeded.
+    @Suppress("DEPRECATION")
+    private fun directoryResult(relativePath: String): Map<String, Any?> {
+        val directory = File(Environment.getExternalStorageDirectory(), relativePath)
+        val path = try {
+            val probe = File.createTempFile(".freya-migration-", ".tmp", directory)
+            val renamed = File(directory, probe.name + ".ready")
+            var moved = false
+            try {
+                probe.writeBytes(byteArrayOf(1))
+                moved = probe.renameTo(renamed)
+                if (moved && renamed.length() == 1L) directory.absolutePath else null
+            } finally {
+                (if (moved) renamed else probe).delete()
+            }
+        } catch (_: java.io.IOException) {
+            null
+        } catch (_: SecurityException) {
+            null
+        }
+        return mapOf("relativePath" to relativePath, "created" to true, "writablePath" to path)
     }
 
     private fun publishToSafTree(

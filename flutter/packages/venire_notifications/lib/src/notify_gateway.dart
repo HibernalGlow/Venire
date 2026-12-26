@@ -16,6 +16,7 @@ class VenireNotifyEvent {
     this.icon,
     this.actionLabel,
     this.onAction,
+    this.onDismiss,
     this.onMuteForSession,
     this.duration,
     this.userInitiated = false,
@@ -30,6 +31,7 @@ class VenireNotifyEvent {
   final IconData? icon;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final VoidCallback? onDismiss;
   final VoidCallback? onMuteForSession;
 
   /// `null` 表示跟随当前样式配置中的默认停留时长；`Duration.zero` 表示常驻。
@@ -52,6 +54,7 @@ class VenireNotifyEvent {
     icon: icon,
     actionLabel: actionLabel,
     onAction: onAction,
+    onDismiss: onDismiss,
     onMuteForSession: onMuteForSession,
     duration: duration,
     userInitiated: userInitiated,
@@ -202,6 +205,7 @@ class VenireNotifyGateway {
       icon: event.icon,
       actionLabel: event.actionLabel,
       onAction: event.onAction,
+      onDismiss: event.onDismiss,
       onMuteForSession: muteCallback,
       spec: _styleResolver(),
       durationOverride: event.duration,

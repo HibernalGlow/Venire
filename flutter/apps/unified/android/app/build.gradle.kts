@@ -150,7 +150,7 @@ android {
         getByName("profile").signingConfig = sharedSigning
         getByName("release") {
             signingConfig = sharedSigning
-            proguardFiles("proguard-ptilo-rust.pro")
+            proguardFiles("proguard-ptilo-rust.pro", "proguard-mlkit.pro")
         }
     }
 
@@ -324,6 +324,11 @@ val buildPtiloRust = tasks.register<Exec>("buildPtiloRust") {
     val script = ptiloRepo.file("tools/ptilo_native/build_android.sh").asFile
     inputs.file(script)
     // xsh is suspended. The Rust build has no Go inputs (ADR-0031).
+    for (crate in listOf("freya_core", "freya_download_core")) {
+        inputs.files(fileTree(ptiloRepo.dir("core/$crate")) {
+            include("src/**/*.rs", "Cargo.toml")
+        })
+    }
     inputs.files(fileTree(ptiloRepo.dir("core/venire_social_core")) {
         include("**/*.rs", "Cargo.toml")
     })

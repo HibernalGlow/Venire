@@ -16,6 +16,7 @@ class VenireActiveToast {
     this.icon,
     this.actionLabel,
     this.onAction,
+    this.onDismiss,
     this.onMuteForSession,
   });
 
@@ -26,6 +27,7 @@ class VenireActiveToast {
   final IconData? icon;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final VoidCallback? onDismiss;
   final VoidCallback? onMuteForSession;
   final VenireToastOverlaySpec spec;
 
@@ -55,6 +57,7 @@ class VenireToastOverlayController extends ChangeNotifier {
     IconData? icon,
     String? actionLabel,
     VoidCallback? onAction,
+    VoidCallback? onDismiss,
     VoidCallback? onMuteForSession,
     required VenireToastOverlaySpec spec,
     Duration? durationOverride,
@@ -83,6 +86,7 @@ class VenireToastOverlayController extends ChangeNotifier {
       icon: icon,
       actionLabel: actionLabel,
       onAction: onAction,
+      onDismiss: onDismiss,
       onMuteForSession: onMuteForSession,
       spec: effectiveSpec,
     );
@@ -118,6 +122,7 @@ class VenireToastOverlayController extends ChangeNotifier {
     if (toast.exiting) return;
     toast.exiting = true;
     toast.visible = false;
+    toast.onDismiss?.call();
     _notifySafe();
 
     final delay = toast.spec.animationDuration;

@@ -137,6 +137,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
   final ValueNotifier<(ReaderVideoSnapshot, Duration?)> _controlsState =
       ValueNotifier((ReaderVideoSnapshot.empty, null));
   final TransformationController _canvasTransform = TransformationController();
+  final VenireActionGlowSignal _glowSignal = VenireActionGlowSignal();
 
   int _generation = 0;
   Future<void>? _startup;
@@ -644,6 +645,7 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
     _controlsState.dispose();
     _canvasTransform.dispose();
     _activation.dispose();
+    _glowSignal.dispose();
     final controller = _controller;
     _releaseInactive();
     controller?.removeListener(_onPlaybackChanged);
@@ -753,7 +755,8 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
         return KeyEventResult.handled;
       }
     }
-    if (key == LogicalKeyboardKey.backspace && controller.canReturnFromFushiJump) {
+    if (key == LogicalKeyboardKey.backspace &&
+        controller.canReturnFromFushiJump) {
       unawaited(controller.returnFromFushiJump());
       _revealControls();
       return KeyEventResult.handled;
@@ -834,8 +837,15 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
               bottom: 0,
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
-                onTap: () {
+                onTapUp: (d) {
                   if (_activateOnly()) return;
+                  final at = d.globalPosition;
+                  context.venireActionGlow
+                    ?..recordSeek()
+                    ..fireGlow(
+                      VenireActionGlowKind.seekRelease,
+                      Rect.fromCircle(center: at, radius: 1),
+                    );
                   _controller?.seekBackward();
                   _revealControls();
                 },
@@ -848,8 +858,15 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
               bottom: 0,
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
-                onTap: () {
+                onTapUp: (d) {
                   if (_activateOnly()) return;
+                  final at = d.globalPosition;
+                  context.venireActionGlow
+                    ?..recordSeek()
+                    ..fireGlow(
+                      VenireActionGlowKind.seekRelease,
+                      Rect.fromCircle(center: at, radius: 1),
+                    );
                   _controller?.seekForward();
                   _revealControls();
                 },
@@ -862,8 +879,17 @@ class _VideoPageSurfaceState extends State<VideoPageSurface>
               bottom: 0,
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
-                onTap: () {
+                onTapUp: (d) {
                   if (_activateOnly()) return;
+                  final at = d.globalPosition;
+                  context.venireActionGlow?.recordTap(
+                    at,
+                    VenireTransportTapKind.playPause,
+                  );
+                  context.venireActionGlow?.recordTapDots(
+                    Rect.fromCircle(center: at, radius: 24),
+                    lean: 0,
+                  );
                   _controller?.togglePlay();
                   _revealControls();
                 },
