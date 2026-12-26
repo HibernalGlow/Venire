@@ -24,7 +24,7 @@
 ### 8.5 Venire 聚合规则
 - 根级只拥有跨模块集成、共享架构、共享数据契约（Freya）与统一产品体验；各独立维护的模块拥有自身功能与 UI 规格；共享契约只有一个权威来源，禁止在 Venire 复制模块完整规格。
 - 影响多模块的变更须同时更新相关模块规格与 Venire 集成规格；四层隔离与 modules 禁横向 import 红线不变；vendor 子模块遵循「先子后主」（ADR-0003）。
-- 面向外部上游（如 Skwir / Wulfperl）的定制能力优先以拓展或解耦补丁形式落地，不得直接改写上游工作树；所有补丁、修改文件与符号位置须同步登记到 Venire 与对应专属仓库的 OpenSpec（及 `UPSTREAM_PROVENANCE.json`）。
+- Skwir 在 HibernalGlow/skwir 的 venire 分支维护。同步 Venire 与 Wulfperl 的 OpenSpec 及 Wulfperl 的 UPSTREAM_PROVENANCE.json，登记 fork 版本、上游基线、文件、符号和验证命令。旧补丁名仅供迁移追溯。其他外部上游仍优先使用扩展或解耦补丁并记录边界。
 - 稳定 ID 单一注册表为 `openspec/ids.yaml`；`.design` 用点路径引用、不发明 ID 字段；真实截图证据只放既有 `docs/parity/screenshots/`，不新建第二套证据体系。
 
 ### 8.6 完成门禁（Completion gate）

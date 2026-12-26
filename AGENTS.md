@@ -7,7 +7,8 @@ Venire 项目工作时先读取仓库技能 [venire-dev](.agents/skills/venire-d
 - 遵守 `flutter/apps/` → `flutter/packages/` → `flutter/modules/` → `core/` / `core_jvm/` → `vendor/` 的分层。业务模块不得横向 import。共享 core 优先使用框架无关 Rust，同一能力只保留一份业务真源。
 - 不新增 Rossi/Ptilo 独立应用壳或源码副本。独立应用在各自子模块维护，Venire 应用由既有模块装配。
 - 修改 `vendor/` 子模块时遵守「先子后主」及 `venire` 分支隔离。不要覆盖现存改动、擅自切换或清理他人工作。
-- **上游解耦与拓展优先（硬规则）**：对 `skwir`、`rossi`、`ptilo` 等上游或外部依赖新增功能与修复问题时，**优先以独立拓展/插件、适配层或解耦补丁（如 `tools/skwir/*.patch`）形式实现**，只有在扩展点确实无法触达时才直接修改上游源码。所有新增功能与修改位置必须记录到 OpenSpec（含精确文件/函数边界与补丁清单），并同步到对应专属仓库（如 `Wulfperl`、`Rossi`、`Ptilo`），以保证与上游代码解耦、便于无冲突合并上游更新。
+- **Skwir 使用 fork**。插件、宿主适配和必要的源码修复统一维护在 Wulfperl 子模块 `vendor/skwir` 的 `HibernalGlow/skwir:venire`。优先独立插件，扩展点不足时直接改 fork。上游仅用于合并。禁止恢复下游补丁栈、生成源码副本或在构建缓存里开发。发布先推送 fork，再对齐 Wulfperl gitlink 和 Venire `tools/skwir/fork.lock`，在两仓 OpenSpec 与 Wulfperl 来源清单登记文件、函数和验证结果。
+- **其他上游解耦与拓展优先**。Rossi、Ptilo 等优先使用独立拓展、插件、适配层或解耦补丁，只有扩展点无法触达时才直接修改上游代码。精确文件、函数与补丁清单写入 OpenSpec，并同步到专属仓库。
 - Ptilo 新增后端逻辑进入 Rust core，通过生成绑定接入；不得在 Dart/Kotlin 适配层另建平行真源。UI 复用 Venire 公共包与已采用的组件，不在业务页重造通用控件。
 - 共享播放器实现放在 `flutter/packages/`，不放入 vendor 或业务模块。
 

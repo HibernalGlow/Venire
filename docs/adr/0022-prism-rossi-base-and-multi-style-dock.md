@@ -122,12 +122,12 @@
 
 为同时满足「全量丰富 FlClash 动效」与「低端设备/省电模式下节省 CPU 与内存占用」的双重目标，在 `venire_design_system` 中引入四级动效等级体系（`VenireMotionScope` + `VenireMotionTier`）：
 
-| 等级 | 定位 | 拖拽开关/复选/滑块 | 空间弹簧与转场 | `KeyedAnimatedList` | `ElasticPress` / `GooSurface` | `PressSparkles` 着色器 / `ThemeCrossFade` 快照 / `AnimatedGlyph` |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `off` | 极致省电零负载 | 静态无控制器实现 | 关闭（时长归零，注入 `MediaQuery.disableAnimations = true`） | 退化为普通 `ListView` | 不挂载（透传子树） | 全部不挂载（零 `AnimationController` / `Ticker` / `FragmentProgram` / `ui.Image`） |
-| `reduced` | 精简清晰过渡 | 退化 `M3ESwitch` / `M3ECheckbox` / SDK `Slider` | 缩短过渡（≤ 150ms） | 退化为普通 `ListView` | 不挂载 | 全部不挂载 |
-| `standard` | 标准物理动效 | FlClash `Switch` / `Checkbox` / `Slider` | 全量 `VenireMotion` 弹簧与弹性抽屉/弹窗 | 启用 | 不挂载 | 全部不挂载（`VenirePressSurface` 的 `ink` 降级为 `tint`，不加载 `.frag` 着色器） |
-| `rich`（默认） | 全量 FlClash 质感 | FlClash `Switch` / `Checkbox` / `Slider` | 全量 `VenireMotion` 弹簧与弹性抽屉/弹窗 | 启用 | 启用 | 全量启用 |
+| 等级 | 定位 | 拖拽开关/复选/滑块 | 空间弹簧与转场 | `KeyedAnimatedList` | `ElasticPress` / `GooSurface` | `PressSparkles` 着色器 / `ThemeCrossFade` 快照 / `AnimatedGlyph` | 响应光效 `VenireActionGlowLayer` |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `off` | 极致省电零负载 | 静态无控制器实现 | 关闭（时长归零，注入 `MediaQuery.disableAnimations = true`） | 退化为普通 `ListView` | 不挂载（透传子树） | 全部不挂载（零 `AnimationController` / `Ticker` / `FragmentProgram` / `ui.Image`） | 不挂载（零 `Ticker` / `CustomPaint` / `DotLayers`） |
+| `reduced` | 精简清晰过渡 | 退化 `M3ESwitch` / `M3ECheckbox` / SDK `Slider` | 缩短过渡（≤ 150ms） | 退化为普通 `ListView` | 不挂载 | 全部不挂载 | 不挂载（零 `Ticker` / `CustomPaint` / `DotLayers`） |
+| `standard` | 标准物理动效 | FlClash `Switch` / `Checkbox` / `Slider` | 全量 `VenireMotion` 弹簧与弹性抽屉/弹窗 | 启用 | 不挂载 | 全部不挂载（`VenirePressSurface` 的 `ink` 降级为 `tint`，不加载 `.frag` 着色器） | 仅柔和核心光晕与播放/暂停爆发（无粒子、无蓄力、无等待/方向扫流） |
+| `rich`（默认） | 全量 FlClash 质感 | FlClash `Switch` / `Checkbox` / `Slider` | 全量 `VenireMotion` 弹簧与弹性抽屉/弹窗 | 启用 | 启用 | 全量启用 | 全量 1:1 Yoin（19 种光效 + 六角点阵 `TapDots` + 蓄力汇聚 + 等待扫光 + 方向扫流） |
 
 - **真不加载原则**：低等级不是把 `duration` 调成 `0` 了事，而是在 `build` 阶段根本**不创建/不挂载**对应的 `StatefulWidget`、`AnimationController`、`Ticker`、`RenderObject`（`GooSurface`）、离屏快照层（`ThemeCrossFade`）或 `FragmentProgram` 着色器（`PressSparkles`），切实降低 CPU、GPU 与内存开销。
 - **系统无障碍协同**：当宿主 `MediaQuery.disableAnimationsOf(context) == true` 且 `respectSystemDisableAnimations == true` 时，有效等级自动钳制至 `VenireMotionTier.off`。

@@ -138,6 +138,12 @@ Yoin 在底栏与滚动内容交界处不用廉价的高斯模糊或纯渐变遮
 - **按亮度让位（Lightness Yield）**：底栏边缘实时探测下方内容亮度，相近亮度的网点在距离底栏 `1.5dp` 处隐去、`7dp` 外恢复完整，保证浮空底栏边缘永远干净利落。
 - 同时提供 **曲奇浪口（Cookie Lip）** 滚动边缘样式供用户在设置页实时预览切换。
 
+### 5.4 响应光效与点阵波纹（ActionGlow & TapDots）
+来自 `action_glow.dart`、`edge_dot_band.dart`、`now_playing_background.dart` 与 `transport_pulse.dart`（1:1 复刻见 `venire_design_system/lib/src/motion/venire_action_glow_*.dart`）：
+- **静止零开销，仅应答操作**：平时不挂帧回调；按下 PLAY 时汇聚蓄力光晕（Gather），提交播放发射双圈上浮扩散环（`1900ms`），暂停发射收缩下沉光晕（`2200ms`），切歌或拖动引起的短暂缓冲抖动由 `PlaySettle` 吸收。
+- **体育场 SDF 六角点阵波纹（`TapDots`）**：点阵距 `4.6dp`、扩散半径 `72dp`、最大点半径 `1.7dp`、生命期 `1050ms`，沿按键体育场轮廓向外扩散并按方向倾斜（上一首 `-1`、播放 `0`、下一首 `+1`）。
+- **19 种动作光效（`ActionGlowKind`）**：覆盖收藏双拍+飞点、加入汇聚、评分横带与满分点雨、播放模式轻柔呼吸（同族 `160ms` 交接）、拖动松手闪光、笔记飞升高亮、翻译波浪（`40dp` 步进 / `0.55ms/dp`）、设备切换落点+底环、亮屏提亮与长按收环；深色模式 `Screen` 混合，浅色模式 `SrcOver`。
+
 ---
 
 ## 6. 三端自适应架构（Phone / Tablet / PC）
