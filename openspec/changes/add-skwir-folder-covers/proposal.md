@@ -1,3 +1,5 @@
+> 当前源码在 HibernalGlow/skwir 的 `venire` 分支。本文及配套设计和任务中的补丁与旧路径只记录迁移前的实现。现行构建和维护方式见[迁移说明](../migrate-skwir-to-fork/design.md)及[文件对照表](../migrate-skwir-to-fork/migration.md)。
+
 ## Why
 Skwir 的网格视图目前仅为虚拟标签位置（`place`）提供 `PLACE_PICTURES` 拼图预览，普通目录在 `ThumbCache` 与 `GridView::cell` 中一律返回 `ThumbView::Unavailable` 并回退为通用文件夹图标。对于本地漫画库、图集和媒体目录，用户无法在浏览文件夹时直接通过封面识别内容，体验落后于 Rossi 原版封面网格。
 

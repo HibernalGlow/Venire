@@ -1,3 +1,5 @@
+> 当前源码在 HibernalGlow/skwir 的 `venire` 分支。本文及配套设计和任务中的补丁与旧路径只记录迁移前的实现。现行构建和维护方式见[迁移说明](../migrate-skwir-to-fork/design.md)及[文件对照表](../migrate-skwir-to-fork/migration.md)。
+
 ## Why
 内嵌版 Skwir（v0.11.0 + 现有解耦补丁）已覆盖 Rossi 原版 `FileManagerCard` + `wulfperl` 的绝大部分通用文件管理、TagSpaces 侧车评分/标签、搜索与智能穿透能力，但在与 Rossi 工作区及阅读器深度耦合的 5 项交互上仍存在功能缺口：从收藏/历史卡片新开页签、右键直接加入/取消 Rossi 本地收藏、直接用阅读器打开视频及别名图片格式、同步「默认在新页签打开文件夹」设置、以及向阅读器传递上下本导航上下文（`bookNavigationJson`）。
 
