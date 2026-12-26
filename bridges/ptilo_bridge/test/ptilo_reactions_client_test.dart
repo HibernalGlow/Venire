@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:ptilo_bridge/ptilo_bridge.dart';
 import 'package:test/test.dart';
 
@@ -140,4 +142,100 @@ void main() {
     expect(await client.deleteSavedReactionView('v_art'), isTrue);
     expect(await client.listSavedReactionViews(), isEmpty);
   });
+
+  test(
+    'rating RPC unifies with Keep, undo, filter, and sort unrated last',
+    () => _verifyRatings(LoopbackPtiloTransport()),
+  );
+
+  final library = Platform.environment['PTILO_RUST_LIB'];
+  final database = Platform.environment['PTILO_RUST_DB_PATH'];
+  test(
+    'rating RPC round-trips through generated FRB and isolated SQLite',
+    () async {
+      final transport = PtiloRustFrbTransport(libraryPath: library);
+      addTearDown(transport.disconnect);
+      await transport.connect();
+      await _verifyRatings(transport);
+      expect(File(database!).lengthSync(), greaterThan(0));
+    },
+    skip:
+        library == null ||
+            database == null ||
+            database.isEmpty ||
+            File(database).existsSync()
+        ? 'Provide PTILO_RUST_LIB and a fresh PTILO_RUST_DB_PATH'
+        : false,
+  );
+}
+
+Future<void> _verifyRatings(PtiloCoreTransport transport) async {
+  final client = PtiloCoreClient(transport: transport);
+
+  final rated = await client.setReactionRating(
+    subject: PtiloReactionSubject.artwork,
+    subjectKey: 'pixiv:501',
+    rating: 8.64,
+  );
+  expect(rated.rating, 8.6);
+  expect(rated.isKept, isTrue);
+  expect(rated.explicitKeep, isFalse);
+  expect(rated.autoEnteredKeep, isTrue);
+
+  await client.toggleReaction(
+    subject: PtiloReactionSubject.artwork,
+    subjectKey: 'pixiv:501',
+    emojiId: 'heart',
+  );
+  final remEmoji = await client.toggleReaction(
+    subject: PtiloReactionSubject.artwork,
+    subjectKey: 'pixiv:501',
+    emojiId: 'heart',
+  );
+  expect(remEmoji.isKept, isTrue);
+  expect(remEmoji.autoExitedKeep, isFalse);
+
+  final cleared = await client.setReactionRating(
+    subject: PtiloReactionSubject.artwork,
+    subjectKey: 'pixiv:501',
+    rating: null,
+  );
+  expect(cleared.rating, isNull);
+  expect(cleared.isKept, isFalse);
+  expect(cleared.autoExitedKeep, isTrue);
+
+  await client.undoReactions(cleared.undoToken!);
+  final batch = await client.batchGetReactions(
+    subject: PtiloReactionSubject.artwork,
+    subjectKeys: ['pixiv:501', 'pixiv:502'],
+  );
+  expect(batch['pixiv:501']?.rating, 8.6);
+  expect(batch['pixiv:502']?.rating, isNull);
+
+  await client.setReactionRating(
+    subject: PtiloReactionSubject.artwork,
+    subjectKey: 'pixiv:502',
+    rating: 9.8,
+  );
+  final summary = await client.getKeepVaultSummary();
+  expect(summary.ratedKeepCount, 2);
+
+  final items = [
+    {'id': '503', 'sourceId': 'pixiv', 'title': 'Unrated'},
+    {'id': '501', 'sourceId': 'pixiv', 'title': 'Mid'},
+    {'id': '502', 'sourceId': 'pixiv', 'title': 'High'},
+  ];
+  final descResp = await transport.invoke('collection.filter', {
+    'items': items,
+    'sort': 'rating_desc',
+  });
+  final descIds = ((descResp.result! as Map)['data'] as Map)['items'] as List;
+  expect(descIds.map((e) => (e as Map)['id']).toList(), ['502', '501', '503']);
+
+  final ascResp = await transport.invoke('collection.filter', {
+    'items': items,
+    'sort': 'rating_asc',
+  });
+  final ascIds = ((ascResp.result! as Map)['data'] as Map)['items'] as List;
+  expect(ascIds.map((e) => (e as Map)['id']).toList(), ['501', '502', '503']);
 }

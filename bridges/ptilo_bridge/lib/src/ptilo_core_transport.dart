@@ -9,7 +9,9 @@ part 'ptilo_loopback_artist_identity.dart';
 part 'ptilo_loopback_dictionary.dart';
 part 'ptilo_loopback_dictionary_entries.dart';
 part 'ptilo_loopback_reactions.dart';
+part 'ptilo_loopback_reaction_ratings.dart';
 part 'ptilo_loopback_collection_filter.dart';
+part 'ptilo_loopback_download_history.dart';
 
 /// Shared Ptilo RPC contract for FRB, Kotlin compatibility and test transports.
 abstract interface class PtiloCoreTransport {

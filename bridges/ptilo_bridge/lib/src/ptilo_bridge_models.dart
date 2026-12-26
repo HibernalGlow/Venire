@@ -468,3 +468,94 @@ final class PtiloDownloadTaskSummary {
     updatedAt: updatedAt ?? this.updatedAt,
   );
 }
+
+final class PtiloDownloadHistoryItem {
+  const PtiloDownloadHistoryItem({
+    required this.taskId,
+    required this.canonicalKey,
+    required this.sourceId,
+    this.sourceDisplayName = '',
+    this.nativeId = '',
+    this.workId = 0,
+    required this.title,
+    this.mediaUrl = '',
+    this.mediaReferer,
+    this.destFilePath = '',
+    this.lastState = 'COMPLETED',
+    this.status = 'completed',
+    this.downloadedBytes = 0,
+    this.totalBytes = 0,
+    this.errorMessage,
+    this.downloadCount = 1,
+    this.firstDownloadedAt = 0,
+    this.lastDownloadedAt = 0,
+    this.clearedFromQueueAt,
+    this.fileExists = false,
+  });
+
+  final String taskId;
+  final String canonicalKey;
+  final String sourceId;
+  final String sourceDisplayName;
+  final String nativeId;
+  final int workId;
+  final String title;
+  final String mediaUrl;
+  final String? mediaReferer;
+  final String destFilePath;
+  final String lastState;
+  final String status;
+  final int downloadedBytes;
+  final int totalBytes;
+  final String? errorMessage;
+  final int downloadCount;
+  final int firstDownloadedAt;
+  final int lastDownloadedAt;
+  final int? clearedFromQueueAt;
+  final bool fileExists;
+
+  String get outputPath => destFilePath;
+
+  bool get isExternal => sourceId.isNotEmpty && sourceId != 'pixiv';
+
+  bool get canRedownload {
+    if (nativeId.startsWith('novel-merge:')) return false;
+    if (sourceId == 'telegram') return nativeId.contains(':');
+    if (sourceId == 'pixiv') {
+      return nativeId.startsWith('novel:') || workId > 0 || mediaUrl.isNotEmpty;
+    }
+    return mediaUrl.trim().isNotEmpty || nativeId.trim().isNotEmpty;
+  }
+
+  PtiloDownloadTaskSummary toTaskSummary() => PtiloDownloadTaskSummary(
+    taskId: taskId,
+    title: title,
+    workId: workId,
+    status: status,
+    outputPath: destFilePath,
+    progress: status == 'completed' ? 1.0 : 0.0,
+    totalBytes: totalBytes,
+    downloadedBytes: downloadedBytes,
+    sourceId: sourceId,
+    sourceDisplayName: sourceDisplayName,
+    nativeId: nativeId,
+    mediaUrl: mediaUrl,
+    errorMessage: errorMessage,
+    createdAt: firstDownloadedAt,
+    updatedAt: lastDownloadedAt,
+  );
+}
+
+final class PtiloDownloadHistoryPage {
+  const PtiloDownloadHistoryPage({
+    required this.items,
+    required this.totalCount,
+    required this.existingCount,
+    required this.missingCount,
+  });
+
+  final List<PtiloDownloadHistoryItem> items;
+  final int totalCount;
+  final int existingCount;
+  final int missingCount;
+}

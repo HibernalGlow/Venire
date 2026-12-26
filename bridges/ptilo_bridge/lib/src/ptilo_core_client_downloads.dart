@@ -342,8 +342,95 @@ mixin _PtiloCoreClientDownloads {
     _ensureOk(resp);
   }
 
-  Future<int> clearCompletedDownloadTasks() async {
-    final resp = await transport.invoke('tasks.clear_completed');
+  Future<int> clearCompletedDownloadTasks({
+    String? sourceId,
+    List<String>? taskIds,
+  }) async {
+    final resp = await transport.invoke('tasks.clear_completed', {
+      if (sourceId != null && sourceId.trim().isNotEmpty)
+        'sourceId': sourceId.trim(),
+      if (taskIds != null) 'taskIds': taskIds,
+    });
+    _ensureOk(resp);
+    return (_unwrapDataMap(resp)['removedCount'] as num?)?.toInt() ?? 0;
+  }
+
+  Future<PtiloDownloadHistoryPage> listDownloadHistory({
+    String? sourceId,
+    String? query,
+    String? state,
+    String? fileStatus,
+    int limit = 200,
+    int offset = 0,
+  }) async {
+    final resp = await transport.invoke('tasks.history.list', {
+      if (sourceId != null && sourceId.trim().isNotEmpty)
+        'sourceId': sourceId.trim(),
+      if (query != null && query.trim().isNotEmpty) 'query': query.trim(),
+      if (state != null && state.trim().isNotEmpty) 'state': state.trim(),
+      if (fileStatus != null && fileStatus.trim().isNotEmpty)
+        'fileStatus': fileStatus.trim(),
+      'limit': limit,
+      'offset': offset,
+    });
+    _ensureOk(resp);
+    final data = _unwrapDataMap(resp);
+    final rawItems = data['items'] as List<Object?>? ?? const [];
+    final items = <PtiloDownloadHistoryItem>[
+      for (final m in rawItems.whereType<Map<Object?, Object?>>())
+        PtiloDownloadHistoryItem(
+          taskId: ((m['taskId'] ?? m['canonicalKey']) as String?) ?? '',
+          canonicalKey: ((m['canonicalKey'] ?? m['taskId']) as String?) ?? '',
+          sourceId: (m['sourceId'] as String?) ?? 'pixiv',
+          sourceDisplayName: (m['sourceDisplayName'] as String?) ?? '',
+          nativeId: (m['nativeId'] as String?) ?? '',
+          workId:
+              (m['workId'] as num?)?.toInt() ??
+              int.tryParse((m['nativeId'] as String?) ?? '') ??
+              0,
+          title: (m['title'] as String?) ?? '',
+          mediaUrl: (m['mediaUrl'] as String?) ?? '',
+          mediaReferer: m['mediaReferer'] as String?,
+          destFilePath: ((m['destFilePath'] ?? m['outputPath']) as String?) ?? '',
+          lastState: (m['lastState'] as String?) ?? 'COMPLETED',
+          status: _normalizeStatus(
+            ((m['status'] ?? m['lastState']) as String?) ?? 'completed',
+          ),
+          downloadedBytes: (m['downloadedBytes'] as num?)?.toInt() ?? 0,
+          totalBytes: (m['totalBytes'] as num?)?.toInt() ?? 0,
+          errorMessage: m['errorMessage'] as String?,
+          downloadCount: (m['downloadCount'] as num?)?.toInt() ?? 1,
+          firstDownloadedAt: (m['firstDownloadedAt'] as num?)?.toInt() ?? 0,
+          lastDownloadedAt: (m['lastDownloadedAt'] as num?)?.toInt() ?? 0,
+          clearedFromQueueAt: (m['clearedFromQueueAt'] as num?)?.toInt(),
+          fileExists: m['fileExists'] == true,
+        ),
+    ];
+    return PtiloDownloadHistoryPage(
+      items: items,
+      totalCount: (data['totalCount'] as num?)?.toInt() ?? items.length,
+      existingCount: (data['existingCount'] as num?)?.toInt() ?? 0,
+      missingCount: (data['missingCount'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  Future<bool> deleteDownloadHistoryEntry(String taskId) async {
+    final resp = await transport.invoke('tasks.history.delete', {
+      'taskId': taskId,
+    });
+    _ensureOk(resp);
+    return _unwrapDataMap(resp)['deleted'] == true;
+  }
+
+  Future<int> clearDownloadHistory({
+    String? sourceId,
+    List<String>? taskIds,
+  }) async {
+    final resp = await transport.invoke('tasks.history.clear', {
+      if (sourceId != null && sourceId.trim().isNotEmpty)
+        'sourceId': sourceId.trim(),
+      if (taskIds != null) 'taskIds': taskIds,
+    });
     _ensureOk(resp);
     return (_unwrapDataMap(resp)['removedCount'] as num?)?.toInt() ?? 0;
   }
@@ -361,6 +448,7 @@ mixin _PtiloCoreClientDownloads {
     String? ext,
     bool videoAttachment = false,
     bool fileAttachment = false,
+    bool forceRedownload = false,
     Map<String, String> headers = const {},
     Map<String, String> mediaHeaders = const {},
     String? existingCachePath,
@@ -395,7 +483,10 @@ mixin _PtiloCoreClientDownloads {
         workId: nativeId,
         mediaUrl: mediaUrl,
       );
-      if (cached != null) return {'destFilePath': cached, 'state': 'COMPLETED'};
+      if (cached != null &&
+          (!forceRedownload || File(cached).existsSync())) {
+        return {'destFilePath': cached, 'state': 'COMPLETED'};
+      }
     }
     final enq = await transport.invoke('booru_download.enqueue', {
       'canonicalKey': canonicalKey,
@@ -407,6 +498,7 @@ mixin _PtiloCoreClientDownloads {
       if (publicReferer != null) 'mediaHeaders': {'Referer': publicReferer},
       if (videoAttachment) 'videoAttachment': true,
       if (fileAttachment) 'fileAttachment': true,
+      if (forceRedownload) 'forceRedownload': true,
       if (rootDir != null && rootDir.trim().isNotEmpty) 'rootDir': rootDir,
       if (destFilePath != null && destFilePath.trim().isNotEmpty)
         'destFilePath': destFilePath,

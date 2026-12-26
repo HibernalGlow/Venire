@@ -229,6 +229,7 @@ final class PtiloReactionState {
     required this.subject,
     required this.subjectKey,
     this.emojiIds = const [],
+    this.rating,
     this.isKept = false,
     this.explicitKeep = false,
   });
@@ -236,6 +237,7 @@ final class PtiloReactionState {
   final PtiloReactionSubject subject;
   final String subjectKey;
   final List<String> emojiIds;
+  final double? rating;
   final bool isKept;
   final bool explicitKeep;
 
@@ -248,6 +250,7 @@ final class PtiloReactionState {
             for (final item in list)
               if ('${item ?? ''}'.trim().isNotEmpty) '$item'.trim(),
         ],
+        rating: (json['rating'] as num?)?.toDouble(),
         isKept: json['isKept'] == true,
         explicitKeep: json['explicitKeep'] == true,
       );
@@ -261,6 +264,7 @@ final class PtiloReactionMutationResult {
     this.emojiId,
     this.active,
     this.emojiIds = const [],
+    this.rating,
     this.isKept = false,
     this.explicitKeep = false,
     this.autoEnteredKeep = false,
@@ -273,6 +277,7 @@ final class PtiloReactionMutationResult {
   final String? emojiId;
   final bool? active;
   final List<String> emojiIds;
+  final double? rating;
   final bool isKept;
   final bool explicitKeep;
   final bool autoEnteredKeep;
@@ -292,6 +297,7 @@ final class PtiloReactionMutationResult {
           for (final item in list)
             if ('${item ?? ''}'.trim().isNotEmpty) '$item'.trim(),
       ],
+      rating: (json['rating'] as num?)?.toDouble(),
       isKept: json['isKept'] == true,
       explicitKeep: json['explicitKeep'] == true,
       autoEnteredKeep: json['autoEnteredKeep'] == true,
@@ -397,6 +403,7 @@ final class PtiloKeepVaultItem {
     required this.nativeId,
     this.explicitKeep = false,
     this.emojiIds = const [],
+    this.rating,
     this.createdAt = 0,
   });
 
@@ -405,6 +412,7 @@ final class PtiloKeepVaultItem {
   final String nativeId;
   final bool explicitKeep;
   final List<String> emojiIds;
+  final double? rating;
   final int createdAt;
 
   factory PtiloKeepVaultItem.fromJson(Map<String, Object?> json) =>
@@ -418,6 +426,7 @@ final class PtiloKeepVaultItem {
             for (final item in list)
               if ('${item ?? ''}'.trim().isNotEmpty) '$item'.trim(),
         ],
+        rating: (json['rating'] as num?)?.toDouble(),
         createdAt: (json['createdAt'] as num?)?.toInt() ?? 0,
       );
 }
@@ -429,6 +438,7 @@ final class PtiloKeepVaultSummary {
     this.totalKept = 0,
     this.plainKeepCount = 0,
     this.reactedKeepCount = 0,
+    this.ratedKeepCount = 0,
     this.emojiCounts = const {},
     this.items = const [],
   });
@@ -437,6 +447,7 @@ final class PtiloKeepVaultSummary {
   final int totalKept;
   final int plainKeepCount;
   final int reactedKeepCount;
+  final int ratedKeepCount;
   final Map<String, int> emojiCounts;
   final List<PtiloKeepVaultItem> items;
 
@@ -455,6 +466,7 @@ final class PtiloKeepVaultSummary {
       totalKept: (json['totalKept'] as num?)?.toInt() ?? 0,
       plainKeepCount: (json['plainKeepCount'] as num?)?.toInt() ?? 0,
       reactedKeepCount: (json['reactedKeepCount'] as num?)?.toInt() ?? 0,
+      ratedKeepCount: (json['ratedKeepCount'] as num?)?.toInt() ?? 0,
       emojiCounts: counts,
       items: [
         if (json['items'] case final List list)

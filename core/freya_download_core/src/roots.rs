@@ -5,6 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use freya_core::FreyaLayout;
 use serde::{Deserialize, Serialize};
 
+use crate::metadata_lock::lock_metadata;
 use crate::fs_ops::atomic_write_bytes;
 use crate::{DownloadStoreError, SharedAssetEntry};
 
@@ -110,21 +111,6 @@ fn now_unix_ms() -> i64 {
         .unwrap_or(0)
 }
 
-fn lock_registry(path: &Path) -> Result<fs::File, DownloadStoreError> {
-    let lock_path = path.with_extension("lock");
-    if let Some(parent) = lock_path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    let lock = fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .read(true)
-        .write(true)
-        .open(lock_path)?;
-    lock.lock()?;
-    Ok(lock)
-}
-
 pub fn load_download_roots(layout: &FreyaLayout) -> Result<DownloadRootsRegistry, DownloadStoreError> {
     let path = layout.shared_download_roots_path();
     if !path.is_file() {
@@ -141,7 +127,7 @@ pub fn save_download_roots(
     registry: &DownloadRootsRegistry,
 ) -> Result<(), DownloadStoreError> {
     let path = layout.shared_download_roots_path();
-    let _lock = lock_registry(&path)?;
+    let _lock = lock_metadata(&path)?;
     write_registry_unlocked(&path, registry)
 }
 
@@ -175,7 +161,7 @@ pub fn register_download_root(
     }
 
     let path = layout.shared_download_roots_path();
-    let _lock = lock_registry(&path)?;
+    let _lock = lock_metadata(&path)?;
     let mut reg = load_download_roots(layout)?;
     let now = now_unix_ms();
 
@@ -223,7 +209,7 @@ pub fn set_active_download_root(
     root_id: &str,
 ) -> Result<DownloadRootsRegistry, DownloadStoreError> {
     let path = layout.shared_download_roots_path();
-    let _lock = lock_registry(&path)?;
+    let _lock = lock_metadata(&path)?;
     let mut reg = load_download_roots(layout)?;
     if !reg.roots.iter().any(|r| r.root_id == root_id) {
         return Err(DownloadStoreError::InvalidArgument(format!(
@@ -248,7 +234,7 @@ pub fn set_delivery_mode(
     mode: DownloadDeliveryMode,
 ) -> Result<DownloadRootsRegistry, DownloadStoreError> {
     let path = layout.shared_download_roots_path();
-    let _lock = lock_registry(&path)?;
+    let _lock = lock_metadata(&path)?;
     let mut reg = load_download_roots(layout)?;
     reg.delivery_mode = mode;
     write_registry_unlocked(&path, &reg)?;
@@ -260,7 +246,7 @@ pub fn set_android_unified_downloads(
     unified: bool,
 ) -> Result<DownloadRootsRegistry, DownloadStoreError> {
     let path = layout.shared_download_roots_path();
-    let _lock = lock_registry(&path)?;
+    let _lock = lock_metadata(&path)?;
     let mut reg = load_download_roots(layout)?;
     reg.android_unified_downloads = unified;
     write_registry_unlocked(&path, &reg)?;
@@ -274,7 +260,7 @@ pub fn update_root_health(
     file_count: Option<u64>,
 ) -> Result<DownloadRootsRegistry, DownloadStoreError> {
     let path = layout.shared_download_roots_path();
-    let _lock = lock_registry(&path)?;
+    let _lock = lock_metadata(&path)?;
     let mut reg = load_download_roots(layout)?;
     let Some(entry) = reg.find_root_mut(root_id) else {
         return Err(DownloadStoreError::InvalidArgument(format!(

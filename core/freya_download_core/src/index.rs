@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use freya_core::FreyaLayout;
 
+use crate::metadata_lock::lock_metadata;
 use crate::fs_ops::{
     asset_map_key, atomic_write_bytes, extract_extension, is_published_file, normalize_format,
     shared_fallback_asset_path,
@@ -37,23 +38,6 @@ pub fn read_work_index(
     let path = layout.shared_download_index_path(source, work_id);
     let raw = fs::read_to_string(path).ok()?;
     serde_json::from_str::<SharedWorkDownloadIndex>(&raw).ok()
-}
-
-// Lock a separate file so replacing the published index does not release
-// the lock while another download is merging its asset into the same work.
-fn lock_work_index(index_path: &Path) -> Result<fs::File, DownloadStoreError> {
-    let lock_path = index_path.with_extension("lock");
-    if let Some(parent) = lock_path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    let lock = fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .read(true)
-        .write(true)
-        .open(lock_path)?;
-    lock.lock()?;
-    Ok(lock)
 }
 
 pub fn register_asset(
@@ -103,7 +87,7 @@ pub fn register_asset(
     };
 
     let index_path = layout.shared_download_index_path(&source, work_id);
-    let _lock = lock_work_index(&index_path)?;
+    let _lock = lock_metadata(&index_path)?;
     let mut index = read_work_index(layout, &source, work_id).unwrap_or(SharedWorkDownloadIndex {
         version: SHARED_DOWNLOAD_INDEX_VERSION,
         source: source.clone(),
@@ -147,7 +131,7 @@ pub fn save_work_metadata(
         metadata.updated_at_ms = now_unix_ms();
     }
     let index_path = layout.shared_download_index_path(&source_clean, work_clean);
-    let _lock = lock_work_index(&index_path)?;
+    let _lock = lock_metadata(&index_path)?;
     let mut index =
         read_work_index(layout, &source_clean, work_clean).unwrap_or(SharedWorkDownloadIndex {
             version: SHARED_DOWNLOAD_INDEX_VERSION,

@@ -204,11 +204,16 @@ void main() {
         'bookmarks.inspect',
         'reactions.get',
         'reactions.toggle',
+        'reactions.rating.set',
         'saved_views.list',
       ];
       final rust = _RecordingTransport(
         'rust',
-        failMethods: {'agent_ops.bookmarks.apply', 'reactions.toggle'},
+        failMethods: {
+          'agent_ops.bookmarks.apply',
+          'reactions.toggle',
+          'reactions.rating.set',
+        },
       );
       final router = PtiloBackendRouter(
         kotlinTransport: kotlin,
@@ -218,7 +223,8 @@ void main() {
       for (final method in methods) {
         final resp = await router.invoke(method);
         if (method == 'agent_ops.bookmarks.apply' ||
-            method == 'reactions.toggle') {
+            method == 'reactions.toggle' ||
+            method == 'reactions.rating.set') {
           expect(resp.ok, isFalse);
         } else {
           expect(resp.ok, isTrue);

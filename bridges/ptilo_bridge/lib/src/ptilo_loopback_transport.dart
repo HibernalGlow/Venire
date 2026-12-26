@@ -36,6 +36,7 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
   final Map<String, String> _feedLayoutsByDest = {};
   final Map<String, String> _settingsKv = {};
   final List<Map<String, Object?>> _downloadTasks = [];
+  final Map<String, Map<String, Object?>> _downloadHistory = {};
   final Set<String> _mutedTags = {'R-18G'};
   final Set<int> _mutedUsers = {};
   final Set<int> _mutedWorks = {};
@@ -644,21 +645,15 @@ final class LoopbackPtiloTransport implements PtiloCoreTransport {
           result: {'ok': true, 'data': {'retriedCount': cnt}},
         );
       case 'tasks.delete':
-        final tid = (params['taskId'] as String?) ?? '';
-        _downloadTasks.removeWhere((t) => t['taskId'] == tid);
-        return PtiloBridgeResponse(
-          id: id,
-          ok: true,
-          result: {'ok': true, 'data': {'taskId': tid, 'deleted': true}},
-        );
+        return _invokeLoopbackDeleteTask(this, id, params);
       case 'tasks.clear_completed':
-        final before = _downloadTasks.length;
-        _downloadTasks.removeWhere((t) => t['status'] == 'completed');
-        return PtiloBridgeResponse(
-          id: id,
-          ok: true,
-          result: {'ok': true, 'data': {'removedCount': before - _downloadTasks.length}},
-        );
+        return _invokeLoopbackClearCompletedTasks(this, id, params);
+      case 'tasks.history.list':
+        return _invokeLoopbackListDownloadHistory(this, id, params);
+      case 'tasks.history.delete':
+        return _invokeLoopbackDeleteDownloadHistory(this, id, params);
+      case 'tasks.history.clear':
+        return _invokeLoopbackClearDownloadHistory(this, id, params);
       case 'bookmark.add':
       case 'bookmark.remove':
       case 'user.follow':

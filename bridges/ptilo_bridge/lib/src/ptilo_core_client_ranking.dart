@@ -26,6 +26,7 @@ extension PtiloCoreClientRanking on PtiloCoreClient {
       _invokeDataMap('tags.favorites.toggle', {'tag': tag});
 
   Future<Map<String, Object?>> listLocalRankingWorksRust({
+    String? sourceId,
     required String presetId,
     String sort = 'bookmarks',
     String keyword = '',
@@ -41,6 +42,7 @@ extension PtiloCoreClientRanking on PtiloCoreClient {
     List<Map<String, Object?>> sortRules = const [],
     Map<String, Object?>? collectionFilter,
   }) => _invokeDataMap('local_ranking.list', {
+    if (sourceId != null) 'sourceId': sourceId,
     'presetId': presetId,
     'sort': sort,
     if (keyword.isNotEmpty) 'keyword': keyword,
@@ -86,14 +88,21 @@ extension PtiloCoreClientRanking on PtiloCoreClient {
   });
 
   /// 最近一次采集任务（状态、页数、断点、日期窗口）。
-  Future<Map<String, Object?>> localRankingRunStatusRust(String presetId) =>
-      _invokeDataMap('local_ranking.run.status', {'presetId': presetId});
+  Future<Map<String, Object?>> localRankingRunStatusRust(
+    String presetId, {
+    String? sourceId,
+  }) => _invokeDataMap('local_ranking.run.status', {
+    if (sourceId != null) 'sourceId': sourceId,
+    'presetId': presetId,
+  });
 
   /// action: `pause` / `resume` / `cancel`。
   Future<Map<String, Object?>> controlLocalRankingRunRust(
     String presetId,
-    String action,
-  ) => _invokeDataMap('local_ranking.run.control', {
+    String action, {
+    String? sourceId,
+  }) => _invokeDataMap('local_ranking.run.control', {
+    if (sourceId != null) 'sourceId': sourceId,
     'presetId': presetId,
     'action': action,
   });
@@ -115,6 +124,11 @@ extension PtiloCoreClientRanking on PtiloCoreClient {
     'config': patch,
   });
 
-  Future<Map<String, Object?>> clearLocalRankingPresetRust(String presetId) =>
-      _invokeDataMap('local_ranking.clear', {'presetId': presetId});
+  Future<Map<String, Object?>> clearLocalRankingPresetRust(
+    String presetId, {
+    String? sourceId,
+  }) => _invokeDataMap('local_ranking.clear', {
+    if (sourceId != null) 'sourceId': sourceId,
+    'presetId': presetId,
+  });
 }

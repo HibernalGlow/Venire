@@ -2,6 +2,7 @@ mod fs_ops;
 mod index;
 #[cfg(test)]
 mod index_tests;
+mod metadata_lock;
 mod migration;
 mod nomedia;
 mod roots;

@@ -42,6 +42,10 @@ PtiloBridgeResponse _invokeCollectionFilterLoopback(
       (rf['artistMatchMode'] as String?)?.trim().toLowerCase() ?? 'any';
   final keepScope =
       (rf['keepScope'] as String?)?.trim().toLowerCase() ?? 'all';
+  final ratingScope =
+      (rf['ratingScope'] as String?)?.trim().toLowerCase() ?? 'all';
+  final minRatingTenths = _clampLoopbackRatingTenths(rf['minRating']);
+  final maxRatingTenths = _clampLoopbackRatingTenths(rf['maxRating']);
 
   bool matchSet(Set<String> active, List<String> required, String mode) {
     if (required.isEmpty) return true;
@@ -53,7 +57,15 @@ PtiloBridgeResponse _invokeCollectionFilterLoopback(
   }
 
   final reactions = _reactionsStateFor(transport);
+  final ratings = _ratingsFor(reactions);
   final keptAccountSet = transport._accountKeepKeys[accountId] ?? const <String>{};
+
+  int? ratingTenthsOf(Map<String, Object?> item) {
+    final sid = ((item['sourceId'] as String?) ?? 'pixiv').trim().toLowerCase();
+    final nid = '${item['id'] ?? item['numericId'] ?? ''}'.trim();
+    return ratings.tenthsFor('artwork', '$sid:$nid') ??
+        _clampLoopbackRatingTenths(item['userRating']);
+  }
 
   final filtered = <Map<String, Object?>>[];
   for (final item in rawItems) {
@@ -115,12 +127,27 @@ PtiloBridgeResponse _invokeCollectionFilterLoopback(
     };
     if (!matchSet(activeArtist, artistIds, artistMode)) continue;
 
+    final itemRatingTenths = ratingTenthsOf(item);
+    if (ratingScope == 'rated_only' && itemRatingTenths == null) continue;
+    if (ratingScope == 'unrated_only' && itemRatingTenths != null) continue;
+    if (minRatingTenths != null || maxRatingTenths != null) {
+      if (itemRatingTenths == null) continue;
+      if (minRatingTenths != null && itemRatingTenths < minRatingTenths) {
+        continue;
+      }
+      if (maxRatingTenths != null && itemRatingTenths > maxRatingTenths) {
+        continue;
+      }
+    }
+
     final explicitKept =
         item['isKept'] == true ||
         keptAccountSet.contains(artKey) ||
-        activeArt.isNotEmpty;
+        activeArt.isNotEmpty ||
+        itemRatingTenths != null;
     final passKeep = switch (keepScope) {
-      'plain_keep_only' => explicitKept && activeArt.isEmpty,
+      'plain_keep_only' =>
+        explicitKept && activeArt.isEmpty && itemRatingTenths == null,
       'reacted_only' => activeArt.isNotEmpty,
       'kept_only' => explicitKept,
       _ => true,
@@ -128,6 +155,36 @@ PtiloBridgeResponse _invokeCollectionFilterLoopback(
     if (!passKeep) continue;
 
     filtered.add(item);
+  }
+
+  final sortRules = [
+    if (params['sortRules'] case final List list)
+      for (final entry in list)
+        if (entry is Map)
+          (
+            field: '${entry['field'] ?? ''}'.trim().toLowerCase(),
+            desc: entry['descending'] is bool ? entry['descending'] as bool : true,
+          )
+        else if (entry is String)
+          (field: entry.trim().toLowerCase(), desc: !entry.toLowerCase().endsWith('_asc')),
+  ];
+  final rawSort = (params['sort'] as String?)?.trim().toLowerCase() ?? '';
+  final effectiveRatingRule = sortRules
+      .where((r) => r.field == 'rating' || r.field == 'rating_desc' || r.field == 'rating_asc')
+      .map((r) => r.field == 'rating_asc' ? false : r.desc)
+      .firstOrNull ??
+      (rawSort == 'rating_asc'
+          ? false
+          : (rawSort == 'rating' || rawSort == 'rating_desc' ? true : null));
+  if (effectiveRatingRule != null) {
+    filtered.sort((a, b) {
+      final ra = ratingTenthsOf(a);
+      final rb = ratingTenthsOf(b);
+      if (ra == null && rb == null) return 0;
+      if (ra == null) return 1;
+      if (rb == null) return -1;
+      return effectiveRatingRule ? rb.compareTo(ra) : ra.compareTo(rb);
+    });
   }
 
   return PtiloBridgeResponse(

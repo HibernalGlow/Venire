@@ -125,6 +125,9 @@ extension PtiloCoreClientReactionsExt on PtiloCoreClient {
     final keepMap = data['keepFlags'] is Map
         ? Map<String, Object?>.from(data['keepFlags'] as Map)
         : const <String, Object?>{};
+    final ratingsMap = data['ratings'] is Map
+        ? Map<String, Object?>.from(data['ratings'] as Map)
+        : const <String, Object?>{};
     final out = <String, PtiloReactionState>{};
     for (final key in subjectKeys) {
       final rawIds = itemsMap[key];
@@ -140,6 +143,7 @@ extension PtiloCoreClientReactionsExt on PtiloCoreClient {
         subject: subject,
         subjectKey: '${flag['subjectKey'] ?? key}'.trim(),
         emojiIds: emojiIds,
+        rating: (ratingsMap[key] as num?)?.toDouble(),
         isKept: flag['isKept'] == true,
         explicitKeep: flag['explicitKeep'] == true,
       );
@@ -172,6 +176,21 @@ extension PtiloCoreClientReactionsExt on PtiloCoreClient {
       'subjectType': subject.wireValue,
       'subjectKey': subjectKey,
       'emojiIds': emojiIds,
+      'accountId': accountId,
+    });
+    return PtiloReactionMutationResult.fromJson(data);
+  }
+
+  Future<PtiloReactionMutationResult> setReactionRating({
+    required PtiloReactionSubject subject,
+    required String subjectKey,
+    required double? rating,
+    int accountId = 0,
+  }) async {
+    final data = await _invokeReactionsData('reactions.rating.set', {
+      'subjectType': subject.wireValue,
+      'subjectKey': subjectKey,
+      'rating': rating,
       'accountId': accountId,
     });
     return PtiloReactionMutationResult.fromJson(data);

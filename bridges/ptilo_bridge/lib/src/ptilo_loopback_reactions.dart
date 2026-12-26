@@ -279,9 +279,9 @@ final class _LoopbackReactionsState {
         nextExplicit = prevExplicit;
       }
     } else if (prevKept) {
-      if (prevExplicit) {
+      if (prevExplicit || _ratingsFor(this).tenthsFor('artwork', canonical) != null) {
         nextKept = true;
-        nextExplicit = true;
+        nextExplicit = prevExplicit;
       } else {
         setKept(t, accountId, canonical, false);
         explicitKeepFlags.remove(flagKey);
@@ -294,15 +294,17 @@ final class _LoopbackReactionsState {
       nextExplicit = false;
     }
 
+    final undo = _LoopbackUndoEntry(
+      subjectType: 'artwork',
+      subjectKey: canonical,
+      previousEmojiIds: prevIds,
+      accountId: accountId,
+      previousKept: prevKept,
+      previousExplicitKeep: prevExplicit,
+    );
+    _recordUndoRating(this, undo, _ratingsFor(this).tenthsFor('artwork', canonical));
     return (
-      undo: _LoopbackUndoEntry(
-        subjectType: 'artwork',
-        subjectKey: canonical,
-        previousEmojiIds: prevIds,
-        accountId: accountId,
-        previousKept: prevKept,
-        previousExplicitKeep: prevExplicit,
-      ),
+      undo: undo,
       emojiIds: nextIds,
       isKept: nextKept,
       explicitKeep: nextExplicit,
@@ -350,6 +352,7 @@ PtiloBridgeResponse? _maybeInvokeReactionsLoopback(
                   'createdAt': 1764700000000,
                   'explicitKeep': st.isExplicitKeep(transport, aid, key),
                   'emojiIds': st.sortedActiveEmojis(st.artworkReactions[key]),
+                  'rating': _ratingsFor(st).ratingFor('artwork', key),
                 };
               }(),
         ],
@@ -377,9 +380,10 @@ PtiloBridgeResponse? _maybeInvokeReactionsLoopback(
       final nid = canonical.substring(idx + 1);
       if (params['clearReactions'] == true) {
         st.artworkReactions[canonical] = <String>{};
+        _ratingsFor(st).setTenths('artwork', canonical, null);
       }
       final remaining = st.sortedActiveEmojis(st.artworkReactions[canonical]);
-      if (remaining.isEmpty) {
+      if (remaining.isEmpty && _ratingsFor(st).tenthsFor('artwork', canonical) == null) {
         st.setKept(transport, aid, canonical, false);
         st.explicitKeepFlags.remove('$aid|$canonical');
         return ok({
@@ -414,9 +418,11 @@ PtiloBridgeResponse? _maybeInvokeReactionsLoopback(
         st.explicitKeepFlags['$aid|$canonical'] = true;
         nextKept = true;
         nextExplicit = true;
-      } else if (active.isEmpty || params['clearReactions'] == true) {
+      } else if ((active.isEmpty && _ratingsFor(st).tenthsFor('artwork', canonical) == null) ||
+          params['clearReactions'] == true) {
         if (params['clearReactions'] == true) {
           st.artworkReactions[canonical] = <String>{};
+          _ratingsFor(st).setTenths('artwork', canonical, null);
         }
         st.setKept(transport, aid, canonical, false);
         st.explicitKeepFlags.remove('$aid|$canonical');
@@ -571,6 +577,7 @@ PtiloBridgeResponse? _maybeInvokeReactionsLoopback(
           'subjectType': 'artist',
           'subjectKey': key,
           'emojiIds': st.sortedActiveEmojis(st.artistReactions[key]),
+          'rating': _ratingsFor(st).ratingFor('artist', key),
           'isKept': false,
           'explicitKeep': false,
         });
@@ -580,6 +587,7 @@ PtiloBridgeResponse? _maybeInvokeReactionsLoopback(
         'subjectType': 'artwork',
         'subjectKey': key,
         'emojiIds': st.sortedActiveEmojis(st.artworkReactions[key]),
+        'rating': _ratingsFor(st).ratingFor('artwork', key),
         'isKept': st.isKept(transport, aid, key),
         'explicitKeep': st.isExplicitKeep(transport, aid, key),
       });
@@ -593,13 +601,19 @@ PtiloBridgeResponse? _maybeInvokeReactionsLoopback(
       ];
       final items = <String, Object?>{};
       final keepFlags = <String, Object?>{};
+      final ratings = <String, Object?>{};
+      final rs = _ratingsFor(st);
       for (final raw in rawKeys) {
         if (subject == 'artist') {
           final key = st.normalizeArtistKey(transport, raw);
           items[raw] = st.sortedActiveEmojis(st.artistReactions[key]);
+          final r = rs.ratingFor('artist', key);
+          if (r != null) ratings[raw] = r;
         } else {
           final key = st.normalizeArtworkKey({'subjectKey': raw});
           items[raw] = st.sortedActiveEmojis(st.artworkReactions[key]);
+          final r = rs.ratingFor('artwork', key);
+          if (r != null) ratings[raw] = r;
           keepFlags[raw] = {
             'subjectKey': key,
             'isKept': st.isKept(transport, aid, key),
@@ -611,6 +625,7 @@ PtiloBridgeResponse? _maybeInvokeReactionsLoopback(
         'subjectType': subject,
         'items': items,
         'keepFlags': keepFlags,
+        'ratings': ratings,
       });
     case 'reactions.toggle':
       final subject = ((params['subjectType'] as String?) ?? 'artwork')
@@ -741,6 +756,8 @@ PtiloBridgeResponse? _maybeInvokeReactionsLoopback(
         'autoExitedKeep': res.autoExitedKeep,
         'undoToken': token,
       });
+    case 'reactions.rating.set':
+      return _handleReactionRatingSetLoopback(transport, st, id, params);
     case 'reactions.batch_apply':
       final subject = ((params['subjectType'] as String?) ?? 'artwork')
           .toLowerCase();
@@ -854,39 +871,30 @@ PtiloBridgeResponse? _maybeInvokeReactionsLoopback(
       }
       final restoredItems = <Map<String, Object?>>[];
       for (final snap in bundle) {
+        final restoredRating = _restoreUndoRating(st, snap);
         if (snap.subjectType == 'artist') {
           st.artistReactions[snap.subjectKey] = snap.previousEmojiIds.toSet();
           restoredItems.add({
             'subjectType': 'artist',
             'subjectKey': snap.subjectKey,
-            'emojiIds': st.sortedActiveEmojis(
-              st.artistReactions[snap.subjectKey],
-            ),
+            'emojiIds': st.sortedActiveEmojis(st.artistReactions[snap.subjectKey]),
+            'rating': restoredRating,
             'isKept': false,
             'explicitKeep': false,
           });
         } else {
           st.artworkReactions[snap.subjectKey] = snap.previousEmojiIds.toSet();
-          st.setKept(
-            transport,
-            snap.accountId,
-            snap.subjectKey,
-            snap.previousKept,
-          );
+          st.setKept(transport, snap.accountId, snap.subjectKey, snap.previousKept);
           if (snap.previousKept) {
-            st.explicitKeepFlags['${snap.accountId}|${snap.subjectKey}'] =
-                snap.previousExplicitKeep;
+            st.explicitKeepFlags['${snap.accountId}|${snap.subjectKey}'] = snap.previousExplicitKeep;
           } else {
-            st.explicitKeepFlags.remove(
-              '${snap.accountId}|${snap.subjectKey}',
-            );
+            st.explicitKeepFlags.remove('${snap.accountId}|${snap.subjectKey}');
           }
           restoredItems.add({
             'subjectType': 'artwork',
             'subjectKey': snap.subjectKey,
-            'emojiIds': st.sortedActiveEmojis(
-              st.artworkReactions[snap.subjectKey],
-            ),
+            'emojiIds': st.sortedActiveEmojis(st.artworkReactions[snap.subjectKey]),
+            'rating': restoredRating,
             'isKept': snap.previousKept,
             'explicitKeep': snap.previousExplicitKeep,
           });
@@ -909,6 +917,7 @@ PtiloBridgeResponse? _maybeInvokeReactionsLoopback(
       final keys = transport._accountKeepKeys[aid] ?? const <String>{};
       var plain = 0;
       var reacted = 0;
+      var rated = 0;
       final counts = <String, int>{};
       final items = <Map<String, Object?>>[];
       for (final key in keys) {
@@ -917,9 +926,11 @@ PtiloBridgeResponse? _maybeInvokeReactionsLoopback(
         final nid = idx >= 0 ? key.substring(idx + 1) : key;
         if (srcFilter.isNotEmpty && sid != srcFilter) continue;
         final eids = st.sortedActiveEmojis(st.artworkReactions[key]);
-        if (eids.isEmpty) {
+        final rating = _ratingsFor(st).ratingFor('artwork', key);
+        if (rating != null) rated++;
+        if (eids.isEmpty && rating == null) {
           plain++;
-        } else {
+        } else if (eids.isNotEmpty) {
           reacted++;
           for (final eid in eids) {
             counts[eid] = (counts[eid] ?? 0) + 1;
@@ -931,6 +942,7 @@ PtiloBridgeResponse? _maybeInvokeReactionsLoopback(
           'nativeId': nid,
           'explicitKeep': st.isExplicitKeep(transport, aid, key),
           'emojiIds': eids,
+          'rating': rating,
           'createdAt': 1764700000000,
         });
       }
@@ -939,51 +951,14 @@ PtiloBridgeResponse? _maybeInvokeReactionsLoopback(
         'totalKept': items.length,
         'plainKeepCount': plain,
         'reactedKeepCount': reacted,
+        'ratedKeepCount': rated,
         'emojiCounts': counts,
         'items': items,
       });
     case 'saved_views.list':
-      final includeDeleted = params['includeDeleted'] == true;
-      final list = st.savedViews.values
-          .where((v) => includeDeleted || v['deletedAt'] == null)
-          .toList()
-        ..sort(
-          (a, b) =>
-              ((a['sortOrder'] as num?)?.toInt() ?? 0).compareTo(
-                (b['sortOrder'] as num?)?.toInt() ?? 0,
-              ),
-        );
-      return ok({'items': list});
     case 'saved_views.upsert':
-      final rawId = (params['viewId'] as String?)?.trim() ?? '';
-      final viewId = rawId.isNotEmpty ? rawId : 'view:${st.nextTs()}_${st.seq}';
-      final name = (params['name'] as String?)?.trim() ?? '';
-      if (name.isEmpty) {
-        return fail('INVALID_ARGUMENT', 'view name is required');
-      }
-      final ts = st.nextTs();
-      final existing = st.savedViews[viewId];
-      final row = <String, Object?>{
-        'viewId': viewId,
-        'name': name,
-        'filterJson': (params['filterJson'] as String?) ?? '{}',
-        'sortOrder': (params['sortOrder'] as num?)?.toInt() ?? 0,
-        'createdAt': existing?['createdAt'] ?? ts,
-        'updatedAt': ts,
-        'deletedAt': null,
-      };
-      st.savedViews[viewId] = row;
-      return ok({'view': row});
     case 'saved_views.delete':
-      final viewId = (params['viewId'] as String?)?.trim() ?? '';
-      final existing = st.savedViews[viewId];
-      if (existing == null || existing['deletedAt'] != null) {
-        return ok({'viewId': viewId, 'deleted': false});
-      }
-      final ts = st.nextTs();
-      existing['deletedAt'] = ts;
-      existing['updatedAt'] = ts;
-      return ok({'viewId': viewId, 'deleted': true});
+      return _handleSavedViewsLoopback(st, id, method, params);
     default:
       return null;
   }
