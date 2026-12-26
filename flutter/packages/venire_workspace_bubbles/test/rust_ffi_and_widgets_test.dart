@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venire_design_system/venire_design_system.dart';
 import 'package:venire_workspace_bubbles/venire_workspace_bubbles.dart';
 
 void main() {
@@ -39,6 +40,22 @@ void main() {
     expect(restored.isRustBackendActive, isTrue);
     expect(restored.workspaces.length, 2);
     expect(restored.selectedWorkspaceId, 'manga:42');
+  });
+
+  test('Rust bridge keeps fullscreen across old floating targets and series', () {
+    final c = WorkspaceBubbleController();
+    addTearDown(c.dispose);
+    expect(c.isRustBackendActive, isTrue);
+    final old = c.openSpecialPanel(
+      SpecialPanelKind.search,
+      initialWindowMode: WorkspaceWindowMode.floating,
+    );
+    c.collapseToFeed();
+    c.openNovelSeries(seriesId: '42', seriesTitle: 'Series');
+    expect(c.windowMode, WorkspaceWindowMode.fullscreen);
+    c.selectWorkspace(old.workspaceId, collapseBar: true);
+    expect(c.windowMode, WorkspaceWindowMode.fullscreen);
+    expect(c.activeWorkspace?.preferredWindowMode, WorkspaceWindowMode.fullscreen);
   });
 
   test('多气泡减少到单气泡时 Rust 核心默认全屏，设置可改回悬浮', () {
@@ -235,7 +252,12 @@ void main() {
     );
 
     expect(find.byKey(const ValueKey('workspace_fused_capsule')), findsOneWidget);
-    expect(find.byIcon(Icons.search_rounded), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is VenireAutoGlyphIcon && w.iconData == Icons.search_rounded,
+      ),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byKey(const ValueKey('workspace_fused_capsule')));
     await tester.pump();

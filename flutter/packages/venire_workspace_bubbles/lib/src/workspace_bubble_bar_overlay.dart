@@ -275,16 +275,13 @@ class _WorkspaceBubbleBarOverlayState extends State<WorkspaceBubbleBarOverlay> {
             !hasWorkspaces && hasCollapsedTools && widget.topBarToolsExpanded;
         final showCollapsedPhoneBubble =
             widget.isPhone && !widget.hideCollapsedPhoneBubble;
-        final inTopBarMode =
-            widget.isPhone &&
-            widget.mobileBubblePlacement == MobileBubblePlacement.inTopBar;
         final showHost =
             hasCollapsedTools ||
             showCollapsedPhoneBubble ||
             isBarExpanded ||
-            (!widget.hasSideRail &&
-                !widget.workspaceBubblesInBottomDock &&
-                !inTopBarMode);
+            (!widget.isPhone &&
+                !widget.hasSideRail &&
+                !widget.workspaceBubblesInBottomDock);
         if (!showHost) return const SizedBox.shrink();
 
         final scheme = Theme.of(context).colorScheme;

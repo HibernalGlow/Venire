@@ -114,14 +114,20 @@ void main() {
 
     final bubbleRect = tester.getRect(bubble);
     final gesture = await tester.startGesture(bubbleRect.center);
+    // The first move wins the drag gesture. The next update inserts the overlay.
     await gesture.moveBy(const Offset(-24, 0));
+    await gesture.moveBy(const Offset(-4, 0));
     await tester.pump();
 
     final zoneFinder = find.byKey(
       const ValueKey('workspace_bubble_dismiss_zone'),
     );
     expect(zoneFinder, findsOneWidget);
-    final zoneRect = tester.getRect(zoneFinder);
+    // Measure the layout anchor outside the hot target's 1.06x transform.
+    final zoneRect = tester.getRect(find.ancestor(
+      of: zoneFinder,
+      matching: find.byType(AnimatedScale),
+    ).first);
     expect(zoneRect.left, greaterThan(300));
     expect(bubbleRect.left - zoneRect.right, closeTo(20, 4));
     expect(zoneRect.width, greaterThanOrEqualTo(180));

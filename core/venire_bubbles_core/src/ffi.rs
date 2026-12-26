@@ -73,7 +73,7 @@ enum EngineCommand {
         chapter_count: i64,
         #[serde(default = "default_true")]
         focus: bool,
-        #[serde(rename = "initialWindowMode", default = "default_floating")]
+        #[serde(rename = "initialWindowMode", default = "default_fullscreen")]
         initial_window_mode: WorkspaceWindowMode,
         #[serde(rename = "memorySnapshot", default)]
         memory_snapshot: Option<WorkspaceMemorySnapshot>,
@@ -222,8 +222,8 @@ fn default_true() -> bool {
     true
 }
 
-fn default_floating() -> WorkspaceWindowMode {
-    WorkspaceWindowMode::Floating
+fn default_fullscreen() -> WorkspaceWindowMode {
+    WorkspaceWindowMode::Fullscreen
 }
 
 #[derive(Debug, Serialize)]

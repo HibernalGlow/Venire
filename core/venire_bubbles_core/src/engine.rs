@@ -165,14 +165,12 @@ impl BubbleEngine {
                 .iter()
                 .position(|w| w.kind == WorkspaceBubbleKind::Artist && w.artist_id == artist_id)
             {
-                if let Some(mode) = initial_window_mode {
-                    if mode != WorkspaceWindowMode::Collapsed {
-                        self.workspaces[idx].preferred_window_mode = mode;
-                    }
+                if let Some(mode) = initial_window_mode.filter(|m| *m != WorkspaceWindowMode::Collapsed) {
+                    self.workspaces[idx].preferred_window_mode = mode;
                 }
                 let existing_id = self.workspaces[idx].workspace_id.clone();
                 if focus {
-                    self.select_workspace(&existing_id, true, true, memory_snapshot);
+                    self.select_in_mode(&existing_id, true, true, target_mode, memory_snapshot);
                     return self
                         .active_workspace()
                         .cloned()
@@ -259,16 +257,14 @@ impl BubbleEngine {
             .iter()
             .position(|w| w.kind == WorkspaceBubbleKind::Novel && w.workspace_id == workspace_id)
         {
-            if let Some(mode) = initial_window_mode {
-                if mode != WorkspaceWindowMode::Collapsed {
-                    self.workspaces[idx].preferred_window_mode = mode;
-                }
+            if let Some(mode) = initial_window_mode.filter(|m| *m != WorkspaceWindowMode::Collapsed) {
+                self.workspaces[idx].preferred_window_mode = mode;
             }
             if pinned_as_bubble && !self.workspaces[idx].pinned_as_bubble {
                 self.workspaces[idx].pinned_as_bubble = true;
             }
             if focus {
-                self.select_workspace(&workspace_id, true, true, memory_snapshot);
+                self.select_in_mode(&workspace_id, true, true, target_mode, memory_snapshot);
                 return self
                     .active_workspace()
                     .cloned()
@@ -345,7 +341,7 @@ impl BubbleEngine {
         memory_snapshot: Option<WorkspaceMemorySnapshot>,
     ) -> WorkspaceBubbleItem {
         let target_mode = if initial_window_mode == WorkspaceWindowMode::Collapsed {
-            WorkspaceWindowMode::Floating
+            WorkspaceWindowMode::Fullscreen
         } else {
             initial_window_mode
         };
@@ -362,7 +358,7 @@ impl BubbleEngine {
             }
             self.workspaces[idx].preferred_window_mode = target_mode;
             if focus {
-                self.select_workspace(&ws_id, true, true, memory_snapshot);
+                self.select_in_mode(&ws_id, true, true, target_mode, memory_snapshot);
                 return self
                     .active_workspace()
                     .cloned()
@@ -440,14 +436,12 @@ impl BubbleEngine {
             if let Some(idx) = self.workspaces.iter().position(|w| {
                 w.kind == WorkspaceBubbleKind::SpecialPanel && w.special_panel_kind == Some(panel_kind)
             }) {
-                if let Some(mode) = initial_window_mode {
-                    if mode != WorkspaceWindowMode::Collapsed {
-                        self.workspaces[idx].preferred_window_mode = mode;
-                    }
+                if let Some(mode) = initial_window_mode.filter(|m| *m != WorkspaceWindowMode::Collapsed) {
+                    self.workspaces[idx].preferred_window_mode = mode;
                 }
                 let existing_id = self.workspaces[idx].workspace_id.clone();
                 if focus {
-                    self.select_workspace(&existing_id, true, true, memory_snapshot);
+                    self.select_in_mode(&existing_id, true, true, target_mode, memory_snapshot);
                     return self
                         .active_workspace()
                         .cloned()
@@ -542,6 +536,7 @@ impl BubbleEngine {
             self.record_workspace_selection(&ws_id);
             self.selected_workspace_id = Some(ws_id.clone());
             self.window_mode = target_mode;
+            self.bar_state = BubbleBarVisualState::Collapsed;
             self.overflow_open = false;
         }
         let protected = if focus {
@@ -564,6 +559,22 @@ impl BubbleEngine {
         record_current_in_back_stack: bool,
         memory_snapshot: Option<WorkspaceMemorySnapshot>,
     ) -> bool {
+        // A jump keeps the current stage. Old per-item floating defaults must
+        // not turn a fullscreen jump (or a fresh selection) into a window.
+        self.select_in_mode(
+            workspace_id, collapse_bar, record_current_in_back_stack,
+            self.active_focus_window_mode(None), memory_snapshot,
+        )
+    }
+
+    fn select_in_mode(
+        &mut self,
+        workspace_id: &str,
+        collapse_bar: bool,
+        record_current_in_back_stack: bool,
+        mode: WorkspaceWindowMode,
+        memory_snapshot: Option<WorkspaceMemorySnapshot>,
+    ) -> bool {
         let Some(idx) = self
             .workspaces
             .iter()
@@ -574,7 +585,6 @@ impl BubbleEngine {
 
         let was_dormant = self.workspaces[idx].dormant;
         let display_title = self.workspaces[idx].display_title.clone();
-        let preferred_mode = self.workspaces[idx].preferred_window_mode;
 
         self.tick += 1;
         let now = self.tick;
@@ -588,18 +598,9 @@ impl BubbleEngine {
             self.focus_stack.push(workspace_id.to_string());
         }
 
-        let preserve_floating = self.window_mode == WorkspaceWindowMode::Floating;
         self.selected_workspace_id = Some(workspace_id.to_string());
-        self.window_mode = if preserve_floating {
-            WorkspaceWindowMode::Floating
-        } else if preferred_mode == WorkspaceWindowMode::Collapsed {
-            WorkspaceWindowMode::Fullscreen
-        } else {
-            preferred_mode
-        };
-        if preserve_floating {
-            self.workspaces[idx].preferred_window_mode = WorkspaceWindowMode::Floating;
-        }
+        self.window_mode = mode;
+        self.workspaces[idx].preferred_window_mode = mode;
         self.overflow_open = false;
         if collapse_bar {
             self.bar_state = BubbleBarVisualState::Collapsed;

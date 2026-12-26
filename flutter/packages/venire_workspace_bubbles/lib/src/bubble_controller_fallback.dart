@@ -47,7 +47,7 @@ extension _WorkspaceBubbleControllerDartFallback on WorkspaceBubbleController {
         }
         final existingId = _workspaces[idx].workspaceId;
         if (focus) {
-          _selectWorkspaceDart(existingId, collapseBar: true);
+          _selectWorkspaceDart(existingId, collapseBar: true, mode: targetMode);
           return activeWorkspace ?? _workspaces[idx];
         }
         _wakeInBackgroundDart(existingId);
@@ -102,7 +102,7 @@ extension _WorkspaceBubbleControllerDartFallback on WorkspaceBubbleController {
       }
       _workspaces[idx] = updated;
       if (focus) {
-        _selectWorkspaceDart(workspaceId, collapseBar: true);
+        _selectWorkspaceDart(workspaceId, collapseBar: true, mode: targetMode);
         return activeWorkspace ?? _workspaces[idx];
       }
       _wakeInBackgroundDart(workspaceId);
@@ -142,7 +142,7 @@ extension _WorkspaceBubbleControllerDartFallback on WorkspaceBubbleController {
     required WorkspaceWindowMode initialWindowMode,
   }) {
     final targetMode = initialWindowMode == WorkspaceWindowMode.collapsed
-        ? WorkspaceWindowMode.floating
+        ? WorkspaceWindowMode.fullscreen
         : initialWindowMode;
     final wsId = 'series:$seriesId';
     final idx = _workspaces.indexWhere((w) => w.workspaceId == wsId);
@@ -155,7 +155,7 @@ extension _WorkspaceBubbleControllerDartFallback on WorkspaceBubbleController {
         preferredWindowMode: targetMode,
       );
       if (focus) {
-        _selectWorkspaceDart(wsId, collapseBar: true);
+        _selectWorkspaceDart(wsId, collapseBar: true, mode: targetMode);
         return activeWorkspace ?? _workspaces[idx];
       }
       _wakeInBackgroundDart(wsId);
@@ -205,7 +205,7 @@ extension _WorkspaceBubbleControllerDartFallback on WorkspaceBubbleController {
         }
         final existingId = _workspaces[idx].workspaceId;
         if (focus) {
-          _selectWorkspaceDart(existingId, collapseBar: true);
+          _selectWorkspaceDart(existingId, collapseBar: true, mode: targetMode);
           return activeWorkspace ?? _workspaces[idx];
         }
         _wakeInBackgroundDart(existingId);
@@ -261,6 +261,7 @@ extension _WorkspaceBubbleControllerDartFallback on WorkspaceBubbleController {
       _recordSelectionDart(item.workspaceId);
       _selectedWorkspaceId = item.workspaceId;
       _windowMode = targetMode;
+      _barState = BubbleBarVisualState.collapsed;
       _overflowOpen = false;
     }
     _recomputeLruDormancyDart(
@@ -271,6 +272,7 @@ extension _WorkspaceBubbleControllerDartFallback on WorkspaceBubbleController {
 
   void _selectWorkspaceDart(
     String workspaceId, {
+    WorkspaceWindowMode? mode,
     bool collapseBar = false,
     bool recordCurrentInBackStack = true,
   }) {
@@ -285,23 +287,15 @@ extension _WorkspaceBubbleControllerDartFallback on WorkspaceBubbleController {
       _focusStack.remove(workspaceId);
       _focusStack.add(workspaceId);
     }
-    final preserveFloating = _windowMode == WorkspaceWindowMode.floating;
     _selectedWorkspaceId = workspaceId;
-    _windowMode = preserveFloating
-        ? WorkspaceWindowMode.floating
-        : (current.preferredWindowMode == WorkspaceWindowMode.collapsed
-            ? WorkspaceWindowMode.fullscreen
-            : current.preferredWindowMode);
-    if (preserveFloating) {
-      _workspaces[index] = _workspaces[index].copyWith(
-        preferredWindowMode: WorkspaceWindowMode.floating,
-      );
-    }
+    _windowMode = _activeFocusWindowModeDart(mode);
+    _workspaces[index] = _workspaces[index].copyWith(
+      preferredWindowMode: _windowMode,
+    );
     _overflowOpen = false;
     if (collapseBar) _barState = BubbleBarVisualState.collapsed;
     _recomputeLruDormancyDart();
-    _lastWakeupMessage =
-        wasDormant ? '已从后台休眠恢复 ${current.displayTitle}' : null;
+    _lastWakeupMessage = wasDormant ? '已从后台休眠恢复 ${current.displayTitle}' : null;
     _emitChange();
   }
 
@@ -310,7 +304,8 @@ extension _WorkspaceBubbleControllerDartFallback on WorkspaceBubbleController {
       collapseToFeed();
       return;
     }
-    final targetId = _selectedWorkspaceId ??
+    final targetId =
+        _selectedWorkspaceId ??
         (_workspaces.isNotEmpty ? _workspaces.first.workspaceId : null);
     if (targetId == null) return;
     if (!isWorkspaceFocused) {
@@ -374,8 +369,9 @@ extension _WorkspaceBubbleControllerDartFallback on WorkspaceBubbleController {
       (id) => !_workspaces.any((w) => w.workspaceId == id),
     );
     if (_selectedWorkspaceId == workspaceId) {
-      final returnId =
-          isWorkspaceFocused && _focusStack.isNotEmpty ? _focusStack.last : null;
+      final returnId = isWorkspaceFocused && _focusStack.isNotEmpty
+          ? _focusStack.last
+          : null;
       if (returnId != null) {
         _selectWorkspaceDart(
           returnId,

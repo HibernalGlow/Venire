@@ -369,7 +369,7 @@ final class WorkspaceBubbleController extends ChangeNotifier {
     String coverUrl = '',
     int chapterCount = 0,
     bool focus = true,
-    WorkspaceWindowMode initialWindowMode = WorkspaceWindowMode.floating,
+    WorkspaceWindowMode initialWindowMode = WorkspaceWindowMode.fullscreen,
   }) {
     if (_rust != null) {
       final res = _dispatchRust({

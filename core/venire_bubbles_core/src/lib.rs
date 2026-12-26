@@ -332,4 +332,23 @@ mod tests {
         assert!(engine.workspaces().is_empty());
         assert_eq!(engine.snapshot().window_mode, WorkspaceWindowMode::Collapsed);
     }
+
+    #[test]
+    fn fullscreen_jumps_ignore_old_windows_and_keep_explicit_mode_switches() {
+        use WorkspaceWindowMode::{Floating, Fullscreen};
+        let mut engine = BubbleEngine::new(Vec::new(), None, WorkspaceRetentionConfig::default());
+        let search = engine.open_special_panel(SpecialPanelKind::Search, true, true, Some(Floating), None);
+        engine.collapse_to_feed();
+        let artist = engine.open_artist("42".into(), "Artist".into(), "".into(), false, true, None, None);
+        assert_eq!(engine.snapshot().window_mode, Fullscreen);
+        engine.select_workspace(&search.workspace_id, true, true, None);
+        assert_eq!(engine.snapshot().window_mode, Fullscreen);
+        engine.open_special_panel(SpecialPanelKind::Search, true, true, Some(Floating), None);
+        assert_eq!(engine.snapshot().window_mode, Floating);
+        engine.select_workspace(&artist.workspace_id, true, true, None);
+        assert_eq!(engine.snapshot().window_mode, Floating);
+        engine.collapse_to_feed();
+        engine.select_workspace(&artist.workspace_id, true, true, None);
+        assert_eq!(engine.snapshot().window_mode, Fullscreen);
+    }
 }

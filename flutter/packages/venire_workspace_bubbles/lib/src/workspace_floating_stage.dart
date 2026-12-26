@@ -4,6 +4,7 @@ import 'package:venire_design_system/venire_design_system.dart';
 import 'bubble_controller.dart';
 import 'workspace_bubble_avatar.dart';
 import 'workspace_bubble_context_menu.dart';
+import 'workspace_dynamic_island.dart';
 
 /// 1:1 对齐 Ptilo `LocalWorkspaceWindowMode` / `LocalToggleWorkspaceFloating` /
 /// `LocalFloatingStageHostsWindowActions`。
@@ -31,17 +32,19 @@ class WorkspaceStageScope extends InheritedWidget {
 }
 
 /// 1:1 对齐 Ptilo `PtiloWorkspaceFloatingStage.kt`（M3E 表现力升级版）：
-/// - [WorkspaceWindowMode.fullscreen]：透传子内容；
+/// - [WorkspaceWindowMode.fullscreen]：内容占满可用区域，手机端叠加分段把手；
 /// - [WorkspaceWindowMode.floating]：
 ///   - 桌面/平板（`!isPhone`）：左侧竖排气泡条（含纵向 `ConnectedButtonGroup`）+ 右侧超椭圆大圆角悬浮窗口；
 ///   - 手机（`isPhone`）：顶部横向紧凑气泡条（含横向 `ConnectedButtonGroup`）+ 下方超椭圆大圆角悬浮窗口。
-class WorkspaceFloatingStage extends StatelessWidget {
+class WorkspaceFloatingStage extends StatefulWidget {
   const WorkspaceFloatingStage({
     super.key,
     required this.controller,
     required this.isPhone,
     required this.child,
     this.stageStyle = FloatingStageStyle.floating,
+    this.islandPresentation = WorkspaceIslandPresentation.pill,
+    this.onSelectWorkspace,
     this.predictiveBackEnabled = true,
     this.imageBuilder,
   });
@@ -50,24 +53,83 @@ class WorkspaceFloatingStage extends StatelessWidget {
   final bool isPhone;
   final Widget child;
   final FloatingStageStyle stageStyle;
+  final WorkspaceIslandPresentation islandPresentation;
+  final ValueChanged<String>? onSelectWorkspace;
   final bool predictiveBackEnabled;
   final BubbleAvatarImageBuilder? imageBuilder;
 
   @override
+  State<WorkspaceFloatingStage> createState() => _WorkspaceFloatingStageState();
+}
+
+class _WorkspaceFloatingStageState extends State<WorkspaceFloatingStage> {
+  double _pullDownProgress = 0.0;
+
+  @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
+    final isPhone = widget.isPhone;
+    final child = widget.child;
+    final stageStyle = widget.stageStyle;
+    final predictiveBackEnabled = widget.predictiveBackEnabled;
+    final imageBuilder = widget.imageBuilder;
+    final onSelect =
+        widget.onSelectWorkspace ??
+        (String id) => controller.selectWorkspace(id, collapseBar: true);
+
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
         if (controller.windowMode != WorkspaceWindowMode.floating) {
+          final activeId = controller.activeWorkspace?.workspaceId;
+          final showFullscreenHandle =
+              isPhone &&
+              controller.windowMode == WorkspaceWindowMode.fullscreen &&
+              controller.isWorkspaceFocused &&
+              controller.workspaces.isNotEmpty;
+          final body = showFullscreenHandle
+              ? Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _FullscreenWorkspaceBody(
+                      activeId: activeId,
+                      index: controller.workspaces.indexWhere(
+                        (item) => item.workspaceId == activeId,
+                      ),
+                      child: child,
+                    ),
+                    Align(
+                      alignment: Alignment.topCenter,
+                      child: SafeArea(
+                        bottom: false,
+                        child: WorkspaceFullscreenIslandHandle(
+                          controller: controller,
+                          onExitFullscreen: () => controller.setWindowMode(
+                            WorkspaceWindowMode.floating,
+                          ),
+                          onCollapseToFeed: controller.collapseToFeed,
+                          presentation: widget.islandPresentation,
+                          onSelectWorkspace: onSelect,
+                          onDismissWorkspace: controller.dismissWorkspace,
+                          onCloseActiveWorkspace: activeId != null
+                              ? () => controller.dismissWorkspace(activeId)
+                              : null,
+                          imageBuilder: imageBuilder,
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              : child;
           return VenirePredictiveBackContainer(
             enabled: controller.isWorkspaceFocused,
             predictiveEnabled: predictiveBackEnabled,
             onBack: controller.navigateBackInWorkspace,
             child: WorkspaceStageScope(
               windowMode: controller.windowMode,
-              hostsWindowActions: false,
+              hostsWindowActions: showFullscreenHandle,
               onToggleFloating: controller.toggleFloatingMode,
-              child: child,
+              child: body,
             ),
           );
         }
@@ -75,13 +137,28 @@ class WorkspaceFloatingStage extends StatelessWidget {
         final scheme = Theme.of(context).colorScheme;
         final useSideRail = !isPhone;
         final activeId = controller.activeWorkspace?.workspaceId;
-        void onSelect(String id) =>
-            controller.selectWorkspace(id, collapseBar: true);
-        void onExpandFullscreen() =>
-            controller.setWindowMode(WorkspaceWindowMode.fullscreen);
-        void onCollapseToFeed() => controller.collapseToFeed();
-        final VoidCallback? onCloseActive =
-            activeId != null ? () => controller.dismissWorkspace(activeId) : null;
+        void onExpandFullscreen() {
+          if (_pullDownProgress != 0.0) {
+            setState(() => _pullDownProgress = 0.0);
+          }
+          controller.setWindowMode(WorkspaceWindowMode.fullscreen);
+        }
+
+        void onCollapseToFeed() {
+          if (_pullDownProgress != 0.0) {
+            setState(() => _pullDownProgress = 0.0);
+          }
+          controller.collapseToFeed();
+        }
+
+        final VoidCallback? onCloseActive = activeId != null
+            ? () {
+                if (_pullDownProgress != 0.0) {
+                  setState(() => _pullDownProgress = 0.0);
+                }
+                controller.dismissWorkspace(activeId);
+              }
+            : null;
 
         final outerPadding = EdgeInsets.symmetric(
           horizontal: isPhone ? 8 : 16,
@@ -163,24 +240,38 @@ class WorkspaceFloatingStage extends StatelessWidget {
             ),
           );
         } else {
+          final windowSurface = _FloatingWindowSurface(
+            key: const ValueKey('workspace_floating_window'),
+            child: child,
+          );
           stageBody = Column(
             children: [
-              FloatingBubbleStrip(
+              WorkspaceDynamicIsland(
                 controller: controller,
-                vertical: false,
-                fused: false,
+                presentation: widget.islandPresentation,
                 onSelectWorkspace: onSelect,
                 onExpandFullscreen: onExpandFullscreen,
                 onCollapseToFeed: onCollapseToFeed,
+                onDismissWorkspace: controller.dismissWorkspace,
                 onCloseActiveWorkspace: onCloseActive,
+                onPullDownProgress: (p) {
+                  if ((p - _pullDownProgress).abs() < 0.01 && p != 0.0) return;
+                  setState(() => _pullDownProgress = p);
+                },
                 imageBuilder: imageBuilder,
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Expanded(
-                child: _FloatingWindowSurface(
-                  key: const ValueKey('workspace_floating_window'),
-                  child: child,
-                ),
+                child: _pullDownProgress > 0
+                    ? Transform.translate(
+                        offset: Offset(0, _pullDownProgress * 18),
+                        child: Transform.scale(
+                          scale: 1.0 - _pullDownProgress * 0.04,
+                          alignment: Alignment.topCenter,
+                          child: windowSurface,
+                        ),
+                      )
+                    : windowSurface,
               ),
             ],
           );
@@ -404,9 +495,7 @@ class FloatingBubbleStrip extends StatelessWidget {
         shadowColor: Colors.transparent,
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(28),
-          side: BorderSide(
-            color: scheme.outlineVariant.withValues(alpha: 0.6),
-          ),
+          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6)),
         ),
         child: content,
       ),
@@ -540,4 +629,65 @@ class _FloatingStripActionButtons extends StatelessWidget {
     }
     return group;
   }
+}
+
+/// Move the existing retained host as one layer. Replacing it in an
+/// AnimatedSwitcher would duplicate its global keys and lose page state.
+class _FullscreenWorkspaceBody extends StatefulWidget {
+  const _FullscreenWorkspaceBody({
+    required this.activeId,
+    required this.index,
+    required this.child,
+  });
+
+  final String? activeId;
+  final int index;
+  final Widget child;
+
+  @override
+  State<_FullscreenWorkspaceBody> createState() =>
+      _FullscreenWorkspaceBodyState();
+}
+
+class _FullscreenWorkspaceBodyState extends State<_FullscreenWorkspaceBody>
+    with SingleTickerProviderStateMixin {
+  late final _progress = AnimationController(vsync: this, value: 1);
+  final _shift = Tween<Offset>(begin: Offset.zero, end: Offset.zero);
+  late final _position = _progress
+      .drive(CurveTween(curve: Curves.easeOutCubic))
+      .drive(_shift);
+  late final _opacity = _progress.drive(Tween(begin: .86, end: 1.0));
+
+  @override
+  void didUpdateWidget(_FullscreenWorkspaceBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.activeId == oldWidget.activeId) return;
+    final motion = VenireMotionScope.of(context);
+    if (motion.isOff) {
+      _progress.value = 1;
+      return;
+    }
+    final direction = widget.index < oldWidget.index ? -1.0 : 1.0;
+    _shift.begin = motion.isReducedOrOff
+        ? Offset.zero
+        : Offset(.018 * direction, 0);
+    _progress.duration = motion.resolveDuration(VenireMotion.defaultEffects);
+    _progress.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _progress.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SlideTransition(
+    position: _position,
+    textDirection: Directionality.of(context),
+    child: FadeTransition(
+      opacity: _opacity,
+      child: RepaintBoundary(child: widget.child),
+    ),
+  );
 }
