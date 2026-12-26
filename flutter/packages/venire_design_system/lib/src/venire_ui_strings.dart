@@ -55,9 +55,9 @@ class VenireUiStrings {
     this.motionTierReducedDesc =
         'Essential transitions only, without elastic bounce or shaders',
     this.motionTierStandardDesc =
-        'Spatial springs and draggable controls without GPU shaders',
+        'Spatial springs, draggable controls, and soft action lights without particles or GPU shaders',
     this.motionTierRichDesc =
-        'Full FlClash spring physics, elastic press, sparkle shader, and theme cross-fade',
+        'Full FlClash spring physics, elastic press, action lights with dot rings, sparkle shader, and theme cross-fade',
   });
 
   final String back;

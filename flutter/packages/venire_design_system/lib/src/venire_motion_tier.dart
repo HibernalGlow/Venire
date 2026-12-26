@@ -51,6 +51,16 @@ enum VenireMotionTier {
 
   bool get enableAnimatedGlyphs => this == VenireMotionTier.rich;
 
+  /// Soft reactive action lights (play/pause burst, action blooms, line glow).
+  bool get enableActionGlow =>
+      this == VenireMotionTier.standard || this == VenireMotionTier.rich;
+
+  /// Halftone dot rings, hex-lattice tap dots, and dot rows on action lights.
+  bool get enableActionGlowParticles => this == VenireMotionTier.rich;
+
+  /// Ambient action lights (press gather, wait sweep, directional side/flow sweeps).
+  bool get enableActionGlowAmbient => this == VenireMotionTier.rich;
+
   /// Resolves an animation duration for this tier.
   Duration resolveDuration(Duration full, {Duration? reduced}) {
     return switch (this) {

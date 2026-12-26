@@ -836,11 +836,16 @@ class VenireMorphTrailMetaphor extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               for (var i = 0; i < _kinds.length; i++)
-                _MorphTrailBadge(
-                  kind: _kinds[i],
-                  color: palette[i],
-                  active: i == activeIdx,
-                  trailSpread: trailSpread,
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: _MorphTrailBadge(
+                      kind: _kinds[i],
+                      color: palette[i],
+                      active: i == activeIdx,
+                      trailSpread: trailSpread,
+                    ),
+                  ),
                 ),
             ],
           );

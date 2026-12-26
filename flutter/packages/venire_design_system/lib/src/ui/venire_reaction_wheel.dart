@@ -1,17 +1,18 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../expressive_shapes.dart';
 import '../motion/venire_motion_role.dart';
 import '../venire_more_menu.dart';
 import 'venire_emoji_font.dart';
+import 'venire_rating_bar.dart';
 import 'venire_reaction_wheel_models.dart';
+import 'venire_reaction_wheel_rating_dock.dart';
 
+export 'venire_reaction_pill_strip.dart';
 export 'venire_reaction_wheel_models.dart';
 
 /// Shared controller allowing external gesture triggers (such as [BookmarkArtistAnchor])
@@ -24,10 +25,18 @@ class VenireReactionWheelController extends ChangeNotifier {
   VenireReactionWheelLayout? _layout;
   Offset _pressOrigin = Offset.zero;
   ValueChanged<VenireReactionWheelHit>? _commitDrag;
+  VenireReactionWheelRatingSpec? _ratingSpec;
+  double? _currentRating;
+  double? _draftRating;
+  bool _overRatingClear = false;
+  int? _lastRatingTenths;
 
   bool get isOpen => _entry != null;
   bool get isSticky => _sticky;
   VenireReactionWheelHit? get hovered => _hovered;
+  double? get currentRating => _currentRating;
+  double? get draftRating => _draftRating;
+  bool get overRatingClear => _overRatingClear;
 
   void open({
     required BuildContext context,
@@ -36,6 +45,7 @@ class VenireReactionWheelController extends ChangeNotifier {
     required List<VenireReactionSlotItem> innerItems,
     required List<VenireReactionSlotItem> outerItems,
     List<VenireReactionSlotItem> shortcutItems = const [],
+    VenireReactionWheelRatingSpec? ratingSpec,
     bool? useAccessibleMenu,
     required VenireReactionWheelConfig config,
     required ValueChanged<String> onToggleSlot,
@@ -60,6 +70,7 @@ class VenireReactionWheelController extends ChangeNotifier {
         context: context,
         anchorGlobal: anchorGlobal,
         all: rings.expand((items) => items).toList(),
+        ratingSpec: ratingSpec,
         useTwitterEmojiFont: config.useTwitterEmojiFont,
         onToggleSlot: onToggleSlot,
         onOpenMore: onOpenMore,
@@ -74,6 +85,11 @@ class VenireReactionWheelController extends ChangeNotifier {
     _sticky = sticky;
     _hovered = null;
     _lastRing = null;
+    _ratingSpec = ratingSpec;
+    _currentRating = ratingSpec?.initialRating;
+    _draftRating = null;
+    _overRatingClear = false;
+    _lastRatingTenths = null;
 
     _commitDrag = (hit) {
       if (config.hapticsEnabled) HapticFeedback.lightImpact();
@@ -84,6 +100,7 @@ class VenireReactionWheelController extends ChangeNotifier {
         controller: this,
         anchorGlobal: anchorGlobal,
         rings: rings,
+        ratingSpec: ratingSpec,
         config: config,
         onToggleSlot: onToggleSlot,
         onOpenMore: onOpenMore == null
@@ -104,6 +121,22 @@ class VenireReactionWheelController extends ChangeNotifier {
 
   VoidCallback? _onDismissedCallback;
 
+  void _commitStickyRating(double score) {
+    _currentRating = score;
+    _draftRating = null;
+    _overRatingClear = false;
+    notifyListeners();
+    _ratingSpec?.onCommitRating(score);
+  }
+
+  void _clearStickyRating() {
+    _currentRating = null;
+    _draftRating = null;
+    _overRatingClear = false;
+    notifyListeners();
+    _ratingSpec?.onClearRating?.call();
+  }
+
   void updatePointer(
     Offset globalPosition, {
     required VenireReactionWheelConfig config,
@@ -111,28 +144,94 @@ class VenireReactionWheelController extends ChangeNotifier {
     if (_entry == null) return;
     final layout = _layout;
     if (layout == null) return;
+    if ((globalPosition - _pressOrigin).distance < kTouchSlop) {
+      if (_hovered != null || _draftRating != null || _overRatingClear) {
+        _hovered = null;
+        _draftRating = null;
+        _overRatingClear = false;
+        _lastRatingTenths = null;
+        notifyListeners();
+      }
+      return;
+    }
+
     final delta = globalPosition - layout.origin;
-    // Fitting a corner fan can shift its hub away from the original finger.
-    // A small tremor on a stationary hold should still open sticky mode.
-    final nextHit = (globalPosition - _pressOrigin).distance < kTouchSlop
-        ? null
-        : hitTestVenireReactionWheel(
-            pointerOffsetFromCenter: delta,
-            layout: layout,
-            deadzoneRadius: config.deadzoneRadius,
-            outerThresholdRadius: layout.outerSlots.isEmpty
-                ? config.outerThresholdRadius
-                : layout.outerSlots.first.startRadius,
-            secondRingEnabled: config.secondRingEnabled,
-          );
-    if (nextHit != _hovered) {
+    final spec = _ratingSpec;
+    if (spec != null) {
+      final canClear =
+          spec.onClearRating != null &&
+          (_currentRating != null || _draftRating != null);
+      if (hitTestReactionWheelRatingClear(
+        globalPosition: globalPosition,
+        layout: layout,
+        canClear: canClear,
+      )) {
+        if (!_overRatingClear || _hovered != null) {
+          if (config.hapticsEnabled && !_overRatingClear) {
+            HapticFeedback.mediumImpact();
+          }
+          _overRatingClear = true;
+          _hovered = null;
+          _lastRing = null;
+          notifyListeners();
+        }
+        return;
+      }
+
+      final wheelCandidate = hitTestVenireReactionWheel(
+        pointerOffsetFromCenter: delta,
+        layout: layout,
+        deadzoneRadius: config.deadzoneRadius,
+        outerThresholdRadius: layout.outerSlots.isEmpty
+            ? config.outerThresholdRadius
+            : layout.outerSlots.first.startRadius,
+        secondRingEnabled: config.secondRingEnabled,
+      );
+      final ratingDraft = hitTestReactionWheelRatingBar(
+        globalPosition: globalPosition,
+        layout: layout,
+        wheelSlotHit: wheelCandidate != null,
+      );
+      if (ratingDraft != null) {
+        final tenths = (ratingDraft * 10).round();
+        final changed =
+            _overRatingClear || _hovered != null || _lastRatingTenths != tenths;
+        if (changed) {
+          if (config.hapticsEnabled && _lastRatingTenths != tenths) {
+            HapticFeedback.selectionClick();
+          }
+          _overRatingClear = false;
+          _hovered = null;
+          _lastRing = null;
+          _draftRating = ratingDraft;
+          _lastRatingTenths = tenths;
+          notifyListeners();
+        }
+        return;
+      }
+    }
+
+    final nextHit = hitTestVenireReactionWheel(
+      pointerOffsetFromCenter: delta,
+      layout: layout,
+      deadzoneRadius: config.deadzoneRadius,
+      outerThresholdRadius: layout.outerSlots.isEmpty
+          ? config.outerThresholdRadius
+          : layout.outerSlots.first.startRadius,
+      secondRingEnabled: config.secondRingEnabled,
+    );
+    final ratingChanged = _draftRating != null || _overRatingClear;
+    if (nextHit != _hovered || ratingChanged) {
       if (config.hapticsEnabled) {
         if (nextHit != null && _lastRing != null && nextHit.ring != _lastRing) {
           HapticFeedback.mediumImpact();
-        } else if (nextHit != null) {
+        } else if (nextHit != null && nextHit != _hovered) {
           HapticFeedback.selectionClick();
         }
       }
+      _draftRating = null;
+      _overRatingClear = false;
+      _lastRatingTenths = null;
       _lastRing = nextHit?.ring;
       _hovered = nextHit;
       notifyListeners();
@@ -141,6 +240,22 @@ class VenireReactionWheelController extends ChangeNotifier {
 
   void finishDrag() {
     if (_entry == null) return;
+    final spec = _ratingSpec;
+    if (_overRatingClear && spec?.onClearRating != null) {
+      final onClear = spec!.onClearRating!;
+      dismiss();
+      HapticFeedback.mediumImpact();
+      onClear();
+      return;
+    }
+    if (_draftRating != null && spec != null) {
+      final score = _draftRating!;
+      final onCommit = spec.onCommitRating;
+      dismiss();
+      HapticFeedback.lightImpact();
+      onCommit(score);
+      return;
+    }
     final hit = _hovered;
     if (hit == null) {
       _sticky = true;
@@ -160,6 +275,11 @@ class VenireReactionWheelController extends ChangeNotifier {
     _lastRing = null;
     _layout = null;
     _commitDrag = null;
+    _ratingSpec = null;
+    _currentRating = null;
+    _draftRating = null;
+    _overRatingClear = false;
+    _lastRatingTenths = null;
     entry?.remove();
     entry?.dispose();
     final cb = _onDismissedCallback;
@@ -182,17 +302,34 @@ class VenireReactionWheelController extends ChangeNotifier {
     required BuildContext context,
     required Offset anchorGlobal,
     required List<VenireReactionSlotItem> all,
+    VenireReactionWheelRatingSpec? ratingSpec,
     required bool useTwitterEmojiFont,
     required ValueChanged<String> onToggleSlot,
     VoidCallback? onOpenMore,
     VoidCallback? onDismissed,
     required String moreLabel,
   }) {
+    final formattedRating = formatVenireRating(ratingSpec?.initialRating);
     unawaited(
       showVenireAnchoredMenu(
         context: context,
         anchorOf: () => anchorGlobal & const Size(1, 1),
         items: [
+          if (ratingSpec != null && onOpenMore != null)
+            VenireMoreMenuItem(
+              key: const ValueKey('reaction_a11y_rating'),
+              icon: Icons.star_rounded,
+              label:
+                  '${ratingSpec.ratingLabel}: ${formattedRating ?? ratingSpec.unratedLabel}',
+              onPressed: onOpenMore,
+            ),
+          if (ratingSpec?.onClearRating != null && formattedRating != null)
+            VenireMoreMenuItem(
+              key: const ValueKey('reaction_a11y_rating_clear'),
+              icon: Icons.delete_outline_rounded,
+              label: ratingSpec!.clearLabel,
+              onPressed: ratingSpec.onClearRating!,
+            ),
           for (final item in all)
             VenireMoreMenuItem(
               key: ValueKey('reaction_a11y_item_${item.id}'),
@@ -226,6 +363,7 @@ class _VenireReactionWheelOverlayView extends StatefulWidget {
     required this.controller,
     required this.anchorGlobal,
     required this.rings,
+    this.ratingSpec,
     required this.config,
     required this.onToggleSlot,
     required this.onOpenMore,
@@ -237,6 +375,7 @@ class _VenireReactionWheelOverlayView extends StatefulWidget {
   final VenireReactionWheelController controller;
   final Offset anchorGlobal;
   final List<List<VenireReactionSlotItem>> rings;
+  final VenireReactionWheelRatingSpec? ratingSpec;
   final VenireReactionWheelConfig config;
   final ValueChanged<String> onToggleSlot;
   final VoidCallback? onOpenMore;
@@ -291,6 +430,7 @@ class _VenireReactionWheelOverlayViewState
       outerRadius: config.outerRadius,
       slotSize: config.slotSize,
       deadzoneRadius: config.deadzoneRadius,
+      hasRatingBar: widget.ratingSpec != null,
     );
     widget.controller._layout = layout;
     final center = layout.origin;
@@ -355,6 +495,20 @@ class _VenireReactionWheelOverlayViewState
                             ),
                           ),
                         ),
+                        if (widget.ratingSpec != null &&
+                            layout.ratingBarRect != null)
+                          VenireReactionWheelRatingDock(
+                            layout: layout,
+                            spec: widget.ratingSpec!,
+                            sticky: sticky,
+                            currentRating: widget.controller.currentRating,
+                            draftRating: widget.controller.draftRating,
+                            overClear: widget.controller.overRatingClear,
+                            hapticsEnabled: widget.config.hapticsEnabled,
+                            onStickyCommit:
+                                widget.controller._commitStickyRating,
+                            onStickyClear: widget.controller._clearStickyRating,
+                          ),
                       ],
                     );
                   },
@@ -533,6 +687,7 @@ class VenireReactionWheelTrigger extends StatefulWidget {
     required this.innerItems,
     this.outerItems = const [],
     this.shortcutItems = const [],
+    this.ratingSpec,
     this.config = VenireReactionWheelConfig.defaults,
     required this.onToggleSlot,
     this.controller,
@@ -548,6 +703,7 @@ class VenireReactionWheelTrigger extends StatefulWidget {
   final List<VenireReactionSlotItem> innerItems;
   final List<VenireReactionSlotItem> outerItems;
   final List<VenireReactionSlotItem> shortcutItems;
+  final VenireReactionWheelRatingSpec? ratingSpec;
   final VenireReactionWheelConfig config;
   final ValueChanged<String> onToggleSlot;
   final VenireReactionWheelController? controller;
@@ -594,6 +750,7 @@ class _VenireReactionWheelTriggerState
       innerItems: widget.innerItems,
       outerItems: widget.outerItems,
       shortcutItems: widget.shortcutItems,
+      ratingSpec: widget.ratingSpec,
       config: widget.config,
       onToggleSlot: widget.onToggleSlot,
       onOpenMore: widget.onOpenMore,
@@ -613,6 +770,7 @@ class _VenireReactionWheelTriggerState
       innerItems: widget.innerItems,
       outerItems: widget.outerItems,
       shortcutItems: widget.shortcutItems,
+      ratingSpec: widget.ratingSpec,
       config: widget.config,
       onToggleSlot: widget.onToggleSlot,
       onOpenMore: widget.onOpenMore,
@@ -689,182 +847,6 @@ class _VenireReactionWheelTriggerState
         },
         child: widget.child,
       ),
-    );
-  }
-}
-
-/// Compact top-right pill strip showing up to [maxVisible] reaction pills + `+N`,
-/// or a plain Keep badge when [showPlainKeepWhenEmpty] is true, and zero height when empty.
-class VenireReactionPillStrip extends StatelessWidget {
-  const VenireReactionPillStrip({
-    super.key,
-    required this.items,
-    this.showPlainKeepWhenEmpty = false,
-    this.plainKeepBadge,
-    this.maxVisible = 3,
-    this.useTwitterEmojiFont = true,
-    this.onTapItem,
-    this.onTapOverflow,
-    this.onTapPlainKeep,
-  });
-
-  final List<VenireReactionSlotItem> items;
-  final bool showPlainKeepWhenEmpty;
-  final Widget? plainKeepBadge;
-  final int maxVisible;
-  final bool useTwitterEmojiFont;
-  final ValueChanged<String>? onTapItem;
-  final VoidCallback? onTapOverflow;
-  final VoidCallback? onTapPlainKeep;
-
-  @override
-  Widget build(BuildContext context) {
-    if (items.isEmpty) {
-      if (!showPlainKeepWhenEmpty || plainKeepBadge == null) {
-        return const SizedBox.shrink();
-      }
-      if (onTapPlainKeep == null) return plainKeepBadge!;
-      return GestureDetector(onTap: onTapPlainKeep, child: plainKeepBadge);
-    }
-
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final available = constraints.hasBoundedWidth
-            ? constraints.maxWidth
-            : 200.0;
-        if (available < 68.0) {
-          final first = items.first;
-          final extra = items.length - 1;
-          return FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerRight,
-            child: Tooltip(
-              message: first.label,
-              child: Material(
-                key: extra > 0
-                    ? const ValueKey('venire_reaction_pill_overflow')
-                    : ValueKey('venire_reaction_pill_${first.id}'),
-                color: scheme.secondaryContainer.withValues(alpha: 0.92),
-                shape: VenireShapes.pillShape,
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: extra > 0
-                      ? onTapOverflow
-                      : (onTapItem == null ? null : () => onTapItem!(first.id)),
-                  child: SizedBox(
-                    height: 22,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          first.imageWidget ??
-                              VenireEmojiGlyph(
-                                first.glyph,
-                                size: 12,
-                                height: 1,
-                                useTwitterEmojiFont: useTwitterEmojiFont,
-                              ),
-                          if (extra > 0) ...[
-                            const SizedBox(width: 3),
-                            Text(
-                              '+$extra',
-                              style: textTheme.labelSmall?.copyWith(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                color: scheme.onSecondaryContainer,
-                                height: 1,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
-        }
-        final cap = available < 118.0 ? math.min(2, maxVisible) : maxVisible;
-        final visible = items.take(cap).toList(growable: false);
-        final overflow = items.length - visible.length;
-
-        return FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerRight,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < visible.length; i++) ...[
-                if (i > 0) const SizedBox(width: 3),
-                Tooltip(
-                  message: visible[i].label,
-                  child: Material(
-                    key: ValueKey('venire_reaction_pill_${visible[i].id}'),
-                    color: scheme.secondaryContainer.withValues(alpha: 0.92),
-                    shape: VenireShapes.pillShape,
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: onTapItem == null
-                          ? null
-                          : () => onTapItem!(visible[i].id),
-                      child: SizedBox(
-                        height: 22,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          child: Center(
-                            child:
-                                visible[i].imageWidget ??
-                                VenireEmojiGlyph(
-                                  visible[i].glyph,
-                                  size: 12,
-                                  height: 1,
-                                  useTwitterEmojiFont: useTwitterEmojiFont,
-                                ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-              if (overflow > 0) ...[
-                const SizedBox(width: 3),
-                Material(
-                  key: const ValueKey('venire_reaction_pill_overflow'),
-                  color: scheme.surfaceContainerHigh.withValues(alpha: 0.94),
-                  shape: VenireShapes.pillShape,
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: onTapOverflow,
-                    child: SizedBox(
-                      height: 22,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        child: Center(
-                          child: Text(
-                            '+$overflow',
-                            style: textTheme.labelSmall?.copyWith(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              color: scheme.onSurface,
-                              height: 1,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        );
-      },
     );
   }
 }

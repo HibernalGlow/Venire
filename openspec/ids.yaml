@@ -3,9 +3,86 @@
 # 规则见 AGENTS.md 第 8 节。status: verified（本轮实跑命令）/ source-inferred（源码或证据路径推定）/ unknown。
 # 每个 entry 的 requirement 必须与对应 spec.md 的 "### Requirement:" 标题逐字一致。
 schema: venire-spec-ids.v1
-updated: "2026-12-24"
+updated: "2026-12-26"
 
 entries:
+  - id: behavior.skwir.property_tags
+    capability: skwir-property-tags
+    requirement: 属性面板完整显示标签和置顶状态
+    design: null
+    owner: root
+    status: source-inferred
+    sources:
+      - openspec/changes/fix-skwir-property-tags/specs/skwir-property-tags/spec.md
+      - openspec/changes/fix-skwir-property-tags/design.md
+    note: 独立版与内嵌窗口的真实交互待验收。
+
+  - id: behavior.skwir.top_input_drag
+    capability: skwir-top-input-drag
+    requirement: 顶部输入框拖拽优先用于文本选择
+    design: null
+    owner: root
+    status: unknown
+    sources:
+      - openspec/changes/fix-skwir-top-input-drag/specs/skwir-top-input-drag/spec.md
+      - tools/skwir/fork.lock
+    note: macOS 实机文本选区与空白处拖窗尚待验证。
+
+  - id: behavior.skwir.fork_source
+    capability: skwir-fork-source
+    requirement: 桌面构建共享 Skwir fork
+    design: null
+    owner: root
+    status: verified
+    sources:
+      - openspec/changes/migrate-skwir-to-fork/specs/skwir-fork-source/spec.md
+      - tools/skwir/prepare.py
+      - tools/skwir/fork.lock
+      - tools/skwir/embed_macos.sh
+      - tools/skwir/package_standalone_dmg.sh
+    evidence:
+      test: tools/skwir/test_prepare.py
+      report: openspec/changes/migrate-skwir-to-fork/tasks.md
+    note: 9 项来源测试通过。CI 模式从空缓存检出 dec2d6be5，提交与源码树校验和缓存复用均通过。
+
+  - id: behavior.skwir.search_open_in_tab
+    capability: skwir-search-open-in-tab
+    requirement: 搜索状态下打开目标默认以新标签页打开
+    design: null
+    owner: root
+    status: unknown
+    sources:
+      - openspec/changes/add-skwir-search-open-in-tab/specs/skwir-search-open-in-tab/spec.md
+      - tools/skwir/fork.lock
+      - openspec/changes/migrate-skwir-to-fork/migration.md
+    note: 搜索导航的实际窗口行为尚待验证。
+
+  - id: behavior.skwir.folder_loading
+    capability: skwir-folder-loading
+    requirement: 按可见范围加载目录封面
+    design: patterns.desktop_instant_feel
+    owner: root
+    status: source-inferred
+    sources:
+      - openspec/changes/optimize-skwir-folder-loading/specs/skwir-folder-loading/spec.md
+      - tools/skwir/fork.lock
+      - openspec/changes/migrate-skwir-to-fork/migration.md
+    note: 快速切换和远程挂载的实际窗口耗时尚待验证。
+
+  - id: behavior.module_integration.reader_translation
+    capability: module-integration
+    requirement: Android 宿主向内嵌阅读器提供可诊断的离线翻译
+    design: null
+    owner: root
+    status: source-inferred
+    sources:
+      - openspec/changes/fix-reader-mlkit-overlay/specs/module-integration/spec.md
+      - flutter/apps/unified/android/app/proguard-mlkit.pro
+      - flutter/apps/unified/android/app/src/main/kotlin/com/hibernalglow/venire/MlKitTranslationHost.kt
+      - vendor/rossi/lib/reader/translated_page_overlay.dart
+      - vendor/rossi/test/reader/translated_page_overlay_reactivity_test.dart
+    note: Android 真机上原始单页章节的可见译文尚待确认。
+
   - id: preference.ptilo.telegram.message_link_appearance
     capability: ptilo-telegram-message-links
     requirement: Telegram 消息内链样式与预览偏好可自定义
@@ -1021,88 +1098,132 @@ entries:
     requirement: Emoji Reaction 与本地留存仓统一模型
     design: null
     owner: module:ptilo
-    status: unknown
+    status: verified
     sources:
       - openspec/changes/add-ptilo-emoji-reactions/specs/ptilo-emoji-reactions/spec.md
       - openspec/changes/add-ptilo-emoji-reactions/design.md
-    note: 提案阶段；将 Emoji Reaction 与 Keep 本地留存合并升级（autoBookmarkOnReact 默认关闭，兼容存量 ptilo_keeps / ptilo_account_keeps），待实施与验证。
+      - vendor/ptilo/flutter/lib/features/library/ptilo_keep_view.dart
+      - vendor/ptilo/flutter/test/library-reactions/ptilo_keep_reaction_vault_test.dart
+    evidence:
+      test: vendor/ptilo/flutter/test/library-reactions/ptilo_keep_reaction_vault_test.dart
+    note: Phase 0–3 实现已落地（autoBookmarkOnReact 默认关闭，兼容存量 ptilo_keeps / ptilo_account_keeps），Ptilo Emoji 6 组业务 Widget 测试 17/17 实跑通过。
 
   - id: feature.ptilo.emoji_reaction_dual_scope
     capability: ptilo-emoji-reactions
     requirement: 作品与画师双作用域隔离及跨站身份聚合
     design: null
     owner: module:ptilo
-    status: unknown
+    status: verified
     sources:
       - openspec/changes/add-ptilo-emoji-reactions/specs/ptilo-emoji-reactions/spec.md
       - openspec/changes/add-ptilo-emoji-reactions/design.md
-    note: 提案阶段；(subjectType, subjectKey, emojiId) 双作用域隔离；关联 ArtistIdentity 后按 identity:<id> 聚合，未关联按 SourceHandle::key() 独立存储，待实施与验证。
+      - bridges/ptilo_bridge/test/ptilo_reactions_client_test.dart
+      - vendor/ptilo/flutter/test/library-reactions/ptilo_reaction_workspace_semantics_test.dart
+    evidence:
+      test: vendor/ptilo/flutter/test/library-reactions/ptilo_reaction_workspace_semantics_test.dart
+      bridge_test: bridges/ptilo_bridge/test/ptilo_reactions_client_test.dart
+    note: (subjectType, subjectKey, emojiId) 双作用域隔离与跨站聚合已实现；修复搜索历史与置顶卡片顶栏 51px 横向溢出后，桥接层 11/11 与全部 7 组 Ptilo Emoji 业务测试（含语义测试）实跑全部通过。
 
   - id: feature.ptilo.emoji_reaction_radial_wheel
     capability: ptilo-emoji-reactions
     requirement: 肌肉记忆 Emoji 轮盘、可选第二环与完整选择器
     design: tokens.motion.roles.overlayPopover
     owner: module:ptilo
-    status: unknown
+    status: verified
     sources:
       - openspec/changes/add-ptilo-emoji-reactions/specs/ptilo-emoji-reactions/spec.md
       - openspec/changes/add-ptilo-emoji-reactions/design.md
-    note: 提案阶段；固定方位内圈 4–8 扇区 + 默认关闭的可选固定第二环 + 混合手势 + 边缘向内扇形 + 完整选择器，待实施与验证。
+      - flutter/packages/venire_design_system/test/venire_reaction_wheel_test.dart
+      - flutter/packages/venire_bento_detail/lib/src/bookmark_artist_cue_widget.dart
+    evidence:
+      test: flutter/packages/venire_design_system/test/venire_reaction_wheel_test.dart
+      anchor_test: flutter/packages/venire_bento_detail/test/
+    note: 固定方位内圈 4–8 扇区、默认关闭的可选第二环、混合手势、边缘向内扇形与 BookmarkArtistAnchor 抑制已实跑验证通过（venire_design_system 10/10 + venire_bento_detail 18/18）。
 
   - id: feature.ptilo.emoji_reaction_card_and_surfaces
     capability: ptilo-emoji-reactions
     requirement: 作品卡片右上角胶囊、双入口触发与详情及快速回顾接入
     design: tokens.radius.full
     owner: module:ptilo
-    status: unknown
+    status: verified
     sources:
       - openspec/changes/add-ptilo-emoji-reactions/specs/ptilo-emoji-reactions/spec.md
       - openspec/changes/add-ptilo-emoji-reactions/design.md
-    note: 提案阶段；接管卡片右上角 Keep 徽标位（最多 3 胶囊 + +N），[♥] 长按拖甩 + 桌面 hover [＋] 双入口 + 菜单兜底 + 详情常驻行 + 快速回顾轮盘动作，待实施与验证。
+      - vendor/ptilo/flutter/test/library-reactions/ptilo_reaction_card_and_wheel_test.dart
+      - vendor/ptilo/flutter/test/library-reactions/ptilo_reaction_batch_and_quick_review_test.dart
+    evidence:
+      test: vendor/ptilo/flutter/test/library-reactions/ptilo_reaction_card_and_wheel_test.dart
+      shortcuts_test: vendor/ptilo/flutter/test/library-reactions/ptilo_reaction_shortcuts_test.dart
+    note: 卡片右上角胶囊、双入口触发、详情常驻行与快速回顾轮盘动作已落地，实跑 6 组业务测试 17/17 全部通过（三样式 x 双主题零溢出零增高）。
 
   - id: feature.ptilo.emoji_reaction_filter_and_views
     capability: ptilo-emoji-reactions
     requirement: 统一筛选评价维度、动态保存视图与批量整理
     design: components.expressive_sheet
     owner: module:ptilo
-    status: unknown
+    status: verified
     sources:
       - openspec/changes/add-ptilo-emoji-reactions/specs/ptilo-emoji-reactions/spec.md
       - openspec/changes/add-ptilo-emoji-reactions/design.md
-    note: 提案阶段；扩展 PtiloUnifiedFilter 与 collection_filter.rs，升级 PtiloKeepView 为 Emoji 留存仓，新增动态保存视图与多选批量评价/移除，待实施与验证。
+      - vendor/ptilo/flutter/test/library-reactions/ptilo_reaction_filter_test.dart
+      - vendor/ptilo/flutter/test/library-reactions/ptilo_keep_reaction_vault_test.dart
+    evidence:
+      test: vendor/ptilo/flutter/test/library-reactions/ptilo_reaction_filter_test.dart
+      batch_test: vendor/ptilo/flutter/test/library-reactions/ptilo_reaction_batch_and_quick_review_test.dart
+    note: PtiloUnifiedFilter、collection_filter.rs、Emoji 留存仓、动态保存视图与多选批量评价/移除已落地，实跑 6 组业务测试 17/17 全部通过。
 
   - id: feature.ptilo.artist_workspace_reactions
     capability: ptilo-artist-workspace
     requirement: 画师工作区独立私人评价与可撤销一键应用
     design: components.artist_workspace
     owner: module:ptilo
-    status: unknown
+    status: verified
     sources:
       - openspec/changes/add-ptilo-emoji-reactions/specs/ptilo-artist-workspace/spec.md
       - openspec/changes/add-ptilo-emoji-reactions/design.md
-    note: 提案阶段；画师 profile 下方独立评价行 + 网格严格隔离 + 主动确认且 5s 可撤销的一键应用到全部作品，待实施与验证。
+      - vendor/ptilo/flutter/test/artwork-detail/ptilo_reaction_detail_and_artist_test.dart
+    evidence:
+      test: vendor/ptilo/flutter/test/artwork-detail/ptilo_reaction_detail_and_artist_test.dart
+    note: 画师 profile 独立评价行、网格隔离与 5s 可撤销一键应用已落地，实跑 6 组业务测试 17/17 全部通过。
 
   - id: feature.ptilo.emoji_reaction_cloud_sync
     capability: shared-data
     requirement: Emoji Reaction、自定义词表与保存视图云同步及墓碑隔离
     design: null
     owner: module:ptilo
-    status: unknown
+    status: source-inferred
     sources:
       - openspec/changes/add-ptilo-emoji-reactions/specs/shared-data/spec.md
       - openspec/changes/add-ptilo-emoji-reactions/design.md
-    note: 提案阶段；新增 emojiReactions 云同步域（syncIncludeEmojiReactions 默认 true）与墓碑 LWW 合并及 ZIP 备份，保持 PRAGMA user_version = 14，待实施与验证。
+      - vendor/ptilo/flutter/lib/features/settings/ptilo_sync_settings_pane.dart
+    note: emojiReactions 云同步域（syncIncludeEmojiReactions 默认 true）、墓碑 LWW 合并与 ZIP 备份已落地，保持 PRAGMA user_version = 14；待真机 WebDAV 联调验证。
 
   - id: contract.backend.ptilo_reactions_rust_only
     capability: backend-contracts
     requirement: Emoji Reaction 与保存视图能力 Rust-only 路由契约
     design: null
     owner: root
-    status: unknown
+    status: verified
     sources:
       - openspec/changes/add-ptilo-emoji-reactions/specs/backend-contracts/spec.md
       - openspec/changes/add-ptilo-emoji-reactions/design.md
-    note: 提案阶段；reactions 与 saved_views 纳入 PtiloBackendRoutingConfig.singleRustFirst 的 Rust-only 前缀清单，待实施与验证。
+      - bridges/ptilo_bridge/lib/src/ptilo_backend_router.dart
+      - bridges/ptilo_bridge/test/ptilo_backend_router_test.dart
+      - bridges/ptilo_bridge/test/ptilo_reactions_client_test.dart
+    evidence:
+      test: bridges/ptilo_bridge/test/ptilo_backend_router_test.dart
+    note: reactions 与 saved_views 已纳入 PtiloBackendRoutingConfig.singleRustFirst 的 Rust-only 前缀清单，桥接路由与客户端契约测试 11/11 实跑通过。
+
+  - id: feature.ptilo.keep_rating_system
+    capability: ptilo-emoji-reactions
+    requirement: 轮盘侧挂 Yoin 纵向评分柱、0.0-10.0 双作用域留存联动、筛选排序与同步
+    design: tokens.entity_shapes.honorScoreSelected
+    owner: module:ptilo
+    status: in-progress
+    sources:
+      - openspec/changes/add-ptilo-keep-rating/specs/ptilo-emoji-reactions/spec.md
+      - openspec/changes/add-ptilo-keep-rating/design.md
+    note: 实施中（Cookie12 评分章、Cookie9 清空警示、scoreTenths 存储、未评恒在末位排序）。
 
   # ---------- X Social Provider ----------
   - id: feature.social.x_capabilities
@@ -1286,6 +1407,32 @@ entries:
       - openspec/changes/add-ptilo-x-profile-search-content/specs/ptilo-x-search/spec.md
       - vendor/ptilo/flutter/lib/features/x/ptilo_x_page.dart
     note: 搜索页区分初始、加载、空、成功和失败状态；实现及真实账号查询待验。
+
+  - id: preference.ptilo.workspace_island_presentation
+    capability: navigation
+    requirement: 工作区气泡条展示偏好
+    design: null
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - openspec/changes/customize-search-and-workspace-island-presentation/specs/navigation/spec.md
+      - vendor/ptilo/flutter/lib/features/settings/ptilo_settings_schema_part_d.dart
+      - vendor/ptilo/flutter/lib/workspace/ptilo_workspace_sites.dart
+      - vendor/ptilo/flutter/lib/workspace/ptilo_workspace_surfaces.dart
+      - flutter/packages/venire_workspace_bubbles/lib/src/workspace_dynamic_island.dart
+    note: 小白条默认与完整气泡设置已接入，定向组件测试通过。
+
+  - id: feature.ptilo.search_action_customization
+    capability: ptilo-search-actions
+    requirement: 搜索常用操作可自定义
+    design: null
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - openspec/changes/customize-search-and-workspace-island-presentation/specs/ptilo-search-actions/spec.md
+      - vendor/ptilo/flutter/lib/features/search/ptilo_search_view.dart
+      - vendor/ptilo/flutter/lib/features/search/ptilo_search_type_controls.dart
+    note: 筛选默认加入顶部动作区，搜索页定向测试待完成。
 
   # ---------- Unified Native Plugin Host ----------
   - id: contract.plugin_host.generated_bridge
@@ -1477,34 +1624,37 @@ entries:
     requirement: 双页模式按独占宽页分段配对与锚点偏移
     design: null
     owner: module:rossi
-    status: unknown
+    status: source-inferred
     sources:
       - openspec/changes/rossi-fushi-reader-enhancements/specs/rossi-reader-enhancements/spec.md
       - vendor/rossi/lib/page/comic_read/widgets/modes/read_mode_utils.dart
+      - vendor/rossi/lib/page/comic_read/view/comic_read.dart
       - vendor/rossi/test/comic_read/read_mode_pairing_remap_test.dart
-    note: P0 纯函数分段配对与锚点偏移移植中，UI 开关接线待下一阶段。
+    note: P0 纯函数分段配对与锚点偏移及阅读器 UI 接线已完成，dart analyze 零错误；宿主机 /Volumes/VenireBuild 未挂载导致 vendor/rossi flutter test 暂未实跑，保持 source-inferred。
   - id: feature.rossi_reader.session_jump_history
     capability: rossi-reader-enhancements
     requirement: 阅读器会话级非连续跳转历史与同话滑块刻度
     design: null
     owner: module:rossi
-    status: unknown
+    status: source-inferred
     sources:
       - openspec/changes/rossi-fushi-reader-enhancements/specs/rossi-reader-enhancements/spec.md
       - vendor/rossi/lib/page/comic_read/model/reader_jump_history.dart
+      - vendor/rossi/lib/page/comic_read/view/comic_read.dart
       - vendor/rossi/test/comic_read/reader_jump_history_test.dart
-    note: P0 会话级历史栈与滑块刻度纯模型移植中，顶栏/滑块 UI 接线待下一阶段。
+    note: P0 会话级历史栈与同话滑块刻度纯模型及顶栏/底栏滑块 UI 接线已完成，dart analyze 零错误；宿主机 /Volumes/VenireBuild 未挂载导致 vendor/rossi flutter test 暂未实跑，保持 source-inferred。
   - id: feature.rossi_reader.navigation_notice_dedup
     capability: rossi-reader-enhancements
     requirement: 阅读器章节导航统一错误边界与同错去重
     design: null
     owner: module:rossi
-    status: unknown
+    status: source-inferred
     sources:
       - openspec/changes/rossi-fushi-reader-enhancements/specs/rossi-reader-enhancements/spec.md
       - vendor/rossi/lib/page/comic_read/controller/reader_navigation_notice_guard.dart
+      - vendor/rossi/lib/page/comic_read/view/comic_read.dart
       - vendor/rossi/test/comic_read/reader_navigation_notice_guard_test.dart
-    note: P0 导航错误边界与同错去重守卫移植中，章节入口接线待下一阶段。
+    note: P0 导航错误边界与同错去重守卫及章节入口接线已完成，dart analyze 零错误；宿主机 /Volumes/VenireBuild 未挂载导致 vendor/rossi flutter test 暂未实跑，保持 source-inferred。
   - id: feature.rossi_reader.gpu_quality_and_curl_roadmap
     capability: rossi-reader-enhancements
     requirement: 基于 GPU 零拷贝管线的画质缩放与仿真卷页优化
@@ -1585,14 +1735,74 @@ entries:
       - core/freya_download_core/src/nomedia.rs
       - vendor/ptilo/rust/crates/ptilo-engine/src/service/download_roots_rpc.rs
       - flutter/apps/unified/android/app/src/main/kotlin/com/hibernalglow/venire/FreyaStorageBridge.kt
-      - flutter/packages/venire_settings_kit/lib/src/freya_platform_storage_bridge.dart
       - vendor/ptilo/flutter/lib/features/downloads/ptilo_download_storage_panel.dart
+      - flutter/packages/venire_settings_kit/lib/src/freya_platform_storage_bridge.dart
     evidence:
       rust: core/freya_download_core/src/visible_downloads_tests.rs
       rpc: vendor/ptilo/rust/crates/ptilo-engine/src/service/download_roots_rpc.rs
       dart: bridges/ptilo_bridge/test/ptilo_download_roots_bridge_test.dart
       widget_test: vendor/ptilo/flutter/test/settings/ptilo_download_storage_panel_test.dart
     note: 内部目录受保护锁定巡检、下载目录 .nomedia 开关、needs_media_rescan 信号、Android MediaScannerConnection 桥接及 Flutter 相册可见性面板已落地并通过 Rust/Dart 侧验证；Android 真机媒体库刷新待实测。
+
+  - id: feature.ptilo.download_center_feed_views
+    capability: ptilo-download-center-feed
+    requirement: 下载中心在顶部工作区复用瀑布流和信息流
+    design: null
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - openspec/changes/fix-ptilo-download-center-storage-timeline/specs/ptilo-download-center-feed/spec.md
+      - vendor/ptilo/flutter/lib/features/discover/ptilo_feed_layout_action.dart
+      - vendor/ptilo/flutter/lib/features/downloads/ptilo_downloads_view.dart
+      - vendor/ptilo/flutter/lib/features/discover/ptilo_artwork_feed.dart
+    evidence:
+      widget_test: vendor/ptilo/flutter/test/media-reader/ptilo_download_feed_test.dart
+    note: 下载中心和留存页共享顶部布局动作、作品瀑布流和标准信息流，设备端视觉检查待完成。
+
+  - id: feature.ptilo.download_storage_controls
+    capability: ptilo-download-storage-controls
+    requirement: Android 下载存储设置提供 SAF 授权反馈与统一目录创建
+    design: null
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - openspec/changes/fix-ptilo-download-center-storage-timeline/specs/ptilo-download-storage-controls/spec.md
+      - vendor/ptilo/flutter/lib/features/downloads/ptilo_download_storage_panel.dart
+      - vendor/ptilo/flutter/lib/features/downloads/ptilo_download_migration_wizard_dialog.dart
+      - flutter/packages/venire_settings_kit/lib/src/freya_platform_storage_bridge.dart
+      - flutter/apps/unified/android/app/src/main/kotlin/com/hibernalglow/venire/FreyaStorageBridge.kt
+      - core/freya_download_core/src/metadata_lock.rs
+      - core/freya_download_core/src/roots.rs
+      - core/freya_download_core/src/index.rs
+      - flutter/apps/unified/android/app/build.gradle.kts
+    evidence:
+      rust: core/freya_download_core/src/metadata_lock.rs
+      rpc_test: bridges/ptilo_bridge/test/ptilo_download_roots_bridge_test.dart
+      widget_test: vendor/ptilo/flutter/test/settings/ptilo_download_storage_panel_test.dart
+      bridge_test: flutter/packages/venire_settings_kit/test/freya_media_store_directory_test.dart
+    note: Android 共享存储不支持 flock 时，lock_metadata 为下载根及作品索引提供跨进程互斥。真机临时目录并发写入与统一布局回读通过，SAF 授权待确认。
+
+  - id: feature.ptilo.download_history_and_clear_guard
+    capability: ptilo-download-history
+    requirement: 下载中心清理已完成二次确认、持久化下载记录与一键重新下载
+    design: null
+    owner: module:ptilo
+    status: source-inferred
+    sources:
+      - openspec/changes/add-ptilo-download-history-and-clear-guard/specs/ptilo-download-history/spec.md
+      - vendor/ptilo/rust/crates/ptilo-engine/src/booru_download_and_diag/history.rs
+      - vendor/ptilo/rust/crates/ptilo-engine/src/booru_download_and_diag/shared_tasks.rs
+      - vendor/ptilo/rust/crates/ptilo-engine/src/booru_download_and_diag/enqueue.rs
+      - bridges/ptilo_bridge/lib/src/ptilo_core_client_downloads.dart
+      - bridges/ptilo_bridge/lib/src/ptilo_loopback_download_history.dart
+      - vendor/ptilo/flutter/lib/features/downloads/ptilo_download_history_widgets.dart
+      - vendor/ptilo/flutter/lib/features/downloads/ptilo_downloads_view.dart
+      - vendor/ptilo/flutter/lib/workspace/ptilo_workspace_download_history.dart
+    evidence:
+      rust: vendor/ptilo/rust/crates/ptilo-engine/src/booru_download_and_diag/history.rs
+      dart: bridges/ptilo_bridge/test/ptilo_download_history_bridge_test.dart
+      widget_test: vendor/ptilo/flutter/test/media-reader/ptilo_download_history_and_clear_guard_test.dart
+    note: 全部清理已完成入口经统一确认弹窗，清理前自动归档至 ptilo_download_history；支持搜索、本地文件存在性筛选、单条删除、确认清空与强制重新下载。
 
   - id: feature.shared_media_colorization.model_lifecycle
     capability: shared-media-colorization
@@ -1653,15 +1863,19 @@ entries:
     owner: root
     status: verified
     sources:
-      - openspec/changes/evolve-venire-design-system-tactile-expressive/specs/venire-design-system-tactile-expressive/spec.md
-      - openspec/changes/evolve-venire-design-system-tactile-expressive/design.md
+      - openspec/specs/venire-design-system-tactile-expressive/spec.md
+      - openspec/changes/archive/2026-12-24-evolve-venire-design-system-tactile-expressive/design.md
       - venire.DESIGN
       - flutter/packages/venire_design_system/lib/src/ui/venire_tactile_dock_cluster.dart
+      - vendor/ptilo/flutter/lib/shell/ptilo_navigation_shell.dart
     evidence:
       test: flutter/packages/venire_design_system/test/tactile_dock_cluster_test.dart
+      ptilo_business_test: vendor/ptilo/flutter/test/ui-platform-quality/tactile_expressive_business_visual_verify_test.dart
       light_screenshot: docs/parity/screenshots/tactile_expressive/tactile_dock_light.png
       dark_screenshot: docs/parity/screenshots/tactile_expressive/tactile_dock_dark.png
-    note: 手机端无外框 3-4 枚独立几何积木、平板 Rail 底部槽位与桌面 Sidebar 底部槽位均已落地，通过 4/4 跨断点组件测试及 Paseo 终端深浅双色渲染截图验收。
+      ptilo_light_screenshot: docs/parity/screenshots/tactile_expressive/business_pages/ptilo_navigation_shell_light.png
+      ptilo_dark_screenshot: docs/parity/screenshots/tactile_expressive/business_pages/ptilo_navigation_shell_dark.png
+    note: 手机端无外框 3-4 枚独立几何积木、平板 Rail 底部槽位与桌面 Sidebar 底部槽位均已落地；Ptilo 导航壳及设置页实时舞台（ptilo_settings_navigation_live_stage.dart + 搜索索引）已补齐 navigation.tactileDockCluster 可视化开关（默认关闭保留老版），通过设计系统 4/4 单测、Ptilo 全舞台布局门禁及深浅双色截图验收（26/26）。
 
   - id: component.design_system.desktop_feel
     capability: venire-design-system-tactile-expressive
@@ -1670,17 +1884,21 @@ entries:
     owner: root
     status: verified
     sources:
-      - openspec/changes/evolve-venire-design-system-tactile-expressive/specs/venire-design-system-tactile-expressive/spec.md
-      - openspec/changes/evolve-venire-design-system-tactile-expressive/design.md
+      - openspec/specs/venire-design-system-tactile-expressive/spec.md
+      - openspec/changes/archive/2026-12-24-evolve-venire-design-system-tactile-expressive/design.md
       - venire.DESIGN
       - flutter/packages/venire_design_system/lib/src/desktop/venire_desktop_feel.dart
       - flutter/packages/venire_design_system/lib/src/desktop/venire_anchored_popover.dart
+      - vendor/ptilo/flutter/lib/shell/ptilo_navigation_shell.dart
     evidence:
       test: flutter/packages/venire_design_system/test/desktop_feel_test.dart
       popover_test: flutter/packages/venire_design_system/test/anchored_popover_test.dart
+      ptilo_business_test: vendor/ptilo/flutter/test/ui-platform-quality/tactile_expressive_business_visual_verify_test.dart
       light_screenshot: docs/parity/screenshots/tactile_expressive/desktop_feel_light.png
       dark_screenshot: docs/parity/screenshots/tactile_expressive/desktop_feel_dark.png
-    note: 桌面端零 Ripple 作用域、外扩不裁剪文字态层、8dp 胶囊滚动条、动态种子单帧直切、锚点浮层（边缘自动翻转 + tokens.elevation.shadowMd 柔和阴影）与 248dp/32dp 紧凑右键菜单均已落地，通过 13/13 组件测试及 Paseo 终端深浅双色渲染截图验收。
+      ptilo_light_screenshot: docs/parity/screenshots/tactile_expressive/business_pages/ptilo_navigation_shell_light.png
+      ptilo_dark_screenshot: docs/parity/screenshots/tactile_expressive/business_pages/ptilo_navigation_shell_dark.png
+    note: 桌面端零 Ripple 作用域、外扩不裁剪文字态层、8dp 胶囊滚动条、动态种子单帧直切、锚点浮层与紧凑右键菜单均已落地，已包裹 Ptilo 导航壳根作用域并升级 VenireMoreMenuButton 与 Ptilo 策展文件夹详情面板（showVenireAdaptivePanel）以在桌面端走锚点浮层而非 BottomSheet，通过 13/13 组件测试及深浅双色截图验收。
 
   - id: component.design_system.metaphor_slider_and_side_drawer
     capability: venire-design-system-tactile-expressive
@@ -1689,17 +1907,22 @@ entries:
     owner: root
     status: verified
     sources:
-      - openspec/changes/evolve-venire-design-system-tactile-expressive/specs/venire-design-system-tactile-expressive/spec.md
-      - openspec/changes/evolve-venire-design-system-tactile-expressive/design.md
+      - openspec/specs/venire-design-system-tactile-expressive/spec.md
+      - openspec/changes/archive/2026-12-24-evolve-venire-design-system-tactile-expressive/design.md
       - venire.DESIGN
       - flutter/packages/venire_design_system/lib/src/ui/venire_metaphor_segmented_slider.dart
       - flutter/packages/venire_design_system/lib/src/ui/venire_non_modal_side_drawer.dart
+      - flutter/packages/venire_media_player/lib/src/view/venire_media_player_shell.dart
+      - vendor/rossi/lib/page/comic_read/widgets/settings/parts/reader_settings_video_part.dart
     evidence:
       slider_test: flutter/packages/venire_design_system/test/metaphor_segmented_slider_test.dart
       drawer_test: flutter/packages/venire_design_system/test/non_modal_side_drawer_test.dart
+      media_player_test: flutter/packages/venire_media_player/test/non_modal_side_drawer_visual_verify_test.dart
       light_screenshot: docs/parity/screenshots/tactile_expressive/metaphor_slider_drawer_light.png
       dark_screenshot: docs/parity/screenshots/tactile_expressive/metaphor_slider_drawer_dark.png
-    note: 大字号读数、点阵密度/多边形形变残影双隐喻、粗分段 Detent 滑块（含键盘方向键与无障碍语义）、带 Glyph 图标 Connected Group，以及右侧无黑幕非模态退让抽屉均已落地，通过 5/5 组件测试及 Paseo 终端深浅双色渲染截图验收。
+      media_player_light_screenshot: docs/parity/screenshots/tactile_expressive/business_pages/media_player_non_modal_drawer_light.png
+      media_player_dark_screenshot: docs/parity/screenshots/tactile_expressive/business_pages/media_player_non_modal_drawer_dark.png
+    note: 大字号读数、点阵密度/多边形形变残影双隐喻、粗分段 Detent 滑块、带 Glyph 图标 Connected Group 与非模态侧边抽屉均已落地，已接入共享播放器（Ptilo/Rossi 共用）、Rossi 阅读器快速调校非模态侧栏（rossi_reader_quick_tuning_drawer.dart：滤镜压暗/左右边距/自动翻页间隔）及图片调校/阅读/视频设置页；设计系统 5/5 单测、共享播放器 2/2 双主题截图及 Rossi dart analyze 均零错误通过。
 
   - id: component.design_system.entity_shapes_and_tinted_bento
     capability: venire-design-system-tactile-expressive
@@ -1708,15 +1931,98 @@ entries:
     owner: root
     status: verified
     sources:
-      - openspec/changes/evolve-venire-design-system-tactile-expressive/specs/venire-design-system-tactile-expressive/spec.md
-      - openspec/changes/evolve-venire-design-system-tactile-expressive/design.md
+      - openspec/specs/venire-design-system-tactile-expressive/spec.md
+      - openspec/changes/archive/2026-12-24-evolve-venire-design-system-tactile-expressive/design.md
       - venire.DESIGN
       - flutter/packages/venire_design_system/lib/src/expressive_shapes.dart
       - flutter/packages/venire_design_system/lib/src/ui/venire_surface_tint.dart
       - flutter/packages/venire_design_system/lib/src/ui/venire_cover_tinted_bento_card.dart
+      - vendor/ptilo/flutter/lib/features/discover/ptilo_local_ranking_board.dart
     evidence:
       tint_test: flutter/packages/venire_design_system/test/entity_shapes_and_surface_tint_test.dart
       card_test: flutter/packages/venire_design_system/test/cover_tinted_bento_card_test.dart
+      ptilo_business_test: vendor/ptilo/flutter/test/ui-platform-quality/tactile_expressive_business_visual_verify_test.dart
       light_screenshot: docs/parity/screenshots/tactile_expressive/entity_shapes_tinted_bento_light.png
       dark_screenshot: docs/parity/screenshots/tactile_expressive/entity_shapes_tinted_bento_dark.png
-    note: Bun/Circle/Triangle/Ghostish/Cookie12Sided/Cookie9Sided 实体语义形状映射、0.30 封面取色染色与暗色冷静容器（T45->T26）及 4.5/3.0 对比度护栏、封面染色 Bento 卡片（Cookie12 印章 + 底部带 Glyph Connected 互动条）均已落地，通过 5/5 组件与对比度测试及 Paseo 终端深浅双色渲染截图验收。
+      ptilo_ranking_light_screenshot: docs/parity/screenshots/tactile_expressive/business_pages/ptilo_ranking_board_light.png
+      ptilo_ranking_dark_screenshot: docs/parity/screenshots/tactile_expressive/business_pages/ptilo_ranking_board_dark.png
+    note: Bun/Circle/Triangle/Ghostish/Cookie12Sided/Cookie9Sided 实体语义形状、封面取色染色与暗色冷静容器护栏、封面染色 Bento 卡片均已落地，Ptilo 本地榜单 #1 已升级为 VenireCoverTintedBentoCard 英雄卡（封面取色底板 + Cookie12 印章 + 底部 Glyph Connected 互动条），通过设计系统 5/5 单测与刷新后的榜单页深浅双色截图验收。
+
+  - id: system.design_system.motion_tier
+    capability: motion-tier-system
+    requirement: 四级动效等级能力矩阵与零开销按需加载
+    design: tokens.motion.tiers
+    owner: root
+    status: verified
+    sources:
+      - openspec/specs/motion-tier-system/spec.md
+      - openspec/changes/add-yoin-action-glow-and-motion-tier-spec/design.md
+      - venire.DESIGN
+      - docs/adr/0022-prism-rossi-base-and-multi-style-dock.md
+      - flutter/packages/venire_design_system/lib/src/venire_motion_tier.dart
+    evidence:
+      test: flutter/packages/venire_design_system/test/venire_action_glow_test.dart
+      light_screenshot: docs/parity/screenshots/action_glow/motion_tiers_comparison_light.png
+      dark_screenshot: docs/parity/screenshots/action_glow/motion_tiers_comparison_dark.png
+    note: 四级能力矩阵已扩展 enableActionGlow / enableActionGlowParticles / enableActionGlowAmbient 并完成 OpenSpec、venire.DESIGN 与 ADR-0022 §10 登记；off/reduced 零挂载、standard 柔和光晕、rich 全量粒子与等待扫光均已通过测试与双色对比图验收。
+
+  - id: component.design_system.reactive_action_glow
+    capability: reactive-action-glow
+    requirement: 1:1 Yoin 响应光效与零重建信号总线
+    design: components.action_glow_layer
+    owner: root
+    status: verified
+    sources:
+      - openspec/specs/reactive-action-glow/spec.md
+      - openspec/changes/add-yoin-action-glow-and-motion-tier-spec/design.md
+      - venire.DESIGN
+      - flutter/packages/venire_design_system/lib/src/motion/venire_action_glow_models.dart
+      - flutter/packages/venire_design_system/lib/src/motion/venire_action_glow_painter.dart
+      - flutter/packages/venire_design_system/lib/src/motion/venire_action_glow_layer.dart
+      - flutter/packages/venire_media_player/lib/src/view/parts/video_overlay_glow_part.dart
+    evidence:
+      unit_test: flutter/packages/venire_design_system/test/venire_action_glow_test.dart
+      parity_test: flutter/packages/venire_design_system/test/venire_action_glow_parity_visual_test.dart
+      reference_rgba: flutter/packages/venire_design_system/test/fixtures/yoin_action_glow_rgba_sha256.json
+      media_player_test: flutter/packages/venire_media_player/test/action_glow_player_visual_verify_test.dart
+      play_pause_parity_dark: docs/parity/screenshots/action_glow/play_pause_frame_parity_dark.png
+      play_pause_parity_light: docs/parity/screenshots/action_glow/play_pause_frame_parity_light.png
+      gallery_parity_dark: docs/parity/screenshots/action_glow/action_glow_gallery_parity_dark.png
+      gallery_parity_light: docs/parity/screenshots/action_glow/action_glow_gallery_parity_light.png
+      media_player_dark: docs/parity/screenshots/action_glow/media_player_play_pause_glow_dark.png
+      media_player_light: docs/parity/screenshots/action_glow/media_player_play_pause_glow_light.png
+      pause_dark: docs/parity/screenshots/action_glow/media_player_pause_glow_dark.png
+      pause_light: docs/parity/screenshots/action_glow/media_player_pause_glow_light.png
+      play_gif: docs/parity/screenshots/action_glow/play_burst_parity.gif
+      pause_gif: docs/parity/screenshots/action_glow/pause_burst_parity.gif
+    note: 19 种动作通过绘制与时长测试。播放、暂停、收藏的明暗主题及另外七组深色序列共 222 帧与 Yoin 参考像素一致。尚未核验实机合成。
+
+  - id: preference.design_system.motion_tier
+    capability: motion-tier-system
+    requirement: 系统减弱动效协同与持久化兼容
+    design: tokens.motion.tiers
+    owner: root
+    status: verified
+    sources:
+      - openspec/specs/motion-tier-system/spec.md
+      - flutter/packages/venire_design_system/lib/src/venire_motion_tier.dart
+    evidence:
+      test: flutter/packages/venire_design_system/test/venire_motion_tier_and_prism_controls_test.dart
+    note: 组件测试覆盖系统禁用动画、等级解析与旧设置键回退。
+
+  - id: behavior.media_player.reactive_action_glow
+    capability: reactive-action-glow
+    requirement: 共享播放器集成与动效等级门控
+    design: components.action_glow_layer
+    owner: root
+    status: verified
+    sources:
+      - openspec/specs/reactive-action-glow/spec.md
+      - flutter/packages/venire_media_player/lib/src/view/venire_media_player_shell.dart
+      - flutter/packages/venire_media_player/lib/src/view/video_page_surface.dart
+      - flutter/packages/venire_media_player/lib/src/view/video_control_overlay.dart
+      - flutter/packages/venire_media_player/lib/src/view/parts/video_page_controls_part.dart
+      - flutter/packages/venire_media_player/lib/src/view/parts/video_overlay_scrub_part.dart
+    evidence:
+      test: flutter/packages/venire_media_player/test/action_glow_player_visual_verify_test.dart
+    note: 使用模拟后端复验外置底栏、画面分区、按钮和菜单动作以及减少动效设置。深浅主题播放与暂停截图见 component.design_system.reactive_action_glow。

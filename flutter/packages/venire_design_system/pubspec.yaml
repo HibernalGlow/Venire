@@ -27,6 +27,7 @@ dependencies:
       ref: cae9a43572bddb9b20b9350ef7fde3f434a758c7
 
 dev_dependencies:
+  crypto: ^3.0.6
   flutter_test:
     sdk: flutter
 

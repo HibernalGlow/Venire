@@ -1,4 +1,4 @@
-import 'dart:ui' show SemanticsAction, SemanticsFlag;
+import 'dart:ui' show SemanticsAction, Tristate;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -297,7 +297,13 @@ void main() {
       expect(find.byType(ElasticPress), findsNothing);
       expect(find.byType(GooSurface), findsNothing);
       expect(find.byType(AnimatedGlyph), findsNothing);
-      expect(find.byType(GlyphIcon), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(VenireAnimatedGlyph),
+          matching: find.byType(GlyphIcon),
+        ),
+        findsOneWidget,
+      );
       expect(find.byType(PressSurface), findsOneWidget);
       expect(find.byType(prism_switch.Switch), findsOneWidget);
       expect(find.byType(prism_checkbox.Checkbox), findsOneWidget);
@@ -326,7 +332,13 @@ void main() {
       expect(find.byType(ElasticPress), findsNothing);
       expect(find.byType(GooSurface), findsNothing);
       expect(find.byType(AnimatedGlyph), findsNothing);
-      expect(find.byType(GlyphIcon), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(VenireAnimatedGlyph),
+          matching: find.byType(GlyphIcon),
+        ),
+        findsOneWidget,
+      );
       expect(find.byType(PressSurface), findsNothing);
       expect(find.byType(prism_switch.Switch), findsNothing);
       expect(find.byType(M3ESwitch), findsNothing);
@@ -419,9 +431,9 @@ void main() {
             .getSemantics(find.bySemanticsLabel('Tier switch'))
             .getSemanticsData();
         expect(semanticsData.label, 'Tier switch');
-        expect(semanticsData.hasFlag(SemanticsFlag.isToggled), isTrue);
-        expect(semanticsData.hasFlag(SemanticsFlag.isEnabled), isTrue);
-        expect(semanticsData.hasFlag(SemanticsFlag.isFocusable), isTrue);
+        expect(semanticsData.flagsCollection.isToggled, Tristate.isTrue);
+        expect(semanticsData.flagsCollection.isEnabled, Tristate.isTrue);
+        expect(semanticsData.flagsCollection.isFocused, isNot(Tristate.none));
         expect(semanticsData.hasAction(SemanticsAction.tap), isTrue);
       }
     });

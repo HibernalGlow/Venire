@@ -3,7 +3,7 @@
 # 状态标注：本文件 tokens 值均来自源码读取（source-inferred），未在本轮逐项做像素级 VERIFY。
 schema: design.v1
 name: venire
-version: 0.2.0
+version: 0.3.0
 status: bootstrap
 description: Venire 聚合宿主的根级视觉契约；跨框架迁移时以本文件为准，而非旧框架的组件树。
 
@@ -166,7 +166,89 @@ tokens:
       microEffect:    { duration: 160, spring: press }
     stagger_cap: 120                # VenireAutoMotion 里 clamp(0, staggerIndex*step, 120ms)
     reduced_motion: "时长减半并 clamp<=150ms；tier=off 时传播 disableAnimations 且不挂 ticker"
+    tiers:
+      off:
+        transitions: false
+        springPhysics: false
+        draggableControls: false
+        listDiffMotion: false
+        elasticPress: false
+        gooSurface: false
+        sparkleShader: false
+        themeCrossFade: false
+        animatedGlyphs: false
+        actionGlow: false
+        actionGlowParticles: false
+        actionGlowAmbient: false
+        note: "零挂载原则：不创建 AnimationController/Ticker/CustomPaint/DotLayers/FragmentProgram/ui.Image"
+      reduced:
+        transitions: true
+        springPhysics: false
+        draggableControls: false
+        listDiffMotion: false
+        elasticPress: false
+        gooSurface: false
+        sparkleShader: false
+        themeCrossFade: false
+        animatedGlyphs: false
+        actionGlow: false
+        actionGlowParticles: false
+        actionGlowAmbient: false
+      standard:
+        transitions: true
+        springPhysics: true
+        draggableControls: true
+        listDiffMotion: true
+        elasticPress: false
+        gooSurface: false
+        sparkleShader: false
+        themeCrossFade: false
+        animatedGlyphs: false
+        actionGlow: true
+        actionGlowParticles: false
+        actionGlowAmbient: false
+      rich:
+        transitions: true
+        springPhysics: true
+        draggableControls: true
+        listDiffMotion: true
+        elasticPress: true
+        gooSurface: true
+        sparkleShader: true
+        themeCrossFade: true
+        animatedGlyphs: true
+        actionGlow: true
+        actionGlowParticles: true
+        actionGlowAmbient: true
+      persistenceKey: "appearance.motionTier"
+      legacyFallbackKey: "appearance.reducedMotion"
     source: flutter/packages/venire_design_system/lib/src/expressive_motion.dart
+
+  action_glow:
+    # 1:1 复刻自 Yoin ActionGlow.kt / EdgeDotBand.kt / NowPlayingAuroraBackground.kt / TransportPulse.kt
+    capDark: 0.42
+    capLight: 0.40
+    pulseCapDark: 0.42
+    pulseCapLight: 0.34
+    playBurstMs: 1900
+    pauseBurstMs: 2200
+    tapDotsMs: 1050
+    lineBandMs: 1400
+    sideFlowMs: 900
+    flowLightMs: 1100
+    handOverMs: 160
+    maxRunningGlows: 6
+    maxPendingGlows: 6
+    transportTapValidityMs: 3000
+    playSettleDipWindowMs: 600
+    tapPitch: 4.6
+    tapReach: 72.0
+    tapDotRadius: 1.7
+    tapDotAlphaDark: 0.75
+    tapDotAlphaLight: 0.60
+    blendDark: "screen"
+    blendLight: "srcOver"
+    source: flutter/packages/venire_design_system/lib/src/motion/venire_action_glow_models.dart
 
   background:
     island_alpha_expressive: 0.92
@@ -388,6 +470,17 @@ components:
         style: "Connected Button Group with Glyph icons"
     source: docs/design/gpo-yoin-pilipaw-design-language.md
 
+  action_glow_layer:
+    when: ["播放/暂停、切歌、快退/快进、收藏、评分、拖动定位、笔记保存/删除等动作提交瞬间"]
+    when_not: ["纯静止装饰或低动效等级 off/reduced 下"]
+    variants: [background, foreground]
+    states: [idle, gathering, bursting, glowing, holding, waiting]
+    tokens:
+      glow: "{tokens.action_glow}"
+      tierGate: "{tokens.motion.tiers}"
+    evidence: "component.design_system.reactive_action_glow (openspec/ids.yaml)"
+    source: flutter/packages/venire_design_system/lib/src/motion/venire_action_glow_layer.dart
+
 patterns:
   - name: shape_morph_selection
     description: "选中态用超椭圆连续圆角形变表达，配合临界阻尼弹簧；避免过冲导致负圆角渲染异常。"
@@ -406,6 +499,9 @@ patterns:
     treatment: utilitarian
   - name: entity_semantic_shapes
     description: "用固定几何轮廓映射内容实体（Bun=专辑/图包、Circle=单图/创作者、Triangle=活跃/播放中、Ghostish=收藏夹/标签池、Cookie12Sided=荣誉/选中、Cookie9Sided=破坏性清除）。"
+    treatment: utilitarian
+  - name: reactive_action_light
+    description: "静止零开销零 Ticker；仅在用户按下蓄力或动作提交时从锚点控件发射主题色径向光晕与体育场 SDF 六角点阵波纹，并在 0.55-2.2s 内自然收束停表，严格受 VenireMotionTier 四级门控。"
     treatment: utilitarian
 
 policy:
@@ -455,6 +551,10 @@ sources:
   - flutter/packages/venire_design_system/lib/src/calm/theme/calm_colors.dart
   - docs/adr/0008-pluggable-design-system-themes.md
   - docs/design/gpo-yoin-pilipaw-design-language.md
+  - flutter/packages/venire_design_system/lib/src/venire_motion_tier.dart
+  - flutter/packages/venire_design_system/lib/src/motion/venire_action_glow_models.dart
+  - flutter/packages/venire_design_system/lib/src/motion/venire_action_glow_painter.dart
+  - flutter/packages/venire_design_system/lib/src/motion/venire_action_glow_layer.dart
 
 rationale:
   overview: |

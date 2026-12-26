@@ -271,6 +271,26 @@ class VenireReactionWheelSlotLayout {
   }
 }
 
+/// Optional vertical rating column mounted beside [VenireReactionWheelOverlay].
+@immutable
+class VenireReactionWheelRatingSpec {
+  const VenireReactionWheelRatingSpec({
+    this.initialRating,
+    required this.onCommitRating,
+    this.onClearRating,
+    this.ratingLabel = 'Rating',
+    this.clearLabel = 'Clear rating',
+    this.unratedLabel = 'Unrated',
+  });
+
+  final double? initialRating;
+  final ValueChanged<double> onCommitRating;
+  final VoidCallback? onClearRating;
+  final String ratingLabel;
+  final String clearLabel;
+  final String unratedLabel;
+}
+
 @immutable
 class VenireReactionWheelLayout {
   const VenireReactionWheelLayout({
@@ -279,6 +299,9 @@ class VenireReactionWheelLayout {
     required this.innerSlots,
     required this.outerSlots,
     this.shortcutSlots = const [],
+    this.ratingBarRect,
+    this.ratingClearRect,
+    this.ratingOnLeft = false,
   });
 
   final Offset origin;
@@ -286,6 +309,9 @@ class VenireReactionWheelLayout {
   final List<VenireReactionWheelSlotLayout> innerSlots;
   final List<VenireReactionWheelSlotLayout> outerSlots;
   final List<VenireReactionWheelSlotLayout> shortcutSlots;
+  final Rect? ratingBarRect;
+  final Rect? ratingClearRect;
+  final bool ratingOnLeft;
 
   Iterable<VenireReactionWheelSlotLayout> get slots sync* {
     yield* innerSlots;
@@ -325,6 +351,7 @@ VenireReactionWheelLayout computeVenireReactionWheelLayout({
   double deadzoneRadius = 26,
   double edgePadding = 8,
   EdgeInsets insets = EdgeInsets.zero,
+  bool hasRatingBar = false,
 }) {
   final safe = insets
       .deflateRect(Offset.zero & viewportSize)
@@ -400,6 +427,48 @@ VenireReactionWheelLayout computeVenireReactionWheelLayout({
   final inner = place(0, innerCount, hub, innerEnd);
   final outer = place(1, outerCount, innerEnd, fixedEnd);
   final shortcuts = place(2, shortcutCount, fixedEnd, fixedEnd + band);
+
+  Rect? relRatingBar;
+  Rect? relRatingClear;
+  var ratingOnLeft = false;
+  if (hasRatingBar) {
+    var barWidth = 48.0;
+    var gap = 14.0;
+    const clearSize = 40.0;
+    const clearGap = 8.0;
+    final barHeight = (safe.height - 64.0).clamp(124.0, 176.0).toDouble();
+    if (bounds.width + gap + barWidth > safe.width) {
+      gap = 8.0;
+      barWidth = 40.0;
+    }
+    if (nearX && dx > 0) {
+      ratingOnLeft = true;
+    } else if (nearX && dx < 0) {
+      ratingOnLeft = false;
+    } else {
+      final fitsRight =
+          anchorCenter.dx + bounds.right + gap + barWidth <= safe.right;
+      final fitsLeft =
+          anchorCenter.dx + bounds.left - gap - barWidth >= safe.left;
+      ratingOnLeft = !fitsRight && fitsLeft;
+    }
+    final totalHeight = barHeight + clearGap + clearSize;
+    final top = bounds.center.dy - totalHeight / 2;
+    final barLeft = ratingOnLeft
+        ? bounds.left - gap - barWidth
+        : bounds.right + gap;
+    relRatingBar = Rect.fromLTWH(barLeft, top, barWidth, barHeight);
+    relRatingClear = Rect.fromLTWH(
+      barLeft + (barWidth - clearSize) / 2,
+      top + barHeight + clearGap,
+      clearSize,
+      clearSize,
+    );
+    bounds = bounds
+        .expandToInclude(relRatingBar)
+        .expandToInclude(relRatingClear);
+  }
+
   double fit(double value, double min, double max) =>
       min > max ? (min + max) / 2 : value.clamp(min, max);
   final origin = Offset(
@@ -427,6 +496,9 @@ VenireReactionWheelLayout computeVenireReactionWheelLayout({
     innerSlots: translate(inner),
     outerSlots: translate(outer),
     shortcutSlots: translate(shortcuts),
+    ratingBarRect: relRatingBar?.shift(origin),
+    ratingClearRect: relRatingClear?.shift(origin),
+    ratingOnLeft: ratingOnLeft,
   );
 }
 

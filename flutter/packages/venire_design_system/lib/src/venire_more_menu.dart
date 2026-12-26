@@ -11,6 +11,8 @@ import 'package:prism_ui/surface.dart' as prism_surface;
 import 'package:prism_ui/text_style.dart';
 import 'package:prism_ui/typography.dart' as prism_typo;
 
+import 'desktop/venire_anchored_popover.dart';
+import 'desktop/venire_desktop_feel.dart';
 import 'venire_prism_bridge.dart';
 import 'venire_prism_motion_wrappers.dart';
 
@@ -266,6 +268,63 @@ class VenireMoreMenuButton extends StatelessWidget {
     final defaultFill = scheme.brightness == Brightness.dark
         ? scheme.surfaceContainerHigh
         : scheme.surfaceContainer;
+
+    if (VenireDesktopFeelScope.isBottomSheetDisallowed(context)) {
+      final desktopTrigger = Builder(
+        builder: (triggerContext) {
+          final trigger =
+              child ??
+              SizedBox(
+                width: size,
+                height: size,
+                child: Center(
+                  child: VenireAutoGlyphIcon.fromIconData(
+                    icon,
+                    size: iconSize,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              );
+          void openDesktopMenu() {
+            if (!enabled) return;
+            final box = triggerContext.findRenderObject() as RenderBox?;
+            final overlay =
+                Navigator.of(triggerContext).overlay?.context.findRenderObject()
+                    as RenderBox?;
+            final anchorRect = (box != null && box.hasSize)
+                ? (box.localToGlobal(Offset.zero, ancestor: overlay) & box.size)
+                : Rect.zero;
+            showVenireDesktopCompactContextMenu(
+              context: triggerContext,
+              anchorRect: anchorRect,
+              placement: VenirePopoverPlacement.belowEnd,
+              items: itemsBuilder(triggerContext),
+            );
+          }
+
+          final shape = RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(14),
+          );
+          final inner = child == null
+              ? DecoratedBox(
+                  decoration: ShapeDecoration(color: defaultFill, shape: shape),
+                  child: trigger,
+                )
+              : trigger;
+          final interactive = VenireDesktopStateLayer(
+            enabled: enabled,
+            shape: shape,
+            onTap: enabled ? openDesktopMenu : null,
+            child: inner,
+          );
+          return enabled
+              ? interactive
+              : Opacity(opacity: 0.38, child: interactive);
+        },
+      );
+      if (tooltip == null || tooltip!.isEmpty) return desktopTrigger;
+      return Tooltip(message: tooltip!, child: desktopTrigger);
+    }
 
     final anchor = VenirePrismThemeBridge(
       child: prism_popup.PopupAnchor(
