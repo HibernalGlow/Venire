@@ -118,8 +118,8 @@ export function VenireSidebarNavItem(props: {
   const iconColor = () => {
     const dark = props.isDark();
     if (isCalm()) {
-      if (!props.selected()) return dark ? "#A5B4CB" : "#52627A";
-      return dark ? "#CDE5FF" : "#0B3C6F";
+      if (!props.selected()) return dark ? "#C4C8BA" : "#44483E";
+      return dark ? "#DDEAC9" : "#161E0C";
     }
     if (!props.selected()) return dark ? "#9A9EA6" : "#5B606B";
     const fg = dark ? "#F2F3F5" : "#131518";
@@ -130,8 +130,8 @@ export function VenireSidebarNavItem(props: {
   const labelColorClass = () => {
     const dark = props.isDark();
     if (isCalm()) {
-      if (props.selected()) return dark ? "text-[#CDE5FF]" : "text-[#0B3C6F]";
-      return dark ? "text-[#F1F5F9]" : "text-[#1E293B]";
+      if (props.selected()) return dark ? "text-[#DDEAC9]" : "text-[#161E0C]";
+      return dark ? "text-[#E2E3D8]" : "text-[#191D16]";
     }
     return dark ? "text-[#F2F3F5]" : "text-[#131518]";
   };
@@ -159,8 +159,8 @@ export function VenireSidebarNavItem(props: {
               ctx.clip();
 
               if (calm) {
-                // M3E Expressive flat tonal secondaryContainer pill indicator
-                ctx.fillStyle = dark ? "#233A57" : "#D6E7FB";
+                // M3E Expressive flat tonal secondaryContainer pill indicator (`ptiloSage`)
+                ctx.fillStyle = dark ? "#414B35" : "#DDEAC9";
                 ctx.fillRect(0, 0, w, h);
               } else {
                 // Energy 3-stop selectionWash gradient
@@ -177,7 +177,7 @@ export function VenireSidebarNavItem(props: {
               if (lyr) {
                 const span = Math.min(w, h * 2.1);
                 const overlap = lyr.overlap ? 1.0 : 0.0;
-                const tint = calm ? (dark ? "#68B5FF" : "#2B8CEE") : fam.midColor;
+                const tint = calm ? (dark ? "#ACD28B" : "#47672E") : fam.midColor;
                 const rearTint = lerpHex(tint, "#FFFFFF", 0.26);
                 const faceTint = tint;
 

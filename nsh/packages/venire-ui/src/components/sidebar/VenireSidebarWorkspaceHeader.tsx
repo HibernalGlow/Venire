@@ -73,10 +73,10 @@ export function VenireSidebarWorkspaceHeader(props: {
             const calm = isCalm();
             const r = 14 + (18 - 14) * p;
             const sidebarBg = calm
-              ? dark ? "#161C29" : "#EFF4FB"
+              ? dark ? "#1E211A" : "#EDEFE4"
               : dark ? "#07080B" : "#F8F9FC";
             const expandedFill = calm
-              ? dark ? "#1B202E" : "#FFFFFF"
+              ? dark ? "#1E211A" : "#FFFFFF"
               : dark ? "#151619" : "#F0F2F5";
             const collapsedRgb = alphaBlend(
               props.workspace().accentColor,
@@ -120,7 +120,7 @@ export function VenireSidebarWorkspaceHeader(props: {
                 <Text
                   class={`text-[14px] font-bold leading-[16px] ${
                     isCalm()
-                      ? props.isDark() ? "text-[#F1F5F9]" : "text-[#1E293B]"
+                      ? props.isDark() ? "text-[#E2E3D8]" : "text-[#191D16]"
                       : props.isDark() ? "text-[#F2F3F5]" : "text-[#131518]"
                   }`}
                 >
@@ -130,7 +130,7 @@ export function VenireSidebarWorkspaceHeader(props: {
                   <Text
                     class={`text-[11px] leading-[13px] ${
                       isCalm()
-                        ? props.isDark() ? "text-[#A5B4CB]" : "text-[#52627A]"
+                        ? props.isDark() ? "text-[#C4C8BA]" : "text-[#44483E]"
                         : props.isDark() ? "text-[#9A9EA6]" : "text-[#5B606B]"
                     }`}
                   >
@@ -141,7 +141,7 @@ export function VenireSidebarWorkspaceHeader(props: {
               <View
                 class={`w-[24px] h-[24px] rounded-full items-center justify-center ${
                   isCalm()
-                    ? props.isDark() ? "bg-[#232B3E]" : "bg-[#EDF3FA]"
+                    ? props.isDark() ? "bg-[#282B24]" : "bg-[#E7E9DE]"
                     : props.isDark() ? "bg-[#000000]/40" : "bg-[#FFFFFF]/65"
                 }`}
               >
@@ -150,7 +150,7 @@ export function VenireSidebarWorkspaceHeader(props: {
                   size={14}
                   color={() =>
                     isCalm()
-                      ? props.isDark() ? "#A5B4CB" : "#52627A"
+                      ? props.isDark() ? "#C4C8BA" : "#44483E"
                       : props.isDark() ? "#9A9EA6" : "#5B606B"
                   }
                 />

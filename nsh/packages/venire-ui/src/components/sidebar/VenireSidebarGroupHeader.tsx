@@ -24,7 +24,7 @@ export function VenireSidebarGroupHeader(props: {
           <Text
             class={`text-[11px] font-bold tracking-[0.4px] ${
               isCalm()
-                ? props.isDark() ? "text-[#A5B4CB]/85" : "text-[#52627A]/85"
+                ? props.isDark() ? "text-[#C4C8BA]/85" : "text-[#44483E]/85"
                 : props.isDark() ? "text-[#9A9EA6]/80" : "text-[#5B606B]/80"
             }`}
           >
@@ -36,7 +36,7 @@ export function VenireSidebarGroupHeader(props: {
           <View
             class={`w-full h-[1px] ${
               isCalm()
-                ? props.isDark() ? "bg-[#2C364D]/60" : "bg-[#D6E0EE]/60"
+                ? props.isDark() ? "bg-[#44483E]/60" : "bg-[#C4C8BA]/60"
                 : props.isDark() ? "bg-[#26292E]/40" : "bg-[#DFE2E8]/40"
             }`}
           />

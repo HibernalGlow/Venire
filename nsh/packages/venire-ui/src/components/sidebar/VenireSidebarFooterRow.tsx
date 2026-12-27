@@ -34,7 +34,7 @@ export function VenireSidebarFooterRow(props: {
           size={24}
           color={() =>
             isCalm()
-              ? props.isDark() ? "#A5B4CB" : "#52627A"
+              ? props.isDark() ? "#C4C8BA" : "#44483E"
               : props.isDark() ? "#9A9EA6" : "#5B606B"
           }
         />
@@ -43,7 +43,7 @@ export function VenireSidebarFooterRow(props: {
             <Text
               class={`pl-[12px] text-[14px] font-medium ${
                 isCalm()
-                  ? props.isDark() ? "text-[#F1F5F9]" : "text-[#1E293B]"
+                  ? props.isDark() ? "text-[#E2E3D8]" : "text-[#191D16]"
                   : props.isDark() ? "text-[#F2F3F5]" : "text-[#131518]"
               }`}
             >

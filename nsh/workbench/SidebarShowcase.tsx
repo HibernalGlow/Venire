@@ -140,7 +140,7 @@ function SidebarShowcase() {
   const rootBg = () => {
     const s = current();
     if (s.themeMode === "calm_m3e") {
-      return s.isDark ? "bg-[#131823]" : "bg-[#F6F9FD]";
+      return s.isDark ? "bg-[#11140E]" : "bg-[#F9FAEF]";
     }
     return s.isDark ? "bg-[#000000]" : "bg-[#FFFFFF]";
   };

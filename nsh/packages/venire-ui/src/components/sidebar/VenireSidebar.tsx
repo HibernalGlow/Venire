@@ -74,8 +74,8 @@ export function VenireSidebar(props: {
   const paneToneClass = () => {
     if (isCalm()) {
       return props.isDark()
-        ? "bg-[#161C29] border-[#2C364D]"
-        : "bg-[#EFF4FB] border-[#D6E0EE]";
+        ? "bg-[#1E211A] border-[#44483E]"
+        : "bg-[#EDEFE4] border-[#C4C8BA]";
     }
     return props.isDark()
       ? "bg-[#07080B] border-[#26292E]"

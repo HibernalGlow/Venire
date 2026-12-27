@@ -46,8 +46,8 @@ export function VenireSidebarWorkspaceQuickStrip(props: {
             class={`h-[44px] rounded-full border flex-row items-center px-[5px] py-[4px] ${
               isCalm()
                 ? props.isDark()
-                  ? "bg-[#1B202E] border-[#2C364D]"
-                  : "bg-[#FFFFFF] border-[#D6E0EE]"
+                  ? "bg-[#1E211A] border-[#44483E]"
+                  : "bg-[#FFFFFF] border-[#C4C8BA]"
                 : props.isDark()
                   ? "bg-[#151619] border-[#26292E]"
                   : "bg-[#F0F2F5] border-[#DFE2E8]"
@@ -95,7 +95,7 @@ export function VenireSidebarWorkspaceQuickStrip(props: {
                       <Text
                         class={`pl-[5px] pr-[2px] text-[11px] font-bold ${
                           isCalm()
-                            ? props.isDark() ? "text-[#F1F5F9]" : "text-[#1E293B]"
+                            ? props.isDark() ? "text-[#E2E3D8]" : "text-[#191D16]"
                             : props.isDark() ? "text-[#F2F3F5]" : "text-[#131518]"
                         }`}
                       >
@@ -112,7 +112,7 @@ export function VenireSidebarWorkspaceQuickStrip(props: {
                 <View
                   class={`w-[1px] h-[18px] mx-[3px] ${
                     isCalm()
-                      ? props.isDark() ? "bg-[#2C364D]" : "bg-[#D6E0EE]"
+                      ? props.isDark() ? "bg-[#44483E]" : "bg-[#C4C8BA]"
                       : props.isDark() ? "bg-[#26292E]" : "bg-[#DFE2E8]"
                   }`}
                 />
@@ -126,7 +126,7 @@ export function VenireSidebarWorkspaceQuickStrip(props: {
                     size={16}
                     color={() =>
                       isCalm()
-                        ? props.isDark() ? "#A5B4CB" : "#52627A"
+                        ? props.isDark() ? "#C4C8BA" : "#44483E"
                         : props.isDark() ? "#9A9EA6" : "#5B606B"
                     }
                   />
