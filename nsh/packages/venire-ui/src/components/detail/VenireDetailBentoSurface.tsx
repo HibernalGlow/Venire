@@ -4,7 +4,7 @@
  * - `flutter/packages/venire_bento_detail/lib/src/venire_bento_detail_surface.dart`
  */
 
-import { Canvas, signal, Text, View } from "nsh";
+import { type CanvasRenderingContext2D, Canvas, signal, Text, View } from "nsh";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { DetailGlyph, type DetailGlyphName } from "./DetailGlyph";
 import {
