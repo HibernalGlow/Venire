@@ -1,9 +1,11 @@
 /**
  * Atomic 1:1 composition of `VenireSidebar` (`venire_sidebar_panes.dart`).
+ * Supports both EnergyUI (`energy`) and Material 3 Expressive (`calm_m3e`).
  * Pure Tailwind classes (NSH 0.11) — zero `style={{}}` props.
  */
 
 import { Scroll, View } from "nsh";
+import type { VenireThemeMode } from "../../tokens/venire_theme";
 import type { VenireGlyphName } from "../icons/VenireGlyph";
 import type { VenireNavigationLayersSpec } from "./VenireNavigationMark";
 import { VenireSidebarFooterRow } from "./VenireSidebarFooterRow";
@@ -40,10 +42,13 @@ export function VenireSidebar(props: {
   onToggleExpand: () => void;
   onCustomize?: () => void;
   isDark: () => boolean;
+  themeMode?: () => VenireThemeMode;
   backgroundShapes?: () => boolean;
   overlapShapes?: () => boolean;
   layeredIcon?: () => boolean;
 }) {
+  const mode = () => (props.themeMode ? props.themeMode() : "energy");
+  const isCalm = () => mode() === "calm_m3e";
   const effectiveProgress = () =>
     props.progress ? props.progress() : props.expanded() ? 1 : 0;
   const paneWidth = () => Math.round(64 + (220 - 64) * effectiveProgress());
@@ -64,13 +69,20 @@ export function VenireSidebar(props: {
     else groups.push({ title: d.group, items: [d] });
   }
 
+  const paneToneClass = () => {
+    if (isCalm()) {
+      return props.isDark()
+        ? "bg-[#161C29] border-[#2C364D]"
+        : "bg-[#EFF4FB] border-[#D6E0EE]";
+    }
+    return props.isDark()
+      ? "bg-[#07080B] border-[#26292E]"
+      : "bg-[#F8F9FC] border-[#DFE2E8]";
+  };
+
   return (
     <View
-      class={`w-[${paneWidth()}px] h-full border-r overflow-hidden ${
-        props.isDark()
-          ? "bg-[#07080B] border-[#26292E]"
-          : "bg-[#F8F9FC] border-[#DFE2E8]"
-      }`}
+      class={`w-[${paneWidth()}px] h-full border-r overflow-hidden ${paneToneClass()}`}
     >
       {/* Top vertical inset: 4px (_kSidebarVerticalInset) */}
       <View class="h-[4px]" />
@@ -81,6 +93,7 @@ export function VenireSidebar(props: {
         workspaceIndex={activeWsIndex}
         progress={effectiveProgress}
         isDark={props.isDark}
+        themeMode={mode}
         onPress={() => props.onManageWorkspaces?.()}
       />
 
@@ -93,6 +106,7 @@ export function VenireSidebar(props: {
                 title={grp.title}
                 progress={effectiveProgress}
                 isDark={props.isDark}
+                themeMode={mode}
               />
               {grp.items.map((item) => (
                 <VenireSidebarNavItem
@@ -102,6 +116,7 @@ export function VenireSidebar(props: {
                   selected={() => props.selectedId() === item.id}
                   progress={effectiveProgress}
                   isDark={props.isDark}
+                  themeMode={mode}
                   layers={() => {
                     if (!props.backgroundShapes?.() || !item.layers) return undefined;
                     return {
@@ -125,6 +140,7 @@ export function VenireSidebar(props: {
         activeId={props.activeWorkspaceId}
         progress={effectiveProgress}
         isDark={props.isDark}
+        themeMode={mode}
         onSelect={props.onSelectWorkspace}
         onManage={props.onManageWorkspaces}
       />
@@ -135,6 +151,7 @@ export function VenireSidebar(props: {
         label="Dock 与导航定制"
         progress={effectiveProgress}
         isDark={props.isDark}
+        themeMode={mode}
         onPress={() => props.onCustomize?.()}
       />
 
@@ -147,6 +164,7 @@ export function VenireSidebar(props: {
         label={effectiveProgress() >= 0.5 ? "收起" : "展开"}
         progress={effectiveProgress}
         isDark={props.isDark}
+        themeMode={mode}
         onPress={props.onToggleExpand}
       />
 
