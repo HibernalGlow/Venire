@@ -574,7 +574,7 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
         id: entry.id,
         label: entry.label,
         glyph: entry.glyph,
-        family: entry.family,
+        family: entry.family === "cyan" ? "blue" : entry.family,
       };
     });
   };
