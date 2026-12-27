@@ -1,9 +1,9 @@
 ---
 id: NSH-32
 title: '[修复][配置共享] 直连原版 Rust 后端实时读写 ~/.freya/ 共享配置，禁止自建第二套配置并修复推荐页自动刷新与 Tab 配置'
-status: To Do
+status: In Progress
 assignee:
-  - '@coordinator'
+  - '@group-shell'
 created_date: '2026-12-27T15:05:00Z'
 labels:
   - bug
