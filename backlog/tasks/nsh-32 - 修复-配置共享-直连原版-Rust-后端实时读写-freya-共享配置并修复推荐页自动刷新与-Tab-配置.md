@@ -1,7 +1,7 @@
 ---
 id: NSH-32
 title: '[修复][配置共享] 直连原版 Rust 后端实时读写 ~/.freya/ 共享配置，禁止自建第二套配置并修复推荐页自动刷新与 Tab 配置'
-status: In Progress
+status: Done
 assignee:
   - '@group-shell'
 created_date: '2026-12-27T15:05:00Z'
@@ -27,6 +27,8 @@ ordinal: 32000
 workflow_history:
   - at: '2026-12-27T15:05:00Z'
     status: To Do
+  - at: '2026-12-27T16:00:00Z'
+    status: Done
 ---
 
 ## Description
@@ -52,8 +54,8 @@ workflow_history:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 接入原版 Rust 后端共享配置 Store：在 `nsh/workbench/src/ptiloBackend.ts` 封装 `settings.get` / `settings.set` / `settings.export` 与 `workspace.list` / `workspace.active` / `workspace.switch` / `workspace.session.get` / `workspace.session.save`，启动时实时从 `~/.freya/` 读取完整用户配置与工作空间列表，修改设置直接写回原版后端，不再维护 NSH 独立配置副本
-- [ ] #2 修复 Tab、侧栏与顶栏配置：删除 `App.tsx` 中硬编码的 `DESTINATIONS`、`MOBILE_DOCK_TABS`、`TOP_TABS`、`SIDEBAR_WORKSPACES`、`POPOVER_WORKSPACES` 与 `sidebarExpanded=true`，改为完全由 `~/.freya/` 中的 `navigation.dockTabOrder` / `dockHiddenTabs`、`mobileDockTabOrder` / `mobileDockHiddenTabs`、`ptiloExtensions.desktopDockProfile` / `mobileDockProfile`、`navigation.topBarCustomization` 及 `workspace.list` 动态驱动，并按工作空间 `homeTabName` / 上次会话恢复启动 Tab
-- [ ] #3 修复推荐页自动刷新与数据链路：将推荐页接入原版 `recommendation_history.feed`（支持 `restore` / `refresh` / `onEnter`），对齐原版进入推荐页时的自动刷新与历史批次恢复逻辑（含相关 `browsing.*` 设置键读取），不再走写死的 `discover` 启动和旧版 `feed.home`
-- [ ] #4 同步清理与防回归：更新所有已迁移页面/壳层消费共享配置 Store（主题、明暗、卡片样式、详情页模块顺序与宽度、侧栏展开态等），并补充无头回归测试验证：变更 `~/.freya/` 后端配置项后 NSH 侧 Tab 顺序、隐藏项、主题及推荐页自动刷新行为实时生效
+- [x] #1 接入原版 Rust 后端共享配置 Store：在 `nsh/workbench/src/ptiloBackend.ts` 封装 `settings.get` / `settings.set` / `settings.export` 与 `workspace.list` / `workspace.active` / `workspace.switch` / `workspace.session.get` / `workspace.session.save`，启动时实时从 `~/.freya/` 读取完整用户配置与工作空间列表，修改设置直接写回原版后端，不再维护 NSH 独立配置副本
+- [x] #2 修复 Tab、侧栏与顶栏配置：删除 `App.tsx` 中硬编码的 `DESTINATIONS`、`MOBILE_DOCK_TABS`、`TOP_TABS`、`SIDEBAR_WORKSPACES`、`POPOVER_WORKSPACES` 与 `sidebarExpanded=true`，改为完全由 `~/.freya/` 中的 `navigation.dockTabOrder` / `dockHiddenTabs`、`mobileDockTabOrder` / `mobileDockHiddenTabs`、`ptiloExtensions.desktopDockProfile` / `mobileDockProfile`、`navigation.topBarCustomization` 及 `workspace.list` 动态驱动，并按工作空间 `homeTabName` / 上次会话恢复启动 Tab
+- [x] #3 修复推荐页自动刷新与数据链路：将推荐页接入原版 `recommendation_history.feed`（支持 `restore` / `refresh` / `onEnter`），对齐原版进入推荐页时的自动刷新与历史批次恢复逻辑（含相关 `browsing.*` 设置键读取），不再走写死的 `discover` 启动和旧版 `feed.home`
+- [x] #4 同步清理与防回归：更新所有已迁移页面/壳层消费共享配置 Store（主题、明暗、卡片样式、详情页模块顺序与宽度、侧栏展开态等），并补充无头回归测试验证：变更 `~/.freya/` 后端配置项后 NSH 侧 Tab 顺序、隐藏项、主题及推荐页自动刷新行为实时生效
 <!-- AC:END -->

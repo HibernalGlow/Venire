@@ -41,13 +41,13 @@ workflow_history:
 - **引擎映射**：`danbooru`
 - **说明**：Booru 原型（高精度标签 / 图集池）；~/.freya/ 已有 `navigation.siteDockLayouts` 独立配置
 
-当前状态：尚无独立桌面端/移动端真实 App 基准截图，也尚未进行 NSH UI 适配与 4-Panel 像素对比。
+当前状态：已完成 AC #2（源码与 `~/.freya/` 差异盘点，含 `navigation.siteDockLayouts.danbooru` 与 `danbooruQjsManifest`）及 AC #3（配置驱动的 `components/sites/` NSH UI 适配 + 独立无头验收测试全绿 `1 passed, 0 failed, 6.6s`，产出 2× Retina 桌面/移动 Dark/Light 4 张 NSH 截图）；尚待在实机 App 切换至 Danbooru 采集 `flutter_latest/danbooru/{desktop,mobile}/` 真实基线截图（AC #1）并执行 4-Panel `>= 95%` 像素验收（AC #4）。
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 采集 `Danbooru` 真实 App 桌面端（1920×1209）与移动端（585×1209）基准截图，落盘至 `nsh/migration/screenshots/flutter_latest/danbooru/{desktop,mobile}/`
-- [ ] #2 盘点 `Danbooru` 相对 Pixiv 主站及同原型站点的 UI 差异（顶栏/侧栏导航项、搜索筛选、卡片元信息、详情页字段、站点专属设置项与 Dock 定制）
-- [ ] #3 按 `NSH-13` 对齐后的 `~/.freya/` 默认设置完成 NSH 侧 UI 适配（复用 `@venire/ui` 原子组件，避免单站点硬编码污染公共组件）
+- [x] #2 盘点 `Danbooru` 相对 Pixiv 主站及同原型站点的 UI 差异（顶栏/侧栏导航项、搜索筛选、卡片元信息、详情页字段、站点专属设置项与 Dock 定制）— 见 `nsh/migration/docs/sites/danbooru_ui_audit.md`
+- [x] #3 按 `NSH-13` 对齐后的 `~/.freya/` 默认设置完成 NSH 侧 UI 适配（复用 `@venire/ui` 原子组件，避免单站点硬编码污染公共组件）— 见 `nsh/packages/venire-ui/src/components/sites/` 及 `group_multisite_danbooru_real/DanbooruRealParity.test.tsx`（Zeron 实测 `1 passed, 0 failed, 6.6s`）
 - [ ] #4 完成 4-Panel 对比且 `Match(<=12px) >= 95%`（有独立动画则补齐 Keyframe Filmstrip），写回 handoff 至 `nsh/migration/handoffs/`
 <!-- AC:END -->
