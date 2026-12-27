@@ -83,9 +83,9 @@ export function PtiloSpotlightArticleCard(
               position: "absolute",
               top: 8,
               left: 8,
-              paddingHorizontal: 8,
-              paddingVertical: 3,
-              borderRadius: 999,
+              paddingHorizontal: 7,
+              paddingVertical: 2.5,
+              borderRadius: 8,
               backgroundColor: badgeBg(),
             }}
           >
