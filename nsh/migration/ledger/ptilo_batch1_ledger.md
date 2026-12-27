@@ -1,0 +1,11 @@
+# Ptilo NSH Batch 1 Migration Ledger
+
+> Architecture: Rust-first, NSH 0.11.1 + TSX replaceable UI, single-source `nsh/theme.json`, decoupled Rossi/Ptilo pages, Zeron CLI primary runner.
+
+| # | Scope / Component | Flutter Baseline | NSH Implementation | macOS Real Screenshot (Zeron CLI) | Status | Remaining Delta |
+|---|---|---|---|---|---|---|
+| 1 | `PtiloNavigationShell` + `VenireSidebar` (`220px`/`64px`, workspace card, grouped `PtiloTab`, bubbles, `PT/BF/UN` bar, collapse) | `vendor/ptilo/flutter/lib/shell/ptilo_navigation_shell.dart` & `ptilo_energy_discover_{dark,light}_masterImage.png` | `nsh/packages/venire-ui/src/primitives.tsx`, `nsh/workbench/App.tsx` | `01_ptilo_discover_energy_dark.png`, `02_ptilo_discover_energy_light.png`, `03_ptilo_sidebar_collapsed_search.png` | **VISUAL_PARITY_PASS (Fixture)** | SVG vector glyphs & live `PtiloSettingsStore` persistence |
+| 2 | `PtiloTopBar` + EnergyUI Rainbow Hairline + Connected Action Group | `vendor/ptilo/flutter/lib/shell/ptilo_top_bar.dart` | `nsh/packages/venire-ui/src/primitives.tsx` | `01_ptilo_discover_energy_dark.png`, `02_ptilo_discover_energy_light.png` | **VISUAL_PARITY_PASS (Fixture)** | Smooth feathered GLSL/Canvas rainbow shader & customizer dialog |
+| 3 | `PtiloTrendingTagCard` (3-strip weighted preview) | `vendor/ptilo/flutter/lib/features/discover/ptilo_feed_tag_and_article_cards.dart` | `nsh/packages/venire-ui/src/ptilo_cards.tsx` | `01_ptilo_discover_energy_dark.png`, `02_ptilo_discover_energy_light.png` | **VISUAL_PARITY_PASS (Fixture)** | Linear gradient fill + real `search.trending_tags` RPC thumbnails |
+| 4 | `PtiloOverlayArtworkCard` (`3P` badge, series icon, title, favorite/normal tag chips, artist pill, `♥` count, bookmark toggle) | `vendor/ptilo/flutter/lib/features/discover/ptilo_feed_cards.dart` | `nsh/packages/venire-ui/src/ptilo_cards.tsx` | `01_ptilo_discover_energy_dark.png`, `02_ptilo_discover_energy_light.png` | **VISUAL_PARITY_PASS (Fixture)** | Real `Image` cover thumbnails + smooth bottom gradient scrim + live `feed.home` RPC |
+| 5 | Multi-source Search Workspace (`search` tab) | `vendor/ptilo/flutter/test/failures/venire_desktop_72_multisource_search_strip_testImage.png` | `nsh/workbench/App.tsx` | `03_ptilo_sidebar_collapsed_search.png` | **IN_PROGRESS** | Wire `booru.fanout_search` / `search.illustrations` + source filter strip |

@@ -1,0 +1,132 @@
+{
+  "batch": "ptilo-batch-1",
+  "generated_at": "2026-12-26",
+  "source_root": "vendor/ptilo/flutter/lib",
+  "bridge_root": "bridges/ptilo_bridge/lib/src",
+  "target_root": "nsh",
+  "principles": {
+    "zero_backend_rewrite": true,
+    "single_ui_entrypoint": "nsh/packages/venire-ui",
+    "desktop_bottom_sheet_disallowed": true
+  },
+  "enums": {
+    "PtiloTab": [
+      "recommend",
+      "discover",
+      "ranking",
+      "following",
+      "search",
+      "library",
+      "keep",
+      "watchLater",
+      "quickReview",
+      "stats",
+      "me",
+      "downloads",
+      "settings",
+      "browser"
+    ],
+    "PtiloSiteArchetype": [
+      { "id": "pixiv", "categoryId": "pixiv", "defaultHomeTabName": "RECOMMEND" },
+      { "id": "creatorArchive", "categoryId": "creator_archive", "defaultHomeTabName": "SEARCH" },
+      { "id": "booru", "categoryId": "booru", "defaultHomeTabName": "SEARCH" },
+      { "id": "comic", "categoryId": "comic", "defaultHomeTabName": "RECOMMEND" },
+      { "id": "messaging", "categoryId": "social", "defaultHomeTabName": "CHATS" },
+      { "id": "social", "categoryId": "social", "defaultHomeTabName": "FEED" }
+    ]
+  },
+  "pages": [
+    {
+      "id": "ptilo.navigation_shell",
+      "flutter_source": "vendor/ptilo/flutter/lib/shell/ptilo_navigation_shell.dart",
+      "flutter_classes": ["PtiloNavigationShell", "_PtiloSidebarBrand", "_PhoneBottomDockScaffold"],
+      "nsh_target": "nsh/workbench/src/App.tsx",
+      "widget_mapping": {
+        "Scaffold": "tier1:@venire/ui#WorkbenchFrame",
+        "PtiloTab": "tier3:@venire/site-shell#SiteTabStrip + GlobalSpine",
+        "PtiloDockStyle": "tier3:@venire/reader-kit#BottomBarV3e"
+      },
+      "rpc_methods": ["source.capabilities", "auth.status", "auth.list"],
+      "desktop_deltas": [
+        "Replace mobile bottom dock with Yoin BottomBar v3e + left YOI-93 Skwir rail/panel."
+      ],
+      "status": "SCAFFOLDED"
+    },
+    {
+      "id": "ptilo.site_picker_and_archetypes",
+      "flutter_source": "vendor/ptilo/flutter/lib/shell/ptilo_local_site_picker.dart",
+      "flutter_classes": ["PtiloLocalSitePicker", "PtiloSiteMenu", "PtiloSiteTopBarTitle"],
+      "nsh_target": "nsh/packages/site-shell/src/ptilo_batch1_shell.tsx#PtiloSiteMatrixPopover",
+      "widget_mapping": {
+        "PtiloSiteMenu": "tier1:@venire/ui#AnchoredPopover",
+        "PtiloSiteTopBarTitle": "tier3:@venire/site-shell#KeepAliveTabStrip"
+      },
+      "rpc_methods": ["source.capabilities", "booru.capabilities", "booru.presets"],
+      "desktop_deltas": [
+        "Promote site menu to top-bar Anchored Site Matrix Popover supporting multi-instance Keep-Alive tabs."
+      ],
+      "status": "SCAFFOLDED"
+    },
+    {
+      "id": "ptilo.site_home",
+      "flutter_source": "vendor/ptilo/flutter/lib/features/discover/ptilo_site_home.dart",
+      "flutter_classes": ["PtiloSiteHome", "PtiloSiteHomeState"],
+      "nsh_target": "nsh/packages/site-shell/src/ptilo_batch1_shell.tsx#PtiloSiteHomeLane",
+      "widget_mapping": {
+        "VenireViewportScope": "tier3:@venire/site-shell#KeepAliveLaneViewport"
+      },
+      "rpc_methods": ["feed.home", "feed.following", "feed.new_illusts", "feed.layout.get", "feed.layout.set"],
+      "desktop_deltas": [
+        "Support pinning two site home lanes side-by-side (Split-to-Lane) with Reader auto-yielding to mini_dock."
+      ],
+      "status": "SCAFFOLDED"
+    },
+    {
+      "id": "ptilo.discover_view",
+      "flutter_source": "vendor/ptilo/flutter/lib/features/discover/ptilo_discover_view.dart",
+      "flutter_classes": ["PtiloDiscoverView", "PtiloShaftRankView", "PtiloHotTagClusterCard", "PtiloSpotlightArticleCard"],
+      "nsh_target": "nsh/packages/site-shell/src/ptilo_batch1_shell.tsx#PtiloDiscoverShell",
+      "widget_mapping": {
+        "VenireRetainedTabSwitcher": "tier1:@venire/ui#ConnectedPillTabs",
+        "VenireEnergyHeaderHorizon": "tier3:@venire/ui#EnergyHeaderHorizon",
+        "M3EShapeContainer": "tier3:@venire/ui#SuperellipseCard"
+      },
+      "rpc_methods": ["feed.home", "ranking.dimensions", "ranking.feed", "ranking.collected_snapshot"],
+      "desktop_deltas": [
+        "Keep channel tabs retained in LRU tab state without reloading on tab switch."
+      ],
+      "status": "SCAFFOLDED"
+    },
+    {
+      "id": "ptilo.search_and_source_scope",
+      "flutter_source": "vendor/ptilo/flutter/lib/features/search/ptilo_search_view.dart",
+      "flutter_classes": ["PtiloSearchView", "PtiloSearchBar", "PtiloSearchSourceScopeSheet"],
+      "nsh_target": "nsh/packages/site-shell/src/ptilo_batch1_shell.tsx#PtiloSearchShell",
+      "widget_mapping": {
+        "PtiloSearchBar": "tier3:@venire/ui#EnergyAiSearchPill",
+        "PtiloSearchSourceScopeSheet": "tier2:@venire/ui#AnchoredPopover (replaces BottomSheet)",
+        "M3EList": "tier1:@venire/ui#List"
+      },
+      "rpc_methods": [
+        "search.parse_smart_route",
+        "search.illustrations",
+        "search.novels",
+        "search.users",
+        "search.autocomplete",
+        "search.trending_tags",
+        "search.unified_merge",
+        "search.filter_v3_local",
+        "search.history.list",
+        "search.history.record",
+        "search.presets.list",
+        "booru.search",
+        "booru.fanout_search",
+        "source.media.translate_query"
+      ],
+      "desktop_deltas": [
+        "Convert PtiloSearchSourceScopeSheet from BottomSheet to top-bar Anchored Popover; spawn Keep-Alive Aggregated Search tabs with grouped_lanes / mixed_stream toggle."
+      ],
+      "status": "SCAFFOLDED"
+    }
+  ]
+}
