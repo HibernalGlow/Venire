@@ -13,6 +13,13 @@
       "skillPath": "skills/nsh/SKILL.md",
       "source": "longbridge/nsh",
       "sourceType": "github"
+    },
+    "nsh-design-guides": {
+      "commit": "0973ad4e6ae7476aa9df9a7b932ed7d9d3747d85",
+      "computedHash": "604900f4d49007fb27b589c110cbe5f7661d1ffc2e31105f47b66ccb609acfcd",
+      "skillPath": "skills/nsh-design-guides/SKILL.md",
+      "source": "longbridge/nsh",
+      "sourceType": "github"
     }
   },
   "version": 2
