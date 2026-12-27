@@ -5,17 +5,16 @@
  * - `flutter/packages/venire_bento_detail/lib/src/bento_surfaces.dart`
  * - `vendor/ptilo/flutter/lib/features/detail/ptilo_detail_bento_cards.dart`
  *
- * Layout:
- * - Top floating header bar (back/close button + `作品详情` + page counter pill)
- * - Gallery Bento stage (`variant="gallery"`) with centered media frame + `VenireDetailThumbnailDockPill`
- * - Hero Identity & Action card (`variant="hero"`)
- * - Tags Bento card (`variant="tags"`) with semantic `VenireDetailTagChip`s
- * - Stats Bento card (`variant="stats"`) with 4-metric strip
- * - Comments / Description Bento card (`variant="comments"`)
- * - Bottom `VenireDetailCollapsePill`
+ * Defaults (themeMode & moduleOrder) follow the user's real `~/.Freya`
+ * snapshot (`FREYA_PTILO_DEFAULTS`).
  */
 
 import { Image, Scroll, Text, View } from "nsh";
+import {
+  FREYA_PTILO_DEFAULTS,
+  type DetailModuleId,
+} from "../../tokens/freya_defaults";
+import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { DetailGlyph } from "./DetailGlyph";
 import {
   VenireDetailBentoSectionHeader,
@@ -38,15 +37,25 @@ export interface PtiloImageDetailPageProps {
   readonly isBookmarked: () => boolean;
   readonly isFollowed: () => boolean;
   readonly isKept?: () => boolean;
+  readonly isWatchLater?: () => boolean;
+  readonly isTranslated?: () => boolean;
   readonly selectedTags?: () => readonly string[];
   readonly heartBounceProgress?: () => number;
   readonly isDark: () => boolean;
+  readonly themeMode?: () => VenireThemeMode;
+  /** Custom Bento module ordering; defaults to `~/.Freya` `detail.toolbarCustomization`. */
+  readonly moduleOrder?: readonly DetailModuleId[];
   /** True for wide desktop dual-column Bento layout (`>= 760px`). */
   readonly wideLayout?: boolean;
   readonly onSelectPage: (index: number) => void;
   readonly onToggleBookmark: () => void;
   readonly onToggleFollow: () => void;
   readonly onToggleKeep?: () => void;
+  readonly onToggleWatchLater?: () => void;
+  readonly onOpenSeries?: () => void;
+  readonly onOpenPixivArtist?: () => void;
+  readonly onOpenInBrowser?: () => void;
+  readonly onToggleTranslate?: () => void;
   readonly onToggleTag?: (tagLabel: string) => void;
   readonly onDownload?: () => void;
   readonly onOpenReader?: () => void;
@@ -61,6 +70,11 @@ function formatCompactCount(n: number): string {
 
 export function PtiloImageDetailPage(props: PtiloImageDetailPageProps) {
   const { artwork } = props;
+  const mode = () =>
+    props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode;
+  const scheme = () => getDetailScheme(props.isDark(), mode());
+  const order = props.moduleOrder ?? FREYA_PTILO_DEFAULTS.detail.moduleOrder;
+
   const pageTint = () =>
     artwork.pageColors?.[props.activePage()] ??
     DETAIL_THUMBNAIL_FALLBACK_TINTS[
@@ -69,7 +83,12 @@ export function PtiloImageDetailPage(props: PtiloImageDetailPageProps) {
   const pageUri = () => artwork.pageImages?.[props.activePage()];
 
   const mediaStage = (
-    <VenireDetailBentoSurface variant="gallery" padding={12} isDark={props.isDark}>
+    <VenireDetailBentoSurface
+      variant="gallery"
+      padding={12}
+      isDark={props.isDark}
+      themeMode={mode}
+    >
       <View
         class="w-full overflow-hidden items-center justify-center relative"
         style={{
@@ -79,17 +98,14 @@ export function PtiloImageDetailPage(props: PtiloImageDetailPageProps) {
         }}
       >
         {pageUri() ? (
-          <Image
-            src={pageUri()!}
-            class="w-full h-full object-cover"
-          />
+          <Image src={pageUri()!} class="w-full h-full object-cover" />
         ) : (
           <View class="items-center justify-center gap-[8px]">
             <View
               class="w-[56px] h-[56px] rounded-[18px] items-center justify-center"
               style={{
                 backgroundColor: detailHexAlpha(
-                  getDetailScheme(props.isDark()).surfaceContainerLowest,
+                  scheme().surfaceContainerLowest,
                   0.65,
                 ),
               }}
@@ -97,7 +113,7 @@ export function PtiloImageDetailPage(props: PtiloImageDetailPageProps) {
               <DetailGlyph
                 name="layers"
                 size={24}
-                color={() => getDetailScheme(props.isDark()).onSurface}
+                color={() => scheme().onSurface}
               />
             </View>
             <Text
@@ -111,9 +127,7 @@ export function PtiloImageDetailPage(props: PtiloImageDetailPageProps) {
 
         <View
           class="absolute right-[10px] top-[10px] px-[8px] py-[3px] rounded-full"
-          style={{
-            backgroundColor: "rgba(13, 14, 16, 0.62)",
-          }}
+          style={{ backgroundColor: "rgba(13, 14, 16, 0.62)" }}
         >
           <Text
             class="text-[11px] leading-[14px] font-bold"
@@ -132,6 +146,7 @@ export function PtiloImageDetailPage(props: PtiloImageDetailPageProps) {
             pageColors={artwork.pageColors}
             pageImages={artwork.pageImages}
             isDark={props.isDark}
+            themeMode={mode}
             onSelectPage={props.onSelectPage}
           />
         </View>
@@ -139,160 +154,189 @@ export function PtiloImageDetailPage(props: PtiloImageDetailPageProps) {
     </VenireDetailBentoSurface>
   );
 
+  const renderModule = (moduleId: DetailModuleId) => {
+    switch (moduleId) {
+      case "identity":
+        return (
+          <VenireDetailIdentityActionCard
+            title={artwork.title}
+            artistName={artwork.artistName}
+            artistHandle={artwork.artistHandle}
+            artistInitial={artwork.artistInitial}
+            artistAccentHex={artwork.artistAccentHex}
+            sourceLabel={artwork.sourceLabel}
+            seriesTitle={artwork.seriesTitle}
+            pixivUserId={artwork.pixivUserId}
+            isBookmarked={props.isBookmarked}
+            isFollowed={props.isFollowed}
+            isKept={props.isKept}
+            isWatchLater={props.isWatchLater}
+            isTranslated={props.isTranslated}
+            heartBounceProgress={props.heartBounceProgress}
+            isDark={props.isDark}
+            themeMode={mode}
+            onToggleBookmark={props.onToggleBookmark}
+            onToggleFollow={props.onToggleFollow}
+            onToggleKeep={props.onToggleKeep}
+            onToggleWatchLater={props.onToggleWatchLater}
+            onOpenSeries={props.onOpenSeries}
+            onOpenPixivArtist={props.onOpenPixivArtist}
+            onOpenInBrowser={props.onOpenInBrowser}
+            onToggleTranslate={props.onToggleTranslate}
+            onDownload={props.onDownload}
+            onOpenReader={props.onOpenReader}
+          />
+        );
+      case "tags":
+        return (
+          <VenireDetailBentoSurface
+            variant="tags"
+            padding={14}
+            isDark={props.isDark}
+            themeMode={mode}
+          >
+            <VenireDetailBentoSectionHeader
+              title="标签"
+              countText={`${artwork.tags.length}`}
+              accentColor="#2B6BE6"
+              isDark={props.isDark}
+              themeMode={mode}
+            />
+            <View class="mt-[10px] flex-row flex-wrap gap-[6px]">
+              {artwork.tags.map((tag) => (
+                <VenireDetailTagChip
+                  label={tag.translatedLabel ?? tag.label}
+                  prefixText={tag.prefixText ?? "#"}
+                  tone={tag.tone ?? "normal"}
+                  selectable={props.onToggleTag !== undefined}
+                  selected={() =>
+                    props.selectedTags
+                      ? props.selectedTags().includes(tag.label)
+                      : Boolean(tag.selected)
+                  }
+                  isDark={props.isDark}
+                  themeMode={mode}
+                  onPress={() => props.onToggleTag?.(tag.label)}
+                />
+              ))}
+            </View>
+          </VenireDetailBentoSurface>
+        );
+      case "comments":
+        return (
+          <VenireDetailBentoSurface
+            variant="comments"
+            padding={14}
+            isDark={props.isDark}
+            themeMode={mode}
+          >
+            <VenireDetailBentoSectionHeader
+              title="简介与评论"
+              countText={`${artwork.comments?.length ?? 0}`}
+              accentColor="#8AAEFF"
+              isDark={props.isDark}
+              themeMode={mode}
+            />
+            {artwork.description ? (
+              <Text
+                class="mt-[10px] text-[13px] leading-[19px]"
+                style={{ color: scheme().onSurfaceVariant }}
+              >
+                {artwork.description}
+              </Text>
+            ) : null}
+            {(artwork.comments ?? []).map((c) => (
+              <View
+                class="mt-[8px] px-[10px] py-[8px] rounded-[12px]"
+                style={{ backgroundColor: scheme().surfaceContainerHigh }}
+              >
+                <View class="flex-row items-center justify-between">
+                  <Text
+                    class="text-[12px] leading-[16px] font-bold"
+                    style={{ color: scheme().onSurface }}
+                  >
+                    {c.author}
+                  </Text>
+                  <Text
+                    class="text-[10px] leading-[14px]"
+                    style={{ color: scheme().onSurfaceVariant }}
+                  >
+                    {c.timestamp}
+                  </Text>
+                </View>
+                <Text
+                  class="mt-[3px] text-[12px] leading-[17px]"
+                  style={{ color: scheme().onSurfaceVariant }}
+                >
+                  {c.text}
+                </Text>
+              </View>
+            ))}
+          </VenireDetailBentoSurface>
+        );
+      case "stats":
+        return (
+          <VenireDetailBentoSurface
+            variant="stats"
+            padding={14}
+            isDark={props.isDark}
+            themeMode={mode}
+          >
+            <VenireDetailBentoSectionHeader
+              title="作品信息"
+              countText={artwork.resolution}
+              accentColor="#00B853"
+              isDark={props.isDark}
+              themeMode={mode}
+            />
+            <View class="mt-[10px] flex-row gap-[8px]">
+              {[
+                { label: "浏览", value: formatCompactCount(artwork.views) },
+                { label: "点赞", value: formatCompactCount(artwork.likes) },
+                { label: "收藏", value: formatCompactCount(artwork.bookmarks) },
+                { label: "日期", value: artwork.publishDate },
+              ].map((stat) => (
+                <View
+                  class="flex-1 px-[8px] py-[8px] rounded-[12px] items-center"
+                  style={{ backgroundColor: scheme().surfaceContainerHigh }}
+                >
+                  <Text
+                    class="text-[13px] leading-[17px] font-extrabold"
+                    style={{ color: scheme().onSurface }}
+                  >
+                    {stat.value}
+                  </Text>
+                  <Text
+                    class="mt-[2px] text-[10px] leading-[13px] font-medium"
+                    style={{ color: scheme().onSurfaceVariant }}
+                  >
+                    {stat.label}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </VenireDetailBentoSurface>
+        );
+      default:
+        return null;
+    }
+  };
+
   const infoModules = (
     <View class="flex-col gap-[10px]">
-      <VenireDetailIdentityActionCard
-        title={artwork.title}
-        artistName={artwork.artistName}
-        artistHandle={artwork.artistHandle}
-        artistInitial={artwork.artistInitial}
-        artistAccentHex={artwork.artistAccentHex}
-        sourceLabel={artwork.sourceLabel}
-        isBookmarked={props.isBookmarked}
-        isFollowed={props.isFollowed}
-        isKept={props.isKept}
-        heartBounceProgress={props.heartBounceProgress}
-        isDark={props.isDark}
-        onToggleBookmark={props.onToggleBookmark}
-        onToggleFollow={props.onToggleFollow}
-        onToggleKeep={props.onToggleKeep}
-        onDownload={props.onDownload}
-        onOpenReader={props.onOpenReader}
-      />
-
-      {/* Tags Bento */}
-      <VenireDetailBentoSurface variant="tags" padding={14} isDark={props.isDark}>
-        <VenireDetailBentoSectionHeader
-          title="标签"
-          countText={`${artwork.tags.length}`}
-          accentColor="#2B6BE6"
-          isDark={props.isDark}
-        />
-        <View class="mt-[10px] flex-row flex-wrap gap-[6px]">
-          {artwork.tags.map((tag) => (
-            <VenireDetailTagChip
-              label={tag.translatedLabel ?? tag.label}
-              prefixText={tag.prefixText ?? "#"}
-              tone={tag.tone ?? "normal"}
-              selectable={props.onToggleTag !== undefined}
-              selected={() =>
-                props.selectedTags
-                  ? props.selectedTags().includes(tag.label)
-                  : Boolean(tag.selected)
-              }
-              isDark={props.isDark}
-              onPress={() => props.onToggleTag?.(tag.label)}
-            />
-          ))}
-        </View>
-      </VenireDetailBentoSurface>
-
-      {/* Stats Bento */}
-      <VenireDetailBentoSurface variant="stats" padding={14} isDark={props.isDark}>
-        <VenireDetailBentoSectionHeader
-          title="作品信息"
-          countText={artwork.resolution}
-          accentColor="#00B853"
-          isDark={props.isDark}
-        />
-        <View class="mt-[10px] flex-row gap-[8px]">
-          {[
-            { label: "浏览", value: formatCompactCount(artwork.views) },
-            { label: "点赞", value: formatCompactCount(artwork.likes) },
-            { label: "收藏", value: formatCompactCount(artwork.bookmarks) },
-            { label: "日期", value: artwork.publishDate },
-          ].map((stat) => (
-            <View
-              class="flex-1 px-[8px] py-[8px] rounded-[12px] items-center"
-              style={{
-                backgroundColor: getDetailScheme(props.isDark()).surfaceContainerHigh,
-              }}
-            >
-              <Text
-                class="text-[13px] leading-[17px] font-extrabold"
-                style={{ color: getDetailScheme(props.isDark()).onSurface }}
-              >
-                {stat.value}
-              </Text>
-              <Text
-                class="mt-[2px] text-[10px] leading-[13px] font-medium"
-                style={{ color: getDetailScheme(props.isDark()).onSurfaceVariant }}
-              >
-                {stat.label}
-              </Text>
-            </View>
-          ))}
-        </View>
-      </VenireDetailBentoSurface>
-
-      {/* Comments / Description Bento */}
-      <VenireDetailBentoSurface
-        variant="comments"
-        padding={14}
-        isDark={props.isDark}
-      >
-        <VenireDetailBentoSectionHeader
-          title="简介与评论"
-          countText={`${artwork.comments?.length ?? 0}`}
-          accentColor="#8AAEFF"
-          isDark={props.isDark}
-        />
-        {artwork.description ? (
-          <Text
-            class="mt-[10px] text-[13px] leading-[19px]"
-            style={{ color: getDetailScheme(props.isDark()).onSurfaceVariant }}
-          >
-            {artwork.description}
-          </Text>
-        ) : null}
-        {(artwork.comments ?? []).map((c) => (
-          <View
-            class="mt-[8px] px-[10px] py-[8px] rounded-[12px]"
-            style={{
-              backgroundColor: getDetailScheme(props.isDark()).surfaceContainerHigh,
-            }}
-          >
-            <View class="flex-row items-center justify-between">
-              <Text
-                class="text-[12px] leading-[16px] font-bold"
-                style={{ color: getDetailScheme(props.isDark()).onSurface }}
-              >
-                {c.author}
-              </Text>
-              <Text
-                class="text-[10px] leading-[14px]"
-                style={{ color: getDetailScheme(props.isDark()).onSurfaceVariant }}
-              >
-                {c.timestamp}
-              </Text>
-            </View>
-            <Text
-              class="mt-[3px] text-[12px] leading-[17px]"
-              style={{ color: getDetailScheme(props.isDark()).onSurfaceVariant }}
-            >
-              {c.text}
-            </Text>
-          </View>
-        ))}
-      </VenireDetailBentoSurface>
+      {order.map((moduleId) => renderModule(moduleId))}
     </View>
   );
 
   return (
-    <View
-      class="flex-1 flex-col"
-      style={{ backgroundColor: getDetailScheme(props.isDark()).surface }}
-    >
+    <View class="flex-1 flex-col" style={{ backgroundColor: scheme().surface }}>
       {/* Top Bar */}
       <View
         class="h-[52px] px-[12px] flex-row items-center justify-between"
         style={{
-          backgroundColor: getDetailScheme(props.isDark()).surfaceContainerLow,
+          backgroundColor: scheme().surfaceContainerLow,
           borderBottomWidth: 1,
-          borderBottomColor: detailHexAlpha(
-            getDetailScheme(props.isDark()).outlineVariant,
-            0.45,
-          ),
+          borderBottomColor: detailHexAlpha(scheme().outlineVariant, 0.45),
         }}
       >
         <View class="flex-row items-center gap-[8px]">
@@ -300,19 +344,17 @@ export function PtiloImageDetailPage(props: PtiloImageDetailPageProps) {
             role="button"
             onPress={props.onClose}
             class="w-[36px] h-[36px] rounded-full items-center justify-center"
-            style={{
-              backgroundColor: getDetailScheme(props.isDark()).surfaceContainerHigh,
-            }}
+            style={{ backgroundColor: scheme().surfaceContainerHigh }}
           >
             <DetailGlyph
               name="back"
               size={18}
-              color={() => getDetailScheme(props.isDark()).onSurface}
+              color={() => scheme().onSurface}
             />
           </View>
           <Text
             class="text-[16px] leading-[22px] font-extrabold"
-            style={{ color: getDetailScheme(props.isDark()).onSurface }}
+            style={{ color: scheme().onSurface }}
           >
             作品详情
           </Text>
@@ -320,15 +362,11 @@ export function PtiloImageDetailPage(props: PtiloImageDetailPageProps) {
 
         <View
           class="px-[10px] py-[4px] rounded-full"
-          style={{
-            backgroundColor: getDetailScheme(props.isDark()).secondaryContainer,
-          }}
+          style={{ backgroundColor: scheme().secondaryContainer }}
         >
           <Text
             class="text-[11px] leading-[14px] font-bold"
-            style={{
-              color: getDetailScheme(props.isDark()).onSecondaryContainer,
-            }}
+            style={{ color: scheme().onSecondaryContainer }}
           >
             {`${artwork.pageCount}P · ${artwork.resolution}`}
           </Text>
@@ -355,6 +393,7 @@ export function PtiloImageDetailPage(props: PtiloImageDetailPageProps) {
               label="收起详情"
               elevated={true}
               isDark={props.isDark}
+              themeMode={mode}
               onPress={props.onClose}
             />
           </View>

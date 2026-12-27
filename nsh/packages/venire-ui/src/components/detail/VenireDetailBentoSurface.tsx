@@ -4,30 +4,82 @@
  * - `flutter/packages/venire_bento_detail/lib/src/venire_bento_detail_surface.dart`
  */
 
-import { Text, View } from "nsh";
+import { Canvas, signal, Text, View } from "nsh";
+import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { DetailGlyph, type DetailGlyphName } from "./DetailGlyph";
 import {
   detailHexAlpha,
   getDetailScheme,
   resolveDetailBentoStyle,
   type DetailBentoVariant,
+  type VenireDetailPalette,
 } from "./detail_tokens";
+
+export type DetailSectionLeadingShape = "sunny" | "clover4Leaf";
+
+function drawLeadingBadgeShape(
+  ctx: CanvasRenderingContext2D,
+  shape: DetailSectionLeadingShape,
+  size: number,
+  color: string,
+) {
+  const cx = size / 2;
+  const cy = size / 2;
+  const r = size / 2;
+
+  ctx.clearRect(0, 0, size, size);
+  ctx.beginPath();
+  if (shape === "sunny") {
+    const lobes = 8;
+    const steps = 64;
+    for (let i = 0; i <= steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      const rad = r * (0.86 + 0.14 * Math.cos(lobes * a));
+      const x = cx + Math.cos(a) * rad;
+      const y = cy + Math.sin(a) * rad;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+  } else {
+    const lobes = 4;
+    const steps = 64;
+    for (let i = 0; i <= steps; i++) {
+      const a = (i / steps) * Math.PI * 2 - Math.PI / 4;
+      const rad = r * (0.76 + 0.24 * Math.cos(lobes * a));
+      const x = cx + Math.cos(a) * rad;
+      const y = cy + Math.sin(a) * rad;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+  }
+  ctx.closePath();
+  ctx.fillStyle = detailHexAlpha(color, 0.22);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 3, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+}
 
 export interface VenireDetailBentoSurfaceProps {
   readonly variant?: DetailBentoVariant;
   readonly padding?: number;
   readonly radius?: number;
   readonly isDark: () => boolean;
+  readonly themeMode?: () => VenireThemeMode;
+  readonly palette?: VenireDetailPalette;
   readonly children?: any;
 }
 
 export function VenireDetailBentoSurface(props: VenireDetailBentoSurfaceProps) {
   const variant = props.variant ?? "standard";
   const padding = props.padding ?? 14;
+  const mode = () => (props.themeMode ? props.themeMode() : "energy");
   const st = () =>
     resolveDetailBentoStyle(
       variant,
-      getDetailScheme(props.isDark()),
+      getDetailScheme(props.isDark(), mode(), props.palette ?? "default"),
       props.radius ?? 20,
     );
 
@@ -49,34 +101,49 @@ export function VenireDetailBentoSurface(props: VenireDetailBentoSurfaceProps) {
 
 export interface VenireDetailMiniPillProps {
   readonly label: string;
+  readonly trailingIcon?: DetailGlyphName;
   readonly highlighted?: () => boolean;
   readonly isDark: () => boolean;
+  readonly themeMode?: () => VenireThemeMode;
+  readonly palette?: VenireDetailPalette;
   readonly onPress?: () => void;
 }
 
 export function VenireDetailMiniPill(props: VenireDetailMiniPillProps) {
   const hl = () => props.highlighted?.() ?? false;
+  const mode = () => (props.themeMode ? props.themeMode() : "energy");
+  const scheme = () =>
+    getDetailScheme(props.isDark(), mode(), props.palette ?? "default");
   return (
     <View
       role="button"
       onPress={() => props.onPress?.()}
-      class="px-[9px] py-[3px] rounded-full flex-row items-center"
+      class="px-[9px] py-[3px] rounded-full flex-row items-center gap-[3px]"
       style={{
         backgroundColor: hl()
-          ? getDetailScheme(props.isDark()).primaryContainer
-          : getDetailScheme(props.isDark()).surfaceContainerHigh,
+          ? scheme().primaryContainer
+          : scheme().surfaceContainerHigh,
       }}
     >
       <Text
         class={`text-[11px] leading-[15px] ${hl() ? "font-bold" : "font-semibold"}`}
         style={{
           color: hl()
-            ? getDetailScheme(props.isDark()).onPrimaryContainer
-            : getDetailScheme(props.isDark()).onSurfaceVariant,
+            ? scheme().onPrimaryContainer
+            : scheme().onSurfaceVariant,
         }}
       >
         {props.label}
       </Text>
+      {props.trailingIcon ? (
+        <DetailGlyph
+          name={props.trailingIcon}
+          size={12}
+          color={() =>
+            hl() ? scheme().onPrimaryContainer : scheme().onSurfaceVariant
+          }
+        />
+      ) : null}
     </View>
   );
 }
@@ -85,31 +152,49 @@ export interface VenireDetailBentoSectionHeaderProps {
   readonly title: string;
   readonly countText?: string;
   readonly accentColor?: string;
+  readonly leadingShape?: DetailSectionLeadingShape;
   readonly trailingLabel?: string;
+  readonly trailingIcon?: DetailGlyphName;
   readonly trailingHighlighted?: () => boolean;
   readonly onTrailingPress?: () => void;
   readonly isDark: () => boolean;
+  readonly themeMode?: () => VenireThemeMode;
+  readonly palette?: VenireDetailPalette;
 }
 
 export function VenireDetailBentoSectionHeader(
   props: VenireDetailBentoSectionHeaderProps,
 ) {
-  const accent = () => props.accentColor ?? getDetailScheme(props.isDark()).primary;
+  const mode = () => (props.themeMode ? props.themeMode() : "energy");
+  const scheme = () =>
+    getDetailScheme(props.isDark(), mode(), props.palette ?? "default");
+  const accent = () => props.accentColor ?? scheme().primary;
 
   return (
     <View class="flex-row items-center justify-between gap-[6px]">
       <View class="flex-row items-center flex-1 min-w-0">
-        <View
-          style={{
-            width: 4,
-            height: 14,
-            borderRadius: 999,
-            backgroundColor: accent(),
-          }}
-        />
+        {props.leadingShape ? (
+          <View class="w-[20px] h-[20px] items-center justify-center">
+            <Canvas
+              style={{ width: 20, height: 20 }}
+              draw={(ctx: CanvasRenderingContext2D) => {
+                drawLeadingBadgeShape(ctx, props.leadingShape!, 20, accent());
+              }}
+            />
+          </View>
+        ) : (
+          <View
+            style={{
+              width: 4,
+              height: 14,
+              borderRadius: 999,
+              backgroundColor: accent(),
+            }}
+          />
+        )}
         <Text
           class="ml-[7px] text-[14px] leading-[19px] font-extrabold truncate"
-          style={{ color: getDetailScheme(props.isDark()).onSurface }}
+          style={{ color: scheme().onSurface }}
         >
           {props.title}
         </Text>
@@ -117,13 +202,13 @@ export function VenireDetailBentoSectionHeader(
           <View
             class="ml-[6px] px-[7px] py-[2px] rounded-full"
             style={{
-              backgroundColor: getDetailScheme(props.isDark()).surfaceContainerHigh,
+              backgroundColor: scheme().surfaceContainerHigh,
             }}
           >
             <Text
               class="text-[11px] leading-[14px] font-bold"
               style={{
-                color: getDetailScheme(props.isDark()).onSurfaceVariant,
+                color: scheme().onSurfaceVariant,
               }}
             >
               {props.countText}
@@ -135,12 +220,87 @@ export function VenireDetailBentoSectionHeader(
       {props.trailingLabel ? (
         <VenireDetailMiniPill
           label={props.trailingLabel}
+          trailingIcon={props.trailingIcon}
           highlighted={props.trailingHighlighted}
           isDark={props.isDark}
+          themeMode={mode}
+          palette={props.palette}
           onPress={props.onTrailingPress}
         />
       ) : null}
     </View>
+  );
+}
+
+export interface VenireDetailBentoModuleCardProps {
+  readonly variant?: DetailBentoVariant;
+  readonly title?: string;
+  readonly countText?: string;
+  readonly accentColor?: string;
+  readonly leadingShape?: DetailSectionLeadingShape;
+  readonly padding?: number;
+  readonly collapsible?: boolean;
+  readonly initiallyCollapsed?: boolean;
+  readonly expandLabel?: string;
+  readonly collapseLabel?: string;
+  readonly isDark: () => boolean;
+  readonly themeMode?: () => VenireThemeMode;
+  readonly palette?: VenireDetailPalette;
+  readonly children?: any;
+}
+
+/**
+ * 1:1 port of `VenireBentoDetailModuleCard` (`venire_bento_detail_surface.dart`).
+ * Supports asymmetric Bento variant styling + collapsible `DetailMiniPill` header toggle.
+ */
+export function VenireDetailBentoModuleCard(
+  props: VenireDetailBentoModuleCardProps,
+) {
+  const collapsed = signal(props.initiallyCollapsed ?? false);
+  const expandLabel = props.expandLabel ?? "展开";
+  const collapseLabel = props.collapseLabel ?? "收起";
+
+  return (
+    <VenireDetailBentoSurface
+      variant={props.variant ?? "standard"}
+      padding={props.padding ?? 14}
+      isDark={props.isDark}
+      themeMode={props.themeMode}
+      palette={props.palette}
+    >
+      {props.title ? (
+        <VenireDetailBentoSectionHeader
+          title={props.title}
+          countText={props.countText}
+          accentColor={props.accentColor}
+          leadingShape={props.leadingShape}
+          trailingLabel={
+            props.collapsible
+              ? collapsed()
+                ? expandLabel
+                : collapseLabel
+              : undefined
+          }
+          trailingIcon={
+            props.collapsible
+              ? collapsed()
+                ? "chevronRight"
+                : "chevronUp"
+              : undefined
+          }
+          trailingHighlighted={props.collapsible ? () => !collapsed() : undefined}
+          onTrailingPress={
+            props.collapsible ? () => collapsed.update((v) => !v) : undefined
+          }
+          isDark={props.isDark}
+          themeMode={props.themeMode}
+          palette={props.palette}
+        />
+      ) : null}
+      {!collapsed() ? (
+        <View style={{ marginTop: props.title ? 10 : 0 }}>{props.children}</View>
+      ) : null}
+    </VenireDetailBentoSurface>
   );
 }
 
@@ -149,11 +309,16 @@ export interface VenireDetailCollapsePillProps {
   readonly icon?: DetailGlyphName;
   readonly elevated?: boolean;
   readonly isDark: () => boolean;
+  readonly themeMode?: () => VenireThemeMode;
+  readonly palette?: VenireDetailPalette;
   readonly onPress: () => void;
 }
 
 export function VenireDetailCollapsePill(props: VenireDetailCollapsePillProps) {
   const elevated = props.elevated ?? false;
+  const mode = () => (props.themeMode ? props.themeMode() : "energy");
+  const scheme = () =>
+    getDetailScheme(props.isDark(), mode(), props.palette ?? "default");
   return (
     <View
       role="button"
@@ -163,21 +328,29 @@ export function VenireDetailCollapsePill(props: VenireDetailCollapsePillProps) {
         minHeight: elevated ? 40 : 44,
         paddingLeft: elevated ? 18 : 20,
         paddingRight: elevated ? 18 : 20,
-        backgroundColor: getDetailScheme(props.isDark()).primaryContainer,
+        backgroundColor: elevated
+          ? scheme().primaryContainer
+          : scheme().secondaryContainer,
         borderWidth: elevated ? 1 : 0,
         borderColor: elevated
-          ? detailHexAlpha(getDetailScheme(props.isDark()).primary, 0.24)
+          ? detailHexAlpha(scheme().primary, 0.24)
           : "transparent",
       }}
     >
       <DetailGlyph
         name={props.icon ?? "chevronUp"}
         size={elevated ? 16 : 18}
-        color={() => getDetailScheme(props.isDark()).onPrimaryContainer}
+        color={() =>
+          elevated ? scheme().onPrimaryContainer : scheme().onSecondaryContainer
+        }
       />
       <Text
         class="text-[13px] leading-[18px] font-bold"
-        style={{ color: getDetailScheme(props.isDark()).onPrimaryContainer }}
+        style={{
+          color: elevated
+            ? scheme().onPrimaryContainer
+            : scheme().onSecondaryContainer,
+        }}
       >
         {props.label}
       </Text>

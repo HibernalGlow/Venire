@@ -8,10 +8,12 @@
  */
 
 import { Text, View } from "nsh";
+import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { DetailGlyph } from "./DetailGlyph";
 import {
   detailAlphaBlend,
   getDetailScheme,
+  type VenireDetailPalette,
   type VenireDetailTagTone,
 } from "./detail_tokens";
 
@@ -24,6 +26,8 @@ export interface VenireDetailTagChipProps {
   readonly hovered?: () => boolean;
   readonly pressed?: () => boolean;
   readonly isDark: () => boolean;
+  readonly themeMode?: () => VenireThemeMode;
+  readonly palette?: VenireDetailPalette;
   readonly onPress?: () => void;
 }
 
@@ -32,6 +36,7 @@ export function VenireDetailTagChip(props: VenireDetailTagChipProps) {
   const isChecked = () => (props.selectable ? (props.selected?.() ?? false) : false);
   const isHovered = () => props.hovered?.() ?? false;
   const isPressed = () => props.pressed?.() ?? false;
+  const mode = () => (props.themeMode ? props.themeMode() : "energy");
 
   const baseRadius = () => {
     const checked = isChecked();
@@ -52,7 +57,7 @@ export function VenireDetailTagChip(props: VenireDetailTagChipProps) {
     isPressed() ? Math.max(2, Math.min(18, baseRadius() - 2)) : baseRadius();
 
   const colors = () => {
-    const s = getDetailScheme(props.isDark());
+    const s = getDetailScheme(props.isDark(), mode(), props.palette ?? "default");
     const checked = isChecked();
     let baseBg = s.surfaceContainerHigh;
     let fg = s.onSurfaceVariant;

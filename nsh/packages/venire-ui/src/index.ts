@@ -1,4 +1,5 @@
 export * from "./tokens/venire_theme";
+export * from "./tokens/freya_defaults";
 export {
   VenireEnergyBadge,
   VenireEnergyRainbowHairline,

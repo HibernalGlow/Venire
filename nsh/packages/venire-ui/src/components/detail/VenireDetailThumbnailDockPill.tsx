@@ -9,6 +9,7 @@
  */
 
 import { Image, Text, View } from "nsh";
+import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { DetailGlyph } from "./DetailGlyph";
 import {
   DETAIL_THUMBNAIL_FALLBACK_TINTS,
@@ -22,6 +23,7 @@ export interface VenireDetailThumbnailDockPillProps {
   readonly pageColors?: readonly string[];
   readonly pageImages?: readonly string[];
   readonly isDark: () => boolean;
+  readonly themeMode?: () => VenireThemeMode;
   readonly onSelectPage: (index: number) => void;
 }
 
@@ -30,15 +32,14 @@ export function VenireDetailThumbnailDockPill(
 ) {
   const visibleCount = Math.max(1, Math.min(6, props.pageCount));
   const indices = Array.from({ length: visibleCount }, (_, i) => i);
+  const scheme = () =>
+    getDetailScheme(props.isDark(), props.themeMode ? props.themeMode() : "energy");
 
   return (
     <View
       class="flex-row items-center rounded-full px-[10px] py-[7px] gap-[8px]"
       style={{
-        backgroundColor: detailHexAlpha(
-          getDetailScheme(props.isDark()).surfaceContainerHigh,
-          0.72,
-        ),
+        backgroundColor: detailHexAlpha(scheme().surfaceContainerHigh, 0.72),
       }}
     >
       {indices.map((i) => {
@@ -59,9 +60,7 @@ export function VenireDetailThumbnailDockPill(
               backgroundColor: tint,
               borderRadius: active() ? 11 : 18,
               borderWidth: active() ? 2.2 : 0,
-              borderColor: active()
-                ? getDetailScheme(props.isDark()).primary
-                : "transparent",
+              borderColor: active() ? scheme().primary : "transparent",
             }}
           >
             {imgUri ? (
@@ -78,12 +77,12 @@ export function VenireDetailThumbnailDockPill(
       <View
         class="w-[36px] h-[36px] rounded-full items-center justify-center"
         style={{
-          backgroundColor: getDetailScheme(props.isDark()).primaryContainer,
+          backgroundColor: scheme().primaryContainer,
         }}
       >
         <Text
           class="text-[11px] leading-[14px] font-bold"
-          style={{ color: getDetailScheme(props.isDark()).onPrimaryContainer }}
+          style={{ color: scheme().onPrimaryContainer }}
         >
           {`${props.activePage() + 1}/${props.pageCount}`}
         </Text>
@@ -92,7 +91,7 @@ export function VenireDetailThumbnailDockPill(
       <DetailGlyph
         name="layers"
         size={16}
-        color={() => getDetailScheme(props.isDark()).onSurfaceVariant}
+        color={() => scheme().onSurfaceVariant}
       />
     </View>
   );

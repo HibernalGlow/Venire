@@ -7,10 +7,12 @@ export {
 export {
   VenireDetailBentoSurface,
   VenireDetailBentoSectionHeader,
+  VenireDetailBentoModuleCard,
   VenireDetailMiniPill,
   VenireDetailCollapsePill,
   type VenireDetailBentoSurfaceProps,
   type VenireDetailBentoSectionHeaderProps,
+  type VenireDetailBentoModuleCardProps,
   type VenireDetailMiniPillProps,
   type VenireDetailCollapsePillProps,
 } from "./VenireDetailBentoSurface";
@@ -22,6 +24,11 @@ export {
   VenireDetailIdentityActionCard,
   type VenireDetailIdentityActionCardProps,
 } from "./VenireDetailIdentityActionCard";
+export {
+  PtiloDetailTranslateAction,
+  type PtiloDetailTranslateActionProps,
+  type PtiloTranslateEngine,
+} from "./PtiloDetailTranslateAction";
 export {
   PtiloImageDetailPage,
   type PtiloImageDetailPageProps,

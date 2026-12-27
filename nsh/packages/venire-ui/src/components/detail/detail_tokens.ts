@@ -51,60 +51,60 @@ export interface VenireDetailScheme {
 
 export const VENIRE_DETAIL_SCHEME_DARK: VenireDetailScheme = {
   isDark: true,
-  primary: "#F2F3F5",
-  onPrimary: "#0D0E10",
-  primaryContainer: "#23262C",
-  onPrimaryContainer: "#F5F6F8",
-  secondary: "#B5BAC4",
-  onSecondary: "#131518",
-  secondaryContainer: "#1D1F24",
-  onSecondaryContainer: "#F2F3F5",
-  tertiary: "#8AAEFF",
-  onTertiary: "#0E1526",
-  tertiaryContainer: "#202430",
-  onTertiaryContainer: "#D7E2FF",
+  primary: "#89CEEB",
+  onPrimary: "#003544",
+  primaryContainer: "#004D62",
+  onPrimaryContainer: "#BAEAFF",
+  secondary: "#B3CAD5",
+  onSecondary: "#1E333C",
+  secondaryContainer: "#354A53",
+  onSecondaryContainer: "#CFE6F1",
+  tertiary: "#C4C2EA",
+  onTertiary: "#2D2D4D",
+  tertiaryContainer: "#444465",
+  onTertiaryContainer: "#E2DFFF",
   error: "#FFB4AB",
   errorContainer: "#93000A",
   onErrorContainer: "#FFDAD6",
-  surface: "#000000",
-  surfaceContainerLowest: "#000000",
-  surfaceContainerLow: "#0D0E10",
-  surfaceContainer: "#151619",
-  surfaceContainerHigh: "#1E2024",
-  surfaceContainerHighest: "#25282E",
-  onSurface: "#F2F3F5",
-  onSurfaceVariant: "#8E939D",
-  outline: "#3A3E46",
-  outlineVariant: "#26292E",
+  surface: "#0F1417",
+  surfaceContainerLowest: "#0A0F12",
+  surfaceContainerLow: "#171C1F",
+  surfaceContainer: "#1B2023",
+  surfaceContainerHigh: "#252B2D",
+  surfaceContainerHighest: "#303638",
+  onSurface: "#DFE3E7",
+  onSurfaceVariant: "#BFC8CD",
+  outline: "#899297",
+  outlineVariant: "#40484C",
 };
 
 export const VENIRE_DETAIL_SCHEME_LIGHT: VenireDetailScheme = {
   isDark: false,
-  primary: "#181A1F",
+  primary: "#006781",
   onPrimary: "#FFFFFF",
-  primaryContainer: "#E7E9EF",
-  onPrimaryContainer: "#131518",
-  secondary: "#4D525D",
+  primaryContainer: "#BAEAFF",
+  onPrimaryContainer: "#001F28",
+  secondary: "#4C616B",
   onSecondary: "#FFFFFF",
-  secondaryContainer: "#ECEEF3",
-  onSecondaryContainer: "#181A1F",
-  tertiary: "#2B6BE6",
+  secondaryContainer: "#CFE6F1",
+  onSecondaryContainer: "#071E26",
+  tertiary: "#5B5B7E",
   onTertiary: "#FFFFFF",
-  tertiaryContainer: "#EAEFF9",
-  onTertiaryContainer: "#1D3566",
+  tertiaryContainer: "#E2DFFF",
+  onTertiaryContainer: "#181837",
   error: "#BA1A1A",
   errorContainer: "#FFDAD6",
   onErrorContainer: "#410002",
-  surface: "#FFFFFF",
+  surface: "#F5FAFD",
   surfaceContainerLowest: "#FFFFFF",
-  surfaceContainerLow: "#F7F8FA",
-  surfaceContainer: "#F0F2F5",
-  surfaceContainerHigh: "#E7E9EE",
-  surfaceContainerHighest: "#E0E3EA",
-  onSurface: "#181A1F",
-  onSurfaceVariant: "#5B606B",
-  outline: "#C5CBD6",
-  outlineVariant: "#DFE2E8",
+  surfaceContainerLow: "#F0F4F7",
+  surfaceContainer: "#EAEEF2",
+  surfaceContainerHigh: "#E4E9EC",
+  surfaceContainerHighest: "#DEE3E6",
+  onSurface: "#171C1F",
+  onSurfaceVariant: "#40484C",
+  outline: "#70787D",
+  outlineVariant: "#BFC8CD",
 };
 
 import type { VenireThemeMode } from "../../tokens/venire_theme";
@@ -167,10 +167,76 @@ export const VENIRE_DETAIL_SCHEME_CALM_LIGHT: VenireDetailScheme = {
   outlineVariant: "rgba(15,23,42,0.06)",
 };
 
+export type VenireDetailPalette = "default" | "ptilo_sage";
+
+/** Exact `VenireTheme.build(preset: VenirePalettePreset.ptiloSage)` dark scheme. */
+export const VENIRE_DETAIL_SCHEME_SAGE_DARK: VenireDetailScheme = {
+  isDark: true,
+  primary: "#ACD28B",
+  onPrimary: "#1B3704",
+  primaryContainer: "#314E19",
+  onPrimaryContainer: "#C9EEA7",
+  secondary: "#C1CEB1",
+  onSecondary: "#2A3420",
+  secondaryContainer: "#414B35",
+  onSecondaryContainer: "#DDEAC9",
+  tertiary: "#A0CFD0",
+  onTertiary: "#003738",
+  tertiaryContainer: "#1E4E4F",
+  onTertiaryContainer: "#BCEBEC",
+  error: "#FFB4AB",
+  errorContainer: "#93000A",
+  onErrorContainer: "#FFDAD6",
+  surface: "#11140E",
+  surfaceContainerLowest: "#0C0F0A",
+  surfaceContainerLow: "#1A1D16",
+  surfaceContainer: "#1E211A",
+  surfaceContainerHigh: "#282B24",
+  surfaceContainerHighest: "#33362E",
+  onSurface: "#E2E3D8",
+  onSurfaceVariant: "#C4C8BA",
+  outline: "#8E9285",
+  outlineVariant: "#44483E",
+};
+
+/** Exact `VenireTheme.build(preset: VenirePalettePreset.ptiloSage)` light scheme. */
+export const VENIRE_DETAIL_SCHEME_SAGE_LIGHT: VenireDetailScheme = {
+  isDark: false,
+  primary: "#47672E",
+  onPrimary: "#FFFFFF",
+  primaryContainer: "#C9EEA7",
+  onPrimaryContainer: "#0C2000",
+  secondary: "#58624B",
+  onSecondary: "#FFFFFF",
+  secondaryContainer: "#DDEAC9",
+  onSecondaryContainer: "#161E0C",
+  tertiary: "#386667",
+  onTertiary: "#FFFFFF",
+  tertiaryContainer: "#BCEBEC",
+  onTertiaryContainer: "#002021",
+  error: "#BA1A1A",
+  errorContainer: "#FFDAD6",
+  onErrorContainer: "#410002",
+  surface: "#F9FAEF",
+  surfaceContainerLowest: "#FFFFFF",
+  surfaceContainerLow: "#F3F5EA",
+  surfaceContainer: "#EDEFE4",
+  surfaceContainerHigh: "#E7E9DE",
+  surfaceContainerHighest: "#E1E3D8",
+  onSurface: "#191D16",
+  onSurfaceVariant: "#44483E",
+  outline: "#74786D",
+  outlineVariant: "#C4C8BA",
+};
+
 export function getDetailScheme(
   isDark: boolean,
   themeMode: VenireThemeMode = "energy",
+  palette: VenireDetailPalette = "default",
 ): VenireDetailScheme {
+  if (palette === "ptilo_sage") {
+    return isDark ? VENIRE_DETAIL_SCHEME_SAGE_DARK : VENIRE_DETAIL_SCHEME_SAGE_LIGHT;
+  }
   if (themeMode === "calm_m3e") {
     return isDark ? VENIRE_DETAIL_SCHEME_CALM_DARK : VENIRE_DETAIL_SCHEME_CALM_LIGHT;
   }
@@ -339,6 +405,8 @@ export interface PtiloArtworkDetailData {
   readonly resolution: string;
   readonly publishDate: string;
   readonly sourceLabel?: string;
+  readonly seriesTitle?: string;
+  readonly pixivUserId?: string;
   readonly description?: string;
   readonly tags: readonly DetailTagItem[];
   readonly comments?: readonly DetailCommentItem[];

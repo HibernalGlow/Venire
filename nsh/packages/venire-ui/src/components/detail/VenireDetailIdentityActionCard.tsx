@@ -1,15 +1,13 @@
 /**
  * Atomic `VenireDetailIdentityActionCard` component.
  * Ported 1:1 from `PtiloDetailIdentityActionCard` in
- * `vendor/ptilo/flutter/lib/features/detail/ptilo_detail_bento_cards.dart`.
- *
- * Hero Bento card (`variant="hero"`, radii `[28,28,16,28]`) with:
- * - Artwork title (up to 2 lines)
- * - Artist identity capsule (avatar + name + handle) & Follow morph pill
- * - Connected expressive actions: Bookmark (with heart bounce), Keep/Collect, Download, Reader
+ * `vendor/ptilo/flutter/lib/features/detail/ptilo_detail_bento_cards.dart`
+ * (including commit `6875e9883`: Pixiv artist jump button, Series pill,
+ * WatchLater, OpenInBrowser, and standalone Translate action pill).
  */
 
 import { Text, View } from "nsh";
+import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { DetailGlyph } from "./DetailGlyph";
 import { VenireDetailBentoSurface } from "./VenireDetailBentoSurface";
 import {
@@ -25,15 +23,25 @@ export interface VenireDetailIdentityActionCardProps {
   readonly artistInitial: string;
   readonly artistAccentHex?: string;
   readonly sourceLabel?: string;
+  readonly seriesTitle?: string;
+  readonly pixivUserId?: string;
   readonly isBookmarked: () => boolean;
   readonly isFollowed: () => boolean;
   readonly isKept?: () => boolean;
+  readonly isWatchLater?: () => boolean;
+  readonly isTranslated?: () => boolean;
   /** Optional 0..1 heart bounce interpolation for motion keyframe capture. */
   readonly heartBounceProgress?: () => number;
   readonly isDark: () => boolean;
+  readonly themeMode?: () => VenireThemeMode;
   readonly onToggleBookmark: () => void;
   readonly onToggleFollow: () => void;
   readonly onToggleKeep?: () => void;
+  readonly onToggleWatchLater?: () => void;
+  readonly onOpenSeries?: () => void;
+  readonly onOpenPixivArtist?: () => void;
+  readonly onOpenInBrowser?: () => void;
+  readonly onToggleTranslate?: () => void;
   readonly onDownload?: () => void;
   readonly onOpenReader?: () => void;
 }
@@ -42,33 +50,36 @@ export function VenireDetailIdentityActionCard(
   props: VenireDetailIdentityActionCardProps,
 ) {
   const accent = props.artistAccentHex ?? "#3186FF";
+  const mode = () => (props.themeMode ? props.themeMode() : "energy");
+  const scheme = () => getDetailScheme(props.isDark(), mode());
   const heartScale = () =>
     props.heartBounceProgress
       ? detailHeartBounceScale(props.heartBounceProgress())
       : 1.0;
 
   return (
-    <VenireDetailBentoSurface variant="hero" padding={16} isDark={props.isDark}>
+    <VenireDetailBentoSurface
+      variant="hero"
+      padding={16}
+      isDark={props.isDark}
+      themeMode={mode}
+    >
       {/* Title + optional source badge */}
       <View class="flex-row items-start justify-between gap-[10px]">
         <Text
           class="flex-1 text-[18px] leading-[24px] font-extrabold"
-          style={{ color: getDetailScheme(props.isDark()).onSurface }}
+          style={{ color: scheme().onSurface }}
         >
           {props.title}
         </Text>
         {props.sourceLabel ? (
           <View
             class="px-[8px] py-[3px] rounded-full"
-            style={{
-              backgroundColor: getDetailScheme(props.isDark()).secondaryContainer,
-            }}
+            style={{ backgroundColor: scheme().secondaryContainer }}
           >
             <Text
               class="text-[11px] leading-[14px] font-bold"
-              style={{
-                color: getDetailScheme(props.isDark()).onSecondaryContainer,
-              }}
+              style={{ color: scheme().onSecondaryContainer }}
             >
               {props.sourceLabel}
             </Text>
@@ -76,16 +87,14 @@ export function VenireDetailIdentityActionCard(
         ) : null}
       </View>
 
-      {/* Author identity capsule + Follow morph button */}
-      <View class="mt-[12px] flex-row items-center justify-between gap-[8px]">
+      {/* Author identity capsule + Pixiv jump pill + Follow morph button */}
+      <View class="mt-[12px] flex-row items-center gap-[6px]">
         <View
-          class="flex-row items-center gap-[8px] pr-[10px] pl-[4px] py-[4px] rounded-full flex-1 min-w-0"
-          style={{
-            backgroundColor: getDetailScheme(props.isDark()).surfaceContainer,
-          }}
+          class="flex-row items-center gap-[6px] pr-[8px] pl-[5px] py-[4px] rounded-full flex-1 min-w-0"
+          style={{ backgroundColor: scheme().surfaceContainer }}
         >
           <View
-            class="w-[32px] h-[32px] rounded-full items-center justify-center"
+            class="w-[26px] h-[26px] rounded-full items-center justify-center"
             style={{
               backgroundColor: detailHexAlpha(accent, props.isDark() ? 0.28 : 0.16),
               borderWidth: 1.5,
@@ -93,7 +102,7 @@ export function VenireDetailIdentityActionCard(
             }}
           >
             <Text
-              class="text-[13px] leading-[16px] font-extrabold"
+              class="text-[12px] leading-[14px] font-extrabold"
               style={{ color: accent }}
             >
               {props.artistInitial}
@@ -103,16 +112,14 @@ export function VenireDetailIdentityActionCard(
           <View class="flex-1 min-w-0">
             <Text
               class="text-[13px] leading-[17px] font-bold truncate"
-              style={{ color: getDetailScheme(props.isDark()).onSurface }}
+              style={{ color: scheme().onSurface }}
             >
               {props.artistName}
             </Text>
             {props.artistHandle ? (
               <Text
                 class="text-[11px] leading-[14px] truncate"
-                style={{
-                  color: getDetailScheme(props.isDark()).onSurfaceVariant,
-                }}
+                style={{ color: scheme().onSurfaceVariant }}
               >
                 {props.artistHandle}
               </Text>
@@ -122,27 +129,52 @@ export function VenireDetailIdentityActionCard(
           <DetailGlyph
             name="chevronRight"
             size={14}
-            color={() => getDetailScheme(props.isDark()).onSurfaceVariant}
+            color={() => scheme().onSurfaceVariant}
           />
         </View>
+
+        {props.onOpenPixivArtist ? (
+          <View
+            role="button"
+            onPress={() => props.onOpenPixivArtist?.()}
+            class="h-[34px] px-[9px] rounded-full flex-row items-center justify-center gap-[3px]"
+            style={{
+              backgroundColor: detailHexAlpha("#0096FA", props.isDark() ? 0.2 : 0.12),
+              borderWidth: 1,
+              borderColor: detailHexAlpha("#0096FA", props.isDark() ? 0.45 : 0.28),
+            }}
+          >
+            <Text
+              class="text-[11px] leading-[14px] font-extrabold"
+              style={{ color: "#0096FA" }}
+            >
+              P
+            </Text>
+            <DetailGlyph
+              name="openExternal"
+              size={12}
+              color={() => "#0096FA"}
+            />
+          </View>
+        ) : null}
 
         <View
           role="button"
           onPress={props.onToggleFollow}
-          class="h-[40px] px-[16px] items-center justify-center"
+          class="h-[34px] px-[14px] items-center justify-center"
           style={{
-            borderRadius: props.isFollowed() ? 12 : 999,
+            borderRadius: props.isFollowed() ? 10 : 999,
             backgroundColor: props.isFollowed()
-              ? getDetailScheme(props.isDark()).secondaryContainer
-              : getDetailScheme(props.isDark()).primary,
+              ? scheme().secondaryContainer
+              : scheme().primary,
           }}
         >
           <Text
-            class="text-[13px] leading-[18px] font-bold"
+            class="text-[12px] leading-[16px] font-bold"
             style={{
               color: props.isFollowed()
-                ? getDetailScheme(props.isDark()).onSecondaryContainer
-                : getDetailScheme(props.isDark()).onPrimary,
+                ? scheme().onSecondaryContainer
+                : scheme().onPrimary,
             }}
           >
             {props.isFollowed() ? "已关注" : "+ 关注"}
@@ -150,107 +182,216 @@ export function VenireDetailIdentityActionCard(
         </View>
       </View>
 
-      {/* Primary Action Row (Bookmark + Keep + Download + Reader) */}
-      <View class="mt-[12px] flex-row items-center gap-[8px]">
+      {/* Series pill (matches `ptilo_illust_series_btn`) */}
+      {props.seriesTitle && props.seriesTitle.trim().length > 0 ? (
+        <View class="mt-[8px] flex-row">
+          <View
+            role="button"
+            onPress={() => props.onOpenSeries?.()}
+            class="px-[11px] py-[6px] rounded-full flex-row items-center gap-[5px]"
+            style={{
+              backgroundColor: detailHexAlpha(scheme().secondaryContainer, 0.85),
+            }}
+          >
+            <DetailGlyph
+              name="openBook"
+              size={14}
+              color={() => scheme().onSecondaryContainer}
+            />
+            <Text
+              class="text-[12px] leading-[16px] font-bold truncate"
+              style={{ color: scheme().onSecondaryContainer }}
+            >
+              {`系列 · 《${props.seriesTitle.trim()}》`}
+            </Text>
+            <DetailGlyph
+              name="chevronRight"
+              size={14}
+              color={() => scheme().onSecondaryContainer}
+            />
+          </View>
+        </View>
+      ) : null}
+
+      {/* ConnectedButtonGroup + standalone Translate action pill */}
+      <View class="mt-[10px] flex-row flex-wrap items-center gap-[8px]">
         <View
-          role="button"
-          onPress={props.onToggleBookmark}
-          class="flex-1 h-[42px] flex-row items-center justify-center gap-[6px]"
+          class="flex-row items-center gap-[2px] p-[2px]"
           style={{
-            borderRadius: props.isBookmarked() ? 14 : 999,
-            backgroundColor: props.isBookmarked()
-              ? detailHexAlpha("#FF4468", props.isDark() ? 0.24 : 0.14)
-              : getDetailScheme(props.isDark()).primaryContainer,
-            borderWidth: props.isBookmarked() ? 1.2 : 0,
-            borderColor: props.isBookmarked()
-              ? detailHexAlpha("#FF4468", 0.55)
-              : "transparent",
+            borderRadius: 999,
+            backgroundColor: scheme().surfaceContainer,
           }}
         >
-          <View style={{ transform: [{ scale: heartScale() }] }}>
+          {/* Download */}
+          <View
+            role="button"
+            onPress={() => props.onDownload?.()}
+            class="w-[38px] h-[38px] items-center justify-center"
+            style={{
+              borderTopLeftRadius: 999,
+              borderBottomLeftRadius: 999,
+              borderTopRightRadius: 8,
+              borderBottomRightRadius: 8,
+              backgroundColor: scheme().surfaceContainerHigh,
+            }}
+          >
             <DetailGlyph
-              name={props.isBookmarked() ? "heartFilled" : "heart"}
-              size={16}
+              name="download"
+              size={17}
+              color={() => scheme().onSurfaceVariant}
+            />
+          </View>
+
+          {/* Bookmark (heart bounce) */}
+          <View
+            role="button"
+            onPress={props.onToggleBookmark}
+            class="w-[38px] h-[38px] items-center justify-center"
+            style={{
+              borderRadius: props.isBookmarked() ? 999 : 8,
+              backgroundColor: props.isBookmarked()
+                ? scheme().secondaryContainer
+                : scheme().surfaceContainerHigh,
+            }}
+          >
+            <View style={{ transform: [{ scale: heartScale() }] }}>
+              <DetailGlyph
+                name={props.isBookmarked() ? "heartFilled" : "heart"}
+                size={17}
+                color={() =>
+                  props.isBookmarked()
+                    ? scheme().onSecondaryContainer
+                    : scheme().onSurfaceVariant
+                }
+              />
+            </View>
+          </View>
+
+          {/* WatchLater */}
+          {props.onToggleWatchLater ? (
+            <View
+              role="button"
+              onPress={() => props.onToggleWatchLater?.()}
+              class="w-[38px] h-[38px] items-center justify-center"
+              style={{
+                borderRadius: props.isWatchLater?.() ? 999 : 8,
+                backgroundColor: props.isWatchLater?.()
+                  ? scheme().secondaryContainer
+                  : scheme().surfaceContainerHigh,
+              }}
+            >
+              <DetailGlyph
+                name="clock"
+                size={17}
+                color={() =>
+                  props.isWatchLater?.()
+                    ? scheme().onSecondaryContainer
+                    : scheme().onSurfaceVariant
+                }
+              />
+            </View>
+          ) : null}
+
+          {/* Keep */}
+          <View
+            role="button"
+            onPress={() => props.onToggleKeep?.()}
+            class="w-[38px] h-[38px] items-center justify-center"
+            style={{
+              borderRadius: props.isKept?.() ? 999 : 8,
+              backgroundColor: props.isKept?.()
+                ? scheme().secondaryContainer
+                : scheme().surfaceContainerHigh,
+            }}
+          >
+            <DetailGlyph
+              name={props.isKept?.() ? "bookmarkFilled" : "bookmark"}
+              size={17}
               color={() =>
-                props.isBookmarked()
-                  ? "#FF4468"
-                  : getDetailScheme(props.isDark()).onPrimaryContainer
+                props.isKept?.()
+                  ? scheme().onSecondaryContainer
+                  : scheme().onSurfaceVariant
               }
             />
           </View>
-          <Text
-            class="text-[13px] leading-[18px] font-bold"
+
+          {/* Reader */}
+          <View
+            role="button"
+            onPress={() => props.onOpenReader?.()}
+            class="w-[38px] h-[38px] items-center justify-center"
             style={{
-              color: props.isBookmarked()
-                ? "#FF4468"
-                : getDetailScheme(props.isDark()).onPrimaryContainer,
+              borderRadius: props.onOpenInBrowser ? 8 : undefined,
+              borderTopLeftRadius: 8,
+              borderBottomLeftRadius: 8,
+              borderTopRightRadius: props.onOpenInBrowser ? 8 : 999,
+              borderBottomRightRadius: props.onOpenInBrowser ? 8 : 999,
+              backgroundColor: scheme().surfaceContainerHigh,
             }}
           >
-            {props.isBookmarked() ? "已收藏" : "收藏"}
-          </Text>
+            <DetailGlyph
+              name="openBook"
+              size={17}
+              color={() => scheme().onSurfaceVariant}
+            />
+          </View>
+
+          {/* Open in Browser */}
+          {props.onOpenInBrowser ? (
+            <View
+              role="button"
+              onPress={() => props.onOpenInBrowser?.()}
+              class="w-[38px] h-[38px] items-center justify-center"
+              style={{
+                borderTopLeftRadius: 8,
+                borderBottomLeftRadius: 8,
+                borderTopRightRadius: 999,
+                borderBottomRightRadius: 999,
+                backgroundColor: scheme().surfaceContainerHigh,
+              }}
+            >
+              <DetailGlyph
+                name="openExternal"
+                size={16}
+                color={() => scheme().onSurfaceVariant}
+              />
+            </View>
+          ) : null}
         </View>
 
-        <View
-          role="button"
-          onPress={() => props.onToggleKeep?.()}
-          class="h-[42px] px-[14px] flex-row items-center justify-center gap-[6px]"
-          style={{
-            borderRadius: props.isKept?.() ? 14 : 999,
-            backgroundColor: props.isKept?.()
-              ? getDetailScheme(props.isDark()).tertiaryContainer
-              : getDetailScheme(props.isDark()).surfaceContainer,
-          }}
-        >
-          <DetailGlyph
-            name="sparkle"
-            size={15}
-            color={() =>
-              props.isKept?.()
-                ? getDetailScheme(props.isDark()).onTertiaryContainer
-                : getDetailScheme(props.isDark()).onSurfaceVariant
-            }
-          />
-          <Text
-            class="text-[12px] leading-[16px] font-bold"
+        {/* Standalone Translate Action Pill (`PtiloDetailTranslateAction`) */}
+        {props.onToggleTranslate ? (
+          <View
+            role="button"
+            onPress={() => props.onToggleTranslate?.()}
+            class="h-[42px] px-[12px] rounded-full flex-row items-center justify-center gap-[5px]"
             style={{
-              color: props.isKept?.()
-                ? getDetailScheme(props.isDark()).onTertiaryContainer
-                : getDetailScheme(props.isDark()).onSurfaceVariant,
+              backgroundColor: props.isTranslated?.()
+                ? scheme().primaryContainer
+                : scheme().surfaceContainerHigh,
             }}
           >
-            {props.isKept?.() ? "已留存" : "留存"}
-          </Text>
-        </View>
-
-        <View
-          role="button"
-          onPress={() => props.onDownload?.()}
-          class="w-[42px] h-[42px] rounded-full items-center justify-center"
-          style={{
-            backgroundColor: getDetailScheme(props.isDark()).surfaceContainer,
-          }}
-        >
-          <DetailGlyph
-            name="download"
-            size={16}
-            color={() => getDetailScheme(props.isDark()).onSurface}
-          />
-        </View>
-
-        <View
-          role="button"
-          onPress={() => props.onOpenReader?.()}
-          class="w-[42px] h-[42px] rounded-full items-center justify-center"
-          style={{
-            backgroundColor: getDetailScheme(props.isDark()).surfaceContainer,
-          }}
-        >
-          <DetailGlyph
-            name="maximize"
-            size={16}
-            color={() => getDetailScheme(props.isDark()).onSurface}
-          />
-        </View>
+            <DetailGlyph
+              name="translate"
+              size={16}
+              color={() =>
+                props.isTranslated?.()
+                  ? scheme().onPrimaryContainer
+                  : scheme().onSurfaceVariant
+              }
+            />
+            <Text
+              class="text-[12px] leading-[16px] font-bold"
+              style={{
+                color: props.isTranslated?.()
+                  ? scheme().onPrimaryContainer
+                  : scheme().onSurfaceVariant,
+              }}
+            >
+              {props.isTranslated?.() ? "原文" : "翻译"}
+            </Text>
+          </View>
+        ) : null}
       </View>
     </VenireDetailBentoSurface>
   );
