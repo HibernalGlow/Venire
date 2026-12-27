@@ -1,9 +1,10 @@
 /**
  * Isolated `PtiloTopBar` + `VenireSegmentedBar` + `VenireEnergyOverlapBadge` +
- * `VenireEnergyHeaderHorizon` 1:1 parity harness (`960×180`).
+ * `VenireEnergyHeaderHorizon` 1:1 parity harness (`960×220`).
  *
  * Covers:
  * - Energy Dark & Energy Light static baselines
+ * - Expressive (Calm M3E) Dark & Light baselines
  * - Selected tab & 27bc6bf9c fullscreen workspace segment switching
  * - Deterministic motion keyframes (`t = 0, 40, 80, 120, 200, 300ms`) for
  *   sliding segmented indicator + fullscreen segment morph filmstrip verification
@@ -12,6 +13,7 @@
 import { keymap, mount, signal, View } from "nsh";
 import {
   PtiloTopBar,
+  resolveChromePalette,
   sampleSegmentedMotionProgress,
   VenireEnergyOverlapBadge,
   type ChromeGlyphName,
@@ -19,6 +21,7 @@ import {
   type PtiloTopBarActionItem,
   type VenireEnergyAccentFamily,
   type VenireSegmentOption,
+  type VenireThemeMode,
 } from "../packages/venire-ui/src/components/chrome";
 
 type TopTabId = "recommend" | "discover" | "ranking" | "following";
@@ -67,6 +70,7 @@ const MOTION_TIMESTAMPS = [0, 40, 80, 120, 200, 300] as const;
 
 function TopBarShowcase() {
   const isDark = signal(true);
+  const themeMode = signal<VenireThemeMode>("energy");
   const selectedTab = signal<TopTabId>("discover");
   const activeWsId = signal("ptilo");
   const motionTimeMs = signal<number | null>(null);
@@ -74,12 +78,13 @@ function TopBarShowcase() {
   const activeTabSpec = () =>
     TABS.find((t) => t.value === selectedTab()) ?? TABS[1];
 
+  const palette = () => resolveChromePalette(isDark(), themeMode());
+
   const animatedTabIndexOverride = () => {
     const tMs = motionTimeMs();
     if (tMs === null) {
       return TABS.findIndex((t) => t.value === selectedTab());
     }
-    // Deterministic transition: discover (1) -> ranking (2) over 260ms standardSpatialCurve
     const p = sampleSegmentedMotionProgress(tMs, 260, 380.0, 39.0);
     return 1 + p;
   };
@@ -104,6 +109,7 @@ function TopBarShowcase() {
 
   keymap.bind({
     t: () => isDark.update((v) => !v),
+    e: () => themeMode.update((m) => (m === "energy" ? "calm_m3e" : "energy")),
     r: () => {
       motionTimeMs.set(null);
       selectedTab.set("ranking");
@@ -177,13 +183,15 @@ function TopBarShowcase() {
 
   return (
     <View
-      class={`flex-1 ${isDark() ? "bg-[#000000]" : "bg-[#FFFFFF]"}`}
+      class="flex-1"
+      style={{ backgroundColor: palette().surface }}
     >
       <PtiloTopBar
         title={() => activeTabSpec().label}
         badgeIcon={() => activeTabSpec().glyph}
         badgeFamily={() => activeTabSpec().family ?? "blue"}
         isDark={isDark}
+        themeMode={themeMode}
         tabs={TABS}
         selectedTab={selectedTab}
         onSelectTab={(v) => {

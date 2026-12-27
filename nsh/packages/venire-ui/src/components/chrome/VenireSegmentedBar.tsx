@@ -17,6 +17,7 @@ import {
   VENIRE_ENERGY_FAMILIES,
   type ChromeGlyphName,
   type VenireEnergyAccentFamily,
+  type VenireThemeMode,
 } from "./chrome_tokens";
 
 export type VenireSegmentedDisplayMode = "expanded" | "compact" | "selectedOnly";
@@ -33,6 +34,7 @@ export interface VenireSegmentedBarProps<T extends string = string> {
   readonly selected: () => T;
   readonly onChanged: (value: T) => void;
   readonly isDark: () => boolean;
+  readonly themeMode?: () => VenireThemeMode;
   readonly mode?: () => VenireSegmentedDisplayMode;
   /** Segment height in points (default `38`, matching `kPtiloConnectedTabHeight`). */
   readonly height?: number;
@@ -115,7 +117,8 @@ export function VenireSegmentedBar<T extends string = string>(
           if (w <= 0 || h <= 0) return;
 
           const dark = props.isDark();
-          const palette = resolveChromePalette(dark);
+          const mode = props.themeMode ? props.themeMode() : "energy";
+          const palette = resolveChromePalette(dark, mode);
           const count = props.options.length;
           const segW = itemWidth();
           const curIdx = selectedIdx();
@@ -148,7 +151,7 @@ export function VenireSegmentedBar<T extends string = string>(
             cx.fill();
           }
 
-          // 2. Sliding active pill indicator (with subtle Energy hue wash matching selected option)
+          // 2. Sliding active pill indicator
           const clampedIdx = Math.max(0, Math.min(count - 1, animIdx));
           const pillX = clampedIdx * (segW + spacing);
           const nearestOpt = props.options[Math.round(clampedIdx)] ?? props.options[0];
@@ -164,15 +167,20 @@ export function VenireSegmentedBar<T extends string = string>(
           cx.fillStyle = palette.secondaryContainer;
           cx.fillRect(pillX, 0, segW, h);
 
-          // Subtle Energy 2-stop selection wash over the sliding indicator
-          const wash = cx.createLinearGradient(pillX, 0, pillX + segW, h);
-          wash.addColorStop(0, hexToRgba(fam.topColor, dark ? 0.24 : 0.16));
-          wash.addColorStop(1, hexToRgba(fam.highlightColor, dark ? 0.12 : 0.08));
-          cx.fillStyle = wash;
-          cx.fillRect(pillX, 0, segW, h);
+          if (mode === "energy") {
+            // Subtle Energy 2-stop selection wash over the sliding indicator
+            const wash = cx.createLinearGradient(pillX, 0, pillX + segW, h);
+            wash.addColorStop(0, hexToRgba(fam.topColor, dark ? 0.24 : 0.16));
+            wash.addColorStop(1, hexToRgba(fam.highlightColor, dark ? 0.12 : 0.08));
+            cx.fillStyle = wash;
+            cx.fillRect(pillX, 0, segW, h);
 
-          // Crisp hairline rim on active pill
-          cx.strokeStyle = hexToRgba(fam.midColor, dark ? 0.36 : 0.28);
+            // Crisp hairline rim on active pill
+            cx.strokeStyle = hexToRgba(fam.midColor, dark ? 0.36 : 0.28);
+          } else {
+            // Calm M3E Expressive primary outline rim
+            cx.strokeStyle = hexToRgba(palette.primary, dark ? 0.42 : 0.34);
+          }
           cx.lineWidth = 1;
           cx.beginPath();
           cx.roundRect(pillX + 0.5, 0.5, segW - 1, h - 1, outerCorner - 0.5);
@@ -192,7 +200,8 @@ export function VenireSegmentedBar<T extends string = string>(
             return isSelected();
           };
           const fgColor = () => {
-            const p = resolveChromePalette(props.isDark());
+            const mode = props.themeMode ? props.themeMode() : "energy";
+            const p = resolveChromePalette(props.isDark(), mode);
             return isSelected() ? p.onSecondaryContainer : p.onSurfaceVariant;
           };
 
@@ -221,15 +230,8 @@ export function VenireSegmentedBar<T extends string = string>(
                 <Text
                   class={`pl-[6px] text-[13px] ${
                     isSelected() ? "font-bold" : "font-semibold"
-                  } ${
-                    props.isDark()
-                      ? isSelected()
-                        ? "text-[#F2F3F5]"
-                        : "text-[#9A9EA6]"
-                      : isSelected()
-                        ? "text-[#131518]"
-                        : "text-[#5B606B]"
                   }`}
+                  style={{ color: fgColor() }}
                 >
                   {opt.label}
                 </Text>

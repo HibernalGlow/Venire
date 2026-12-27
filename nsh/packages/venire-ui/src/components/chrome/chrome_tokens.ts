@@ -1,7 +1,7 @@
 /**
- * Shared EnergyUI tokens, 6-family 1+1=3 optical palettes, critically damped
- * spring math (`VenireSpringCurve`), and vector glyph drawing helpers for
- * `chrome/` atomic components.
+ * Shared EnergyUI tokens and 6-family 1+1=3 optical palettes for `chrome/`
+ * atomic components. Shared color/spring math lives in `../energy/energy_math`
+ * and vector glyph paths live in `../icons/drawVenireGlyph`.
  *
  * Grounded 1:1 in:
  * - `flutter/packages/venire_design_system/lib/src/energy/venire_energy_tokens.dart`
@@ -10,7 +10,9 @@
  * - `flutter/packages/venire_design_system/lib/src/expressive_motion.dart`
  */
 
-import type { CanvasRenderingContext2D } from "nsh";
+import type { VenireThemeMode } from "../../tokens/venire_theme";
+
+export type { VenireThemeMode };
 
 export type VenireEnergyAccentFamily =
   | "blue"
@@ -118,123 +120,14 @@ export const VENIRE_ENERGY_FAMILIES: Readonly<
   },
 } as const;
 
-/** Exact canonical 6-stop spectrum from `VenireEnergyTheme._canonicalSpectrum`. */
-export const VENIRE_ENERGY_SPECTRUM: readonly string[] = [
-  "#3186FF",
-  "#A6B2FF",
-  "#FF5E99",
-  "#FFCA00",
-  "#00B853",
-  "#6CD4FF",
-] as const;
+export {
+  evaluateVenireSpringCurve,
+  hexToRgba,
+  lerpColorHex,
+  VENIRE_ENERGY_SPECTRUM,
+} from "../energy/energy_math";
 
-export interface VenireChromePalette {
-  readonly surface: string;
-  readonly surfaceLow: string;
-  readonly surfaceContainer: string;
-  readonly surfaceContainerHigh: string;
-  readonly surfaceContainerHighest: string;
-  readonly secondaryContainer: string;
-  readonly onSecondaryContainer: string;
-  readonly onSurface: string;
-  readonly onSurfaceVariant: string;
-  readonly outline: string;
-  readonly outlineVariant: string;
-  readonly error: string;
-}
-
-export function resolveChromePalette(isDark: boolean): VenireChromePalette {
-  return isDark
-    ? {
-        surface: "#000000",
-        surfaceLow: "#0D0E10",
-        surfaceContainer: "#151619",
-        surfaceContainerHigh: "#1E2024",
-        surfaceContainerHighest: "#282B30",
-        secondaryContainer: "#282B30",
-        onSecondaryContainer: "#F2F3F5",
-        onSurface: "#F2F3F5",
-        onSurfaceVariant: "#9A9EA6",
-        outline: "#4B4F58",
-        outlineVariant: "#26292E",
-        error: "#FF5E57",
-      }
-    : {
-        surface: "#FFFFFF",
-        surfaceLow: "#F7F8FA",
-        surfaceContainer: "#F0F2F5",
-        surfaceContainerHigh: "#E7E9EE",
-        surfaceContainerHighest: "#DDE0E7",
-        secondaryContainer: "#DDE0E7",
-        onSecondaryContainer: "#131518",
-        onSurface: "#131518",
-        onSurfaceVariant: "#5B606B",
-        outline: "#7D838F",
-        outlineVariant: "#DFE2E8",
-        error: "#BA1A1A",
-      };
-}
-
-export function hexToRgba(hex: string, alpha: number): string {
-  const clean = hex.replace("#", "");
-  const r = parseInt(clean.slice(0, 2), 16);
-  const g = parseInt(clean.slice(2, 4), 16);
-  const b = parseInt(clean.slice(4, 6), 16);
-  return `rgba(${r},${g},${b},${Math.max(0, Math.min(1, alpha)).toFixed(4)})`;
-}
-
-export function lerpColorHex(a: string, b: string, t: number): string {
-  const clamped = Math.max(0, Math.min(1, t));
-  const ca = a.replace("#", "");
-  const cb = b.replace("#", "");
-  const ar = parseInt(ca.slice(0, 2), 16);
-  const ag = parseInt(ca.slice(2, 4), 16);
-  const ab = parseInt(ca.slice(4, 6), 16);
-  const br = parseInt(cb.slice(0, 2), 16);
-  const bg = parseInt(cb.slice(2, 4), 16);
-  const bb = parseInt(cb.slice(4, 6), 16);
-  const r = Math.round(ar + (br - ar) * clamped);
-  const g = Math.round(ag + (bg - ag) * clamped);
-  const bl = Math.round(ab + (bb - ab) * clamped);
-  return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${bl.toString(16).padStart(2, "0")}`;
-}
-
-/**
- * Closed-form critically/over-damped spring evaluation matching Flutter's
- * `VenireSpringCurve(SpringDescription(mass, stiffness, damping), seconds: 0.55)`.
- */
-export function evaluateVenireSpringCurve(
-  t: number,
-  stiffness = 620.0,
-  damping = 49.85,
-  mass = 1.0,
-  seconds = 0.55,
-): number {
-  if (t <= 0) return 0;
-  if (t >= 1) return 1;
-
-  const evalX = (sec: number): number => {
-    const disc = damping * damping - 4 * mass * stiffness;
-    if (disc >= 0) {
-      const sqrtDisc = Math.sqrt(disc);
-      const r1 = (-damping + sqrtDisc) / (2 * mass);
-      const r2 = (-damping - sqrtDisc) / (2 * mass);
-      if (Math.abs(r1 - r2) < 1e-6) {
-        const r = -damping / (2 * mass);
-        return 1 - (1 - r * sec) * Math.exp(r * sec);
-      }
-      const c1 = (-r2) / (r1 - r2);
-      const c2 = r1 / (r1 - r2);
-      return 1 - (c1 * Math.exp(r1 * sec) + c2 * Math.exp(r2 * sec));
-    }
-    const r = -damping / (2 * mass);
-    const w = Math.sqrt(-disc) / (2 * mass);
-    return 1 - Math.exp(r * sec) * (Math.cos(w * sec) - (r / w) * Math.sin(w * sec));
-  };
-
-  const residual = 1 - evalX(seconds);
-  return Math.max(0, Math.min(1, evalX(t * seconds) + residual * t));
-}
+export { drawVenireGlyph as drawChromeGlyph } from "../icons/drawVenireGlyph";
 
 export type ChromeGlyphName =
   | "apps"
@@ -250,168 +143,93 @@ export type ChromeGlyphName =
   | "heart"
   | "play";
 
-/** Draw crisp vector glyph centered at `(cxCenter, cyCenter)` with given `iconSize`. */
-export function drawChromeGlyph(
-  cx: CanvasRenderingContext2D,
-  name: ChromeGlyphName,
-  cxCenter: number,
-  cyCenter: number,
-  iconSize: number,
-  color: string,
-  filled = false,
-): void {
-  const u = iconSize / 24;
-  cx.save();
-  cx.translate(cxCenter - iconSize / 2, cyCenter - iconSize / 2);
-  cx.strokeStyle = color;
-  cx.fillStyle = color;
-  cx.lineWidth = 1.8 * u;
-  cx.lineCap = "round";
-  cx.lineJoin = "round";
+export interface VenireChromePalette {
+  readonly surface: string;
+  readonly surfaceLow: string;
+  readonly surfaceContainer: string;
+  readonly surfaceContainerHigh: string;
+  readonly surfaceContainerHighest: string;
+  readonly secondaryContainer: string;
+  readonly onSecondaryContainer: string;
+  readonly primary: string;
+  readonly onPrimary: string;
+  readonly onSurface: string;
+  readonly onSurfaceVariant: string;
+  readonly outline: string;
+  readonly outlineVariant: string;
+  readonly error: string;
+}
 
-  switch (name) {
-    case "apps": {
-      const coords = [6, 12, 18];
-      const r = 1.9 * u;
-      for (const y of coords) {
-        for (const x of coords) {
-          cx.beginPath();
-          cx.arc(x * u, y * u, r, 0, Math.PI * 2);
-          cx.fill();
+export function resolveChromePalette(
+  isDark: boolean,
+  themeMode: VenireThemeMode = "energy",
+): VenireChromePalette {
+  if (themeMode === "calm_m3e") {
+    return isDark
+      ? {
+          surface: "#131823",
+          surfaceLow: "#131823",
+          surfaceContainer: "#1B202E",
+          surfaceContainerHigh: "#232B3E",
+          surfaceContainerHighest: "#2C364D",
+          secondaryContainer: "#233A57",
+          onSecondaryContainer: "#CDE5FF",
+          primary: "#68B5FF",
+          onPrimary: "#0B1929",
+          onSurface: "#F1F5F9",
+          onSurfaceVariant: "#A5B4CB",
+          outline: "#6E7F99",
+          outlineVariant: "rgba(255,255,255,0.07)",
+          error: "#FB7185",
         }
-      }
-      break;
-    }
-    case "sparkle": {
-      cx.beginPath();
-      cx.moveTo(10.5 * u, 4.5 * u);
-      cx.quadraticCurveTo(10.5 * u, 11.5 * u, 17.5 * u, 11.5 * u);
-      cx.quadraticCurveTo(10.5 * u, 11.5 * u, 10.5 * u, 18.5 * u);
-      cx.quadraticCurveTo(10.5 * u, 11.5 * u, 3.5 * u, 11.5 * u);
-      cx.quadraticCurveTo(10.5 * u, 11.5 * u, 10.5 * u, 4.5 * u);
-      cx.closePath();
-      if (filled) cx.fill();
-      else cx.stroke();
-      cx.beginPath();
-      cx.moveTo(18 * u, 3.5 * u);
-      cx.lineTo(18 * u, 7.5 * u);
-      cx.moveTo(16 * u, 5.5 * u);
-      cx.lineTo(20 * u, 5.5 * u);
-      cx.stroke();
-      break;
-    }
-    case "leaderboard": {
-      cx.beginPath();
-      cx.roundRect(4.5 * u, 10 * u, 4 * u, 9.5 * u, 1.2 * u);
-      cx.roundRect(10 * u, 5 * u, 4 * u, 14.5 * u, 1.2 * u);
-      cx.roundRect(15.5 * u, 13 * u, 4 * u, 6.5 * u, 1.2 * u);
-      if (filled) cx.fill();
-      else cx.stroke();
-      break;
-    }
-    case "layers": {
-      cx.beginPath();
-      cx.moveTo(12 * u, 4.5 * u);
-      cx.lineTo(19.5 * u, 8.5 * u);
-      cx.lineTo(12 * u, 12.5 * u);
-      cx.lineTo(4.5 * u, 8.5 * u);
-      cx.closePath();
-      if (filled) cx.fill();
-      else cx.stroke();
-      cx.beginPath();
-      cx.moveTo(4.5 * u, 12.5 * u);
-      cx.lineTo(12 * u, 16.5 * u);
-      cx.lineTo(19.5 * u, 12.5 * u);
-      cx.moveTo(4.5 * u, 16.2 * u);
-      cx.lineTo(12 * u, 20.2 * u);
-      cx.lineTo(19.5 * u, 16.2 * u);
-      cx.stroke();
-      break;
-    }
-    case "search": {
-      cx.beginPath();
-      cx.arc(10.8 * u, 10.8 * u, 6.0 * u, 0, Math.PI * 2);
-      cx.stroke();
-      cx.beginPath();
-      cx.moveTo(15.3 * u, 15.3 * u);
-      cx.lineTo(19.5 * u, 19.5 * u);
-      cx.stroke();
-      break;
-    }
-    case "refresh": {
-      cx.beginPath();
-      cx.arc(12 * u, 12 * u, 6.8 * u, -Math.PI * 0.78, Math.PI * 0.82);
-      cx.stroke();
-      cx.beginPath();
-      cx.moveTo(15.8 * u, 4.4 * u);
-      cx.lineTo(17.6 * u, 7.6 * u);
-      cx.lineTo(14.0 * u, 7.8 * u);
-      cx.stroke();
-      break;
-    }
-    case "settings": {
-      cx.beginPath();
-      cx.arc(12 * u, 12 * u, 3.2 * u, 0, Math.PI * 2);
-      cx.stroke();
-      for (let i = 0; i < 6; i++) {
-        const a = (i * Math.PI) / 3;
-        cx.beginPath();
-        cx.moveTo((12 + Math.cos(a) * 5.2) * u, (12 + Math.sin(a) * 5.2) * u);
-        cx.lineTo((12 + Math.cos(a) * 8.2) * u, (12 + Math.sin(a) * 8.2) * u);
-        cx.stroke();
-      }
-      break;
-    }
-    case "list": {
-      for (const y of [7, 12, 17]) {
-        cx.beginPath();
-        cx.moveTo(5 * u, y * u);
-        cx.lineTo(19 * u, y * u);
-        cx.stroke();
-      }
-      break;
-    }
-    case "edit": {
-      cx.beginPath();
-      cx.moveTo(5 * u, 19 * u);
-      cx.lineTo(8.5 * u, 18.2 * u);
-      cx.lineTo(18.5 * u, 8.2 * u);
-      cx.lineTo(15.8 * u, 5.5 * u);
-      cx.lineTo(5.8 * u, 15.5 * u);
-      cx.closePath();
-      cx.stroke();
-      break;
-    }
-    case "more": {
-      for (const x of [6.5, 12, 17.5]) {
-        cx.beginPath();
-        cx.arc(x * u, 12 * u, 1.5 * u, 0, Math.PI * 2);
-        cx.fill();
-      }
-      break;
-    }
-    case "heart": {
-      cx.beginPath();
-      cx.moveTo(12 * u, 19.2 * u);
-      cx.bezierCurveTo(5.2 * u, 14.4 * u, 4.2 * u, 9.2 * u, 7.2 * u, 6.6 * u);
-      cx.bezierCurveTo(9.2 * u, 4.9 * u, 11.4 * u, 6.2 * u, 12 * u, 7.8 * u);
-      cx.bezierCurveTo(12.6 * u, 6.2 * u, 14.8 * u, 4.9 * u, 16.8 * u, 6.6 * u);
-      cx.bezierCurveTo(19.8 * u, 9.2 * u, 18.8 * u, 14.4 * u, 12 * u, 19.2 * u);
-      cx.closePath();
-      if (filled) cx.fill();
-      else cx.stroke();
-      break;
-    }
-    case "play": {
-      cx.beginPath();
-      cx.moveTo(7.5 * u, 5.5 * u);
-      cx.lineTo(18.5 * u, 12 * u);
-      cx.lineTo(7.5 * u, 18.5 * u);
-      cx.closePath();
-      if (filled) cx.fill();
-      else cx.stroke();
-      break;
-    }
+      : {
+          surface: "#F6F9FD",
+          surfaceLow: "#F6F9FD",
+          surfaceContainer: "#FFFFFF",
+          surfaceContainerHigh: "#EDF3FA",
+          surfaceContainerHighest: "#E1EAF6",
+          secondaryContainer: "#D6E7FB",
+          onSecondaryContainer: "#0B3C6F",
+          primary: "#2B8CEE",
+          onPrimary: "#FFFFFF",
+          onSurface: "#1E293B",
+          onSurfaceVariant: "#52627A",
+          outline: "#8C9BB0",
+          outlineVariant: "rgba(15,23,42,0.06)",
+          error: "#E11D48",
+        };
   }
-  cx.restore();
+  return isDark
+    ? {
+        surface: "#000000",
+        surfaceLow: "#0D0E10",
+        surfaceContainer: "#151619",
+        surfaceContainerHigh: "#1E2024",
+        surfaceContainerHighest: "#282B30",
+        secondaryContainer: "#282B30",
+        onSecondaryContainer: "#F2F3F5",
+        primary: "#F2F3F5",
+        onPrimary: "#0D0E10",
+        onSurface: "#F2F3F5",
+        onSurfaceVariant: "#9A9EA6",
+        outline: "#4B4F58",
+        outlineVariant: "#26292E",
+        error: "#FF5E57",
+      }
+    : {
+        surface: "#FFFFFF",
+        surfaceLow: "#F7F8FA",
+        surfaceContainer: "#F0F2F5",
+        surfaceContainerHigh: "#E7E9EE",
+        surfaceContainerHighest: "#DDE0E7",
+        secondaryContainer: "#DDE0E7",
+        onSecondaryContainer: "#131518",
+        primary: "#131518",
+        onPrimary: "#FFFFFF",
+        onSurface: "#131518",
+        onSurfaceVariant: "#5B606B",
+        outline: "#7D838F",
+        outlineVariant: "#DFE2E8",
+        error: "#BA1A1A",
+      };
 }

@@ -4,7 +4,7 @@
  * - Center `VenireSegmentedBar` (connected segmented tabs with sliding indicator)
  * - Optional `VenireFullscreenWorkspaceSegments` (`27bc6bf9c` fullscreen workspace island)
  * - Trailing M3E Connected Action Group (`2px` gap, outer=pill, inner=8px)
- * - Bottom `VenireEnergyHeaderHorizon` (feathered 6-stop luminous Energy horizon)
+ * - Bottom `VenireEnergyHeaderHorizon` (feathered 6-stop luminous Energy horizon, Energy mode only)
  *
  * Grounded 1:1 in:
  * - `vendor/ptilo/flutter/lib/shell/ptilo_top_bar.dart`
@@ -18,8 +18,9 @@ import {
   resolveChromePalette,
   type ChromeGlyphName,
   type VenireEnergyAccentFamily,
+  type VenireThemeMode,
 } from "./chrome_tokens";
-import { VenireEnergyHeaderHorizon } from "./VenireEnergyHeaderHorizon";
+import { VenireEnergyHeaderHorizon } from "../energy";
 import { VenireEnergyOverlapBadge } from "./VenireEnergyOverlapBadge";
 import {
   VenireFullscreenWorkspaceSegments,
@@ -42,6 +43,7 @@ export interface PtiloTopBarProps<T extends string = string> {
   readonly badgeIcon: () => ChromeGlyphName;
   readonly badgeFamily: () => VenireEnergyAccentFamily;
   readonly isDark: () => boolean;
+  readonly themeMode?: () => VenireThemeMode;
   readonly tabs: readonly VenireSegmentOption<T>[];
   readonly selectedTab: () => T;
   readonly onSelectTab: (value: T) => void;
@@ -63,6 +65,7 @@ export interface PtiloTopBarProps<T extends string = string> {
 function PtiloConnectedActionGroup(props: {
   readonly actions: readonly PtiloTopBarActionItem[];
   readonly isDark: () => boolean;
+  readonly themeMode: () => VenireThemeMode;
   readonly height?: number;
 }) {
   const height = props.height ?? 36;
@@ -83,6 +86,7 @@ function PtiloConnectedActionGroup(props: {
           if (idx === count - 1) return [inner, outer, outer, inner];
           return [inner, inner, inner, inner];
         };
+        const palette = () => resolveChromePalette(props.isDark(), props.themeMode());
 
         return (
           <View
@@ -94,7 +98,7 @@ function PtiloConnectedActionGroup(props: {
             <Canvas
               class="absolute inset-0 w-full h-full"
               draw={(cx, sz) => {
-                const p = resolveChromePalette(props.isDark());
+                const p = palette();
                 cx.beginPath();
                 cx.roundRect(0, 0, sz.width, sz.height, radii());
                 cx.fillStyle = isSel()
@@ -106,7 +110,7 @@ function PtiloConnectedActionGroup(props: {
             <Canvas
               style={{ width: 16, height: 16 }}
               draw={(cx, sz) => {
-                const p = resolveChromePalette(props.isDark());
+                const p = palette();
                 const col = isSel() ? p.onSecondaryContainer : p.onSurfaceVariant;
                 drawChromeGlyph(
                   cx,
@@ -121,9 +125,12 @@ function PtiloConnectedActionGroup(props: {
             />
             {hasLabel ? (
               <Text
-                class={`pl-[5px] text-[12px] font-semibold ${
-                  props.isDark() ? "text-[#F2F3F5]" : "text-[#131518]"
-                }`}
+                class="pl-[5px] text-[12px] font-semibold"
+                style={{
+                  color: isSel()
+                    ? palette().onSecondaryContainer
+                    : palette().onSurface,
+                }}
               >
                 {act.label!}
               </Text>
@@ -138,12 +145,16 @@ function PtiloConnectedActionGroup(props: {
 export function PtiloTopBar<T extends string = string>(
   props: PtiloTopBarProps<T>,
 ) {
+  const mode = () => (props.themeMode ? props.themeMode() : "energy");
+  const palette = () => resolveChromePalette(props.isDark(), mode());
+  const isEnergy = () => mode() === "energy";
   const showHorizon = () =>
-    props.horizonActive ? props.horizonActive() : true;
+    isEnergy() && (props.horizonActive ? props.horizonActive() : true);
 
   return (
     <View
-      class={`w-full ${props.isDark() ? "bg-[#000000]" : "bg-[#FFFFFF]"}`}
+      class="w-full"
+      style={{ backgroundColor: palette().surface }}
     >
       {/* Optional 27bc6bf9c Fullscreen Workspace Segmented Island Strip */}
       {props.workspaceSegments &&
@@ -172,9 +183,8 @@ export function PtiloTopBar<T extends string = string>(
             isDark={props.isDark}
           />
           <Text
-            class={`text-[22px] font-bold ${
-              props.isDark() ? "text-[#F2F3F5]" : "text-[#131518]"
-            }`}
+            class="text-[22px] font-bold"
+            style={{ color: palette().onSurface }}
           >
             {props.title()}
           </Text>
@@ -186,6 +196,7 @@ export function PtiloTopBar<T extends string = string>(
           selected={props.selectedTab}
           onChanged={props.onSelectTab}
           isDark={props.isDark}
+          themeMode={mode}
           mode={props.tabMode}
           height={38}
           spacing={2}
@@ -196,16 +207,27 @@ export function PtiloTopBar<T extends string = string>(
         <PtiloConnectedActionGroup
           actions={props.actions}
           isDark={props.isDark}
+          themeMode={mode}
           height={36}
         />
       </View>
 
-      {/* Bottom: Luminous EnergyUI Feathered Header Horizon */}
-      <VenireEnergyHeaderHorizon
-        height={props.horizonHeight ?? 2.5}
-        active={showHorizon}
-        isDark={props.isDark}
-      />
+      {/* Bottom: Luminous EnergyUI Feathered Header Horizon (Energy mode) or subtle M3E divider (Calm/Expressive mode) */}
+      {isEnergy() ? (
+        <VenireEnergyHeaderHorizon
+          height={props.horizonHeight ?? 2.5}
+          active={showHorizon}
+          isDark={props.isDark}
+        />
+      ) : (
+        <View
+          class="w-full"
+          style={{
+            height: 1,
+            backgroundColor: palette().outlineVariant,
+          }}
+        />
+      )}
     </View>
   );
 }
