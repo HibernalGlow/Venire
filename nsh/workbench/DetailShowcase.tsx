@@ -273,6 +273,12 @@ function DetailShowcase() {
           onSelectPage={(p) => page.set(p)}
           onToggleBookmark={() => {}}
           onToggleFollow={() => {}}
+          onToggleKeep={() => {}}
+          onToggleWatchLater={() => {}}
+          onOpenSeries={() => {}}
+          onOpenPixivArtist={() => {}}
+          onOpenInBrowser={() => {}}
+          onToggleTranslate={() => {}}
           onClose={() => {}}
         />
       )}
