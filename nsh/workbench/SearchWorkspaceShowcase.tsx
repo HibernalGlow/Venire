@@ -1,9 +1,11 @@
+import type { VenireThemeMode } from "../packages/venire-ui/src/tokens/venire_theme";
 /**
  * Isolated `PtiloSearchBar` + `VenireEnergyHaloDecorator` +
  * `PtiloSearchSourceScopeStrip` 1:1 parity harness (`960×200`).
  *
  * Covers:
  * - Energy Dark & Energy Light static baselines (Pixiv default)
+ * - Expressive (Calm M3E) Dark & Light baselines
  * - Cross-source unified mode (`all_prisma` + `MD5 去重` + `插画` lens)
  * - Deterministic Energy Halo focus fade-in keyframes (`t = 0, 40, 80, 120, 200, 300ms`)
  *   driven by `VenireEnergyMotion.recedeCurve = Cubic(0.05, 0.7, 0.1, 1.0)` over `240ms`.
@@ -13,6 +15,7 @@ import { keymap, mount, signal, View } from "nsh";
 import {
   PtiloSearchBar,
   PtiloSearchSourceScopeStrip,
+  resolveSearchPalette,
   type PtiloMediaLensId,
   type PtiloSearchSourceId,
   type PtiloSearchTypeId,
@@ -40,6 +43,7 @@ const MOTION_TIMESTAMPS = [0, 40, 80, 120, 200, 300] as const;
 
 function SearchWorkspaceShowcase() {
   const isDark = signal(true);
+  const themeMode = signal<VenireThemeMode>("energy");
   const query = signal("原创 风景");
   const searchType = signal<PtiloSearchTypeId>("smart");
   const sourceId = signal<PtiloSearchSourceId>("pixiv");
@@ -48,6 +52,8 @@ function SearchWorkspaceShowcase() {
   const booruChipMode = signal(true);
   const chips = signal<readonly string[]>(["星空", "赛博朋克", "10000users入り"]);
   const motionTimeMs = signal<number | null>(null);
+
+  const palette = () => resolveSearchPalette(isDark(), themeMode());
 
   const isBooruSource = () =>
     sourceId() === "danbooru" ||
@@ -63,6 +69,7 @@ function SearchWorkspaceShowcase() {
 
   keymap.bind({
     t: () => isDark.update((v) => !v),
+    e: () => themeMode.update((m) => (m === "energy" ? "calm_m3e" : "energy")),
     u: () => {
       motionTimeMs.set(null);
       sourceId.set("all_prisma");
@@ -84,9 +91,8 @@ function SearchWorkspaceShowcase() {
 
   return (
     <View
-      class={`flex-1 px-[20px] pt-[18px] ${
-        isDark() ? "bg-[#000000]" : "bg-[#FFFFFF]"
-      }`}
+      class="flex-1 px-[20px] pt-[18px]"
+      style={{ backgroundColor: palette().surface }}
     >
       <PtiloSearchBar
         query={query}
@@ -95,6 +101,7 @@ function SearchWorkspaceShowcase() {
         searchType={searchType}
         onSelectSearchType={(t) => searchType.set(t)}
         isDark={isDark}
+        themeMode={themeMode}
         focused={() => true}
         chips={chips}
         onRemoveChip={(c) =>
@@ -116,6 +123,7 @@ function SearchWorkspaceShowcase() {
           md5Dedupe={md5Dedupe}
           onToggleMd5Dedupe={() => md5Dedupe.update((v) => !v)}
           isDark={isDark}
+          themeMode={themeMode}
         />
       </View>
     </View>

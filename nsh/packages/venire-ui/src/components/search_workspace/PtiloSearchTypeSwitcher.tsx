@@ -11,12 +11,14 @@ import {
   PTILO_SEARCH_TYPES,
   resolveSearchPalette,
   type PtiloSearchTypeId,
+  type VenireThemeMode,
 } from "./search_tokens";
 
 export interface PtiloSearchTypeSwitcherProps {
   readonly selectedType: () => PtiloSearchTypeId;
   readonly onSelectType: (id: PtiloSearchTypeId) => void;
   readonly isDark: () => boolean;
+  readonly themeMode?: () => VenireThemeMode;
   readonly compact?: boolean;
 }
 
@@ -32,6 +34,9 @@ export function PtiloSearchTypeSwitcher(props: PtiloSearchTypeSwitcherProps) {
     props.onSelectType(next.id);
   };
 
+  const mode = () => (props.themeMode ? props.themeMode() : "energy");
+  const palette = () => resolveSearchPalette(props.isDark(), mode());
+
   return (
     <View
       role="button"
@@ -41,27 +46,25 @@ export function PtiloSearchTypeSwitcher(props: PtiloSearchTypeSwitcherProps) {
         height,
         paddingLeft: 8,
         paddingRight: 6,
-        backgroundColor: resolveSearchPalette(props.isDark()).surfaceBright,
+        backgroundColor: palette().surfaceBright,
       }}
     >
       <Canvas
         style={{ width: props.compact ? 14 : 16, height: props.compact ? 14 : 16 }}
         draw={(cx, sz) => {
-          const p = resolveSearchPalette(props.isDark());
           drawSearchGlyph(
             cx,
             spec().glyph,
             sz.width * 0.5,
             sz.height * 0.5,
             sz.width,
-            p.primary,
+            palette().primary,
           );
         }}
       />
       <Text
-        class={`pl-[4px] text-[12px] font-semibold ${
-          props.isDark() ? "text-[#F2F3F5]" : "text-[#131518]"
-        }`}
+        class="pl-[4px] text-[12px] font-semibold"
+        style={{ color: palette().onSurface }}
       >
         {spec().shortLabel}
       </Text>
@@ -69,14 +72,13 @@ export function PtiloSearchTypeSwitcher(props: PtiloSearchTypeSwitcherProps) {
         class="ml-[2px]"
         style={{ width: 14, height: 14 }}
         draw={(cx, sz) => {
-          const p = resolveSearchPalette(props.isDark());
           drawSearchGlyph(
             cx,
             "chevronDown",
             sz.width * 0.5,
             sz.height * 0.5,
             14,
-            p.onSurfaceVariant,
+            palette().onSurfaceVariant,
           );
         }}
       />

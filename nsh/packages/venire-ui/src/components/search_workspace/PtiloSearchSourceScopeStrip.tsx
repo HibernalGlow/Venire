@@ -17,6 +17,7 @@ import {
   resolveSearchPalette,
   type PtiloMediaLensId,
   type PtiloSearchSourceId,
+  type VenireThemeMode,
 } from "./search_tokens";
 
 export interface PtiloSearchSourceScopeStripProps {
@@ -27,12 +28,16 @@ export interface PtiloSearchSourceScopeStripProps {
   readonly md5Dedupe?: () => boolean;
   readonly onToggleMd5Dedupe?: () => void;
   readonly isDark: () => boolean;
+  readonly themeMode?: () => VenireThemeMode;
   readonly onOpenScopeSheet?: () => void;
 }
 
 export function PtiloSearchSourceScopeStrip(
   props: PtiloSearchSourceScopeStripProps,
 ) {
+  const mode = () => (props.themeMode ? props.themeMode() : "energy");
+  const palette = () => resolveSearchPalette(props.isDark(), mode());
+
   const sourceSpec = () =>
     PTILO_SEARCH_SOURCES.find((s) => s.id === props.activeSourceId()) ??
     PTILO_SEARCH_SOURCES[0];
@@ -61,28 +66,32 @@ export function PtiloSearchSourceScopeStrip(
           paddingRight: 12,
           gap: 6,
           backgroundColor: isFilterActive()
-            ? resolveSearchPalette(props.isDark()).secondaryContainer
-            : resolveSearchPalette(props.isDark()).surfaceContainerHigh,
+            ? palette().secondaryContainer
+            : palette().surfaceContainerHigh,
         }}
       >
         <Canvas
           style={{ width: 16, height: 16 }}
           draw={(cx, sz) => {
-            const p = resolveSearchPalette(props.isDark());
             drawSearchGlyph(
               cx,
               "tune",
               sz.width * 0.5,
               sz.height * 0.5,
               16,
-              isFilterActive() ? p.onSecondaryContainer : p.onSurfaceVariant,
+              isFilterActive()
+                ? palette().onSecondaryContainer
+                : palette().onSurfaceVariant,
             );
           }}
         />
         <Text
-          class={`text-[13px] font-semibold ${
-            props.isDark() ? "text-[#F2F3F5]" : "text-[#131518]"
-          }`}
+          class="text-[13px] font-semibold"
+          style={{
+            color: isFilterActive()
+              ? palette().onSecondaryContainer
+              : palette().onSurface,
+          }}
         >
           图源
         </Text>
@@ -92,47 +101,44 @@ export function PtiloSearchSourceScopeStrip(
       <View
         role="button"
         onPress={cycleSource}
-        class="flex-row items-center rounded-full ml-[8px]"
+        class="flex-row items-center rounded-full ml-[9px]"
         style={{
           height: 36,
           paddingLeft: 14,
           paddingRight: 10,
           gap: 4,
-          backgroundColor: resolveSearchPalette(props.isDark()).secondaryContainer,
+          backgroundColor: palette().secondaryContainer,
         }}
       >
         <Canvas
           style={{ width: 15, height: 15 }}
           draw={(cx, sz) => {
-            const p = resolveSearchPalette(props.isDark());
             drawSearchGlyph(
               cx,
               sourceSpec().glyph,
               sz.width * 0.5,
               sz.height * 0.5,
               15,
-              p.onSecondaryContainer,
+              palette().onSecondaryContainer,
             );
           }}
         />
         <Text
-          class={`text-[13px] font-semibold ${
-            props.isDark() ? "text-[#F2F3F5]" : "text-[#131518]"
-          }`}
+          class="text-[13px] font-semibold"
+          style={{ color: palette().onSecondaryContainer }}
         >
           {sourceSpec().label}
         </Text>
         <Canvas
           style={{ width: 14, height: 14 }}
           draw={(cx, sz) => {
-            const p = resolveSearchPalette(props.isDark());
             drawSearchGlyph(
               cx,
               "chevronDown",
               sz.width * 0.5,
               sz.height * 0.5,
               14,
-              p.onSecondaryContainer,
+              palette().onSecondaryContainer,
             );
           }}
         />
@@ -143,41 +149,39 @@ export function PtiloSearchSourceScopeStrip(
         <View
           role="button"
           onPress={() => props.onToggleMd5Dedupe?.()}
-          class="flex-row items-center rounded-full ml-[8px]"
+          class="flex-row items-center rounded-full ml-[9px]"
           style={{
             height: 32,
             paddingLeft: 10,
             paddingRight: 12,
             gap: 4,
             backgroundColor: props.md5Dedupe?.()
-              ? resolveSearchPalette(props.isDark()).primary
-              : resolveSearchPalette(props.isDark()).surfaceContainerHigh,
+              ? palette().primary
+              : palette().surfaceContainerHigh,
           }}
         >
           <Canvas
             style={{ width: 14, height: 14 }}
             draw={(cx, sz) => {
-              const p = resolveSearchPalette(props.isDark());
               drawSearchGlyph(
                 cx,
                 "dedupe",
                 sz.width * 0.5,
                 sz.height * 0.5,
                 14,
-                props.md5Dedupe?.() ? p.onPrimary : p.onSurfaceVariant,
+                props.md5Dedupe?.()
+                  ? palette().onPrimary
+                  : palette().onSurfaceVariant,
               );
             }}
           />
           <Text
-            class={`text-[12px] font-semibold ${
-              props.md5Dedupe?.()
-                ? props.isDark()
-                  ? "text-[#0D0E10]"
-                  : "text-[#FFFFFF]"
-                : props.isDark()
-                  ? "text-[#9A9EA6]"
-                  : "text-[#5B606B]"
-            }`}
+            class="text-[12px] font-semibold"
+            style={{
+              color: props.md5Dedupe?.()
+                ? palette().onPrimary
+                : palette().onSurfaceVariant,
+            }}
           >
             MD5 去重
           </Text>
@@ -185,7 +189,7 @@ export function PtiloSearchSourceScopeStrip(
       ) : null}
 
       {/* Media Lens Filter Pills */}
-      <View class="flex-row items-center ml-[12px]" style={{ gap: 6 }}>
+      <View class="flex-row items-center ml-[13px]" style={{ gap: 7 }}>
         {PTILO_MEDIA_LENSES.map((lens) => {
           const isSel = () => props.activeMediaLens() === lens.id;
           return (
@@ -198,22 +202,19 @@ export function PtiloSearchSourceScopeStrip(
                 paddingLeft: 14,
                 paddingRight: 14,
                 backgroundColor: isSel()
-                  ? resolveSearchPalette(props.isDark()).primary
-                  : resolveSearchPalette(props.isDark()).surfaceContainerHigh,
+                  ? palette().primary
+                  : palette().surfaceContainerHigh,
               }}
             >
               <Text
                 class={`text-[12px] ${
                   isSel() ? "font-bold" : "font-semibold"
-                } ${
-                  isSel()
-                    ? props.isDark()
-                      ? "text-[#0D0E10]"
-                      : "text-[#FFFFFF]"
-                    : props.isDark()
-                      ? "text-[#9A9EA6]"
-                      : "text-[#5B606B]"
                 }`}
+                style={{
+                  color: isSel()
+                    ? palette().onPrimary
+                    : palette().onSurfaceVariant,
+                }}
               >
                 {lens.label}
               </Text>

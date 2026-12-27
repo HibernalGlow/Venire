@@ -6,6 +6,7 @@ export {
   VENIRE_ENERGY_HALO_DARK,
   VENIRE_ENERGY_HALO_LIGHT,
   drawSearchGlyph,
+  type PtiloAutocompleteTag,
   type PtiloMediaLensId,
   type PtiloMediaLensSpec,
   type PtiloSearchSourceId,

@@ -1,5 +1,7 @@
 /**
- * Shared tokens, models, and vector glyph helpers for `search/` atomic components.
+ * Shared tokens and models for `search_workspace/` atomic components.
+ * Shared Energy halo colors/helpers live in `../energy/energy_math` and vector
+ * glyph paths live in `../icons/drawVenireGlyph`.
  *
  * Grounded 1:1 in:
  * - `vendor/ptilo/flutter/lib/features/search/ptilo_search_bar_and_controls.dart`
@@ -8,7 +10,17 @@
  * - `flutter/packages/venire_design_system/lib/src/energy/venire_energy_theme.dart`
  */
 
-import type { CanvasRenderingContext2D } from "nsh";
+import type { VenireThemeMode } from "../../tokens/venire_theme";
+
+export type { VenireThemeMode };
+
+export {
+  scaleRgbaAlpha,
+  VENIRE_ENERGY_HALO_DARK,
+  VENIRE_ENERGY_HALO_LIGHT,
+} from "../energy/energy_math";
+
+export { drawVenireGlyph as drawSearchGlyph } from "../icons/drawVenireGlyph";
 
 export type PtiloSearchTypeId =
   | "smart"
@@ -46,7 +58,13 @@ export type SearchGlyphName =
   | "bookmarkAdd"
   | "hub"
   | "globe"
-  | "dedupe";
+  | "dedupe"
+  | "add";
+
+export interface PtiloAutocompleteTag {
+  readonly name: string;
+  readonly translatedName?: string;
+}
 
 export interface PtiloSearchTypeSpec {
   readonly id: PtiloSearchTypeId;
@@ -129,19 +147,6 @@ export const PTILO_SEARCH_SOURCES: readonly PtiloSearchSourceSpec[] = [
   { id: "yandere", label: "Yande.re", glyph: "globe", isBooru: true },
 ] as const;
 
-/** Exact canonical `VenireEnergyTheme.haloColors` from `venire_energy_theme.dart`. */
-export const VENIRE_ENERGY_HALO_DARK: readonly string[] = [
-  "rgba(49,134,255,0.40)",   // #663186FF
-  "rgba(166,178,255,0.32)",  // #52A6B2FF
-  "rgba(255,94,153,0.30)",   // #4DFF5E99
-] as const;
-
-export const VENIRE_ENERGY_HALO_LIGHT: readonly string[] = [
-  "rgba(156,196,255,0.80)",  // #CC9CC4FF
-  "rgba(203,182,255,0.72)",  // #B8CBB6FF
-  "rgba(247,184,228,0.70)",  // #B3F7B8E4
-] as const;
-
 export interface VenireSearchPalette {
   readonly surface: string;
   readonly barBg: string;
@@ -159,7 +164,45 @@ export interface VenireSearchPalette {
   readonly onSurfaceVariant: string;
 }
 
-export function resolveSearchPalette(isDark: boolean): VenireSearchPalette {
+export function resolveSearchPalette(
+  isDark: boolean,
+  themeMode: VenireThemeMode = "energy",
+): VenireSearchPalette {
+  if (themeMode === "calm_m3e") {
+    return isDark
+      ? {
+          surface: "#131823",
+          barBg: "#1B202E",
+          barBorder: "rgba(104,181,255,0.22)",
+          surfaceBright: "#232B3E",
+          surfaceContainerHigh: "#232B3E",
+          surfaceContainerHighest: "#2C364D",
+          secondaryContainer: "#233A57",
+          onSecondaryContainer: "#CDE5FF",
+          primary: "#68B5FF",
+          onPrimary: "#0B1929",
+          primaryContainer: "#233A57",
+          onPrimaryContainer: "#CDE5FF",
+          onSurface: "#F1F5F9",
+          onSurfaceVariant: "#A5B4CB",
+        }
+      : {
+          surface: "#F6F9FD",
+          barBg: "#FFFFFF",
+          barBorder: "rgba(43,140,238,0.18)",
+          surfaceBright: "#EDF3FA",
+          surfaceContainerHigh: "#EDF3FA",
+          surfaceContainerHighest: "#E1EAF6",
+          secondaryContainer: "#D6E7FB",
+          onSecondaryContainer: "#0B3C6F",
+          primary: "#2B8CEE",
+          onPrimary: "#FFFFFF",
+          primaryContainer: "#D6E7FB",
+          onPrimaryContainer: "#0B3C6F",
+          onSurface: "#1E293B",
+          onSurfaceVariant: "#52627A",
+        };
+  }
   return isDark
     ? {
         surface: "#000000",
@@ -193,200 +236,4 @@ export function resolveSearchPalette(isDark: boolean): VenireSearchPalette {
         onSurface: "#131518",
         onSurfaceVariant: "#5B606B",
       };
-}
-
-/** Parse `rgba(r,g,b,a)` string and return a version with scaled alpha. */
-export function scaleRgbaAlpha(rgba: string, scale: number): string {
-  const m = rgba.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
-  if (!m) return rgba;
-  const r = Number(m[1]);
-  const g = Number(m[2]);
-  const b = Number(m[3]);
-  const a = m[4] !== undefined ? Number(m[4]) : 1;
-  return `rgba(${r},${g},${b},${Math.max(0, Math.min(1, a * scale)).toFixed(4)})`;
-}
-
-/** Draw crisp 24×24-grid vector glyph for search controls. */
-export function drawSearchGlyph(
-  cx: CanvasRenderingContext2D,
-  name: SearchGlyphName,
-  cxCenter: number,
-  cyCenter: number,
-  iconSize: number,
-  color: string,
-): void {
-  const u = iconSize / 24;
-  cx.save();
-  cx.translate(cxCenter - iconSize / 2, cyCenter - iconSize / 2);
-  cx.strokeStyle = color;
-  cx.fillStyle = color;
-  cx.lineWidth = 1.85 * u;
-  cx.lineCap = "round";
-  cx.lineJoin = "round";
-
-  switch (name) {
-    case "search":
-      cx.beginPath();
-      cx.arc(10.8 * u, 10.8 * u, 5.8 * u, 0, Math.PI * 2);
-      cx.stroke();
-      cx.beginPath();
-      cx.moveTo(15.2 * u, 15.2 * u);
-      cx.lineTo(19.4 * u, 19.4 * u);
-      cx.stroke();
-      break;
-    case "sparkle":
-      cx.beginPath();
-      cx.moveTo(10.5 * u, 4.5 * u);
-      cx.quadraticCurveTo(10.5 * u, 11.5 * u, 17.5 * u, 11.5 * u);
-      cx.quadraticCurveTo(10.5 * u, 11.5 * u, 10.5 * u, 18.5 * u);
-      cx.quadraticCurveTo(10.5 * u, 11.5 * u, 3.5 * u, 11.5 * u);
-      cx.quadraticCurveTo(10.5 * u, 11.5 * u, 10.5 * u, 4.5 * u);
-      cx.closePath();
-      cx.stroke();
-      cx.beginPath();
-      cx.moveTo(18 * u, 3.5 * u);
-      cx.lineTo(18 * u, 7.5 * u);
-      cx.moveTo(16 * u, 5.5 * u);
-      cx.lineTo(20 * u, 5.5 * u);
-      cx.stroke();
-      break;
-    case "tag":
-      cx.beginPath();
-      cx.moveTo(4.5 * u, 12.2 * u);
-      cx.lineTo(12.2 * u, 4.5 * u);
-      cx.lineTo(19.5 * u, 4.5 * u);
-      cx.lineTo(19.5 * u, 11.8 * u);
-      cx.lineTo(11.8 * u, 19.5 * u);
-      cx.closePath();
-      cx.stroke();
-      cx.beginPath();
-      cx.arc(15.6 * u, 8.4 * u, 1.3 * u, 0, Math.PI * 2);
-      cx.fill();
-      break;
-    case "palette":
-      cx.beginPath();
-      cx.arc(12 * u, 12 * u, 7.2 * u, 0, Math.PI * 2);
-      cx.stroke();
-      for (const [dx, dy] of [
-        [9.2, 10],
-        [13.6, 8.8],
-        [15.2, 12.8],
-      ]) {
-        cx.beginPath();
-        cx.arc(dx * u, dy * u, 1.15 * u, 0, Math.PI * 2);
-        cx.fill();
-      }
-      break;
-    case "person":
-      cx.beginPath();
-      cx.arc(12 * u, 8.2 * u, 3.2 * u, 0, Math.PI * 2);
-      cx.stroke();
-      cx.beginPath();
-      cx.moveTo(5.8 * u, 19.2 * u);
-      cx.quadraticCurveTo(12 * u, 13.0 * u, 18.2 * u, 19.2 * u);
-      cx.stroke();
-      break;
-    case "book":
-      cx.beginPath();
-      cx.roundRect(5.2 * u, 5.0 * u, 13.6 * u, 14.0 * u, 2.0 * u);
-      cx.stroke();
-      cx.beginPath();
-      cx.moveTo(9.2 * u, 5.0 * u);
-      cx.lineTo(9.2 * u, 19.0 * u);
-      cx.stroke();
-      break;
-    case "link":
-      cx.beginPath();
-      cx.roundRect(4.2 * u, 8.6 * u, 9.0 * u, 6.8 * u, 3.4 * u);
-      cx.stroke();
-      cx.beginPath();
-      cx.roundRect(10.8 * u, 8.6 * u, 9.0 * u, 6.8 * u, 3.4 * u);
-      cx.stroke();
-      break;
-    case "chevronDown":
-      cx.beginPath();
-      cx.moveTo(7.2 * u, 9.8 * u);
-      cx.lineTo(12 * u, 14.6 * u);
-      cx.lineTo(16.8 * u, 9.8 * u);
-      cx.stroke();
-      break;
-    case "close":
-      cx.beginPath();
-      cx.moveTo(7.5 * u, 7.5 * u);
-      cx.lineTo(16.5 * u, 16.5 * u);
-      cx.moveTo(16.5 * u, 7.5 * u);
-      cx.lineTo(7.5 * u, 16.5 * u);
-      cx.stroke();
-      break;
-    case "tune":
-      cx.beginPath();
-      cx.moveTo(4.5 * u, 8 * u);
-      cx.lineTo(19.5 * u, 8 * u);
-      cx.moveTo(4.5 * u, 16 * u);
-      cx.lineTo(19.5 * u, 16 * u);
-      cx.stroke();
-      cx.beginPath();
-      cx.arc(9.5 * u, 8 * u, 2.2 * u, 0, Math.PI * 2);
-      cx.fill();
-      cx.beginPath();
-      cx.arc(14.5 * u, 16 * u, 2.2 * u, 0, Math.PI * 2);
-      cx.fill();
-      break;
-    case "bookmarkAdd":
-      cx.beginPath();
-      cx.moveTo(6.5 * u, 5.0 * u);
-      cx.lineTo(17.5 * u, 5.0 * u);
-      cx.lineTo(17.5 * u, 19.5 * u);
-      cx.lineTo(12 * u, 15.6 * u);
-      cx.lineTo(6.5 * u, 19.5 * u);
-      cx.closePath();
-      cx.stroke();
-      cx.beginPath();
-      cx.moveTo(12 * u, 8.2 * u);
-      cx.lineTo(12 * u, 12.6 * u);
-      cx.moveTo(9.8 * u, 10.4 * u);
-      cx.lineTo(14.2 * u, 10.4 * u);
-      cx.stroke();
-      break;
-    case "hub":
-      cx.beginPath();
-      cx.arc(12 * u, 12 * u, 2.4 * u, 0, Math.PI * 2);
-      cx.fill();
-      for (const [nx, ny] of [
-        [6.5, 7],
-        [17.5, 7],
-        [12, 18.5],
-      ]) {
-        cx.beginPath();
-        cx.moveTo(12 * u, 12 * u);
-        cx.lineTo(nx * u, ny * u);
-        cx.stroke();
-        cx.beginPath();
-        cx.arc(nx * u, ny * u, 1.8 * u, 0, Math.PI * 2);
-        cx.fill();
-      }
-      break;
-    case "globe":
-      cx.beginPath();
-      cx.arc(12 * u, 12 * u, 7.2 * u, 0, Math.PI * 2);
-      cx.stroke();
-      cx.beginPath();
-      cx.moveTo(4.8 * u, 12 * u);
-      cx.lineTo(19.2 * u, 12 * u);
-      cx.moveTo(12 * u, 4.8 * u);
-      cx.quadraticCurveTo(16.2 * u, 12 * u, 12 * u, 19.2 * u);
-      cx.moveTo(12 * u, 4.8 * u);
-      cx.quadraticCurveTo(7.8 * u, 12 * u, 12 * u, 19.2 * u);
-      cx.stroke();
-      break;
-    case "dedupe":
-      cx.beginPath();
-      cx.roundRect(5 * u, 5 * u, 9.5 * u, 9.5 * u, 2 * u);
-      cx.stroke();
-      cx.beginPath();
-      cx.roundRect(9.5 * u, 9.5 * u, 9.5 * u, 9.5 * u, 2 * u);
-      cx.stroke();
-      break;
-  }
-  cx.restore();
 }
