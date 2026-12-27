@@ -4,6 +4,7 @@
  */
 
 import { Canvas, Text, View } from "nsh";
+import { MeTinyBadge as GeneratedBadge } from "./MeTinyBadge.gen";
 import { getShapeParams, type MeChromeMode, type MeSurfaceStyle } from "./me_freya_board";
 import {
   drawMeOrganicBlob,
@@ -172,16 +173,7 @@ export function PtiloMeWidgetCardShell(props: PtiloMeWidgetCardShellProps) {
 }
 
 export function MeTinyBadge(props: { readonly text: string; readonly bg: string; readonly fg: string }) {
-  return (
-    <View
-      class="px-[9px] py-[3px] rounded-full items-center justify-center"
-      style={{ backgroundColor: props.bg }}
-    >
-      <Text class="text-[11px] leading-[13px] font-semibold truncate" style={{ color: props.fg }}>
-        {props.text}
-      </Text>
-    </View>
-  );
+  return <GeneratedBadge text={() => props.text} bg={() => props.bg} fg={() => props.fg} />;
 }
 
 export function MeSelectablePill(props: {
