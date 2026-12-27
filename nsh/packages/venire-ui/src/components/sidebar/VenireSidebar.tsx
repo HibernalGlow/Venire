@@ -154,6 +154,7 @@ export function VenireSidebar(props: {
         progress={effectiveProgress}
         isDark={props.isDark}
         themeMode={mode}
+        verticalPadding={false}
         onPress={() => props.onCustomize?.()}
       />
 
@@ -167,6 +168,7 @@ export function VenireSidebar(props: {
         progress={effectiveProgress}
         isDark={props.isDark}
         themeMode={mode}
+        verticalPadding={false}
         onPress={props.onToggleExpand}
       />
 

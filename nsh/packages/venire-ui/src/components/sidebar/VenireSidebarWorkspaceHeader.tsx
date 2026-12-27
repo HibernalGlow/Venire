@@ -103,7 +103,7 @@ export function VenireSidebarWorkspaceHeader(props: {
           }}
         />
 
-        <View class="flex-1 flex-row items-center pl-[4px] pr-[8px]">
+        <View class="w-[196px] flex-row items-center pl-[4px] pr-[8px]">
           <VenireWorkspaceEmblem
             id={props.workspace().id}
             iconText={props.workspace().iconText}
@@ -116,9 +116,9 @@ export function VenireSidebarWorkspaceHeader(props: {
 
           {showExpanded() ? (
             <View class={`flex-1 flex-row items-center opacity-[${opPct()}%]`}>
-              <View class="flex-1 pl-[10px]">
+              <View class="flex-1 pl-[10px] overflow-hidden">
                 <Text
-                  class={`text-[14px] font-bold leading-[16px] ${
+                  class={`text-[14px] font-extrabold leading-[16px] whitespace-nowrap ${
                     isCalm()
                       ? props.isDark() ? "text-[#E2E3D8]" : "text-[#191D16]"
                       : props.isDark() ? "text-[#F2F3F5]" : "text-[#131518]"
@@ -128,7 +128,7 @@ export function VenireSidebarWorkspaceHeader(props: {
                 </Text>
                 {props.workspace().subtitle ? (
                   <Text
-                    class={`text-[11px] leading-[13px] ${
+                    class={`text-[11px] leading-[13px] whitespace-nowrap ${
                       isCalm()
                         ? props.isDark() ? "text-[#C4C8BA]" : "text-[#44483E]"
                         : props.isDark() ? "text-[#9A9EA6]" : "text-[#5B606B]"

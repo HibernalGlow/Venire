@@ -62,8 +62,8 @@ export function VenireSidebarWorkspaceQuickStrip(props: {
                     onPress={() => props.onSelect(ws.id)}
                     class={
                       isActive()
-                        ? "relative h-[36px] rounded-full flex-row items-center px-[7px] mr-[4px]"
-                        : "h-[34px] w-[30px] rounded-full items-center justify-center mr-[4px]"
+                        ? "relative h-[36px] rounded-full flex-row items-center px-[8px] mx-[2px]"
+                        : "h-[36px] rounded-full flex-row items-center justify-center px-[6px] mx-[2px] opacity-[86%]"
                     }
                   >
                     {isActive() ? (
@@ -74,9 +74,9 @@ export function VenireSidebarWorkspaceQuickStrip(props: {
                           const r = sz.height / 2;
                           ctx.beginPath();
                           ctx.roundRect(0.5, 0.5, sz.width - 1, sz.height - 1, r);
-                          ctx.fillStyle = rgba(ws.accentColor, dark ? 0.16 : 0.11);
+                          ctx.fillStyle = rgba(ws.accentColor, dark ? 0.24 : 0.14);
                           ctx.fill();
-                          ctx.strokeStyle = rgba(ws.accentColor, dark ? 0.45 : 0.32);
+                          ctx.strokeStyle = rgba(ws.accentColor, dark ? 0.48 : 0.32);
                           ctx.lineWidth = 1;
                           ctx.stroke();
                         }}
@@ -93,7 +93,7 @@ export function VenireSidebarWorkspaceQuickStrip(props: {
                     />
                     {isActive() ? (
                       <Text
-                        class={`pl-[5px] pr-[2px] text-[11px] font-bold ${
+                        class={`pl-[6px] text-[11px] font-extrabold whitespace-nowrap ${
                           isCalm()
                             ? props.isDark() ? "text-[#E2E3D8]" : "text-[#191D16]"
                             : props.isDark() ? "text-[#F2F3F5]" : "text-[#131518]"
@@ -110,7 +110,7 @@ export function VenireSidebarWorkspaceQuickStrip(props: {
             {props.onManage ? (
               <View class="flex-row items-center">
                 <View
-                  class={`w-[1px] h-[18px] mx-[3px] ${
+                  class={`w-[1px] h-[18px] mx-[4px] ${
                     isCalm()
                       ? props.isDark() ? "bg-[#44483E]" : "bg-[#C4C8BA]"
                       : props.isDark() ? "bg-[#26292E]" : "bg-[#DFE2E8]"
