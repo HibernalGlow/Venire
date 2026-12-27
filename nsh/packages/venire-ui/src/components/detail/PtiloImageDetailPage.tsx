@@ -80,8 +80,8 @@ export function PtiloImageDetailPage(props: PtiloImageDetailPageProps) {
       >
         {pageUri() ? (
           <Image
-            source={{ uri: pageUri()! }}
-            resizeMode="cover"
+            src={pageUri()!}
+            resize="cover"
             class="w-full h-full"
           />
         ) : (
@@ -103,7 +103,7 @@ export function PtiloImageDetailPage(props: PtiloImageDetailPageProps) {
             </View>
             <Text
               class="text-[13px] leading-[18px] font-bold"
-              style={{ color: "#181A1F" }}
+              style={{ color: "rgba(255, 255, 255, 0.92)" }}
             >
               {`${artwork.title} · P${props.activePage() + 1}`}
             </Text>

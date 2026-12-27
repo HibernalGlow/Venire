@@ -66,8 +66,8 @@ export function VenireDetailThumbnailDockPill(
           >
             {imgUri ? (
               <Image
-                source={{ uri: imgUri }}
-                resizeMode="cover"
+                src={imgUri}
+                resize="cover"
                 class="w-full h-full"
               />
             ) : null}

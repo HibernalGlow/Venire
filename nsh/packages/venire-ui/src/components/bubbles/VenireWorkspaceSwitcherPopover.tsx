@@ -37,7 +37,7 @@ export interface VenireWorkspaceSwitcherPopoverProps {
   readonly onDismiss?: () => void;
 
   /** Interactive NSH `<Popover>` mode: trigger element that toggles the popover. */
-  readonly trigger?: JSX.Element;
+  readonly trigger?: unknown;
   readonly open?: () => boolean;
   readonly onOpenChange?: (open: boolean) => void;
 
