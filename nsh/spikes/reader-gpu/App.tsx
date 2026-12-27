@@ -18,8 +18,8 @@ function App() {
     <View class="flex-1 bg-background p-5 gap-4">
       <View class="flex-row items-center justify-between">
         <View class="gap-1">
-          <Text class="text-foreground text-lg font-semibold">Reader GPU spike</Text>
-          <Text class="text-muted-foreground">TSX chrome · Rust session · NSH GPU view</Text>
+          <Text class="text-foreground text-lg font-semibold">CBZ reader GPU spike</Text>
+          <Text class="text-muted-foreground">TSX chrome · Wulfperl decode · Rust GPU texture</Text>
         </View>
         <Text class="text-muted-foreground">macOS host</Text>
       </View>
@@ -28,19 +28,19 @@ function App() {
         <ReaderPage
           page={page()}
           class="flex-1"
-          accessibilityLabel={`Synthetic reader page ${page()} of ${pageCount}`}
+          accessibilityLabel={`CBZ reader page ${page()} of ${pageCount}`}
         />
       </View>
 
       <View class="flex-row items-center justify-between">
-        <Text class="text-foreground font-medium">Page {page()} / {pageCount}</Text>
+        <Text class="text-foreground font-medium">Page {page()} / {pageCount} · {ReaderSession.pageName(page())}</Text>
         <View class="flex-row gap-2">
           <Button onPress={() => step(-1)} disabled={page() <= 1}>Previous page</Button>
           <Button onPress={() => step(1)} disabled={page() >= pageCount}>Next page</Button>
         </View>
       </View>
       <Text class="text-muted-foreground text-sm">
-        Resize the window and turn pages. The large color field is rendered by Rust on NSH's GPU surface.
+        Pages are read from fixtures/demo.cbz, decoded in Rust, then uploaded to this NSH GPU view.
       </Text>
     </View>
   );
