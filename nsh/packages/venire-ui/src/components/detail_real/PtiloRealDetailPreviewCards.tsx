@@ -4,6 +4,7 @@
  * `mobile/detail-ranking.png`).
  */
 
+import type { ImageAsset } from "nsh";
 import { Image, Text, View } from "nsh";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { DetailGlyph } from "../detail/DetailGlyph";
@@ -15,7 +16,7 @@ import {
 
 export interface RealPreviewWorkItem {
   readonly id: string;
-  readonly imageUri?: string;
+  readonly imageUri?: string | ImageAsset;
   readonly fallbackColor: string;
   readonly pageCount?: number;
 }
@@ -23,7 +24,7 @@ export interface RealPreviewWorkItem {
 export interface PtiloRealDetailHeroCarouselProps {
   readonly pageCount: number;
   readonly activePage: () => number;
-  readonly pageImages?: readonly string[];
+  readonly pageImages?: readonly (string | ImageAsset)[];
   readonly pageColors?: readonly string[];
   readonly variant: "desktop" | "mobile";
   readonly isDark: () => boolean;

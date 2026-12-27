@@ -26,10 +26,16 @@ export interface PtiloSearchBoardViewProps {
   isDark: () => boolean;
   onToggleTheme: () => void;
   onPressBack?: () => void;
-  artworks: readonly PtiloOverlayArtworkData[];
+  artworks: () => readonly PtiloOverlayArtworkData[];
   bookmarkedIds: () => readonly string[];
   onToggleBookmark: (id: string) => void;
   onOpenDetail: (id: string) => void;
+  onSearchRemote?: (opts: {
+    query: string;
+    source: string;
+    mediaPill: SearchMediaPill;
+    sortLabel: string;
+  }) => Promise<readonly PtiloOverlayArtworkData[]>;
   mobileCardWidth: () => number;
   mobileCardHeight: () => number;
 }
@@ -556,6 +562,10 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
   }
   const previewArtworkId = signal<string | null>(null);
   const removedHistory = signal<readonly string[]>([]);
+  const remoteResults = signal<readonly PtiloOverlayArtworkData[] | null>(null);
+  const searching = signal(false);
+  const searchError = signal<string | null>(null);
+  let searchSeq = 0;
 
   const dark = () => props.isDark();
   const rootBg = () => (dark() ? "#10130E" : "#F6F8F3");
@@ -583,13 +593,40 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
     queryDraft.set(trimmed);
     activeQuery.set(trimmed);
     showResults.set(true);
+    searchError.set(null);
+
+    if (props.onSearchRemote) {
+      const seq = ++searchSeq;
+      searching.set(true);
+      void props
+        .onSearchRemote({
+          query: trimmed,
+          source: SOURCE_OPTIONS[sourceIdx()],
+          mediaPill: mediaPill(),
+          sortLabel: filterSort(),
+        })
+        .then((items) => {
+          if (seq !== searchSeq) return;
+          remoteResults.set(items);
+        })
+        .catch((err) => {
+          if (seq !== searchSeq) return;
+          searchError.set(err instanceof Error ? err.message : String(err));
+        })
+        .finally(() => {
+          if (seq === searchSeq) searching.set(false);
+        });
+    }
   };
 
   const filteredArtworks = () => {
+    const remote = remoteResults();
+    if (remote && showResults()) return remote;
+    const list = props.artworks();
     const q = activeQuery().trim().toLowerCase().replace(/^#/, "");
-    if (!q) return props.artworks;
+    if (!q) return list;
     const terms = q.split(/\s+/).filter(Boolean);
-    const hits = props.artworks.filter((art) => {
+    const hits = list.filter((art) => {
       const hay = [
         art.title,
         art.artistName,
@@ -599,11 +636,18 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
         .toLowerCase();
       return terms.some((t) => hay.includes(t));
     });
-    return hits.length > 0 ? hits : props.artworks;
+    return hits.length > 0 ? hits : list;
   };
 
-  const previewArtwork = () =>
-    props.artworks.find((a) => a.id === previewArtworkId()) ?? null;
+  const previewArtwork = () => {
+    const id = previewArtworkId();
+    if (!id) return null;
+    return (
+      remoteResults()?.find((a) => a.id === id) ??
+      props.artworks().find((a) => a.id === id) ??
+      null
+    );
+  };
 
   return (
     <View class="flex-1 flex-row relative" style={{ backgroundColor: rootBg() }}>
@@ -827,7 +871,11 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
                   </Text>
                 </View>
                 <Text class="text-[11px] leading-[15px]" style={{ color: textMuted() }}>
-                  {`${filteredArtworks().length} 项`}
+                  {searching()
+                    ? `正在通过 Rust 后端搜索 ${SOURCE_OPTIONS[sourceIdx()]}…`
+                    : searchError()
+                      ? `回退本地 · ${searchError()}`
+                      : `${filteredArtworks().length} 项`}
                 </Text>
               </View>
 

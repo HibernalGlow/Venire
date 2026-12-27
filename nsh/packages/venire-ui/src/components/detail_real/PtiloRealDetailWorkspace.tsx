@@ -7,6 +7,7 @@
  *   Bento stack (`Identity -> Tags -> Comments -> Stats`).
  */
 
+import type { ImageAsset } from "nsh";
 import { Scroll, Text, View } from "nsh";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { DetailGlyph } from "../detail/DetailGlyph";
@@ -44,7 +45,7 @@ export interface PtiloRealDetailData {
   readonly views: number;
   readonly resolution: string;
   readonly caption?: string;
-  readonly pageImages?: readonly string[];
+  readonly pageImages?: readonly (string | ImageAsset)[];
   readonly pageColors?: readonly string[];
   readonly tagGroups: readonly RealDetailTagCategoryGroup[];
   readonly tagTotalCount: number;
