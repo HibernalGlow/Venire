@@ -198,18 +198,18 @@ function TopBarShowcase() {
           activeWsId.set(id);
         }}
         horizonActive={() => true}
-        horizonHeight={2.5}
+        horizonHeight={3.0}
         animatedTabIndexOverride={animatedTabIndexOverride}
         workspaceMorphAmounts={workspaceMorphAmounts}
       />
 
-      {/* 6-Family VenireEnergyOverlapBadge Showcase Strip */}
-      <View class="flex-row items-center px-[20px] pt-[14px] gap-[16px]">
+      {/* 6-Family VenireEnergyOverlapBadge Showcase Strip (canonical default size = 34) */}
+      <View class="flex-row items-center px-[20px] pt-[16px] gap-[16px]">
         {SIX_FAMILIES.map((item) => (
           <VenireEnergyOverlapBadge
             family={item.family}
             icon={item.icon}
-            size={38}
+            size={34}
             isDark={isDark}
           />
         ))}
