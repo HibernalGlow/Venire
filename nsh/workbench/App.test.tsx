@@ -65,3 +65,34 @@ test("Assembled Venire demo renders mobile responsive shell (390x844) & opens Be
   expect(detailTexts).toContain("收起详情");
   await shot(app, "../migration/screenshots/nsh_latest/assembled_demo_mobile_detail_dark.png");
 });
+
+test("Assembled Venire demo opens integrated PtiloSearchWorkspace (desktop 1180x760 & mobile 390x844)", async () => {
+  // Desktop wide window
+  const desk = await open("./App.tsx", {
+    platform: "macos",
+    width: 1180,
+    height: 760,
+  });
+  await desk.press("搜索");
+  const deskTexts = desk.texts();
+  expect(deskTexts).toContain("搜索结果");
+  expect(deskTexts).toContain("Pixiv");
+  expect(deskTexts).toContain("全部");
+  expect(deskTexts).toContain("插画");
+  await shot(desk, "../migration/screenshots/nsh_latest/assembled_demo_search_desktop_dark.png");
+
+  // Narrow / mobile responsive window
+  const mob = await open("./App.tsx", {
+    platform: "macos",
+    width: 390,
+    height: 844,
+  });
+  // Tap bottom-bar search / header search icon using workspace bubble or nav label
+  const mobTextsInitial = mob.texts();
+  expect(mobTextsInitial).toContain("发现");
+  await mob.press("全局搜索").catch(async () => {
+    // Fallback if bubble is hidden on compact shell
+    await mob.press("搜索");
+  });
+  await shot(mob, "../migration/screenshots/nsh_latest/assembled_demo_search_mobile_dark.png");
+});

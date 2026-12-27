@@ -29,6 +29,14 @@ import {
   type VenireSegmentOption,
 } from "../packages/venire-ui/src/components/chrome";
 import {
+  PtiloSearchBar,
+  PtiloSearchSourceScopeStrip,
+  type PtiloMediaLensId,
+  type PtiloSearchSourceId,
+  type PtiloSearchTypeId,
+} from "../packages/venire-ui/src/components/search_workspace";
+import type { VenireThemeMode } from "../packages/venire-ui/src/tokens/venire_theme";
+import {
   PtiloImageDetailPage,
   type PtiloArtworkDetailData,
 } from "../packages/venire-ui/src/components/detail";
@@ -201,6 +209,34 @@ function App() {
   const activeDetailId = signal<string | null>(null);
   const detailPage = signal(0);
   const selectedDetailTags = signal<readonly string[]>([]);
+  const searchQuery = signal("原创 风景");
+  const searchType = signal<PtiloSearchTypeId>("smart");
+  const searchSourceId = signal<PtiloSearchSourceId>("pixiv");
+  const searchMediaLens = signal<PtiloMediaLensId>("all");
+  const searchMd5Dedupe = signal(false);
+  const searchChips = signal<readonly string[]>(["星空", "赛博朋克", "10000users入り"]);
+  const searchThemeMode = signal<VenireThemeMode>("energy");
+  const booruChipMode = signal(false);
+  const isBooruSource = () => searchSourceId() !== "pixiv";
+  const filteredSearchArtworks = () => {
+    const terms = searchQuery()
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean);
+    if (terms.length === 0) return ARTWORKS;
+    const matched = ARTWORKS.filter((art) => {
+      const hay = [
+        art.title,
+        art.artistName,
+        ...(art.tags ?? []).map((t) => t.name),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return terms.some((t) => hay.includes(t));
+    });
+    return matched.length > 0 ? matched : ARTWORKS;
+  };
 
   const bg = () => (isDark() ? "#000000" : "#FFFFFF");
   const panelBg = () => (isDark() ? "#0D0E10" : "#F7F8FA");
@@ -230,9 +266,11 @@ function App() {
       ? "推荐"
       : selectedNav() === "ranking"
         ? "榜单"
-        : selectedNav() === "library"
-          ? "我的"
-          : "发现";
+        : selectedNav() === "search"
+          ? "搜索"
+          : selectedNav() === "library"
+            ? "我的"
+            : "发现";
 
   const actions: readonly PtiloTopBarActionItem[] = [
     {
@@ -253,6 +291,73 @@ function App() {
       onPress: () => selectedNav.set("search"),
     },
   ];
+
+  const renderSearchWorkspace = (compact: boolean) => (
+    <View class={compact ? "px-[14px] pt-[16px] pb-[106px] gap-[14px]" : "p-[16px] gap-[16px]"}>
+      <PtiloSearchBar
+        query={searchQuery}
+        onClear={() => searchQuery.set("")}
+        onSubmit={() => {}}
+        searchType={searchType}
+        onSelectSearchType={(t) => searchType.set(t)}
+        isDark={isDark}
+        themeMode={searchThemeMode}
+        focused={() => true}
+        chips={searchChips}
+        onRemoveChip={(c) =>
+          searchChips.update((prev) => prev.filter((item) => item !== c))
+        }
+        onSavePreset={() => {}}
+        isBooruSource={isBooruSource}
+        booruChipMode={booruChipMode}
+        onToggleBooruChipMode={() => booruChipMode.update((v) => !v)}
+      />
+
+      <PtiloSearchSourceScopeStrip
+        activeSourceId={searchSourceId}
+        onSelectSource={(src) => searchSourceId.set(src)}
+        activeMediaLens={searchMediaLens}
+        onSelectMediaLens={(m) => searchMediaLens.set(m)}
+        md5Dedupe={searchMd5Dedupe}
+        onToggleMd5Dedupe={() => searchMd5Dedupe.update((v) => !v)}
+        isDark={isDark}
+        themeMode={searchThemeMode}
+      />
+
+      <View class="gap-[10px]">
+        <View class="flex-row items-center justify-between">
+          <Text
+            class="text-[15px] leading-[20px] font-extrabold"
+            style={{ color: textPrimary() }}
+          >
+            搜索结果
+          </Text>
+          <Text
+            class="text-[11px] leading-[15px]"
+            style={{ color: textMuted() }}
+          >
+            {`${filteredSearchArtworks().length} 项 · 轻触卡片打开详情`}
+          </Text>
+        </View>
+        <View class={compact ? "flex-row flex-wrap gap-[10px]" : "flex-row flex-wrap gap-[12px]"}>
+          {filteredSearchArtworks().map((art) => (
+            <PtiloOverlayArtworkCard
+              artwork={art}
+              width={compact ? mobileCardWidth() : undefined}
+              height={compact ? mobileCardHeight() : undefined}
+              bookmarked={() => bookmarkedIds().includes(art.id)}
+              isDark={isDark}
+              onOpenDetail={() => {
+                activeDetailId.set(art.id);
+                detailPage.set(0);
+              }}
+              onToggleBookmark={() => toggleIn(bookmarkedIds, art.id)}
+            />
+          ))}
+        </View>
+      </View>
+    </View>
+  );
 
   return (
     <View
@@ -342,7 +447,9 @@ function App() {
               </View>
               <View
                 role="button"
-                onPress={() => activeDetailId.set(ARTWORKS[0].id)}
+                testID="mobile-search-btn"
+                accessibilityLabel="搜索"
+                onPress={() => selectedNav.set("search")}
                 class="w-[34px] h-[34px] rounded-full items-center justify-center"
                 style={{ backgroundColor: surfaceHigh() }}
               >
@@ -353,6 +460,9 @@ function App() {
 
           {/* Scrollable Mobile Content Feed */}
           <Scroll class="flex-1">
+            {selectedNav() === "search" ? (
+              renderSearchWorkspace(true)
+            ) : (
             <View class="px-[14px] pt-[20px] pb-[106px] gap-[18px]">
               {/* Horizontal Trending Tags */}
               <View class="gap-[10px]">
@@ -415,6 +525,7 @@ function App() {
                 </View>
               </View>
             </View>
+            )}
           </Scroll>
 
           {/* Signature Floating Pill Bottom Dock + Workspace Switcher Orb */}
@@ -469,6 +580,8 @@ function App() {
                 if (id === "artist:wlop") {
                   activeDetailId.set(ARTWORKS[0].id);
                   detailPage.set(0);
+                } else if (id === "special:search") {
+                  selectedNav.set("search");
                 }
               }}
               onDismissWorkspace={(id) =>
@@ -483,8 +596,18 @@ function App() {
           <View class="flex-1 flex-col overflow-hidden" style={{ backgroundColor: panelBg() }}>
             <PtiloTopBar
               title={pageTitle}
-              badgeIcon={() => (selectedTab() === "ranking" ? "leaderboard" : "apps")}
-              badgeFamily={() => (selectedTab() === "ranking" ? "yellow" : "blue")}
+              badgeIcon={() =>
+                selectedNav() === "search"
+                  ? "search"
+                  : selectedTab() === "ranking"
+                    ? "leaderboard"
+                    : "apps"
+              }
+              badgeFamily={() =>
+                selectedNav() === "search" || selectedTab() === "ranking"
+                  ? "yellow"
+                  : "blue"
+              }
               isDark={isDark}
               tabs={TOP_TABS}
               selectedTab={selectedTab}
@@ -496,6 +619,9 @@ function App() {
             />
 
             <Scroll class="flex-1">
+              {selectedNav() === "search" ? (
+                renderSearchWorkspace(false)
+              ) : (
               <View class="p-[16px] gap-[18px]">
                 <View class="gap-[10px]">
                   <Text
@@ -541,6 +667,7 @@ function App() {
                   </View>
                 </View>
               </View>
+              )}
             </Scroll>
           </View>
         </View>
