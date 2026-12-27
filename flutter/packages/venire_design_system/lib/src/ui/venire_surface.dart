@@ -193,6 +193,9 @@ class _VenireInteractiveSurfaceState extends State<VenireInteractiveSurface> {
     final isInteractive = widget.onTap != null || widget.onLongPress != null;
     final effectiveRadius =
         (isInteractive && _pressed) ? widget.pressedRadius : widget.radius;
+    final clipShape = RoundedSuperellipseBorder(
+      borderRadius: BorderRadius.circular(effectiveRadius),
+    );
     final shape = RoundedSuperellipseBorder(
       borderRadius: BorderRadius.circular(effectiveRadius),
       side: widget.side,
@@ -209,14 +212,14 @@ class _VenireInteractiveSurfaceState extends State<VenireInteractiveSurface> {
 
     content = Material(
       type: MaterialType.transparency,
-      shape: shape,
+      shape: clipShape,
       clipBehavior: Clip.antiAlias,
       child: isInteractive
           ? InkWell(
               onTap: widget.onTap,
               onLongPress: widget.onLongPress,
               onHighlightChanged: _handleHighlightChanged,
-              customBorder: shape,
+              customBorder: clipShape,
               child: content,
             )
           : content,
