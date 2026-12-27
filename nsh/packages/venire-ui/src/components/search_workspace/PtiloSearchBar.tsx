@@ -197,7 +197,10 @@ export function PtiloSearchBar(props: PtiloSearchBarProps) {
             />
           </View>
 
-          <View class="flex-1 flex-row items-center" style={{ minWidth: 0 }}>
+          <View
+            class="flex-1 flex-row items-center"
+            style={{ minWidth: 0, overflow: "hidden", marginRight: 6 }}
+          >
             <Input
               testID="ptilo_search_input"
               value={props.query()}
