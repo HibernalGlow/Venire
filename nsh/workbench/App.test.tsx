@@ -1,6 +1,6 @@
 import { expect, open, test } from "nsh/test";
 
-async function tryScreenshot(
+async function shot(
   app: { screenshot(path?: string | null): Promise<Uint8Array> },
   path: string,
 ) {
@@ -14,39 +14,25 @@ async function tryScreenshot(
   }
 }
 
-test("Ptilo Desktop 1:1 visual parity: EnergyUI Dark, EnergyUI Light, Sidebar Collapse & Search", async () => {
+test("Assembled Venire demo renders chrome, sidebar, bubbles, cards & opens Bento detail", async () => {
   const app = await open("./App.tsx", {
     platform: "macos",
-    width: 1280,
-    height: 800,
+    width: 1180,
+    height: 760,
   });
 
-  // 1. EnergyUI Dark Discover (1:1 baseline: ptilo_energy_discover_dark_masterImage.png)
-  expect(app.texts()).toContain("Ptilo ★");
-  expect(app.texts()).toContain("发现");
-  expect(app.texts()).toContain("热度标签");
-  expect(app.texts()).toContain("当前最热");
-  expect(app.texts()).toContain("抚云间 · 晨雾中的白面鸮");
-  await tryScreenshot(
-    app,
-    "../migration/screenshots/batch1/01_ptilo_discover_energy_dark.png",
-  );
+  const texts = app.texts();
+  expect(texts).toContain("发现");
+  expect(texts).toContain("热度标签");
+  expect(texts).toContain("当前最热");
+  expect(texts).toContain("工作区气泡 (3)");
 
-  // 2. Switch to EnergyUI Light (1:1 baseline: ptilo_energy_discover_light_masterImage.png)
-  await app.press("浅色");
-  expect(app.texts()).toContain("深色");
-  await tryScreenshot(
-    app,
-    "../migration/screenshots/batch1/02_ptilo_discover_energy_light.png",
-  );
+  await shot(app, "../migration/screenshots/nsh_latest/assembled_demo_desktop_dark.png");
 
-  // 3. Switch back to Dark, collapse sidebar (220px -> 64px) & switch to Search tab
-  await app.press("深色");
-  await app.press("收起");
-  await app.press("⌕ >> nth=0");
-  expect(app.texts()).toContain("多源搜索工作台");
-  await tryScreenshot(
-    app,
-    "../migration/screenshots/batch1/03_ptilo_sidebar_collapsed_search.png",
-  );
+  // Open detail via sidebar bubble shortcut
+  await app.press("WLOP");
+  const detailTexts = app.texts();
+  expect(detailTexts).toContain("作品详情");
+  expect(detailTexts).toContain("收起详情");
+  await shot(app, "../migration/screenshots/nsh_latest/assembled_demo_detail_dark.png");
 });
