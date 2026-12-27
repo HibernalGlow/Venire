@@ -152,6 +152,19 @@ test("manga workspace host covers order toggle, non-bubbling read pill, handoff,
   await app.press("id:manga_series_retry_btn");
   expect(app.texts("id:ws_refresh_count")).toEqual(["1"]);
 
+  // Single episode hides latest button; invalid seriesId hides refresh button
+  await app.press("id:toggle_single_manga");
+  expect(app.shows("id:manga_series_read_latest_btn")).toBe(false);
+  await app.press("id:toggle_invalid_series_id");
+  expect(app.shows("id:manga_series_refresh_btn")).toBe(false);
+
+  // Light <-> Dark theme updates workspace and profile headings reactively
+  const wsLight = app.spanStyle("text:系列目录 (1)").color;
+  const profLight = app.spanStyle("text:基本信息").color;
+  await app.keyboard.press("t");
+  expect(app.spanStyle("text:系列目录 (1)").color).not.toBe(wsLight);
+  expect(app.spanStyle("text:基本信息").color).not.toBe(profLight);
+
   // Empty state
   await app.press("id:toggle_manga_empty");
   expect(app.shows("暂无系列作品记录，打开同系列任一作品后将自动收录至此。")).toBe(true);

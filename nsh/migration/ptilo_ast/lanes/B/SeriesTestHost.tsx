@@ -80,6 +80,9 @@ function SeriesTestHost() {
   setColorScheme("light");
   const scheme = () => getDetailScheme(colorScheme() === "dark", "energy");
   const empty = signal(false);
+  const singleNovel = signal(false);
+  const mergeDisabled = signal(false);
+  const mangaDisabled = signal(false);
   const mergeLog = signal("");
   const seriesLog = signal("");
   const mangaLog = signal("");
@@ -89,14 +92,26 @@ function SeriesTestHost() {
 
   return (
     <View style={{ flex: 1, backgroundColor: scheme().surface, padding: 12, rowGap: 10 }}>
-      <View role="button" testID="toggle_empty" onPress={() => empty.set(!empty())}>
-        <Text style={{ color: scheme().onSurface }}>{empty() ? "empty:true" : "empty:false"}</Text>
+      <View style={{ flexDirection: "row", columnGap: 10 }}>
+        <View role="button" testID="toggle_empty" onPress={() => empty.set(!empty())}>
+          <Text style={{ color: scheme().onSurface }}>{empty() ? "empty:true" : "empty:false"}</Text>
+        </View>
+        <View role="button" testID="toggle_single_novel" onPress={() => singleNovel.set(!singleNovel())}>
+          <Text style={{ color: scheme().onSurface }}>{singleNovel() ? "single:true" : "single:false"}</Text>
+        </View>
+        <View role="button" testID="toggle_merge_disabled" onPress={() => mergeDisabled.set(!mergeDisabled())}>
+          <Text style={{ color: scheme().onSurface }}>{mergeDisabled() ? "mergeDisabled:true" : "mergeDisabled:false"}</Text>
+        </View>
+        <View role="button" testID="toggle_manga_disabled" onPress={() => mangaDisabled.set(!mangaDisabled())}>
+          <Text style={{ color: scheme().onSurface }}>{mangaDisabled() ? "mangaDisabled:true" : "mangaDisabled:false"}</Text>
+        </View>
       </View>
       <PtiloArtistNovelSeriesSection
         scheme={scheme}
         artistId={() => "artist:42"}
         authorName={() => "灯塔作者"}
-        novels={() => (empty() ? [] : NOVELS)}
+        novels={() => (empty() ? [] : singleNovel() ? NOVELS.slice(0, 2) : NOVELS)}
+        mergeDisabled={mergeDisabled}
         onOpenSeries={(p) =>
           seriesLog.set(`novel:${p.seriesTitle}:${p.seriesId ?? "null"}:${p.chapters.length}`)
         }
@@ -120,6 +135,7 @@ function SeriesTestHost() {
         artistId={() => "artist:99"}
         authorName={() => "漫画画师"}
         works={() => (empty() ? [] : MANGA)}
+        disabled={mangaDisabled}
         onOpenSeries={(p) => mangaLog.set(`${p.seriesTitle}:${p.works.length}`)}
       />
       <Text testID="merge_log" style={{ color: scheme().onSurfaceVariant }}>{mergeLog()}</Text>

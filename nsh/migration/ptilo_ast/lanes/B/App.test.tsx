@@ -186,3 +186,17 @@ test("novel external open menu covers desktop, pick/cancel/clear, mobile chooser
   expect(app2.shows("id:ptilo_novel_external_open_busy")).toBe(false);
   expect(app2.accessibility("id:ptilo_novel_external_open_btn")?.disabled).toBeFalsy();
 });
+
+test("novel external open tooltip shows on hover and menu text reacts to light/dark theme", async () => {
+  const app = await open("./App.tsx", desktop);
+  expect(app.shows("text:使用系统默认或指定程序打开")).toBe(false);
+  await app.hover("id:ptilo_novel_external_open_btn");
+  await app.waitFor("text:使用系统默认或指定程序打开");
+
+  await app.press("id:ptilo_novel_external_open_btn");
+  await app.waitFor("用系统默认程序打开小说");
+  const lightColor = app.spanStyle("text:用系统默认程序打开小说").color;
+  await app.keyboard.press("t");
+  const darkColor = app.spanStyle("text:用系统默认程序打开小说").color;
+  expect(darkColor).not.toBe(lightColor);
+});

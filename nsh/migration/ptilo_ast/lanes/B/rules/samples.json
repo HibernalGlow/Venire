@@ -1,0 +1,345 @@
+{
+  "lane": "B",
+  "sampleCount": 16,
+  "samples": [
+    {
+      "file": "vendor/ptilo/flutter/lib/features/detail/ptilo_artist_manga_series_section.dart",
+      "id": "buildPtiloArtistMangaSeriesSlivers/root:SliverPadding[0]/sliver:SliverToBoxAdapter[0]/child:DetailBentoSectionHeader[0]",
+      "sourceLine": 43,
+      "target": "nsh/packages/venire-ui/src/components/detail/ptilo_artist_manga_series_section.gen.tsx",
+      "targetLine": 10,
+      "parent": "buildPtiloArtistMangaSeriesSlivers/root:SliverPadding[0]/sliver:SliverToBoxAdapter[0]",
+      "slot": "child",
+      "guards": [],
+      "symbol": "package:venire_bento_detail/src/bento_surfaces.dart#DetailBentoSectionHeader#new",
+      "status": "unresolved",
+      "issues": [
+        "widget:DetailBentoSectionHeader",
+        "arg:title",
+        "slot:trailing"
+      ],
+      "expectedTsx": "<LaneBSectionHeader scheme={props.scheme} title={() => \"漫画系列\"} trailing={<LaneBMiniPill ... />} />"
+    },
+    {
+      "file": "vendor/ptilo/flutter/lib/features/detail/ptilo_artist_manga_series_section.dart",
+      "id": "buildPtiloArtistMangaSeriesSlivers/root:SliverPadding[1]/sliver:SliverToBoxAdapter[0]/child:SizedBox[0]/child:ListView.separated[0]/itemBuilder:SizedBox[0]/child:Material[0]/child:InkWell[0]/child:Padding[0]/child:Row[0]/children:VenireShapedBox[0]",
+      "sourceLine": 112,
+      "target": "nsh/packages/venire-ui/src/components/detail/ptilo_artist_manga_series_section.gen.tsx",
+      "targetLine": 30,
+      "parent": "buildPtiloArtistMangaSeriesSlivers/root:SliverPadding[1]/sliver:SliverToBoxAdapter[0]/child:SizedBox[0]/child:ListView.separated[0]/itemBuilder:SizedBox[0]/child:Material[0]/child:InkWell[0]/child:Padding[0]/child:Row[0]",
+      "slot": "children",
+      "guards": [
+        "else coverUrl.isNotEmpty"
+      ],
+      "symbol": "package:venire_shapes/src/venire_shaped_widgets.dart#VenireShapedBox#new",
+      "status": "unresolved",
+      "issues": [
+        "widget:VenireShapedBox",
+        "arg:surface",
+        "arg:salt",
+        "arg:width",
+        "arg:height",
+        "arg:color",
+        "guard"
+      ],
+      "expectedTsx": "<LaneBShapedBox testID={`ptilo_artist_manga_badge_${index()}`} width={44} height={44} color={() => props.scheme().secondaryContainer} fallbackRadius={12} />"
+    },
+    {
+      "file": "vendor/ptilo/flutter/lib/features/detail/ptilo_artist_manga_series_section.dart",
+      "id": "buildPtiloArtistMangaSeriesSlivers/root:SliverPadding[1]/sliver:SliverToBoxAdapter[0]/child:SizedBox[0]/child:ListView.separated[0]/itemBuilder:SizedBox[0]/child:Material[0]/child:InkWell[0]/child:Padding[0]/child:Row[0]/children:Expanded[0]/child:Column[0]/children:Wrap[0]/children:DetailMiniPill[1]",
+      "sourceLine": 144,
+      "target": "nsh/packages/venire-ui/src/components/detail/ptilo_artist_manga_series_section.gen.tsx",
+      "targetLine": 40,
+      "parent": "buildPtiloArtistMangaSeriesSlivers/root:SliverPadding[1]/sliver:SliverToBoxAdapter[0]/child:SizedBox[0]/child:ListView.separated[0]/itemBuilder:SizedBox[0]/child:Material[0]/child:InkWell[0]/child:Padding[0]/child:Row[0]/children:Expanded[0]/child:Column[0]/children:Wrap[0]",
+      "slot": "children",
+      "guards": [
+        "if totalPages > 0"
+      ],
+      "symbol": "package:venire_bento_detail/src/bento_surfaces.dart#DetailMiniPill#new",
+      "status": "unresolved",
+      "issues": [
+        "widget:DetailMiniPill",
+        "arg:label",
+        "guard"
+      ],
+      "expectedTsx": "<If when={group().totalPages > 0}><LaneBMiniPill scheme={props.scheme} label={() => `${group().totalPages}P`} /></If>"
+    },
+    {
+      "file": "vendor/ptilo/flutter/lib/features/detail/ptilo_artist_novel_series_section.dart",
+      "id": "buildPtiloArtistNovelSeriesSlivers/root:SliverPadding[0]/sliver:SliverToBoxAdapter[0]/child:DetailBentoSectionHeader[0]",
+      "sourceLine": 82,
+      "target": "nsh/packages/venire-ui/src/components/detail/ptilo_artist_novel_series_section.gen.tsx",
+      "targetLine": 10,
+      "parent": "buildPtiloArtistNovelSeriesSlivers/root:SliverPadding[0]/sliver:SliverToBoxAdapter[0]",
+      "slot": "child",
+      "guards": [],
+      "symbol": "package:venire_bento_detail/src/bento_surfaces.dart#DetailBentoSectionHeader#new",
+      "status": "unresolved",
+      "issues": [
+        "widget:DetailBentoSectionHeader",
+        "arg:title",
+        "slot:trailing"
+      ],
+      "expectedTsx": "<LaneBSectionHeader scheme={props.scheme} title={() => \"小说系列\"} trailing={<>...</>} />"
+    },
+    {
+      "file": "vendor/ptilo/flutter/lib/features/detail/ptilo_artist_novel_series_section.dart",
+      "id": "buildPtiloArtistNovelSeriesSlivers/root:SliverPadding[0]/sliver:SliverToBoxAdapter[0]/child:DetailBentoSectionHeader[0]/trailing:DetailMiniPill[0]",
+      "sourceLine": 85,
+      "target": "nsh/packages/venire-ui/src/components/detail/ptilo_artist_novel_series_section.gen.tsx",
+      "targetLine": 11,
+      "parent": "buildPtiloArtistNovelSeriesSlivers/root:SliverPadding[0]/sliver:SliverToBoxAdapter[0]/child:DetailBentoSectionHeader[0]",
+      "slot": "trailing",
+      "guards": [],
+      "symbol": "package:venire_bento_detail/src/bento_surfaces.dart#DetailMiniPill#new",
+      "status": "unresolved",
+      "issues": [
+        "widget:DetailMiniPill",
+        "arg:label"
+      ],
+      "expectedTsx": "<LaneBMiniPill scheme={props.scheme} label={() => `${groups().length} 个系列`} />"
+    },
+    {
+      "file": "vendor/ptilo/flutter/lib/features/detail/ptilo_artist_novel_series_section.dart",
+      "id": "buildPtiloArtistNovelSeriesSlivers/root:SliverPadding[1]/sliver:SliverToBoxAdapter[0]/child:SizedBox[0]/child:ListView.separated[0]/itemBuilder:SizedBox[0]/child:Material[0]/child:InkWell[0]/child:Padding[0]/child:Row[0]/children:VenireShapedBox[0]",
+      "sourceLine": 153,
+      "target": "nsh/packages/venire-ui/src/components/detail/ptilo_artist_novel_series_section.gen.tsx",
+      "targetLine": 29,
+      "parent": "buildPtiloArtistNovelSeriesSlivers/root:SliverPadding[1]/sliver:SliverToBoxAdapter[0]/child:SizedBox[0]/child:ListView.separated[0]/itemBuilder:SizedBox[0]/child:Material[0]/child:InkWell[0]/child:Padding[0]/child:Row[0]",
+      "slot": "children",
+      "guards": [],
+      "symbol": "package:venire_shapes/src/venire_shaped_widgets.dart#VenireShapedBox#new",
+      "status": "unresolved",
+      "issues": [
+        "widget:VenireShapedBox",
+        "arg:surface",
+        "arg:salt",
+        "arg:width",
+        "arg:height",
+        "arg:color"
+      ],
+      "expectedTsx": "<LaneBShapedBox width={42} height={42} color={() => props.scheme().tertiaryContainer} fallbackRadius={12}><LaneBGlyph name={() => \"book\"} size={20} filled={() => true} color={() => props.scheme().onTertiaryContainer} /></LaneBShapedBox>"
+    },
+    {
+      "file": "vendor/ptilo/flutter/lib/features/detail/ptilo_artist_novel_series_section.dart",
+      "id": "PtiloArtistExpressiveNovelTile.build/root:Material[0]/child:InkWell[0]/child:Padding[0]/child:Row[0]/children:Expanded[0]/child:Column[0]/children:Material[0]/child:InkWell[0]",
+      "sourceLine": 269,
+      "target": "nsh/packages/venire-ui/src/components/detail/ptilo_artist_novel_series_section.gen.tsx",
+      "targetLine": 70,
+      "parent": "PtiloArtistExpressiveNovelTile.build/root:Material[0]/child:InkWell[0]/child:Padding[0]/child:Row[0]/children:Expanded[0]/child:Column[0]/children:Material[0]",
+      "slot": "child",
+      "guards": [],
+      "symbol": "package:flutter/src/material/ink_well.dart#InkWell#new",
+      "status": "unresolved",
+      "issues": [
+        "arg:key",
+        "callback:onTap"
+      ],
+      "expectedTsx": "<Button testID={`ptilo_artist_novel_series_pill_${props.novel().id}`} onPress={openSeries}>系列 · 《{seriesTitle()}》</Button>"
+    },
+    {
+      "file": "vendor/ptilo/flutter/lib/features/detail/ptilo_artist_workspace_profile.dart",
+      "id": "_PtiloArtistWorkspaceProfileState.build/root:PtiloExternalArtistBioDetail[0]",
+      "sourceLine": 41,
+      "target": "nsh/packages/venire-ui/src/components/detail/ptilo_artist_workspace_profile.gen.tsx",
+      "targetLine": 8,
+      "parent": null,
+      "slot": "root",
+      "guards": [
+        "if p == null"
+      ],
+      "symbol": "package:ptilo_flutter/features/detail/ptilo_artist_platform_identities.dart#PtiloExternalArtistBioDetail#new",
+      "status": "unresolved",
+      "issues": [
+        "widget:PtiloExternalArtistBioDetail",
+        "arg:controller",
+        "arg:artistId",
+        "arg:displayName",
+        "arg:identity",
+        "arg:loading",
+        "arg:resolvedPixivUserId",
+        "callback:onOpenPixiv",
+        "guard",
+        "root-selection"
+      ],
+      "expectedTsx": "<View testID=\"ptilo_artist_external_bio_fallback\">...</View>"
+    },
+    {
+      "file": "vendor/ptilo/flutter/lib/features/detail/ptilo_artist_workspace_profile.dart",
+      "id": "_PtiloArtistWorkspaceProfileState.build/root:Center[0]/child:ConstrainedBox[0]/child:Padding[0]/child:Column[0]/children:DetailBentoSurface[1]/child:Column[0]/children:DetailBentoSectionHeader[0]",
+      "sourceLine": 192,
+      "target": "nsh/packages/venire-ui/src/components/detail/ptilo_artist_workspace_profile.gen.tsx",
+      "targetLine": 36,
+      "parent": "_PtiloArtistWorkspaceProfileState.build/root:Center[0]/child:ConstrainedBox[0]/child:Padding[0]/child:Column[0]/children:DetailBentoSurface[1]/child:Column[0]",
+      "slot": "children",
+      "guards": [],
+      "symbol": "package:venire_bento_detail/src/bento_surfaces.dart#DetailBentoSectionHeader#new",
+      "status": "unresolved",
+      "issues": [
+        "widget:DetailBentoSectionHeader",
+        "arg:title",
+        "arg:countText"
+      ],
+      "expectedTsx": "<LaneBSectionHeader scheme={props.scheme} title={() => \"基本信息\"} countText={() => String(fields.length)} />"
+    },
+    {
+      "file": "vendor/ptilo/flutter/lib/features/detail/ptilo_artist_workspace_profile.dart",
+      "id": "_PtiloArtistWorkspaceProfileState.build/root:Center[0]/child:ConstrainedBox[0]/child:Padding[0]/child:Column[0]/children:DetailBentoSurface[2]/child:VenireSwitchListTile[0]",
+      "sourceLine": 239,
+      "target": "nsh/packages/venire-ui/src/components/detail/ptilo_artist_workspace_profile.gen.tsx",
+      "targetLine": 52,
+      "parent": "_PtiloArtistWorkspaceProfileState.build/root:Center[0]/child:ConstrainedBox[0]/child:Padding[0]/child:Column[0]/children:DetailBentoSurface[2]",
+      "slot": "child",
+      "guards": [],
+      "symbol": "package:venire_design_system/src/expressive_settings_list.dart#VenireSwitchListTile#new",
+      "status": "unresolved",
+      "issues": [
+        "widget:VenireSwitchListTile",
+        "arg:key",
+        "slot:title",
+        "slot:subtitle",
+        "arg:value",
+        "callback:onChanged"
+      ],
+      "expectedTsx": "<Switch testID=\"ptilo_artist_mute_switch\" checked={Boolean(props.muted?.())} onChange={(e) => props.onToggleMute?.(e.checked)} />"
+    },
+    {
+      "file": "vendor/ptilo/flutter/lib/features/detail/ptilo_manga_series_workspace_host.dart",
+      "id": "showPtiloMangaSeriesWorkspaceSheet/root:PtiloMangaSeriesWorkspaceHost[0]",
+      "sourceLine": 33,
+      "target": "nsh/packages/venire-ui/src/components/detail/ptilo_manga_series_workspace_host.gen.tsx",
+      "targetLine": 8,
+      "parent": null,
+      "slot": "root",
+      "guards": [
+        "closure"
+      ],
+      "symbol": "package:ptilo_flutter/features/detail/ptilo_manga_series_workspace_host.dart#PtiloMangaSeriesWorkspaceHost#new",
+      "status": "unresolved",
+      "issues": [
+        "widget:PtiloMangaSeriesWorkspaceHost",
+        "arg:controller",
+        "arg:seriesTitle",
+        "arg:seriesId",
+        "arg:artistId",
+        "arg:authorName",
+        "arg:coverUrl",
+        "arg:initialWorks",
+        "arg:currentArtworkId",
+        "callback:onOpenArtwork",
+        "callback:onOpenReader",
+        "callback:onHandoffWorks",
+        "callback:onOpenArtist",
+        "guard"
+      ],
+      "expectedTsx": "<PtiloMangaSeriesWorkspaceHost scheme={props.scheme} seriesTitle={props.seriesTitle} onOpenWork={props.onOpenWork} />"
+    },
+    {
+      "file": "vendor/ptilo/flutter/lib/features/detail/ptilo_manga_series_workspace_host.dart",
+      "id": "_PtiloMangaSeriesWorkspaceHostState.build/root:SafeArea[0]",
+      "sourceLine": 359,
+      "target": "nsh/packages/venire-ui/src/components/detail/ptilo_manga_series_workspace_host.gen.tsx",
+      "targetLine": 14,
+      "parent": null,
+      "slot": "root",
+      "guards": [],
+      "symbol": "package:flutter/src/widgets/safe_area.dart#SafeArea#new",
+      "status": "structural",
+      "issues": [],
+      "expectedTsx": "<View testID=\"ptilo_manga_series_workspace_host\">...</View>"
+    },
+    {
+      "file": "vendor/ptilo/flutter/lib/features/detail/ptilo_manga_series_workspace_host.dart",
+      "id": "_PtiloMangaSeriesWorkspaceHostState.build/root:SafeArea[0]/child:Padding[0]/child:Column[0]/children:Flexible[0]/child:ListView.separated[0]",
+      "sourceLine": 706,
+      "target": "nsh/packages/venire-ui/src/components/detail/ptilo_manga_series_workspace_host.gen.tsx",
+      "targetLine": 123,
+      "parent": "_PtiloMangaSeriesWorkspaceHostState.build/root:SafeArea[0]/child:Padding[0]/child:Column[0]/children:Flexible[0]",
+      "slot": "child",
+      "guards": [
+        "else orderedWorks.isEmpty"
+      ],
+      "symbol": "package:flutter/src/widgets/scroll_view.dart#ListView#separated",
+      "status": "unresolved",
+      "issues": [
+        "widget:ListView.separated",
+        "arg:shrinkWrap",
+        "arg:itemCount",
+        "builder:separatorBuilder",
+        "builder:itemBuilder",
+        "guard"
+      ],
+      "expectedTsx": "<Each of={orderedWorks()} key={(item) => item.id}>{(work, index) => <View>...</View>}</Each>"
+    },
+    {
+      "file": "vendor/ptilo/flutter/lib/features/detail/ptilo_novel_external_open.dart",
+      "id": "_PtiloNovelExternalOpenButtonState.build/root:PopupMenuButton[0]",
+      "sourceLine": 334,
+      "target": "nsh/packages/venire-ui/src/components/detail/ptilo_novel_external_open.gen.tsx",
+      "targetLine": 8,
+      "parent": null,
+      "slot": "root",
+      "guards": [],
+      "symbol": "package:flutter/src/material/popup_menu.dart#PopupMenuButton#new",
+      "status": "unresolved",
+      "issues": [
+        "widget:PopupMenuButton",
+        "arg:key",
+        "arg:enabled",
+        "arg:tooltip",
+        "arg:shape",
+        "callback:onSelected",
+        "builder:itemBuilder"
+      ],
+      "expectedTsx": "<PtiloNovelExternalOpenButton scheme={props.scheme} novel={props.novel} supportsCustomProgram={props.supportsCustomProgram} savedProgramPath={props.savedProgramPath} fileLauncher={props.fileLauncher} />"
+    },
+    {
+      "file": "vendor/ptilo/flutter/lib/features/detail/ptilo_novel_external_open.dart",
+      "id": "_PtiloNovelExternalOpenButtonState.build/root:PopupMenuButton[0]/itemBuilder:PopupMenuItem[1]",
+      "sourceLine": 354,
+      "target": "nsh/packages/venire-ui/src/components/detail/ptilo_novel_external_open.gen.tsx",
+      "targetLine": 16,
+      "parent": "_PtiloNovelExternalOpenButtonState.build/root:PopupMenuButton[0]",
+      "slot": "itemBuilder",
+      "guards": [
+        "closure",
+        "if _supportsCustomProgram",
+        "spread",
+        "if saved.isNotEmpty"
+      ],
+      "symbol": "package:flutter/src/material/popup_menu.dart#PopupMenuItem#new",
+      "status": "unresolved",
+      "issues": [
+        "widget:PopupMenuItem",
+        "arg:key",
+        "arg:value",
+        "guard"
+      ],
+      "expectedTsx": "<MenuItem testID=\"ptilo_novel_external_open_saved\">用指定程序打开 ({savedName})</MenuItem>"
+    },
+    {
+      "file": "vendor/ptilo/flutter/lib/features/detail/ptilo_novel_external_open.dart",
+      "id": "_PtiloNovelExternalOpenButtonState.build/root:PopupMenuButton[0]/child:IgnorePointer[0]/child:VenireShapedButton[0]",
+      "sourceLine": 436,
+      "target": "nsh/packages/venire-ui/src/components/detail/ptilo_novel_external_open.gen.tsx",
+      "targetLine": 64,
+      "parent": "_PtiloNovelExternalOpenButtonState.build/root:PopupMenuButton[0]/child:IgnorePointer[0]",
+      "slot": "child",
+      "guards": [],
+      "symbol": "package:venire_shapes/src/venire_shaped_widgets.dart#VenireShapedButton#new",
+      "status": "unresolved",
+      "issues": [
+        "widget:VenireShapedButton",
+        "arg:surface",
+        "arg:salt",
+        "arg:size",
+        "arg:tooltip",
+        "arg:backgroundColor",
+        "arg:foregroundColor",
+        "callback:onPressed",
+        "slot:icon"
+      ],
+      "expectedTsx": "<Button testID=\"ptilo_novel_external_open_btn\" disabled={isDisabled()} busy={busy()} tooltip={<Tooltip><Text>使用系统默认或指定程序打开</Text></Tooltip>} />"
+    }
+  ]
+}

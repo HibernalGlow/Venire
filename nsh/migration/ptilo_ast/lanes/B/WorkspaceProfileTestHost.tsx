@@ -56,6 +56,8 @@ function WorkspaceProfileTestHost() {
   setColorScheme("light");
   const scheme = () => getDetailScheme(colorScheme() === "dark", "energy");
   const emptyManga = signal(false);
+  const singleManga = signal(false);
+  const invalidSeriesId = signal(false);
   const remoteError = signal<string | null>(null);
   const nullProfile = signal(false);
   const liveBackend = signal(true);
@@ -77,6 +79,12 @@ function WorkspaceProfileTestHost() {
       <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 4 }}>
         <View role="button" testID="toggle_manga_empty" onPress={() => emptyManga.set(!emptyManga())}>
           <Text style={{ color: scheme().onSurface }}>mangaEmpty</Text>
+        </View>
+        <View role="button" testID="toggle_single_manga" onPress={() => singleManga.set(!singleManga())}>
+          <Text style={{ color: scheme().onSurface }}>singleManga</Text>
+        </View>
+        <View role="button" testID="toggle_invalid_series_id" onPress={() => invalidSeriesId.set(!invalidSeriesId())}>
+          <Text style={{ color: scheme().onSurface }}>invalidSid</Text>
         </View>
         <View role="button" testID="toggle_remote_error" onPress={() => remoteError.set(remoteError() ? null : "超时")}>
           <Text style={{ color: scheme().onSurface }}>remoteErr</Text>
@@ -105,11 +113,11 @@ function WorkspaceProfileTestHost() {
       <PtiloMangaSeriesWorkspaceHost
         scheme={scheme}
         seriesTitle={() => "海风连载"}
-        seriesId={() => "42"}
+        seriesId={() => (invalidSeriesId() ? "bad" : "42")}
         artistId={() => (canOpenArtist() ? "artist:99" : "")}
         authorName={() => "漫画画师"}
         currentArtworkId={() => "5001"}
-        initialWorks={() => (emptyManga() ? [] : EPISODES)}
+        initialWorks={() => (emptyManga() ? [] : singleManga() ? EPISODES.slice(0, 1) : EPISODES)}
         remoteError={remoteError}
         onOpenWork={(w, opts) => workLog.set(`${w.id}:${opts.preferReader ? "reader" : "detail"}`)}
         onHandoffWorks={(p) => handoffLog.set(`${p.title}:${p.items.map((i) => i.id).join(",")}`)}

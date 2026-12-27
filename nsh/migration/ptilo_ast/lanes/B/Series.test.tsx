@@ -165,6 +165,28 @@ test("novel and manga series shelves handle single-shot callbacks, empty hide, a
   await app.press("id:ptilo_artist_manga_series_0");
   expect(app.texts("id:manga_log")).toEqual(["海风连载:2"]);
 
+  // Manga series with totalPages=0 omits "0P"
+  expect(app.shows("0P")).toBe(false);
+
+  // Single novel series switches label to "合并下载" and mode to "merge"
+  await app.press("id:toggle_single_novel");
+  await app.waitFor("合并下载");
+  await app.press("id:ptilo_artist_cross_series_download_btn");
+  expect(app.texts("id:merge_log")).toEqual(["merge:2:10"]);
+
+  // Disabled gates block merge and manga card buttons
+  await app.press("id:toggle_merge_disabled");
+  expect(app.accessibility("id:ptilo_artist_cross_series_download_btn")?.disabled).toBe(true);
+  await app.press("id:toggle_manga_disabled");
+  expect(app.accessibility("id:ptilo_artist_manga_series_0")?.disabled).toBe(true);
+
+  // Light <-> Dark theme updates section titles reactively
+  const novelLight = app.spanStyle("text:小说系列").color;
+  const mangaLight = app.spanStyle("text:漫画系列").color;
+  await app.keyboard.press("t");
+  expect(app.spanStyle("text:小说系列").color).not.toBe(novelLight);
+  expect(app.spanStyle("text:漫画系列").color).not.toBe(mangaLight);
+
   // Empty mode hides both shelves
   await app.press("id:toggle_empty");
   expect(app.shows("小说系列")).toBe(false);
