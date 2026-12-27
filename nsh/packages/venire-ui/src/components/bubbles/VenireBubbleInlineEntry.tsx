@@ -5,7 +5,7 @@
  *
  * Supports:
  * - Expanded row: radius `selected ? 12 : 999`, opaque/translucent fill,
- *   `1px primary@0.35` selected border, `30px` avatar, title+subtitle, `48x48` close button
+ *   `1px primary@0.35` selected border, `30px` avatar, title+subtitle, `24x24` close button
  * - Collapsed item: `44x44` container, centered `38px` avatar, bottom-right `tertiary` count pill badge
  */
 
@@ -58,7 +58,7 @@ export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
               const t = selT();
               if (translucent) {
                 const base = s.isDark ? "rgba(242,243,245,0.06)" : "rgba(24,26,31,0.04)";
-                const sel = s.isDark ? "rgba(242,243,245,0.22)" : "rgba(24,26,31,0.14)";
+                const sel = hexWithAlpha(s.primary, s.isDark ? 0.22 : 0.14);
                 return t >= 0.5 ? sel : base;
               }
               return lerpHex(s.surfaceContainerHigh, s.primaryContainer, t);
@@ -81,9 +81,14 @@ export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
           <View class="flex-1 ml-[8px] min-w-0">
             <Text
               class={`text-[12px] leading-[14px] truncate ${
-                selT() >= 0.5 ? "font-semibold" : "font-medium"
+                selT() >= 0.5 ? "font-bold" : "font-semibold"
               }`}
-              style={{ color: getEnergyBubbleScheme(props.isDark()).onSurface }}
+              style={{
+                color: (() => {
+                  const s = getEnergyBubbleScheme(props.isDark());
+                  return selT() >= 0.5 ? s.onPrimaryContainer : s.onSurface;
+                })(),
+              }}
             >
               {item.displayTitle}
             </Text>
@@ -99,11 +104,11 @@ export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
           <View
             role="button"
             onPress={() => onDismiss(item.workspaceId)}
-            class="w-[48px] h-[48px] items-center justify-center rounded-full"
+            class="w-[24px] h-[24px] items-center justify-center rounded-full"
           >
             <VenireGlyph
               name="close"
-              size={14}
+              size={15}
               color={() => getEnergyBubbleScheme(props.isDark()).onSurfaceVariant}
             />
           </View>

@@ -75,7 +75,7 @@ export function VenireSidebarWorkspaceBubbles(
 
       {/* Expanded header: title + overflow expand pill */}
       {props.sidebarExpanded() ? (
-        <View class="flex-row items-center justify-between pl-[4px] pr-[4px] pb-[7px]">
+        <View class="flex-row items-center justify-between pl-[4px] pr-[4px] pb-[6px]">
           <Text
             class="text-[11px] leading-[16px] font-semibold truncate"
             style={{ color: getEnergyBubbleScheme(props.isDark()).onSurfaceVariant }}
