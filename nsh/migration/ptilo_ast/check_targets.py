@@ -10,7 +10,7 @@ here = Path(__file__).resolve().parent
 out = here / "out"
 lookup = defaultdict(dict)
 groups = {
-    "A": {"settings"}, "B": {"detail"}, "C": {"discover"}, "D": {"search_workspace"},
+    "A": {"settings"}, "M-detail": {"detail"}, "C": {"discover"}, "D": {"search_workspace"},
     "E": {"library", "me"}, "F": {"dialogs", "reactions"},
     "G": {"downloads", "quick_review", "web_media", "gesture"}, "H": {"x", "telegram"},
     "M": {"reader", "shell", "workspace", "core", "i18n", "app"},

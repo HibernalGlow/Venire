@@ -22,15 +22,15 @@ PY
 
 ## 可直接复制给各组的提示词
 
-每段独立使用，组号决定权限、验收和交接范围。A–H 的目录相对 nsh/packages/venire-ui/src/components。
+每段独立使用，组号决定权限、验收和交接范围。A、C–H 的目录相对 nsh/packages/venire-ui/src/components。
 
 ### A 设置 · 75 文件
 
 > 在 Venire 按 ptilo-flutter-to-nsh-ast 技能和 nsh/migration/ptilo_ast/AGENT_TASKS.md 的 A 组规则迁移 settings。先做设置项标题、说明、枚举选择与开关的叶组件。以 ptilo_cards_setting_controls.dart 为起点，对照 Dart 默认值、禁用状态和单次回调。持久化须回读确认，缺接口交给主负责人。按下方公共要求交接。
 
-### B 独立详情与工作区 · 原索引 58 文件，按上方筛选
+### M-detail 图片详情 · 58 文件，主负责人保留
 
-> 在 Venire 按 ptilo-flutter-to-nsh-ast 技能及 nsh/migration/ptilo_ast/AGENT_TASKS.md 的 B 组筛选代码，仅迁移独立的小说、漫画系列、直播及画师工作区候选。先做小说外部打开和小说系列，核对空值、禁用和单次回调。逐项核实调用方，图片详情完整调用链和共享依赖一律跳过。按公共要求交接。
+原 B 组暂停派发。主负责人维护 detail 及其子目录、共享 venire_side_detail 的图片画布与缩略条、详情数据、翻页和阅读器交接。其他组通过作品身份进入详情，保留入口回调；不要修改详情实现或工作台。与 M 组共 113 个文件，其余 249 个文件可分派。
 
 ### C 发现 · 31 文件
 

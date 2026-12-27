@@ -9,7 +9,7 @@ description: 在 Venire 将 Ptilo Flutter 组件或页面按 Dart Analyzer 解�
 
 ## 1. 选出可验证的最小单元
 
-先查 nsh/migration/ptilo_ast/AGENT_TASKS.md，按 out/agent-files.json 分组。共享工作树中，分组 Agent 只读索引，主负责人统一生成。每个含 Widget 的 Dart 对应一个同名 .gen.tsx。Tree_ 函数用于检查结构，Scope 提供未绑定动态值和分支。严格实现额外生成类名 .gen.tsx，业务入口只接有行为证据的组件。
+先查 nsh/migration/ptilo_ast/AGENT_TASKS.md，按 out/agent-files.json 分组。共享工作树中，分组 Agent 只读索引，主负责人统一生成。M-detail 由主负责人独占，原 B 组暂停派发。每个含 Widget 的 Dart 对应一个同名 .gen.tsx。Tree_ 函数用于检查结构，Scope 提供未绑定动态值和分支。严格实现额外生成类名 .gen.tsx，业务入口只接有行为证据的组件。
 
 先读原类、build、调用者、测试与共享主题。在父页面确认实际传入的枚举值、图标、空值、回调和 Key。沿父子依赖从叶组件向页面推进。搜索示例取自 ptilo_search_grouping_widgets.dart，分类和时间线互斥规则在 ptilo_search_board_widgets.dart。置顶持久化由上层控制器负责，预览计数仅检查回调次数。
 
