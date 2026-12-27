@@ -1,7 +1,7 @@
 ---
 id: NSH-13
 title: '[迁移设置] 以当前 ~/.freya/ 数据目录默认设置作为新迁移的全部默认设置'
-status: To Do
+status: In Progress
 assignee:
   - '@coordinator'
 created_date: '2026-12-27T14:32:28Z'
@@ -22,6 +22,8 @@ ordinal: 13000
 workflow_history:
   - at: '2026-12-27T14:32:28Z'
     status: To Do
+  - at: '2026-12-27T14:53:00Z'
+    status: In Progress
 ---
 
 ## Description
