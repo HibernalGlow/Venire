@@ -58,7 +58,7 @@ bash tools/skwir/engine_smoke.sh "$lib" --exit-live
 
 ## 同步与发布
 
-1. 在 fork 的 `venire` 分支合并 skwir-org/skwir 上游更新。记录 `fork.lock` 中的上游提交 `upstream`。文件对照见 [迁移记录](../../openspec/changes/migrate-skwir-to-fork/migration.md)。
+1. 在 fork 的 `venire` 分支合并 skwir-org/skwir 上游更新。记录 `fork.lock` 中的上游提交 `upstream`。文件对照见 [迁移记录](../../backlog/archive/openspec-changes/migrate-skwir-to-fork/migration.md)。
 2. Ptilo 字典业务在 Ptilo 维护。更新依赖时，从 `rust/crates/ptilo-dictionary/src` 整体刷新 fork 的 `crates/ptilo-dictionary/src`，比对目录与 LICENSE，复核依赖和 Cargo.lock，运行字典及查询测试。保留 GPL-3.0-or-later 声明。发布前确认共享代码可随 fork 分发。
 3. `--tree` 使用临时索引计算工作树 ID，包含未忽略的新文件。验证改动后，先在获得授权时提交并发布子仓。核对已发布的 `git rev-parse HEAD 'HEAD^{tree}'`。将两个值分别写入 Venire 的 `fork.lock` 的 `commit` 和 `tree`、Wulfperl 的 `UPSTREAM_PROVENANCE.json` 的 `submodule_commit` 和 `fork_tree`，同步 gitlink。仅更新本地锁不能使新版本在 CI 可用。
 4. 从 Venire 运行 `CI=true SKWIR_SOURCE= python3 tools/skwir/prepare.py --check`，用空缓存确认发布版本可拉取，再发布两侧父仓。回退时同步恢复双方锁定的已发布版本。
