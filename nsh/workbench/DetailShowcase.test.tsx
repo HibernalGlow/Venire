@@ -14,27 +14,29 @@ async function shot(
   }
 }
 
-test("PtiloImageDetailPage renders Energy Dark/Light & heart bounce (390x844)", async () => {
+test("DetailShowcase matches REAL venire_bento_detail baseline (Dark/Light, 390x827)", async () => {
   const app = await open("./DetailShowcase.tsx", {
     platform: "macos",
     width: 390,
-    height: 844,
+    height: 827,
   });
 
   const texts = app.texts();
   expect(texts).toContain("作品详情");
   expect(texts).toContain("晨雾中的白面鸮与玻璃花房");
   expect(texts).toContain("白面鸮工房");
-  expect(texts).toContain("标签");
+  expect(texts).toContain("Pixiv");
+  expect(texts).toContain("作品标签");
   expect(texts).toContain("作品信息");
   expect(texts).toContain("简介与评论");
+  expect(texts).toContain("收起");
   expect(texts).toContain("收起详情");
 
-  await shot(app, "../migration/screenshots/nsh_latest/ptilo_detail_energy_dark.png");
+  await shot(app, "../migration/screenshots/nsh_latest/ptilo_detail_real_nsh_dark.png");
 
   await app.press("NEXT_STATE");
-  await shot(app, "../migration/screenshots/nsh_latest/ptilo_detail_energy_light.png");
+  await shot(app, "../migration/screenshots/nsh_latest/ptilo_detail_real_nsh_light.png");
 
   await app.press("NEXT_STATE");
-  await shot(app, "../migration/screenshots/nsh_latest/ptilo_detail_heart_bounce.png");
+  await shot(app, "../migration/screenshots/nsh_latest/ptilo_detail_full_page_dark.png");
 });

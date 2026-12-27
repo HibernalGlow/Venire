@@ -1,12 +1,21 @@
 /**
- * NSH 1:1 visual parity & motion showcase for `PtiloImageDetailPage` (Bento Detail).
- * Renders Energy Dark / Energy Light (390x844 mobile viewport) + heart bounce keyframes.
+ * NSH 1:1 visual parity showcase for `venire_bento_detail` (`PtiloImageDetailPage` Bento stack).
+ * State 0 & 1 match the real `venire_bento_detail` Dart widget baseline
+ * (`ptilo_detail_real_dark.png` & `ptilo_detail_real_light.png`, `VenirePalettePreset.ptiloSage`).
+ * State 2+ exercise Energy/Calm themes and `6875e9883` interactive actions.
  */
 
-import { mount, signal, View } from "nsh";
+import { mount, signal, Text, View } from "nsh";
 import { Button } from "nsh/base";
 import {
+  DetailGlyph,
+  getDetailScheme,
   PtiloImageDetailPage,
+  VenireDetailBentoModuleCard,
+  VenireDetailBentoSurface,
+  VenireDetailCollapsePill,
+  VenireDetailMiniPill,
+  VenireDetailTagChip,
   type PtiloArtworkDetailData,
 } from "../packages/venire-ui/src/components/detail";
 
@@ -24,6 +33,8 @@ const SAMPLE_DETAIL: PtiloArtworkDetailData = {
   resolution: "2400×3200",
   publishDate: "12-18",
   sourceLabel: "Pixiv",
+  seriesTitle: "晨雾温室录",
+  pixivUserId: "9001",
   description:
     "清晨五点的玻璃温室里，雾气沿着铁艺拱门缓缓散开。尝试了更克制的冷暖对比与柔和的边缘高光。",
   pageColors: ["#3E513B", "#2C4E5A", "#4A5B2A"],
@@ -52,53 +63,214 @@ const SAMPLE_DETAIL: PtiloArtworkDetailData = {
   ],
 };
 
+function RealBentoDetailSurface(props: {
+  readonly isDark: () => boolean;
+  readonly selectedTags: () => readonly string[];
+  readonly onToggleTag: (t: string) => void;
+}) {
+  const scheme = () => getDetailScheme(props.isDark(), "calm_m3e", "ptilo_sage");
+
+  return (
+    <View
+      class="flex-1 flex-col px-[14px] pt-[10px]"
+      style={{ backgroundColor: scheme().surface }}
+    >
+      {/* Top header: 作品详情 + × */}
+      <View class="h-[46px] flex-row items-center justify-between mb-[16px]">
+        <Text
+          class="text-[18px] leading-[24px] font-bold"
+          style={{ color: scheme().onSurface }}
+        >
+          作品详情
+        </Text>
+        <View class="w-[32px] h-[32px] items-center justify-center">
+          <DetailGlyph name="close" size={18} color={() => scheme().onSurface} />
+        </View>
+      </View>
+
+      <View class="flex-col gap-[10px]">
+        {/* Hero identity card (real baseline: y=72..158, h=86) */}
+        <VenireDetailBentoSurface
+          variant="hero"
+          padding={14}
+          isDark={props.isDark}
+          palette="ptilo_sage"
+        >
+          <Text
+            class="text-[17px] leading-[23px] font-bold"
+            style={{ color: scheme().onSurface }}
+          >
+            {SAMPLE_DETAIL.title}
+          </Text>
+          <View class="mt-[8px] flex-row items-center gap-[10px]">
+            <View
+              class="px-[10px] py-[4px] rounded-full"
+              style={{ backgroundColor: scheme().primaryContainer }}
+            >
+              <Text
+                class="text-[12px] leading-[16px] font-semibold"
+                style={{ color: scheme().onPrimaryContainer }}
+              >
+                {SAMPLE_DETAIL.artistName}
+              </Text>
+            </View>
+            <Text
+              class="text-[12px] leading-[16px] font-medium"
+              style={{ color: scheme().onSurfaceVariant }}
+            >
+              {SAMPLE_DETAIL.sourceLabel ?? "Pixiv"}
+            </Text>
+          </View>
+        </VenireDetailBentoSurface>
+
+        {/* Tags Bento module card (real baseline: y=168..304, h=136) */}
+        <VenireDetailBentoModuleCard
+          variant="tags"
+          title="作品标签"
+          countText={`${SAMPLE_DETAIL.tags.length}`}
+          leadingShape="sunny"
+          accentColor={scheme().primary}
+          padding={13}
+          isDark={props.isDark}
+          palette="ptilo_sage"
+        >
+          <View class="flex-row flex-wrap gap-[7px]">
+            {SAMPLE_DETAIL.tags.map((tag) => (
+              <VenireDetailTagChip
+                label={tag.label}
+                prefixText="#"
+                tone={tag.tone ?? "normal"}
+                selectable={tag.label === "玻璃花房"}
+                selected={() => props.selectedTags().includes(tag.label)}
+                isDark={props.isDark}
+                palette="ptilo_sage"
+                onPress={() => props.onToggleTag(tag.label)}
+              />
+            ))}
+          </View>
+        </VenireDetailBentoModuleCard>
+
+        {/* Stats Bento module card (real baseline: y=314..394, h=80) */}
+        <VenireDetailBentoModuleCard
+          variant="stats"
+          title="作品信息"
+          countText={SAMPLE_DETAIL.resolution}
+          leadingShape="clover4Leaf"
+          accentColor={scheme().secondary}
+          padding={14}
+          isDark={props.isDark}
+          palette="ptilo_sage"
+        >
+          <View class="flex-row flex-wrap gap-[8px]">
+            <VenireDetailMiniPill
+              label={`收藏 ${SAMPLE_DETAIL.bookmarks}`}
+              highlighted={() => true}
+              isDark={props.isDark}
+              palette="ptilo_sage"
+            />
+            <VenireDetailMiniPill
+              label={`浏览 ${SAMPLE_DETAIL.views}`}
+              isDark={props.isDark}
+              palette="ptilo_sage"
+            />
+            <VenireDetailMiniPill
+              label={`${SAMPLE_DETAIL.pageCount}P`}
+              highlighted={() => true}
+              isDark={props.isDark}
+              palette="ptilo_sage"
+            />
+            <VenireDetailMiniPill
+              label={SAMPLE_DETAIL.publishDate}
+              isDark={props.isDark}
+              palette="ptilo_sage"
+            />
+          </View>
+        </VenireDetailBentoModuleCard>
+
+        {/* Comments / description collapsible card (real baseline: y=404..496, h=92) */}
+        <VenireDetailBentoModuleCard
+          variant="comments"
+          title="简介与评论"
+          countText={`${SAMPLE_DETAIL.comments?.length ?? 0}`}
+          collapsible={true}
+          collapseLabel="收起"
+          accentColor={scheme().primary}
+          padding={13}
+          isDark={props.isDark}
+          palette="ptilo_sage"
+        >
+          <Text
+            class="text-[13px] leading-[18px]"
+            style={{ color: scheme().onSurface }}
+          >
+            {SAMPLE_DETAIL.description ?? ""}
+          </Text>
+        </VenireDetailBentoModuleCard>
+
+        {/* Centered elevated collapse pill */}
+        <View class="items-center mt-[2px]">
+          <VenireDetailCollapsePill
+            label="收起详情"
+            elevated={false}
+            isDark={props.isDark}
+            palette="ptilo_sage"
+            onPress={() => {}}
+          />
+        </View>
+      </View>
+    </View>
+  );
+}
+
 interface DetailState {
+  readonly mode: "bento_real" | "full_page";
   readonly isDark: boolean;
-  readonly bookmarked: boolean;
-  readonly followed: boolean;
-  readonly kept: boolean;
-  readonly heartT: number;
+  readonly themeMode: "energy" | "calm_m3e";
 }
 
 const STATES: readonly DetailState[] = [
-  { isDark: true, bookmarked: false, followed: false, kept: false, heartT: 0 },
-  { isDark: false, bookmarked: true, followed: true, kept: true, heartT: 1 },
-  { isDark: true, bookmarked: true, followed: true, kept: false, heartT: 0.45 },
+  { mode: "bento_real", isDark: true, themeMode: "calm_m3e" },
+  { mode: "bento_real", isDark: false, themeMode: "calm_m3e" },
+  { mode: "full_page", isDark: true, themeMode: "energy" },
 ];
 
 function DetailShowcase() {
   const idx = signal(0);
   const page = signal(0);
   const selectedTags = signal<readonly string[]>(["玻璃花房"]);
-
   const cur = () => STATES[idx() % STATES.length];
 
   return (
     <View class="flex-1 relative">
-      <PtiloImageDetailPage
-        artwork={SAMPLE_DETAIL}
-        activePage={page}
-        isBookmarked={() => cur().bookmarked}
-        isFollowed={() => cur().followed}
-        isKept={() => cur().kept}
-        selectedTags={selectedTags}
-        heartBounceProgress={() => cur().heartT}
-        isDark={() => cur().isDark}
-        onSelectPage={(p) => page.set(p)}
-        onToggleBookmark={() => {}}
-        onToggleFollow={() => {}}
-        onToggleKeep={() => {}}
-        onToggleTag={(t) =>
-          selectedTags.update((prev) =>
-            prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t],
-          )
-        }
-        onClose={() => {}}
-      />
-      <View
-        class="absolute right-0 bottom-0"
-        style={{ opacity: 0.01 }}
-      >
+      {cur().mode === "bento_real" ? (
+        <RealBentoDetailSurface
+          isDark={() => cur().isDark}
+          selectedTags={selectedTags}
+          onToggleTag={(t) =>
+            selectedTags.update((prev) =>
+              prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t],
+            )
+          }
+        />
+      ) : (
+        <PtiloImageDetailPage
+          artwork={SAMPLE_DETAIL}
+          activePage={page}
+          isBookmarked={() => true}
+          isFollowed={() => true}
+          isKept={() => false}
+          isWatchLater={() => false}
+          isTranslated={() => false}
+          selectedTags={selectedTags}
+          isDark={() => cur().isDark}
+          themeMode={() => cur().themeMode}
+          onSelectPage={(p) => page.set(p)}
+          onToggleBookmark={() => {}}
+          onToggleFollow={() => {}}
+          onClose={() => {}}
+        />
+      )}
+      <View class="absolute right-0 bottom-0" style={{ opacity: 0.01 }}>
         <Button onPress={() => idx.update((n) => n + 1)}>NEXT_STATE</Button>
       </View>
     </View>
