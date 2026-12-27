@@ -8,7 +8,7 @@ typedef RuleFn = RuleEmission Function(String sourceFile, IrRow ir, String sourc
 void main(List<String> args) {
   final writeExpected = args.contains('--write-expected');
   final rulesDir = File.fromUri(Platform.script).parent;
-  final repoRoot = rulesDir.parent.parent.parent.parent.parent;
+  final repoRoot = rulesDir.parent.parent.parent.parent.parent.parent;
   final samplesDir = Directory('${rulesDir.path}/samples');
 
   final cases = <String, RuleFn>{
