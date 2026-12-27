@@ -1,11 +1,7 @@
 /**
  * 1:1 ports of the 4 control widgets in `ptilo_me_control_widgets.dart`
- * plus the `settings:frequent` composable board slot seen in the user's `~/.Freya`:
- * - `MeCardStyleWidget` (`me_card_style`)
- * - `MeAppearanceWidget` (`me_appearance`)
- * - `MeDockNavWidget` (`me_dock_nav`)
- * - `MeSystemQuickWidget` (`me_system_quick`)
- * - `MeFrequentSettingsWidget` (`settings:frequent`)
+ * plus the `settings:frequent` composable board slot verified against
+ * `flutter_latest/ptilo/desktop/tab-me.png`.
  */
 
 import { Canvas, Text, View } from "nsh";
@@ -13,9 +9,7 @@ import { getShapeParams } from "./me_freya_board";
 import { drawMeOrganicBlob, getMeScheme } from "./me_tokens";
 import type { MeWidgetBaseProps } from "./PtiloMeContentWidgets";
 import {
-  MeMiniToggle,
   MeSegmentedGroup,
-  MeSelectablePill,
   PtiloMeWidgetCardShell,
   resolveMeAccent,
 } from "./PtiloMeWidgetShell";
@@ -68,11 +62,11 @@ export function MeCardStyleWidget(props: MeWidgetBaseProps) {
   );
 }
 
-/** 4. 外观与主题小组件 (`me_appearance`, 2×1 in user's `~/.Freya`). */
+/** 4. 外观与主题小组件 (`me_appearance`, 2×1 `tinted` in user's `~/.Freya`). */
 export function MeAppearanceWidget(props: MeWidgetBaseProps) {
+  const s = () => getMeScheme(props.isDark());
   const accent = () => resolveMeAccent("primary", props.isDark());
   const shape = () => getShapeParams(props.placement.shapeToken);
-  const compactHeight = () => props.placement.customHeightDp <= 128;
 
   return (
     <PtiloMeWidgetCardShell
@@ -86,20 +80,20 @@ export function MeAppearanceWidget(props: MeWidgetBaseProps) {
       height={props.placement.customHeightDp}
     >
       <View class="flex-row items-center gap-[8px]">
-        <View class="w-[24px] h-[24px] items-center justify-center relative">
+        <View class="w-[26px] h-[26px] items-center justify-center relative">
           <Canvas
-            class="absolute left-0 top-0 w-[24px] h-[24px]"
+            class="absolute left-0 top-0 w-[26px] h-[26px]"
             draw={(cx, sz) => {
               const p = shape();
-              drawMeOrganicBlob(cx, sz.width / 2, sz.height / 2, 11.5, p.lobes, p.amplitude, p.rotationRad);
+              drawMeOrganicBlob(cx, sz.width / 2, sz.height / 2, 12.5, p.lobes, p.amplitude, p.rotationRad);
               cx.fillStyle = accent().bg;
               cx.fill();
             }}
           />
-          <View class="w-[6px] h-[6px] rounded-full" style={{ backgroundColor: accent().fg }} />
+          <View class="w-[7px] h-[7px] rounded-full" style={{ backgroundColor: accent().fg }} />
         </View>
-        <Text class="text-[12px] leading-[16px] font-black truncate" style={{ color: accent().onContainer }}>
-          Venire EnergyUI
+        <Text class="text-[13px] leading-[17px] font-black truncate" style={{ color: accent().onContainer }}>
+          Follow system
         </Text>
       </View>
 
@@ -107,24 +101,22 @@ export function MeAppearanceWidget(props: MeWidgetBaseProps) {
         selected={props.isDark() ? "dark" : "light"}
         isDark={props.isDark}
         options={[
-          { value: "system", label: "自动" },
+          { value: "system", label: "自动选择" },
           { value: "light", label: "浅色" },
           { value: "dark", label: "深色" },
         ]}
       />
 
-      {!compactHeight() ? (
-        <View class="flex-row gap-[5px]">
-          <MeSelectablePill text="苔青" dotColor="#4F7A5A" selected={false} isDark={props.isDark} />
-          <MeSelectablePill text="抚云" dotColor="#2B7CE9" selected={false} isDark={props.isDark} />
-          <MeSelectablePill text="Energy" dotColor="#3186FF" selected isDark={props.isDark} />
-        </View>
-      ) : null}
+      <View class="flex-row justify-end">
+        <Text class="text-[10px] leading-[12px]" style={{ color: s().onSurfaceVariant }}>
+          在主题设置中可跟随系统配色
+        </Text>
+      </View>
     </PtiloMeWidgetCardShell>
   );
 }
 
-/** 5. Dock 与导航小组件 (`me_dock_nav`, 1×1 in user's `~/.Freya`). */
+/** 5. Dock 与导航小组件 (`me_dock_nav`, 1×1 `card` `ambient` `softBoom`). */
 export function MeDockNavWidget(props: MeWidgetBaseProps) {
   const accent = () => resolveMeAccent("tertiary", props.isDark());
   const shape = () => getShapeParams(props.placement.shapeToken);
@@ -132,7 +124,7 @@ export function MeDockNavWidget(props: MeWidgetBaseProps) {
   return (
     <PtiloMeWidgetCardShell
       id={props.placement.id}
-      title="Dock 导航"
+      title="Dock 与导航"
       accentRole="tertiary"
       surfaceStyle={props.placement.surfaceStyle}
       chromeMode={props.placement.chromeMode}
@@ -140,21 +132,21 @@ export function MeDockNavWidget(props: MeWidgetBaseProps) {
       isDark={props.isDark}
       height={props.placement.customHeightDp}
     >
-      <View class="flex-row items-center gap-[6px]">
-        <View class="w-[24px] h-[24px] items-center justify-center relative">
+      <View class="flex-row items-center gap-[8px]">
+        <View class="w-[28px] h-[28px] items-center justify-center relative">
           <Canvas
-            class="absolute left-0 top-0 w-[24px] h-[24px]"
+            class="absolute left-0 top-0 w-[28px] h-[28px]"
             draw={(cx, sz) => {
               const p = shape();
-              drawMeOrganicBlob(cx, sz.width / 2, sz.height / 2, 11.5, p.lobes, p.amplitude, p.rotationRad);
+              drawMeOrganicBlob(cx, sz.width / 2, sz.height / 2, 13.5, p.lobes, p.amplitude, p.rotationRad);
               cx.fillStyle = accent().bg;
               cx.fill();
             }}
           />
-          <View class="w-[7px] h-[7px] rounded-[2px]" style={{ backgroundColor: accent().fg }} />
+          <View class="w-[8px] h-[8px] rounded-[2px]" style={{ backgroundColor: accent().fg }} />
         </View>
-        <Text class="text-[12px] leading-[16px] font-extrabold truncate" style={{ color: accent().onContainer }}>
-          Dock 导航
+        <Text class="text-[13px] leading-[17px] font-extrabold truncate" style={{ color: accent().onContainer }}>
+          Dock 与导航 · 收起
         </Text>
       </View>
 
@@ -162,13 +154,11 @@ export function MeDockNavWidget(props: MeWidgetBaseProps) {
         selected="always"
         isDark={props.isDark}
         options={[
-          { value: "always", label: "始终" },
-          { value: "selected", label: "选中" },
-          { value: "none", label: "图标" },
+          { value: "always", label: "始终显示" },
+          { value: "selected", label: "仅选中" },
+          { value: "none", label: "纯图标" },
         ]}
       />
-
-      <MeMiniToggle label="展开标签" checked isDark={props.isDark} />
     </PtiloMeWidgetCardShell>
   );
 }
@@ -221,14 +211,22 @@ export function MeSystemQuickWidget(props: MeWidgetBaseProps) {
   );
 }
 
-/** Composable setting slot (`settings:frequent`) present in the user's real `~/.Freya` board. */
+const FREQUENT_SETTINGS_ROWS = [
+  { label: "画框信息栏与质感", count: "11×" },
+  { label: "流式布局与交互 · 组件设置", count: "10×" },
+  { label: "推荐画师作品数", count: "8×" },
+] as const;
+
+/** Composable setting slot (`settings:frequent`) verified against `desktop/tab-me.png`. */
 export function MeFrequentSettingsWidget(props: MeWidgetBaseProps) {
+  const s = () => getMeScheme(props.isDark());
   return (
     <PtiloMeWidgetCardShell
       id={props.placement.id}
-      title="常用设置"
-      subtitle="快捷开关"
-      accentRole="neutral"
+      title="最常使用设置"
+      subtitle="按本机修改频次排序"
+      showChevron
+      accentRole="tertiary"
       surfaceStyle={props.placement.surfaceStyle}
       chromeMode={props.placement.chromeMode}
       shapeToken={props.placement.shapeToken}
@@ -236,8 +234,16 @@ export function MeFrequentSettingsWidget(props: MeWidgetBaseProps) {
       height={props.placement.customHeightDp}
     >
       <View class="flex-col gap-[6px]">
-        <MeMiniToggle label="自动刷新" checked isDark={props.isDark} />
-        <MeMiniToggle label="合并单图" checked isDark={props.isDark} />
+        {FREQUENT_SETTINGS_ROWS.map((row) => (
+          <View class="flex-row items-center justify-between gap-[6px]">
+            <Text class="flex-1 text-[11px] leading-[14px] font-medium truncate" style={{ color: s().onSurface }}>
+              {row.label}
+            </Text>
+            <Text class="text-[10px] leading-[14px] font-semibold" style={{ color: s().onSurfaceVariant }}>
+              {row.count}
+            </Text>
+          </View>
+        ))}
       </View>
     </PtiloMeWidgetCardShell>
   );

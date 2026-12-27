@@ -1,7 +1,10 @@
 /**
  * Full `PtiloMePage` composition in NSH (`vendor/ptilo/flutter/lib/features/me/ptilo_me_page.dart`),
- * populated with all 9 workbench widgets + `settings:frequent` slot and ordered/styled
- * by the user's real local `~/.Freya/projects/ptilo/database/ptilo_rust.db` `mePlacements`.
+ * grounded 1:1 in the real Flutter live captures:
+ * - `nsh/migration/screenshots/flutter_latest/ptilo/desktop/tab-me.png`
+ * - `nsh/migration/screenshots/flutter_latest/ptilo/mobile/tab-me.png`
+ * and ordered/styled by the user's real `~/.Freya/projects/ptilo/database/ptilo_rust.db`
+ * (`ptiloSage` Material 3 Expressive dark + `widgetBoards.me.items`).
  */
 
 import { Canvas, mount, signal, Text, View } from "nsh";
@@ -37,14 +40,14 @@ const PIXIV_PROFILE: PtiloMeAccountProfile = {
   avatarInitial: "白",
 };
 
-const ACTIVE_DOWNLOAD_TASKS: readonly PtiloDownloadTaskSummary[] = [
+const COMPLETED_DOWNLOAD_TASKS: readonly PtiloDownloadTaskSummary[] = [
   {
     taskId: "dl-1",
-    title: "晨雾中的白面鸮与玻璃花房 (3P)",
-    status: "downloading",
-    progress: 0.64,
-    downloadedBytes: Math.round(6.4 * (1 << 20)),
-    totalBytes: 10 * (1 << 20),
+    title: "CCさくらさん",
+    status: "completed",
+    progress: 1.0,
+    downloadedBytes: Math.round(12.4 * (1 << 20)),
+    totalBytes: Math.round(12.4 * (1 << 20)),
     updatedAt: 300,
   },
 ];
@@ -86,8 +89,8 @@ function MeQuickActionTile(props: QuickTileProps) {
         backgroundColor: s().surfaceContainerLow,
         borderRadius: 24,
         borderWidth: 1,
-        borderColor: meHexAlpha(s().outlineVariant, 0.45),
-        paddingHorizontal: props.isPhone() ? 12 : 16,
+        borderColor: meHexAlpha(s().outlineVariant, 0.28),
+        paddingHorizontal: props.isPhone() ? 12 : 18,
         paddingVertical: props.isPhone() ? 10 : 12,
       }}
     >
@@ -169,7 +172,7 @@ function MeDirectEntryTile(props: DirectEntryProps) {
       case "secondary":
         return s().secondaryContainer;
       case "tertiary":
-        return props.isDark() ? "#202430" : "#EAEFF9";
+        return s().tertiaryContainer;
       default:
         return s().surfaceContainerHighest;
     }
@@ -181,12 +184,12 @@ function MeDirectEntryTile(props: DirectEntryProps) {
       case "secondary":
         return s().onSecondaryContainer;
       case "tertiary":
-        return s().tertiary;
+        return s().onTertiaryContainer;
       default:
         return s().onSurfaceVariant;
     }
   };
-  const size = () => (props.isPhone() ? 30 : 32);
+  const size = () => (props.isPhone() ? 30 : 34);
 
   return (
     <View
@@ -194,7 +197,7 @@ function MeDirectEntryTile(props: DirectEntryProps) {
       style={{
         backgroundColor: s().surfaceContainerHigh,
         borderRadius: 18,
-        paddingHorizontal: props.isPhone() ? 10 : 12,
+        paddingHorizontal: props.isPhone() ? 10 : 14,
         paddingVertical: props.isPhone() ? 8 : 10,
       }}
     >
@@ -256,7 +259,7 @@ function MeDirectEntryTile(props: DirectEntryProps) {
         />
       </View>
       <View class="flex-1 flex-col">
-        <Text class="text-[13px] leading-[16px] font-bold truncate" style={{ color: s().onSurface }}>
+        <Text class="text-[13px] leading-[17px] font-bold truncate" style={{ color: s().onSurface }}>
           {props.label}
         </Text>
         <Text class="text-[11px] leading-[14px] font-semibold" style={{ color: s().onSurfaceVariant }}>
@@ -298,46 +301,54 @@ function MeShowcase() {
 
   return (
     <View class="flex-1 relative" style={{ backgroundColor: s().surface }}>
-      <View class="flex-1 flex-col">
+      <View class="flex-1 flex-col items-center">
         <View
-          class="flex-col"
+          class="w-full flex-col"
           style={{
-            paddingHorizontal: cur().isPhone ? 14 : 24,
-            paddingTop: cur().isPhone ? 10 : 14,
-            paddingBottom: 24,
+            maxWidth: cur().isPhone ? 390 : 1120,
+            paddingHorizontal: cur().isPhone ? 14 : 0,
+            paddingTop: cur().isPhone ? 42 : 18,
+            paddingBottom: 16,
             gap: cur().isPhone ? 10 : 12,
           }}
         >
-          {/* Page Title Row */}
-          <View class="flex-row items-center justify-between">
+          {/* Page Title Row (matches PtiloPageBadge overlapping badge + 我的) */}
+          <View
+            class="flex-row items-center justify-between"
+            style={{ height: cur().isPhone ? 38 : 30 }}
+          >
             <View class="flex-row items-center gap-[8px]">
-              <View
-                class="w-[24px] h-[24px] rounded-[8px] items-center justify-center"
-                style={{ backgroundColor: s().primaryContainer }}
-              >
+              <View class="w-[26px] h-[26px] items-center justify-center relative">
                 <Canvas
-                  class="w-[14px] h-[14px]"
+                  class="w-[26px] h-[26px]"
                   draw={(cx, sz) => {
-                    const c = sz.width / 2;
-                    cx.fillStyle = s().onPrimaryContainer;
+                    cx.fillStyle = s().primaryContainer;
                     cx.beginPath();
-                    cx.arc(c, c - 2.6, 2.6, 0, Math.PI * 2);
+                    cx.arc(10, 10, 8, 0, Math.PI * 2);
+                    cx.fill();
+                    cx.fillStyle = s().tertiary;
+                    cx.beginPath();
+                    cx.roundRect(4, 6, 18, 18, 6);
+                    cx.fill();
+                    cx.fillStyle = s().onTertiary;
+                    cx.beginPath();
+                    cx.arc(13, 12.5, 2.5, 0, Math.PI * 2);
                     cx.fill();
                     cx.beginPath();
-                    cx.arc(c, c + 5.8, 4.6, Math.PI * 1.15, Math.PI * 1.85);
+                    cx.arc(13, 20, 4.4, Math.PI * 1.15, Math.PI * 1.85);
                     cx.fill();
                   }}
                 />
               </View>
-              <Text class="text-[20px] leading-[26px] font-extrabold" style={{ color: s().onSurface }}>
+              <Text class="text-[22px] leading-[28px] font-extrabold" style={{ color: s().onSurface }}>
                 我的
               </Text>
             </View>
           </View>
 
-          {/* Hero Row: Desktop 3:1 split / Mobile stacked */}
+          {/* Hero Row: Desktop 3:1 split (142dp) / Mobile stacked */}
           {cur().isPhone ? (
-            <View class="flex-col gap-[8px]">
+            <View class="flex-col gap-[10px]">
               <PtiloMeAccountHeader
                 profile={PIXIV_PROFILE}
                 isPhone={() => true}
@@ -346,7 +357,7 @@ function MeShowcase() {
                 onOpenProfile={() => {}}
                 onOpenSettings={() => {}}
               />
-              <View class="flex-row gap-[8px]">
+              <View class="flex-row gap-[10px]" style={{ height: 58 }}>
                 <MeQuickActionTile label="推荐历史" kind="history" isPhone={() => true} isDark={() => cur().isDark} />
                 <MeQuickActionTile
                   label="设置"
@@ -356,11 +367,13 @@ function MeShowcase() {
                   isDark={() => cur().isDark}
                 />
               </View>
-              <MeQuickActionTile label="收藏相似度" kind="similarity" isPhone={() => true} isDark={() => cur().isDark} />
+              <View class="flex-row" style={{ height: 58 }}>
+                <MeQuickActionTile label="收藏查重" kind="similarity" isPhone={() => true} isDark={() => cur().isDark} />
+              </View>
             </View>
           ) : (
-            <View class="flex-row items-stretch gap-[12px]">
-              <View style={{ flex: 3 }}>
+            <View class="flex-row items-stretch gap-[12px]" style={{ height: 142 }}>
+              <View class="flex-col justify-center" style={{ flex: 3 }}>
                 <PtiloMeAccountHeader
                   profile={PIXIV_PROFILE}
                   isPhone={() => false}
@@ -370,9 +383,9 @@ function MeShowcase() {
                   onOpenSettings={() => {}}
                 />
               </View>
-              <View class="flex-col gap-[8px]" style={{ flex: 1 }}>
+              <View class="flex-col gap-[10px]" style={{ flex: 1 }}>
                 <MeQuickActionTile label="推荐历史" kind="history" isPhone={() => false} isDark={() => cur().isDark} />
-                <MeQuickActionTile label="收藏相似度" kind="similarity" isPhone={() => false} isDark={() => cur().isDark} />
+                <MeQuickActionTile label="收藏查重" kind="similarity" isPhone={() => false} isDark={() => cur().isDark} />
               </View>
             </View>
           )}
@@ -380,143 +393,146 @@ function MeShowcase() {
           {/* _MeDirectEntriesStrip */}
           {cur().isPhone ? (
             <View class="flex-col gap-[8px]">
-              <View class="flex-row gap-[8px]">
-                <MeDirectEntryTile label="收藏" count={128} tone="primary" isPhone={() => true} isDark={() => cur().isDark} />
-                <MeDirectEntryTile label="留存" count={42} tone="secondary" isPhone={() => true} isDark={() => cur().isDark} />
+              <View class="flex-row gap-[8px]" style={{ height: 56 }}>
+                <MeDirectEntryTile label="收藏" count={30} tone="primary" isPhone={() => true} isDark={() => cur().isDark} />
+                <MeDirectEntryTile label="本地留存" count={11} tone="secondary" isPhone={() => true} isDark={() => cur().isDark} />
               </View>
-              <View class="flex-row gap-[8px]">
-                <MeDirectEntryTile label="收件" count={9} tone="tertiary" isPhone={() => true} isDark={() => cur().isDark} />
-                <MeDirectEntryTile label="历史" count={314} tone="muted" isPhone={() => true} isDark={() => cur().isDark} />
+              <View class="flex-row gap-[8px]" style={{ height: 56 }}>
+                <MeDirectEntryTile label="收件" count={0} tone="tertiary" isPhone={() => true} isDark={() => cur().isDark} />
+                <MeDirectEntryTile label="历史" count={187} tone="muted" isPhone={() => true} isDark={() => cur().isDark} />
               </View>
             </View>
           ) : (
-            <View class="flex-row gap-[10px]">
-              <MeDirectEntryTile label="收藏" count={128} tone="primary" isPhone={() => false} isDark={() => cur().isDark} />
-              <MeDirectEntryTile label="留存" count={42} tone="secondary" isPhone={() => false} isDark={() => cur().isDark} />
-              <MeDirectEntryTile label="收件" count={9} tone="tertiary" isPhone={() => false} isDark={() => cur().isDark} />
-              <MeDirectEntryTile label="历史" count={314} tone="muted" isPhone={() => false} isDark={() => cur().isDark} />
+            <View class="flex-row gap-[10px]" style={{ height: 60 }}>
+              <MeDirectEntryTile label="收藏" count={30} tone="primary" isPhone={() => false} isDark={() => cur().isDark} />
+              <MeDirectEntryTile label="本地留存" count={11} tone="secondary" isPhone={() => false} isDark={() => cur().isDark} />
+              <MeDirectEntryTile label="收件" count={0} tone="tertiary" isPhone={() => false} isDark={() => cur().isDark} />
+              <MeDirectEntryTile label="历史" count={187} tone="muted" isPhone={() => false} isDark={() => cur().isDark} />
             </View>
           )}
 
-          {/* VenireWidgetBoardHeader */}
-          <View class="flex-row items-center justify-between pt-[2px]">
-            <Text class="text-[16px] leading-[22px] font-bold" style={{ color: s().onSurface }}>
-              我的工作台
-            </Text>
+          {/* VenireWidgetBoardHeader (accent pill + 我的工作台 + 随机换形 / 定制布局) */}
+          <View
+            class="flex-row items-center justify-between"
+            style={{ height: 32, marginTop: cur().isPhone ? 4 : 6 }}
+          >
+            <View class="flex-row items-center gap-[8px]">
+              <View
+                class="w-[3px] h-[16px] rounded-full"
+                style={{ backgroundColor: s().primary }}
+              />
+              <Text class="text-[16px] leading-[22px] font-extrabold" style={{ color: s().onSurface }}>
+                我的工作台
+              </Text>
+            </View>
             <View class="flex-row items-center gap-[8px]">
               <View
                 role="button"
                 onPress={() => showAll.update((v) => !v)}
-                class="px-[10px] py-[5px] rounded-full"
+                class="px-[12px] py-[6px] rounded-full"
                 style={{ backgroundColor: s().surfaceContainerHigh }}
               >
-                <Text class="text-[11px] leading-[13px] font-semibold" style={{ color: s().onSurfaceVariant }}>
-                  {showAll() ? "全部 9 枚" : "本机默认"}
+                <Text class="text-[12px] leading-[14px] font-semibold" style={{ color: s().onSurface }}>
+                  {showAll() ? "全部 9 枚" : "随机换形"}
                 </Text>
               </View>
-              <View class="px-[12px] py-[5px] rounded-full" style={{ backgroundColor: s().secondaryContainer }}>
-                <Text class="text-[11px] leading-[13px] font-semibold" style={{ color: s().onSecondaryContainer }}>
-                  编辑布局
+              <View
+                class="px-[12px] py-[6px] rounded-full"
+                style={{ backgroundColor: s().surfaceContainerHigh }}
+              >
+                <Text class="text-[12px] leading-[14px] font-semibold" style={{ color: s().onSurface }}>
+                  定制布局
                 </Text>
               </View>
             </View>
           </View>
 
-          {/* Real ~/.Freya packed 4-col Desktop / 2-col Mobile board */}
+          {/* Real ~/.Freya packed 2-lane Masonry Desktop / 2-col Mobile board */}
           {cur().isPhone ? (
             <View class="flex-col gap-[10px]">
               <MeLibraryWidget
-                placement={pLibrary}
+                placement={{ ...pLibrary, customHeightDp: 246 }}
                 isDark={() => cur().isDark}
-                bookmarkCount={128}
-                watchLaterCount={9}
-                historyCount={314}
+                bookmarkCount={30}
+                watchLaterCount={0}
+                historyCount={187}
+                isPhone
               />
               <View class="flex-row gap-[10px]">
                 <MeStatisticsWidget
                   placement={pStats}
                   isDark={() => cur().isDark}
-                  bookmarkCount={128}
-                  downloadCount={6}
+                  bookmarkCount={30}
+                  downloadCount={3}
                 />
                 <MeFollowingArtistsWidget
                   placement={pArtists}
                   isDark={() => cur().isDark}
-                  artistCount={36}
+                  artistCount={41}
                 />
               </View>
               <MeAppearanceWidget placement={pAppearance} isDark={() => cur().isDark} />
               <MeDownloadsWidget
                 placement={pDownloads}
                 isDark={() => cur().isDark}
-                tasks={ACTIVE_DOWNLOAD_TASKS}
-                completedCount={5}
-                activeCount={1}
+                tasks={COMPLETED_DOWNLOAD_TASKS}
+                completedCount={3}
+                activeCount={0}
                 failedCount={0}
-                progressPct={83}
+                progressPct={100}
               />
               <View class="flex-row gap-[10px]">
                 <MeFrequentSettingsWidget placement={pFrequent} isDark={() => cur().isDark} />
                 <MeDockNavWidget placement={pDock} isDark={() => cur().isDark} />
               </View>
-              {showAll() ? (
-                <View class="flex-col gap-[10px]">
-                  <MeCardStyleWidget placement={pCardStyle} isDark={() => cur().isDark} />
-                  <MeSystemQuickWidget placement={pSystem} isDark={() => cur().isDark} />
-                  <MeQuickReviewWidget placement={pQuickReview} isDark={() => cur().isDark} />
-                </View>
-              ) : null}
             </View>
           ) : (
             <View class="flex-col gap-[12px]">
-              {/* Row 1+2: default visible ~/.Freya items, or hidden-by-default 3 widgets when showAll() */}
               {!showAll() ? (
-                <View class="flex-col gap-[12px]">
-                  <View class="flex-row items-stretch gap-[12px]">
-                    <View style={{ flex: 2 }}>
-                      <MeLibraryWidget
-                        placement={{ ...pLibrary, customHeightDp: 288 }}
-                        isDark={() => cur().isDark}
-                        bookmarkCount={128}
-                        watchLaterCount={9}
-                        historyCount={314}
-                      />
-                    </View>
-                    <View class="flex-col gap-[12px]" style={{ flex: 2 }}>
-                      <View class="flex-row gap-[12px]">
-                        <MeStatisticsWidget
-                          placement={pStats}
-                          isDark={() => cur().isDark}
-                          bookmarkCount={128}
-                          downloadCount={6}
-                        />
-                        <MeFollowingArtistsWidget
-                          placement={pArtists}
-                          isDark={() => cur().isDark}
-                          artistCount={36}
-                        />
-                      </View>
-                      <MeAppearanceWidget placement={pAppearance} isDark={() => cur().isDark} />
-                    </View>
+                <View class="flex-row items-start gap-[12px]">
+                  {/* Left 2-col packed lane: me_library (240dp) + me_downloads (156dp) */}
+                  <View class="flex-col gap-[12px]" style={{ flex: 2 }}>
+                    <MeLibraryWidget
+                      placement={{ ...pLibrary, customHeightDp: 240 }}
+                      isDark={() => cur().isDark}
+                      bookmarkCount={30}
+                      watchLaterCount={0}
+                      historyCount={187}
+                    />
+                    <MeDownloadsWidget
+                      placement={pDownloads}
+                      isDark={() => cur().isDark}
+                      tasks={COMPLETED_DOWNLOAD_TASKS}
+                      completedCount={3}
+                      activeCount={0}
+                      failedCount={0}
+                      progressPct={100}
+                    />
                   </View>
 
-                  <View class="flex-row items-stretch gap-[12px]">
-                    <View style={{ flex: 2 }}>
-                      <MeDownloadsWidget
-                        placement={pDownloads}
+                  {/* Right 2-col packed lane: stats+artists (168dp) + appearance (108dp) + frequent+dock (156dp) */}
+                  <View class="flex-col gap-[12px]" style={{ flex: 2 }}>
+                    <View class="flex-row gap-[12px]">
+                      <MeStatisticsWidget
+                        placement={pStats}
                         isDark={() => cur().isDark}
-                        tasks={ACTIVE_DOWNLOAD_TASKS}
-                        completedCount={5}
-                        activeCount={1}
-                        failedCount={0}
-                        progressPct={83}
+                        bookmarkCount={30}
+                        downloadCount={3}
+                      />
+                      <MeFollowingArtistsWidget
+                        placement={pArtists}
+                        isDark={() => cur().isDark}
+                        artistCount={41}
                       />
                     </View>
-                    <View style={{ flex: 1 }}>
-                      <MeFrequentSettingsWidget placement={pFrequent} isDark={() => cur().isDark} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <MeDockNavWidget placement={pDock} isDark={() => cur().isDark} />
+                    <MeAppearanceWidget placement={pAppearance} isDark={() => cur().isDark} />
+                    <View class="flex-row gap-[12px]">
+                      <View style={{ flex: 1 }}>
+                        <MeFrequentSettingsWidget placement={pFrequent} isDark={() => cur().isDark} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <MeDockNavWidget placement={pDock} isDark={() => cur().isDark} />
+                      </View>
                     </View>
                   </View>
                 </View>
@@ -547,11 +563,11 @@ function MeShowcase() {
                       <MeDownloadsWidget
                         placement={pDownloads}
                         isDark={() => cur().isDark}
-                        tasks={ACTIVE_DOWNLOAD_TASKS}
-                        completedCount={5}
-                        activeCount={1}
+                        tasks={COMPLETED_DOWNLOAD_TASKS}
+                        completedCount={3}
+                        activeCount={0}
                         failedCount={0}
-                        progressPct={83}
+                        progressPct={100}
                       />
                     </View>
                     <View style={{ flex: 1 }}>

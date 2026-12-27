@@ -82,7 +82,7 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
         backgroundColor: scheme().surfaceContainerLow,
         borderRadius: 28,
         borderWidth: 1,
-        borderColor: scheme().outlineVariant,
+        borderColor: meHexAlpha(scheme().outlineVariant, 0.28),
       }}
     >
       {/* Decorative M3E flower shape (top-right bleed) */}
@@ -231,7 +231,7 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
                   class="text-[13px] leading-[16px] font-bold"
                   style={{ color: scheme().onSecondaryContainer }}
                 >
-                  {isExternal ? "原站主页" : "个人主页"}
+                  {isExternal ? "原站主页" : "主页"}
                 </Text>
               </View>
 
@@ -243,7 +243,7 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
               >
                 <Text
                   class="text-[13px] leading-[16px] font-bold"
-                  style={{ color: props.isDark() ? "#0A1B3D" : "#FFFFFF" }}
+                  style={{ color: scheme().onPrimary }}
                 >
                   {primaryBtnLabel}
                 </Text>
@@ -282,7 +282,7 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
             >
               <Text
                 class="text-[13px] leading-[16px] font-bold"
-                style={{ color: props.isDark() ? "#0A1B3D" : "#FFFFFF" }}
+                style={{ color: scheme().onPrimary }}
               >
                 {primaryBtnLabel}
               </Text>

@@ -14,22 +14,23 @@ async function shot(
   }
 }
 
-test("MeShowcase renders real ~/.Freya mePlacements and all 9 workbench widgets", async () => {
+test("MeShowcase matches real Ptilo desktop/mobile tab-me baselines and all 9 widgets", async () => {
+  // Desktop content pane matches flutter_latest/ptilo/desktop/tab-me.png (right of 78dp rail: 1202×806 -> capped at 774pt on macOS headless)
   const desktop = await open("./MeShowcase.tsx", {
     platform: "macos",
-    width: 1120,
-    height: 770,
+    width: 1202,
+    height: 774,
   });
 
   const texts = desktop.texts();
   expect(texts).toContain("我的");
-  expect(texts).toContain("白面鸮工房");
+  expect(texts).toContain("收藏查重");
+  expect(texts).toContain("本地留存");
   expect(texts).toContain("我的工作台");
-  expect(texts).toContain("收藏 128");
-  expect(texts).toContain("Venire EnergyUI");
-  expect(texts).toContain("Dock 导航");
-  expect(texts).toContain("常用设置");
-  expect(texts).toContain("关注画师");
+  expect(texts).toContain("收藏 30");
+  expect(texts).toContain("Follow system");
+  expect(texts).toContain("最常使用设置");
+  expect(texts).toContain("Dock 与导航 · 收起");
   await shot(desktop, "../migration/screenshots/nsh_latest/ptilo_me_desktop_dark.png");
 
   await desktop.press("TOGGLE_ALL");
@@ -44,10 +45,11 @@ test("MeShowcase renders real ~/.Freya mePlacements and all 9 workbench widgets"
   await desktop.press("NEXT_STATE");
   await shot(desktop, "../migration/screenshots/nsh_latest/ptilo_me_desktop_light.png");
 
+  // Mobile matches flutter_latest/ptilo/mobile/tab-me.png (390pt wide)
   const mobile = await open("./MeShowcase.tsx", {
     platform: "macos",
     width: 390,
-    height: 770,
+    height: 774,
   });
   await mobile.press("NEXT_STATE");
   await mobile.press("NEXT_STATE");

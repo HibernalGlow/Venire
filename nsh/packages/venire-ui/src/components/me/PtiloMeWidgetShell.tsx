@@ -5,7 +5,13 @@
 
 import { Canvas, Text, View } from "nsh";
 import { getShapeParams, type MeChromeMode, type MeSurfaceStyle } from "./me_freya_board";
-import { drawMeOrganicBlob, getMeScheme, meHexAlpha } from "./me_tokens";
+import {
+  drawMeOrganicBlob,
+  drawMeSlantedRect,
+  getMeScheme,
+  meHexAlpha,
+  type MeThemePalette,
+} from "./me_tokens";
 
 export type MeAccentRole = "primary" | "secondary" | "tertiary" | "neutral";
 
@@ -16,8 +22,12 @@ export interface MeAccentColors {
   readonly onContainer: string;
 }
 
-export function resolveMeAccent(role: MeAccentRole, isDark: boolean): MeAccentColors {
-  const s = getMeScheme(isDark);
+export function resolveMeAccent(
+  role: MeAccentRole,
+  isDark: boolean,
+  palette: MeThemePalette = "ptilo_sage",
+): MeAccentColors {
+  const s = getMeScheme(isDark, palette);
   switch (role) {
     case "primary":
       return {
@@ -28,17 +38,17 @@ export function resolveMeAccent(role: MeAccentRole, isDark: boolean): MeAccentCo
       };
     case "secondary":
       return {
-        bg: s.onSurfaceVariant,
-        fg: s.surface,
+        bg: s.secondary,
+        fg: s.onSecondary,
         container: s.secondaryContainer,
         onContainer: s.onSecondaryContainer,
       };
     case "tertiary":
       return {
         bg: s.tertiary,
-        fg: isDark ? "#0E1526" : "#FFFFFF",
-        container: isDark ? "#202430" : "#EAEFF9",
-        onContainer: isDark ? "#D7E2FF" : "#1D3566",
+        fg: s.onTertiary,
+        container: s.tertiaryContainer,
+        onContainer: s.onTertiaryContainer,
       };
     case "neutral":
     default:
@@ -62,6 +72,7 @@ export interface PtiloMeWidgetCardShellProps {
   readonly shapeToken: string;
   readonly isDark: () => boolean;
   readonly height?: number;
+  readonly showChevron?: boolean;
   readonly children?: unknown;
 }
 
@@ -73,16 +84,14 @@ export function PtiloMeWidgetCardShell(props: PtiloMeWidgetCardShellProps) {
   const isTinted = () => props.surfaceStyle === "tinted";
 
   const bg = () => {
-    if (props.surfaceStyle === "transparent") return "transparent";
-    if (props.surfaceStyle === "borderless") return s().surfaceContainerLow;
-    if (isTinted()) return meHexAlpha(accent().container, props.isDark() ? 0.9 : 0.85);
-    if (isExpressiveShape()) return "transparent";
+    if (isBorderless() || isExpressiveShape()) return "transparent";
+    if (isTinted()) return accent().container;
     return s().surfaceContainerLow;
   };
 
   const borderColor = () => {
     if (isBorderless() || isExpressiveShape() || isTinted()) return "transparent";
-    return meHexAlpha(s().outlineVariant, 0.55);
+    return meHexAlpha(s().outlineVariant, 0.35);
   };
 
   return (
@@ -91,10 +100,10 @@ export function PtiloMeWidgetCardShell(props: PtiloMeWidgetCardShellProps) {
       style={{
         height: props.height,
         backgroundColor: bg(),
-        borderRadius: isExpressiveShape() ? 28 : 24,
+        borderRadius: isBorderless() ? 0 : isExpressiveShape() ? 28 : 24,
         borderWidth: borderColor() === "transparent" ? 0 : 1,
         borderColor: borderColor(),
-        padding: isExpressiveShape() ? 10 : 14,
+        padding: isBorderless() ? 0 : isExpressiveShape() ? 10 : 14,
       }}
     >
       {/* Expressive shape backing canvas for 1×1 Ambient expressiveShape tiles */}
@@ -102,28 +111,39 @@ export function PtiloMeWidgetCardShell(props: PtiloMeWidgetCardShellProps) {
         <Canvas
           class="absolute left-0 top-0 w-full h-full"
           draw={(cx, sz) => {
-            const p = getShapeParams(props.shapeToken);
-            const r = Math.min(sz.width, sz.height) * 0.48;
-            drawMeOrganicBlob(cx, sz.width / 2, sz.height / 2, r, p.lobes, p.amplitude, p.rotationRad);
             cx.fillStyle = accent().container;
-            cx.fill();
+            if (props.shapeToken === "slanted") {
+              const side = Math.min(sz.width, sz.height);
+              const ox = (sz.width - side * 0.94) / 2;
+              const oy = (sz.height - side * 0.96) / 2;
+              cx.save();
+              cx.translate(ox, oy);
+              drawMeSlantedRect(cx, side * 0.94, side * 0.96, side * 0.12, side * 0.2);
+              cx.fill();
+              cx.restore();
+            } else {
+              const p = getShapeParams(props.shapeToken);
+              const r = Math.min(sz.width, sz.height) * 0.48;
+              drawMeOrganicBlob(cx, sz.width / 2, sz.height / 2, r, p.lobes, p.amplitude, p.rotationRad);
+              cx.fill();
+            }
           }}
         />
       ) : null}
 
       {props.chromeMode === "header" ? (
         <View class="flex-row items-center gap-[8px] mb-[8px]">
-          <View class="w-[26px] h-[26px] items-center justify-center relative">
+          <View class="w-[28px] h-[28px] items-center justify-center relative">
             <Canvas
-              class="absolute left-0 top-0 w-[26px] h-[26px]"
+              class="absolute left-0 top-0 w-[28px] h-[28px]"
               draw={(cx, sz) => {
                 const p = getShapeParams(props.shapeToken);
-                drawMeOrganicBlob(cx, sz.width / 2, sz.height / 2, 12.5, p.lobes, p.amplitude, p.rotationRad);
-                cx.fillStyle = accent().container;
+                drawMeOrganicBlob(cx, sz.width / 2, sz.height / 2, 13.5, p.lobes, p.amplitude, p.rotationRad);
+                cx.fillStyle = s().tertiaryContainer;
                 cx.fill();
               }}
             />
-            <View class="w-[7px] h-[7px] rounded-full" style={{ backgroundColor: accent().bg }} />
+            <View class="w-[7px] h-[7px] rounded-full" style={{ backgroundColor: s().tertiary }} />
           </View>
           <View class="flex-1 flex-col">
             <Text class="text-[13px] leading-[17px] font-bold truncate" style={{ color: s().onSurface }}>
@@ -135,6 +155,11 @@ export function PtiloMeWidgetCardShell(props: PtiloMeWidgetCardShellProps) {
               </Text>
             ) : null}
           </View>
+          {props.showChevron ? (
+            <Text class="text-[16px] leading-[16px]" style={{ color: s().onSurfaceVariant }}>
+              ›
+            </Text>
+          ) : null}
           {props.badgeText ? (
             <MeTinyBadge text={props.badgeText} bg={s().surfaceContainerHighest} fg={s().onSurfaceVariant} />
           ) : null}
@@ -149,10 +174,10 @@ export function PtiloMeWidgetCardShell(props: PtiloMeWidgetCardShellProps) {
 export function MeTinyBadge(props: { readonly text: string; readonly bg: string; readonly fg: string }) {
   return (
     <View
-      class="px-[8px] py-[3px] rounded-full items-center justify-center"
+      class="px-[9px] py-[3px] rounded-full items-center justify-center"
       style={{ backgroundColor: props.bg }}
     >
-      <Text class="text-[10px] leading-[12px] font-semibold truncate" style={{ color: props.fg }}>
+      <Text class="text-[11px] leading-[13px] font-semibold truncate" style={{ color: props.fg }}>
         {props.text}
       </Text>
     </View>
@@ -171,9 +196,9 @@ export function MeSelectablePill(props: {
     <View
       role="button"
       onPress={props.onPress}
-      class="flex-1 flex-row items-center justify-center gap-[5px] px-[8px] rounded-full"
+      class="flex-1 flex-row items-center justify-center gap-[5px] px-[10px] rounded-full"
       style={{
-        height: 28,
+        height: 32,
         backgroundColor: props.selected ? s().primaryContainer : s().surfaceContainerHigh,
         borderWidth: props.selected ? 1 : 0,
         borderColor: props.selected ? s().primary : "transparent",
@@ -183,7 +208,7 @@ export function MeSelectablePill(props: {
         <View class="w-[8px] h-[8px] rounded-full" style={{ backgroundColor: props.dotColor }} />
       ) : null}
       <Text
-        class="text-[11px] leading-[13px] truncate"
+        class="text-[12px] leading-[14px] truncate"
         style={{
           color: props.selected ? s().onPrimaryContainer : s().onSurfaceVariant,
           fontWeight: props.selected ? "700" : "500",
@@ -214,18 +239,18 @@ export function MeSegmentedGroup(props: {
             onPress={() => props.onChange?.(opt.value)}
             class="flex-1 items-center justify-center px-[6px]"
             style={{
-              height: 28,
-              backgroundColor: active ? s().primaryContainer : s().surfaceContainerHigh,
-              borderTopLeftRadius: isFirst || active ? 14 : 6,
-              borderBottomLeftRadius: isFirst || active ? 14 : 6,
-              borderTopRightRadius: isLast || active ? 14 : 6,
-              borderBottomRightRadius: isLast || active ? 14 : 6,
+              height: 32,
+              backgroundColor: active ? s().secondaryContainer : s().surfaceContainerHigh,
+              borderTopLeftRadius: isFirst || active ? 16 : 6,
+              borderBottomLeftRadius: isFirst || active ? 16 : 6,
+              borderTopRightRadius: isLast || active ? 16 : 6,
+              borderBottomRightRadius: isLast || active ? 16 : 6,
             }}
           >
             <Text
               class="text-[11px] leading-[13px] truncate"
               style={{
-                color: active ? s().onPrimaryContainer : s().onSurfaceVariant,
+                color: active ? s().onSecondaryContainer : s().onSurfaceVariant,
                 fontWeight: active ? "700" : "500",
               }}
             >
