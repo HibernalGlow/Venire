@@ -10,6 +10,7 @@
  * and single-callback semantics.
  */
 import { signal, Text, View } from "nsh";
+import { PtiloExpressiveToggleChip } from "./PtiloCardsSettingControls";
 import { SettingsGlyph, type SettingsGlyphName } from "./SettingsGlyph";
 import {
   PtiloSegmentedTile,
@@ -649,5 +650,114 @@ export function PtiloPerformanceProfileSelector(
         </If>
       </View>
     </PtiloSettingsGroupCard>
+  );
+}
+
+// ── 5. PtiloSyncDomainChipsWrap (ptilo_sync_backup_sections.dart) ─────────
+
+export interface PtiloSyncDomainChipsWrapProps {
+  readonly testID?: string;
+  readonly includeSettings: () => boolean;
+  readonly includeSearchPresets: () => boolean;
+  readonly includeHistory: () => boolean;
+  readonly includeWatchLater: () => boolean;
+  readonly includeMutes: () => boolean;
+  readonly includeCollections: () => boolean;
+  readonly includeTagDictionary: () => boolean;
+  readonly includeEmojiReactions?: () => boolean;
+  readonly disabled?: () => boolean;
+  readonly onSettingsChanged: (next: boolean) => void;
+  readonly onSearchPresetsChanged: (next: boolean) => void;
+  readonly onHistoryChanged: (next: boolean) => void;
+  readonly onWatchLaterChanged: (next: boolean) => void;
+  readonly onMutesChanged: (next: boolean) => void;
+  readonly onCollectionsChanged: (next: boolean) => void;
+  readonly onTagDictionaryChanged: (next: boolean) => void;
+  readonly onEmojiReactionsChanged?: ((next: boolean) => void) | null;
+  readonly scheme: () => SettingsScheme;
+}
+
+/**
+ * Port of `PtiloSyncDomainChipsWrap` (`ptilo_sync_backup_sections.dart:451-539`).
+ * Default `includeEmojiReactions = true`; 8th chip only renders when
+ * `onEmojiReactionsChanged != null`.
+ */
+export function PtiloSyncDomainChipsWrap(props: PtiloSyncDomainChipsWrapProps) {
+  function emojiValue(): boolean {
+    return props.includeEmojiReactions?.() ?? true;
+  }
+
+  return (
+    <View
+      testID={props.testID}
+      style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}
+    >
+      <PtiloExpressiveToggleChip
+        testID="sync_include_settings_switch"
+        label={() => "设置"}
+        selected={props.includeSettings}
+        disabled={props.disabled}
+        onTap={() => props.onSettingsChanged(!props.includeSettings())}
+        scheme={props.scheme}
+      />
+      <PtiloExpressiveToggleChip
+        testID="sync_include_search_presets_switch"
+        label={() => "搜索预设"}
+        selected={props.includeSearchPresets}
+        disabled={props.disabled}
+        onTap={() => props.onSearchPresetsChanged(!props.includeSearchPresets())}
+        scheme={props.scheme}
+      />
+      <PtiloExpressiveToggleChip
+        testID="sync_include_history_switch"
+        label={() => "浏览足迹"}
+        selected={props.includeHistory}
+        disabled={props.disabled}
+        onTap={() => props.onHistoryChanged(!props.includeHistory())}
+        scheme={props.scheme}
+      />
+      <PtiloExpressiveToggleChip
+        testID="sync_include_watch_later_switch"
+        label={() => "稍后再看"}
+        selected={props.includeWatchLater}
+        disabled={props.disabled}
+        onTap={() => props.onWatchLaterChanged(!props.includeWatchLater())}
+        scheme={props.scheme}
+      />
+      <PtiloExpressiveToggleChip
+        testID="sync_include_mutes_switch"
+        label={() => "收藏与屏蔽"}
+        selected={props.includeMutes}
+        disabled={props.disabled}
+        onTap={() => props.onMutesChanged(!props.includeMutes())}
+        scheme={props.scheme}
+      />
+      <PtiloExpressiveToggleChip
+        testID="sync_include_collections_switch"
+        label={() => "收藏库"}
+        selected={props.includeCollections}
+        disabled={props.disabled}
+        onTap={() => props.onCollectionsChanged(!props.includeCollections())}
+        scheme={props.scheme}
+      />
+      <PtiloExpressiveToggleChip
+        testID="sync_include_tag_dictionary_switch"
+        label={() => "标签词典"}
+        selected={props.includeTagDictionary}
+        disabled={props.disabled}
+        onTap={() => props.onTagDictionaryChanged(!props.includeTagDictionary())}
+        scheme={props.scheme}
+      />
+      <If when={props.onEmojiReactionsChanged != null}>
+        <PtiloExpressiveToggleChip
+          testID="sync_include_emoji_reactions_switch"
+          label={() => "表情评价"}
+          selected={emojiValue}
+          disabled={props.disabled}
+          onTap={() => props.onEmojiReactionsChanged?.(!emojiValue())}
+          scheme={props.scheme}
+        />
+      </If>
+    </View>
   );
 }
