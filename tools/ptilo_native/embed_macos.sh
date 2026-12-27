@@ -21,6 +21,12 @@ fi
 cargo_profile_args=()
 if [[ $rust_profile == release ]]; then
   cargo_profile_args=(--release)
+else
+  # Shrink dev cdylib (__TEXT + __LINKEDIT) while keeping strip=none for Cargo
+  # so macOS dyld does not reject stripped proc-macro dylibs during build.
+  export CARGO_PROFILE_DEV_DEBUG="${PTILO_DEV_DEBUG:-0}"
+  export CARGO_PROFILE_DEV_OPT_LEVEL="${PTILO_DEV_OPT_LEVEL:-1}"
+  export CARGO_PROFILE_DEV_STRIP=none
 fi
 
 log_file=${PTILO_EMBED_LOG:-/tmp/ptilo-embed-macos.log}
@@ -68,6 +74,10 @@ if (( ${#binaries[@]} == 1 )); then
 else
   log_step "lipo merge (${#binaries[@]} archs)"
   lipo -create "${binaries[@]}" -output "$binary"
+fi
+if [[ "${PTILO_STRIP_DYLIB:-1}" != "0" ]]; then
+  log_step "strip -x"
+  xcrun strip -x "$binary"
 fi
 log_step "verifying FRB exports"
 nm -gU "$binary" > "$stage/symbols"

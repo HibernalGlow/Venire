@@ -9,7 +9,12 @@ if [[ ! -d /Volumes/BOX && -z "${SKWIR_TARGET_DIR:-}" ]]; then
   export CARGO_TARGET_DIR="$root/build/skwir/target"
 fi
 export RUSTC_WRAPPER="" CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
-export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_INCREMENTAL=false CARGO_PROFILE_DEV_STRIP=none
+export CARGO_PROFILE_DEV_DEBUG="${SKWIR_DEV_DEBUG:-0}"
+export CARGO_PROFILE_DEV_OPT_LEVEL="${SKWIR_DEV_OPT_LEVEL:-1}"
+export CARGO_PROFILE_DEV_INCREMENTAL=false
+# Keep Cargo strip=none so macOS dyld does not reject stripped proc-macro dylibs;
+# final cdylib stripping (`strip -x`) happens in package_macos.sh before codesign.
+export CARGO_PROFILE_DEV_STRIP=none
 export CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_PROFILE_RELEASE_STRIP=debuginfo
 src="$(python3 tools/skwir/prepare.py)"
 echo "==> Building embedded Skwir from $src"
