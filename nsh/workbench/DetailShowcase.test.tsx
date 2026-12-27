@@ -37,6 +37,14 @@ test("DetailShowcase matches REAL venire_bento_detail baseline (Dark/Light, 390x
   await app.press("NEXT_STATE");
   await shot(app, "../migration/screenshots/nsh_latest/ptilo_detail_real_nsh_light.png");
 
+  // Full-page Expressive (calm_m3e) matching FREYA_PTILO_DEFAULTS
+  await app.press("NEXT_STATE");
+  await shot(app, "../migration/screenshots/nsh_latest/ptilo_detail_expressive_dark.png");
+
+  await app.press("NEXT_STATE");
+  await shot(app, "../migration/screenshots/nsh_latest/ptilo_detail_expressive_light.png");
+
+  // Full-page Energy Dark
   await app.press("NEXT_STATE");
   await shot(app, "../migration/screenshots/nsh_latest/ptilo_detail_full_page_dark.png");
 });

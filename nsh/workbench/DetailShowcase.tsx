@@ -18,6 +18,7 @@ import {
   VenireDetailTagChip,
   type PtiloArtworkDetailData,
 } from "../packages/venire-ui/src/components/detail";
+import { FREYA_PTILO_DEFAULTS } from "../packages/venire-ui/src/tokens/freya_defaults";
 
 const SAMPLE_DETAIL: PtiloArtworkDetailData = {
   id: "illust:124883210",
@@ -228,9 +229,14 @@ interface DetailState {
   readonly themeMode: "energy" | "calm_m3e";
 }
 
+const DEFAULT_IS_DARK = FREYA_PTILO_DEFAULTS.appearance.appTheme === "dark";
+const DEFAULT_THEME_MODE = FREYA_PTILO_DEFAULTS.appearance.themeMode;
+
 const STATES: readonly DetailState[] = [
-  { mode: "bento_real", isDark: true, themeMode: "calm_m3e" },
-  { mode: "bento_real", isDark: false, themeMode: "calm_m3e" },
+  { mode: "bento_real", isDark: DEFAULT_IS_DARK, themeMode: DEFAULT_THEME_MODE },
+  { mode: "bento_real", isDark: !DEFAULT_IS_DARK, themeMode: DEFAULT_THEME_MODE },
+  { mode: "full_page", isDark: DEFAULT_IS_DARK, themeMode: DEFAULT_THEME_MODE },
+  { mode: "full_page", isDark: !DEFAULT_IS_DARK, themeMode: DEFAULT_THEME_MODE },
   { mode: "full_page", isDark: true, themeMode: "energy" },
 ];
 
