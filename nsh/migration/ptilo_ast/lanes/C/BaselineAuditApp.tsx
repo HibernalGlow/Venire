@@ -1,5 +1,5 @@
 import { mount, setColorScheme, View } from "nsh";
-import { PtiloShaftTrendingArtistCard } from "../../../../../packages/venire-ui/src/components/shaft_rank_cards/PtiloShaftTrendingArtistCard";
+import { PtiloShaftTrendingArtistCard } from "../../../../packages/venire-ui/src/components/shaft_rank_cards/PtiloShaftTrendingArtistCard";
 
 // Read-only audit fixture reproducing Dart parity gaps in shared shaft_rank_cards.
 function BaselineAuditApp() {
