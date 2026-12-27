@@ -29,4 +29,12 @@ test("Lane D search workspace screenshots (dark & light, desktop & mobile, smart
   await mobile.keyboard.press("t");
   await mobile.wait(100);
   await mobile.screenshot("./screenshots/nsh-mobile-light.png");
+
+  // Wave 2 board widgets + source scope sheet (desktop dark & light)
+  const wave2 = await open("./Wave2App.tsx", { width: 1600, height: 1500, uiScale: 2 });
+  await wave2.waitFor("搜索预设");
+  await wave2.screenshot("./screenshots/nsh-desktop-wave2-dark.png");
+  await wave2.keyboard.press("t");
+  await wave2.wait(100);
+  await wave2.screenshot("./screenshots/nsh-desktop-wave2-light.png");
 });
