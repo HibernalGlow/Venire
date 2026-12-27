@@ -33,6 +33,7 @@ import {
   PtiloNetworkModeSection,
   PtiloNetworkProxyBypassTile,
   PtiloPerformanceProfileSelector,
+  PtiloSyncDomainChipsWrap,
   PtiloWindowChromeSettingCard,
   readBypassSystemProxy,
   type PtiloNetworkMode,
@@ -152,6 +153,10 @@ export function LaneAApp() {
   const windowChromeSupported = signal(true);
   const windowChromeStyle = signal<VenireTitleBarStyle>("native");
   const windowChromeClicks = signal(0);
+
+  const syncSettings = signal(true);
+  const syncEmoji = signal(true);
+  const syncChipClicks = signal(0);
 
   // Live Rust persistence store (safe when PTILO_RUST_DB_PATH is isolated)
   const liveRustStatus = signal("IDLE");
@@ -677,6 +682,54 @@ export function LaneAApp() {
             autoSaver={() => true}
             scheme={scheme}
           />
+
+          <PtiloSyncDomainChipsWrap
+            testID="sync-domain-chips-full"
+            includeSettings={syncSettings}
+            includeSearchPresets={() => true}
+            includeHistory={() => false}
+            includeWatchLater={() => false}
+            includeMutes={() => true}
+            includeCollections={() => true}
+            includeTagDictionary={() => true}
+            includeEmojiReactions={syncEmoji}
+            onSettingsChanged={(next) => {
+              syncSettings.set(next);
+              syncChipClicks.update((n) => n + 1);
+            }}
+            onSearchPresetsChanged={() => undefined}
+            onHistoryChanged={() => undefined}
+            onWatchLaterChanged={() => undefined}
+            onMutesChanged={() => undefined}
+            onCollectionsChanged={() => undefined}
+            onTagDictionaryChanged={() => undefined}
+            onEmojiReactionsChanged={(next) => {
+              syncEmoji.set(next);
+              syncChipClicks.update((n) => n + 1);
+            }}
+            scheme={scheme}
+          />
+          <PtiloSyncDomainChipsWrap
+            testID="sync-domain-chips-no-emoji"
+            includeSettings={() => true}
+            includeSearchPresets={() => true}
+            includeHistory={() => false}
+            includeWatchLater={() => false}
+            includeMutes={() => true}
+            includeCollections={() => true}
+            includeTagDictionary={() => true}
+            onSettingsChanged={() => undefined}
+            onSearchPresetsChanged={() => undefined}
+            onHistoryChanged={() => undefined}
+            onWatchLaterChanged={() => undefined}
+            onMutesChanged={() => undefined}
+            onCollectionsChanged={() => undefined}
+            onTagDictionaryChanged={() => undefined}
+            scheme={scheme}
+          />
+          <Text testID="sync-chips-state" style={{ color: scheme().onSurfaceVariant, fontSize: 11 }}>
+            {`SYNC_CHIPS:${syncSettings()}:${syncEmoji()}:${syncChipClicks()}`}
+          </Text>
         </View>
       </Scroll>
     </View>

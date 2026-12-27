@@ -282,10 +282,15 @@ RuleEmission emitPtiloSettingsSectionHeading(
             'final scheme = Theme.of(context).colorScheme;' &&
         nodes.length == 8 &&
         nodes[0]['kind'] == 'Padding' &&
+        (nodes[0]['guards'] as List).isEmpty &&
         nodes[1]['kind'] == 'Column' &&
+        (nodes[1]['guards'] as List).isEmpty &&
         nodes[2]['kind'] == 'Row' &&
+        (nodes[2]['guards'] as List).isEmpty &&
         nodes[3]['kind'] == 'Expanded' &&
+        (nodes[3]['guards'] as List).isEmpty &&
         nodes[4]['kind'] == 'Text' &&
+        (nodes[4]['guards'] as List).isEmpty &&
         nodes[5]['kind'] == 'SizedBox' &&
         (nodes[5]['guards'] as List).contains('if trailing != null') &&
         nodes[6]['kind'] == 'SizedBox' &&

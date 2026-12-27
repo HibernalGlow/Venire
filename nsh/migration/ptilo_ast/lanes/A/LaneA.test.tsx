@@ -248,6 +248,13 @@ test("bound settings leaves enforce legacy defaults, disabled modes, non-optimis
   await app.press("id:ptilo_performance_profile_efficient");
   await app.waitFor("60 Hz");
 
+  // Sync domain chips: 8 chips when onEmojiReactionsChanged set, 7 chips when null, single callback
+  expect(app.texts("id:sync-domain-chips-full")).toContain("表情评价");
+  expect(app.texts("id:sync-domain-chips-no-emoji")).not.toContain("表情评价");
+  await app.waitFor("SYNC_CHIPS:true:true:0");
+  await app.press("id:sync_include_emoji_reactions_switch");
+  await app.waitFor("SYNC_CHIPS:true:false:1");
+
   // Real Rust backend verification (full write+read-back+clamp when PTILO_RUST_DB_PATH is isolated)
   await app.press("id:run-live-rust");
   if (process.env.PTILO_RUST_DB_PATH?.trim()) {
