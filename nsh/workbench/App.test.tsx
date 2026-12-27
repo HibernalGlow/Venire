@@ -14,18 +14,23 @@ async function shot(
   }
 }
 
-test("Assembled Venire demo renders desktop shell & opens Bento detail", async () => {
+test("Assembled Venire demo renders desktop shell with ~/.freya/ defaults & opens Bento detail", async () => {
   const app = await open("./App.tsx", {
     platform: "macos",
     width: 1180,
     height: 760,
   });
 
+  // Startup defaults follow ~/.freya/ (Pixiv homeTabName = RECOMMEND, sidebar collapsed)
   const texts = app.texts();
+  expect(texts).toContain("推荐");
   expect(texts).toContain("发现");
   expect(texts).toContain("热度标签");
   expect(texts).toContain("当前最热");
-  expect(texts).toContain("工作区气泡 (3)");
+
+  // Expand sidebar to verify workspace bubbles section
+  await app.press("展开");
+  expect(app.texts()).toContain("工作区气泡 (3)");
 
   await shot(app, "../migration/screenshots/nsh_latest/assembled_demo_desktop_dark.png");
 
@@ -45,10 +50,11 @@ test("Assembled Venire demo renders mobile responsive shell (390x844) & opens Be
   });
 
   const texts = app.texts();
+  expect(texts).toContain("推荐");
   expect(texts).toContain("发现");
   expect(texts).toContain("热度标签");
   expect(texts).toContain("当前最热");
-  expect(texts).toContain("PT");
+  expect(texts).toContain("PX");
 
   await shot(app, "../migration/screenshots/nsh_latest/assembled_demo_mobile_dark.png");
 
@@ -94,7 +100,7 @@ test("Assembled Venire demo opens Bento PtiloSearchBoardView (desktop 1180x760 &
     height: 844,
   });
   const mobTextsInitial = mob.texts();
-  expect(mobTextsInitial).toContain("发现");
+  expect(mobTextsInitial).toContain("推荐");
   await mob.press("搜索");
   const mobSearchTexts = mob.texts();
   expect(mobSearchTexts).toContain("搜索小组件看板");
@@ -111,6 +117,7 @@ test("Assembled Venire demo opens embedded Wulfperl / Skwir sidebar tab", async 
     height: 760,
   });
 
+  await desk.press("展开");
   expect(desk.texts()).toContain("Wulfperl");
   await desk.press("Wulfperl");
   const tabTexts = desk.texts();
@@ -119,4 +126,3 @@ test("Assembled Venire demo opens embedded Wulfperl / Skwir sidebar tab", async 
   expect(tabTexts).toContain("SKWIR 本地标签");
   await shot(desk, "../migration/screenshots/nsh_latest/assembled_demo_wulfperl_desktop_dark.png");
 });
-
