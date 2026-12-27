@@ -1,0 +1,245 @@
+/**
+ * Atomic `VenireWorkspaceBubbleAvatar` component.
+ * Ported 1:1 from `flutter/packages/venire_workspace_bubbles/lib/src/workspace_bubble_avatar.dart`.
+ *
+ * Renders:
+ * - Artist: circle (unselected) -> rounded squircle `14px` (selected) with 2-char initials
+ * - Novel / NovelSeries / Manga: rounded square (`10px` / `12px`) with openBook glyph + Canvas 2D progress arc
+ * - SpecialPanel: asymmetric leaf (`TL: 0.38s, TR: 0.16s, BL: 0.16s, BR: 0.38s`) with special glyph
+ * - Dormant opacity (`0.58`)
+ */
+
+import { Canvas, View } from "nsh";
+import {
+  getEnergyBubbleScheme,
+  lerpHex,
+  resolveBubbleInitials,
+  type WorkspaceBubbleItem,
+} from "./types";
+
+export interface VenireWorkspaceBubbleAvatarProps {
+  readonly item: WorkspaceBubbleItem;
+  readonly size: number;
+  readonly selected: () => boolean;
+  /** Optional 0..1 interpolation for deterministic motion keyframe capture. */
+  readonly selectionProgress?: () => number;
+  readonly isDark: () => boolean;
+}
+
+function traceAsymmetricRoundRect(
+  cx: any,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  tl: number,
+  tr: number,
+  br: number,
+  bl: number,
+) {
+  const maxR = Math.min(w, h) / 2;
+  const rTL = Math.min(tl, maxR);
+  const rTR = Math.min(tr, maxR);
+  const rBR = Math.min(br, maxR);
+  const rBL = Math.min(bl, maxR);
+  cx.beginPath();
+  cx.moveTo(x + rTL, y);
+  cx.lineTo(x + w - rTR, y);
+  cx.quadraticCurveTo(x + w, y, x + w, y + rTR);
+  cx.lineTo(x + w, y + h - rBR);
+  cx.quadraticCurveTo(x + w, y + h, x + w - rBR, y + h);
+  cx.lineTo(x + rBL, y + h);
+  cx.quadraticCurveTo(x, y + h, x, y + h - rBL);
+  cx.lineTo(x, y + rTL);
+  cx.quadraticCurveTo(x, y, x + rTL, y);
+  cx.closePath();
+}
+
+function drawOpenBookIcon(cx: any, centerX: number, centerY: number, iconSize: number, color: string) {
+  const s = iconSize;
+  const left = centerX - s * 0.44;
+  const right = centerX + s * 0.44;
+  const top = centerY - s * 0.34;
+  const bottom = centerY + s * 0.34;
+  const mid = centerX;
+
+  cx.save();
+  cx.fillStyle = color;
+  // Left page
+  cx.beginPath();
+  cx.moveTo(left + s * 0.04, top);
+  cx.quadraticCurveTo(left + s * 0.24, top - s * 0.04, mid - s * 0.035, top + s * 0.08);
+  cx.lineTo(mid - s * 0.035, bottom);
+  cx.quadraticCurveTo(left + s * 0.24, bottom - s * 0.1, left + s * 0.04, bottom - s * 0.04);
+  cx.closePath();
+  cx.fill();
+
+  // Right page
+  cx.beginPath();
+  cx.moveTo(right - s * 0.04, top);
+  cx.quadraticCurveTo(right - s * 0.24, top - s * 0.04, mid + s * 0.035, top + s * 0.08);
+  cx.lineTo(mid + s * 0.035, bottom);
+  cx.quadraticCurveTo(right - s * 0.24, bottom - s * 0.1, right - s * 0.04, bottom - s * 0.04);
+  cx.closePath();
+  cx.fill();
+  cx.restore();
+}
+
+function drawSearchGlyph(cx: any, centerX: number, centerY: number, iconSize: number, color: string) {
+  const u = iconSize / 24;
+  const ox = centerX - iconSize / 2;
+  const oy = centerY - iconSize / 2;
+  cx.save();
+  cx.strokeStyle = color;
+  cx.lineWidth = 1.9 * u;
+  cx.lineCap = "round";
+  cx.lineJoin = "round";
+  cx.beginPath();
+  cx.arc(ox + 10.8 * u, oy + 10.8 * u, 6.2 * u, 0, Math.PI * 2);
+  cx.stroke();
+  cx.beginPath();
+  cx.moveTo(ox + 15.4 * u, oy + 15.4 * u);
+  cx.lineTo(ox + 19.6 * u, oy + 19.6 * u);
+  cx.stroke();
+  cx.restore();
+}
+
+export function VenireWorkspaceBubbleAvatar(props: VenireWorkspaceBubbleAvatarProps) {
+  const { item, size } = props;
+  const opacity = item.dormant ? 0.58 : 1.0;
+
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        opacity,
+      }}
+    >
+      <Canvas
+        style={{ width: size, height: size }}
+        draw={(cx, sz) => {
+          const w = sz.width;
+          const h = sz.height;
+          const s = Math.min(w, h);
+          const scheme = getEnergyBubbleScheme(props.isDark());
+          const selT = props.selectionProgress
+            ? Math.max(0, Math.min(1, props.selectionProgress()))
+            : props.selected()
+              ? 1
+              : 0;
+
+          const isNovel = item.kind === "novel" || item.kind === "manga";
+          const isSeries = item.kind === "novelSeries";
+          const isSpecial = item.kind === "specialPanel";
+
+          // Container fill color
+          const fillCol = isNovel
+            ? scheme.tertiaryContainer
+            : isSpecial
+              ? scheme.secondaryContainer
+              : scheme.primaryContainer;
+
+          // Border color & thickness
+          const activeBorderCol = isNovel
+            ? scheme.tertiary
+            : isSpecial
+              ? scheme.secondary
+              : scheme.primary;
+          const borderCol = lerpHex(scheme.surfaceContainerLowest, activeBorderCol, selT);
+          const borderWidth = 1.5 + (2.5 - 1.5) * selT;
+
+          // Corner radii
+          let tl: number, tr: number, br: number, bl: number;
+          if (isSpecial) {
+            tl = 0.38 * s;
+            tr = 0.16 * s;
+            br = 0.38 * s;
+            bl = 0.16 * s;
+          } else if (isNovel) {
+            tl = tr = br = bl = 10;
+          } else if (isSeries) {
+            tl = tr = br = bl = 12;
+          } else {
+            // Artist: circle (s/2) -> rounded squircle (14px) when selected
+            const r = s / 2 + (14 - s / 2) * selT;
+            tl = tr = br = bl = r;
+          }
+
+          // 1. Background fill
+          const inset = borderWidth / 2;
+          traceAsymmetricRoundRect(
+            cx,
+            inset,
+            inset,
+            w - borderWidth,
+            h - borderWidth,
+            tl,
+            tr,
+            br,
+            bl,
+          );
+          cx.fillStyle = fillCol;
+          cx.fill();
+
+          // 2. Border stroke
+          cx.strokeStyle = borderCol;
+          cx.lineWidth = borderWidth;
+          cx.stroke();
+
+          // 3. Novel / Manga progress ring (2.5px stroke, track + arc from -pi/2)
+          if (isNovel && (item.progress ?? 0) > 0) {
+            const p = Math.max(0, Math.min(1, item.progress ?? 0));
+            const ringInset = 1.25;
+            cx.save();
+            // Track
+            traceAsymmetricRoundRect(
+              cx,
+              ringInset,
+              ringInset,
+              w - ringInset * 2,
+              h - ringInset * 2,
+              10,
+              10,
+              10,
+              10,
+            );
+            cx.strokeStyle = scheme.isDark
+              ? "rgba(138, 174, 255, 0.22)"
+              : "rgba(43, 107, 230, 0.22)";
+            cx.lineWidth = 2.5;
+            cx.stroke();
+
+            // Progress arc
+            const arcR = s / 2 - ringInset;
+            cx.beginPath();
+            cx.arc(w / 2, h / 2, arcR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p);
+            cx.strokeStyle = scheme.tertiary;
+            cx.lineWidth = 2.5;
+            cx.lineCap = "round";
+            cx.stroke();
+            cx.restore();
+          }
+
+          // 4. Inner glyph or 2-char initials
+          if (isSpecial) {
+            drawSearchGlyph(cx, w / 2, h / 2, s * 0.5, scheme.onSecondaryContainer);
+          } else if (isNovel || isSeries) {
+            const fg = isNovel ? scheme.onTertiaryContainer : scheme.onPrimaryContainer;
+            drawOpenBookIcon(cx, w / 2, h / 2, s * 0.48, fg);
+          } else {
+            const initials = resolveBubbleInitials(item.displayTitle);
+            cx.save();
+            cx.fillStyle = scheme.onPrimaryContainer;
+            const fontSize = Math.round(s * 0.34 * 10) / 10;
+            cx.font = `800 ${fontSize}px "PingFang SC", -apple-system, sans-serif`;
+            cx.textAlign = "center";
+            cx.textBaseline = "middle";
+            cx.fillText(initials, w / 2, h / 2 + 0.5);
+            cx.restore();
+          }
+        }}
+      />
+    </View>
+  );
+}
