@@ -12,6 +12,8 @@ export {
   type VenireEnergyAccent,
 } from "./primitives";
 export * from "./ptilo_cards";
+export * from "./components/icons/glyph";
+export * from "./components/icons/glyph_painter";
 export * from "./components/icons/VenireGlyph";
 export * from "./components/icons/drawVenireGlyph";
 export * from "./components/energy";
