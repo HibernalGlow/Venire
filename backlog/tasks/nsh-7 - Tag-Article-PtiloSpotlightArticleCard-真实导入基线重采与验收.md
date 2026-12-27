@@ -30,9 +30,12 @@ workflow_history:
 
 ## Progress Notes
 
-- 2026-12-27: 已完成 `PtiloSpotlightArticleCard.tsx` 与真实 Dart 源码（`vendor/ptilo/flutter/lib/features/discover/ptilo_feed_tag_and_article_cards.dart`、`ptilo_feed_cards.dart` `_CornerBadge`、`bridges/ptilo_bridge/lib/src/ptilo_content_models.dart`）逐行核对。
+- 2026-12-27 21:58: 已完成 `PtiloSpotlightArticleCard.tsx` 与真实 Dart 源码（`vendor/ptilo/flutter/lib/features/discover/ptilo_feed_tag_and_article_cards.dart`、`ptilo_feed_cards.dart` `_CornerBadge`、`bridges/ptilo_bridge/lib/src/ptilo_content_models.dart`）逐行核对。
 - 已修复 `_CornerBadge` 偏差：`paddingHorizontal` `8->7`、`paddingVertical` `3->2.5`、`borderRadius` `999->8`（与 Dart `BorderRadius.circular(8)` 一致）。
-- 当前沙盒未授权访问 `~/.local/zeron-cli`、`~/.pub-cache`、`/Volumes/BOX/rossi-target` 及 `nsh` 命令，已写 handoff 至 `nsh/migration/handoffs/20261227-2158_group-tag-article-to-coordinator_nsh7-corner-badge-fix-and-baseline-blocker.md`，保持 `In Progress` 待在有权限环境补采真实基线与重跑 4-Panel 对比。
+- 2026-12-27 22:08: 已接通 Zeron MCP `run_command`（`glow-air`），实测结果：
+  - `nsh test ./TagArticleCardsShowcase.test.tsx`（`CARGO_TARGET_DIR=/Volumes/BOX/rossi-target`）成功编译 `venire-ptilo-native`（1.4s），随后因另一并发 `nsh` 进程持有 `.nsh/rust/.describe.lock` 等待超时（300s）。未强杀其他会话进程。
+  - `flutter test`（真实导入 `package:ptilo_flutter/features/discover/ptilo_feed_cards.dart` + `PtiloSpotlightArticle`）在编译 `cnativeapi-0.6.3` native hook（`libcnativeapi.dylib`）阶段阻塞/超时；临时测试文件 `_tmp_ptilo_tag_article_real_baseline_test.dart` 已立即清理，`vendor/ptilo` 保持干净。
+  - 已更新 handoff：`nsh/migration/handoffs/20261227-2158_group-tag-article-to-coordinator_nsh7-corner-badge-fix-and-baseline-blocker.md`。
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->

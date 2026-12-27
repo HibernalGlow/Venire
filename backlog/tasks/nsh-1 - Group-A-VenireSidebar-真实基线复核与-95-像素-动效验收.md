@@ -32,7 +32,8 @@ workflow_history:
 - 复跑 `run_sidebar_matrix_compare.py` 并定位逐行像素误差热区：底部 `Dock 与导航定制`（`avg_diff=45.9`）、`WorkspaceQuickStrip`（`21.2`）、`WorkspaceHeader`（`19.9`）、`收起` 行（`14.1`）及 `t=060ms` 动画副标题换行。
 - 已修复 `VenireSidebar.tsx`（`verticalPadding={false}`）、`VenireSidebarWorkspaceHeader.tsx`（`w-[196px]` + `whitespace-nowrap` + `font-extrabold`）、`VenireSidebarWorkspaceQuickStrip.tsx`（pill 尺寸/间距/透明度/字重 1:1 对齐 Dart）。
 - 已写回 handoff：`nsh/migration/handoffs/20261227-2150_group-a-to-coordinator_sidebar-parity-audit.md`。
-- 阻塞：当前沙箱未连接 `/Users/glow/.local/zeron-cli` 且 `nsh` 不在沙箱 `PATH` 内，需宿主环境重跑 `SidebarShowcase.test.tsx` 复采及补齐 `calm_m3e` Expressive 4 态基线。
+- Zeron 验证：已通过 Zeron MCP（`nsh 0.11.1`）运行 `nsh check --offline`，`venire-ptilo-native` 构建通过且 `components/sidebar/`、`SidebarShowcase.*` 零 TS 错误（仅无关文件 `GlyphShowcase.*` 有 2 处既有错误）。
+- 当前阻塞：`nsh test --offline SidebarShowcase.test.tsx` 等待并行分组（`FeedCardsShowcase.test.tsx`，PID `7517`）释放 `.nsh/rust/.describe.lock`，未干预对方进程。
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
