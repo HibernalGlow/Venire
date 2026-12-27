@@ -20,7 +20,7 @@ extension GroupingWidgets on Emitter {
     lines.addAll([
       componentHeader,
       '// $file#$name.build',
-      'import { Text, View } from "nsh";',
+      'import { type JSX, Text, View } from "nsh";',
       'import type { VenireDetailScheme } from "../detail/detail_tokens";',
     ]);
     return (build.body as BlockFunctionBody).block.statements;
@@ -54,7 +54,9 @@ extension GroupingWidgets on Emitter {
     return args;
   }
 
-  String literalDim(Row arg) => number(parseExpr(arg['expr']));
+  String argExpr(Row arg) => source.substring(arg['start'], arg['end']);
+
+  String literalDim(Row arg) => number(parseExpr(argExpr(arg)));
 
   String withValuesAlpha(Expression e, String expectedTarget) {
     if (e is! MethodInvocation ||
@@ -282,7 +284,7 @@ extension GroupingWidgets on Emitter {
       '  readonly groups: () => readonly PtiloSearchCategoryGroup<T>[];',
       '  readonly scheme: () => VenireDetailScheme;',
       '  readonly itemKey: (item: T, index: number) => string;',
-      '  readonly itemBuilder: (item: T) => unknown;',
+      '  readonly itemBuilder: (item: T) => JSX.Element;',
       '}',
       '',
       'export function $name<T>(props: ${name}Props<T>) {',
@@ -439,7 +441,7 @@ extension GroupingWidgets on Emitter {
       '  readonly scheme: () => VenireDetailScheme;',
       '  readonly timestampOf: (item: T) => number;',
       '  readonly itemKey: (item: T, index: number) => string;',
-      '  readonly itemBuilder: (item: T, timeLabel: string) => unknown;',
+      '  readonly itemBuilder: (item: T, timeLabel: string) => JSX.Element;',
       '  readonly now?: () => Date | undefined;',
       '}',
       '',
@@ -534,7 +536,7 @@ extension GroupingWidgets on Emitter {
       '  readonly scheme: () => VenireDetailScheme;',
       '  readonly timestampOf: (item: T) => number;',
       '  readonly itemKey: (item: T, index: number) => string;',
-      '  readonly itemBuilder: (item: T, timeLabel: string) => unknown;',
+      '  readonly itemBuilder: (item: T, timeLabel: string) => JSX.Element;',
       '  readonly now?: () => Date | undefined;',
       '}',
       '',

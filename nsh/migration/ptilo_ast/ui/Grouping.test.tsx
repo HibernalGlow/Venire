@@ -34,6 +34,6 @@ test("PtiloSearchTimelineView renders buckets, counts, and formatted timestamps"
 
   const todayStyle = app.spanStyle("text:今天");
   expect(todayStyle).toMatchObject({ fontSize: 11, fontWeight: 700, lineHeight: 16 });
-  const yesterdayStyle = app.spanStyle("text:昨天");
-  expect(yesterdayStyle.color).not.toBe(todayStyle.color);
+  const earlierStyle = app.spanStyle("text:更早");
+  expect(earlierStyle.color).not.toBe(todayStyle.color);
 });
