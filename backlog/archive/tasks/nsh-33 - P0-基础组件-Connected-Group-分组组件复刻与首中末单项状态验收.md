@@ -1,7 +1,7 @@
 ---
 id: NSH-33
-title: '[P0][基础组件] Connected Group 分组组件复刻与首/中/末/单项状态验收'
-status: To Do
+title: '[重复归档][P0][基础组件] Connected Group 分组组件复刻与首/中/末/单项状态验收'
+status: Done
 assignee:
   - '@unassigned'
 created_date: '2026-12-28T01:25:00Z'
@@ -24,7 +24,13 @@ ordinal: 33000
 workflow_history:
   - at: '2026-12-28T01:25:00Z'
     status: To Do
+  - at: '2026-12-28T01:39:00Z'
+    status: Done
 ---
+
+## Duplicate-card resolution
+
+已由总控作为重复卡归档，不代表实现完成。唯一活动卡为 `backlog/tasks/nsh-33 - P0-基础组件-Connected-Group-分组组件复刻与状态验收.md`。本文件保留原始计划与验收内容，供历史追溯。
 
 ## Description
 
