@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:module_rossi/src/skwir_file_view.dart';
+import 'package:venire_design_system/venire_design_system.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -42,7 +43,7 @@ void main() {
     },
   );
 
-  testWidgets('texture, reader hints, favorites, tabs, direct retry, close and release', (
+  testWidgets('Skwir retains the view across panels until retry or close', (
     tester,
   ) async {
     final created = <Map>[];
@@ -90,25 +91,35 @@ void main() {
     (String, String, bool)? favorited;
     (bool?, bool?)? optionsChanged;
     Future<bool> Function(String)? tabOpener;
-    await tester.pumpWidget(
+    Future<void> panel({
+      bool updated = true,
+      bool? discover,
+    }) => tester.pumpWidget(
       MaterialApp(
-        home: buildSkwirFileView(
-          initialPath: '/first',
-          locale: 'zh-CN',
-          penetrationEnabled: true,
-          openFolderInNewTab: false,
-          onOptionsChanged: ({penetrationEnabled, openFolderInNewTab}) =>
-              optionsChanged = (penetrationEnabled, openFolderInNewTab),
-          onOpenEntry: (source, page, nav) => opened = (source, page, nav),
-          onToggleFavorite: (favPath, name, isDir) =>
-              favorited = (favPath, name, isDir),
-          onTabOpenerChanged: (opener) => tabOpener = opener,
-          onLocationChanged: (value) => path = value,
-          onFailed: () => failures++,
-          onClose: () => closes++,
+        home: VenireRetainedPanelSwitcher(
+          selectedId: discover == true ? 'discover' : 'files',
+          children: {
+            if (discover != null) 'discover': const SizedBox.expand(),
+            'files': buildSkwirFileView(
+              initialPath: '/first',
+              locale: updated ? 'en-US' : 'zh-CN',
+              penetrationEnabled: true,
+              openFolderInNewTab: updated,
+              onOptionsChanged: ({penetrationEnabled, openFolderInNewTab}) =>
+                  optionsChanged = (penetrationEnabled, openFolderInNewTab),
+              onOpenEntry: (source, page, nav) => opened = (source, page, nav),
+              onToggleFavorite: (favPath, name, isDir) =>
+                  favorited = (favPath, name, isDir),
+              onTabOpenerChanged: (opener) => tabOpener = opener,
+              onLocationChanged: (value) => path = value,
+              onFailed: () => failures++,
+              onClose: () => closes++,
+            ),
+          },
         ),
       ),
     );
+    await panel(updated: false);
     await tester.pump();
     expect(created.single['path'], '/first');
     expect(created.single['locale'], 'zh-CN');
@@ -127,25 +138,7 @@ void main() {
     expect(commands.last, {'cmd': 'openTab', 'path': '/books/vol1.cbz'});
 
     // Updating locale and openFolderInNewTab pushes updated setOptions command.
-    await tester.pumpWidget(
-      MaterialApp(
-        home: buildSkwirFileView(
-          initialPath: '/first',
-          locale: 'en-US',
-          penetrationEnabled: true,
-          openFolderInNewTab: true,
-          onOptionsChanged: ({penetrationEnabled, openFolderInNewTab}) =>
-              optionsChanged = (penetrationEnabled, openFolderInNewTab),
-          onOpenEntry: (source, page, nav) => opened = (source, page, nav),
-          onToggleFavorite: (favPath, name, isDir) =>
-              favorited = (favPath, name, isDir),
-          onTabOpenerChanged: (opener) => tabOpener = opener,
-          onLocationChanged: (value) => path = value,
-          onFailed: () => failures++,
-          onClose: () => closes++,
-        ),
-      ),
-    );
+    await panel();
     await tester.pump();
     expect(commands.last['cmd'], 'setOptions');
     expect(commands.last['locale'], 'en-US');
@@ -159,6 +152,20 @@ void main() {
     });
     expect(optionsChanged, (false, true));
 
+    const query = 'query:ext:txt in:/docs';
+    await event({'type': 'location', 'location': query});
+    final before = commands.length;
+    await panel(discover: true);
+    await tester.pumpAndSettle();
+    expect(find.byType(Texture), findsNothing);
+    await panel(discover: false);
+    await tester.pumpAndSettle();
+    expect(path, query);
+    expect(created, hasLength(1));
+    expect(released, isEmpty);
+    expect(commands, hasLength(before));
+    expect(tester.widget<Texture>(find.byType(Texture)).textureId, 91);
+
     await event({'type': 'location', 'location': '/second'});
     expect(path, '/second');
 
@@ -166,12 +173,14 @@ void main() {
       'type': 'open',
       'source': '/book.cbz',
       'initialPageName': '03.png',
-      'bookNavigationJson': '{"items":["/a.cbz","/book.cbz"],"current_index":1}',
+      'bookNavigationJson':
+          '{"items":["/a.cbz","/book.cbz"],"current_index":1}',
     });
-    expect(
-      opened,
-      ('/book.cbz', '03.png', '{"items":["/a.cbz","/book.cbz"],"current_index":1}'),
-    );
+    expect(opened, (
+      '/book.cbz',
+      '03.png',
+      '{"items":["/a.cbz","/book.cbz"],"current_index":1}',
+    ));
 
     await event({
       'type': 'toggleFavorite',
