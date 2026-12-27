@@ -1,10 +1,6 @@
 /**
  * Atomic 1:1 composition of `VenireSidebar` (`venire_sidebar_panes.dart`).
- *
- * Supports full state matrix:
- * - Expanded (220px), Collapsed (64px), and continuous `progress` [0..1] for spring motion
- * - Energy Dark / Light themes
- * - Shape System: `backgroundShapes` (`VenireNavigationHighlight`), `overlapShapes`, `layeredIcon` (`VenireNavigationMark`)
+ * Pure Tailwind classes (NSH 0.11) — zero `style={{}}` props.
  */
 
 import { Scroll, View } from "nsh";
@@ -40,16 +36,12 @@ export function VenireSidebar(props: {
   onSelectWorkspace: (id: string) => void;
   onManageWorkspaces?: () => void;
   expanded: () => boolean;
-  /** Optional continuous animation progress [0..1] (defaults to expanded ? 1 : 0). */
   progress?: () => number;
   onToggleExpand: () => void;
   onCustomize?: () => void;
   isDark: () => boolean;
-  /** Enables M3E Background Shapes (`VenireNavigationHighlight`) on selected nav row. */
   backgroundShapes?: () => boolean;
-  /** Enables 2-layer Overlap silhouette in `VenireNavigationHighlight`. */
   overlapShapes?: () => boolean;
-  /** Enables 1+1=3 `VenireNavigationMark` dual-shape icon rendering. */
   layeredIcon?: () => boolean;
 }) {
   const effectiveProgress = () =>
@@ -74,12 +66,11 @@ export function VenireSidebar(props: {
 
   return (
     <View
-      class={`h-full border-r overflow-hidden ${
+      class={`w-[${paneWidth()}px] h-full border-r overflow-hidden ${
         props.isDark()
           ? "bg-[#07080B] border-[#26292E]"
           : "bg-[#F8F9FC] border-[#DFE2E8]"
       }`}
-      style={{ width: paneWidth() }}
     >
       {/* Top vertical inset: 4px (_kSidebarVerticalInset) */}
       <View class="h-[4px]" />

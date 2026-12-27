@@ -1,9 +1,10 @@
 /**
  * Atomic 1:1 port of `_VenireSidebarWorkspaceQuickStrip` + `_QuickWorkspacePill`
  * (`venire_sidebar_workspace.dart`, updated 2026-12-21).
+ * Pure Tailwind classes + Canvas 2D for active pill fill/border.
  */
 
-import { Text, View } from "nsh";
+import { Canvas, Text, View } from "nsh";
 import { VenireGlyph } from "../icons/VenireGlyph";
 import { VenireWorkspaceEmblem } from "./VenireWorkspaceEmblem";
 import type { VenireSidebarWorkspaceSpec } from "./VenireSidebarWorkspaceHeader";
@@ -32,11 +33,12 @@ export function VenireSidebarWorkspaceQuickStrip(props: {
 }) {
   const opacity = () => Math.max(0, Math.min(1, (props.progress() - 0.55) / 0.45));
   const visible = () => opacity() > 0.01 && props.workspaces.length >= 2;
+  const opPct = () => Math.round(opacity() * 100);
 
   return (
     <View>
       {visible() ? (
-        <View class="px-[12px] py-[4px]" style={{ opacity: opacity() }}>
+        <View class={`px-[12px] py-[4px] opacity-[${opPct()}%]`}>
           <View
             class={`h-[44px] rounded-full border flex-row items-center px-[5px] py-[4px] ${
               props.isDark()
@@ -53,24 +55,26 @@ export function VenireSidebarWorkspaceQuickStrip(props: {
                     onPress={() => props.onSelect(ws.id)}
                     class={
                       isActive()
-                        ? "h-[36px] rounded-full border flex-row items-center px-[7px] mr-[4px]"
+                        ? "relative h-[36px] rounded-full flex-row items-center px-[7px] mr-[4px]"
                         : "h-[34px] w-[30px] rounded-full items-center justify-center mr-[4px]"
                     }
-                    style={
-                      isActive()
-                        ? {
-                            backgroundColor: rgba(
-                              ws.accentColor,
-                              props.isDark() ? 0.16 : 0.11,
-                            ),
-                            borderColor: rgba(
-                              ws.accentColor,
-                              props.isDark() ? 0.45 : 0.32,
-                            ),
-                          }
-                        : undefined
-                    }
                   >
+                    {isActive() ? (
+                      <Canvas
+                        class="absolute inset-0"
+                        draw={(ctx: any, sz: { width: number; height: number }) => {
+                          const dark = props.isDark();
+                          const r = sz.height / 2;
+                          ctx.beginPath();
+                          ctx.roundRect(0.5, 0.5, sz.width - 1, sz.height - 1, r);
+                          ctx.fillStyle = rgba(ws.accentColor, dark ? 0.16 : 0.11);
+                          ctx.fill();
+                          ctx.strokeStyle = rgba(ws.accentColor, dark ? 0.45 : 0.32);
+                          ctx.lineWidth = 1;
+                          ctx.stroke();
+                        }}
+                      />
+                    ) : null}
                     <VenireWorkspaceEmblem
                       id={ws.id}
                       iconText={ws.iconText}

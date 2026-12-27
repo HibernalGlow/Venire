@@ -1,10 +1,6 @@
 /**
  * Atomic 1:1 port of `_SidebarToggleRow` & `_buildCustomizeRow` (`venire_sidebar_rows.dart`).
- *
- * Exact Flutter metrics:
- * - Outer padding: `horizontal: 12px`, `vertical: 2px` (`_kSidebarItemGap / 2`)
- * - Row height: `40px`, `iconInset: 8px`, `iconSize: 24px`, `labelGap: 12px`
- * - Label opacity: `clamp((progress - 0.4) / 0.6, 0, 1)`
+ * Pure Tailwind classes for NSH 0.11.
  */
 
 import { Text, View } from "nsh";
@@ -19,13 +15,14 @@ export function VenireSidebarFooterRow(props: {
 }) {
   const labelOpacity = () => Math.max(0, Math.min(1, (props.progress() - 0.4) / 0.6));
   const showLabel = () => labelOpacity() > 0.01;
+  const opPct = () => Math.round(labelOpacity() * 100);
 
   return (
     <View class="px-[12px] py-[2px]">
       <View
         role="button"
         onPress={props.onPress}
-        class="h-[40px] rounded-[14px] flex-row items-center pl-[8px] pr-[12px] overflow-hidden"
+        class="h-[40px] rounded-[14px] flex-row items-center pl-[8px] pr-[12px]"
       >
         <VenireGlyph
           name={props.glyph}
@@ -33,7 +30,7 @@ export function VenireSidebarFooterRow(props: {
           color={() => (props.isDark() ? "#9A9EA6" : "#5B606B")}
         />
         {showLabel() ? (
-          <View style={{ opacity: labelOpacity() }}>
+          <View class={`opacity-[${opPct()}%]`}>
             <Text
               class={`pl-[12px] text-[14px] font-semibold ${
                 props.isDark() ? "text-[#F2F3F5]" : "text-[#131518]"

@@ -1,8 +1,8 @@
 /**
  * Atomic 1:1 port of `VenireNavigationMark` + `_LayerPaint` (`venire_navigation_layers.dart`).
  *
- * Renders the 1+1=3 overlapping dual-shape icon mark in Canvas 2D with exact
- * Dart transforms, intersection clipping, Energy RadialGradient, and centered glyph.
+ * Uses unclipped 38x38 Canvas centered over 24x24 layout box (extent=24) so the
+ * back and front M3E silhouettes never clip, matching Flutter CustomPaint 1:1.
  */
 
 import { Canvas, View } from "nsh";
@@ -75,6 +75,8 @@ export function VenireNavigationMark(props: {
   size?: number;
 }) {
   const size = props.size ?? 24;
+  const bleed = 8;
+  const canvasDim = size + bleed * 2;
   const selection = () => (props.selected() ? 1.0 : 0.0);
 
   const frontColor = () => {
@@ -88,24 +90,18 @@ export function VenireNavigationMark(props: {
     luminance(frontColor()) > 0.24 ? "#11131A" : "#FFFFFF";
 
   const glyphSize = () => Math.round(size * (0.68 + 0.035 * selection()));
-  const distance = () => 0.135 + selection() * 0.018;
-  const offsetX = () => Math.round(distance() * size);
-  const offsetY = () => Math.round(distance() * 0.88 * size);
+  const offsetX = () => Math.round((0.135 + selection() * 0.018) * size);
+  const offsetY = () => Math.round((0.135 + selection() * 0.018) * 0.88 * size);
 
   return (
-    <View
-      class="relative items-center justify-center"
-      style={{ width: size, height: size }}
-    >
+    <View class={`relative items-center justify-center w-[${size}px] h-[${size}px]`}>
       <Canvas
-        class="absolute inset-0"
+        class={`absolute -left-[${bleed}px] -top-[${bleed}px] w-[${canvasDim}px] h-[${canvasDim}px]`}
         draw={(ctx: any, sz: { width: number; height: number }) => {
-          const w = sz.width;
-          const h = sz.height;
           const t = selection();
-          const extent = Math.min(w, h);
-          const cx = w / 2;
-          const cy = h / 2;
+          const extent = size;
+          const cx = sz.width / 2;
+          const cy = sz.height / 2;
           const d = 0.135 + t * 0.018;
           const rearSize = 0.91 + t * 0.08;
           const faceSize = 1.0 + t * 0.045;
@@ -165,12 +161,7 @@ export function VenireNavigationMark(props: {
           ctx.restore();
         }}
       />
-      <View
-        style={{
-          marginLeft: offsetX() * 2,
-          marginTop: offsetY() * 2,
-        }}
-      >
+      <View class={`ml-[${offsetX() * 2}px] mt-[${offsetY() * 2}px]`}>
         <VenireGlyph name={props.glyph} size={glyphSize()} color={inkColor} />
       </View>
     </View>

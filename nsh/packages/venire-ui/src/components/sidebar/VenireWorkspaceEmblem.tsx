@@ -1,6 +1,6 @@
 /**
  * Atomic 1:1 port of `VenireWorkspaceEmblem` (`venire_workspace_emblem.dart`).
- * Uses all 8 authentic `M3EShapeKind` silhouettes via `M3EShapes.ts`.
+ * Uses pure Tailwind classes (NSH 0.11) + Canvas 2D for all 8 `M3EShapeKind` silhouettes.
  */
 
 import { Canvas, Text, View } from "nsh";
@@ -49,15 +49,14 @@ export function VenireWorkspaceEmblem(props: {
     return alphaBlend(props.accentColor, props.isDark() ? 0.24 : 0.14, surfHighest);
   };
 
-  const fgColor = () => (props.isActive() ? "#FFFFFF" : props.accentColor);
+  const fgHex = () => (props.isActive() ? "#FFFFFF" : props.accentColor);
 
   return (
     <View
-      class="relative items-center justify-center"
-      style={{ width: size, height: size }}
+      class={`relative items-center justify-center w-[${size}px] h-[${size}px]`}
     >
       <Canvas
-        class="absolute inset-0"
+        class={`absolute inset-0 w-[${size}px] h-[${size}px]`}
         draw={(ctx: any, sz: { width: number; height: number }) => {
           ctx.save();
           ctx.scale(sz.width, sz.height);
@@ -68,11 +67,7 @@ export function VenireWorkspaceEmblem(props: {
         }}
       />
       <Text
-        class="font-extrabold"
-        style={{
-          fontSize,
-          color: fgColor(),
-        }}
+        class={`font-extrabold text-[${fontSize}px] text-[${fgHex()}]`}
       >
         {label}
       </Text>

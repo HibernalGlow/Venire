@@ -1,7 +1,7 @@
 /**
  * Atomic 1:1 port of `_SidebarRowButton` + `_DestinationRowContent` +
- * `_VenireSelectionIndicator` + `VenireNavigationHighlight`
- * (`venire_sidebar_rows.dart` & `venire_navigation_highlight.dart`).
+ * `_VenireSelectionIndicator` + `VenireNavigationHighlight`.
+ * Pure Tailwind classes + Canvas 2D (no unsupported `style={{}}`).
  */
 
 import { Canvas, Text, View } from "nsh";
@@ -15,40 +15,52 @@ import {
 
 export const ENERGY_FAMILIES = {
   blue: {
-    basePlane: "#081C3E",
-    midColor: "#1A73E8",
-    topColor: "#4285F4",
-    highlightColor: "#8AB4F8",
+    basePlane: "#B5DCFF",
+    midColor: "#3396FF",
+    topColor: "#006AFF",
+    highlightColor: "#8EA8FF",
   },
   violet: {
-    basePlane: "#20123A",
-    midColor: "#7C4DFF",
-    topColor: "#9C6CFF",
-    highlightColor: "#D1B3FF",
+    basePlane: "#C5CEFF",
+    midColor: "#7B82FF",
+    topColor: "#5A5BFF",
+    highlightColor: "#AAB8FF",
+  },
+  green: {
+    basePlane: "#00D676",
+    midColor: "#00C968",
+    topColor: "#00AD44",
+    highlightColor: "#42E6D6",
   },
   teal: {
-    basePlane: "#0B2926",
-    midColor: "#00A896",
-    topColor: "#26C6B2",
-    highlightColor: "#80E5D9",
+    basePlane: "#00D676",
+    midColor: "#00C968",
+    topColor: "#00AD44",
+    highlightColor: "#42E6D6",
   },
   amber: {
-    basePlane: "#2E2105",
-    midColor: "#F29900",
-    topColor: "#FBBC04",
-    highlightColor: "#FDE293",
+    basePlane: "#FF9800",
+    midColor: "#FFC926",
+    topColor: "#FFA800",
+    highlightColor: "#FFB8E6",
+  },
+  yellow: {
+    basePlane: "#FF9800",
+    midColor: "#FFC926",
+    topColor: "#FFA800",
+    highlightColor: "#FFB8E6",
   },
   red: {
-    basePlane: "#331014",
-    midColor: "#D93025",
-    topColor: "#EA4335",
-    highlightColor: "#F6AEA9",
+    basePlane: "#FFB8D8",
+    midColor: "#FF3E6C",
+    topColor: "#FF1F3A",
+    highlightColor: "#FF68A8",
   },
   cyan: {
-    basePlane: "#082530",
-    midColor: "#00ACC1",
-    topColor: "#24C1E0",
-    highlightColor: "#84E2F2",
+    basePlane: "#B3F4FF",
+    midColor: "#2CC8FF",
+    topColor: "#009CEB",
+    highlightColor: "#7AF2FF",
   },
 } as const satisfies Record<string, EnergyFamilyColors>;
 
@@ -98,7 +110,7 @@ export function VenireSidebarNavItem(props: {
   const fam = ENERGY_FAMILIES[props.family];
   const labelOpacity = () => Math.max(0, Math.min(1, (props.progress() - 0.4) / 0.6));
   const showLabel = () => labelOpacity() > 0.01;
-  const rowWidth = () => Math.round(40 + (196 - 40) * props.progress());
+  const opPct = () => Math.round(labelOpacity() * 100);
 
   const iconColor = () => {
     if (!props.selected()) return props.isDark() ? "#9A9EA6" : "#5B606B";
@@ -112,9 +124,8 @@ export function VenireSidebarNavItem(props: {
       <View
         role="button"
         onPress={props.onPress}
-        class="relative h-[40px] rounded-[14px] flex-row items-center overflow-hidden"
+        class="relative h-[40px] rounded-[14px] flex-row items-center"
       >
-        {/* Energy selectionWash + optional VenireNavigationHighlight clipped to rounded-[14px] */}
         {props.selected() ? (
           <Canvas
             class="absolute inset-0"
@@ -123,11 +134,10 @@ export function VenireSidebarNavItem(props: {
               const h = sz.height;
               const dark = props.isDark();
               const fg = dark ? "#F2F3F5" : "#131518";
-              const r = 14;
 
               ctx.save();
               ctx.beginPath();
-              ctx.roundRect(0, 0, w, h, r);
+              ctx.roundRect(0, 0, w, h, 14);
               ctx.clip();
 
               // 1. Energy 3-stop selectionWash gradient
@@ -168,11 +178,9 @@ export function VenireSidebarNavItem(props: {
                   ctx.restore();
                 };
 
-                // Back silhouette
-                const backColor = overlap > 0 ? rearTint : faceTint;
                 drawSil(
                   lyr.back,
-                  backColor,
+                  overlap > 0 ? rearTint : faceTint,
                   0.25 - overlap * 0.09,
                   0.24 + overlap * 0.14,
                   0.73,
@@ -181,7 +189,6 @@ export function VenireSidebarNavItem(props: {
                   -0.17,
                 );
 
-                // Front overlapping silhouette when overlap == true
                 if (overlap > 0) {
                   drawSil(
                     lyr.front,
@@ -207,7 +214,6 @@ export function VenireSidebarNavItem(props: {
           />
         ) : null}
 
-        {/* Foreground row content: iconInset=8px, icon=24px, labelGap=12px */}
         <View class="flex-row items-center pl-[8px] pr-[12px]">
           {props.layeredIcon?.() && props.layers?.() ? (
             <VenireNavigationMark
@@ -223,7 +229,7 @@ export function VenireSidebarNavItem(props: {
           )}
 
           {showLabel() ? (
-            <View style={{ opacity: labelOpacity() }}>
+            <View class={`opacity-[${opPct()}%]`}>
               <Text
                 class={`pl-[12px] text-[14px] ${
                   props.selected() ? "font-bold" : "font-medium"

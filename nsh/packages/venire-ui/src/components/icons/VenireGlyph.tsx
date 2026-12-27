@@ -26,7 +26,7 @@ export function VenireGlyph(props: {
   const dim = props.size ?? 24;
   return (
     <Canvas
-      style={{ width: dim, height: dim }}
+      class={`w-[${dim}px] h-[${dim}px]`}
       draw={(cx, size) => {
         const s = Math.min(size.width, size.height);
         const u = s / 24;
@@ -39,7 +39,6 @@ export function VenireGlyph(props: {
 
         switch (props.name) {
           case "sparkle": {
-            // Main 4-point star + small top-right star
             cx.beginPath();
             cx.moveTo(10.5 * u, 4.5 * u);
             cx.quadraticCurveTo(10.5 * u, 11.5 * u, 17.5 * u, 11.5 * u);
@@ -57,7 +56,6 @@ export function VenireGlyph(props: {
             break;
           }
           case "apps": {
-            // 3x3 rounded dot grid
             const coords = [6, 12, 18];
             const r = 1.85 * u;
             for (const y of coords) {
@@ -70,7 +68,6 @@ export function VenireGlyph(props: {
             break;
           }
           case "leaderboard": {
-            // 3 vertical rounded bars (left medium, center tall, right short)
             cx.beginPath();
             cx.roundRect(4.5 * u, 10 * u, 4 * u, 9.5 * u, 1.2 * u);
             cx.roundRect(10 * u, 5 * u, 4 * u, 14.5 * u, 1.2 * u);
@@ -89,7 +86,6 @@ export function VenireGlyph(props: {
             break;
           }
           case "layers": {
-            // 3 stacked diamonds
             cx.beginPath();
             cx.moveTo(12 * u, 4.5 * u);
             cx.lineTo(19.5 * u, 8.5 * u);

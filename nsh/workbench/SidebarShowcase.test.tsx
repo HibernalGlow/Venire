@@ -26,20 +26,20 @@ test("VenireSidebar full state matrix + motion keyframes (220x800 & 64x800)", as
   expect(expandedApp.texts()).toContain("发现");
 
   const expandedPaths = [
-    "../migration/screenshots/nsh_latest/venire_sidebar_energy_dark.png",
-    "../migration/screenshots/nsh_latest/venire_sidebar_energy_light.png",
-    "../migration/screenshots/nsh_latest/venire_sidebar_shapes_dark.png",
-    "../migration/screenshots/nsh_latest/venire_sidebar_shapes_light.png",
-    "../migration/screenshots/nsh_latest/motion/sidebar_t000.png",
-    "../migration/screenshots/nsh_latest/motion/sidebar_t060.png",
-    "../migration/screenshots/nsh_latest/motion/sidebar_t120.png",
-    "../migration/screenshots/nsh_latest/motion/sidebar_t200.png",
-    "../migration/screenshots/nsh_latest/motion/sidebar_t300.png",
+    "migration/screenshots/nsh_latest/venire_sidebar_energy_dark.png",
+    "migration/screenshots/nsh_latest/venire_sidebar_energy_light.png",
+    "migration/screenshots/nsh_latest/venire_sidebar_shapes_dark.png",
+    "migration/screenshots/nsh_latest/venire_sidebar_shapes_light.png",
+    "migration/screenshots/nsh_latest/motion/sidebar_t000.png",
+    "migration/screenshots/nsh_latest/motion/sidebar_t060.png",
+    "migration/screenshots/nsh_latest/motion/sidebar_t120.png",
+    "migration/screenshots/nsh_latest/motion/sidebar_t200.png",
+    "migration/screenshots/nsh_latest/motion/sidebar_t300.png",
   ];
 
   for (let i = 0; i < expandedPaths.length; i++) {
     await shot(expandedApp, expandedPaths[i]);
-    await expandedApp.press("NEXT_STATE");
+    await expandedApp.press("PT >> nth=0");
   }
 
   // 2. Collapsed matrix (states 9..12) at 64x800
@@ -51,20 +51,20 @@ test("VenireSidebar full state matrix + motion keyframes (220x800 & 64x800)", as
 
   // Advance to state 9
   for (let i = 0; i < 9; i++) {
-    await collapsedApp.press("NEXT_STATE");
+    await collapsedApp.press("PT >> nth=0");
   }
 
   const collapsedPaths = [
-    "../migration/screenshots/nsh_latest/venire_sidebar_collapsed_bare_dark.png",
-    "../migration/screenshots/nsh_latest/venire_sidebar_collapsed_bare_light.png",
-    "../migration/screenshots/nsh_latest/venire_sidebar_collapsed_shapes_dark.png",
-    "../migration/screenshots/nsh_latest/venire_sidebar_collapsed_shapes_light.png",
+    "migration/screenshots/nsh_latest/venire_sidebar_collapsed_bare_dark.png",
+    "migration/screenshots/nsh_latest/venire_sidebar_collapsed_bare_light.png",
+    "migration/screenshots/nsh_latest/venire_sidebar_collapsed_shapes_dark.png",
+    "migration/screenshots/nsh_latest/venire_sidebar_collapsed_shapes_light.png",
   ];
 
   for (let i = 0; i < collapsedPaths.length; i++) {
     await shot(collapsedApp, collapsedPaths[i]);
     if (i < collapsedPaths.length - 1) {
-      await collapsedApp.press("NEXT_STATE");
+      await collapsedApp.press("PT >> nth=0");
     }
   }
 });

@@ -149,7 +149,7 @@ function SidebarShowcase() {
         workspaces={WORKSPACES}
         activeWorkspaceId={activeWorkspaceId}
         onSelectWorkspace={(id) => activeWorkspaceId.set(id)}
-        onManageWorkspaces={() => {}}
+        onManageWorkspaces={() => stateIdx.update((i) => (i + 1) % STATES.length)}
         expanded={() => current().progress >= 0.5}
         progress={() => current().progress}
         onToggleExpand={() => {}}

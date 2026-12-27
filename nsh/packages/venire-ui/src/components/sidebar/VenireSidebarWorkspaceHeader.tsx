@@ -1,15 +1,9 @@
 /**
  * Atomic 1:1 port of `_VenireSidebarWorkspaceHeader` (`venire_sidebar_workspace.dart`).
- *
- * Exact Flutter metrics:
- * - Outer padding: `fromLTRB(12, 4, 12, 6)`
- * - Height: `48px`, `borderRadius: lerp(14, 18, progress)`
- * - Fill: `lerp(accent @ (isDark ? 0.14 : 0.09), surfaceContainer, progress)`
- * - Border: `outlineVariant @ (0.4 + 0.6 * progress)`
- * - Badge: `32px`, `leftInset: 4px`, gap `10px`, right `24x24` unfold circle
+ * Uses pure Tailwind classes (NSH 0.11) + Canvas 2D for dynamic superellipse fill/border.
  */
 
-import { Text, View } from "nsh";
+import { Canvas, Text, View } from "nsh";
 import { VenireGlyph } from "../icons/VenireGlyph";
 import { VenireWorkspaceEmblem } from "./VenireWorkspaceEmblem";
 
@@ -31,23 +25,22 @@ function parseHex(hex: string): [number, number, number] {
   ];
 }
 
-function alphaBlend(fgHex: string, alpha: number, bgHex: string): string {
+function alphaBlend(fgHex: string, alpha: number, bgHex: string): [number, number, number] {
   const [fr, fg, fb] = parseHex(fgHex);
   const [br, bg, bb] = parseHex(bgHex);
-  const r = Math.round(fr * alpha + br * (1 - alpha));
-  const g = Math.round(fg * alpha + bg * (1 - alpha));
-  const b = Math.round(fb * alpha + bb * (1 - alpha));
-  return `rgb(${r},${g},${b})`;
+  return [
+    Math.round(fr * alpha + br * (1 - alpha)),
+    Math.round(fg * alpha + bg * (1 - alpha)),
+    Math.round(fb * alpha + bb * (1 - alpha)),
+  ];
 }
 
-function lerpColor(aRgb: string, bHex: string, t: number): string {
-  const m = aRgb.match(/\d+/g);
-  const [ar, ag, ab] = m ? m.map(Number) : [21, 22, 25];
+function lerpRgb(a: [number, number, number], bHex: string, t: number): string {
   const [br, bg, bb] = parseHex(bHex);
-  const r = Math.round(ar + (br - ar) * t);
-  const g = Math.round(ag + (bg - ag) * t);
-  const b = Math.round(ab + (bb - ab) * t);
-  return `rgb(${r},${g},${b})`;
+  const r = Math.round(a[0] + (br - a[0]) * t);
+  const g = Math.round(a[1] + (bg - a[1]) * t);
+  const bl = Math.round(a[2] + (bb - a[2]) * t);
+  return `rgb(${r},${g},${bl})`;
 }
 
 export function VenireSidebarWorkspaceHeader(props: {
@@ -59,39 +52,46 @@ export function VenireSidebarWorkspaceHeader(props: {
 }) {
   const labelOpacity = () => Math.max(0, Math.min(1, (props.progress() - 0.4) / 0.6));
   const showExpanded = () => labelOpacity() > 0.01;
-
-  const borderRadius = () => Math.round(14 + (18 - 14) * props.progress());
-  const bgColor = () => {
-    const dark = props.isDark();
-    const sidebarBg = dark ? "#07080B" : "#F8F9FC";
-    const expandedFill = dark ? "#151619" : "#F0F2F5";
-    const collapsedFill = alphaBlend(
-      props.workspace().accentColor,
-      dark ? 0.14 : 0.09,
-      sidebarBg,
-    );
-    return lerpColor(collapsedFill, expandedFill, props.progress());
-  };
-  const borderColor = () => {
-    const a = 0.4 + 0.6 * props.progress();
-    return props.isDark()
-      ? `rgba(38,41,46,${a.toFixed(3)})`
-      : `rgba(223,226,232,${a.toFixed(3)})`;
-  };
+  const opPct = () => Math.round(labelOpacity() * 100);
 
   return (
     <View class="px-[12px] pt-[4px] pb-[6px]">
       <View
         role="button"
         onPress={props.onPress}
-        class="h-[48px] border flex-row items-center overflow-hidden"
-        style={{
-          borderRadius: borderRadius(),
-          backgroundColor: bgColor(),
-          borderColor: borderColor(),
-        }}
+        class="relative h-[48px] flex-row items-center"
       >
-        <View class="flex-1 flex-row items-center pl-[3px] pr-[8px]">
+        {/* Dynamic fill + border + radius via Canvas (matches Flutter RoundedSuperellipseBorder) */}
+        <Canvas
+          class="absolute inset-0"
+          draw={(ctx: any, sz: { width: number; height: number }) => {
+            const p = props.progress();
+            const dark = props.isDark();
+            const r = 14 + (18 - 14) * p;
+            const sidebarBg = dark ? "#07080B" : "#F8F9FC";
+            const expandedFill = dark ? "#151619" : "#F0F2F5";
+            const collapsedRgb = alphaBlend(
+              props.workspace().accentColor,
+              dark ? 0.14 : 0.09,
+              sidebarBg,
+            );
+            const fill = lerpRgb(collapsedRgb, expandedFill, p);
+            const borderA = 0.4 + 0.6 * p;
+            const border = dark
+              ? `rgba(38,41,46,${borderA.toFixed(3)})`
+              : `rgba(223,226,232,${borderA.toFixed(3)})`;
+
+            ctx.beginPath();
+            ctx.roundRect(0.5, 0.5, sz.width - 1, sz.height - 1, r);
+            ctx.fillStyle = fill;
+            ctx.fill();
+            ctx.strokeStyle = border;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }}
+        />
+
+        <View class="flex-1 flex-row items-center pl-[4px] pr-[8px]">
           <VenireWorkspaceEmblem
             id={props.workspace().id}
             iconText={props.workspace().iconText}
@@ -103,10 +103,7 @@ export function VenireSidebarWorkspaceHeader(props: {
           />
 
           {showExpanded() ? (
-            <View
-              class="flex-1 flex-row items-center"
-              style={{ opacity: labelOpacity() }}
-            >
+            <View class={`flex-1 flex-row items-center opacity-[${opPct()}%]`}>
               <View class="flex-1 pl-[10px]">
                 <Text
                   class={`text-[14px] font-bold leading-[16px] ${
@@ -126,12 +123,9 @@ export function VenireSidebarWorkspaceHeader(props: {
                 ) : null}
               </View>
               <View
-                class="w-[24px] h-[24px] rounded-full items-center justify-center"
-                style={{
-                  backgroundColor: props.isDark()
-                    ? "rgba(0,0,0,0.42)"
-                    : "rgba(255,255,255,0.65)",
-                }}
+                class={`w-[24px] h-[24px] rounded-full items-center justify-center ${
+                  props.isDark() ? "bg-[#000000]/40" : "bg-[#FFFFFF]/65"
+                }`}
               >
                 <VenireGlyph
                   name="unfold"
