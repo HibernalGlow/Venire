@@ -55,7 +55,70 @@ export interface LiveTrendingTag {
   readonly family: "blue" | "green" | "red" | "yellow";
 }
 
-export type FeedTabKey = "recommend" | "discover" | "ranking" | "library";
+export type FeedTabKey = "recommend" | "discover" | "following" | "ranking" | "library";
+
+export interface WorkspaceProviderBinding {
+  readonly providerId?: string;
+  readonly instanceId?: string;
+  readonly enabled?: boolean;
+}
+
+export interface WorkspaceDefRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly icon: string;
+  readonly subtitle: string;
+  readonly providers: readonly WorkspaceProviderBinding[];
+  readonly features: readonly string[];
+  readonly visibleTabNames: readonly string[];
+  readonly homeTabName: string;
+  readonly defaultGalleryScope: string;
+  readonly defaultSearchInstanceId?: string;
+  readonly accentColorArgb: number;
+  readonly accentColorHex: string;
+  readonly badgeText: string;
+  readonly builtIn: boolean;
+  readonly pinned: boolean;
+  readonly lastUsedAt: number;
+  readonly isSingleSite: boolean;
+  readonly isStandaloneSite: boolean;
+}
+
+export interface WorkspaceRegistryPayload {
+  readonly activeWorkspaceId: string;
+  readonly workspaces: readonly WorkspaceDefRecord[];
+  readonly orderedWorkspaces: readonly WorkspaceDefRecord[];
+  readonly categoryOrder: readonly string[];
+  readonly hiddenSiteKeys: readonly string[];
+}
+
+export interface WorkspaceSessionSnapshot extends Record<string, unknown> {
+  readonly activeTab?: string;
+  readonly searchQuery?: string;
+  readonly activeSearchSourceId?: string;
+  readonly activeExternalFeedMode?: number;
+}
+
+export interface RecommendationHistoryFeedOptions {
+  readonly accountId: number;
+  readonly recommendationType?: "illust" | "novel" | "artist";
+  readonly refresh?: boolean;
+  readonly onEnter?: boolean;
+  readonly restore?: boolean;
+  readonly batchId?: string;
+  readonly offset?: number;
+  readonly limit?: number;
+  readonly continueHistory?: boolean;
+}
+
+export interface RecommendationHistoryFeedResult {
+  readonly items: LivePtiloArtwork[];
+  readonly batchId: string | null;
+  readonly nextOffset: number | null;
+  readonly nextCursor: string | null;
+  readonly hasCloudPlaceholders: boolean;
+  readonly sourceMethod: string;
+}
 
 interface RawTagDetail {
   name?: string;
@@ -345,14 +408,98 @@ function mapBooruPost(
   };
 }
 
+function isCloudRecommendationPlaceholder(raw: unknown): boolean {
+  if (!raw || typeof raw !== "object") return false;
+  const rec = raw as Record<string, unknown>;
+  return rec.__cloudPlaceholder === true || rec.placeholder === true || rec.isPlaceholder === true;
+}
+
+export type RpcDispatcher = <T = unknown>(
+  method: string,
+  params?: Record<string, unknown>,
+) => Promise<T>;
+
+export async function fetchRecommendationHistoryFeed(
+  opts: RecommendationHistoryFeedOptions,
+  fallbackCovers: readonly (string | ImageAsset)[],
+  rpc: RpcDispatcher = dispatchRpc,
+): Promise<RecommendationHistoryFeedResult> {
+  const pickFallback = (idx: number) => fallbackCovers[idx % fallbackCovers.length];
+  const recType = opts.recommendationType ?? "illust";
+  const params: Record<string, unknown> = {
+    accountId: opts.accountId,
+    recommendationType: recType,
+    refresh: Boolean(opts.refresh),
+    onEnter: Boolean(opts.onEnter),
+  };
+  if (opts.batchId) params.batchId = opts.batchId;
+  if (typeof opts.offset === "number") params.offset = opts.offset;
+  if (typeof opts.limit === "number") params.limit = opts.limit;
+  if (opts.continueHistory) params.continueHistory = true;
+
+  const data = await rpc<{
+    items?: RawIllustSummary[];
+    batchId?: string | null;
+    nextOffset?: number | null;
+    hasCloudPlaceholders?: boolean;
+  }>("recommendation_history.feed", params);
+
+  const rawItems = Array.isArray(data?.items) ? data.items : [];
+  const realItems = rawItems.filter((item) => !isCloudRecommendationPlaceholder(item));
+  const items = realItems
+    .slice(0, opts.limit ?? 30)
+    .map((item, idx) => mapIllustSummary(item, pickFallback(idx)));
+  const nextOffset = typeof data?.nextOffset === "number" ? data.nextOffset : null;
+  return {
+    items,
+    batchId: typeof data?.batchId === "string" ? data.batchId : null,
+    nextOffset,
+    nextCursor: nextOffset !== null ? `ptilo:local-history:${nextOffset}` : null,
+    hasCloudPlaceholders: Boolean(data?.hasCloudPlaceholders),
+    sourceMethod: "recommendation_history.feed",
+  };
+}
+
+export async function fetchAuxiliaryRecommendations(
+  recommendationType: "artist" | "novel",
+  opts: { accountId: number; refresh?: boolean; onEnter?: boolean },
+  rpc: RpcDispatcher = dispatchRpc,
+): Promise<void> {
+  if (opts.accountId <= 0) return;
+  await rpc("recommendation_history.feed", {
+    accountId: opts.accountId,
+    recommendationType,
+    refresh: Boolean(opts.refresh),
+    onEnter: Boolean(opts.onEnter),
+  });
+}
+
+export interface FetchFeedOptions {
+  readonly accountId?: number;
+  readonly refresh?: boolean;
+  readonly onEnter?: boolean;
+  readonly restore?: boolean;
+  readonly batchId?: string;
+  readonly offset?: number;
+  readonly continueHistory?: boolean;
+}
+
 export async function fetchFeed(
   tab: FeedTabKey,
   fallbackCovers: readonly (string | ImageAsset)[],
-): Promise<{ items: LivePtiloArtwork[]; nextCursor: string | null; sourceMethod: string }> {
+  opts?: FetchFeedOptions,
+  rpc: RpcDispatcher = dispatchRpc,
+): Promise<{
+  items: LivePtiloArtwork[];
+  nextCursor: string | null;
+  sourceMethod: string;
+  batchId?: string | null;
+  nextOffset?: number | null;
+}> {
   const pickFallback = (idx: number) => fallbackCovers[idx % fallbackCovers.length];
 
   const runMethod = async (method: string, params: Record<string, unknown>) => {
-    const data = await dispatchRpc<{ items?: RawIllustSummary[]; nextCursor?: string | null }>(
+    const data = await rpc<{ items?: RawIllustSummary[]; nextCursor?: string | null }>(
       method,
       params,
     );
@@ -368,23 +515,53 @@ export async function fetchFeed(
   };
 
   if (tab === "ranking") {
-    return runMethod("ranking.feed", { mode: "day" });
+    return runMethod("ranking.feed", { mode: "day", limit: 24, offset: 0, filterMuted: true });
   }
   if (tab === "library") {
-    return runMethod("bookmark.list", { restrict: "public" });
+    return runMethod("bookmark.list", { restrict: "public", limit: 24 });
   }
-  if (tab === "recommend") {
+  if (tab === "following") {
     try {
-      const res = await runMethod("feed.home", {});
+      const res = await runMethod("feed.following", { restrict: "all", limit: 24 });
       if (res.items.length > 0) return res;
     } catch {
-      // Fallback to guest walkthrough if not authenticated
+      // Fallback when unauthenticated
+    }
+    return runMethod("feed.walkthrough", {});
+  }
+  if (tab === "recommend") {
+    const accountId = opts?.accountId ?? 0;
+    if (accountId > 0) {
+      const res = await fetchRecommendationHistoryFeed(
+        {
+          accountId,
+          recommendationType: "illust",
+          refresh: Boolean(opts?.refresh),
+          onEnter: Boolean(opts?.onEnter),
+          restore: Boolean(opts?.restore),
+          batchId: opts?.batchId,
+          offset: opts?.offset,
+          continueHistory: opts?.continueHistory,
+          limit: 30,
+        },
+        fallbackCovers,
+        rpc,
+      );
+      if (res.items.length > 0) {
+        return {
+          items: res.items,
+          nextCursor: res.nextCursor,
+          sourceMethod: res.sourceMethod,
+          batchId: res.batchId,
+          nextOffset: res.nextOffset,
+        };
+      }
     }
     return runMethod("feed.walkthrough", {});
   }
   // discover
   try {
-    const res = await runMethod("feed.new_illusts", {});
+    const res = await runMethod("feed.new_illusts", { contentType: "illust", limit: 24 });
     if (res.items.length > 0) return res;
   } catch {
     // Fallback to guest walkthrough if not authenticated
@@ -633,4 +810,172 @@ export async function setFollow(userId: number, nextFollowed: boolean): Promise<
   } else {
     decodeReply("user.unfollow", await dispatch("user.unfollow", {userId}));
   }
+}
+
+// ---------------------------------------------------------------------------
+// Shared ~/.freya/ Settings & Workspace Registry RPCs (single source of truth)
+// ---------------------------------------------------------------------------
+
+export function encodeSettingValue(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value) || (value !== null && typeof value === "object")) {
+    return JSON.stringify(value);
+  }
+  return String(value);
+}
+
+export async function fetchSetting(key: string): Promise<string | null> {
+  const data = await dispatchRpc<{ value?: unknown } | string | null>("settings.get", { key });
+  if (typeof data === "string") return data;
+  if (data && typeof data === "object" && "value" in data) {
+    const val = data.value;
+    return val === null || val === undefined ? null : encodeSettingValue(val);
+  }
+  return null;
+}
+
+export async function saveSetting(key: string, value: unknown): Promise<void> {
+  await dispatchRpc("settings.set", { key, value: encodeSettingValue(value) });
+}
+
+export async function exportSettingsSnapshot(
+  includeAccount = false,
+): Promise<Record<string, unknown>> {
+  const raw = await dispatchRpc<Record<string, unknown> | { json?: string } | string>(
+    "settings.export",
+    includeAccount ? { includeAccount: true } : {},
+  );
+  let parsed: unknown = raw;
+  if (typeof raw === "string") {
+    parsed = JSON.parse(raw);
+  } else if (raw && typeof raw === "object" && typeof (raw as { json?: unknown }).json === "string") {
+    parsed = JSON.parse((raw as { json: string }).json);
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return {};
+  }
+  const clean = { ...(parsed as Record<string, unknown>) };
+  delete clean.ptiloAccount;
+  return clean;
+}
+
+function argbToHex(argb: number, fallback: string): string {
+  if (!Number.isFinite(argb) || argb === 0) return fallback;
+  const rgb = (argb >>> 0) & 0xffffff;
+  return `#${rgb.toString(16).padStart(6, "0").toUpperCase()}`;
+}
+
+export function normalizeWorkspaceRecord(raw: Record<string, unknown>): WorkspaceDefRecord {
+  const nav = raw.navigation && typeof raw.navigation === "object"
+    ? (raw.navigation as Record<string, unknown>)
+    : {};
+  const prefs = raw.preferences && typeof raw.preferences === "object"
+    ? (raw.preferences as Record<string, unknown>)
+    : {};
+  const id = String(raw.id ?? "ptilo");
+  let name = String(raw.name ?? "Pixiv");
+  let icon = String(raw.icon ?? "PX");
+  if (id === "ptilo" && name.trim().toLowerCase() === "ptilo") {
+    name = "Pixiv";
+    if (icon.trim().toUpperCase() === "PT") icon = "PX";
+  }
+  const providers = Array.isArray(raw.providers)
+    ? (raw.providers as WorkspaceProviderBinding[]).filter((p) => p && typeof p === "object")
+    : [];
+  const enabledInstances = providers
+    .filter((p) => p.enabled !== false)
+    .map((p) => String(p.instanceId ?? "").trim())
+    .filter(Boolean);
+  const isSingleSite = enabledInstances.length <= 1;
+  const isStandaloneSite = (id === "telegram" || id === "x") && providers.length === 0;
+  const accentColorArgb = Number(prefs.accentColorArgb ?? raw.accentColorArgb ?? 0) || 0;
+  const accentColorHex = argbToHex(
+    accentColorArgb,
+    id === "ptilo" ? "#3186FF" : id === "booruflow" ? "#00B853" : "#FFCA00",
+  );
+  const badgeText = isSingleSite
+    ? (isStandaloneSite ? (id === "telegram" ? "消息" : "社交") : id === "ptilo" ? "Pixiv" : "单站")
+    : `${enabledInstances.length}源`;
+
+  return {
+    id,
+    name,
+    icon,
+    subtitle: String(raw.subtitle ?? ""),
+    providers,
+    features: Array.isArray(raw.features) ? raw.features.map(String) : [],
+    visibleTabNames: Array.isArray(nav.visibleTabNames) ? nav.visibleTabNames.map(String) : [],
+    homeTabName: String(nav.homeTabName ?? "RECOMMEND"),
+    defaultGalleryScope: String(prefs.defaultGalleryScope ?? "ALL_ENABLED"),
+    defaultSearchInstanceId:
+      typeof prefs.defaultSearchInstanceId === "string" ? prefs.defaultSearchInstanceId : undefined,
+    accentColorArgb,
+    accentColorHex,
+    badgeText,
+    builtIn: raw.builtIn === true,
+    pinned: raw.pinned === true,
+    lastUsedAt: Number(raw.lastUsedAt ?? 0) || 0,
+    isSingleSite,
+    isStandaloneSite,
+  };
+}
+
+function normalizeWorkspaceRegistryPayload(data: Record<string, unknown>): WorkspaceRegistryPayload {
+  const rawAll = Array.isArray(data.workspaces) ? data.workspaces : [];
+  const workspaces = rawAll
+    .filter((m): m is Record<string, unknown> => Boolean(m && typeof m === "object"))
+    .map(normalizeWorkspaceRecord);
+  const rawOrdered = Array.isArray(data.orderedWorkspaces) ? data.orderedWorkspaces : [];
+  const orderedWorkspaces = rawOrdered.length > 0
+    ? rawOrdered
+        .filter((m): m is Record<string, unknown> => Boolean(m && typeof m === "object"))
+        .map(normalizeWorkspaceRecord)
+    : workspaces;
+  return {
+    activeWorkspaceId: String(data.activeWorkspaceId ?? workspaces[0]?.id ?? "ptilo"),
+    workspaces,
+    orderedWorkspaces,
+    categoryOrder: Array.isArray(data.categoryOrder) ? data.categoryOrder.map(String) : [],
+    hiddenSiteKeys: Array.isArray(data.hiddenSiteKeys) ? data.hiddenSiteKeys.map(String) : [],
+  };
+}
+
+export async function fetchWorkspaces(): Promise<WorkspaceRegistryPayload> {
+  const data = await dispatchRpc<Record<string, unknown>>("workspace.list", {});
+  return normalizeWorkspaceRegistryPayload(data ?? {});
+}
+
+export async function fetchActiveWorkspace(): Promise<WorkspaceDefRecord | null> {
+  const data = await dispatchRpc<Record<string, unknown> | null>("workspace.active", {});
+  if (!data || typeof data !== "object") return null;
+  if ("workspace" in data && data.workspace && typeof data.workspace === "object") {
+    return normalizeWorkspaceRecord(data.workspace as Record<string, unknown>);
+  }
+  if ("id" in data) {
+    return normalizeWorkspaceRecord(data);
+  }
+  return null;
+}
+
+export async function switchWorkspace(workspaceId: string): Promise<WorkspaceRegistryPayload> {
+  const data = await dispatchRpc<Record<string, unknown>>("workspace.switch", { workspaceId });
+  return normalizeWorkspaceRegistryPayload(data ?? {});
+}
+
+export async function fetchWorkspaceSession(workspaceId: string): Promise<WorkspaceSessionSnapshot> {
+  const data = await dispatchRpc<WorkspaceSessionSnapshot | { snapshot?: WorkspaceSessionSnapshot }>(
+    "workspace.session.get",
+    { workspaceId },
+  );
+  if (data && typeof data === "object" && "snapshot" in data && data.snapshot && typeof data.snapshot === "object") {
+    return data.snapshot as WorkspaceSessionSnapshot;
+  }
+  return data && typeof data === "object" ? (data as WorkspaceSessionSnapshot) : {};
+}
+
+export async function saveWorkspaceSession(
+  workspaceId: string,
+  snapshot: WorkspaceSessionSnapshot,
+): Promise<void> {
+  await dispatchRpc("workspace.session.save", { workspaceId, snapshot });
 }
