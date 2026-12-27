@@ -141,6 +141,72 @@ export function getEnergyBubbleScheme(isDark: boolean): VenireEnergyBubbleScheme
   return isDark ? VENIRE_ENERGY_BUBBLE_SCHEME_DARK : VENIRE_ENERGY_BUBBLE_SCHEME_LIGHT;
 }
 
+export const VENIRE_CALM_BUBBLE_SCHEME_DARK: VenireEnergyBubbleScheme = {
+  isDark: true,
+  primary: "#68B5FF",
+  onPrimary: "#0B1929",
+  primaryContainer: "#233A57",
+  onPrimaryContainer: "#CDE5FF",
+  secondary: "#A5B4CB",
+  onSecondary: "#131823",
+  secondaryContainer: "#233A57",
+  onSecondaryContainer: "#CDE5FF",
+  tertiary: "#68B5FF",
+  onTertiary: "#0B1929",
+  tertiaryContainer: "#1E2F47",
+  onTertiaryContainer: "#D6E7FB",
+  surface: "#131823",
+  surfaceContainerLowest: "#0D111A",
+  surfaceContainerLow: "#161C29",
+  surfaceContainer: "#1B202E",
+  surfaceContainerHigh: "#232B3E",
+  surfaceContainerHighest: "#2C364D",
+  onSurface: "#F1F5F9",
+  onSurfaceVariant: "#A5B4CB",
+  outline: "#6E7F99",
+  outlineVariant: "#2C364D",
+  m3eTonalBg: "#233A57",
+  m3eTonalFg: "#CDE5FF",
+};
+
+export const VENIRE_CALM_BUBBLE_SCHEME_LIGHT: VenireEnergyBubbleScheme = {
+  isDark: false,
+  primary: "#2B8CEE",
+  onPrimary: "#FFFFFF",
+  primaryContainer: "#D6E7FB",
+  onPrimaryContainer: "#0B3C6F",
+  secondary: "#52627A",
+  onSecondary: "#FFFFFF",
+  secondaryContainer: "#D6E7FB",
+  onSecondaryContainer: "#0B3C6F",
+  tertiary: "#2B8CEE",
+  onTertiary: "#FFFFFF",
+  tertiaryContainer: "#E4EFFC",
+  onTertiaryContainer: "#0B3C6F",
+  surface: "#F6F9FD",
+  surfaceContainerLowest: "#FFFFFF",
+  surfaceContainerLow: "#EFF4FB",
+  surfaceContainer: "#FFFFFF",
+  surfaceContainerHigh: "#EDF3FA",
+  surfaceContainerHighest: "#E1EAF6",
+  onSurface: "#1E293B",
+  onSurfaceVariant: "#52627A",
+  outline: "#8C9BB0",
+  outlineVariant: "#D6E0EE",
+  m3eTonalBg: "#D6E7FB",
+  m3eTonalFg: "#0B3C6F",
+};
+
+export function getBubbleScheme(
+  isDark: boolean,
+  themeMode: "energy" | "calm_m3e" = "energy",
+): VenireEnergyBubbleScheme {
+  if (themeMode === "calm_m3e") {
+    return isDark ? VENIRE_CALM_BUBBLE_SCHEME_DARK : VENIRE_CALM_BUBBLE_SCHEME_LIGHT;
+  }
+  return getEnergyBubbleScheme(isDark);
+}
+
 const SPECIAL_PANEL_SUBTITLES: Record<SpecialPanelKind, string> = {
   recommendedArtists: "发现高契合画师",
   quickReview: "快速筛选与回顾",
