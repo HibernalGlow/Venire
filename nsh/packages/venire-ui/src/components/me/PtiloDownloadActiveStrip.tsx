@@ -37,6 +37,7 @@ export interface PtiloDownloadTaskSummary {
 }
 
 export interface PtiloDownloadActiveStripProps {
+  readonly testIDPrefix?: string;
   readonly tasks: readonly PtiloDownloadTaskSummary[];
   readonly isDark: () => boolean;
   readonly onOpen?: (task: PtiloDownloadTaskSummary) => void;
@@ -69,23 +70,24 @@ function formatBytes(bytes: number): string {
 }
 
 export function PtiloDownloadActiveStrip(props: PtiloDownloadActiveStripProps) {
+  const prefix = () => props.testIDPrefix ?? "ptilo_download_strip";
   const task = () => pickFocusDownloadTask(props.tasks);
-  if (!task()) return null;
-
   const scheme = () => getMeScheme(props.isDark());
-  const failed = () => task()!.status === "failed";
-  const done = () => task()!.status === "completed";
+  const failed = () => task()?.status === "failed";
+  const done = () => task()?.status === "completed";
   const accent = () => (failed() ? scheme().error : scheme().primary);
 
   const bytesLabel = () => {
-    const t = task()!;
+    const t = task();
+    if (!t) return "";
     return t.totalBytes > 0
       ? `${formatBytes(t.downloadedBytes)} / ${formatBytes(t.totalBytes)}`
       : `${Math.round(t.progress * 100)}%`;
   };
 
   const subtitle = () => {
-    const t = task()!;
+    const t = task();
+    if (!t) return "";
     if (t.status === "failed") {
       return t.errorMessage && t.errorMessage.trim().length > 0
         ? t.errorMessage.trim()
@@ -96,161 +98,174 @@ export function PtiloDownloadActiveStrip(props: PtiloDownloadActiveStripProps) {
   };
 
   const clampedProgress = () => {
-    const v = task()!.progress;
+    const v = task()?.progress ?? 0;
     return Math.max(0.0, Math.min(1, v));
   };
 
   return (
-    <View
-      role="button"
-      onPress={() => {
-        const t = task()!;
-        if (done() && props.onOpen) props.onOpen(t);
-      }}
-      class="flex-row items-center gap-[16px] py-[8px] px-0"
-      style={{
-        minHeight: 52,
-      }}
-    >
-      {/* Leading glyph icon (bare, no circle container — matches ListTile.leading) */}
-      <View class="w-[24px] h-[24px] items-center justify-center">
-        <Canvas
-          class="w-[24px] h-[24px]"
-          draw={(cx, sz) => {
-            const c = sz.width / 2;
-            const col = accent();
-            cx.strokeStyle = col;
-            cx.fillStyle = col;
-            cx.lineWidth = 2;
-            cx.lineCap = "round";
-            cx.lineJoin = "round";
-            if (failed()) {
-              cx.beginPath();
-              cx.arc(c, c, 9, 0, Math.PI * 2);
-              cx.stroke();
-              cx.beginPath();
-              cx.moveTo(c, c - 4.5);
-              cx.lineTo(c, c + 1);
-              cx.stroke();
-              cx.beginPath();
-              cx.arc(c, c + 4.5, 1.1, 0, Math.PI * 2);
-              cx.fill();
-            } else if (done()) {
-              cx.beginPath();
-              cx.moveTo(c - 6, c - 1);
-              cx.lineTo(c - 1.5, c + 3.5);
-              cx.lineTo(c + 6.5, c - 5);
-              cx.moveTo(c - 6.5, c + 7.5);
-              cx.lineTo(c + 6.5, c + 7.5);
-              cx.stroke();
-            } else {
-              cx.beginPath();
-              cx.arc(c, c, 9, 0, Math.PI * 2);
-              cx.stroke();
-              cx.beginPath();
-              cx.moveTo(c, c - 4.5);
-              cx.lineTo(c, c + 3);
-              cx.moveTo(c - 3.5, c);
-              cx.lineTo(c, c + 3.5);
-              cx.lineTo(c + 3.5, c);
-              cx.stroke();
-            }
+    <>
+      {task() ? (
+        <View
+          testID={`${prefix()}_row`}
+          role="button"
+          onPress={() => {
+            const t = task();
+            if (t && done() && props.onOpen) props.onOpen(t);
           }}
-        />
-      </View>
-
-      {/* Title (labelLarge), Subtitle (labelSmall), Linear Progress (M3E 4px pill) */}
-      <View class="flex-1 flex-col gap-[2px]">
-        <Text
-          class="text-[14px] leading-[20px] font-medium truncate"
-          style={{ color: scheme().onSurface }}
+          class="flex-row items-center gap-[16px] py-[8px] px-0"
+          style={{
+            minHeight: 52,
+          }}
         >
-          {task()!.title || task()!.taskId}
-        </Text>
-        <Text
-          class="text-[11px] leading-[16px] truncate"
-          style={{ color: failed() ? scheme().error : scheme().onSurfaceVariant }}
-        >
-          {subtitle()}
-        </Text>
-        {!failed() && !done() ? (
-          <View
-            class="h-[4px] rounded-full overflow-hidden mt-[4px]"
-            style={{ backgroundColor: scheme().surfaceContainerHigh }}
-          >
-            <View
-              class="h-full rounded-full"
-              style={{
-                width: `${Math.round(clampedProgress() * 100)}%`,
-                backgroundColor: scheme().primary,
+          {/* Leading glyph icon (bare, no circle container — matches ListTile.leading) */}
+          <View class="w-[24px] h-[24px] items-center justify-center">
+            <Canvas
+              class="w-[24px] h-[24px]"
+              draw={(cx, sz) => {
+                const c = sz.width / 2;
+                const col = accent();
+                cx.strokeStyle = col;
+                cx.fillStyle = col;
+                cx.lineWidth = 2;
+                cx.lineCap = "round";
+                cx.lineJoin = "round";
+                if (failed()) {
+                  cx.beginPath();
+                  cx.arc(c, c, 9, 0, Math.PI * 2);
+                  cx.stroke();
+                  cx.beginPath();
+                  cx.moveTo(c, c - 4.5);
+                  cx.lineTo(c, c + 1);
+                  cx.stroke();
+                  cx.beginPath();
+                  cx.arc(c, c + 4.5, 1.1, 0, Math.PI * 2);
+                  cx.fill();
+                } else if (done()) {
+                  cx.beginPath();
+                  cx.moveTo(c - 6, c - 1);
+                  cx.lineTo(c - 1.5, c + 3.5);
+                  cx.lineTo(c + 6.5, c - 5);
+                  cx.moveTo(c - 6.5, c + 7.5);
+                  cx.lineTo(c + 6.5, c + 7.5);
+                  cx.stroke();
+                } else {
+                  cx.beginPath();
+                  cx.arc(c, c, 9, 0, Math.PI * 2);
+                  cx.stroke();
+                  cx.beginPath();
+                  cx.moveTo(c, c - 4.5);
+                  cx.lineTo(c, c + 3);
+                  cx.moveTo(c - 3.5, c);
+                  cx.lineTo(c, c + 3.5);
+                  cx.lineTo(c + 3.5, c);
+                  cx.stroke();
+                }
               }}
             />
           </View>
-        ) : null}
-      </View>
 
-      {/* Trailing IconButton.filledTonal (40×40 circular tonal button) */}
-      {failed() && props.onRetry ? (
-        <View
-          role="button"
-          accessibilityLabel="重试"
-          onPress={() => props.onRetry?.(task()!)}
-          class="w-[40px] h-[40px] rounded-full items-center justify-center"
-          style={{ backgroundColor: scheme().secondaryContainer }}
-        >
-          <Canvas
-            class="w-[20px] h-[20px]"
-            draw={(cx, sz) => {
-              const c = sz.width / 2;
-              cx.strokeStyle = scheme().onSecondaryContainer;
-              cx.lineWidth = 1.8;
-              cx.lineCap = "round";
-              cx.lineJoin = "round";
-              cx.beginPath();
-              cx.arc(c, c, 6.5, -Math.PI * 0.25, Math.PI * 1.45);
-              cx.stroke();
-              cx.beginPath();
-              cx.moveTo(c + 3.8, c - 6.8);
-              cx.lineTo(c + 5.2, c - 3.6);
-              cx.lineTo(c + 1.8, c - 3.2);
-              cx.stroke();
-            }}
-          />
-        </View>
-      ) : done() && props.onOpen ? (
-        <View
-          role="button"
-          accessibilityLabel="打开"
-          onPress={() => props.onOpen?.(task()!)}
-          class="w-[40px] h-[40px] rounded-full items-center justify-center"
-          style={{ backgroundColor: scheme().secondaryContainer }}
-        >
-          <Canvas
-            class="w-[20px] h-[20px]"
-            draw={(cx, sz) => {
-              const c = sz.width / 2;
-              cx.strokeStyle = scheme().onSecondaryContainer;
-              cx.lineWidth = 1.8;
-              cx.lineCap = "round";
-              cx.lineJoin = "round";
-              cx.beginPath();
-              cx.moveTo(c - 1.5, c - 6);
-              cx.lineTo(c - 5.5, c - 6);
-              cx.lineTo(c - 5.5, c + 5.5);
-              cx.lineTo(c + 5.5, c + 5.5);
-              cx.lineTo(c + 5.5, c + 1.5);
-              cx.stroke();
-              cx.beginPath();
-              cx.moveTo(c + 1, c - 6);
-              cx.lineTo(c + 6, c - 6);
-              cx.lineTo(c + 6, c - 1);
-              cx.moveTo(c + 6, c - 6);
-              cx.lineTo(c - 1, c + 1);
-              cx.stroke();
-            }}
-          />
+          {/* Title (labelLarge), Subtitle (labelSmall), Linear Progress (M3E 4px pill) */}
+          <View class="flex-1 flex-col gap-[2px]">
+            <Text
+              class="text-[14px] leading-[20px] font-medium truncate"
+              style={{ color: scheme().onSurface }}
+            >
+              {task()!.title || task()!.taskId}
+            </Text>
+            <Text
+              class="text-[11px] leading-[16px] truncate"
+              style={{ color: failed() ? scheme().error : scheme().onSurfaceVariant }}
+            >
+              {subtitle()}
+            </Text>
+            {!failed() && !done() ? (
+              <View
+                class="h-[4px] rounded-full overflow-hidden mt-[4px]"
+                style={{ backgroundColor: scheme().surfaceContainerHigh }}
+              >
+                <View
+                  class="h-full rounded-full"
+                  style={{
+                    width: `${Math.round(clampedProgress() * 100)}%`,
+                    backgroundColor: scheme().primary,
+                  }}
+                />
+              </View>
+            ) : null}
+          </View>
+
+          {/* Trailing IconButton.filledTonal (40×40 circular tonal button) */}
+          {failed() && props.onRetry ? (
+            <View
+              testID={`${prefix()}_retry`}
+              role="button"
+              accessibilityLabel="重试"
+              onPress={() => {
+                const t = task();
+                if (t) props.onRetry?.(t);
+              }}
+              class="w-[40px] h-[40px] rounded-full items-center justify-center"
+              style={{ backgroundColor: scheme().secondaryContainer }}
+            >
+              <Canvas
+                class="w-[20px] h-[20px]"
+                draw={(cx, sz) => {
+                  const c = sz.width / 2;
+                  cx.strokeStyle = scheme().onSecondaryContainer;
+                  cx.lineWidth = 1.8;
+                  cx.lineCap = "round";
+                  cx.lineJoin = "round";
+                  cx.beginPath();
+                  cx.arc(c, c, 6.5, -Math.PI * 0.25, Math.PI * 1.45);
+                  cx.stroke();
+                  cx.beginPath();
+                  cx.moveTo(c + 3.8, c - 6.8);
+                  cx.lineTo(c + 5.2, c - 3.6);
+                  cx.lineTo(c + 1.8, c - 3.2);
+                  cx.stroke();
+                }}
+              />
+            </View>
+          ) : done() && props.onOpen ? (
+            <View
+              testID={`${prefix()}_open`}
+              role="button"
+              accessibilityLabel="打开"
+              onPress={() => {
+                const t = task();
+                if (t) props.onOpen?.(t);
+              }}
+              class="w-[40px] h-[40px] rounded-full items-center justify-center"
+              style={{ backgroundColor: scheme().secondaryContainer }}
+            >
+              <Canvas
+                class="w-[20px] h-[20px]"
+                draw={(cx, sz) => {
+                  const c = sz.width / 2;
+                  cx.strokeStyle = scheme().onSecondaryContainer;
+                  cx.lineWidth = 1.8;
+                  cx.lineCap = "round";
+                  cx.lineJoin = "round";
+                  cx.beginPath();
+                  cx.moveTo(c - 1.5, c - 6);
+                  cx.lineTo(c - 5.5, c - 6);
+                  cx.lineTo(c - 5.5, c + 5.5);
+                  cx.lineTo(c + 5.5, c + 5.5);
+                  cx.lineTo(c + 5.5, c + 1.5);
+                  cx.stroke();
+                  cx.beginPath();
+                  cx.moveTo(c + 1, c - 6);
+                  cx.lineTo(c + 6, c - 6);
+                  cx.lineTo(c + 6, c - 1);
+                  cx.moveTo(c + 6, c - 6);
+                  cx.lineTo(c - 1, c + 1);
+                  cx.stroke();
+                }}
+              />
+            </View>
+          ) : null}
         </View>
       ) : null}
-    </View>
+    </>
   );
 }
