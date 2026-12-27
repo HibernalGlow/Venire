@@ -318,7 +318,7 @@ export function VenireWorkspaceSwitcherPopover(
         popupStartingClass="opacity-0 scale-95"
         popupEndingClass="opacity-0 scale-95"
         popupClass="transition-all duration-300"
-        trigger={props.trigger}
+        trigger={props.trigger as any}
       >
         <SwitcherPanelContent {...props} />
       </Popover>

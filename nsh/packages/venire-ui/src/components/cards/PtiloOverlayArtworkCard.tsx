@@ -332,6 +332,9 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
               style={{
                 flexDirection: "row",
                 alignItems: "center",
+                flexShrink: 1,
+                minWidth: 0,
+                overflow: "hidden",
                 borderRadius: isFollowed ? 14 : 12,
                 backgroundColor: isFollowed
                   ? primaryContainer()
@@ -370,6 +373,8 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
               </View>
               <Text
                 style={{
+                  flexShrink: 1,
+                  minWidth: 0,
                   fontSize: 10.5,
                   fontWeight: isFollowed ? "600" : "400",
                   color: isFollowed
@@ -388,6 +393,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
               style={{
                 flexDirection: "row",
                 alignItems: "center",
+                flexShrink: 0,
                 columnGap: 2,
               }}
             >
@@ -407,7 +413,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
         </View>
 
         {/* Right Quick Action: Bookmark Heart */}
-        <View style={{ marginLeft: 4 }}>
+        <View style={{ marginLeft: 4, flexShrink: 0, marginBottom: -2 }}>
           <PtiloBookmarkHeartButton
             bookmarked={props.bookmarked}
             onToggle={props.onToggleBookmark}
