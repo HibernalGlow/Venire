@@ -4,20 +4,53 @@
  * `flutter_latest/ptilo/desktop/tab-me.png`.
  */
 
-import { Canvas, Text, View } from "nsh";
+import { Canvas, signal, Text, View } from "nsh";
 import { getShapeParams } from "./me_freya_board";
 import { drawMeOrganicBlob, getMeScheme } from "./me_tokens";
 import type { MeWidgetBaseProps } from "./PtiloMeContentWidgets";
 import {
+  MeMiniToggle,
   MeSegmentedGroup,
   PtiloMeWidgetCardShell,
   resolveMeAccent,
 } from "./PtiloMeWidgetShell";
 
+export type MeCardAspectMode = "masonry" | "square" | "portrait" | "landscape";
+export type MeThemeMode = "system" | "light" | "dark";
+export type MeDockLabelMode = "always" | "selected" | "none";
+export type MeImageHostMode = "PIXIV" | "PIXIV_CAT" | "PIXIV_RE" | "PIXIV_NL";
+
+export interface MeFrequentSettingRow {
+  readonly id?: string;
+  readonly label: string;
+  readonly count: string;
+}
+
+const CARD_ASPECT_LABELS: Record<MeCardAspectMode, string> = {
+  masonry: "瀑布流",
+  square: "1:1",
+  portrait: "3:4",
+  landscape: "4:3",
+};
+
+const THEME_MODE_LABELS: Record<MeThemeMode, string> = {
+  system: "Follow system",
+  light: "浅色",
+  dark: "深色",
+};
+
 /** 3. 插画卡片小组件 (`me_card_style`, 2×1 default). */
-export function MeCardStyleWidget(props: MeWidgetBaseProps) {
+export function MeCardStyleWidget(
+  props: MeWidgetBaseProps & {
+    readonly aspectMode?: MeCardAspectMode;
+    readonly onChangeAspectMode?: (mode: MeCardAspectMode) => void;
+    readonly onOpenCardSettings?: () => void;
+  },
+) {
   const accent = () => resolveMeAccent("secondary", props.isDark());
   const shape = () => getShapeParams(props.placement.shapeToken);
+  const localAspect = signal<MeCardAspectMode>(props.aspectMode ?? "masonry");
+  const activeAspect = () => props.aspectMode ?? localAspect();
 
   return (
     <PtiloMeWidgetCardShell
@@ -29,8 +62,14 @@ export function MeCardStyleWidget(props: MeWidgetBaseProps) {
       shapeToken={props.placement.shapeToken}
       isDark={props.isDark}
       height={props.placement.customHeightDp}
+      onOpenFullView={props.onOpenCardSettings}
     >
-      <View class="flex-row items-center gap-[8px]">
+      <View
+        testID="me_card_style_open_btn"
+        role={props.onOpenCardSettings ? "button" : undefined}
+        onPress={props.onOpenCardSettings}
+        class="flex-row items-center gap-[8px]"
+      >
         <View class="w-[24px] h-[24px] items-center justify-center relative">
           <Canvas
             class="absolute left-0 top-0 w-[24px] h-[24px]"
@@ -44,13 +83,19 @@ export function MeCardStyleWidget(props: MeWidgetBaseProps) {
           <View class="w-[6px] h-[6px] rounded-[1.5px]" style={{ backgroundColor: accent().fg }} />
         </View>
         <Text class="text-[12px] leading-[16px] font-extrabold truncate" style={{ color: accent().onContainer }}>
-          插画卡片 · 瀑布流
+          {`插画卡片 · ${CARD_ASPECT_LABELS[activeAspect()]}`}
         </Text>
       </View>
 
       <MeSegmentedGroup
-        selected="masonry"
+        testIDPrefix="me_card_style_opt"
+        selected={activeAspect()}
         isDark={props.isDark}
+        onChange={(v) => {
+          const next = v as MeCardAspectMode;
+          localAspect.set(next);
+          props.onChangeAspectMode?.(next);
+        }}
         options={[
           { value: "masonry", label: "瀑布流" },
           { value: "square", label: "1:1" },
@@ -63,10 +108,18 @@ export function MeCardStyleWidget(props: MeWidgetBaseProps) {
 }
 
 /** 4. 外观与主题小组件 (`me_appearance`, 2×1 `tinted` in user's `~/.Freya`). */
-export function MeAppearanceWidget(props: MeWidgetBaseProps) {
+export function MeAppearanceWidget(
+  props: MeWidgetBaseProps & {
+    readonly themeMode?: MeThemeMode;
+    readonly onChangeThemeMode?: (mode: MeThemeMode) => void;
+    readonly onOpenThemeSettings?: () => void;
+  },
+) {
   const s = () => getMeScheme(props.isDark());
   const accent = () => resolveMeAccent("primary", props.isDark());
   const shape = () => getShapeParams(props.placement.shapeToken);
+  const localMode = signal<MeThemeMode>(props.themeMode ?? "system");
+  const activeMode = () => props.themeMode ?? localMode();
 
   return (
     <PtiloMeWidgetCardShell
@@ -78,8 +131,14 @@ export function MeAppearanceWidget(props: MeWidgetBaseProps) {
       shapeToken={props.placement.shapeToken}
       isDark={props.isDark}
       height={props.placement.customHeightDp}
+      onOpenFullView={props.onOpenThemeSettings}
     >
-      <View class="flex-row items-center gap-[8px]">
+      <View
+        testID="me_appearance_open_btn"
+        role={props.onOpenThemeSettings ? "button" : undefined}
+        onPress={props.onOpenThemeSettings}
+        class="flex-row items-center gap-[8px]"
+      >
         <View class="w-[26px] h-[26px] items-center justify-center relative">
           <Canvas
             class="absolute left-0 top-0 w-[26px] h-[26px]"
@@ -93,13 +152,19 @@ export function MeAppearanceWidget(props: MeWidgetBaseProps) {
           <View class="w-[7px] h-[7px] rounded-full" style={{ backgroundColor: accent().fg }} />
         </View>
         <Text class="text-[13px] leading-[17px] font-black truncate" style={{ color: accent().onContainer }}>
-          Follow system
+          {THEME_MODE_LABELS[activeMode()]}
         </Text>
       </View>
 
       <MeSegmentedGroup
-        selected={props.isDark() ? "dark" : "light"}
+        testIDPrefix="me_appearance_opt"
+        selected={activeMode()}
         isDark={props.isDark}
+        onChange={(v) => {
+          const next = v as MeThemeMode;
+          localMode.set(next);
+          props.onChangeThemeMode?.(next);
+        }}
         options={[
           { value: "system", label: "自动选择" },
           { value: "light", label: "浅色" },
@@ -117,9 +182,21 @@ export function MeAppearanceWidget(props: MeWidgetBaseProps) {
 }
 
 /** 5. Dock 与导航小组件 (`me_dock_nav`, 1×1 `card` `ambient` `softBoom`). */
-export function MeDockNavWidget(props: MeWidgetBaseProps) {
+export function MeDockNavWidget(
+  props: MeWidgetBaseProps & {
+    readonly labelDisplayMode?: MeDockLabelMode;
+    readonly onChangeLabelDisplayMode?: (mode: MeDockLabelMode) => void;
+    readonly sidebarExpanded?: boolean;
+    readonly onToggleSidebarExpanded?: () => void;
+    readonly onOpenNavSettings?: () => void;
+  },
+) {
   const accent = () => resolveMeAccent("tertiary", props.isDark());
   const shape = () => getShapeParams(props.placement.shapeToken);
+  const localLabelMode = signal<MeDockLabelMode>(props.labelDisplayMode ?? "always");
+  const localExpanded = signal<boolean>(props.sidebarExpanded ?? false);
+  const activeLabelMode = () => props.labelDisplayMode ?? localLabelMode();
+  const expanded = () => (props.sidebarExpanded !== undefined ? props.sidebarExpanded : localExpanded());
 
   return (
     <PtiloMeWidgetCardShell
@@ -131,8 +208,14 @@ export function MeDockNavWidget(props: MeWidgetBaseProps) {
       shapeToken={props.placement.shapeToken}
       isDark={props.isDark}
       height={props.placement.customHeightDp}
+      onOpenFullView={props.onOpenNavSettings}
     >
-      <View class="flex-row items-center gap-[8px]">
+      <View
+        testID="me_dock_nav_open_btn"
+        role={props.onOpenNavSettings ? "button" : undefined}
+        onPress={props.onOpenNavSettings}
+        class="flex-row items-center gap-[8px]"
+      >
         <View class="w-[28px] h-[28px] items-center justify-center relative">
           <Canvas
             class="absolute left-0 top-0 w-[28px] h-[28px]"
@@ -146,27 +229,55 @@ export function MeDockNavWidget(props: MeWidgetBaseProps) {
           <View class="w-[8px] h-[8px] rounded-[2px]" style={{ backgroundColor: accent().fg }} />
         </View>
         <Text class="text-[13px] leading-[17px] font-extrabold truncate" style={{ color: accent().onContainer }}>
-          Dock 与导航 · 收起
+          {`Dock 与导航 · ${expanded() ? "展开" : "收起"}`}
         </Text>
       </View>
 
       <MeSegmentedGroup
-        selected="always"
+        testIDPrefix="me_dock_nav_opt"
+        selected={activeLabelMode()}
         isDark={props.isDark}
+        onChange={(v) => {
+          const next = v as MeDockLabelMode;
+          localLabelMode.set(next);
+          props.onChangeLabelDisplayMode?.(next);
+        }}
         options={[
           { value: "always", label: "始终显示" },
           { value: "selected", label: "仅选中" },
           { value: "none", label: "纯图标" },
         ]}
       />
+
+      {props.placement.rows >= 2 ? (
+        <MeMiniToggle
+          testID="me_dock_nav_sidebar_toggle"
+          label="展开桌面侧栏文字标签"
+          checked={expanded()}
+          isDark={props.isDark}
+          onToggle={() => {
+            localExpanded.set(!expanded());
+            props.onToggleSidebarExpanded?.();
+          }}
+        />
+      ) : null}
     </PtiloMeWidgetCardShell>
   );
 }
 
 /** 6. 图床与系统小组件 (`me_system_quick`, 1×1 default). */
-export function MeSystemQuickWidget(props: MeWidgetBaseProps) {
+export function MeSystemQuickWidget(
+  props: MeWidgetBaseProps & {
+    readonly imageHostMode?: MeImageHostMode;
+    readonly directConnect?: boolean;
+    readonly onChangeImageHostMode?: (mode: MeImageHostMode) => void;
+    readonly onOpenNetworkSettings?: () => void;
+  },
+) {
   const s = () => getMeScheme(props.isDark());
   const shape = () => getShapeParams(props.placement.shapeToken);
+  const localHost = signal<MeImageHostMode>(props.imageHostMode ?? "PIXIV");
+  const activeHost = () => props.imageHostMode ?? localHost();
 
   return (
     <PtiloMeWidgetCardShell
@@ -178,8 +289,14 @@ export function MeSystemQuickWidget(props: MeWidgetBaseProps) {
       shapeToken={props.placement.shapeToken}
       isDark={props.isDark}
       height={props.placement.customHeightDp}
+      onOpenFullView={props.onOpenNetworkSettings}
     >
-      <View class="flex-row items-center gap-[6px]">
+      <View
+        testID="me_system_quick_open_btn"
+        role={props.onOpenNetworkSettings ? "button" : undefined}
+        onPress={props.onOpenNetworkSettings}
+        class="flex-row items-center gap-[6px]"
+      >
         <View class="w-[24px] h-[24px] items-center justify-center relative">
           <Canvas
             class="absolute left-0 top-0 w-[24px] h-[24px]"
@@ -193,13 +310,19 @@ export function MeSystemQuickWidget(props: MeWidgetBaseProps) {
           <View class="w-[6px] h-[6px] rounded-full" style={{ backgroundColor: s().surface }} />
         </View>
         <Text class="text-[12px] leading-[16px] font-extrabold truncate" style={{ color: s().onSurface }}>
-          图床 · 直连关
+          {`图床 · ${props.directConnect ? "直连开" : "直连关"}`}
         </Text>
       </View>
 
       <MeSegmentedGroup
-        selected="PIXIV"
+        testIDPrefix="me_system_quick_opt"
+        selected={activeHost()}
         isDark={props.isDark}
+        onChange={(v) => {
+          const next = v as MeImageHostMode;
+          localHost.set(next);
+          props.onChangeImageHostMode?.(next);
+        }}
         options={[
           { value: "PIXIV", label: "原生" },
           { value: "PIXIV_CAT", label: "cat" },
@@ -211,15 +334,23 @@ export function MeSystemQuickWidget(props: MeWidgetBaseProps) {
   );
 }
 
-const FREQUENT_SETTINGS_ROWS = [
-  { label: "画框信息栏与质感", count: "11×" },
-  { label: "流式布局与交互 · 组件设置", count: "10×" },
-  { label: "推荐画师作品数", count: "8×" },
-] as const;
+const FREQUENT_SETTINGS_ROWS: readonly MeFrequentSettingRow[] = [
+  { id: "card_meta", label: "画框信息栏与质感", count: "11×" },
+  { id: "feed_flow", label: "流式布局与交互 · 组件设置", count: "10×" },
+  { id: "rec_artists", label: "推荐画师作品数", count: "8×" },
+];
 
 /** Composable setting slot (`settings:frequent`) verified against `desktop/tab-me.png`. */
-export function MeFrequentSettingsWidget(props: MeWidgetBaseProps) {
+export function MeFrequentSettingsWidget(
+  props: MeWidgetBaseProps & {
+    readonly rows?: readonly MeFrequentSettingRow[];
+    readonly onOpenSettings?: () => void;
+    readonly onSelectRow?: (id: string, label: string) => void;
+  },
+) {
   const s = () => getMeScheme(props.isDark());
+  const rows = () => (props.rows !== undefined ? props.rows : FREQUENT_SETTINGS_ROWS);
+
   return (
     <PtiloMeWidgetCardShell
       id={props.placement.id}
@@ -232,19 +363,33 @@ export function MeFrequentSettingsWidget(props: MeWidgetBaseProps) {
       shapeToken={props.placement.shapeToken}
       isDark={props.isDark}
       height={props.placement.customHeightDp}
+      onOpenFullView={props.onOpenSettings}
     >
-      <View class="flex-col gap-[6px]">
-        {FREQUENT_SETTINGS_ROWS.map((row) => (
-          <View class="flex-row items-center justify-between gap-[6px]">
-            <Text class="flex-1 text-[11px] leading-[14px] font-medium truncate" style={{ color: s().onSurface }}>
-              {row.label}
-            </Text>
-            <Text class="text-[10px] leading-[14px] font-semibold" style={{ color: s().onSurfaceVariant }}>
-              {row.count}
-            </Text>
-          </View>
-        ))}
-      </View>
+      {rows().length > 0 ? (
+        <View class="flex-col gap-[6px]">
+          {rows().map((row, idx) => (
+            <View
+              testID={`me_frequent_row_${row.id ?? idx}`}
+              role={props.onSelectRow ? "button" : undefined}
+              onPress={() => props.onSelectRow?.(row.id ?? String(idx), row.label)}
+              class="flex-row items-center justify-between gap-[6px]"
+            >
+              <Text class="flex-1 text-[11px] leading-[14px] font-medium truncate" style={{ color: s().onSurface }}>
+                {row.label}
+              </Text>
+              <Text class="text-[10px] leading-[14px] font-semibold" style={{ color: s().onSurfaceVariant }}>
+                {row.count}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : (
+        <View class="flex-1 items-center justify-center">
+          <Text class="text-[11px] leading-[14px]" style={{ color: s().onSurfaceVariant }}>
+            暂无常用设置
+          </Text>
+        </View>
+      )}
     </PtiloMeWidgetCardShell>
   );
 }

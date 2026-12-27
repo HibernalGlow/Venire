@@ -4,7 +4,7 @@
  * `flutter_latest/ptilo/desktop/tab-me.png` & `mobile/tab-me.png`.
  */
 
-import { Canvas, Text, View } from "nsh";
+import { Canvas, signal, Text, View } from "nsh";
 import { getShapeParams, type MeWidgetPlacement } from "./me_freya_board";
 import { drawMeOrganicBlob, getMeScheme, meHexAlpha } from "./me_tokens";
 import {
@@ -18,16 +18,38 @@ import {
   resolveMeAccent,
 } from "./PtiloMeWidgetShell";
 
-const PREVIEW_COVERS = [
-  { title: "晨雾花房与白面鸮", top: "#4E6A7E", bottom: "#1E2A33" },
-  { title: "雨夜霓虹站台", top: "#6A5A6E", bottom: "#27212B" },
-  { title: "海岸物语特辑", top: "#6E4B45", bottom: "#2B1E1C" },
-  { title: "玻璃回廊", top: "#3C5E5A", bottom: "#182826" },
-] as const;
+export interface MeLibraryPreviewItem {
+  readonly id: string;
+  readonly title: string;
+  readonly top: string;
+  readonly bottom: string;
+  readonly coverUrl?: string;
+}
+
+export type MeQuickReviewLayout = "stack" | "masonry";
+
+const DEFAULT_PREVIEW_COVERS: readonly MeLibraryPreviewItem[] = [
+  { id: "preview-1", title: "晨雾花房与白面鸮", top: "#4E6A7E", bottom: "#1E2A33" },
+  { id: "preview-2", title: "雨夜霓虹站台", top: "#6A5A6E", bottom: "#27212B" },
+  { id: "preview-3", title: "海岸物语特辑", top: "#6E4B45", bottom: "#2B1E1C" },
+  { id: "preview-4", title: "玻璃回廊", top: "#3C5E5A", bottom: "#182826" },
+];
 
 export interface MeWidgetBaseProps {
   readonly placement: MeWidgetPlacement;
   readonly isDark: () => boolean;
+}
+
+function librarySectionForTab(tab: 0 | 1 | 2): number {
+  if (tab === 0) return 0;
+  if (tab === 1) return 2;
+  return 3;
+}
+
+function labelForLibraryTab(tab: 0 | 1 | 2): string {
+  if (tab === 0) return "收藏";
+  if (tab === 1) return "稍后再看";
+  return "历史";
 }
 
 /** 1. 收藏与足迹小组件 (`me_library`, 2×2 default, `borderless`). */
@@ -37,59 +59,218 @@ export function MeLibraryWidget(
     readonly watchLaterCount: number;
     readonly historyCount: number;
     readonly isPhone?: boolean;
+    readonly initialTab?: 0 | 1 | 2;
+    readonly bookmarks?: readonly MeLibraryPreviewItem[];
+    readonly watchLater?: readonly MeLibraryPreviewItem[];
+    readonly history?: readonly MeLibraryPreviewItem[];
+    readonly onOpenLibrary?: () => void;
+    readonly onOpenLibrarySection?: (section: number) => void;
+    readonly onOpenDetail?: (item: MeLibraryPreviewItem) => void;
   },
 ) {
   const s = () => getMeScheme(props.isDark());
-  const covers = () => (props.isPhone ? PREVIEW_COVERS.slice(0, 2) : PREVIEW_COVERS);
+  const activeTab = signal<0 | 1 | 2>(props.initialTab ?? 0);
+  const isCompact = () => props.placement.cols === 1 && props.placement.rows === 1;
+
+  const openTabSection = (tab?: 0 | 1 | 2) => {
+    const section = librarySectionForTab(tab ?? activeTab());
+    if (props.onOpenLibrarySection) {
+      props.onOpenLibrarySection(section);
+    } else {
+      props.onOpenLibrary?.();
+    }
+  };
+
+  const handleTabPress = (tab: 0 | 1 | 2) => {
+    if (activeTab() === tab) {
+      openTabSection(tab);
+    } else {
+      activeTab.set(tab);
+    }
+  };
+
+  const itemsForTab = (): readonly MeLibraryPreviewItem[] => {
+    const tab = activeTab();
+    if (tab === 0) {
+      return props.bookmarks !== undefined ? props.bookmarks : DEFAULT_PREVIEW_COVERS;
+    }
+    if (tab === 1) {
+      return props.watchLater !== undefined ? props.watchLater : [];
+    }
+    return props.history !== undefined ? props.history : [];
+  };
+
+  const visibleItems = () => {
+    const list = itemsForTab();
+    return props.isPhone ? list.slice(0, 2) : list.slice(0, 4);
+  };
+
+  const emptyLabel = () => {
+    const tab = activeTab();
+    if (tab === 0) return "暂无收藏本地缓存预览";
+    if (tab === 1) return `稍后再看（${props.watchLaterCount}）`;
+    return `浏览历史（${props.historyCount}）`;
+  };
 
   return (
     <PtiloMeWidgetCardShell
       id={props.placement.id}
       title="收藏与足迹"
-      subtitle="收藏、稍后再看、浏览历史"
+      subtitle={isCompact() ? undefined : "收藏、稍后再看、浏览历史"}
       accentRole="primary"
       surfaceStyle={props.placement.surfaceStyle}
       chromeMode={props.placement.chromeMode}
       shapeToken={props.placement.shapeToken}
       isDark={props.isDark}
       height={props.placement.customHeightDp}
+      onCardTap={isCompact() ? props.onOpenLibrary : undefined}
+      onOpenFullView={isCompact() ? undefined : props.onOpenLibrary}
     >
-      {/* Top tab pills + circular open-section chevron */}
-      <View class="flex-row items-center gap-[6px]">
-        <MeSelectablePill text={`收藏 ${props.bookmarkCount}`} selected isDark={props.isDark} />
-        <MeSelectablePill text={`稍后 ${props.watchLaterCount}`} selected={false} isDark={props.isDark} />
-        <MeSelectablePill text={`历史 ${props.historyCount}`} selected={false} isDark={props.isDark} />
-        <View
-          class="w-[32px] h-[32px] rounded-full items-center justify-center"
-          style={{ backgroundColor: s().surfaceContainerHigh }}
-        >
-          <Text class="text-[15px] leading-[15px]" style={{ color: s().onSurface }}>
-            ›
-          </Text>
+      {isCompact() ? (
+        <View class="flex-1 flex-col justify-end gap-[6px]">
+          <View class="flex-row items-end gap-[4px]">
+            <Text class="text-[22px] leading-[24px] font-extrabold" style={{ color: s().primary }}>
+              {String(props.bookmarkCount)}
+            </Text>
+            <Text class="text-[11px] leading-[14px]" style={{ color: s().onSurfaceVariant }}>
+              收藏
+            </Text>
+          </View>
+          <View class="flex-row items-center gap-[4px]">
+            <View class="flex-1">
+              <MeTinyBadge
+                testID="me_library_compact_later_badge"
+                text={`稍后 ${props.watchLaterCount}`}
+                bg={s().secondaryContainer}
+                fg={s().onSecondaryContainer}
+              />
+            </View>
+            <View class="flex-1">
+              <MeTinyBadge
+                testID="me_library_compact_history_badge"
+                text={`历史 ${props.historyCount}`}
+                bg={s().tertiaryContainer}
+                fg={s().onTertiaryContainer}
+              />
+            </View>
+          </View>
         </View>
-      </View>
-
-      {/* Horizontal artwork preview strip */}
-      <View class="flex-1 flex-row gap-[8px] mt-[8px]">
-        {covers().map((item) => (
-          <View
-            class="flex-1 relative overflow-hidden"
-            style={{
-              borderRadius: 14,
-              backgroundColor: item.top,
-            }}
-          >
+      ) : (
+        <>
+          {/* Top tab pills + circular open-section chevron */}
+          <View class="flex-row items-center gap-[6px]">
+            <MeSelectablePill
+              testID="me_library_tab_0"
+              text={`收藏 ${props.bookmarkCount}`}
+              selected={activeTab() === 0}
+              isDark={props.isDark}
+              onTap={() => handleTabPress(0)}
+            />
+            <MeSelectablePill
+              testID="me_library_tab_1"
+              text={`稍后 ${props.watchLaterCount}`}
+              selected={activeTab() === 1}
+              isDark={props.isDark}
+              onTap={() => handleTabPress(1)}
+            />
+            <MeSelectablePill
+              testID="me_library_tab_2"
+              text={`历史 ${props.historyCount}`}
+              selected={activeTab() === 2}
+              isDark={props.isDark}
+              onTap={() => handleTabPress(2)}
+            />
             <View
-              class="absolute left-0 right-0 bottom-0 px-[6px] py-[4px]"
-              style={{ backgroundColor: "rgba(0,0,0,0.68)" }}
+              testID="me_library_open_section_btn"
+              role="button"
+              onPress={() => openTabSection()}
+              class="w-[32px] h-[32px] rounded-full items-center justify-center"
+              style={{ backgroundColor: s().surfaceContainerHigh }}
             >
-              <Text class="text-[10px] leading-[12px] font-semibold truncate" style={{ color: "#FFFFFF" }}>
-                {item.title}
+              <Text class="text-[15px] leading-[15px]" style={{ color: s().onSurface }}>
+                ›
               </Text>
             </View>
           </View>
-        ))}
-      </View>
+
+          {/* Horizontal artwork preview strip or Dart-parity empty state */}
+          {visibleItems().length > 0 ? (
+            <View class="flex-1 flex-row gap-[8px] mt-[8px]">
+              {visibleItems().map((item) => (
+                <View
+                  testID={`me_library_preview_${item.id}`}
+                  role="button"
+                  onPress={() => props.onOpenDetail?.(item)}
+                  class="flex-1 relative overflow-hidden"
+                  style={{
+                    borderRadius: 14,
+                    backgroundColor: item.top,
+                  }}
+                >
+                  <View
+                    class="absolute left-0 right-0 bottom-0 px-[6px] py-[4px]"
+                    style={{ backgroundColor: "rgba(0,0,0,0.68)" }}
+                  >
+                    <Text class="text-[10px] leading-[12px] font-semibold truncate" style={{ color: "#FFFFFF" }}>
+                      {item.title}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+              {props.onOpenLibrarySection || props.onOpenLibrary ? (
+                <View
+                  testID="me_library_view_all_card"
+                  role="button"
+                  onPress={() => openTabSection()}
+                  class="w-[64px] items-center justify-center px-[6px]"
+                  style={{
+                    borderRadius: 14,
+                    backgroundColor: meHexAlpha(s().surfaceContainerHigh, 0.85),
+                    borderWidth: 1,
+                    borderColor: meHexAlpha(s().outlineVariant, 0.35),
+                  }}
+                >
+                  <Text class="text-[14px] leading-[16px] font-bold" style={{ color: s().primary }}>
+                    ›
+                  </Text>
+                  <Text
+                    class="text-[10px] leading-[13px] font-bold text-center mt-[4px]"
+                    style={{ color: s().onSurfaceVariant }}
+                  >
+                    {`全部\n${labelForLibraryTab(activeTab())}`}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          ) : (
+            <View
+              testID="me_library_empty_box"
+              class="flex-1 flex-col justify-between mt-[8px] p-[12px]"
+              style={{
+                borderRadius: 16,
+                backgroundColor: meHexAlpha(s().surfaceContainerHigh, 0.72),
+              }}
+            >
+              <Text class="text-[13px] leading-[18px] font-semibold" style={{ color: s().onSurface }}>
+                {emptyLabel()}
+              </Text>
+              <View class="flex-row">
+                <View
+                  testID="me_library_empty_open_btn"
+                  role="button"
+                  onPress={() => openTabSection()}
+                  class="px-[12px] py-[6px] rounded-full"
+                  style={{ backgroundColor: s().secondaryContainer }}
+                >
+                  <Text class="text-[11px] leading-[14px] font-bold" style={{ color: s().onSecondaryContainer }}>
+                    {`打开收藏库（${labelForLibraryTab(activeTab())}）`}
+                  </Text>
+                </View>
+              </View>
+            </View>
+          )}
+        </>
+      )}
     </PtiloMeWidgetCardShell>
   );
 }
@@ -98,15 +279,48 @@ export function MeLibraryWidget(
 export function MeDownloadsWidget(
   props: MeWidgetBaseProps & {
     readonly tasks: readonly PtiloDownloadTaskSummary[];
-    readonly completedCount: number;
-    readonly activeCount: number;
-    readonly failedCount: number;
-    readonly progressPct: number;
+    readonly completedCount?: number;
+    readonly activeCount?: number;
+    readonly failedCount?: number;
+    readonly progressPct?: number;
+    readonly onOpenDownloads?: () => void;
+    readonly onOpenDirectory?: () => void;
+    readonly onRefresh?: () => void;
+    readonly onRetryAllFailed?: () => void;
+    readonly onOpenTask?: (task: PtiloDownloadTaskSummary) => void;
+    readonly onRetryTask?: (task: PtiloDownloadTaskSummary) => void;
   },
 ) {
   const s = () => getMeScheme(props.isDark());
   const accent = () => resolveMeAccent("tertiary", props.isDark());
   const shape = () => getShapeParams(props.placement.shapeToken);
+
+  const completed = () =>
+    props.completedCount !== undefined
+      ? props.completedCount
+      : props.tasks.filter((t) => t.status === "completed").length;
+
+  const active = () =>
+    props.activeCount !== undefined
+      ? props.activeCount
+      : props.tasks.filter(
+          (t) =>
+            t.status === "downloading" ||
+            t.status === "queued" ||
+            t.status === "running" ||
+            t.status === "paused",
+        ).length;
+
+  const failed = () =>
+    props.failedCount !== undefined
+      ? props.failedCount
+      : props.tasks.filter((t) => t.status === "failed").length;
+
+  const progressPct = () => {
+    if (props.progressPct !== undefined) return props.progressPct;
+    if (props.tasks.length === 0) return 100;
+    return Math.round((completed() / props.tasks.length) * 100);
+  };
 
   return (
     <PtiloMeWidgetCardShell
@@ -118,6 +332,7 @@ export function MeDownloadsWidget(
       shapeToken={props.placement.shapeToken}
       isDark={props.isDark}
       height={props.placement.customHeightDp}
+      onOpenFullView={props.onOpenDownloads}
     >
       {/* Headline percentage + progress bar */}
       <View class="flex-row items-center gap-[10px]">
@@ -147,8 +362,8 @@ export function MeDownloadsWidget(
             }}
           />
         </View>
-        <Text class="text-[26px] leading-[28px] font-black" style={{ color: accent().onContainer }}>
-          {`${props.progressPct}%`}
+        <Text testID="me_downloads_pct" class="text-[26px] leading-[28px] font-black" style={{ color: accent().onContainer }}>
+          {`${progressPct()}%`}
         </Text>
         <View
           class="flex-1 h-[8px] rounded-full overflow-hidden"
@@ -157,7 +372,7 @@ export function MeDownloadsWidget(
           <View
             class="h-full rounded-full"
             style={{
-              width: `${Math.max(4, Math.min(100, props.progressPct))}%`,
+              width: `${Math.max(4, Math.min(100, progressPct()))}%`,
               backgroundColor: s().primary,
             }}
           />
@@ -165,34 +380,77 @@ export function MeDownloadsWidget(
       </View>
 
       {/* Embedded PtiloDownloadActiveStrip */}
-      <PtiloDownloadActiveStrip tasks={props.tasks} isDark={props.isDark} onOpen={() => {}} onRetry={() => {}} />
+      <PtiloDownloadActiveStrip
+        testIDPrefix="me_downloads_strip"
+        tasks={props.tasks}
+        isDark={props.isDark}
+        onOpen={props.onOpenTask}
+        onRetry={props.onRetryTask}
+      />
 
       {/* Bottom status badges & action buttons */}
       <View class="flex-row items-center justify-between gap-[6px]">
         <View class="flex-row items-center gap-[5px]">
           <MeTinyBadge
-            text={`完成 ${props.completedCount}`}
+            testID="me_downloads_done_badge"
+            text={`完成 ${completed()}`}
             bg={meHexAlpha(s().surface, 0.72)}
             fg={accent().onContainer}
           />
-          {props.activeCount > 0 ? (
-            <MeTinyBadge text={`进行中 ${props.activeCount}`} bg={s().primary} fg={s().onPrimary} />
+          {active() > 0 ? (
+            <MeTinyBadge
+              testID="me_downloads_active_badge"
+              text={`进行中 ${active()}`}
+              bg={s().primary}
+              fg={s().onPrimary}
+            />
+          ) : failed() > 0 ? (
+            <MeTinyBadge
+              testID="me_downloads_failed_badge"
+              text={`失败 ${failed()}`}
+              bg={s().errorContainer}
+              fg={s().onErrorContainer}
+            />
           ) : null}
         </View>
         <View class="flex-row items-center gap-[4px]">
-          <View class="px-[9px] py-[5px] rounded-full" style={{ backgroundColor: s().surfaceContainerHigh }}>
+          <View
+            testID="me_downloads_dir_btn"
+            role="button"
+            onPress={() => props.onOpenDirectory?.()}
+            class="px-[9px] py-[5px] rounded-full"
+            style={{ backgroundColor: s().surfaceContainerHigh }}
+          >
             <Text class="text-[11px] leading-[12px] font-semibold" style={{ color: s().onSurface }}>
               目录
             </Text>
           </View>
-          <View class="px-[9px] py-[5px] rounded-full" style={{ backgroundColor: s().surfaceContainerHigh }}>
+          <View
+            testID="me_downloads_refresh_btn"
+            role="button"
+            onPress={() => props.onRefresh?.()}
+            class="px-[9px] py-[5px] rounded-full"
+            style={{ backgroundColor: s().surfaceContainerHigh }}
+          >
             <Text class="text-[11px] leading-[12px] font-semibold" style={{ color: s().onSurface }}>
               刷新
             </Text>
           </View>
-          <View class="px-[11px] py-[5px] rounded-full" style={{ backgroundColor: s().primary }}>
+          <View
+            testID="me_downloads_primary_btn"
+            role="button"
+            onPress={() => {
+              if (failed() > 0 && props.onRetryAllFailed) {
+                props.onRetryAllFailed();
+              } else {
+                props.onOpenDownloads?.();
+              }
+            }}
+            class="px-[11px] py-[5px] rounded-full"
+            style={{ backgroundColor: s().primary }}
+          >
             <Text class="text-[11px] leading-[12px] font-bold" style={{ color: s().onPrimary }}>
-              {props.failedCount > 0 ? "重试" : "队列"}
+              {failed() > 0 ? "重试" : "队列"}
             </Text>
           </View>
         </View>
@@ -202,10 +460,23 @@ export function MeDownloadsWidget(
 }
 
 /** 7. 快速回顾小组件 (`me_quick_review`, 2×1 default). */
-export function MeQuickReviewWidget(props: MeWidgetBaseProps) {
+export function MeQuickReviewWidget(
+  props: MeWidgetBaseProps & {
+    readonly layoutMode?: MeQuickReviewLayout;
+    readonly onChangeLayout?: (mode: MeQuickReviewLayout) => void;
+    readonly onOpenQuickReview?: () => void;
+  },
+) {
   const s = () => getMeScheme(props.isDark());
   const accent = () => resolveMeAccent("secondary", props.isDark());
   const shape = () => getShapeParams(props.placement.shapeToken);
+  const localLayout = signal<MeQuickReviewLayout>(props.layoutMode ?? "masonry");
+  const currentLayout = () => props.layoutMode ?? localLayout();
+
+  const selectLayout = (mode: MeQuickReviewLayout) => {
+    localLayout.set(mode);
+    props.onChangeLayout?.(mode);
+  };
 
   return (
     <PtiloMeWidgetCardShell
@@ -217,6 +488,7 @@ export function MeQuickReviewWidget(props: MeWidgetBaseProps) {
       shapeToken={props.placement.shapeToken}
       isDark={props.isDark}
       height={props.placement.customHeightDp}
+      onOpenFullView={props.onOpenQuickReview}
     >
       <View class="flex-row items-center gap-[8px]">
         <View class="w-[26px] h-[26px] items-center justify-center relative">
@@ -248,9 +520,27 @@ export function MeQuickReviewWidget(props: MeWidgetBaseProps) {
       </View>
 
       <View class="flex-row items-center gap-[6px]">
-        <MeSelectablePill text="堆叠卡片" selected={false} isDark={props.isDark} />
-        <MeSelectablePill text="标准瀑布" selected isDark={props.isDark} />
-        <View class="px-[12px] py-[6px] rounded-full" style={{ backgroundColor: s().primary }}>
+        <MeSelectablePill
+          testID="me_quick_review_opt_stack"
+          text="堆叠卡片"
+          selected={currentLayout() === "stack"}
+          isDark={props.isDark}
+          onTap={() => selectLayout("stack")}
+        />
+        <MeSelectablePill
+          testID="me_quick_review_opt_masonry"
+          text="标准瀑布"
+          selected={currentLayout() === "masonry"}
+          isDark={props.isDark}
+          onTap={() => selectLayout("masonry")}
+        />
+        <View
+          testID="me_quick_review_start_btn"
+          role="button"
+          onPress={() => props.onOpenQuickReview?.()}
+          class="px-[12px] py-[6px] rounded-full"
+          style={{ backgroundColor: s().primary }}
+        >
           <Text class="text-[11px] leading-[13px] font-bold" style={{ color: s().onPrimary }}>
             开始
           </Text>
@@ -265,6 +555,7 @@ export function MeStatisticsWidget(
   props: MeWidgetBaseProps & {
     readonly bookmarkCount: number;
     readonly downloadCount: number;
+    readonly onOpenStats?: () => void;
   },
 ) {
   const accent = () => resolveMeAccent("primary", props.isDark());
@@ -279,6 +570,8 @@ export function MeStatisticsWidget(
       shapeToken={props.placement.shapeToken}
       isDark={props.isDark}
       height={props.placement.customHeightDp}
+      onCardTap={props.onOpenStats}
+      onOpenFullView={props.onOpenStats}
     >
       <View class="flex-1 flex-col items-center justify-center gap-[5px]">
         <View
@@ -314,7 +607,10 @@ export function MeStatisticsWidget(
 
 /** 9. 关注画师小组件 (`me_following_artists`, 1×1 default, `cookie9Sided` expressiveShape). */
 export function MeFollowingArtistsWidget(
-  props: MeWidgetBaseProps & { readonly artistCount: number },
+  props: MeWidgetBaseProps & {
+    readonly artistCount: number;
+    readonly onOpenFollowingUsers?: () => void;
+  },
 ) {
   const accent = () => resolveMeAccent("secondary", props.isDark());
   const shape = () => getShapeParams(props.placement.shapeToken);
@@ -329,6 +625,8 @@ export function MeFollowingArtistsWidget(
       shapeToken={props.placement.shapeToken}
       isDark={props.isDark}
       height={props.placement.customHeightDp}
+      onCardTap={props.onOpenFollowingUsers}
+      onOpenFullView={props.onOpenFollowingUsers}
     >
       <View class="flex-1 flex-col items-center justify-center gap-[5px]">
         <View class="w-[28px] h-[28px] items-center justify-center relative">

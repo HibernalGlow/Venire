@@ -64,6 +64,7 @@ export function resolveMeAccent(
 
 export interface PtiloMeWidgetCardShellProps {
   readonly id: string;
+  readonly testID?: string;
   readonly title: string;
   readonly subtitle?: string;
   readonly badgeText?: string;
@@ -74,6 +75,8 @@ export interface PtiloMeWidgetCardShellProps {
   readonly isDark: () => boolean;
   readonly height?: number;
   readonly showChevron?: boolean;
+  readonly onCardTap?: () => void;
+  readonly onOpenFullView?: () => void;
   readonly children?: unknown;
 }
 
@@ -97,6 +100,9 @@ export function PtiloMeWidgetCardShell(props: PtiloMeWidgetCardShellProps) {
 
   return (
     <View
+      testID={props.testID ?? `me_widget_${props.id}`}
+      role={props.onCardTap ? "button" : undefined}
+      onPress={props.onCardTap}
       class="flex-1 flex-col relative overflow-hidden"
       style={{
         height: props.height,
@@ -156,10 +162,17 @@ export function PtiloMeWidgetCardShell(props: PtiloMeWidgetCardShellProps) {
               </Text>
             ) : null}
           </View>
-          {props.showChevron ? (
-            <Text class="text-[16px] leading-[16px]" style={{ color: s().onSurfaceVariant }}>
-              ›
-            </Text>
+          {props.showChevron || props.onOpenFullView ? (
+            <View
+              testID={`me_widget_header_open_${props.id}`}
+              role="button"
+              onPress={props.onOpenFullView ?? props.onCardTap}
+              class="w-[24px] h-[24px] items-center justify-center rounded-full"
+            >
+              <Text class="text-[16px] leading-[16px]" style={{ color: s().onSurfaceVariant }}>
+                ›
+              </Text>
+            </View>
           ) : null}
           {props.badgeText ? (
             <MeTinyBadge text={props.badgeText} bg={s().surfaceContainerHighest} fg={s().onSurfaceVariant} />
@@ -172,22 +185,35 @@ export function PtiloMeWidgetCardShell(props: PtiloMeWidgetCardShellProps) {
   );
 }
 
-export function MeTinyBadge(props: { readonly text: string; readonly bg: string; readonly fg: string }) {
-  return <GeneratedBadge text={() => props.text} bg={() => props.bg} fg={() => props.fg} />;
+export function MeTinyBadge(props: {
+  readonly testID?: string;
+  readonly text: string;
+  readonly bg: string;
+  readonly fg: string;
+}) {
+  return <GeneratedBadge testID={props.testID} text={() => props.text} bg={() => props.bg} fg={() => props.fg} />;
 }
 
 export function MeSelectablePill(props: {
+  readonly testID?: string;
   readonly text: string;
   readonly selected: boolean;
   readonly isDark: () => boolean;
   readonly dotColor?: string;
+  readonly onTap?: () => void;
   readonly onPress?: () => void;
 }) {
   const s = () => getMeScheme(props.isDark());
+  const handlePress = () => {
+    props.onTap?.();
+    props.onPress?.();
+  };
   return (
     <View
+      testID={props.testID}
       role="button"
-      onPress={props.onPress}
+      accessibilityState={{ selected: props.selected }}
+      onPress={handlePress}
       class="flex-1 flex-row items-center justify-center gap-[5px] px-[10px] rounded-full"
       style={{
         height: 32,
@@ -213,6 +239,7 @@ export function MeSelectablePill(props: {
 }
 
 export function MeSegmentedGroup(props: {
+  readonly testIDPrefix?: string;
   readonly options: readonly { readonly value: string; readonly label: string }[];
   readonly selected: string;
   readonly isDark: () => boolean;
@@ -224,26 +251,28 @@ export function MeSegmentedGroup(props: {
       {props.options.map((opt, idx) => {
         const isFirst = idx === 0;
         const isLast = idx === props.options.length - 1;
-        const active = opt.value === props.selected;
+        const active = () => opt.value === props.selected;
         return (
           <View
+            testID={props.testIDPrefix ? `${props.testIDPrefix}_${opt.value}` : undefined}
             role="button"
+            accessibilityState={{ selected: active() }}
             onPress={() => props.onChange?.(opt.value)}
             class="flex-1 items-center justify-center px-[6px]"
             style={{
               height: 32,
-              backgroundColor: active ? s().secondaryContainer : s().surfaceContainerHigh,
-              borderTopLeftRadius: isFirst || active ? 16 : 6,
-              borderBottomLeftRadius: isFirst || active ? 16 : 6,
-              borderTopRightRadius: isLast || active ? 16 : 6,
-              borderBottomRightRadius: isLast || active ? 16 : 6,
+              backgroundColor: active() ? s().secondaryContainer : s().surfaceContainerHigh,
+              borderTopLeftRadius: isFirst || active() ? 16 : 6,
+              borderBottomLeftRadius: isFirst || active() ? 16 : 6,
+              borderTopRightRadius: isLast || active() ? 16 : 6,
+              borderBottomRightRadius: isLast || active() ? 16 : 6,
             }}
           >
             <Text
               class="text-[11px] leading-[13px] truncate"
               style={{
-                color: active ? s().onSecondaryContainer : s().onSurfaceVariant,
-                fontWeight: active ? "700" : "500",
+                color: active() ? s().onSecondaryContainer : s().onSurfaceVariant,
+                fontWeight: active() ? "700" : "500",
               }}
             >
               {opt.label}
@@ -256,6 +285,7 @@ export function MeSegmentedGroup(props: {
 }
 
 export function MeMiniToggle(props: {
+  readonly testID?: string;
   readonly label: string;
   readonly checked: boolean;
   readonly isDark: () => boolean;
@@ -264,7 +294,9 @@ export function MeMiniToggle(props: {
   const s = () => getMeScheme(props.isDark());
   return (
     <View
+      testID={props.testID}
       role="button"
+      accessibilityState={{ checked: props.checked }}
       onPress={() => props.onToggle?.(!props.checked)}
       class="flex-row items-center justify-between gap-[6px] px-[10px]"
       style={{
