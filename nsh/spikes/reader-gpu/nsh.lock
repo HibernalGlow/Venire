@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "reader-gpu-spike-native",
+      "version": "0.1.0",
+      "path": "ext/reader-gpu-spike-native",
+      "module": "reader-gpu-spike-native"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "Reader GPU Spike",
+  "id": "com.example.readergpuspike",
+  "version": "1.0.0",
+  "build": 1,
+  "dependencies": {
+    "reader-gpu-spike-native": {
+      "path": "ext/reader-gpu-spike-native"
+    }
+  }
+}
