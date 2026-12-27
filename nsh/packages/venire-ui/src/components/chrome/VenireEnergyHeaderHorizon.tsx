@@ -116,7 +116,7 @@ export function VenireEnergyHeaderHorizon(
           // 2. Sharp leading-edge inner core ribbon (thickness * 0.55)
           const coreH = thickness * 0.55;
           const coreY = centerY - coreH * 0.5;
-          cx.fillStyle = makeSpectrumGradient(1.0);
+          cx.fillStyle = makeSpectrumGradient(dark ? 1.0 : 1.32);
           cx.beginPath();
           cx.roundRect(0, coreY, w, coreH, thickness);
           cx.fill();

@@ -107,7 +107,7 @@ export function PtiloTrendingTagCard(props: PtiloTrendingTagCardProps) {
       {/* Collage / Single Cover Area */}
       <View
         style={{
-          flex: 1,
+          height: height - 33.5,
           flexDirection: "row",
           columnGap: 4,
           borderRadius: 14,
@@ -147,12 +147,12 @@ export function PtiloTrendingTagCard(props: PtiloTrendingTagCardProps) {
       </View>
 
       {/* 6px gap + zh/jp labels */}
-      <View style={{ height: 5 }} />
+      <View style={{ height: 6 }} />
       <Text
         style={{
           fontSize: 12,
           fontWeight: "700",
-          lineHeight: 15,
+          lineHeight: 14.5,
           color: props.isDark() ? "#F2F3F5" : "#181A1F",
           numberOfLines: 1,
           textOverflow: "ellipsis",
@@ -164,7 +164,7 @@ export function PtiloTrendingTagCard(props: PtiloTrendingTagCardProps) {
         style={{
           fontSize: 10,
           fontWeight: "400",
-          lineHeight: 13.5,
+          lineHeight: 13,
           color: props.isDark() ? "#9A9EA6" : "#5B606B",
           numberOfLines: 1,
           textOverflow: "ellipsis",

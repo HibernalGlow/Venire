@@ -226,7 +226,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
           position: "absolute",
           left: isTight ? 7 : 10,
           right: isTight ? 6 : 8,
-          bottom: isTight ? 5 : 8,
+          bottom: isTight ? 6 : 8.5,
           flexDirection: "row",
           alignItems: "flex-end",
         }}

@@ -5,7 +5,7 @@
  *
  * Supports:
  * - Expanded row: radius `selected ? 12 : 999`, opaque/translucent fill,
- *   `1px primary@0.35` selected border, `30px` avatar, title+subtitle, `40x40` close button
+ *   `1px primary@0.35` selected border, `30px` avatar, title+subtitle, `48x48` close button
  * - Collapsed item: `44x44` container, centered `38px` avatar, bottom-right `tertiary` count pill badge
  */
 
@@ -49,7 +49,7 @@ export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
         <View
           role="button"
           onPress={() => onSelect(item.workspaceId)}
-          class="flex-row items-center pl-[10px] pr-[4px]"
+          class="flex-row items-center pl-[8px] pr-[4px]"
           style={{
             height: selT() >= 0.5 ? 62 : 60,
             borderRadius: Math.round(30 - (30 - 12) * selT()),
@@ -80,8 +80,8 @@ export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
           />
           <View class="flex-1 ml-[8px] min-w-0">
             <Text
-              class={`text-[12px] leading-[16px] truncate ${
-                selT() >= 0.5 ? "font-bold" : "font-semibold"
+              class={`text-[12px] leading-[14px] truncate ${
+                selT() >= 0.5 ? "font-semibold" : "font-medium"
               }`}
               style={{ color: getEnergyBubbleScheme(props.isDark()).onSurface }}
             >
@@ -89,7 +89,7 @@ export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
             </Text>
             {subtitle ? (
               <Text
-                class="text-[11px] leading-[14px] truncate"
+                class="text-[11px] leading-[14px] mt-[2px] truncate"
                 style={{ color: getEnergyBubbleScheme(props.isDark()).onSurfaceVariant }}
               >
                 {subtitle}
@@ -99,7 +99,7 @@ export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
           <View
             role="button"
             onPress={() => onDismiss(item.workspaceId)}
-            class="w-[40px] h-[40px] items-center justify-center rounded-full"
+            class="w-[48px] h-[48px] items-center justify-center rounded-full"
           >
             <VenireGlyph
               name="close"

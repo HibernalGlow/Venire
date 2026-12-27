@@ -147,7 +147,7 @@ function SwitcherPanelContent(props: VenireWorkspaceSwitcherPopoverProps) {
       <View class="h-[63px] flex-row items-center justify-between pl-[14px] pt-[10px] pr-[16px] pb-[6px]">
         <View class="flex-row items-center flex-1 min-w-0">
           <Text
-            class="text-[14px] leading-[20px] font-extrabold truncate"
+            class="text-[14px] leading-[20px] font-semibold truncate"
             style={{ color: getEnergyBubbleScheme(props.isDark()).onSurface }}
           >
             {menuTitle}
@@ -159,7 +159,7 @@ function SwitcherPanelContent(props: VenireWorkspaceSwitcherPopoverProps) {
             }}
           >
             <Text
-              class="text-[10px] leading-[13px] font-extrabold"
+              class="text-[10px] leading-[13px] font-semibold"
               style={{
                 color: getEnergyBubbleScheme(props.isDark()).onSecondaryContainer,
               }}
@@ -185,7 +185,7 @@ function SwitcherPanelContent(props: VenireWorkspaceSwitcherPopoverProps) {
         </View>
       </View>
 
-      {/* M3E Connected Grouped List: rows 53 / 50 / 50 + 2px gaps + 11px bottom pad */}
+      {/* M3E Connected Grouped List: rows 51(+2 border=53) / 50 / 50 + 2px gaps + 11px bottom pad */}
       <View class="flex-col gap-[2px] pl-[8px] pt-[2px] pr-[8px] pb-[11px]">
         {props.workspaces.map((ws, index) => {
           const isCurrent = () => props.activeWorkspaceId() === ws.id;
@@ -227,10 +227,10 @@ function SwitcherPanelContent(props: VenireWorkspaceSwitcherPopoverProps) {
                 isDark={props.isDark}
               />
 
-              <View class="flex-1 ml-[10px] min-w-0">
+              <View class="flex-1 ml-[9px] min-w-0">
                 <Text
-                  class={`text-[14px] leading-[19px] truncate ${
-                    isCurrent() ? "font-extrabold" : "font-semibold"
+                  class={`text-[14px] leading-[17px] truncate ${
+                    isCurrent() ? "font-semibold" : "font-medium"
                   }`}
                   style={{ color: getEnergyBubbleScheme(props.isDark()).onSurface }}
                 >
@@ -238,7 +238,7 @@ function SwitcherPanelContent(props: VenireWorkspaceSwitcherPopoverProps) {
                 </Text>
                 {ws.subtitle ? (
                   <Text
-                    class="text-[12px] leading-[16px] truncate"
+                    class="text-[12px] leading-[16px] mt-[2px] truncate"
                     style={{
                       color: getEnergyBubbleScheme(props.isDark()).onSurfaceVariant,
                     }}
@@ -250,13 +250,13 @@ function SwitcherPanelContent(props: VenireWorkspaceSwitcherPopoverProps) {
 
               {badge ? (
                 <View
-                  class="ml-[6px] px-[8px] py-[2.5px] rounded-full"
+                  class="ml-[6px] px-[7px] py-[2px] rounded-full"
                   style={{
                     backgroundColor: tonal().badgeFill,
                   }}
                 >
                   <Text
-                    class="text-[11px] leading-[14px] font-bold"
+                    class="text-[11px] leading-[14px] font-semibold"
                     style={{
                       color: tonal().badgeForeground,
                     }}
@@ -287,7 +287,7 @@ function SwitcherPanelContent(props: VenireWorkspaceSwitcherPopoverProps) {
               color={() => getEnergyBubbleScheme(props.isDark()).m3eTonalFg}
             />
             <Text
-              class="text-[13px] leading-[18px] font-semibold"
+              class="text-[13px] leading-[18px] font-medium"
               style={{
                 color: getEnergyBubbleScheme(props.isDark()).m3eTonalFg,
               }}
@@ -337,6 +337,11 @@ export function VenireWorkspaceSwitcherPopover(
 
   const isVisible = () => enter() > 0.001;
   const scale = () => 0.94 + 0.06 * enter();
+  const panelW = props.panelWidth ?? 336;
+  const estH = 286;
+  // Emulate Flutter Alignment.topLeft scale pivot around anchorLeft/anchorTop
+  const dx = () => -((1 - scale()) * panelW) / 2;
+  const dy = () => -((1 - scale()) * estH) / 2;
 
   return (
     <View
@@ -356,11 +361,28 @@ export function VenireWorkspaceSwitcherPopover(
         />
       ) : null}
 
+      {/* Material elevation 6 soft halo matching Flutter compact panel shadow */}
+      {!props.isDark() ? (
+        <View
+          class="absolute"
+          style={{
+            left: (props.anchorLeft ?? 12) - 6 + dx(),
+            top: (props.anchorTop ?? 300) - 6 + dy(),
+            width: panelW + 12,
+            height: estH + 12,
+            borderRadius: 32,
+            opacity: enter(),
+            backgroundColor: "rgba(0, 0, 0, 0.18)",
+            transform: [{ scale: scale() }],
+          }}
+        />
+      ) : null}
+
       <View
         class="absolute"
         style={{
-          left: props.anchorLeft ?? 12,
-          top: props.anchorTop ?? 300,
+          left: (props.anchorLeft ?? 12) + dx(),
+          top: (props.anchorTop ?? 300) + dy(),
           opacity: enter(),
           transform: [{ scale: scale() }],
         }}

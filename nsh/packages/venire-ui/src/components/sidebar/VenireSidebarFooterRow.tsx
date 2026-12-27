@@ -11,14 +11,16 @@ export function VenireSidebarFooterRow(props: {
   label: string;
   progress: () => number;
   isDark: () => boolean;
+  verticalPadding?: boolean;
   onPress: () => void;
 }) {
   const labelOpacity = () => Math.max(0, Math.min(1, (props.progress() - 0.4) / 0.6));
   const showLabel = () => labelOpacity() > 0.01;
   const opPct = () => Math.round(labelOpacity() * 100);
+  const padClass = props.verticalPadding === false ? "px-[12px]" : "px-[12px] py-[2px]";
 
   return (
-    <View class="px-[12px] py-[2px]">
+    <View class={padClass}>
       <View
         role="button"
         onPress={props.onPress}
@@ -32,7 +34,7 @@ export function VenireSidebarFooterRow(props: {
         {showLabel() ? (
           <View class={`opacity-[${opPct()}%]`}>
             <Text
-              class={`pl-[12px] text-[14px] font-semibold ${
+              class={`pl-[12px] text-[14px] font-medium ${
                 props.isDark() ? "text-[#F2F3F5]" : "text-[#131518]"
               }`}
             >
