@@ -1,0 +1,64 @@
+{
+  "group": "C",
+  "domain": "discover",
+  "sourceFiles": [
+    "vendor/ptilo/flutter/lib/features/discover/ptilo_shaft_rank_models.dart",
+    "vendor/ptilo/flutter/lib/features/discover/ptilo_shaft_rank_cards.dart",
+    "vendor/ptilo/flutter/lib/features/discover/ptilo_shaft_rank_view.dart"
+  ],
+  "rankBadgeCases": [
+    { "rank": 1, "expectedBg": "#FFD54F", "expectedFg": "#4a3200ff", "expectedText": "#1" },
+    { "rank": 2, "expectedBg": "#E0E4EC", "expectedFg": "#28303dff", "expectedText": "#2" },
+    { "rank": 3, "expectedBg": "#E7A977", "expectedFg": "#472509ff", "expectedText": "#3" },
+    { "rank": 4, "expectedBg": "scheme.secondaryContainer", "expectedFg": "scheme.onSecondaryContainer", "expectedText": "#4" },
+    { "rank": 9, "expectedBg": "scheme.secondaryContainer", "expectedFg": "scheme.onSecondaryContainer", "expectedText": "#9" },
+    { "rank": 10, "expectedBg": "scheme.secondaryContainer", "expectedFg": "scheme.onSecondaryContainer", "expectedText": "#10" }
+  ],
+  "compactCountCases": [
+    { "input": 0, "expected": "0" },
+    { "input": 109, "expected": "109" },
+    { "input": 1234, "expected": "1.2k" },
+    { "input": 123456, "expected": "12.3万" },
+    { "input": 1234567, "expected": "123万" }
+  ],
+  "openArtistCases": [
+    {
+      "component": "PtiloShaftTrendingArtistRankCard",
+      "input": { "userId": 980326355, "name": "misaka", "account": "980326355", "followCount": 1234 },
+      "expectedTitle": "misaka",
+      "expectedSubtitle": "@980326355",
+      "expectedMetric": "+1.2k 关注",
+      "expectedCallback": ["artist:980326355", "misaka"]
+    },
+    {
+      "component": "PtiloShaftTrendingArtistRankCard",
+      "input": { "userId": 1003, "name": "召唤小妖", "account": "", "followCount": 123456 },
+      "expectedTitle": "召唤小妖",
+      "expectedSubtitle": null,
+      "expectedMetric": "+12.3万 关注",
+      "expectedCallback": ["artist:1003", "召唤小妖"]
+    },
+    {
+      "component": "PtiloShaftTrendingArtistRankCard",
+      "input": { "userId": 42, "name": "", "account": "no_name", "followCount": 1234567 },
+      "expectedTitle": "ID 42",
+      "expectedSubtitle": "@no_name",
+      "expectedMetric": "+123万 关注",
+      "expectedCallback": ["artist:42", ""]
+    },
+    {
+      "component": "PtiloShaftSeriesRankCardAdapter",
+      "input": { "seriesId": 77, "title": "", "type": "novel", "userId": 0, "userName": "未知作者", "coverWork": null },
+      "expectedTitle": "系列 #77",
+      "expectedTypePill": "小说系列",
+      "expectedCallback": null
+    }
+  ],
+  "emptyStateCases": [
+    { "channelId": "artist_total", "expected": "暂无画师榜单数据" },
+    { "channelId": "artist_avg", "expected": "暂无画师榜单数据" },
+    { "channelId": "trending_artist", "expected": "暂无人气画师数据" },
+    { "channelId": "series", "expected": "暂无系列榜单数据" },
+    { "channelId": "most_bookmarked", "expected": "暂无榜单作品" }
+  ]
+}
