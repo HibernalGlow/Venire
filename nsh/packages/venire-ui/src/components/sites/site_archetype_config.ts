@@ -262,6 +262,17 @@ export function resolveSiteDockLayout(
     .filter((id) => !hiddenDesktop.has(id) && allowsTab(id))
     .map((id) => ({ id, label: labelFor(id) }));
 
+  // 1:1 port of `_PtiloFloatingBottomDock._preferredMobileTabs` for booru/comic
+  // (`ptilo_floating_bottom_dock.dart:45-63`): without a site override, the mobile
+  // Dock uses the archetype's preferred spine, not Pixiv's global mobile order.
+  if (!siteOverride && (archetype === "booru" || archetype === "comic")) {
+    const preferredBooruMobile = ["recommend", "search", "library", "downloads", "me"];
+    return {
+      desktopTabs,
+      mobileTabs: preferredBooruMobile.map((id) => ({ id, label: labelFor(id) })),
+    };
+  }
+
   const mobileTabs = rawMobile
     .filter((id) => !hiddenMobile.has(id) && allowsTab(id))
     .map((id) => ({ id, label: labelFor(id) }));
