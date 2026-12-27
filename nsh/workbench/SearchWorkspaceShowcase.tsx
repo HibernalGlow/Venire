@@ -1,0 +1,125 @@
+/**
+ * Isolated `PtiloSearchBar` + `VenireEnergyHaloDecorator` +
+ * `PtiloSearchSourceScopeStrip` 1:1 parity harness (`960×200`).
+ *
+ * Covers:
+ * - Energy Dark & Energy Light static baselines (Pixiv default)
+ * - Cross-source unified mode (`all_prisma` + `MD5 去重` + `插画` lens)
+ * - Deterministic Energy Halo focus fade-in keyframes (`t = 0, 40, 80, 120, 200, 300ms`)
+ *   driven by `VenireEnergyMotion.recedeCurve = Cubic(0.05, 0.7, 0.1, 1.0)` over `240ms`.
+ */
+
+import { keymap, mount, signal, View } from "nsh";
+import {
+  PtiloSearchBar,
+  PtiloSearchSourceScopeStrip,
+  type PtiloMediaLensId,
+  type PtiloSearchSourceId,
+  type PtiloSearchTypeId,
+} from "../packages/venire-ui/src/components/search_workspace";
+
+/** Exact evaluation of Cubic(0.05, 0.7, 0.1, 1.0) (`VenireEnergyMotion.recedeCurve`). */
+function cubicBezierY(t: number, x1: number, y1: number, x2: number, y2: number): number {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  const bx = (u: number) =>
+    3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u;
+  const by = (u: number) =>
+    3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 16; i++) {
+    const mid = (lo + hi) * 0.5;
+    if (bx(mid) < t) lo = mid;
+    else hi = mid;
+  }
+  return by((lo + hi) * 0.5);
+}
+
+const MOTION_TIMESTAMPS = [0, 40, 80, 120, 200, 300] as const;
+
+function SearchWorkspaceShowcase() {
+  const isDark = signal(true);
+  const query = signal("原创 风景");
+  const searchType = signal<PtiloSearchTypeId>("smart");
+  const sourceId = signal<PtiloSearchSourceId>("pixiv");
+  const mediaLens = signal<PtiloMediaLensId>("all");
+  const md5Dedupe = signal(true);
+  const booruChipMode = signal(true);
+  const chips = signal<readonly string[]>(["星空", "赛博朋克", "10000users入り"]);
+  const motionTimeMs = signal<number | null>(null);
+
+  const isBooruSource = () =>
+    sourceId() === "danbooru" ||
+    sourceId() === "gelbooru" ||
+    sourceId() === "yandere";
+
+  const haloOpacityOverride = () => {
+    const tMs = motionTimeMs();
+    if (tMs === null) return 1;
+    const norm = Math.max(0, Math.min(1, tMs / 240));
+    return cubicBezierY(norm, 0.05, 0.7, 0.1, 1.0);
+  };
+
+  keymap.bind({
+    t: () => isDark.update((v) => !v),
+    u: () => {
+      motionTimeMs.set(null);
+      sourceId.set("all_prisma");
+      mediaLens.set("illust");
+      md5Dedupe.set(true);
+    },
+    p: () => {
+      motionTimeMs.set(null);
+      sourceId.set("pixiv");
+      mediaLens.set("all");
+    },
+    "1": () => motionTimeMs.set(MOTION_TIMESTAMPS[0]),
+    "2": () => motionTimeMs.set(MOTION_TIMESTAMPS[1]),
+    "3": () => motionTimeMs.set(MOTION_TIMESTAMPS[2]),
+    "4": () => motionTimeMs.set(MOTION_TIMESTAMPS[3]),
+    "5": () => motionTimeMs.set(MOTION_TIMESTAMPS[4]),
+    "6": () => motionTimeMs.set(MOTION_TIMESTAMPS[5]),
+  });
+
+  return (
+    <View
+      class={`flex-1 px-[20px] pt-[18px] ${
+        isDark() ? "bg-[#000000]" : "bg-[#FFFFFF]"
+      }`}
+    >
+      <PtiloSearchBar
+        query={query}
+        onClear={() => query.set("")}
+        onSubmit={() => {}}
+        searchType={searchType}
+        onSelectSearchType={(t) => searchType.set(t)}
+        isDark={isDark}
+        focused={() => true}
+        chips={chips}
+        onRemoveChip={(c) =>
+          chips.update((prev) => prev.filter((item) => item !== c))
+        }
+        onSavePreset={() => {}}
+        isBooruSource={isBooruSource}
+        booruChipMode={booruChipMode}
+        onToggleBooruChipMode={() => booruChipMode.update((v) => !v)}
+        haloOpacityOverride={haloOpacityOverride}
+      />
+
+      <View class="pt-[16px]">
+        <PtiloSearchSourceScopeStrip
+          activeSourceId={sourceId}
+          onSelectSource={(s) => sourceId.set(s)}
+          activeMediaLens={mediaLens}
+          onSelectMediaLens={(m) => mediaLens.set(m)}
+          md5Dedupe={md5Dedupe}
+          onToggleMd5Dedupe={() => md5Dedupe.update((v) => !v)}
+          isDark={isDark}
+        />
+      </View>
+    </View>
+  );
+}
+
+mount(SearchWorkspaceShowcase);
