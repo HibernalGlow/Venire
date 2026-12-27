@@ -201,6 +201,7 @@ tasks:
     dir: nsh/workbench
     cmds:
       - |
+        export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
         if [ -n "{{.NSH_TARGET}}" ]; then
           "{{.NSH}}" run --target "{{.NSH_TARGET}}" "{{.NSH_ENTRY}}"
         else
@@ -211,13 +212,13 @@ tasks:
     desc: 运行 nsh/workbench 全部 NSH 无头测试
     dir: nsh/workbench
     cmds:
-      - '"{{.NSH}}" test'
+      - 'PATH="/opt/homebrew/opt/rustup/bin:$PATH" "{{.NSH}}" test'
 
   check:nsh:
     desc: 运行 nsh/workbench 类型检查（可传 NSH_ENTRY=xxx.tsx）
     dir: nsh/workbench
     cmds:
-      - '"{{.NSH}}" check "{{.NSH_ENTRY}}"'
+      - 'PATH="/opt/homebrew/opt/rustup/bin:$PATH" "{{.NSH}}" check "{{.NSH_ENTRY}}"'
 
   hmr:
     desc: 以 debug + --hot 启动聚合壳，支持热重载（ENTRY=rossi|ptilo 指定入口；终端按 r 热重载 / R 热重启）
