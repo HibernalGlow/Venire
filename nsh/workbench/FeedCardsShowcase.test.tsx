@@ -39,21 +39,21 @@ test("Ptilo Feed Cards 1:1 parity (Dark/Light + Hover/Bookmarked + Motion Keyfra
   expect(texts).toContain("2.8k");
   expect(texts).toContain("1.3w");
 
-  // 1. Dark theme baseline (Left resting + Right hover/bookmarked active)
-  await tryScreenshot(
-    app,
-    "../migration/screenshots/nsh_latest/ptilo_feed_cards_dark.png",
-  );
-
-  // 2. Toggle to Light theme baseline
+  // 1. Toggle to Light theme baseline first (lets macOS window finish opening fade-in)
   await app.press("toggle-theme");
   await tryScreenshot(
     app,
     "../migration/screenshots/nsh_latest/ptilo_feed_cards_light.png",
   );
 
-  // 3. Switch back to Dark and capture deterministic motion keyframes (t = 0..240ms)
+  // 2. Toggle back to Dark theme baseline (settled compositor frame)
   await app.press("toggle-theme");
+  await tryScreenshot(
+    app,
+    "../migration/screenshots/nsh_latest/ptilo_feed_cards_dark.png",
+  );
+
+  // 3. Capture deterministic motion keyframes in Dark mode (t = 0..240ms)
   for (const ms of KEYFRAME_MS) {
     await app.press("step-motion");
     await tryScreenshot(

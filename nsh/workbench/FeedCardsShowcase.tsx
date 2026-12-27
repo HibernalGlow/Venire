@@ -88,7 +88,7 @@ function FeedCardsShowcase() {
         width: 420,
         height: 420,
         padding: 16,
-        backgroundColor: isDark() ? "#000000" : "#FFFFFF",
+        backgroundColor: isDark() ? "#111317" : "#FFFFFF",
         flexDirection: "column",
         rowGap: 16,
       }}

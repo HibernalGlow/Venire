@@ -18,7 +18,7 @@ test("PtiloTopBar 1:1 parity (Dark/Light + selection switch + motion filmstrip)"
   const app = await open("./TopBarShowcase.tsx", {
     platform: "macos",
     width: 960,
-    height: 180,
+    height: 220,
   });
 
   expect(app.texts()).toContain("发现");
