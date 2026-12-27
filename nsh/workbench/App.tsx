@@ -28,14 +28,7 @@ import {
   type PtiloTopBarActionItem,
   type VenireSegmentOption,
 } from "../packages/venire-ui/src/components/chrome";
-import {
-  PtiloSearchBar,
-  PtiloSearchSourceScopeStrip,
-  type PtiloMediaLensId,
-  type PtiloSearchSourceId,
-  type PtiloSearchTypeId,
-} from "../packages/venire-ui/src/components/search_workspace";
-import type { VenireThemeMode } from "../packages/venire-ui/src/tokens/venire_theme";
+import { PtiloSearchBoardView } from "./PtiloSearchBoardView";
 import {
   PtiloImageDetailPage,
   type PtiloArtworkDetailData,
@@ -50,10 +43,10 @@ import {
   type VenireSidebarDestinationSpec,
 } from "../packages/venire-ui/src/components/sidebar/VenireSidebar";
 import type { VenireSidebarWorkspaceSpec } from "../packages/venire-ui/src/components/sidebar/VenireSidebarWorkspaceHeader";
-import coverMain from "./FeedCardsShowcase_cover_main.png";
-import tagA from "./FeedCardsShowcase_tag_a.png";
-import tagB from "./FeedCardsShowcase_tag_b.png";
-import tagC from "./FeedCardsShowcase_tag_c.png";
+import coverMain from "./assets/art_0.jpg";
+import tagA from "./assets/art_1.jpg";
+import tagB from "./assets/art_2.jpg";
+import tagC from "./assets/art_3.jpg";
 
 type TopTabId = "recommend" | "discover" | "ranking";
 
@@ -209,34 +202,6 @@ function App() {
   const activeDetailId = signal<string | null>(null);
   const detailPage = signal(0);
   const selectedDetailTags = signal<readonly string[]>([]);
-  const searchQuery = signal("原创 风景");
-  const searchType = signal<PtiloSearchTypeId>("smart");
-  const searchSourceId = signal<PtiloSearchSourceId>("pixiv");
-  const searchMediaLens = signal<PtiloMediaLensId>("all");
-  const searchMd5Dedupe = signal(false);
-  const searchChips = signal<readonly string[]>(["星空", "赛博朋克", "10000users入り"]);
-  const searchThemeMode = signal<VenireThemeMode>("energy");
-  const booruChipMode = signal(false);
-  const isBooruSource = () => searchSourceId() !== "pixiv";
-  const filteredSearchArtworks = () => {
-    const terms = searchQuery()
-      .trim()
-      .toLowerCase()
-      .split(/\s+/)
-      .filter(Boolean);
-    if (terms.length === 0) return ARTWORKS;
-    const matched = ARTWORKS.filter((art) => {
-      const hay = [
-        art.title,
-        art.artistName,
-        ...(art.tags ?? []).map((t) => t.name),
-      ]
-        .join(" ")
-        .toLowerCase();
-      return terms.some((t) => hay.includes(t));
-    });
-    return matched.length > 0 ? matched : ARTWORKS;
-  };
 
   const bg = () => (isDark() ? "#000000" : "#FFFFFF");
   const panelBg = () => (isDark() ? "#0D0E10" : "#F7F8FA");
@@ -293,70 +258,20 @@ function App() {
   ];
 
   const renderSearchWorkspace = (compact: boolean) => (
-    <View class={compact ? "px-[14px] pt-[16px] pb-[106px] gap-[14px]" : "p-[16px] gap-[16px]"}>
-      <PtiloSearchBar
-        query={searchQuery}
-        onClear={() => searchQuery.set("")}
-        onSubmit={() => {}}
-        searchType={searchType}
-        onSelectSearchType={(t) => searchType.set(t)}
-        isDark={isDark}
-        themeMode={searchThemeMode}
-        focused={() => true}
-        chips={searchChips}
-        onRemoveChip={(c) =>
-          searchChips.update((prev) => prev.filter((item) => item !== c))
-        }
-        onSavePreset={() => {}}
-        isBooruSource={isBooruSource}
-        booruChipMode={booruChipMode}
-        onToggleBooruChipMode={() => booruChipMode.update((v) => !v)}
-      />
-
-      <PtiloSearchSourceScopeStrip
-        activeSourceId={searchSourceId}
-        onSelectSource={(src) => searchSourceId.set(src)}
-        activeMediaLens={searchMediaLens}
-        onSelectMediaLens={(m) => searchMediaLens.set(m)}
-        md5Dedupe={searchMd5Dedupe}
-        onToggleMd5Dedupe={() => searchMd5Dedupe.update((v) => !v)}
-        isDark={isDark}
-        themeMode={searchThemeMode}
-      />
-
-      <View class="gap-[10px]">
-        <View class="flex-row items-center justify-between">
-          <Text
-            class="text-[15px] leading-[20px] font-extrabold"
-            style={{ color: textPrimary() }}
-          >
-            搜索结果
-          </Text>
-          <Text
-            class="text-[11px] leading-[15px]"
-            style={{ color: textMuted() }}
-          >
-            {`${filteredSearchArtworks().length} 项 · 轻触卡片打开详情`}
-          </Text>
-        </View>
-        <View class={compact ? "flex-row flex-wrap gap-[10px]" : "flex-row flex-wrap gap-[12px]"}>
-          {filteredSearchArtworks().map((art) => (
-            <PtiloOverlayArtworkCard
-              artwork={art}
-              width={compact ? mobileCardWidth() : undefined}
-              height={compact ? mobileCardHeight() : undefined}
-              bookmarked={() => bookmarkedIds().includes(art.id)}
-              isDark={isDark}
-              onOpenDetail={() => {
-                activeDetailId.set(art.id);
-                detailPage.set(0);
-              }}
-              onToggleBookmark={() => toggleIn(bookmarkedIds, art.id)}
-            />
-          ))}
-        </View>
-      </View>
-    </View>
+    <PtiloSearchBoardView
+      compact={compact}
+      isDark={isDark}
+      onToggleTheme={() => isDark.update((v) => !v)}
+      artworks={ARTWORKS}
+      bookmarkedIds={bookmarkedIds}
+      onToggleBookmark={(id) => toggleIn(bookmarkedIds, id)}
+      onOpenDetail={(id) => {
+        activeDetailId.set(id);
+        detailPage.set(0);
+      }}
+      mobileCardWidth={mobileCardWidth}
+      mobileCardHeight={mobileCardHeight}
+    />
   );
 
   return (
@@ -392,6 +307,12 @@ function App() {
       ) : isCompact() ? (
         /* ============ MOBILE RESPONSIVE SHELL (< 760px) ============ */
         <View class="flex-1 flex-col relative" style={{ backgroundColor: panelBg() }}>
+          {selectedNav() === "search" ? (
+            <View class="flex-1">
+              {renderSearchWorkspace(true)}
+            </View>
+          ) : (
+          <View class="flex-1 flex-col">
           {/* Compact Mobile Header (respects Android status bar inset) */}
           <View
             class="px-[14px] pb-[10px] flex-row items-center justify-between"
@@ -460,9 +381,6 @@ function App() {
 
           {/* Scrollable Mobile Content Feed */}
           <Scroll class="flex-1">
-            {selectedNav() === "search" ? (
-              renderSearchWorkspace(true)
-            ) : (
             <View class="px-[14px] pt-[20px] pb-[106px] gap-[18px]">
               {/* Horizontal Trending Tags */}
               <View class="gap-[10px]">
@@ -525,8 +443,10 @@ function App() {
                 </View>
               </View>
             </View>
-            )}
           </Scroll>
+
+          </View>
+          )}
 
           {/* Signature Floating Pill Bottom Dock + Workspace Switcher Orb */}
           <VenireEnergyFloatingDock
@@ -594,6 +514,10 @@ function App() {
           </View>
 
           <View class="flex-1 flex-col overflow-hidden" style={{ backgroundColor: panelBg() }}>
+            {selectedNav() === "search" ? (
+              renderSearchWorkspace(false)
+            ) : (
+            <View class="flex-1 flex-col overflow-hidden">
             <PtiloTopBar
               title={pageTitle}
               badgeIcon={() =>
@@ -619,9 +543,6 @@ function App() {
             />
 
             <Scroll class="flex-1">
-              {selectedNav() === "search" ? (
-                renderSearchWorkspace(false)
-              ) : (
               <View class="p-[16px] gap-[18px]">
                 <View class="gap-[10px]">
                   <Text
@@ -667,8 +588,9 @@ function App() {
                   </View>
                 </View>
               </View>
-              )}
             </Scroll>
+            </View>
+            )}
           </View>
         </View>
       )}
