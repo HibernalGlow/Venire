@@ -1,0 +1,10 @@
+{
+  "extends": "./.nsh/tsconfig.json",
+  "include": [
+    "**/*.ts", "**/*.tsx",
+    "../../../packages/venire-ui/src/**/*.gen.tsx",
+    "../../../packages/site-shell/src/**/*.gen.tsx",
+    "../../../packages/reader-kit/src/**/*.gen.tsx",
+    "../../../workbench/src/**/*.gen.tsx"
+  ]
+}

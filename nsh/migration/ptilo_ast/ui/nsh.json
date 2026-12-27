@@ -1,0 +1,7 @@
+{
+  "name": "Ptilo Components",
+  "id": "io.github.hibernalglow.ptilocomponents",
+  "version": "0.1.0",
+  "build": 1,
+  "theme": "theme.json"
+}
