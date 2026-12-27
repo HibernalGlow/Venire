@@ -1,0 +1,4 @@
+# 与同级 .cargo/config.toml 的 nightly 并行前端参数配套，且不污染 vendor/rossi(1.98.1) 与 vendor/skwir(1.99.1)。
+[toolchain]
+channel = "nightly"
+components = ["rustfmt"]

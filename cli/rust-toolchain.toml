@@ -1,0 +1,4 @@
+# 与同级 .cargo/config.toml 的 nightly 并行前端参数配套。
+[toolchain]
+channel = "nightly"
+components = ["rustfmt"]

@@ -1,0 +1,5 @@
+# 与同级 .cargo/config.toml 的 nightly 并行前端参数配套；
+# 即使全局 rustup default 切回 stable，Venire/nsh 下（含 workbench/.nsh/rust 与 ext/*）仍稳定走 nightly。
+[toolchain]
+channel = "nightly"
+components = ["rustfmt"]

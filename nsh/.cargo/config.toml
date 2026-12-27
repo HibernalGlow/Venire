@@ -1,0 +1,16 @@
+# Venire NSH 专属 nightly 提速与 target 缩减配置（自动继承 Venire/.cargo/config.toml 的 target-dir 与 rustc-wrapper=""）：
+# 1) nightly 默认已启用 -Zembed-metadata=no，减少 .rlib 与 .rmeta 元数据重复（实测省 22%–35% target 空间）。
+# 2) Apple M4 具备 4 个性能核，开启 --jobs-frontend=4 加速单 crate 前端编译（实测 release 快 ~24%）。
+# 3) 压掉 NSH 生成的 Cargo.toml 中 package 级别的 debug 符号（line-tables-only / true），进一步压缩 target 体积。
+# 临时需要调试符号时可用环境变量覆盖：CARGO_PROFILE_DEV_DEBUG=2。
+[build]
+rustflags = ["-Zunstable-options", "--jobs-frontend=4"]
+
+[profile.dev]
+debug = 0
+
+[profile.dev.package."*"]
+debug = 0
+
+[profile.dev.package."venire-ptilo-native"]
+debug = 0

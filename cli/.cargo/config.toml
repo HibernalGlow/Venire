@@ -1,0 +1,3 @@
+# Venire cli/* 专属 nightly 提速配置（自动继承 Venire/.cargo/config.toml 的 target-dir 与 rustc-wrapper=""）。
+[build]
+rustflags = ["-Zunstable-options", "--jobs-frontend=4"]
