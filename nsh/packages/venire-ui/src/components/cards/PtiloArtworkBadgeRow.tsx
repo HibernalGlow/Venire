@@ -89,7 +89,7 @@ function CornerBadge(props: {
       style={{
         flexDirection: "row",
         alignItems: "center",
-        paddingHorizontal: 6.5,
+        paddingHorizontal: 7,
         paddingVertical: 2.5,
         borderRadius: 8,
         borderCurve: "continuous",
@@ -186,7 +186,11 @@ export function PtiloArtworkBadgeRow(props: PtiloArtworkBadgeRowProps) {
       {props.metaBadge ? (
         <CornerBadge
           label={props.metaBadge}
-          background={() => colors().secondaryContainer}
+          background={() =>
+            props.isDark()
+              ? "rgba(35, 38, 44, 0.94)"
+              : "rgba(231, 233, 239, 0.94)"
+          }
           foreground={() => colors().onSecondaryContainer}
         />
       ) : null}

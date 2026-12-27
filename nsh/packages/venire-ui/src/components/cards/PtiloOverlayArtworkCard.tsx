@@ -115,12 +115,15 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
         ? `rgba(168, 199, 250, ${(0.42 * p).toFixed(3)})`
         : `rgba(26, 115, 232, ${(0.38 * p).toFixed(3)})`;
     }
-    return props.isDark() ? "#26292E" : "#DFE2E8";
+    return "transparent";
   };
 
-  const primaryContainer = () => (props.isDark() ? "#1E3A5F" : "#D3E3FD");
+  const primaryContainer = () =>
+    props.isDark() ? "rgba(30, 58, 95, 0.85)" : "rgba(211, 227, 253, 0.85)";
+  const primaryContainerSolid = () => (props.isDark() ? "#1E3A5F" : "#D3E3FD");
   const onPrimaryContainer = () => (props.isDark() ? "#D3E3FD" : "#041E49");
-  const errorContainer = () => (props.isDark() ? "#690005" : "#FFDAD6");
+  const errorContainer = () =>
+    props.isDark() ? "rgba(105, 0, 5, 0.85)" : "rgba(255, 218, 214, 0.85)";
   const onErrorContainer = () => (props.isDark() ? "#FFDAD6" : "#410002");
 
   return (
@@ -226,7 +229,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
           position: "absolute",
           left: isTight ? 7 : 10,
           right: isTight ? 6 : 8,
-          bottom: isTight ? 6 : 8.5,
+          bottom: isTight ? 5 : 8,
           flexDirection: "row",
           alignItems: "flex-end",
         }}
@@ -319,10 +322,10 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
           {/* Artist Identity + Bookmark Count Row */}
           <View
             style={{
-              marginTop: isTight ? 2 : 4,
+              marginTop: isTight ? 2 : 3,
               flexDirection: "row",
               alignItems: "center",
-              columnGap: 5,
+              columnGap: 4,
             }}
           >
             {/* Artist Pill */}
@@ -337,7 +340,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
                 overflow: "hidden",
                 borderRadius: isFollowed ? 14 : 12,
                 backgroundColor: isFollowed
-                  ? primaryContainer()
+                  ? primaryContainerSolid()
                   : "transparent",
                 paddingLeft: isFollowed ? 2 : 0,
                 paddingRight: isFollowed ? 6 : 2,
@@ -413,7 +416,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
         </View>
 
         {/* Right Quick Action: Bookmark Heart */}
-        <View style={{ marginLeft: 4, flexShrink: 0, marginBottom: -2 }}>
+        <View style={{ marginLeft: 4, flexShrink: 0 }}>
           <PtiloBookmarkHeartButton
             bookmarked={props.bookmarked}
             onToggle={props.onToggleBookmark}

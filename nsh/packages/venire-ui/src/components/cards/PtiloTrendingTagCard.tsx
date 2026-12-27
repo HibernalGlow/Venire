@@ -107,7 +107,8 @@ export function PtiloTrendingTagCard(props: PtiloTrendingTagCardProps) {
       {/* Collage / Single Cover Area */}
       <View
         style={{
-          height: height - 33.5,
+          flex: 1,
+          minHeight: 0,
           flexDirection: "row",
           columnGap: 4,
           borderRadius: 14,
