@@ -15,7 +15,7 @@
 
 - **文件大小**：除 `vendor/` 外，自有源码与配置文件不超过 1000 行。
 - **迁移验收**：按 ADR-0006 覆盖后端、桥接与 UI 测试；仅当迁移账本硬校验及要求的真实截图通过时标为 `VERIFIED`，汇报使用实测 `VERIFIED / TOTAL`。
-- **NSH 多组迁移协作**：多对话并行迁移统一使用 `backlog/`（`Backlog.md`，任务前缀 `NSH`，`auto_commit: false`）追踪波次、里程碑与依赖，使用 `nsh/migration/handoffs/` 作为只追加（append-only）跨组文件信箱（详见 [nsh/migration/handoffs/README.md](nsh/migration/handoffs/README.md)）。各分组仅修改所认领任务卡与各自组件目录；`nsh/theme.json`、`nsh/packages/venire-ui/src/index.ts`、`nsh/migration/ledger/` 等共享热点文件由总控（`coordinator`）统一合入。
+- **NSH 多组迁移协作与规范入口**：原 `openspec/` 已完整迁移至 `backlog/` 并移除根目录 `openspec/`——13 份长期规范位于 `backlog/docs/specs/`（`doc-1`..`doc-13`，由 `Backlog.md` 统一索引），历史 104 个变更与元数据归档于 `backlog/archive/openspec-changes/` 与 `backlog/archive/openspec-meta/`；`venire.DESIGN` 暂时保留。多对话并行迁移统一使用 `backlog/`（任务前缀 `NSH`，`auto_commit: false`）追踪波次、里程碑与依赖，使用 `nsh/migration/handoffs/` 作为只追加（append-only）跨组文件信箱（详见 [nsh/migration/handoffs/README.md](nsh/migration/handoffs/README.md)）。各分组仅修改所认领任务卡与各自组件目录；`nsh/theme.json`、`nsh/packages/venire-ui/src/index.ts`、`nsh/migration/ledger/` 等共享热点文件由总控（`coordinator`）统一合入。
 - **Git**：使用用户指定身份，不改身份配置、不加 Agent 署名；按单一内聚改动拆分，未获明确要求不提交。
 - **Skills**：统一放在仓库根 `.agents/skills/`。
 

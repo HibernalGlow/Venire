@@ -22,14 +22,14 @@ When multiple independent agent chats (Gemini App, Codex, Gemini CLI, Claude) mi
 3. **Shared Hotspot Ownership (Prevent Merge Collisions)**:
    - Group chats edit **only** their own component/page directory and their claimed `backlog/tasks/nsh-*.md` card.
    - Shared hotspot files (`nsh/theme.json`, `nsh/packages/venire-ui/src/index.ts`, `nsh/migration/ledger/`) are updated **only by `coordinator`**; other groups submit a `shared-file-request` handoff instead of editing them concurrently.
-4. **No Duplicate Spec Trees**: Keep `openspec/`, `venire.DESIGN`, and `docs/adr/` as the sole specification/ADR source of truth; do not create parallel `PROJECT.md` / `DECISIONS/` / `KNOWLEDGE/` folders.
+4. **Embedded Specs (`backlog/docs/specs/`)**: The 13 long-lived specs from `openspec/specs/` are embedded in `backlog/docs/specs/` (`doc-1`..`doc-13`, indexed by `backlog doc list`/`search`). Historical `openspec/changes/` is read-only archive (stop creating new OpenSpec changes for NSH migration). Keep `venire.DESIGN` and `docs/adr/` as active design/ADR references.
 
 ## Mandatory 6-Step Atomic Workflow
 
-### 0. Read Relevant OpenSpec, DESIGN Specs, Handoffs & Local `~/.freya/` Defaults (Before Any Code or Baseline)
+### 0. Read Relevant Specs, DESIGN Docs, Handoffs & Local `~/.freya/` Defaults (Before Any Code or Baseline)
 - Before migrating, refactoring, or auditing **any** component or page, locate and read its corresponding specifications and active coordination state:
   - **Task & Handoffs**: Read the claimed `backlog/tasks/nsh-*.md` card and any unarchived files in `nsh/migration/handoffs/` addressed to your group or `all`.
-  - **OpenSpec**: Search `openspec/specs/` (e.g., `venire-design-system-tactile-expressive`, `motion-tier-system`, `reactive-action-glow`, `design-integration`, `navigation`, `creator-profile-workspace`, `ptilo-artist-workspace`) and active `openspec/changes/` (including `rewrite-venire-nsh-shell`).
+  - **Specs**: Search `backlog/docs/specs/` (`doc-1`..`doc-13`, e.g., `venire-design-system-tactile-expressive`, `motion-tier-system`, `reactive-action-glow`, `design-integration`, `navigation`, `creator-profile-workspace`, `ptilo-artist-workspace`) via `backlog doc search`.
   - **DESIGN docs**: Read `venire.DESIGN`, `docs/design/` (e.g., `gpo-yoin-pilipaw-design-language.md`), `docs/ENERGY_DESIGN.md`, `docs/adr/0008-pluggable-design-system-themes.md`, and any matching files under `.agents/docs/designs/`.
 - **Real User Defaults from `~/.freya/`**: Many Venire/Ptilo components support customization (e.g., navigation/sidebar ordering, detail module order, toolbar layout, card info style, theme/shape toggles, quick strip). When migrating or rendering baselines for customizable components, **read the user's real local settings and current ordering under `~/.freya/` (e.g. `~/.freya/projects/ptilo/`) as the default state** — never rely solely on hardcoded factory defaults or invented ordering when `~/.freya/` exists. (If sandboxed from reading `~/.freya/`, request access or note which settings file is needed before finalizing defaults.)
 - Treat spec gaps or conflicts between code and OpenSpec/DESIGN as explicit issues to note and resolve—do not silently invent behavior or skip the spec.

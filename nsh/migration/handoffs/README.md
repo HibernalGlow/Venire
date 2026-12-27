@@ -6,7 +6,7 @@
 
 | 路径 | 职责 | 写入权限 |
 | :--- | :--- | :--- |
-| `openspec/`、`venire.DESIGN`、`docs/adr/` | 规范与设计真源（只读参考，变更走 OpenSpec 流程） | 总控 / 专项变更 |
+| `backlog/docs/specs/`（`doc-1`..`doc-13`）、`venire.DESIGN`、`docs/adr/` | 规范与设计真源（原 `openspec/` 已完整迁移至 `backlog/` 并移除根目录；历史归档在 `backlog/archive/openspec-{changes,meta}/`；`venire.DESIGN` 暂保留） | 总控 / 专项变更 |
 | `backlog/` | `Backlog.md` 任务卡、分组里程碑、前置依赖与验收清单 | 各组更新自己认领的 `NSH-*.md` |
 | `nsh/migration/handoffs/` | 跨组交接、阻塞提问、共享契约变更单（**只追加新文件**） | 所有分组均可新建；归档时移入 `archive/` |
 | `nsh/migration/ledger/`、`nsh/theme.json`、`nsh/packages/venire-ui/src/index.ts` | 共享热点文件 | **仅由总控（`coordinator`）统一合入**，其他组通过 handoff 提变更单 |
