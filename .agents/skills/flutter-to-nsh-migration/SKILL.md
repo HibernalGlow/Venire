@@ -22,7 +22,7 @@ When multiple independent agent chats (Gemini App, Codex, Gemini CLI, Claude) mi
 3. **Shared Hotspot Ownership (Prevent Merge Collisions)**:
    - Group chats edit **only** their own component/page directory and their claimed `backlog/tasks/nsh-*.md` card.
    - Shared hotspot files (`nsh/theme.json`, `nsh/packages/venire-ui/src/index.ts`, `nsh/migration/ledger/`) are updated **only by `coordinator`**; other groups submit a `shared-file-request` handoff instead of editing them concurrently.
-4. **Embedded Specs (`backlog/docs/specs/`)**: The 13 long-lived specs from `openspec/specs/` are embedded in `backlog/docs/specs/` (`doc-1`..`doc-13`, indexed by `backlog doc list`/`search`). Historical `openspec/changes/` is read-only archive (stop creating new OpenSpec changes for NSH migration). Keep `venire.DESIGN` and `docs/adr/` as active design/ADR references.
+4. **Migrated Specs (`backlog/docs/specs/`)**: The former `openspec/` directory has been fully migrated into `backlog/` and removed from the repo root—the 13 long-lived specs live in `backlog/docs/specs/` (`doc-1`..`doc-13`, indexed by `backlog doc list`/`search`), and historical changes/metadata are archived in `backlog/archive/openspec-changes/` and `backlog/archive/openspec-meta/`. Keep `venire.DESIGN` and `docs/adr/` as active design/ADR references.
 
 ## Mandatory 6-Step Atomic Workflow
 
