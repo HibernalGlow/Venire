@@ -2071,3 +2071,42 @@ entries:
     evidence:
       test: flutter/packages/venire_media_player/test/action_glow_player_visual_verify_test.dart
     note: 使用模拟后端复验外置底栏、画面分区、按钮和菜单动作以及减少动效设置。深浅主题播放与暂停截图见 component.design_system.reactive_action_glow。
+
+  # ---------- Wulfperl ROSIER 统一媒体后端 ----------
+  - id: contract.wulfperl.rosier_file_source_ownership
+    capability: rosier-media-backend
+    requirement: ROSIER media backend SHALL be driven by Rossi file sources
+    design: null
+    owner: module:rossi
+    status: unknown
+    sources:
+      - openspec/changes/integrate-rosier-into-wulfperl/specs/rosier-media-backend/spec.md
+      - openspec/changes/integrate-rosier-into-wulfperl/design.md
+      - vendor/rossi/docs/rosier-evaluation.md
+      - vendor/rossi/rust/wulfperl/rosier_sources.json
+    note: 已完成 nao1215/rosier v0.23.0 来源审计、声明式抽取清单与符号映射；待挂载只读基线并实现仓内适配与验证。
+
+  - id: contract.wulfperl.rosier_cancellable_async_loading
+    capability: rosier-media-backend
+    requirement: ROSIER media backend SHALL expose cancellable asynchronous loading
+    design: null
+    owner: module:rossi
+    status: unknown
+    sources:
+      - openspec/changes/integrate-rosier-into-wulfperl/specs/rosier-media-backend/spec.md
+      - openspec/changes/integrate-rosier-into-wulfperl/design.md
+      - vendor/rossi/docs/rosier-evaluation.md
+    note: 待接入 FsPageLoadTicket 取消令牌与异步可取消缩略图/索引队列并补齐单测。
+
+  - id: contract.wulfperl.rosier_cache_and_error_semantics
+    capability: rosier-media-backend
+    requirement: ROSIER media backend SHALL preserve cache and error semantics across hosts
+    design: null
+    owner: module:rossi
+    status: unknown
+    sources:
+      - openspec/changes/integrate-rosier-into-wulfperl/specs/rosier-media-backend/spec.md
+      - openspec/changes/integrate-rosier-into-wulfperl/design.md
+      - vendor/rossi/docs/rosier-evaluation.md
+      - vendor/rossi/docs/rosier-reuse-inventory.json
+    note: 待补齐 PermissionDenied/CorruptArchive/ResourceExhausted/Unsupported(视频) 错误分类与带后端版本的缓存键失效验证。
