@@ -6,6 +6,9 @@
   "dependencies": {
     "venire-ptilo-native": {
       "path": "ext/venire-ptilo-native"
+    },
+    "venire-wulfperl-native": {
+      "path": "ext/venire-wulfperl-native"
     }
   }
 }

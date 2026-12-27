@@ -46,6 +46,7 @@ import {
 } from "../packages/venire-ui/src/components/sidebar/VenireSidebar";
 import type { VenireSidebarWorkspaceSpec } from "../packages/venire-ui/src/components/sidebar/VenireSidebarWorkspaceHeader";
 import { PtiloSearchBoardView } from "./PtiloSearchBoardView";
+import { WulfperlSkwirTabView } from "./WulfperlSkwirTabView";
 import {
   buildBaseDetailData,
   fetchArtworkDetail,
@@ -79,6 +80,7 @@ const DESTINATIONS: readonly VenireSidebarDestinationSpec[] = [
   { id: "search", label: "搜索", glyph: "search", group: "探索", family: "yellow" },
   { id: "library", label: "收藏", glyph: "heart", group: "个人资产", family: "violet" },
   { id: "quickReview", label: "回顾", glyph: "play", group: "个人资产", family: "red" },
+  { id: "wulfperl", label: "Wulfperl", glyph: "folder", group: "个人资产", family: "green" },
 ];
 
 const MOBILE_DOCK_TABS: readonly VenireMobileDockDestination[] = [
@@ -86,6 +88,7 @@ const MOBILE_DOCK_TABS: readonly VenireMobileDockDestination[] = [
   { id: "discover", label: "发现", glyph: "apps", family: "blue" },
   { id: "ranking", label: "榜单", glyph: "leaderboard", family: "yellow" },
   { id: "library", label: "我的", glyph: "heart", family: "violet" },
+  { id: "wulfperl", label: "Wulfperl", glyph: "folder", family: "green" },
 ];
 
 const SIDEBAR_WORKSPACES: readonly VenireSidebarWorkspaceSpec[] = [
@@ -229,12 +232,13 @@ function PtiloExpressiveSlimRail(props: {
   const iconIdle = () => (dark() ? "#9DA696" : "#4E5947");
   const iconActive = () => (dark() ? "#E8F5DA" : "#1B3B08");
 
-  const items: readonly { id: string; label: string; glyph: "sparkle" | "apps" | "leaderboard" | "search" | "heart" | "sliders" }[] = [
+  const items: readonly { id: string; label: string; glyph: "sparkle" | "apps" | "leaderboard" | "search" | "heart" | "folder" | "sliders" }[] = [
     { id: "recommend", label: "推荐", glyph: "sparkle" },
     { id: "discover", label: "发现", glyph: "apps" },
     { id: "ranking", label: "榜单", glyph: "leaderboard" },
     { id: "search", label: "搜索", glyph: "search" },
     { id: "library", label: "我的", glyph: "heart" },
+    { id: "wulfperl", label: "Wulfperl", glyph: "folder" },
   ];
 
   return (
@@ -564,7 +568,9 @@ function App() {
           ? "搜索"
           : selectedNav() === "library"
             ? "我的"
-            : "发现";
+            : selectedNav() === "wulfperl"
+              ? "Wulfperl / Skwir"
+              : "发现";
 
   const actions: readonly PtiloTopBarActionItem[] = [
     {
@@ -658,6 +664,14 @@ function App() {
           {selectedNav() === "search" ? (
             <View class="flex-1">
               {renderSearchWorkspace(true)}
+            </View>
+          ) : selectedNav() === "wulfperl" ? (
+            <View class="flex-1 pb-[88px]">
+              <WulfperlSkwirTabView
+                compact={true}
+                isDark={isDark}
+                onToggleTheme={() => isDark.update((v) => !v)}
+              />
             </View>
           ) : (
             <View class="flex-1 flex-col">
@@ -861,6 +875,12 @@ function App() {
           <View class="flex-1 flex-col overflow-hidden" style={{ backgroundColor: panelBg() }}>
             {selectedNav() === "search" ? (
               renderSearchWorkspace(false)
+            ) : selectedNav() === "wulfperl" ? (
+              <WulfperlSkwirTabView
+                compact={false}
+                isDark={isDark}
+                onToggleTheme={() => isDark.update((v) => !v)}
+              />
             ) : (
               <View class="flex-1 flex-col overflow-hidden">
                 <PtiloTopBar

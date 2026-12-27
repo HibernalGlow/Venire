@@ -103,3 +103,20 @@ test("Assembled Venire demo opens Bento PtiloSearchBoardView (desktop 1180x760 &
   expect(mobSearchTexts).toContain("搜索历史与置顶");
   await shot(mob, "../migration/screenshots/nsh_latest/assembled_demo_search_mobile_dark.png");
 });
+
+test("Assembled Venire demo opens embedded Wulfperl / Skwir sidebar tab", async () => {
+  const desk = await open("./App.tsx", {
+    platform: "macos",
+    width: 1180,
+    height: 760,
+  });
+
+  expect(desk.texts()).toContain("Wulfperl");
+  await desk.press("Wulfperl");
+  const tabTexts = desk.texts();
+  expect(tabTexts).toContain("Wulfperl / Skwir");
+  expect(tabTexts).toContain("WULFPERL 位置与卷");
+  expect(tabTexts).toContain("SKWIR 本地标签");
+  await shot(desk, "../migration/screenshots/nsh_latest/assembled_demo_wulfperl_desktop_dark.png");
+});
+

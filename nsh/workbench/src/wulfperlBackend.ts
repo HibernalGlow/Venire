@@ -1,0 +1,210 @@
+/**
+ * Typed client bridging NSH TSX screens to Venire's embedded `wulfperl` + `skwir`
+ * native Rust module (`venire-wulfperl-native`).
+ */
+
+import { WulfperlBridge } from "venire-wulfperl-native";
+
+export interface WulfperlStatusInfo {
+  readonly ok: boolean;
+  readonly available: boolean;
+  readonly engine: string;
+  readonly demoArchivePath?: string | null;
+  readonly cacheDir?: string;
+  readonly skwirEnabled: boolean;
+  readonly error?: string;
+}
+
+export interface WulfperlRootLocation {
+  readonly label: string;
+  readonly path: string;
+  readonly kind: "archive" | "folder";
+}
+
+export interface SkwirDisplayTag {
+  readonly raw: string;
+  readonly text: string;
+  readonly short: string;
+  readonly inSidecar: boolean;
+}
+
+export interface WulfperlFileEntry {
+  readonly path: string;
+  readonly name: string;
+  readonly isDir: boolean;
+  readonly isArchive: boolean;
+  readonly isImage: boolean;
+  readonly isVideo: boolean;
+  readonly isAudio: boolean;
+  readonly size: number;
+  readonly modifiedSecs: number;
+  readonly hasChildren: boolean;
+  readonly previewUri?: string | null;
+  readonly tags: readonly SkwirDisplayTag[];
+}
+
+export interface WulfperlDirectoryResult {
+  readonly path: string;
+  readonly parentPath?: string | null;
+  readonly entries: readonly WulfperlFileEntry[];
+}
+
+export interface SkwirTagFacet {
+  readonly raw: string;
+  readonly text: string;
+  readonly short: string;
+  readonly count: number;
+}
+
+export interface SkwirTagIndexResult {
+  readonly root: string;
+  readonly indexedEntries: number;
+  readonly totalFiles: number;
+  readonly uniqueTags: number;
+  readonly source: string;
+  readonly hasFulltext: boolean;
+  readonly facets: readonly SkwirTagFacet[];
+}
+
+export interface WulfperlPageItem {
+  readonly index: number;
+  readonly name: string;
+  readonly size: number;
+}
+
+export interface WulfperlSourceInfo {
+  readonly path: string;
+  readonly name: string;
+  readonly kind: string;
+  readonly pageCount: number;
+  readonly totalBytes: number;
+  readonly pages: readonly WulfperlPageItem[];
+  readonly tags: readonly SkwirDisplayTag[];
+}
+
+export interface WulfperlRenderedPage {
+  readonly uri: string;
+  readonly width: number;
+  readonly height: number;
+  readonly pageName: string;
+  readonly pageIndex: number;
+  readonly pageCount: number;
+}
+
+function parseJson<T extends { ok?: boolean; message?: string }>(
+  op: string,
+  raw: string,
+): T {
+  const parsed = JSON.parse(raw) as T;
+  if (parsed && parsed.ok === false) {
+    throw new Error(parsed.message || `Wulfperl ${op} failed`);
+  }
+  return parsed;
+}
+
+export function getWulfperlStatus(): WulfperlStatusInfo {
+  try {
+    const raw = WulfperlBridge.backendStatus();
+    const parsed = JSON.parse(raw) as Partial<WulfperlStatusInfo>;
+    return {
+      ok: Boolean(parsed.ok),
+      available: Boolean(parsed.available),
+      engine: parsed.engine ?? "wulfperl+skwir",
+      demoArchivePath: parsed.demoArchivePath ?? null,
+      cacheDir: parsed.cacheDir,
+      skwirEnabled: Boolean(parsed.skwirEnabled),
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      available: false,
+      engine: "unavailable",
+      skwirEnabled: false,
+      error: String(err),
+    };
+  }
+}
+
+export async function fetchAvailableRoots(): Promise<readonly WulfperlRootLocation[]> {
+  const raw = await WulfperlBridge.availableRoots();
+  const parsed = parseJson<{ ok: boolean; roots?: WulfperlRootLocation[] }>(
+    "availableRoots",
+    raw,
+  );
+  return Array.isArray(parsed.roots) ? parsed.roots : [];
+}
+
+export async function listLocalDirectory(
+  path: string,
+  showHidden = false,
+): Promise<WulfperlDirectoryResult> {
+  const raw = await WulfperlBridge.listDirectory(path, showHidden);
+  const parsed = parseJson<{ ok: boolean } & WulfperlDirectoryResult>(
+    "listDirectory",
+    raw,
+  );
+  return {
+    path: parsed.path,
+    parentPath: parsed.parentPath ?? null,
+    entries: Array.isArray(parsed.entries) ? parsed.entries : [],
+  };
+}
+
+export async function fetchSkwirTagIndex(
+  root: string,
+  query = "",
+  limit = 24,
+): Promise<SkwirTagIndexResult> {
+  const raw = await WulfperlBridge.tagIndex(root, query, limit);
+  const parsed = parseJson<{ ok: boolean } & SkwirTagIndexResult>("tagIndex", raw);
+  return {
+    root: parsed.root,
+    indexedEntries: Number(parsed.indexedEntries ?? 0),
+    totalFiles: Number(parsed.totalFiles ?? 0),
+    uniqueTags: Number(parsed.uniqueTags ?? 0),
+    source: parsed.source || "scan",
+    hasFulltext: Boolean(parsed.hasFulltext),
+    facets: Array.isArray(parsed.facets) ? parsed.facets : [],
+  };
+}
+
+export async function editLocalTag(
+  path: string,
+  tag: string,
+  add: boolean,
+): Promise<readonly SkwirDisplayTag[]> {
+  const raw = await WulfperlBridge.editTag(path, tag, add);
+  const parsed = parseJson<{ ok: boolean; tags?: SkwirDisplayTag[] }>("editTag", raw);
+  return Array.isArray(parsed.tags) ? parsed.tags : [];
+}
+
+export async function openWulfperlSource(path: string): Promise<WulfperlSourceInfo> {
+  const raw = await WulfperlBridge.openSource(path);
+  const parsed = parseJson<{ ok: boolean } & WulfperlSourceInfo>("openSource", raw);
+  return {
+    path: parsed.path,
+    name: parsed.name,
+    kind: parsed.kind,
+    pageCount: Number(parsed.pageCount ?? 0),
+    totalBytes: Number(parsed.totalBytes ?? 0),
+    pages: Array.isArray(parsed.pages) ? parsed.pages : [],
+    tags: Array.isArray(parsed.tags) ? parsed.tags : [],
+  };
+}
+
+export async function renderWulfperlPage(
+  path: string,
+  pageIndex: number,
+  maxWidth = 1600,
+): Promise<WulfperlRenderedPage> {
+  const raw = await WulfperlBridge.renderPage(path, pageIndex, maxWidth);
+  return parseJson<{ ok: boolean } & WulfperlRenderedPage>("renderPage", raw);
+}
+
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "—";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
