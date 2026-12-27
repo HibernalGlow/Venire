@@ -1,4 +1,11 @@
 {
   "version": 2,
-  "packages": []
+  "packages": [
+    {
+      "name": "venire-ptilo-native",
+      "version": "0.1.0",
+      "path": "ext/venire-ptilo-native",
+      "module": "venire-ptilo-native"
+    }
+  ]
 }
