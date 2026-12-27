@@ -6,6 +6,51 @@ schema: venire-spec-ids.v1
 updated: "2026-12-26"
 
 entries:
+  - id: behavior.skwir.retained_search
+    capability: module-integration
+    requirement: 内嵌文件搜索随工作区面板保活
+    design: patterns.retained_workspace_switch
+    owner: root
+    status: source-inferred
+    sources:
+      - openspec/changes/retain-skwir-search-results/specs/module-integration/spec.md
+      - flutter/packages/venire_design_system/test/venire_prism_motion_test.dart
+      - flutter/modules/module_rossi/test/skwir_file_view_test.dart
+      - vendor/rossi/test/workspace/file_manager_surface_test.dart
+    note: 面板插入、原生视图保活和回调测试通过，真实窗口的选择与滚动位置待核对。
+
+  - id: behavior.skwir.grid_pack_folders
+    capability: skwir-swimlanes-view
+    requirement: 网格文件夹组可并排显示
+    design: null
+    owner: root
+    status: source-inferred
+    sources:
+      - openspec/changes/upgrade-skwir-swimlanes-view/specs/skwir-swimlanes-view/spec.md
+      - openspec/changes/upgrade-skwir-swimlanes-view/design.md
+
+  - id: behavior.skwir.swimlanes_view
+    capability: skwir-swimlanes-view
+    requirement: 泳道视图命名与兼容性
+    design: null
+    owner: root
+    status: source-inferred
+    sources:
+      - openspec/changes/upgrade-skwir-swimlanes-view/specs/skwir-swimlanes-view/spec.md
+      - openspec/changes/upgrade-skwir-swimlanes-view/design.md
+    note: 中文安装版与嵌入测试宿主均已验证看板和泳道独立切换、搜索分组及合并。视觉截图比对待完成。
+
+  - id: behavior.skwir.tag_menu_new_search
+    capability: skwir-tag-menu-new-search
+    requirement: 标签右键菜单支持在新标签页发起独立新搜索
+    design: null
+    owner: root
+    status: source-inferred
+    sources:
+      - openspec/changes/add-skwir-tag-menu-new-search/specs/skwir-tag-menu-new-search/spec.md
+      - openspec/changes/add-skwir-tag-menu-new-search/design.md
+    note: 独立版与内嵌窗口的右键菜单交互尚待人工验收。
+
   - id: behavior.skwir.property_tags
     capability: skwir-property-tags
     requirement: 属性面板完整显示标签和置顶状态
