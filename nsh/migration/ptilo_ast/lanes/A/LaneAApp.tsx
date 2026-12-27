@@ -15,6 +15,7 @@ import {
   type PtiloCardInfoStyle,
 } from "../../../../packages/venire-ui/src/components/settings/PtiloCardsSettingControls";
 import {
+  PtiloExpressiveDialogShell,
   PtiloSegmentedTile,
   PtiloSettingsGroupCard,
   PtiloSettingsPaneHeader,
@@ -40,6 +41,11 @@ import {
   type PtiloNetworkTarget,
   type VenireTitleBarStyle,
 } from "../../../../packages/venire-ui/src/components/settings/PtiloSettingsBoundLeaves";
+import {
+  PtiloDirectTargetResultCard,
+  PtiloDirectTestCheckboxRow,
+  PtiloTunerTierChip,
+} from "../../../../packages/venire-ui/src/components/settings/PtiloDirectTestLeaves";
 import {
   PtiloSettingsStoreAdapter,
   type PtiloSettingsRpcDispatch,
@@ -157,6 +163,12 @@ export function LaneAApp() {
   const syncSettings = signal(true);
   const syncEmoji = signal(true);
   const syncChipClicks = signal(0);
+
+  const directChecked = signal(false);
+  const directEnabled = signal(true);
+  const directClicks = signal(0);
+  const dialogCloseClicks = signal(0);
+  const dialogCloseDisabled = signal(false);
 
   // Live Rust persistence store (safe when PTILO_RUST_DB_PATH is isolated)
   const liveRustStatus = signal("IDLE");
@@ -730,6 +742,89 @@ export function LaneAApp() {
           <Text testID="sync-chips-state" style={{ color: scheme().onSurfaceVariant, fontSize: 11 }}>
             {`SYNC_CHIPS:${syncSettings()}:${syncEmoji()}:${syncChipClicks()}`}
           </Text>
+
+          {/* 5. ptilo_direct_test_widgets.dart leaves */}
+          <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
+            <PtiloTunerTierChip
+              testID="tuner-tier-chip"
+              label={() => "Tier 1 · ECH"}
+              scheme={scheme}
+            />
+            <Button
+              testID="toggle-direct-enabled"
+              onPress={() => directEnabled.update((v) => !v)}
+              style={{
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                borderRadius: 999,
+                backgroundColor: scheme().surfaceContainerHigh,
+              }}
+            >
+              <Text style={{ color: scheme().onSurface, fontSize: 11 }}>
+                {directEnabled() ? "DIRECT:ENABLED" : "DIRECT:DISABLED"}
+              </Text>
+            </Button>
+          </View>
+          <PtiloDirectTestCheckboxRow
+            testID="direct-checkbox-row"
+            checked={directChecked}
+            enabled={directEnabled}
+            title={() => "探测图床直连"}
+            description={() => "检测 i.pximg.net SNI 通道可达性"}
+            onChanged={(next) => {
+              directChecked.set(next);
+              directClicks.update((n) => n + 1);
+            }}
+            scheme={scheme}
+          />
+          <Text testID="direct-check-state" style={{ color: scheme().onSurfaceVariant, fontSize: 11 }}>
+            {`DIRECT_CHECK:${directChecked()}:${directClicks()}`}
+          </Text>
+          <PtiloDirectTargetResultCard
+            testID="direct-result-card"
+            report={() => ({
+              title: "App API",
+              statusLabel: "通过",
+              subtitle: "ECH TLS 1.3 · 42ms",
+              steps: [
+                { statusLabel: "OK", label: "DNS 解析", detail: "DoH 1.1.1.1" },
+                { statusLabel: "OK", label: "TLS 握手" },
+              ],
+            })}
+            scheme={scheme}
+          />
+
+          {/* 6. ptilo_expressive_dialog_shell.dart */}
+          <PtiloExpressiveDialogShell
+            testID="dialog-shell"
+            title={() => "设置预览弹窗"}
+            subtitle={() => "28dp 纯色调无边框容器"}
+            badgeText={() => "M3E"}
+            showHeaderDivider={true}
+            closeDisabled={dialogCloseDisabled}
+            onClose={() => dialogCloseClicks.update((n) => n + 1)}
+            scheme={scheme}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
+              <Text testID="dialog-close-state" style={{ color: scheme().onSurfaceVariant, fontSize: 11 }}>
+                {`DIALOG_CLOSE:${dialogCloseClicks()}`}
+              </Text>
+              <Button
+                testID="toggle-dialog-close-disabled"
+                onPress={() => dialogCloseDisabled.update((v) => !v)}
+                style={{
+                  paddingHorizontal: 8,
+                  paddingVertical: 4,
+                  borderRadius: 999,
+                  backgroundColor: scheme().surfaceContainerHigh,
+                }}
+              >
+                <Text style={{ color: scheme().onSurface, fontSize: 11 }}>
+                  {dialogCloseDisabled() ? "CLOSE:DISABLED" : "CLOSE:ENABLED"}
+                </Text>
+              </Button>
+            </View>
+          </PtiloExpressiveDialogShell>
         </View>
       </Scroll>
     </View>

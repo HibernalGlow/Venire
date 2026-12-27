@@ -1,0 +1,375 @@
+{
+  "file": "vendor/ptilo/flutter/lib/features/settings/ptilo_cards_setting_controls.dart",
+  "sha256": "5c42ab5531042d9ae20f5c008f776b779255e35823fabb393ca3939d2c8c92f3",
+  "className": "PtiloVisualOptionTile",
+  "definitions": [
+    {
+      "owner": "PtiloVisualOptionTile",
+      "line": 898,
+      "column": 1,
+      "start": 29528,
+      "end": 31947,
+      "symbol": "package:ptilo_flutter/features/settings/ptilo_cards_setting_controls.dart#PtiloVisualOptionTile",
+      "name": "PtiloVisualOptionTile",
+      "base": "StatelessWidget"
+    },
+    {
+      "owner": "PtiloVisualOptionTile.build",
+      "line": 917,
+      "column": 3,
+      "start": 29995,
+      "end": 31945,
+      "symbol": "package:ptilo_flutter/features/settings/ptilo_cards_setting_controls.dart#PtiloVisualOptionTile#build",
+      "name": "build",
+      "params": "(BuildContext context)",
+      "returns": "Widget"
+    }
+  ],
+  "state": [
+    {
+      "owner": "PtiloVisualOptionTile",
+      "line": 910,
+      "column": 16,
+      "start": 29861,
+      "end": 29866,
+      "name": "label",
+      "type": "String",
+      "init": null
+    },
+    {
+      "owner": "PtiloVisualOptionTile",
+      "line": 911,
+      "column": 14,
+      "start": 29881,
+      "end": 29889,
+      "name": "selected",
+      "type": "bool",
+      "init": null
+    },
+    {
+      "owner": "PtiloVisualOptionTile",
+      "line": 912,
+      "column": 16,
+      "start": 29906,
+      "end": 29911,
+      "name": "glyph",
+      "type": "Widget",
+      "init": null
+    },
+    {
+      "owner": "PtiloVisualOptionTile",
+      "line": 913,
+      "column": 22,
+      "start": 29934,
+      "end": 29939,
+      "name": "onTap",
+      "type": "void Function()",
+      "init": null
+    },
+    {
+      "owner": "PtiloVisualOptionTile",
+      "line": 914,
+      "column": 16,
+      "start": 29956,
+      "end": 29967,
+      "name": "accentColor",
+      "type": "Color?",
+      "init": null
+    },
+    {
+      "owner": "PtiloVisualOptionTile",
+      "line": 915,
+      "column": 16,
+      "start": 29984,
+      "end": 29990,
+      "name": "height",
+      "type": "double",
+      "init": null
+    }
+  ],
+  "nodes": [
+    {
+      "owner": "PtiloVisualOptionTile.build",
+      "line": 930,
+      "column": 12,
+      "start": 30499,
+      "end": 31940,
+      "id": "PtiloVisualOptionTile.build/root:Material[0]",
+      "parent": null,
+      "slot": "root",
+      "kind": "Material",
+      "symbol": "package:flutter/src/material/material.dart#Material#new",
+      "library": "package:flutter/src/material/material.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "type",
+          "type": "MaterialType",
+          "start": 30521,
+          "end": 30546,
+          "expr": "MaterialType.transparency"
+        },
+        {
+          "key": "child",
+          "type": "Widget?",
+          "start": 30561,
+          "end": 31933
+        }
+      ]
+    },
+    {
+      "owner": "PtiloVisualOptionTile.build",
+      "line": 932,
+      "column": 14,
+      "start": 30561,
+      "end": 31933,
+      "id": "PtiloVisualOptionTile.build/root:Material[0]/child:InkWell[0]",
+      "parent": "PtiloVisualOptionTile.build/root:Material[0]",
+      "slot": "child",
+      "kind": "InkWell",
+      "symbol": "package:flutter/src/material/ink_well.dart#InkWell#new",
+      "library": "package:flutter/src/material/ink_well.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "borderRadius",
+          "type": "BorderRadius?",
+          "start": 30592,
+          "end": 30621,
+          "expr": "BorderRadius.circular(radius)"
+        },
+        {
+          "key": "onTap",
+          "type": "void Function()?",
+          "start": 30638,
+          "end": 30643,
+          "callback": true,
+          "expr": "onTap"
+        },
+        {
+          "key": "child",
+          "type": "Widget?",
+          "start": 30660,
+          "end": 31924
+        }
+      ]
+    },
+    {
+      "owner": "PtiloVisualOptionTile.build",
+      "line": 935,
+      "column": 16,
+      "start": 30660,
+      "end": 31924,
+      "id": "PtiloVisualOptionTile.build/root:Material[0]/child:InkWell[0]/child:AnimatedContainer[0]",
+      "parent": "PtiloVisualOptionTile.build/root:Material[0]/child:InkWell[0]",
+      "slot": "child",
+      "kind": "AnimatedContainer",
+      "symbol": "package:flutter/src/widgets/implicit_animations.dart#AnimatedContainer#new",
+      "library": "package:flutter/src/widgets/implicit_animations.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "duration",
+          "type": "Duration",
+          "start": 30699,
+          "end": 30726,
+          "expr": "VenireMotion.defaultEffects"
+        },
+        {
+          "key": "height",
+          "type": "double?",
+          "start": 30746,
+          "end": 30752,
+          "expr": "height"
+        },
+        {
+          "key": "padding",
+          "type": "EdgeInsetsGeometry?",
+          "start": 30773,
+          "end": 30827,
+          "expr": "const EdgeInsets.symmetric(horizontal: 8, vertical: 5)"
+        },
+        {
+          "key": "decoration",
+          "type": "Decoration?",
+          "start": 30851,
+          "end": 31033,
+          "expr": "BoxDecoration(\n            color: bg,\n            borderRadius: BorderRadius.circular(radius),\n            border: Border.all(color: border, width: selected ? 1.4 : 1.0),\n          )"
+        },
+        {
+          "key": "child",
+          "type": "Widget?",
+          "start": 31052,
+          "end": 31913
+        }
+      ]
+    },
+    {
+      "owner": "PtiloVisualOptionTile.build",
+      "line": 944,
+      "column": 18,
+      "start": 31052,
+      "end": 31913,
+      "id": "PtiloVisualOptionTile.build/root:Material[0]/child:InkWell[0]/child:AnimatedContainer[0]/child:Row[0]",
+      "parent": "PtiloVisualOptionTile.build/root:Material[0]/child:InkWell[0]/child:AnimatedContainer[0]",
+      "slot": "child",
+      "kind": "Row",
+      "symbol": "package:flutter/src/widgets/basic.dart#Row#new",
+      "library": "package:flutter/src/widgets/basic.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "mainAxisSize",
+          "type": "MainAxisSize",
+          "start": 31083,
+          "end": 31099,
+          "expr": "MainAxisSize.min"
+        },
+        {
+          "key": "children",
+          "type": "List<Widget>",
+          "start": 31123,
+          "end": 31900
+        }
+      ]
+    },
+    {
+      "owner": "PtiloVisualOptionTile.build",
+      "line": 948,
+      "column": 15,
+      "start": 31160,
+      "end": 31184,
+      "id": "PtiloVisualOptionTile.build/root:Material[0]/child:InkWell[0]/child:AnimatedContainer[0]/child:Row[0]/children:SizedBox[0]",
+      "parent": "PtiloVisualOptionTile.build/root:Material[0]/child:InkWell[0]/child:AnimatedContainer[0]/child:Row[0]",
+      "slot": "children",
+      "kind": "SizedBox",
+      "symbol": "package:flutter/src/widgets/basic.dart#SizedBox#new",
+      "library": "package:flutter/src/widgets/basic.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "width",
+          "type": "double?",
+          "start": 31182,
+          "end": 31183,
+          "constant": "6",
+          "expr": "6"
+        }
+      ]
+    },
+    {
+      "owner": "PtiloVisualOptionTile.build",
+      "line": 949,
+      "column": 15,
+      "start": 31200,
+      "end": 31545,
+      "id": "PtiloVisualOptionTile.build/root:Material[0]/child:InkWell[0]/child:AnimatedContainer[0]/child:Row[0]/children:Text[0]",
+      "parent": "PtiloVisualOptionTile.build/root:Material[0]/child:InkWell[0]/child:AnimatedContainer[0]/child:Row[0]",
+      "slot": "children",
+      "kind": "Text",
+      "symbol": "package:flutter/src/widgets/text.dart#Text#new",
+      "library": "package:flutter/src/widgets/text.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "data",
+          "type": "String",
+          "start": 31222,
+          "end": 31227,
+          "expr": "label"
+        },
+        {
+          "key": "maxLines",
+          "type": "int?",
+          "start": 31255,
+          "end": 31256,
+          "constant": "1",
+          "expr": "1"
+        },
+        {
+          "key": "overflow",
+          "type": "TextOverflow?",
+          "start": 31284,
+          "end": 31305,
+          "expr": "TextOverflow.ellipsis"
+        },
+        {
+          "key": "style",
+          "type": "TextStyle?",
+          "start": 31330,
+          "end": 31528,
+          "expr": "tt.labelSmall?.copyWith(\n                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,\n                  color: selected ? scheme.onSurface : scheme.onSurfaceVariant,\n                )"
+        }
+      ]
+    },
+    {
+      "owner": "PtiloVisualOptionTile.build",
+      "line": 959,
+      "column": 17,
+      "start": 31596,
+      "end": 31620,
+      "id": "PtiloVisualOptionTile.build/root:Material[0]/child:InkWell[0]/child:AnimatedContainer[0]/child:Row[0]/children:SizedBox[1]",
+      "parent": "PtiloVisualOptionTile.build/root:Material[0]/child:InkWell[0]/child:AnimatedContainer[0]/child:Row[0]",
+      "slot": "children",
+      "kind": "SizedBox",
+      "symbol": "package:flutter/src/widgets/basic.dart#SizedBox#new",
+      "library": "package:flutter/src/widgets/basic.dart",
+      "guards": [
+        "if selected",
+        "spread"
+      ],
+      "args": [
+        {
+          "key": "width",
+          "type": "double?",
+          "start": 31618,
+          "end": 31619,
+          "constant": "4",
+          "expr": "4"
+        }
+      ]
+    },
+    {
+      "owner": "PtiloVisualOptionTile.build",
+      "line": 960,
+      "column": 17,
+      "start": 31638,
+      "end": 31868,
+      "id": "PtiloVisualOptionTile.build/root:Material[0]/child:InkWell[0]/child:AnimatedContainer[0]/child:Row[0]/children:Container[0]",
+      "parent": "PtiloVisualOptionTile.build/root:Material[0]/child:InkWell[0]/child:AnimatedContainer[0]/child:Row[0]",
+      "slot": "children",
+      "kind": "Container",
+      "symbol": "package:flutter/src/widgets/container.dart#Container#new",
+      "library": "package:flutter/src/widgets/container.dart",
+      "guards": [
+        "if selected",
+        "spread"
+      ],
+      "args": [
+        {
+          "key": "width",
+          "type": "double?",
+          "start": 31674,
+          "end": 31675,
+          "constant": "5",
+          "expr": "5"
+        },
+        {
+          "key": "height",
+          "type": "double?",
+          "start": 31703,
+          "end": 31704,
+          "constant": "5",
+          "expr": "5"
+        },
+        {
+          "key": "decoration",
+          "type": "Decoration?",
+          "start": 31736,
+          "end": 31849,
+          "expr": "BoxDecoration(\n                    color: accent,\n                    shape: BoxShape.circle,\n                  )"
+        }
+      ]
+    }
+  ]
+}

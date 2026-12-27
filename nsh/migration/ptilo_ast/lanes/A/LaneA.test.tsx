@@ -255,6 +255,37 @@ test("bound settings leaves enforce legacy defaults, disabled modes, non-optimis
   await app.press("id:sync_include_emoji_reactions_switch");
   await app.waitFor("SYNC_CHIPS:true:false:1");
 
+  // Direct test widgets: tier chip, checkbox single-callback (box & label) + disabled guard, result card collapse
+  expect(app.texts("id:tuner-tier-chip")).toEqual(["Tier 1 · ECH"]);
+  await app.waitFor("DIRECT_CHECK:false:0");
+  await app.press("id:direct-checkbox-row_box");
+  await app.waitFor("DIRECT_CHECK:true:1");
+  await app.press("id:direct-checkbox-row_label");
+  await app.waitFor("DIRECT_CHECK:false:2");
+  await app.press("id:toggle-direct-enabled");
+  await app.waitFor("DIRECT:DISABLED");
+  await app.press("id:direct-checkbox-row_box");
+  await app.press("id:direct-checkbox-row_label");
+  await app.wait(40);
+  expect(app.texts("id:direct-check-state")).toEqual(["DIRECT_CHECK:false:2"]);
+
+  expect(app.texts("id:direct-result-card")).toContain("DoH 1.1.1.1");
+  await app.press("id:direct-result-card_toggle");
+  await app.wait(40);
+  expect(app.texts("id:direct-result-card")).not.toContain("DoH 1.1.1.1");
+
+  // Expressive dialog shell: title, badge, subtitle, close single callback + disabled guard
+  expect(app.texts("id:dialog-shell")).toContain("设置预览弹窗");
+  expect(app.texts("id:dialog-shell")).toContain("M3E");
+  await app.waitFor("DIALOG_CLOSE:0");
+  await app.press("id:dialog-shell_close");
+  await app.waitFor("DIALOG_CLOSE:1");
+  await app.press("id:toggle-dialog-close-disabled");
+  await app.waitFor("CLOSE:DISABLED");
+  await app.press("id:dialog-shell_close");
+  await app.wait(40);
+  expect(app.texts("id:dialog-close-state")).toEqual(["DIALOG_CLOSE:1"]);
+
   // Real Rust backend verification (full write+read-back+clamp when PTILO_RUST_DB_PATH is isolated)
   await app.press("id:run-live-rust");
   if (process.env.PTILO_RUST_DB_PATH?.trim()) {

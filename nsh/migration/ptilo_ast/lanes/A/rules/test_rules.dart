@@ -17,6 +17,8 @@ void main(List<String> args) {
     'PtiloElevationShadowGlyph': emitPtiloElevationShadowGlyph,
     'PtiloSettingsSectionHeading': emitPtiloSettingsSectionHeading,
     'PtiloSyncSectionHeading': emitPtiloSyncSectionHeading,
+    'PtiloVisualOptionTile': emitPtiloVisualOptionTile,
+    '_TunerTierChip': emitTunerTierChip,
   };
 
   var totalNodes = 0;
@@ -65,7 +67,7 @@ void main(List<String> args) {
   }
 
   stdout.writeln(
-    'Lane A standalone rules OK: ${cases.length} widgets, $totalNodes/22 AST nodes strictly mapped, ${cases.length * 2} negative mutations rejected.',
+    'Lane A standalone rules OK: ${cases.length} widgets, $totalNodes/33 AST nodes strictly mapped, ${cases.length * 2} negative mutations rejected.',
   );
 }
 

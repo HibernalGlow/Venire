@@ -1,0 +1,138 @@
+{
+  "file": "vendor/ptilo/flutter/lib/features/settings/ptilo_direct_test_widgets.dart",
+  "sha256": "d6fcc09e8e06a0d6e805adaa681042eae83d7e5f28b0d61415cd93acbb986389",
+  "className": "_TunerTierChip",
+  "definitions": [
+    {
+      "owner": "_TunerTierChip",
+      "line": 3,
+      "column": 1,
+      "start": 40,
+      "end": 737,
+      "symbol": "package:ptilo_flutter/features/settings/ptilo_direct_test_pane.dart#_TunerTierChip",
+      "name": "_TunerTierChip",
+      "base": "StatelessWidget"
+    },
+    {
+      "owner": "_TunerTierChip.build",
+      "line": 8,
+      "column": 3,
+      "start": 160,
+      "end": 735,
+      "symbol": "package:ptilo_flutter/features/settings/ptilo_direct_test_pane.dart#_TunerTierChip#build",
+      "name": "build",
+      "params": "(BuildContext context)",
+      "returns": "Widget"
+    }
+  ],
+  "state": [
+    {
+      "owner": "_TunerTierChip",
+      "line": 6,
+      "column": 16,
+      "start": 150,
+      "end": 155,
+      "name": "label",
+      "type": "String",
+      "init": null
+    }
+  ],
+  "nodes": [
+    {
+      "owner": "_TunerTierChip.build",
+      "line": 12,
+      "column": 12,
+      "start": 321,
+      "end": 730,
+      "id": "_TunerTierChip.build/root:Material[0]",
+      "parent": null,
+      "slot": "root",
+      "kind": "Material",
+      "symbol": "package:flutter/src/material/material.dart#Material#new",
+      "library": "package:flutter/src/material/material.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "color",
+          "type": "Color?",
+          "start": 344,
+          "end": 369,
+          "expr": "scheme.secondaryContainer"
+        },
+        {
+          "key": "borderRadius",
+          "type": "BorderRadiusGeometry?",
+          "start": 391,
+          "end": 417,
+          "expr": "BorderRadius.circular(999)"
+        },
+        {
+          "key": "child",
+          "type": "Widget?",
+          "start": 432,
+          "end": 723
+        }
+      ]
+    },
+    {
+      "owner": "_TunerTierChip.build",
+      "line": 15,
+      "column": 14,
+      "start": 432,
+      "end": 723,
+      "id": "_TunerTierChip.build/root:Material[0]/child:Padding[0]",
+      "parent": "_TunerTierChip.build/root:Material[0]",
+      "slot": "child",
+      "kind": "Padding",
+      "symbol": "package:flutter/src/widgets/basic.dart#Padding#new",
+      "library": "package:flutter/src/widgets/basic.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "padding",
+          "type": "EdgeInsetsGeometry",
+          "start": 458,
+          "end": 513,
+          "expr": "const EdgeInsets.symmetric(horizontal: 10, vertical: 4)"
+        },
+        {
+          "key": "child",
+          "type": "Widget?",
+          "start": 530,
+          "end": 714,
+          "expr": "Text(\n          label,\n          style: textTheme.labelMedium?.copyWith(\n            color: scheme.onSecondaryContainer,\n            fontWeight: FontWeight.w600,\n          ),\n        )"
+        }
+      ]
+    },
+    {
+      "owner": "_TunerTierChip.build",
+      "line": 17,
+      "column": 16,
+      "start": 530,
+      "end": 714,
+      "id": "_TunerTierChip.build/root:Material[0]/child:Padding[0]/child:Text[0]",
+      "parent": "_TunerTierChip.build/root:Material[0]/child:Padding[0]",
+      "slot": "child",
+      "kind": "Text",
+      "symbol": "package:flutter/src/widgets/text.dart#Text#new",
+      "library": "package:flutter/src/widgets/text.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "data",
+          "type": "String",
+          "start": 546,
+          "end": 551,
+          "expr": "label"
+        },
+        {
+          "key": "style",
+          "type": "TextStyle?",
+          "start": 570,
+          "end": 703,
+          "expr": "textTheme.labelMedium?.copyWith(\n            color: scheme.onSecondaryContainer,\n            fontWeight: FontWeight.w600,\n          )"
+        }
+      ]
+    }
+  ]
+}
