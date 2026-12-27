@@ -1,19 +1,23 @@
 import { expect, open, test } from "nsh/test";
 
-test("Group B SidebarWorkspaceBubbles isolated parity (Dark/Light, 360x300)", async () => {
+test("Group B FLOATING_ISLAND collapsed rail (260x720)", async () => {
   const app = await open("./BubblesRealParity.tsx", {
     platform: "macos",
-    width: 360,
-    height: 300,
+    width: 260,
+    height: 720,
   });
+  await app.screenshot("nsh/floating_island_rail_dark.png");
+});
 
-  const texts = app.texts();
-  expect(texts).toContain("工作区气泡 (4)");
-  expect(texts).toContain("WLOP");
-  expect(texts).toContain("Re:Zero 第八章");
-  expect(texts).toContain("全局搜索");
-
-  await app.screenshot("./nsh/sidebar_bubbles_isolated_dark.png");
-  await app.press("TOGGLE_THEME");
-  await app.screenshot("./nsh/sidebar_bubbles_isolated_light.png");
+test("Group B expanded ptiloSage sidebar bottom bubbles (280x720)", async () => {
+  const app = await open("./BubblesRealParity.tsx", {
+    platform: "macos",
+    width: 280,
+    height: 720,
+  });
+  await app.press("TOGGLE_MODE");
+  expect(app.texts()).toContain("工作区气泡 (2)");
+  expect(app.texts()).toContain("抚云间设定集");
+  expect(app.texts()).toContain("白面鸭画师");
+  await app.screenshot("nsh/sidebar_bottom_sage_dark.png");
 });
