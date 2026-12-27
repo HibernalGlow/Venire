@@ -2,10 +2,13 @@
  * Atomic 1:1 port of `PtiloSearchTypeSwitcher`
  * (`vendor/ptilo/flutter/lib/features/search/ptilo_search_type_controls.dart`).
  *
- * Leading 6-mode capsule pill inside `PtiloSearchBar` (`height = 32` / `28` compact).
+ * Leading 6-mode capsule dropdown inside `PtiloSearchBar` (`height = 32` / `28` compact).
+ * Supports `iconOnlyWhenDefault` (hides text label for `smart` and `keyword` in compact mode)
+ * and interactive 6-mode selection menu matching Dart `VenireMoreMenuButton`.
  */
 
-import { Canvas, Text, View } from "nsh";
+import { Canvas, Overlay, signal, Text, View, type ViewRef } from "nsh";
+import { VENIRE_DESKTOP_FEEL } from "../../tokens/venire_theme";
 import {
   drawSearchGlyph,
   PTILO_SEARCH_TYPES,
@@ -15,73 +18,191 @@ import {
 } from "./search_tokens";
 
 export interface PtiloSearchTypeSwitcherProps {
+  readonly testID?: string;
   readonly selectedType: () => PtiloSearchTypeId;
   readonly onSelectType: (id: PtiloSearchTypeId) => void;
   readonly isDark: () => boolean;
   readonly themeMode?: () => VenireThemeMode;
+  readonly iconOnlyWhenDefault?: boolean;
   readonly compact?: boolean;
 }
 
 export function PtiloSearchTypeSwitcher(props: PtiloSearchTypeSwitcherProps) {
+  const menuOpen = signal(false);
+  const triggerRef = signal<ViewRef | null>(null);
   const height = props.compact ? 28 : 32;
   const spec = () =>
     PTILO_SEARCH_TYPES.find((t) => t.id === props.selectedType()) ??
     PTILO_SEARCH_TYPES[0];
 
-  const cycleNext = () => {
-    const idx = PTILO_SEARCH_TYPES.findIndex((t) => t.id === props.selectedType());
-    const next = PTILO_SEARCH_TYPES[(idx + 1) % PTILO_SEARCH_TYPES.length];
-    props.onSelectType(next.id);
-  };
+  const hideLabel = () =>
+    Boolean(props.iconOnlyWhenDefault) &&
+    (props.selectedType() === "smart" || props.selectedType() === "keyword");
 
   const mode = () => (props.themeMode ? props.themeMode() : "energy");
   const palette = () => resolveSearchPalette(props.isDark(), mode());
 
   return (
-    <View
-      role="button"
-      onPress={cycleNext}
-      class="flex-row items-center rounded-full"
-      style={{
-        height,
-        paddingLeft: 8,
-        paddingRight: 6,
-        backgroundColor: palette().surfaceBright,
-      }}
-    >
-      <Canvas
-        style={{ width: props.compact ? 14 : 16, height: props.compact ? 14 : 16 }}
-        draw={(cx, sz) => {
-          drawSearchGlyph(
-            cx,
-            spec().glyph,
-            sz.width * 0.5,
-            sz.height * 0.5,
-            sz.width,
-            palette().primary,
-          );
+    <View style={{ position: "relative" }}>
+      <View
+        ref={(el) => triggerRef.set(el)}
+        role="button"
+        testID={props.testID ?? "ptilo_search_type_switcher"}
+        accessibilityLabel={`当前搜索模式: ${spec().title}，点击切换模式`}
+        accessibilityState={{ expanded: menuOpen() }}
+        onPress={() => menuOpen.set(!menuOpen())}
+        class="flex-row items-center rounded-full"
+        style={{
+          height,
+          paddingLeft: hideLabel() ? 7 : 8,
+          paddingRight: hideLabel() ? 5 : 6,
+          backgroundColor: palette().surfaceBright,
+          cursor: "pointer",
         }}
-      />
-      <Text
-        class="pl-[4px] text-[12px] font-semibold"
-        style={{ color: palette().onSurface }}
+        hoverStyle={{ opacity: 1 - VENIRE_DESKTOP_FEEL.hoverAlpha }}
+        activeStyle={{ opacity: 1 - VENIRE_DESKTOP_FEEL.pressAlpha }}
       >
-        {spec().shortLabel}
-      </Text>
-      <Canvas
-        class="ml-[2px]"
-        style={{ width: 14, height: 14 }}
-        draw={(cx, sz) => {
-          drawSearchGlyph(
-            cx,
-            "chevronDown",
-            sz.width * 0.5,
-            sz.height * 0.5,
-            14,
-            palette().onSurfaceVariant,
-          );
-        }}
-      />
+        <Canvas
+          style={{
+            width: props.compact ? 14 : 16,
+            height: props.compact ? 14 : 16,
+          }}
+          draw={(cx, sz) => {
+            drawSearchGlyph(
+              cx,
+              spec().glyph,
+              sz.width * 0.5,
+              sz.height * 0.5,
+              sz.width,
+              palette().primary,
+            );
+          }}
+        />
+        <If
+          when={!hideLabel()}
+          else={<View style={{ width: 1 }} />}
+        >
+          <View class="flex-row items-center">
+            <Text
+              testID="ptilo_search_type_switcher_label"
+              class="pl-[4px] text-[12px] font-semibold"
+              style={{ color: palette().onSurface }}
+            >
+              {spec().shortLabel}
+            </Text>
+            <View style={{ width: 2 }} />
+          </View>
+        </If>
+        <Canvas
+          style={{
+            width: hideLabel() ? 13 : 14,
+            height: hideLabel() ? 13 : 14,
+          }}
+          draw={(cx, sz) => {
+            drawSearchGlyph(
+              cx,
+              "chevronDown",
+              sz.width * 0.5,
+              sz.height * 0.5,
+              sz.width,
+              palette().onSurfaceVariant,
+            );
+          }}
+        />
+      </View>
+
+      <If when={menuOpen()}>
+        <Overlay
+          anchor={triggerRef()}
+          placement="bottom"
+          align="start"
+          offset={6}
+          onPressOutside={() => menuOpen.set(false)}
+          onCancel={() => menuOpen.set(false)}
+        >
+          <View
+            testID="ptilo_search_type_menu"
+            style={{
+              width: 232,
+              borderRadius: 16,
+              paddingVertical: 4,
+              backgroundColor: palette().surfaceContainerHigh,
+              borderWidth: 1,
+              borderColor: palette().barBorder,
+            }}
+          >
+            {PTILO_SEARCH_TYPES.map((item) => {
+              const checked = () => props.selectedType() === item.id;
+              return (
+                <View
+                  role="button"
+                  testID={`ptilo_search_type_option_${item.id}`}
+                  accessibilityLabel={item.title}
+                  accessibilityState={{ selected: checked() }}
+                  onPress={() => {
+                    menuOpen.set(false);
+                    props.onSelectType(item.id);
+                  }}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
+                    columnGap: 10,
+                    backgroundColor: checked()
+                      ? palette().secondaryContainer
+                      : "transparent",
+                    cursor: "pointer",
+                  }}
+                  hoverStyle={{ opacity: 0.9 }}
+                >
+                  <Canvas
+                    style={{ width: 16, height: 16 }}
+                    draw={(cx, sz) => {
+                      drawSearchGlyph(
+                        cx,
+                        item.glyph,
+                        sz.width * 0.5,
+                        sz.height * 0.5,
+                        16,
+                        checked()
+                          ? palette().onSecondaryContainer
+                          : palette().primary,
+                      );
+                    }}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{
+                        fontFamily: "PingFang SC",
+                        fontSize: 13,
+                        lineHeight: 18,
+                        fontWeight: checked() ? "700" : "500",
+                        color: checked()
+                          ? palette().onSecondaryContainer
+                          : palette().onSurface,
+                      }}
+                    >
+                      {item.title}
+                    </Text>
+                  </View>
+                  <If when={checked()}>
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: "700",
+                        color: palette().onSecondaryContainer,
+                      }}
+                    >
+                      {"✓"}
+                    </Text>
+                  </If>
+                </View>
+              );
+            })}
+          </View>
+        </Overlay>
+      </If>
     </View>
   );
 }
