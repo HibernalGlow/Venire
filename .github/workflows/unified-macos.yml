@@ -40,6 +40,18 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 1
+          # Partial clone + sparse checkout：跳过 docs/、nsh/、openspec/、.agents/、demo/
+          # 等非编译目录，减少云端下载与检出体积。
+          filter: blob:none
+          lfs: false
+          sparse-checkout: |
+            /*
+            !/docs/
+            !/nsh/
+            !/openspec/
+            !/.agents/
+            !/demo/
+          sparse-checkout-cone-mode: false
           submodules: false
 
       - name: 拉取完整 unified 构建子模块

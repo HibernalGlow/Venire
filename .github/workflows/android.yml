@@ -104,6 +104,18 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 1
+          # Partial clone + sparse checkout：跳过 docs/、nsh/、openspec/、.agents/、demo/
+          # 等非编译目录（约占根仓受跟踪体积的 77%），避免无谓拉取与检出。
+          filter: blob:none
+          lfs: false
+          sparse-checkout: |
+            /*
+            !/docs/
+            !/nsh/
+            !/openspec/
+            !/.agents/
+            !/demo/
+          sparse-checkout-cone-mode: false
           # 不用 submodules: recursive。checkout 的子模块步骤不区分公开/私有，
           # 一旦有拉不到的就会整个 checkout 红。下面按路径逐个拉，判据各自独立。
           submodules: false
