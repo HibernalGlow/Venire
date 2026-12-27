@@ -10,7 +10,9 @@ import { Canvas } from "nsh";
 export type SettingsGlyphName =
   | "check"
   | "checkCircle"
+  | "close"
   | "chevronDown"
+  | "chevronUp"
   | "chevronForward"
   | "arrowBack"
   | "split"
@@ -76,11 +78,26 @@ export function SettingsGlyph(props: SettingsGlyphProps) {
             cx.lineTo(16.2 * u, 9.2 * u);
             cx.stroke();
             break;
+          case "close":
+            cx.beginPath();
+            cx.moveTo(6.5 * u, 6.5 * u);
+            cx.lineTo(17.5 * u, 17.5 * u);
+            cx.moveTo(17.5 * u, 6.5 * u);
+            cx.lineTo(6.5 * u, 17.5 * u);
+            cx.stroke();
+            break;
           case "chevronDown":
             cx.beginPath();
             cx.moveTo(6.5 * u, 9.5 * u);
             cx.lineTo(12 * u, 15 * u);
             cx.lineTo(17.5 * u, 9.5 * u);
+            cx.stroke();
+            break;
+          case "chevronUp":
+            cx.beginPath();
+            cx.moveTo(6.5 * u, 14.5 * u);
+            cx.lineTo(12 * u, 9 * u);
+            cx.lineTo(17.5 * u, 14.5 * u);
             cx.stroke();
             break;
           case "chevronForward":

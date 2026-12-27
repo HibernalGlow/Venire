@@ -13,6 +13,7 @@ import { SettingsGlyph, type SettingsGlyphName } from "./SettingsGlyph";
 import {
   SETTINGS_FONT_SANS,
   ptiloSettingsCardBackground,
+  withAlpha,
   type SettingsScheme,
 } from "./settings_tokens";
 
@@ -367,6 +368,201 @@ export function PtiloSyncSectionHeading(props: {
         >
           {props.title()}
         </Text>
+      </View>
+    </View>
+  );
+}
+
+export interface PtiloExpressiveDialogShellProps {
+  readonly testID?: string;
+  readonly title: () => string;
+  readonly subtitle?: () => string | null | undefined;
+  readonly badgeText?: () => string | null | undefined;
+  readonly leading?: () => JSX.Element | null;
+  readonly showCloseButton?: boolean;
+  readonly showHeaderDivider?: boolean;
+  readonly showFooterDivider?: boolean;
+  readonly maxWidth?: number;
+  readonly closeDisabled?: () => boolean;
+  readonly onClose?: (() => void) | null;
+  readonly footer?: () => JSX.Element | null;
+  readonly scheme: () => SettingsScheme;
+  readonly children?: JSX.Element;
+}
+
+/**
+ * Port of `PtiloExpressiveDialogShell` (`ptilo_expressive_dialog_shell.dart:4-210`).
+ * Defaults: `showCloseButton = true`, `showHeaderDivider = false`,
+ * `showFooterDivider = false`, `maxWidth = 540`.
+ */
+export function PtiloExpressiveDialogShell(props: PtiloExpressiveDialogShellProps) {
+  const showClose = props.showCloseButton ?? true;
+  const showHeaderDiv = props.showHeaderDivider ?? false;
+  const showFooterDiv = props.showFooterDivider ?? false;
+  const maxWidth = props.maxWidth ?? 540;
+
+  function badge(): string {
+    return props.badgeText?.() ?? "";
+  }
+  function subtitle(): string {
+    return props.subtitle?.() ?? "";
+  }
+  function isCloseDisabled(): boolean {
+    return (props.closeDisabled?.() ?? false) || props.onClose == null;
+  }
+
+  return (
+    <View
+      testID={props.testID}
+      style={{
+        maxWidth,
+        borderRadius: 28,
+        overflow: "hidden",
+        backgroundColor: props.scheme().isEnergy
+          ? props.scheme().isDark
+            ? "#101216"
+            : "#FFFFFF"
+          : props.scheme().surfaceContainerLow,
+        borderWidth: props.scheme().isEnergy ? 1 : 0,
+        borderColor: props.scheme().isEnergy ? props.scheme().outlineVariant : "#00000000",
+      }}
+    >
+      <If when={props.scheme().isEnergy}>
+        <View style={{ height: 2.5, backgroundColor: props.scheme().tertiary }} />
+      </If>
+      <View
+        style={{
+          paddingLeft: 22,
+          paddingRight: 22,
+          paddingTop: props.scheme().isEnergy ? 18 : 20,
+          paddingBottom: 18,
+          flexDirection: "column",
+          alignItems: "stretch",
+        }}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <If when={props.leading != null}>
+            {() => (
+              <View style={{ flexDirection: "row", alignItems: "center" }}>
+                {props.leading?.() ?? <View />}
+                <View style={{ width: 12 }} />
+              </View>
+            )}
+          </If>
+          <View style={{ flex: 1, flexDirection: "column", alignItems: "flex-start" }}>
+            <View
+              style={{
+                flexDirection: "row",
+                flexWrap: "wrap",
+                alignItems: "center",
+                columnGap: 8,
+                rowGap: 4,
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: SETTINGS_FONT_SANS,
+                  fontSize: 18,
+                  lineHeight: 24,
+                  fontWeight: "800",
+                  color: props.scheme().onSurface,
+                }}
+              >
+                {props.title()}
+              </Text>
+              <If when={badge().length > 0}>
+                <View
+                  style={{
+                    paddingHorizontal: 9,
+                    paddingVertical: 3,
+                    borderRadius: 999,
+                    backgroundColor: props.scheme().surfaceContainerHighest,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: SETTINGS_FONT_SANS,
+                      fontSize: 11,
+                      lineHeight: 14,
+                      fontWeight: "700",
+                      color: props.scheme().onSurfaceVariant,
+                    }}
+                  >
+                    {badge()}
+                  </Text>
+                </View>
+              </If>
+            </View>
+            <If when={subtitle().length > 0}>
+              <View style={{ height: 3 }} />
+              <Text
+                style={{
+                  fontFamily: SETTINGS_FONT_SANS,
+                  fontSize: 12,
+                  lineHeight: 16,
+                  color: props.scheme().onSurfaceVariant,
+                }}
+              >
+                {subtitle()}
+              </Text>
+            </If>
+          </View>
+          <If when={showClose}>
+            <View style={{ width: 8 }} />
+            <Button
+              testID={props.testID ? `${props.testID}_close` : undefined}
+              disabled={isCloseDisabled()}
+              accessibilityLabel="关闭"
+              onPress={() => {
+                if (isCloseDisabled()) return;
+                props.onClose?.();
+              }}
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 999,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: props.scheme().secondaryContainer,
+                opacity: isCloseDisabled() ? 0.45 : 1,
+              }}
+            >
+              <SettingsGlyph
+                name={() => "close"}
+                size={18}
+                color={() => props.scheme().onSecondaryContainer}
+              />
+            </Button>
+          </If>
+        </View>
+        <If when={showHeaderDiv}>
+          <View style={{ height: 12 }} />
+          <View
+            style={{
+              height: 1,
+              backgroundColor: withAlpha(props.scheme().outlineVariant, 0.45),
+            }}
+          />
+        </If>
+        <View style={{ height: 14 }} />
+        {props.children}
+        <If when={props.footer != null}>
+          {() => (
+            <View style={{ flexDirection: "column", alignItems: "stretch" }}>
+              <If when={showFooterDiv}>
+                <View style={{ height: 12 }} />
+                <View
+                  style={{
+                    height: 1,
+                    backgroundColor: withAlpha(props.scheme().outlineVariant, 0.45),
+                  }}
+                />
+              </If>
+              <View style={{ height: 12 }} />
+              {props.footer?.() ?? <View />}
+            </View>
+          )}
+        </If>
       </View>
     </View>
   );
