@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "ptilo-ast-native",
+      "version": "0.1.0",
+      "path": "ext/ptilo-ast-native",
+      "module": "ptilo-ast-native"
+    }
+  ]
+}

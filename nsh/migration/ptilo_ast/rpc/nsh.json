@@ -1,0 +1,9 @@
+{
+  "name": "Ptilo Search RPC",
+  "id": "io.github.hibernalglow.ptilosearchrpc",
+  "version": "0.1.0",
+  "build": 1,
+  "dependencies": {
+    "venire-ptilo-native": { "path": "../../../workbench/ext/venire-ptilo-native" }
+  }
+}

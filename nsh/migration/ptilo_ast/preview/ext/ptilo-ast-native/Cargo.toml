@@ -1,0 +1,17 @@
+[package]
+name = "ptilo-ast-native"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+nsh-core = "=0.11.1"
+ptilo-frb = { path = "../../../../../../vendor/ptilo/rust/bindings/ptilo-frb" }
+tokio = { version = "1", features = ["rt-multi-thread"] }
+serde_json = "1"
+
+[patch.crates-io]
+sqlite3-src = { path = "../../../../../../vendor/ptilo/rust/compat/sqlite3-src" }
+grammers-mtsender = { path = "../../../../../../vendor/ptilo/rust/compat/grammers-mtsender" }

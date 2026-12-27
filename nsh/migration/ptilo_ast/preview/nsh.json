@@ -1,0 +1,7 @@
+{
+  "name":"Ptilo AST",
+  "id":"io.github.hibernalglow.ptiloast",
+  "version":"0.1.0",
+  "build":1,
+  "dependencies":{"ptilo-ast-native":{"path":"ext/ptilo-ast-native"}}
+}
