@@ -59,14 +59,14 @@ export function PtiloLocalRankingRunControls(
           columnGap: 8,
         }}
       >
-        {/* Preset Selector Strip */}
+        {/* Preset Selector Strip (44px min height, filled bookmark icon matching ptilo_local_ranking_preset_strip.dart) */}
         <View
           role="button"
           testID="ptilo-local-ranking-preset-strip"
           style={{
             flex: 1,
             minWidth: 0,
-            height: 40,
+            height: 44,
             paddingHorizontal: 12,
             borderRadius: 14,
             borderCurve: "continuous",
@@ -75,11 +75,10 @@ export function PtiloLocalRankingRunControls(
             borderColor: borderColor(),
             flexDirection: "row",
             alignItems: "center",
-            columnGap: 8,
           }}
         >
-          <PtiloRankingGlyph name="stack" size={16} color={primary} />
-          <View style={{ flex: 1, minWidth: 0 }}>
+          <PtiloRankingGlyph name="bookmark" size={16} color={primary} />
+          <View style={{ flex: 3, minWidth: 0, marginLeft: 8 }}>
             <Text
               style={{
                 fontSize: 13,
@@ -94,21 +93,25 @@ export function PtiloLocalRankingRunControls(
               {props.presetName}
             </Text>
           </View>
-          <Text
-            style={{
-              fontSize: 11.5,
-              fontWeight: "600",
-              lineHeight: 14.5,
-              color: onSurfaceVariant(),
-            }}
-          >
-            {`${props.totalCount.toLocaleString()} 件`}
-          </Text>
-          <PtiloRankingGlyph
-            name="chevronDown"
-            size={15}
-            color={onSurfaceVariant}
-          />
+          <View style={{ marginLeft: 6 }}>
+            <Text
+              style={{
+                fontSize: 11.5,
+                fontWeight: "600",
+                lineHeight: 14.5,
+                color: onSurfaceVariant(),
+              }}
+            >
+              {`${props.totalCount.toLocaleString()} 件`}
+            </Text>
+          </View>
+          <View style={{ marginLeft: 4 }}>
+            <PtiloRankingGlyph
+              name="chevronDown"
+              size={18}
+              color={onSurfaceVariant}
+            />
+          </View>
         </View>
 
         {/* Optional Site Picker Pill */}
@@ -177,14 +180,14 @@ export function PtiloLocalRankingRunControls(
           </Text>
         </View>
 
-        {/* More Menu Button */}
+        {/* More Menu Button (VenireMoreMenuButton size: 44) */}
         <View
           role="button"
           testID="ptilo-local-ranking-actions"
           onPress={() => props.onPressMore?.()}
           style={{
-            width: 40,
-            height: 40,
+            width: 44,
+            height: 44,
             borderRadius: 999,
             backgroundColor: surface(),
             alignItems: "center",
@@ -196,9 +199,15 @@ export function PtiloLocalRankingRunControls(
         </View>
       </View>
 
-      {/* Status Detail Line */}
+      {/* Status Detail Line (EdgeInsets.fromLTRB(6, 4, 6, 2)) */}
       {props.statusText?.() ? (
-        <View style={{ paddingHorizontal: 6 }}>
+        <View
+          style={{
+            paddingHorizontal: 6,
+            paddingTop: 4,
+            paddingBottom: 2,
+          }}
+        >
           <Text
             testID="ptilo-local-ranking-status"
             style={{
@@ -216,12 +225,13 @@ export function PtiloLocalRankingRunControls(
         </View>
       ) : null}
 
-      {/* Linear Progress Bar (3px height matching M3EProgressIndicator.linear) */}
+      {/* Linear Progress Bar (strokeWidth: 3 matching M3EProgressIndicator.linear) */}
       {props.busy() ? (
         <View
           testID="ptilo-local-ranking-progress-track"
           style={{
-            height: 4,
+            marginTop: 4,
+            height: 3,
             borderRadius: 999,
             backgroundColor: trackBg(),
             overflow: "hidden",
@@ -231,7 +241,7 @@ export function PtiloLocalRankingRunControls(
           <View
             style={{
               width: `${Math.round(progressValue() * 100)}%`,
-              height: 4,
+              height: 3,
               borderRadius: 999,
               backgroundColor: primary(),
             }}

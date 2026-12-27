@@ -77,13 +77,13 @@ export function PtiloLocalRankingToolbar(
         </Text>
       </View>
 
-      {/* Sort Dropdown */}
+      {/* Sort Dropdown (height: 44, icon: 17, chevron: 16 matching ptilo_local_ranking_toolbar.dart) */}
       <View
         role="button"
         testID="ptilo-local-ranking-sort"
         onPress={() => props.onPressSort?.()}
         style={{
-          height: 38,
+          height: 44,
           paddingHorizontal: 10,
           borderRadius: 999,
           flexDirection: "row",
@@ -92,7 +92,7 @@ export function PtiloLocalRankingToolbar(
           cursor: "pointer",
         }}
       >
-        <PtiloRankingGlyph name="sort" size={16} color={primary} />
+        <PtiloRankingGlyph name="sort" size={17} color={primary} />
         <Text
           style={{
             fontSize: 12.5,
@@ -103,16 +103,16 @@ export function PtiloLocalRankingToolbar(
         >
           {props.sortLabel()}
         </Text>
-        <PtiloRankingGlyph name="chevronDown" size={14} color={primary} />
+        <PtiloRankingGlyph name="chevronDown" size={16} color={primary} />
       </View>
 
-      {/* Period Dropdown */}
+      {/* Period Dropdown (height: 44, icon: 17, chevron: 16 matching ptilo_local_ranking_toolbar.dart) */}
       <View
         role="button"
         testID="ptilo-local-ranking-period"
         onPress={() => props.onPressPeriod?.()}
         style={{
-          height: 38,
+          height: 44,
           paddingHorizontal: 10,
           borderRadius: 999,
           flexDirection: "row",
@@ -121,7 +121,7 @@ export function PtiloLocalRankingToolbar(
           cursor: "pointer",
         }}
       >
-        <PtiloRankingGlyph name="calendar" size={15} color={primary} />
+        <PtiloRankingGlyph name="calendar" size={17} color={primary} />
         <Text
           style={{
             fontSize: 12.5,
@@ -132,7 +132,7 @@ export function PtiloLocalRankingToolbar(
         >
           {props.periodLabel()}
         </Text>
-        <PtiloRankingGlyph name="chevronDown" size={14} color={primary} />
+        <PtiloRankingGlyph name="chevronDown" size={16} color={primary} />
       </View>
 
       {/* Filter Button */}

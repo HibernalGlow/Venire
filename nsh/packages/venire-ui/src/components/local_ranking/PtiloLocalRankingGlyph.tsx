@@ -15,6 +15,7 @@ export type PtiloRankingGlyphName =
   | "chevronDown"
   | "more"
   | "search"
+  | "bookmark"
   | "stack";
 
 export function PtiloRankingGlyph(props: {
@@ -142,6 +143,20 @@ export function PtiloRankingGlyph(props: {
             ctx.moveTo(15.5 * u, 15.5 * u);
             ctx.lineTo(19.5 * u, 19.5 * u);
             ctx.stroke();
+            break;
+          }
+          case "bookmark": {
+            ctx.beginPath();
+            ctx.moveTo(6.5 * u, 4.5 * u);
+            ctx.lineTo(17.5 * u, 4.5 * u);
+            ctx.quadraticCurveTo(19 * u, 4.5 * u, 19 * u, 6 * u);
+            ctx.lineTo(19 * u, 19.5 * u);
+            ctx.lineTo(12 * u, 15.2 * u);
+            ctx.lineTo(5 * u, 19.5 * u);
+            ctx.lineTo(5 * u, 6 * u);
+            ctx.quadraticCurveTo(5 * u, 4.5 * u, 6.5 * u, 4.5 * u);
+            ctx.closePath();
+            ctx.fill();
             break;
           }
           case "stack": {
