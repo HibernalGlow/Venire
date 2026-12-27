@@ -1,7 +1,7 @@
 ---
 id: NSH-2
 title: '[Group B] SidebarWorkspaceBubbles 真实基线复核与验收'
-status: To Do
+status: In Progress
 assignee:
   - '@group-b'
 created_date: '2026-12-27T13:14:55Z'
