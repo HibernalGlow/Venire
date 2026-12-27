@@ -60,3 +60,46 @@ export const VENIRE_ENERGY_HUE_PAIRS = {
   yellow: { core: '#FFCA00', shifted: '#FFC4F0' },
   green: { core: '#00B853', shifted: '#6CD4FF' },
 } as const;
+
+/**
+ * Canonical Material 3 Expressive (`calm_m3e`) surface & tonal accent tokens.
+ * Shared across `sidebar/`, `chrome/`, `search_workspace/`, `bubbles/`, and `detail/`
+ * to mirror Flutter's `ExpressiveThemePack` (`venire_theme.dart`).
+ */
+export const VENIRE_EXPRESSIVE_SURFACES = {
+  dark: {
+    canvas: '#131823',
+    sidebarBg: '#161C29',
+    surfaceLow: '#161C29',
+    surfaceContainer: '#1B202E',
+    surfaceHigh: '#232B3E',
+    surfaceHighest: '#2C364D',
+    outlineHairline: 'rgba(255,255,255,0.08)',
+    borderHex: '#2C364D',
+    onSurface: '#F1F5F9',
+    onSurfaceVariant: '#A5B4CB',
+    primary: '#68B5FF',
+    onPrimary: '#0B1929',
+    secondaryContainer: '#233A57',
+    onSecondaryContainer: '#CDE5FF',
+    error: '#FB7185',
+  },
+  light: {
+    canvas: '#F6F9FD',
+    sidebarBg: '#EFF4FB',
+    surfaceLow: '#F6F9FD',
+    surfaceContainer: '#FFFFFF',
+    surfaceHigh: '#EDF3FA',
+    surfaceHighest: '#E1EAF6',
+    outlineHairline: 'rgba(15,23,42,0.08)',
+    borderHex: '#D6E0EE',
+    onSurface: '#1E293B',
+    onSurfaceVariant: '#52627A',
+    primary: '#2B8CEE',
+    onPrimary: '#FFFFFF',
+    secondaryContainer: '#D6E7FB',
+    onSecondaryContainer: '#0B3C6F',
+    error: '#E11D48',
+  },
+} as const;
+
