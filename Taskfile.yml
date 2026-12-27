@@ -199,6 +199,8 @@ tasks:
   dev:nsh:
     desc: 从 nsh/workbench 启动 Venire NSH 桌面版（热重载；NSH_ENTRY 默认 App.tsx，NSH_TARGET 可选 gpui/web/tui）
     dir: nsh/workbench
+    env:
+      CARGO_TARGET_DIR: /Volumes/BOX/nsh-target
     cmds:
       - |
         export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
@@ -211,12 +213,16 @@ tasks:
   test:nsh:
     desc: 运行 nsh/workbench 全部 NSH 无头测试
     dir: nsh/workbench
+    env:
+      CARGO_TARGET_DIR: /Volumes/BOX/nsh-target
     cmds:
       - 'PATH="/opt/homebrew/opt/rustup/bin:$PATH" "{{.NSH}}" test'
 
   check:nsh:
     desc: 运行 nsh/workbench 类型检查（可传 NSH_ENTRY=xxx.tsx）
     dir: nsh/workbench
+    env:
+      CARGO_TARGET_DIR: /Volumes/BOX/nsh-target
     cmds:
       - 'PATH="/opt/homebrew/opt/rustup/bin:$PATH" "{{.NSH}}" check "{{.NSH_ENTRY}}"'
 
