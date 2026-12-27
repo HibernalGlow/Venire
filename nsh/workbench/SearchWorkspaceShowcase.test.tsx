@@ -28,43 +28,43 @@ test("PtiloSearchWorkspace 1:1 parity (Energy + Expressive Dark/Light + multi-so
   expect(app.texts()).toContain("Pixiv");
   expect(app.texts()).toContain("全部");
 
-  // 1. Energy Dark baseline (Pixiv + 全部)
+  // 1. Expressive (Calm M3E) Dark baseline (matches real ~/.freya default!)
+  await tryScreenshot(
+    app,
+    "../migration/screenshots/nsh_latest/ptilo_search_expressive_dark.png",
+  );
+
+  // 2. Expressive Light baseline
+  await app.keyboard.press("t");
+  await tryScreenshot(
+    app,
+    "../migration/screenshots/nsh_latest/ptilo_search_expressive_light.png",
+  );
+
+  // 3. Switch to Energy Light & Energy Dark baselines
+  await app.keyboard.press("e");
+  await tryScreenshot(
+    app,
+    "../migration/screenshots/nsh_latest/ptilo_search_energy_light.png",
+  );
+  await app.keyboard.press("t");
   await tryScreenshot(
     app,
     "../migration/screenshots/nsh_latest/ptilo_search_energy_dark.png",
   );
 
-  // 2. Energy Dark cross-source unified mode (跨源统一 + MD5 去重 + 插画)
+  // 4. Energy Dark cross-source unified mode (跨源统一 + MD5 去重 + 插画)
   await app.keyboard.press("u");
   await app.waitFor("MD5 去重");
   await tryScreenshot(
     app,
     "../migration/screenshots/nsh_latest/ptilo_search_energy_dark_unified.png",
   );
+  expect(app.texts()).toContain("跨源统一");
+  expect(app.texts()).toContain("MD5 去重");
 
-  // 3. Energy Light baseline (reset to Pixiv, toggle dark -> light)
+  // 5. Reset to Pixiv and capture deterministic halo fade-in keyframes (t=0..300ms)
   await app.keyboard.press("p");
-  await app.keyboard.press("t");
-  await tryScreenshot(
-    app,
-    "../migration/screenshots/nsh_latest/ptilo_search_energy_light.png",
-  );
-
-  // 4. Expressive (Calm M3E) Light & Dark baselines
-  await app.keyboard.press("e");
-  await tryScreenshot(
-    app,
-    "../migration/screenshots/nsh_latest/ptilo_search_expressive_light.png",
-  );
-  await app.keyboard.press("t");
-  await tryScreenshot(
-    app,
-    "../migration/screenshots/nsh_latest/ptilo_search_expressive_dark.png",
-  );
-  expect(app.texts()).toContain("Pixiv");
-
-  // 5. Switch back to Energy Dark and capture deterministic halo fade-in keyframes (t=0..300ms)
-  await app.keyboard.press("e");
   const frames = [
     ["1", "t000.png"],
     ["2", "t040.png"],

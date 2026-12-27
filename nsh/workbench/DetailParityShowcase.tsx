@@ -114,8 +114,8 @@ function DetailParityShowcase() {
                 : "rgba(191,200,205,0.28)",
             }}
           >
-            {/* Header */}
-            <View class="flex-row items-center justify-between h-[40px]">
+            {/* Header (exact 48px minHeight matching IconButton in venire_bento_detail_surface.dart) */}
+            <View class="flex-row items-center justify-between h-[48px]">
               <Text
                 class="text-[16px] leading-[22px] font-extrabold"
                 style={{ color: scheme().onSurface }}

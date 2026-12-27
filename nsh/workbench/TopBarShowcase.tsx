@@ -66,11 +66,13 @@ const SIX_FAMILIES: readonly {
   { family: "cyan", icon: "layers" },
 ];
 
+import { FREYA_PTILO_DEFAULTS } from "../packages/venire-ui/src/tokens/freya_defaults";
+
 const MOTION_TIMESTAMPS = [0, 40, 80, 120, 200, 300] as const;
 
 function TopBarShowcase() {
-  const isDark = signal(true);
-  const themeMode = signal<VenireThemeMode>("energy");
+  const isDark = signal(FREYA_PTILO_DEFAULTS.appearance.appTheme === "dark");
+  const themeMode = signal<VenireThemeMode>(FREYA_PTILO_DEFAULTS.appearance.themeMode);
   const selectedTab = signal<TopTabId>("discover");
   const activeWsId = signal("ptilo");
   const motionTimeMs = signal<number | null>(null);

@@ -22,7 +22,7 @@ test("VenireSidebar full state matrix + motion keyframes + Expressive (220x800 &
     height: 800,
   });
 
-  expect(expandedApp.texts()).toContain("Pixiv ★");
+  expect(expandedApp.texts()).toContain("Ptilo ★");
   expect(expandedApp.texts()).toContain("发现");
 
   const expandedPaths = [
@@ -39,19 +39,19 @@ test("VenireSidebar full state matrix + motion keyframes + Expressive (220x800 &
 
   for (let i = 0; i < expandedPaths.length; i++) {
     await shot(expandedApp, expandedPaths[i]);
-    await expandedApp.press("PX >> nth=0");
+    await expandedApp.press("PT >> nth=0");
   }
 
   // Advance past collapsed Energy states (9..12) to Expressive Expanded (13..14)
   for (let i = 0; i < 4; i++) {
-    await expandedApp.press("PX >> nth=0");
+    await expandedApp.press("PT >> nth=0");
   }
 
   await shot(
     expandedApp,
     "migration/screenshots/nsh_latest/venire_sidebar_expressive_dark.png",
   );
-  await expandedApp.press("PX >> nth=0");
+  await expandedApp.press("PT >> nth=0");
   await shot(
     expandedApp,
     "migration/screenshots/nsh_latest/venire_sidebar_expressive_light.png",
@@ -66,7 +66,7 @@ test("VenireSidebar full state matrix + motion keyframes + Expressive (220x800 &
 
   // Advance to state 9
   for (let i = 0; i < 9; i++) {
-    await collapsedApp.press("PX >> nth=0");
+    await collapsedApp.press("PT >> nth=0");
   }
 
   const collapsedPaths = [
@@ -78,18 +78,18 @@ test("VenireSidebar full state matrix + motion keyframes + Expressive (220x800 &
 
   for (let i = 0; i < collapsedPaths.length; i++) {
     await shot(collapsedApp, collapsedPaths[i]);
-    await collapsedApp.press("PX >> nth=0");
+    await collapsedApp.press("PT >> nth=0");
   }
 
   // Advance past expanded Expressive states (13..14) to collapsed Expressive (15..16)
-  await collapsedApp.press("PX >> nth=0");
-  await collapsedApp.press("PX >> nth=0");
+  await collapsedApp.press("PT >> nth=0");
+  await collapsedApp.press("PT >> nth=0");
 
   await shot(
     collapsedApp,
     "migration/screenshots/nsh_latest/venire_sidebar_collapsed_expressive_dark.png",
   );
-  await collapsedApp.press("PX >> nth=0");
+  await collapsedApp.press("PT >> nth=0");
   await shot(
     collapsedApp,
     "migration/screenshots/nsh_latest/venire_sidebar_collapsed_expressive_light.png",
