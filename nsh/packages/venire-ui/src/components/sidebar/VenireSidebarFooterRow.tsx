@@ -26,6 +26,7 @@ export function VenireSidebarFooterRow(props: {
     <View class={padClass}>
       <View
         role="button"
+        accessibilityLabel={props.label}
         onPress={props.onPress}
         class="h-[40px] rounded-[14px] flex-row items-center pl-[8px] pr-[12px]"
       >

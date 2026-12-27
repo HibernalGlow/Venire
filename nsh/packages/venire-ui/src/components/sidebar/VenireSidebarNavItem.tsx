@@ -140,6 +140,7 @@ export function VenireSidebarNavItem(props: {
     <View class="px-[12px] py-[2px]">
       <View
         role="button"
+        accessibilityLabel={props.label}
         onPress={props.onPress}
         class={`relative h-[40px] flex-row items-center ${isCalm() ? "rounded-full" : "rounded-[14px]"}`}
       >
