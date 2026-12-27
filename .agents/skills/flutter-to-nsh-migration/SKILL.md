@@ -1,63 +1,48 @@
 ---
 name: flutter-to-nsh-migration
-description: Drive Rust-first, component-first 1:1 Flutter-to-NSH UI and component migration for Venire (Rossi and Ptilo) using single-source NSH theme.json, standardized high-reuse @venire/ui components (gradually Rust-migratable), shared Rust/JVM backend reuse without rewriting core logic or adding extra QuickJS/codegen, Zeron-first local verification (Paseo secondary fallback), and 1:1 side-by-side screenshot verification. Use when migrating high-reuse Flutter components or pages to NSH, extracting Flutter AST/IR, standardizing @venire/ui components, wiring shared Rust/Ptilo bridges, or auditing 1:1 visual parity and migration ledgers.
-allowed-tools: client
+description: Drive Rust-first, atomic component-first Flutter-to-NSH UI, shape-system, and motion migration for Venire (Rossi and Ptilo) using single-source NSH theme.json, official NSH skills (nsh + nsh-design-guides), fresh timestamp-verified Flutter baselines, 4-panel >=95% pixel-parity composites, keyframe filmstrip motion verification, Zeron-first local execution (Paseo secondary fallback), and shared Rust/JVM backend reuse without extra QuickJS/codegen. Use when migrating Flutter components or pages to NSH, auditing visual/motion parity, building @venire/ui primitives, or coordinating parallel component rewrite waves.
 ---
-
 # Flutter to NSH Migration
 
-Replicate Ptilo and Rossi Flutter components and pages into `Venire/nsh/` under a **Rust-first, component-first, TSX-replaceable** architecture: prioritize high-reuse standardized components first so every screen is composed purely from `@venire/ui`, share a single `theme.json` across TSX and Rust, reuse existing Rust/JVM backend kernels untouched, and gate completion on real 1:1 side-by-side screenshots.
+Replicate Ptilo and Rossi Flutter components and pages into `Venire/nsh/` under a **Rust-first, atomic component-first, TSX-replaceable** architecture: decompose directly from latest Dart source, verify every component across its full state/shape/theme matrix against fresh timestamp-checked Flutter baselines (`>= 95%` parity), verify animations via Motion Inventory + Keyframe Filmstrips, reuse Rust/JVM kernels untouched, and run locally via Zeron CLI.
 
-## When to Use
+## Architecture & Tooling Rules
 
-- Migrating high-reuse Flutter UI components to `@venire/ui` and standardizing call sites while deleting redundant inline code.
-- Replicating Ptilo or Rossi Flutter screens into `Venire/nsh/` while keeping Rossi and Ptilo product pages decoupled.
-- Extracting Flutter widget structure, state, routes, and bridge calls via Dart AST/IR before scaffolding NSH TSX.
-- Wiring NSH pages to existing `core/rossi_rust`, `vendor/ptilo/rust`, or `bridges/ptilo_bridge` without rewriting backend logic.
-- Running 1:1 Flutter vs NSH visual parity audits and updating migration ledgers.
+1. **Rust-first, TSX-replaceable, zero extra QuickJS/codegen**: Core business logic, storage, and media processing stay in Rust (`CARGO_TARGET_DIR=/Volumes/BOX/rossi-target`). NSH 0.11 + TSX is the UI layer; stable `@venire/ui` primitives graduate to Rust (`rossi-ui`/`venire-ui`) gradually without rewriting core logic or theme tokens.
+2. **Single-source `nsh/theme.json`**: Shared by TSX (`token()` / Tailwind) and Rust (`theme()`). Rossi and Ptilo share `theme.json`, `@venire/ui`, data contracts, and suitable Rust core modules while keeping product pages decoupled.
+3. **Official NSH Skills + MCP First**: Pair this skill with `longbridge/nsh` official skills (`nsh` + `nsh-design-guides`) and NSH MCP (`nsh.dev/docs/mcp/`). Avoid generic React/Flutter skills that hallucinate DOM/Node APIs unsupported by NSH.
+4. **Local Runner Priority**: Always use **Zeron CLI** (`/Users/glow/.local/zeron-cli/zeron mcp`) as primary local runner for NSH tests/builds/screenshots; use **Paseo** strictly as secondary fallback. Run Python Pillow scripts (`compare_parity.py`) with local managed `python3` if Zeron's system python lacks Pillow.
 
-## Core Principles
+## Mandatory 5-Step Atomic Workflow
 
-1. **Rust-first, TSX-replaceable, zero extra QuickJS or codegen**: Core business logic, files, storage, and image processing stay in Rust. NSH + TSX is the active UI layer; do not introduce a new QuickJS engine or build a Rust-to-TS code generator. Stable high-reuse components can graduate into Rust (`rossi-ui` / `venire-ui` crates) later without touching core Rust or theme definitions.
-2. **Single-source `theme.json`**: Maintain one `nsh/theme.json` consumed by both TSX (`token()` / Tailwind) and Rust (`theme()`), eliminating manual theme synchronization.
-3. **Component-first migration**: Migrate high-reuse UI components first (`VenireSurface`, `VenireToolbar`, `VenireSectionHeader`, `VenirePillButton`, `VenireBadge`, `VenireCard`, `VenirePopover`, `VenireEmptyState`, etc.), normalize their props, and remove redundant inline markup so every screen is assembled cleanly from standardized components.
-4. **Shared foundation, decoupled product pages**: Rossi and Ptilo share `theme.json`, `@venire/ui` component specs, data contracts, and suitable Rust core capabilities, while each keeps its own pages, business components, and product interactions.
-5. **Local execution priority**: Use **Zeron** (`/Users/glow/.local/zeron-cli/zeron`) as the primary local terminal/screenshot runner; use **Paseo** strictly as the secondary fallback when Zeron is unavailable. Keep Rust build targets offloaded to `/Volumes/BOX/rossi-target`.
+### 1. Timestamp Freshness Audit (Before Any Visual Work)
+- Run `git log -1 --format="%ci %h %s"` on the target Dart source files and compare against any existing golden screenshot's modification time.
+- **If code is newer than the golden screenshot, NEVER use the stale screenshot.** Render a fresh Flutter baseline directly from live Dart source via a focused widget test (with real macOS `PingFang SC` font, 2× Retina DPR) inside `flutter/packages/venire_design_system` (~5s), save PNGs to `nsh/migration/screenshots/flutter_latest/`, and delete the temporary `_tmp_*.dart` test immediately so `flutter/` and `vendor/` stay clean.
 
-## Steps
+### 2. Source-First Atomic Decomposition (`@venire/ui`)
+- Read the actual Dart implementation (constants, `EdgeInsets`, radii, `LinearGradient` stops, `M3EShapeKind` polygons, `VenireEnergyTokens`, `VenireEnergyOverlapBadge`, `AnimationController`/`SpringDescription`) — never eyeball from screenshots.
+- Split complex widgets into single-responsibility atomic components in `nsh/packages/venire-ui/src/components/` (e.g. `VenireSidebar` → `WorkspaceHeader`, `GroupHeader`, `NavItem`, `WorkspaceQuickStrip`, `FooterRow`, `VenireGlyph`, `VenireWorkspaceEmblem`, `VenireEnergyOverlapBadge`).
+- Enforce single-entrypoint imports (`@venire/ui` only in pages).
 
-### 1. Prioritize and Standardize High-Reuse Components (`@venire/ui`)
+### 3. Full State & Mode Matrix Verification (`>= 95%` Parity Gate)
+Never verify only one default state. Every component showcase (`nsh/workbench/<Component>Showcase.tsx` + `.test.tsx`) must cover all relevant states:
+- **Themes**: Energy Dark + Energy Light (and Calm M3E where applicable).
+- **Layout & Shape Modes**: Expanded + Collapsed (e.g. `220px` vs `64px` sidebar), **M3E Shape System / Background Shapes (`Overlap` / `M3EShapeKind`) ON vs OFF**, Selected / Unselected / Hover / Active.
+- **4-Panel Composite (`migration/tools/compare_parity.py`)**: Generate `Flutter Latest | NSH 0.11 | 50/50 Alpha Overlay | 4× Amplified Diff Heatmap` at identical Retina dimensions.
+- **Acceptance Bar**: **`Match(<=12px) >= 95%`** (visual parity; stop chasing sub-pixel macOS font-hinting noise once geometry, colors, shapes, and typography align at >=95%).
 
-- Inventory repeated Flutter widgets first (from `Venire-NSH-Lab` or Dart AST scans).
-- Implement or wrap each high-reuse primitive once inside `nsh/packages/venire-ui/` (wrapping `nsh-ui` where appropriate and overriding tokens from `nsh/theme.json`).
-- Enforce single-entrypoint imports (`@venire/ui` only; forbid direct `nsh-ui` imports in pages) and clean up duplicate inline styles as each screen adopts the component.
+### 4. Motion Inventory & Keyframe Filmstrip Verification
+- Extract a **Motion Inventory** from Dart for every animated component: `{ trigger, property, durationMs, curveOrSpring, interruptible }`.
+- Implement using NSH native transitions/springs/shaders per `nsh-design-guides`.
+- **Verify motion deterministically**: Capture **Keyframe Filmstrips** at fixed timestamps (`t = 0, 40, 80, 120, 200, 300ms`) from Flutter (`tester.pump(Duration(milliseconds: t))`) and NSH animation ticks, stitch Flutter (top row) vs NSH (bottom row) into one PNG to verify exact curve/geometry alignment, and supplement with short `.mp4`/`.gif` captures for spring interruption and fluidity review.
 
-### 2. Extract Flutter AST and Page IR (Framework First)
+### 5. Page Composition, Shared Backend & Ledger Gates
+- Compose pages strictly from verified `@venire/ui` components and bind directly to existing `PtiloBackendRouter` / `core/rossi_rust` contracts.
+- Adapt mobile `showModalBottomSheet` to desktop Anchored Popovers / non-modal drawers; route high-res reader canvases to native Wulfperl/GPUI viewports.
+- Mark `VERIFIED` in the migration ledger only after headless tests, state-matrix 4-panel composites (`>=95%`), and motion filmstrips pass. Never `git commit` without explicit user request.
 
-- Extract a compact **Page and Behavior IR** from Flutter source (`vendor/ptilo/flutter/lib/` or `flutter/modules/`): routes, tabs, state fields, verified Rust/JVM RPC/bridge calls, overlays, and empty/loading/error states.
-- Adapt mobile `showModalBottomSheet` patterns to desktop Anchored Popovers or non-modal inspector drawers (`bottomSheetDisallowed: true`).
-- Route high-resolution reader canvases to the native Wulfperl/GPUI viewport instead of plain TSX `<img>` nodes.
+## NSH 0.11 Hard-Won Gotchas
 
-### 3. Compose Pages and Wire Shared Backend Kernels
-
-- Compose each Rossi or Ptilo page in TSX strictly from standardized `@venire/ui` components and product-local modules.
-- Bind actions directly to existing `PtiloBackendRouter` RPCs (`bridges/ptilo_bridge`) and Wulfperl's 7 unified Rust contracts (`MediaSource`, `MediaEntry`, `MediaPage`, `ReaderSession`, `ThumbnailRequest`, `PrefetchRequest`, `ReaderPosition`).
-- Keep long-running background tasks in the persistent Rust Host so closing a desktop window disconnects only the UI client and reopening restores state.
-
-### 4. Run Headless Tests and 1:1 Side-by-Side Screenshot Verification
-
-- Run `nsh test` to verify bundling, fine-grained signal reactivity, and interactive state transitions.
-- Capture real Flutter baseline screenshots and real NSH desktop screenshots (`nsh test --target macos` via Zeron, falling back to Paseo only if Zeron is unavailable) under identical fixture data, viewport dimensions, locale, and both themes (`calm_m3e` and `energy`).
-- Audit layout geometry, spacing, typography, contrast, EnergyUI neutral-ink resting chrome, and interactive states side-by-side, separating intentional desktop deltas from regressions.
-
-### 5. Update Migration Ledger and Enforce Gates
-
-- Mark a component or page `VERIFIED` **only** when bridge tests, headless tests, and real 1:1 side-by-side screenshots all pass. Report counts as `VERIFIED / TOTAL`.
-- Keep per-page fallback to `flutter/` intact until desktop acceptance passes; keep mobile production traffic on `flutter/` until `nsh-ui` and native runtime checks pass on real Android/iOS devices.
-
-## Gotchas
-
-- Never mark AST-scaffolded or headless-only pages as `VERIFIED` before real 1:1 side-by-side screenshots pass.
-- Do not couple Rossi and Ptilo product page trees into one monolith; share tokens, `@venire/ui`, data contracts, and Rust core instead.
-- Do not let Rust builds land on internal SSD or `/tmp`; always use `CARGO_TARGET_DIR=/Volumes/BOX/rossi-target`.
-- Remember NSH fine-grained signals require reactive getter expressions inside JSX rather than top-level one-shot `const` snapshots.
+- **JSX Signal Reactivity**: Write `class={`... ${signal()}`}` and `{signal() ? <View /> : null}` directly in JSX. **NEVER** double-wrap in `class={() => ...}` or `{() => ...}` — NSH's compiler already tracks reactive expressions, and double-wrapping passes a raw function object that silently drops styles/children.
+- **2D `<Canvas>`**: Full HTML5 Canvas 2D API (`createLinearGradient`, `roundRect`, `bezierCurveTo`, `clip`, `fill`, `stroke`) works natively at Retina DPI in NSH 0.11 — use it for vector glyphs (`VenireGlyph`), M3E expressive shapes (`M3EShapeKind`), 3-stop `selectionWash` gradients, and 1+1=3 overlapping badges.
+- **Repo Hygiene**: All NSH files live under `Venire/nsh/`. Keep owned files `<= 1000` lines and leave `flutter/` and `vendor/` untouched.
