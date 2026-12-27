@@ -1,20 +1,22 @@
-//! NSH native module embedding Venire's `wulfperl` local media/archive engine
-//! and `skwir` (`local_tags` / TagSpaces / name-tags) directly into the NSH workbench.
-//!
-//! All filesystem, archive, and tag-index operations run off the NSH engine thread
-//! via `nsh_core::prelude::blocking`.
+//! Featherweight NSH native module (`libc` + `nsh-core` only) that dynamically
+//! loads the precompiled `libvenire_wulfperl_ffi.dylib` (`wulfperl` + `skwir`)
+//! via `dlopen`/`dlsym`, keeping `nsh dev` and `nsh test` builds under a few seconds.
 
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::ffi::{CStr, CString, c_char, c_void};
+use std::path::PathBuf;
+use std::sync::OnceLock;
 
 use nsh_core::prelude::*;
-use serde::Serialize;
-use sha2::{Digest, Sha256};
 
-const DEMO_CBZ_PATH: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../../spikes/reader-gpu/fixtures/demo.cbz"
-);
+type DispatchJsonFn = unsafe extern "C" fn(*const c_char, *const c_char) -> *mut c_char;
+type FreeStringFn = unsafe extern "C" fn(*mut c_char);
+
+struct LoadedWulfperlFfi {
+    dispatch_json: DispatchJsonFn,
+    free_string: FreeStringFn,
+}
+
+static FFI: OnceLock<Result<LoadedWulfperlFfi, String>> = OnceLock::new();
 
 #[native_module("venire-wulfperl-native")]
 fn native(registry: &mut Registry) {
@@ -29,47 +31,61 @@ pub struct WulfperlBridge;
 impl WulfperlBridge {
     /// Returns JSON describing Wulfperl + Skwir native availability and default demo fixture path.
     pub fn backend_status() -> String {
-        let demo = demo_archive_path();
-        let cache = cache_dir_path();
-        serde_json::to_string(&StatusResp {
-            ok: true,
-            available: true,
-            engine: "wulfperl+skwir",
-            demo_archive_path: demo,
-            cache_dir: cache.to_string_lossy().into_owned(),
-            skwir_enabled: wulfperl::local_tags::enabled(),
-        })
-        .unwrap_or_else(|_| "{\"ok\":false}".to_owned())
+        dispatch_blocking("status", "{}")
     }
 
     /// Lists cross-platform roots, mounted volumes, standard user folders, and the built-in demo archive.
     pub async fn available_roots() -> String {
-        run_blocking(available_roots_blocking).await
+        run_blocking(|| dispatch_blocking("available_roots", "{}")).await
     }
 
     /// Lists a local directory using Wulfperl's natural sorting, AppleDouble filtering, and Skwir display tags.
     pub async fn list_directory(path: String, show_hidden: bool) -> String {
-        run_blocking(move || list_directory_blocking(&path, show_hidden)).await
+        let params = format!(
+            "{{\"path\":{},\"showHidden\":{}}}",
+            json_escape(&path),
+            show_hidden
+        );
+        run_blocking(move || dispatch_blocking("list_directory", &params)).await
     }
 
     /// Builds or queries the Skwir local tag index (`.ts/tsi.json` or live scan) for a root directory.
     pub async fn tag_index(root: String, query: String, limit: u32) -> String {
-        run_blocking(move || tag_index_blocking(&root, &query, limit)).await
+        let params = format!(
+            "{{\"root\":{},\"query\":{},\"limit\":{}}}",
+            json_escape(&root),
+            json_escape(&query),
+            limit
+        );
+        run_blocking(move || dispatch_blocking("tag_index", &params)).await
     }
 
     /// Adds or removes a Skwir tag on a local file or folder and returns the updated display tags.
     pub async fn edit_tag(path: String, tag: String, add: bool) -> String {
-        run_blocking(move || edit_tag_blocking(&path, &tag, add)).await
+        let params = format!(
+            "{{\"path\":{},\"tag\":{},\"add\":{}}}",
+            json_escape(&path),
+            json_escape(&tag),
+            add
+        );
+        run_blocking(move || dispatch_blocking("edit_tag", &params)).await
     }
 
     /// Opens a folder, single image, or CBZ/ZIP/CBR/RAR archive via Wulfperl and returns ordered page metadata.
     pub async fn open_source(path: String) -> String {
-        run_blocking(move || open_source_blocking(&path)).await
+        let params = format!("{{\"path\":{}}}", json_escape(&path));
+        run_blocking(move || dispatch_blocking("open_source", &params)).await
     }
 
     /// Materializes a decoded or extracted page to a local `file://` URI and returns its dimensions.
     pub async fn render_page(path: String, page_index: u32, max_width: u32) -> String {
-        run_blocking(move || render_page_blocking(&path, page_index, max_width)).await
+        let params = format!(
+            "{{\"path\":{},\"pageIndex\":{},\"maxWidth\":{}}}",
+            json_escape(&path),
+            page_index,
+            max_width
+        );
+        run_blocking(move || dispatch_blocking("render_page", &params)).await
     }
 }
 
@@ -81,7 +97,10 @@ where
     {
         match blocking(f).await {
             Ok(out) => out,
-            Err(err) => err_json("BLOCKING_JOIN_ERROR", &err.to_string()),
+            Err(err) => format!(
+                "{{\"ok\":false,\"code\":\"BLOCKING_JOIN_ERROR\",\"message\":{}}}",
+                json_escape(&err.to_string())
+            ),
         }
     }
     #[cfg(target_arch = "wasm32")]
@@ -90,426 +109,185 @@ where
     }
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct StatusResp {
-    ok: bool,
-    available: bool,
-    engine: &'static str,
-    demo_archive_path: Option<String>,
-    cache_dir: String,
-    skwir_enabled: bool,
+fn dylib_filename() -> &'static str {
+    #[cfg(target_os = "macos")]
+    {
+        "libvenire_wulfperl_ffi.dylib"
+    }
+    #[cfg(target_os = "linux")]
+    {
+        "libvenire_wulfperl_ffi.so"
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    {
+        "venire_wulfperl_ffi.dll"
+    }
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct RootItemDto {
-    label: String,
-    path: String,
-    kind: &'static str,
+fn candidate_lib_paths() -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    if let Ok(explicit) = std::env::var("WULFPERL_NATIVE_LIB") {
+        let trimmed = explicit.trim();
+        if !trimmed.is_empty() {
+            paths.push(PathBuf::from(trimmed));
+        }
+    }
+    if let Ok(target_dir) = std::env::var("CARGO_TARGET_DIR") {
+        let base = PathBuf::from(target_dir);
+        paths.push(base.join("release").join(dylib_filename()));
+        paths.push(base.join("debug").join(dylib_filename()));
+    }
+    paths.push(PathBuf::from(format!(
+        "/Volumes/BOX/nsh-target/release/{}",
+        dylib_filename()
+    )));
+    paths.push(PathBuf::from(format!(
+        "/Volumes/BOX/nsh-target/debug/{}",
+        dylib_filename()
+    )));
+    paths.push(PathBuf::from(format!(
+        "/Volumes/BOX/rossi-target/release/{}",
+        dylib_filename()
+    )));
+    paths.push(PathBuf::from(format!(
+        "/Volumes/BOX/rossi-target/debug/{}",
+        dylib_filename()
+    )));
+    paths
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct RootsResp {
-    ok: bool,
-    roots: Vec<RootItemDto>,
+fn load_ffi() -> Result<&'static LoadedWulfperlFfi, &'static str> {
+    match FFI.get_or_init(init_ffi) {
+        Ok(lib) => Ok(lib),
+        Err(msg) => Err(msg.as_str()),
+    }
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct TagDto {
-    raw: String,
-    text: String,
-    short: String,
-    in_sidecar: bool,
-}
+#[cfg(unix)]
+fn init_ffi() -> Result<LoadedWulfperlFfi, String> {
+    let mut tried = Vec::new();
+    for path in candidate_lib_paths() {
+        if !path.is_file() {
+            continue;
+        }
+        let path_str = path.to_string_lossy().into_owned();
+        let Ok(c_path) = CString::new(path_str.as_str()) else {
+            continue;
+        };
+        // SAFETY: `c_path` is a valid NUL-terminated path to a local shared library.
+        let handle = unsafe { libc::dlopen(c_path.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) };
+        if handle.is_null() {
+            tried.push(format!("{path_str}: {}", last_dlerror()));
+            continue;
+        }
+        if let Some(loaded) = resolve_symbols(handle) {
+            return Ok(loaded);
+        }
+        tried.push(format!("{path_str}: missing venire_wulfperl_* symbols"));
+    }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct FileEntryDto {
-    path: String,
-    name: String,
-    is_dir: bool,
-    is_archive: bool,
-    is_image: bool,
-    is_video: bool,
-    is_audio: bool,
-    size: u64,
-    modified_secs: i64,
-    has_children: bool,
-    preview_uri: Option<String>,
-    tags: Vec<TagDto>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct ListDirResp {
-    ok: bool,
-    path: String,
-    parent_path: Option<String>,
-    entries: Vec<FileEntryDto>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct TagFacetDto {
-    raw: String,
-    text: String,
-    short: String,
-    count: u32,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct TagIndexResp {
-    ok: bool,
-    root: String,
-    indexed_entries: usize,
-    total_files: usize,
-    unique_tags: usize,
-    source: String,
-    has_fulltext: bool,
-    facets: Vec<TagFacetDto>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct EditTagResp {
-    ok: bool,
-    path: String,
-    tags: Vec<TagDto>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct PageItemDto {
-    index: usize,
-    name: String,
-    size: u64,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct OpenSourceResp {
-    ok: bool,
-    path: String,
-    name: String,
-    kind: String,
-    page_count: usize,
-    total_bytes: u64,
-    pages: Vec<PageItemDto>,
-    tags: Vec<TagDto>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct RenderPageResp {
-    ok: bool,
-    uri: String,
-    width: u32,
-    height: u32,
-    page_name: String,
-    page_index: usize,
-    page_count: usize,
-}
-
-#[derive(Serialize)]
-struct ErrResp<'a> {
-    ok: bool,
-    code: &'a str,
-    message: &'a str,
-}
-
-fn err_json(code: &str, message: &str) -> String {
-    serde_json::to_string(&ErrResp {
-        ok: false,
-        code,
-        message,
-    })
-    .unwrap_or_else(|_| "{\"ok\":false}".to_owned())
-}
-
-fn demo_archive_path() -> Option<String> {
-    let p = PathBuf::from(DEMO_CBZ_PATH);
-    if p.is_file() {
-        fs::canonicalize(&p)
-            .ok()
-            .or(Some(p))
-            .map(|x| x.to_string_lossy().into_owned())
+    if tried.is_empty() {
+        Err(format!(
+            "Precompiled {} not found. Run `cargo build` in nsh/workbench/ext/venire-wulfperl-ffi.",
+            dylib_filename()
+        ))
     } else {
-        None
+        Err(format!(
+            "Failed to load {}: {}",
+            dylib_filename(),
+            tried.join("; ")
+        ))
     }
 }
 
-fn cache_dir_path() -> PathBuf {
-    if let Ok(home) = std::env::var("HOME") {
-        let freya_cache = PathBuf::from(home).join(".Freya/cache/wulfperl-nsh");
-        if fs::create_dir_all(&freya_cache).is_ok() {
-            return freya_cache;
-        }
-    }
-    let tmp = std::env::temp_dir().join("venire-wulfperl-nsh");
-    let _ = fs::create_dir_all(&tmp);
-    tmp
+#[cfg(not(unix))]
+fn init_ffi() -> Result<LoadedWulfperlFfi, String> {
+    Err("Dynamic loading of libvenire_wulfperl_ffi is currently supported on Unix/macOS hosts.".to_owned())
 }
 
-fn to_file_uri(path: &Path) -> String {
-    let raw = path.to_string_lossy();
-    if raw.starts_with("file://") {
-        raw.into_owned()
+#[cfg(unix)]
+fn resolve_symbols(handle: *mut c_void) -> Option<LoadedWulfperlFfi> {
+    // SAFETY: `handle` is a valid `dlopen` handle and symbol names are NUL-terminated.
+    let dispatch_sym =
+        unsafe { libc::dlsym(handle, b"venire_wulfperl_dispatch_json\0".as_ptr().cast()) };
+    let free_sym =
+        unsafe { libc::dlsym(handle, b"venire_wulfperl_free_string\0".as_ptr().cast()) };
+    if dispatch_sym.is_null() || free_sym.is_null() {
+        return None;
+    }
+    // SAFETY: Symbols match the exported `extern "C"` signatures in `venire-wulfperl-ffi`.
+    let dispatch_json: DispatchJsonFn = unsafe { std::mem::transmute(dispatch_sym) };
+    let free_string: FreeStringFn = unsafe { std::mem::transmute(free_sym) };
+    Some(LoadedWulfperlFfi {
+        dispatch_json,
+        free_string,
+    })
+}
+
+#[cfg(unix)]
+fn last_dlerror() -> String {
+    // SAFETY: `dlerror` returns a thread-local NUL-terminated error string or null.
+    let ptr = unsafe { libc::dlerror() };
+    if ptr.is_null() {
+        "unknown dlopen error".to_owned()
     } else {
-        format!("file://{raw}")
+        // SAFETY: Non-null pointer returned by `dlerror` is valid C string until next dl* call.
+        unsafe { CStr::from_ptr(ptr) }.to_string_lossy().into_owned()
     }
 }
 
-fn map_tags(path: &Path, is_dir: bool) -> Vec<TagDto> {
-    wulfperl::local_tags::display(path, is_dir)
-        .into_iter()
-        .map(|t| TagDto {
-            raw: t.raw,
-            text: t.text,
-            short: t.short,
-            in_sidecar: t.in_sidecar,
-        })
-        .collect()
-}
-
-fn is_direct_browser_image_ext(path: &Path) -> bool {
-    let ext = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(|e| e.to_ascii_lowercase())
-        .unwrap_or_default();
-    matches!(ext.as_str(), "jpg" | "jpeg" | "png" | "webp" | "gif" | "bmp")
-}
-
-fn available_roots_blocking() -> String {
-    let mut roots = Vec::new();
-    if let Some(demo) = demo_archive_path() {
-        roots.push(RootItemDto {
-            label: "内置示例 (demo.cbz)".to_owned(),
-            path: demo,
-            kind: "archive",
-        });
-    }
-    for root in wulfperl::file_tree::get_available_roots() {
-        roots.push(RootItemDto {
-            label: root.label,
-            path: root.path,
-            kind: "folder",
-        });
-    }
-    serde_json::to_string(&RootsResp { ok: true, roots })
-        .unwrap_or_else(|e| err_json("SERIALIZE_ERROR", &e.to_string()))
-}
-
-fn list_directory_blocking(path: &str, show_hidden: bool) -> String {
-    let dir = PathBuf::from(path);
-    match wulfperl::file_tree::list_directory_with_hidden(&dir, show_hidden) {
-        Ok(nodes) => {
-            let parent_path = dir.parent().map(|p| p.to_string_lossy().into_owned());
-            let entries = nodes
-                .into_iter()
-                .map(|node| {
-                    let node_path = PathBuf::from(&node.path);
-                    let preview_uri = if node.is_image && is_direct_browser_image_ext(&node_path) {
-                        Some(to_file_uri(&node_path))
-                    } else {
-                        None
-                    };
-                    let tags = map_tags(&node_path, node.is_dir);
-                    FileEntryDto {
-                        path: node.path,
-                        name: node.name,
-                        is_dir: node.is_dir,
-                        is_archive: node.is_archive,
-                        is_image: node.is_image,
-                        is_video: node.is_video,
-                        is_audio: node.is_audio,
-                        size: node.size,
-                        modified_secs: node.modified_secs,
-                        has_children: node.has_children,
-                        preview_uri,
-                        tags,
-                    }
-                })
-                .collect();
-            serde_json::to_string(&ListDirResp {
-                ok: true,
-                path: dir.to_string_lossy().into_owned(),
-                parent_path,
-                entries,
-            })
-            .unwrap_or_else(|e| err_json("SERIALIZE_ERROR", &e.to_string()))
+fn dispatch_blocking(method: &str, params_json: &str) -> String {
+    let lib = match load_ffi() {
+        Ok(lib) => lib,
+        Err(err) => {
+            return format!(
+                "{{\"ok\":false,\"available\":false,\"code\":\"FFI_UNAVAILABLE\",\"message\":{}}}",
+                json_escape(err)
+            );
         }
-        Err(err) => err_json("LIST_DIR_FAILED", &err.to_string()),
-    }
-}
+    };
 
-fn tag_index_blocking(root: &str, query: &str, limit: u32) -> String {
-    let root_path = PathBuf::from(root);
-    let max_facets = (limit as usize).clamp(1, 128);
-    let summary = if query.trim().is_empty() {
-        match wulfperl::local_tags::build_tag_index(&root_path, max_facets, false) {
-            Ok(s) => s,
-            Err(err) => return err_json("TAG_INDEX_FAILED", &err.to_string()),
-        }
+    let Ok(c_method) = CString::new(method) else {
+        return "{\"ok\":false,\"code\":\"INVALID_ARGUMENT\",\"message\":\"method contains NUL byte\"}".to_owned();
+    };
+    let normalized_params = if params_json.trim().is_empty() {
+        "{}"
     } else {
-        wulfperl::local_tags::query_tag_index(&root_path, query.trim(), max_facets)
+        params_json
     };
-    serde_json::to_string(&TagIndexResp {
-        ok: true,
-        root: summary.root,
-        indexed_entries: summary.indexed_entries,
-        total_files: summary.total_files,
-        unique_tags: summary.unique_tags,
-        source: summary.source,
-        has_fulltext: summary.has_fulltext,
-        facets: summary
-            .facets
-            .into_iter()
-            .map(|f| TagFacetDto {
-                raw: f.raw,
-                text: f.text,
-                short: f.short,
-                count: f.count,
-            })
-            .collect(),
-    })
-    .unwrap_or_else(|e| err_json("SERIALIZE_ERROR", &e.to_string()))
+    let Ok(c_params) = CString::new(normalized_params) else {
+        return "{\"ok\":false,\"code\":\"INVALID_ARGUMENT\",\"message\":\"params_json contains NUL byte\"}".to_owned();
+    };
+
+    // SAFETY: `c_method` and `c_params` are valid NUL-terminated strings; returned pointer is freed via `free_string`.
+    let raw = unsafe { (lib.dispatch_json)(c_method.as_ptr(), c_params.as_ptr()) };
+    if raw.is_null() {
+        return "{\"ok\":false,\"code\":\"NULL_RESPONSE\",\"message\":\"venire-wulfperl-ffi returned null\"}".to_owned();
+    }
+
+    // SAFETY: `raw` is a valid heap-allocated C string returned by `venire-wulfperl-ffi`.
+    let output = unsafe { CStr::from_ptr(raw) }.to_string_lossy().into_owned();
+    // SAFETY: Free the string using the exact matching allocator function from the same dylib.
+    unsafe { (lib.free_string)(raw) };
+    output
 }
 
-fn edit_tag_blocking(path: &str, tag: &str, add: bool) -> String {
-    let target = PathBuf::from(path);
-    if let Err(err) = wulfperl::local_tags::edit(&target, tag.trim(), add) {
-        return err_json("EDIT_TAG_FAILED", &err.to_string());
-    }
-    let tags = map_tags(&target, target.is_dir());
-    serde_json::to_string(&EditTagResp {
-        ok: true,
-        path: path.to_owned(),
-        tags,
-    })
-    .unwrap_or_else(|e| err_json("SERIALIZE_ERROR", &e.to_string()))
-}
-
-fn open_source_blocking(path: &str) -> String {
-    let target = PathBuf::from(path);
-    let source = match wulfperl::LocalSource::open(&target) {
-        Ok(src) => src,
-        Err(err) => return err_json("OPEN_SOURCE_FAILED", &err.to_string()),
-    };
-    let name = target
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or(path)
-        .to_owned();
-    let pages = source
-        .pages()
-        .iter()
-        .enumerate()
-        .map(|(index, p)| PageItemDto {
-            index,
-            name: p.name.clone(),
-            size: p.size,
-        })
-        .collect();
-    let tags = map_tags(&target, target.is_dir());
-    serde_json::to_string(&OpenSourceResp {
-        ok: true,
-        path: source.root().to_string_lossy().into_owned(),
-        name,
-        kind: source.kind().label().to_owned(),
-        page_count: source.len(),
-        total_bytes: source.total_bytes(),
-        pages,
-        tags,
-    })
-    .unwrap_or_else(|e| err_json("SERIALIZE_ERROR", &e.to_string()))
-}
-
-fn render_page_blocking(path: &str, page_index: u32, _max_width: u32) -> String {
-    let target = PathBuf::from(path);
-    let source = match wulfperl::LocalSource::open(&target) {
-        Ok(src) => src,
-        Err(err) => return err_json("OPEN_SOURCE_FAILED", &err.to_string()),
-    };
-    if source.is_empty() {
-        return err_json("EMPTY_SOURCE", "该来源不包含可阅读的图片页");
-    }
-    let idx = (page_index as usize).min(source.len().saturating_sub(1));
-    let page_entry = &source.pages()[idx];
-
-    // Direct zero-copy path for loose image files
-    if let wulfperl::Locator::MediaFile = page_entry.locator {
-        if is_direct_browser_image_ext(&target) {
-            let (width, height) = source.page_size(idx).unwrap_or((0, 0));
-            return serde_json::to_string(&RenderPageResp {
-                ok: true,
-                uri: to_file_uri(&target),
-                width,
-                height,
-                page_name: page_entry.name.clone(),
-                page_index: idx,
-                page_count: source.len(),
-            })
-            .unwrap_or_else(|e| err_json("SERIALIZE_ERROR", &e.to_string()));
-        }
-    } else if let wulfperl::Locator::FolderPath(rel) = &page_entry.locator {
-        let abs = target.join(rel);
-        if abs.is_file() && is_direct_browser_image_ext(&abs) {
-            let (width, height) = source.page_size(idx).unwrap_or((0, 0));
-            return serde_json::to_string(&RenderPageResp {
-                ok: true,
-                uri: to_file_uri(&abs),
-                width,
-                height,
-                page_name: page_entry.name.clone(),
-                page_index: idx,
-                page_count: source.len(),
-            })
-            .unwrap_or_else(|e| err_json("SERIALIZE_ERROR", &e.to_string()));
+fn json_escape(input: &str) -> String {
+    let mut out = String::with_capacity(input.len() + 2);
+    out.push('"');
+    for ch in input.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
         }
     }
-
-    // Archive / non-direct image: extract via Wulfperl and cache to local file
-    let bytes = match source.page_bytes(idx) {
-        Ok(b) => b,
-        Err(err) => return err_json("READ_PAGE_FAILED", &err.to_string()),
-    };
-    let (width, height) = wulfperl::probe_size(&bytes).unwrap_or((0, 0));
-    let ext = Path::new(&page_entry.name)
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(|e| e.to_ascii_lowercase())
-        .filter(|e| matches!(e.as_str(), "jpg" | "jpeg" | "png" | "webp" | "gif" | "bmp"))
-        .unwrap_or_else(|| "png".to_owned());
-
-    let mut hasher = Sha256::new();
-    hasher.update(path.as_bytes());
-    hasher.update(b"::");
-    hasher.update(page_entry.name.as_bytes());
-    hasher.update(page_entry.size.to_le_bytes());
-    let hash_hex = format!("{:x}", hasher.finalize());
-    let cache_file = cache_dir_path().join(format!("{}.{ext}", &hash_hex[..24]));
-
-    if !cache_file.is_file() {
-        if let Err(err) = fs::write(&cache_file, &bytes) {
-            return err_json("CACHE_WRITE_FAILED", &err.to_string());
-        }
-    }
-
-    serde_json::to_string(&RenderPageResp {
-        ok: true,
-        uri: to_file_uri(&cache_file),
-        width,
-        height,
-        page_name: page_entry.name.clone(),
-        page_index: idx,
-        page_count: source.len(),
-    })
-    .unwrap_or_else(|e| err_json("SERIALIZE_ERROR", &e.to_string()))
+    out.push('"');
+    out
 }
 
 #[cfg(test)]
@@ -517,25 +295,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reports_status_and_lists_available_roots() {
+    fn loads_precompiled_wulfperl_ffi_and_reports_status() {
         let status = WulfperlBridge::backend_status();
-        assert!(status.contains("\"available\":true"), "status={status}");
-        let roots = available_roots_blocking();
-        assert!(roots.contains("\"ok\":true"), "roots={roots}");
-        assert!(roots.contains("demo.cbz"), "expected demo.cbz in roots: {roots}");
-    }
-
-    #[test]
-    fn opens_and_renders_demo_cbz_pages() {
-        let demo = demo_archive_path().expect("demo.cbz fixture should exist");
-        let opened = open_source_blocking(&demo);
-        assert!(opened.contains("\"pageCount\":2"), "opened={opened}");
-        assert!(opened.contains("pages/001.png"), "opened={opened}");
-
-        let page0 = render_page_blocking(&demo, 0, 1280);
-        assert!(page0.contains("\"ok\":true"), "page0={page0}");
-        assert!(page0.contains("\"width\":128"), "page0={page0}");
-        assert!(page0.contains("\"height\":192"), "page0={page0}");
-        assert!(page0.contains("file://"), "page0={page0}");
+        assert!(
+            status.contains("\"available\":true"),
+            "expected libvenire_wulfperl_ffi.dylib to be loaded, got: {status}"
+        );
+        let roots = dispatch_blocking("available_roots", "{}");
+        assert!(roots.contains("demo.cbz"), "roots={roots}");
     }
 }
