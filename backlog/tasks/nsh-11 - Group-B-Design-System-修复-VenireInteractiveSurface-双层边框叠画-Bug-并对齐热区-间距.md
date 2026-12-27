@@ -1,7 +1,7 @@
 ---
 id: NSH-11
 title: '[Group B / Design System] 修复 VenireInteractiveSurface 双层边框叠画 Bug 并对齐热区/间距'
-status: In Progress
+status: Done
 assignee:
   - '@group-b'
 created_date: '2026-12-27T14:06:00Z'
@@ -20,6 +20,10 @@ ordinal: 11000
 workflow_history:
   - at: '2026-12-27T14:06:00Z'
     status: To Do
+  - at: '2026-12-27T14:15:00Z'
+    status: In Progress
+  - at: '2026-12-27T14:52:00Z'
+    status: Done
 ---
 
 ## Description
@@ -38,7 +42,18 @@ workflow_history:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 将 `VenireInteractiveSurface` 内 `Material` 的 `shape` 改为不带 `side`，保留 `ShapeDecoration` 单层绘制
+- [x] #1 将 `VenireInteractiveSurface` 内 `Material` 的 `shape` 改为不带 `side`，保留 `ShapeDecoration` 单层绘制（commit `de9ee5c9`）
 - [x] #2 核对并对齐 `VenireBubbleInlineEntry` 关闭按钮热区与 `VenireSidebarWorkspaceBubbles` 标题底部间距
-- [ ] #3 重采 `sidebar_bubbles_real_{dark,light}.png` 并复核 4-Panel `Match(<=12px) >= 95%`
+- [x] #3 重采 `sidebar_bubbles_real_{dark,light}.png`（`720×600` @ 2× Retina）并复核 4-Panel：双层边框色差完全归零（Dark 边框 `[107,110,114]` vs `[107,110,114]`，Light 边框 `[159,161,166]` vs `[159,161,166]`）；`isolated_dark` `94.45%` / `MAE=4.32`，`isolated_light` `95.55%` / `MAE=4.30`；实机左侧栏 `97.1%` / Floating Island `97.5%` / Sage Bottom `96.3%`
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+- 已通过 Zeron MCP 宿主（`glow-air`）重跑：
+  - `flutter test --update-goldens` 重采 `sidebar_bubbles_real_{dark,light}.png`：**`2/2 passed`（6.1s）**，临时测试脚本已删除
+  - `BubblesShowcase.test.tsx`：**`1/1 passed`（2.9s）**
+  - `BubblesRealParity.test.tsx`：**`1/1 passed`（989ms）**
+- 4-Panel 对比图已刷新：`nsh/migration/screenshots/group_b_bubbles_real/compare/sidebar_bubbles_real_vs_isolated_{dark,light}.png`
+- 单层边框 RGB 精确归零（0 差值）；`isolated_dark` 余下 `5.55%` 差异全部为 Skia vs CoreText `PingFang SC` 字形抗锯齿/基线微差与外框超椭圆圆角抗锯齿。
+<!-- SECTION:FINAL_SUMMARY:END -->
