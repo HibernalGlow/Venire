@@ -9,7 +9,8 @@
  *   resolution readout, and Skwir tag editor).
  */
 
-import { Image, Scroll, signal, Text, TextInput, View } from "nsh";
+import { Image, Scroll, signal, Text, View } from "nsh";
+import { Input } from "nsh/base";
 import { VenireGlyph } from "../packages/venire-ui/src/components/icons/VenireGlyph";
 import {
   editLocalTag,
@@ -464,14 +465,14 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
             <View class="flex-1 w-full flex-row items-center justify-center gap-[8px]">
               <Image
                 src={page1.uri}
-                resizeMode="contain"
                 class="flex-1 h-full rounded-[8px]"
+                style={{ objectFit: "contain" }}
               />
               {page2 ? (
                 <Image
                   src={page2.uri}
-                  resizeMode="contain"
                   class="flex-1 h-full rounded-[8px]"
+                  style={{ objectFit: "contain" }}
                 />
               ) : null}
             </View>
@@ -530,10 +531,10 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
                 </Text>
               </View>
             ))}
-            <TextInput
+            <Input
               value={newTagDraft()}
-              onChangeText={(v) => newTagDraft.set(v)}
-              onSubmitEditing={handleAddTag}
+              onChange={(e) => newTagDraft.set(e.value)}
+              onSubmit={handleAddTag}
               placeholder="新增本地标签…"
               class="h-[26px] w-[140px] px-[8px] rounded-[7px] text-[11px]"
               style={{
@@ -645,9 +646,9 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
           class="px-[14px] py-[8px] flex-row items-center justify-between gap-[10px]"
           style={{ borderBottomWidth: 1, borderColor: borderColor() }}
         >
-          <TextInput
+          <Input
             value={searchQuery()}
-            onChangeText={(v) => searchQuery.set(v)}
+            onChange={(e) => searchQuery.set(e.value)}
             placeholder="过滤文件名或 Skwir 标签…"
             class="flex-1 h-[32px] px-[10px] rounded-[9px] text-[12px]"
             style={{ backgroundColor: cardBg(), color: textPrimary() }}
@@ -704,8 +705,8 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
                         {item.previewUri ? (
                           <Image
                             src={item.previewUri}
-                            resizeMode="cover"
                             class="w-full h-full"
+                            style={{ objectFit: "cover" }}
                           />
                         ) : (
                           <VenireGlyph
