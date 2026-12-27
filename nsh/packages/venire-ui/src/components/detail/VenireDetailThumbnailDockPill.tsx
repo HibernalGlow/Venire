@@ -8,7 +8,7 @@
  * - `36x36` circular `active+1 / total` badge in `primaryContainer`
  */
 
-import { Image, Text, View } from "nsh";
+import { Image, Text, View, type ImageAsset } from "nsh";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { DetailGlyph } from "./DetailGlyph";
 import {
@@ -21,7 +21,7 @@ export interface VenireDetailThumbnailDockPillProps {
   readonly pageCount: number;
   readonly activePage: () => number;
   readonly pageColors?: readonly string[];
-  readonly pageImages?: readonly string[];
+  readonly pageImages?: readonly (string | ImageAsset | undefined)[];
   readonly isDark: () => boolean;
   readonly themeMode?: () => VenireThemeMode;
   readonly onSelectPage: (index: number) => void;

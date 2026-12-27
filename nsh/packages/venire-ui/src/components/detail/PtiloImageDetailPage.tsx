@@ -292,7 +292,7 @@ export function PtiloImageDetailPage(props: PtiloImageDetailPageProps) {
             <View class="mt-[10px] flex-row gap-[8px]">
               {[
                 { label: "浏览", value: formatCompactCount(artwork.views) },
-                { label: "点赞", value: formatCompactCount(artwork.likes) },
+                { label: "点赞", value: artwork.likes !== undefined ? formatCompactCount(artwork.likes) : "—" },
                 { label: "收藏", value: formatCompactCount(artwork.bookmarks) },
                 { label: "日期", value: artwork.publishDate },
               ].map((stat) => (

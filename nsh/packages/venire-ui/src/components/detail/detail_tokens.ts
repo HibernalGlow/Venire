@@ -399,7 +399,7 @@ export interface PtiloArtworkDetailData {
   readonly artistInitial: string;
   readonly artistAccentHex?: string;
   readonly pageCount: number;
-  readonly likes: number;
+  readonly likes?: number;
   readonly bookmarks: number;
   readonly views: number;
   readonly resolution: string;
@@ -411,7 +411,7 @@ export interface PtiloArtworkDetailData {
   readonly tags: readonly DetailTagItem[];
   readonly comments?: readonly DetailCommentItem[];
   readonly pageColors?: readonly string[];
-  readonly pageImages?: readonly string[];
+  readonly pageImages?: readonly (string | import("nsh").ImageAsset | undefined)[];
 }
 
 export const DETAIL_THUMBNAIL_FALLBACK_TINTS = [
