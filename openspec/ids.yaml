@@ -2123,3 +2123,27 @@ entries:
       - nsh/spikes/reader-gpu/README.md
       - nsh/spikes/reader-gpu/ext/reader-gpu-spike-native/src/lib.rs
     note: NSH GPU view 与真实 CBZ 的端到端测试正在建立，GPUI/原生宿主互操作仍单独验收。
+
+  - id: contract.ptilo_nsh_ast_mapping
+    capability: ptilo-nsh-mapping
+    requirement: Ptilo 结构与后端调用可追踪
+    design: null
+    owner: ptilo
+    status: unknown
+    sources:
+      - openspec/changes/migrate-ptilo-flutter-to-nsh-ast/specs/ptilo-nsh-mapping/spec.md
+      - nsh/migration/ptilo_ast/scan.dart
+      - nsh/migration/ptilo_ast/codegen.dart
+      - nsh/migration/ptilo_ast/paths.dart
+      - nsh/migration/ptilo_ast/check_targets.py
+      - nsh/migration/ptilo_ast/emit.dart
+      - nsh/migration/ptilo_ast/bulk_emit.py
+      - nsh/migration/ptilo_ast/rpc/App.test.tsx
+      - nsh/migration/ptilo_ast/mirror/App.test.tsx
+      - nsh/migration/ptilo_ast/ui/App.test.tsx
+      - nsh/workbench/src/ptilo/search.gen.ts
+      - nsh/migration/ptilo_ast/preview/ext/ptilo-ast-native/src/lib.rs
+      - vendor/ptilo/flutter/lib/features/settings/ptilo_tag_dictionary_settings_section.dart
+      - bridges/ptilo_bridge/lib/src/ptilo_core_client_dictionary_ext.dart
+      - vendor/ptilo/rust/bindings/ptilo-frb/src/api.rs
+    note: 正式功能目录已有结构映射，部分组件和 Rust 调用通过定向测试。整页行为、专用接口和视觉验收仍待完成。
