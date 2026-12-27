@@ -1,0 +1,97 @@
+{
+  "file": "vendor/ptilo/flutter/lib/features/settings/ptilo_cards_setting_controls.dart",
+  "sha256": "5c42ab5531042d9ae20f5c008f776b779255e35823fabb393ca3939d2c8c92f3",
+  "className": "PtiloCornerRadiusGlyph",
+  "definitions": [
+    {
+      "owner": "PtiloCornerRadiusGlyph",
+      "line": 780,
+      "column": 1,
+      "start": 26465,
+      "end": 27346,
+      "symbol": "package:ptilo_flutter/features/settings/ptilo_cards_setting_controls.dart#PtiloCornerRadiusGlyph",
+      "name": "PtiloCornerRadiusGlyph",
+      "base": "StatelessWidget"
+    },
+    {
+      "owner": "PtiloCornerRadiusGlyph.build",
+      "line": 791,
+      "column": 3,
+      "start": 26688,
+      "end": 27344,
+      "symbol": "package:ptilo_flutter/features/settings/ptilo_cards_setting_controls.dart#PtiloCornerRadiusGlyph#build",
+      "name": "build",
+      "params": "(BuildContext context)",
+      "returns": "Widget"
+    }
+  ],
+  "state": [
+    {
+      "owner": "PtiloCornerRadiusGlyph",
+      "line": 788,
+      "column": 13,
+      "start": 26653,
+      "end": 26661,
+      "name": "radiusDp",
+      "type": "int",
+      "init": null
+    },
+    {
+      "owner": "PtiloCornerRadiusGlyph",
+      "line": 789,
+      "column": 16,
+      "start": 26678,
+      "end": 26683,
+      "name": "color",
+      "type": "Color?",
+      "init": null
+    }
+  ],
+  "nodes": [
+    {
+      "owner": "PtiloCornerRadiusGlyph.build",
+      "line": 795,
+      "column": 12,
+      "start": 26867,
+      "end": 27339,
+      "id": "PtiloCornerRadiusGlyph.build/root:AnimatedContainer[0]",
+      "parent": null,
+      "slot": "root",
+      "kind": "AnimatedContainer",
+      "symbol": "package:flutter/src/widgets/implicit_animations.dart#AnimatedContainer#new",
+      "library": "package:flutter/src/widgets/implicit_animations.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "duration",
+          "type": "Duration",
+          "start": 26902,
+          "end": 26929,
+          "expr": "VenireMotion.defaultEffects"
+        },
+        {
+          "key": "width",
+          "type": "double?",
+          "start": 26944,
+          "end": 26946,
+          "constant": "15",
+          "expr": "15"
+        },
+        {
+          "key": "height",
+          "type": "double?",
+          "start": 26962,
+          "end": 26964,
+          "constant": "15",
+          "expr": "15"
+        },
+        {
+          "key": "decoration",
+          "type": "Decoration?",
+          "start": 26984,
+          "end": 27332
+        }
+      ]
+    }
+  ]
+}

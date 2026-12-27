@@ -1,0 +1,223 @@
+{
+  "file": "vendor/ptilo/flutter/lib/features/settings/ptilo_sync_backup_sections.dart",
+  "sha256": "d4c7cb7bd46225d49ec66a66dad74c57788c9fc0feb9cee13efecb6d2d59901b",
+  "className": "PtiloSyncSectionHeading",
+  "definitions": [
+    {
+      "owner": "PtiloSyncSectionHeading",
+      "line": 10,
+      "column": 1,
+      "start": 280,
+      "end": 1107,
+      "symbol": "package:ptilo_flutter/features/settings/ptilo_sync_backup_sections.dart#PtiloSyncSectionHeading",
+      "name": "PtiloSyncSectionHeading",
+      "base": "StatelessWidget"
+    },
+    {
+      "owner": "PtiloSyncSectionHeading.build",
+      "line": 21,
+      "column": 3,
+      "start": 504,
+      "end": 1105,
+      "symbol": "package:ptilo_flutter/features/settings/ptilo_sync_backup_sections.dart#PtiloSyncSectionHeading#build",
+      "name": "build",
+      "params": "(BuildContext context)",
+      "returns": "Widget"
+    }
+  ],
+  "state": [
+    {
+      "owner": "PtiloSyncSectionHeading",
+      "line": 18,
+      "column": 18,
+      "start": 473,
+      "end": 477,
+      "name": "icon",
+      "type": "IconData",
+      "init": null
+    },
+    {
+      "owner": "PtiloSyncSectionHeading",
+      "line": 19,
+      "column": 16,
+      "start": 494,
+      "end": 499,
+      "name": "title",
+      "type": "String",
+      "init": null
+    }
+  ],
+  "nodes": [
+    {
+      "owner": "PtiloSyncSectionHeading.build",
+      "line": 24,
+      "column": 12,
+      "start": 614,
+      "end": 1100,
+      "id": "PtiloSyncSectionHeading.build/root:Padding[0]",
+      "parent": null,
+      "slot": "root",
+      "kind": "Padding",
+      "symbol": "package:flutter/src/widgets/basic.dart#Padding#new",
+      "library": "package:flutter/src/widgets/basic.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "padding",
+          "type": "EdgeInsetsGeometry",
+          "start": 638,
+          "end": 679,
+          "expr": "const EdgeInsets.only(left: 4, bottom: 8)"
+        },
+        {
+          "key": "child",
+          "type": "Widget?",
+          "start": 694,
+          "end": 1093
+        }
+      ]
+    },
+    {
+      "owner": "PtiloSyncSectionHeading.build",
+      "line": 26,
+      "column": 14,
+      "start": 694,
+      "end": 1093,
+      "id": "PtiloSyncSectionHeading.build/root:Padding[0]/child:Row[0]",
+      "parent": "PtiloSyncSectionHeading.build/root:Padding[0]",
+      "slot": "child",
+      "kind": "Row",
+      "symbol": "package:flutter/src/widgets/basic.dart#Row#new",
+      "library": "package:flutter/src/widgets/basic.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "children",
+          "type": "List<Widget>",
+          "start": 717,
+          "end": 1084,
+          "directList": [
+            729,
+            812,
+            848
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "PtiloSyncSectionHeading.build",
+      "line": 28,
+      "column": 11,
+      "start": 729,
+      "end": 800,
+      "id": "PtiloSyncSectionHeading.build/root:Padding[0]/child:Row[0]/children:VenireAutoGlyphIcon.fromIconData[0]",
+      "parent": "PtiloSyncSectionHeading.build/root:Padding[0]/child:Row[0]",
+      "slot": "children",
+      "kind": "VenireAutoGlyphIcon.fromIconData",
+      "symbol": "package:venire_design_system/src/icons/venire_glyph_resolver.dart#VenireAutoGlyphIcon#fromIconData",
+      "library": "package:venire_design_system/src/icons/venire_glyph_resolver.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "iconData",
+          "type": "IconData?",
+          "start": 762,
+          "end": 766,
+          "expr": "icon"
+        },
+        {
+          "key": "size",
+          "type": "double?",
+          "start": 774,
+          "end": 776,
+          "constant": "18",
+          "expr": "18"
+        },
+        {
+          "key": "color",
+          "type": "Color?",
+          "start": 785,
+          "end": 799,
+          "expr": "scheme.primary"
+        }
+      ]
+    },
+    {
+      "owner": "PtiloSyncSectionHeading.build",
+      "line": 29,
+      "column": 11,
+      "start": 812,
+      "end": 836,
+      "id": "PtiloSyncSectionHeading.build/root:Padding[0]/child:Row[0]/children:SizedBox[0]",
+      "parent": "PtiloSyncSectionHeading.build/root:Padding[0]/child:Row[0]",
+      "slot": "children",
+      "kind": "SizedBox",
+      "symbol": "package:flutter/src/widgets/basic.dart#SizedBox#new",
+      "library": "package:flutter/src/widgets/basic.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "width",
+          "type": "double?",
+          "start": 834,
+          "end": 835,
+          "constant": "8",
+          "expr": "8"
+        }
+      ]
+    },
+    {
+      "owner": "PtiloSyncSectionHeading.build",
+      "line": 30,
+      "column": 11,
+      "start": 848,
+      "end": 1073,
+      "id": "PtiloSyncSectionHeading.build/root:Padding[0]/child:Row[0]/children:Expanded[0]",
+      "parent": "PtiloSyncSectionHeading.build/root:Padding[0]/child:Row[0]",
+      "slot": "children",
+      "kind": "Expanded",
+      "symbol": "package:flutter/src/widgets/basic.dart#Expanded#new",
+      "library": "package:flutter/src/widgets/basic.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "child",
+          "type": "Widget",
+          "start": 877,
+          "end": 1060,
+          "expr": "Text(\n              title,\n              style: Theme.of(context).textTheme.titleMedium\n                  ?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800),\n            )"
+        }
+      ]
+    },
+    {
+      "owner": "PtiloSyncSectionHeading.build",
+      "line": 31,
+      "column": 20,
+      "start": 877,
+      "end": 1060,
+      "id": "PtiloSyncSectionHeading.build/root:Padding[0]/child:Row[0]/children:Expanded[0]/child:Text[0]",
+      "parent": "PtiloSyncSectionHeading.build/root:Padding[0]/child:Row[0]/children:Expanded[0]",
+      "slot": "child",
+      "kind": "Text",
+      "symbol": "package:flutter/src/widgets/text.dart#Text#new",
+      "library": "package:flutter/src/widgets/text.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "data",
+          "type": "String",
+          "start": 897,
+          "end": 902,
+          "expr": "title"
+        },
+        {
+          "key": "style",
+          "type": "TextStyle?",
+          "start": 925,
+          "end": 1045,
+          "expr": "Theme.of(context).textTheme.titleMedium\n                  ?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800)"
+        }
+      ]
+    }
+  ]
+}

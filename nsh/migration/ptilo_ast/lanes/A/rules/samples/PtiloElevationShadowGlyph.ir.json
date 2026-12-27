@@ -1,0 +1,282 @@
+{
+  "file": "vendor/ptilo/flutter/lib/features/settings/ptilo_cards_setting_controls.dart",
+  "sha256": "5c42ab5531042d9ae20f5c008f776b779255e35823fabb393ca3939d2c8c92f3",
+  "className": "PtiloElevationShadowGlyph",
+  "definitions": [
+    {
+      "owner": "PtiloElevationShadowGlyph",
+      "line": 843,
+      "column": 1,
+      "start": 28087,
+      "end": 29526,
+      "symbol": "package:ptilo_flutter/features/settings/ptilo_cards_setting_controls.dart#PtiloElevationShadowGlyph",
+      "name": "PtiloElevationShadowGlyph",
+      "base": "StatelessWidget"
+    },
+    {
+      "owner": "PtiloElevationShadowGlyph.build",
+      "line": 854,
+      "column": 3,
+      "start": 28324,
+      "end": 29524,
+      "symbol": "package:ptilo_flutter/features/settings/ptilo_cards_setting_controls.dart#PtiloElevationShadowGlyph#build",
+      "name": "build",
+      "params": "(BuildContext context)",
+      "returns": "Widget"
+    }
+  ],
+  "state": [
+    {
+      "owner": "PtiloElevationShadowGlyph",
+      "line": 851,
+      "column": 13,
+      "start": 28286,
+      "end": 28297,
+      "name": "elevationDp",
+      "type": "int",
+      "init": null
+    },
+    {
+      "owner": "PtiloElevationShadowGlyph",
+      "line": 852,
+      "column": 16,
+      "start": 28314,
+      "end": 28319,
+      "name": "color",
+      "type": "Color?",
+      "init": null
+    }
+  ],
+  "nodes": [
+    {
+      "owner": "PtiloElevationShadowGlyph.build",
+      "line": 858,
+      "column": 12,
+      "start": 28509,
+      "end": 29519,
+      "id": "PtiloElevationShadowGlyph.build/root:SizedBox[0]",
+      "parent": null,
+      "slot": "root",
+      "kind": "SizedBox",
+      "symbol": "package:flutter/src/widgets/basic.dart#SizedBox#new",
+      "library": "package:flutter/src/widgets/basic.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "width",
+          "type": "double?",
+          "start": 28532,
+          "end": 28534,
+          "constant": "16",
+          "expr": "16"
+        },
+        {
+          "key": "height",
+          "type": "double?",
+          "start": 28550,
+          "end": 28552,
+          "constant": "16",
+          "expr": "16"
+        },
+        {
+          "key": "child",
+          "type": "Widget?",
+          "start": 28567,
+          "end": 29512
+        }
+      ]
+    },
+    {
+      "owner": "PtiloElevationShadowGlyph.build",
+      "line": 861,
+      "column": 14,
+      "start": 28567,
+      "end": 29512,
+      "id": "PtiloElevationShadowGlyph.build/root:SizedBox[0]/child:Stack[0]",
+      "parent": "PtiloElevationShadowGlyph.build/root:SizedBox[0]",
+      "slot": "child",
+      "kind": "Stack",
+      "symbol": "package:flutter/src/widgets/basic.dart#Stack#new",
+      "library": "package:flutter/src/widgets/basic.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "clipBehavior",
+          "type": "Clip",
+          "start": 28596,
+          "end": 28605,
+          "expr": "Clip.none"
+        },
+        {
+          "key": "children",
+          "type": "List<Widget>",
+          "start": 28625,
+          "end": 29503,
+          "directList": [
+            28637,
+            29110
+          ]
+        }
+      ]
+    },
+    {
+      "owner": "PtiloElevationShadowGlyph.build",
+      "line": 864,
+      "column": 11,
+      "start": 28637,
+      "end": 29098,
+      "id": "PtiloElevationShadowGlyph.build/root:SizedBox[0]/child:Stack[0]/children:AnimatedPositioned[0]",
+      "parent": "PtiloElevationShadowGlyph.build/root:SizedBox[0]/child:Stack[0]",
+      "slot": "children",
+      "kind": "AnimatedPositioned",
+      "symbol": "package:flutter/src/widgets/implicit_animations.dart#AnimatedPositioned#new",
+      "library": "package:flutter/src/widgets/implicit_animations.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "duration",
+          "type": "Duration",
+          "start": 28679,
+          "end": 28706,
+          "expr": "VenireMotion.defaultEffects"
+        },
+        {
+          "key": "left",
+          "type": "double?",
+          "start": 28726,
+          "end": 28735,
+          "expr": "2 + shift"
+        },
+        {
+          "key": "top",
+          "type": "double?",
+          "start": 28754,
+          "end": 28763,
+          "expr": "2 + shift"
+        },
+        {
+          "key": "child",
+          "type": "Widget",
+          "start": 28784,
+          "end": 29085
+        }
+      ]
+    },
+    {
+      "owner": "PtiloElevationShadowGlyph.build",
+      "line": 868,
+      "column": 20,
+      "start": 28784,
+      "end": 29085,
+      "id": "PtiloElevationShadowGlyph.build/root:SizedBox[0]/child:Stack[0]/children:AnimatedPositioned[0]/child:Container[0]",
+      "parent": "PtiloElevationShadowGlyph.build/root:SizedBox[0]/child:Stack[0]/children:AnimatedPositioned[0]",
+      "slot": "child",
+      "kind": "Container",
+      "symbol": "package:flutter/src/widgets/container.dart#Container#new",
+      "library": "package:flutter/src/widgets/container.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "width",
+          "type": "double?",
+          "start": 28816,
+          "end": 28818,
+          "constant": "10",
+          "expr": "10"
+        },
+        {
+          "key": "height",
+          "type": "double?",
+          "start": 28842,
+          "end": 28844,
+          "constant": "10",
+          "expr": "10"
+        },
+        {
+          "key": "decoration",
+          "type": "Decoration?",
+          "start": 28872,
+          "end": 29070,
+          "expr": "BoxDecoration(\n                color: c.withValues(\n                  alpha: elevationDp > 0 ? 0.34 : 0.10,\n                ),\n                borderRadius: BorderRadius.circular(3),\n              )"
+        }
+      ]
+    },
+    {
+      "owner": "PtiloElevationShadowGlyph.build",
+      "line": 879,
+      "column": 11,
+      "start": 29110,
+      "end": 29492,
+      "id": "PtiloElevationShadowGlyph.build/root:SizedBox[0]/child:Stack[0]/children:Positioned[0]",
+      "parent": "PtiloElevationShadowGlyph.build/root:SizedBox[0]/child:Stack[0]",
+      "slot": "children",
+      "kind": "Positioned",
+      "symbol": "package:flutter/src/widgets/basic.dart#Positioned#new",
+      "library": "package:flutter/src/widgets/basic.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "left",
+          "type": "double?",
+          "start": 29140,
+          "end": 29141,
+          "constant": "1",
+          "expr": "1"
+        },
+        {
+          "key": "top",
+          "type": "double?",
+          "start": 29160,
+          "end": 29161,
+          "constant": "1",
+          "expr": "1"
+        },
+        {
+          "key": "child",
+          "type": "Widget",
+          "start": 29182,
+          "end": 29479
+        }
+      ]
+    },
+    {
+      "owner": "PtiloElevationShadowGlyph.build",
+      "line": 882,
+      "column": 20,
+      "start": 29182,
+      "end": 29479,
+      "id": "PtiloElevationShadowGlyph.build/root:SizedBox[0]/child:Stack[0]/children:Positioned[0]/child:Container[0]",
+      "parent": "PtiloElevationShadowGlyph.build/root:SizedBox[0]/child:Stack[0]/children:Positioned[0]",
+      "slot": "child",
+      "kind": "Container",
+      "symbol": "package:flutter/src/widgets/container.dart#Container#new",
+      "library": "package:flutter/src/widgets/container.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "width",
+          "type": "double?",
+          "start": 29214,
+          "end": 29216,
+          "constant": "10",
+          "expr": "10"
+        },
+        {
+          "key": "height",
+          "type": "double?",
+          "start": 29240,
+          "end": 29242,
+          "constant": "10",
+          "expr": "10"
+        },
+        {
+          "key": "decoration",
+          "type": "Decoration?",
+          "start": 29270,
+          "end": 29464,
+          "expr": "BoxDecoration(\n                color: c.withValues(alpha: 0.22),\n                borderRadius: BorderRadius.circular(3),\n                border: Border.all(color: c, width: 1.4),\n              )"
+        }
+      ]
+    }
+  ]
+}

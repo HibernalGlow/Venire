@@ -1,0 +1,98 @@
+{
+  "file": "vendor/ptilo/flutter/lib/features/settings/ptilo_cards_setting_controls.dart",
+  "sha256": "5c42ab5531042d9ae20f5c008f776b779255e35823fabb393ca3939d2c8c92f3",
+  "className": "PtiloBorderStrokeGlyph",
+  "definitions": [
+    {
+      "owner": "PtiloBorderStrokeGlyph",
+      "line": 813,
+      "column": 1,
+      "start": 27348,
+      "end": 28085,
+      "symbol": "package:ptilo_flutter/features/settings/ptilo_cards_setting_controls.dart#PtiloBorderStrokeGlyph",
+      "name": "PtiloBorderStrokeGlyph",
+      "base": "StatelessWidget"
+    },
+    {
+      "owner": "PtiloBorderStrokeGlyph.build",
+      "line": 824,
+      "column": 3,
+      "start": 27573,
+      "end": 28083,
+      "symbol": "package:ptilo_flutter/features/settings/ptilo_cards_setting_controls.dart#PtiloBorderStrokeGlyph#build",
+      "name": "build",
+      "params": "(BuildContext context)",
+      "returns": "Widget"
+    }
+  ],
+  "state": [
+    {
+      "owner": "PtiloBorderStrokeGlyph",
+      "line": 821,
+      "column": 13,
+      "start": 27538,
+      "end": 27546,
+      "name": "borderDp",
+      "type": "int",
+      "init": null
+    },
+    {
+      "owner": "PtiloBorderStrokeGlyph",
+      "line": 822,
+      "column": 16,
+      "start": 27563,
+      "end": 27568,
+      "name": "color",
+      "type": "Color?",
+      "init": null
+    }
+  ],
+  "nodes": [
+    {
+      "owner": "PtiloBorderStrokeGlyph.build",
+      "line": 828,
+      "column": 12,
+      "start": 27757,
+      "end": 28078,
+      "id": "PtiloBorderStrokeGlyph.build/root:AnimatedContainer[0]",
+      "parent": null,
+      "slot": "root",
+      "kind": "AnimatedContainer",
+      "symbol": "package:flutter/src/widgets/implicit_animations.dart#AnimatedContainer#new",
+      "library": "package:flutter/src/widgets/implicit_animations.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "duration",
+          "type": "Duration",
+          "start": 27792,
+          "end": 27819,
+          "expr": "VenireMotion.defaultEffects"
+        },
+        {
+          "key": "width",
+          "type": "double?",
+          "start": 27834,
+          "end": 27836,
+          "constant": "15",
+          "expr": "15"
+        },
+        {
+          "key": "height",
+          "type": "double?",
+          "start": 27852,
+          "end": 27854,
+          "constant": "15",
+          "expr": "15"
+        },
+        {
+          "key": "decoration",
+          "type": "Decoration?",
+          "start": 27874,
+          "end": 28071,
+          "expr": "BoxDecoration(\n        borderRadius: BorderRadius.circular(4),\n        border: Border.all(\n          color: borderDp > 0 ? c : c.withValues(alpha: 0.45),\n          width: stroke,\n        ),\n      )"
+        }
+      ]
+    }
+  ]
+}

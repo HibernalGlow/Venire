@@ -1,0 +1,281 @@
+{
+  "file": "vendor/ptilo/flutter/lib/features/settings/ptilo_settings_sections.dart",
+  "sha256": "809b58ffa006ff2cdf8ba35aeff21b0bf3ea31ad9f5c41effd3159e70fdd5f02",
+  "className": "PtiloSettingsSectionHeading",
+  "definitions": [
+    {
+      "owner": "PtiloSettingsSectionHeading",
+      "line": 444,
+      "column": 1,
+      "start": 16004,
+      "end": 17349,
+      "symbol": "package:ptilo_flutter/features/settings/ptilo_settings_sections.dart#PtiloSettingsSectionHeading",
+      "name": "PtiloSettingsSectionHeading",
+      "base": "StatelessWidget"
+    },
+    {
+      "owner": "PtiloSettingsSectionHeading.build",
+      "line": 457,
+      "column": 3,
+      "start": 16310,
+      "end": 17347,
+      "symbol": "package:ptilo_flutter/features/settings/ptilo_settings_sections.dart#PtiloSettingsSectionHeading#build",
+      "name": "build",
+      "params": "(BuildContext context)",
+      "returns": "Widget"
+    }
+  ],
+  "state": [
+    {
+      "owner": "PtiloSettingsSectionHeading",
+      "line": 453,
+      "column": 16,
+      "start": 16248,
+      "end": 16253,
+      "name": "title",
+      "type": "String",
+      "init": null
+    },
+    {
+      "owner": "PtiloSettingsSectionHeading",
+      "line": 454,
+      "column": 17,
+      "start": 16271,
+      "end": 16279,
+      "name": "subtitle",
+      "type": "String?",
+      "init": null
+    },
+    {
+      "owner": "PtiloSettingsSectionHeading",
+      "line": 455,
+      "column": 17,
+      "start": 16297,
+      "end": 16305,
+      "name": "trailing",
+      "type": "Widget?",
+      "init": null
+    }
+  ],
+  "nodes": [
+    {
+      "owner": "PtiloSettingsSectionHeading.build",
+      "line": 460,
+      "column": 12,
+      "start": 16420,
+      "end": 17342,
+      "id": "PtiloSettingsSectionHeading.build/root:Padding[0]",
+      "parent": null,
+      "slot": "root",
+      "kind": "Padding",
+      "symbol": "package:flutter/src/widgets/basic.dart#Padding#new",
+      "library": "package:flutter/src/widgets/basic.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "padding",
+          "type": "EdgeInsetsGeometry",
+          "start": 16444,
+          "end": 16481,
+          "expr": "const EdgeInsets.fromLTRB(4, 6, 4, 8)"
+        },
+        {
+          "key": "child",
+          "type": "Widget?",
+          "start": 16496,
+          "end": 17335
+        }
+      ]
+    },
+    {
+      "owner": "PtiloSettingsSectionHeading.build",
+      "line": 462,
+      "column": 14,
+      "start": 16496,
+      "end": 17335,
+      "id": "PtiloSettingsSectionHeading.build/root:Padding[0]/child:Column[0]",
+      "parent": "PtiloSettingsSectionHeading.build/root:Padding[0]",
+      "slot": "child",
+      "kind": "Column",
+      "symbol": "package:flutter/src/widgets/basic.dart#Column#new",
+      "library": "package:flutter/src/widgets/basic.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "crossAxisAlignment",
+          "type": "CrossAxisAlignment",
+          "start": 16532,
+          "end": 16556,
+          "expr": "CrossAxisAlignment.start"
+        },
+        {
+          "key": "children",
+          "type": "List<Widget>",
+          "start": 16576,
+          "end": 17326
+        }
+      ]
+    },
+    {
+      "owner": "PtiloSettingsSectionHeading.build",
+      "line": 465,
+      "column": 11,
+      "start": 16588,
+      "end": 17023,
+      "id": "PtiloSettingsSectionHeading.build/root:Padding[0]/child:Column[0]/children:Row[0]",
+      "parent": "PtiloSettingsSectionHeading.build/root:Padding[0]/child:Column[0]",
+      "slot": "children",
+      "kind": "Row",
+      "symbol": "package:flutter/src/widgets/basic.dart#Row#new",
+      "library": "package:flutter/src/widgets/basic.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "children",
+          "type": "List<Widget>",
+          "start": 16615,
+          "end": 17010
+        }
+      ]
+    },
+    {
+      "owner": "PtiloSettingsSectionHeading.build",
+      "line": 467,
+      "column": 15,
+      "start": 16631,
+      "end": 16917,
+      "id": "PtiloSettingsSectionHeading.build/root:Padding[0]/child:Column[0]/children:Row[0]/children:Expanded[0]",
+      "parent": "PtiloSettingsSectionHeading.build/root:Padding[0]/child:Column[0]/children:Row[0]",
+      "slot": "children",
+      "kind": "Expanded",
+      "symbol": "package:flutter/src/widgets/basic.dart#Expanded#new",
+      "library": "package:flutter/src/widgets/basic.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "child",
+          "type": "Widget",
+          "start": 16664,
+          "end": 16900
+        }
+      ]
+    },
+    {
+      "owner": "PtiloSettingsSectionHeading.build",
+      "line": 468,
+      "column": 24,
+      "start": 16664,
+      "end": 16900,
+      "id": "PtiloSettingsSectionHeading.build/root:Padding[0]/child:Column[0]/children:Row[0]/children:Expanded[0]/child:Text[0]",
+      "parent": "PtiloSettingsSectionHeading.build/root:Padding[0]/child:Column[0]/children:Row[0]/children:Expanded[0]",
+      "slot": "child",
+      "kind": "Text",
+      "symbol": "package:flutter/src/widgets/text.dart#Text#new",
+      "library": "package:flutter/src/widgets/text.dart",
+      "guards": [],
+      "args": [
+        {
+          "key": "data",
+          "type": "String",
+          "start": 16688,
+          "end": 16693,
+          "expr": "title"
+        },
+        {
+          "key": "style",
+          "type": "TextStyle?",
+          "start": 16720,
+          "end": 16881,
+          "expr": "Theme.of(context).textTheme.titleSmall?.copyWith(\n                    color: scheme.primary,\n                    fontWeight: FontWeight.w800,\n                  )"
+        }
+      ]
+    },
+    {
+      "owner": "PtiloSettingsSectionHeading.build",
+      "line": 476,
+      "column": 41,
+      "start": 16959,
+      "end": 16983,
+      "id": "PtiloSettingsSectionHeading.build/root:Padding[0]/child:Column[0]/children:Row[0]/children:SizedBox[0]",
+      "parent": "PtiloSettingsSectionHeading.build/root:Padding[0]/child:Column[0]/children:Row[0]",
+      "slot": "children",
+      "kind": "SizedBox",
+      "symbol": "package:flutter/src/widgets/basic.dart#SizedBox#new",
+      "library": "package:flutter/src/widgets/basic.dart",
+      "guards": [
+        "if trailing != null",
+        "spread"
+      ],
+      "args": [
+        {
+          "key": "width",
+          "type": "double?",
+          "start": 16981,
+          "end": 16982,
+          "constant": "8",
+          "expr": "8"
+        }
+      ]
+    },
+    {
+      "owner": "PtiloSettingsSectionHeading.build",
+      "line": 480,
+      "column": 13,
+      "start": 17098,
+      "end": 17123,
+      "id": "PtiloSettingsSectionHeading.build/root:Padding[0]/child:Column[0]/children:SizedBox[0]",
+      "parent": "PtiloSettingsSectionHeading.build/root:Padding[0]/child:Column[0]",
+      "slot": "children",
+      "kind": "SizedBox",
+      "symbol": "package:flutter/src/widgets/basic.dart#SizedBox#new",
+      "library": "package:flutter/src/widgets/basic.dart",
+      "guards": [
+        "if subtitle != null && subtitle!.isNotEmpty",
+        "spread"
+      ],
+      "args": [
+        {
+          "key": "height",
+          "type": "double?",
+          "start": 17121,
+          "end": 17122,
+          "constant": "2",
+          "expr": "2"
+        }
+      ]
+    },
+    {
+      "owner": "PtiloSettingsSectionHeading.build",
+      "line": 481,
+      "column": 13,
+      "start": 17137,
+      "end": 17302,
+      "id": "PtiloSettingsSectionHeading.build/root:Padding[0]/child:Column[0]/children:Text[0]",
+      "parent": "PtiloSettingsSectionHeading.build/root:Padding[0]/child:Column[0]",
+      "slot": "children",
+      "kind": "Text",
+      "symbol": "package:flutter/src/widgets/text.dart#Text#new",
+      "library": "package:flutter/src/widgets/text.dart",
+      "guards": [
+        "if subtitle != null && subtitle!.isNotEmpty",
+        "spread"
+      ],
+      "args": [
+        {
+          "key": "data",
+          "type": "String",
+          "start": 17157,
+          "end": 17166,
+          "expr": "subtitle!"
+        },
+        {
+          "key": "style",
+          "type": "TextStyle?",
+          "start": 17189,
+          "end": 17287,
+          "expr": "Theme.of(context).textTheme.bodySmall\n                  ?.copyWith(color: scheme.onSurfaceVariant)"
+        }
+      ]
+    }
+  ]
+}
