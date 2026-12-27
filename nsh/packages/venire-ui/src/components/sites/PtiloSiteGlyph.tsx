@@ -3,7 +3,7 @@
  * `vendor/ptilo/flutter/lib/shell/ptilo_site_glyphs.dart`.
  */
 
-import { Canvas } from "nsh";
+import { Canvas, type CanvasRenderingContext2D } from "nsh";
 
 export interface PtiloSiteGlyphProps {
   readonly siteKey: string;
